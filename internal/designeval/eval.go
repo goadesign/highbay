@@ -26,6 +26,7 @@ import (
 	"github.com/goadesign/highbay"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
@@ -573,7 +574,7 @@ func withPreparedHarness(
 		input.suiteParent = parent.Module.Mod.Path
 		input.agreedDeps = execution.suiteBase.DesignDeps
 		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent)
-		input.moduleDir = filepath.Join("target", TestModuleDir)
+		input.moduleDir = filepath.Join("target", gomod.TestModuleDir)
 	} else {
 		input.contractPatterns = authoredDesignPatterns(files, ".")
 	}

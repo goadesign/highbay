@@ -1,7 +1,6 @@
 // The confirmation that sets one request aside, from waiting or from the
 // build, states the consequence and stays open until the press settles.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { Button, ModalDialog } from "../../ui";
 import { focusLeftPage, setAsideFocusTarget } from "./build-row-focus";
@@ -127,7 +126,7 @@ export function SetAsideDialog({ selection, rows, availability, home, onClose }:
   // The heading stays one short question or outcome; the request is named
   // once, as the dialog's description, so it is announced with the dialog
   // when focus lands on Close.
-  const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
+  return <ModalDialog id="build-set-aside" open={selection !== undefined}
     title={title} description={selection?.title}
     onClose={close} returnFocusTo={setAsideFocusTarget}
     footer={closeOnly ? undefined : <div className="build-confirm-actions">
@@ -150,7 +149,6 @@ export function SetAsideDialog({ selection, rows, availability, home, onClose }:
         : <p>The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again.</p>}
     </>}
   </ModalDialog>;
-  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
 // sameSetAside reports whether a row's current Set aside action is the one a

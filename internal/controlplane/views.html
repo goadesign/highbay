@@ -1454,7 +1454,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       opacity: 0;
       transition:
         opacity var(--dialog-motion-duration) var(--ease-standard),
-        transform var(--dialog-motion-duration) var(--ease-standard),
         display var(--dialog-motion-duration) allow-discrete,
         overlay var(--dialog-motion-duration) allow-discrete;
     }
@@ -1470,9 +1469,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .highbay-modal[data-closing]::backdrop {
       pointer-events: none;
-    }
-    .highbay-modal[data-variant=center]:not([open]) {
-      transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
     }
     .highbay-modal[open] {
       opacity: 1;
@@ -1499,9 +1495,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       .highbay-modal[open],
       .highbay-modal[open]::backdrop {
         opacity: 0;
-      }
-      .highbay-modal[data-variant=center][open] {
-        transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
       }
       .highbay-modal[data-variant=sheet][open] .highbay-modal-surface {
         transform: translate(100%);
@@ -39877,7 +39870,7 @@ event.preventDefault();
 
 var import_react2 = __toESM(require_react());
 
-var import_react = __toESM(require_react());
+var import_react = __toESM(require_react()), import_react_dom = __toESM(require_react_dom());
 var import_jsx_runtime2 = __toESM(require_jsx_runtime()), DialogPortalContext = (0, import_react.createContext)(void 0);
 function useDialogPortalContainer() {
 return (0, import_react.useContext)(DialogPortalContext);
@@ -39920,50 +39913,50 @@ headingRef
 }) {
 let dialogRef = (0, import_react.useRef)(null), [portalContainer, setPortalContainer] = (0, import_react.useState)(), pressedOutsideRef = (0, import_react.useRef)(!1), notifiedCloseRef = (0, import_react.useRef)(!0), wasOpenRef = (0, import_react.useRef)(!1), openerRef = (0, import_react.useRef)(null), onCloseRef = (0, import_react.useRef)(onClose), returnFocusToRef = (0, import_react.useRef)(returnFocusTo);
 onCloseRef.current = onClose, returnFocusToRef.current = returnFocusTo;
-let restoreFocus = (dialog) => {
+let restoreFocus = (dialog2) => {
 if (!wasOpenRef.current) return;
 wasOpenRef.current = !1;
 let opener2 = openerRef.current;
-openerRef.current = null, !(typeof document > "u") && restoreDialogReturnFocus(document, dialog, opener2, returnFocusToRef.current);
+openerRef.current = null, !(typeof document > "u") && restoreDialogReturnFocus(document, dialog2, opener2, returnFocusToRef.current);
 };
 (0, import_react.useEffect)(() => {
-let dialog = dialogRef.current;
-if (dialog !== null)
+let dialog2 = dialogRef.current;
+if (dialog2 !== null)
 if (open2) {
-if (!dialog.open) {
+if (!dialog2.open) {
 pressedOutsideRef.current = !1;
 let active = document.activeElement;
-if (openerRef.current = opener ?? (active instanceof HTMLElement && !dialog.contains(active) ? active : null), wasOpenRef.current = !0, typeof dialog.showModal == "function")
+if (openerRef.current = opener ?? (active instanceof HTMLElement && !dialog2.contains(active) ? active : null), wasOpenRef.current = !0, typeof dialog2.showModal == "function")
 try {
-dialog.showModal();
+dialog2.showModal();
 } catch {
-dialog.setAttribute("open", "");
+dialog2.setAttribute("open", "");
 }
 else
-dialog.setAttribute("open", "");
+dialog2.setAttribute("open", "");
 initialFocus?.current?.focus({ preventScroll: !0 }), notifiedCloseRef.current = !1;
 }
 } else
-pressedOutsideRef.current = !1, notifiedCloseRef.current = !0, dialog.open && (typeof dialog.close == "function" ? dialog.close() : dialog.removeAttribute("open")), restoreFocus(dialog);
+pressedOutsideRef.current = !1, notifiedCloseRef.current = !0, dialog2.open && (typeof dialog2.close == "function" ? dialog2.close() : dialog2.removeAttribute("open")), restoreFocus(dialog2);
 }), (0, import_react.useEffect)(() => () => {
 restoreFocus(dialogRef.current);
 }, []), (0, import_react.useEffect)(() => {
-let dialog = dialogRef.current;
-if (dialog === null)
+let dialog2 = dialogRef.current;
+if (dialog2 === null)
 return;
 let notifyClose = () => {
 notifiedCloseRef.current || (notifiedCloseRef.current = !0, onCloseRef.current());
 }, handleClose = () => {
-dialog.returnValue = "", !dialog.open && (notifyClose(), restoreFocus(dialog));
+dialog2.returnValue = "", !dialog2.open && (notifyClose(), restoreFocus(dialog2));
 }, handleCancel = (event) => {
-if (!dismissible || dialog.querySelector("[data-radix-popper-content-wrapper]") !== null) {
+if (!dismissible || dialog2.querySelector("[data-radix-popper-content-wrapper]") !== null) {
 event.preventDefault();
 return;
 }
 notifyClose();
 };
-return dialog.addEventListener("close", handleClose), dialog.addEventListener("cancel", handleCancel), () => {
-dialog.removeEventListener("close", handleClose), dialog.removeEventListener("cancel", handleCancel);
+return dialog2.addEventListener("close", handleClose), dialog2.addEventListener("cancel", handleCancel), () => {
+dialog2.removeEventListener("close", handleClose), dialog2.removeEventListener("cancel", handleCancel);
 };
 }, [dismissible]);
 let titleId = id + "-title", descId = description !== void 0 ? id + "-desc" : void 0;
@@ -39973,7 +39966,7 @@ return !1;
 let rect = dialogRef.current.getBoundingClientRect();
 return rect.width === 0 && rect.height === 0 ? !1 : event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
 }
-return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+let dialog = /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
 "dialog",
 {
 ref: (node2) => {
@@ -40024,6 +40017,7 @@ footer !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { classN
 ] }) })
 }
 );
+return typeof document > "u" ? dialog : (0, import_react_dom.createPortal)(dialog, document.body);
 }
 function isAvailableFocusTarget(element) {
 return element?.isConnected === !0 && element.closest("[hidden], [inert]") === null;
@@ -126876,7 +126870,7 @@ return shown2.kind !== "unconfirmed" || !workspace.set_aside_agreements.some((ag
 return { state, open: open2, close, dismissNotice, send: send2, shownNotice };
 }
 
-var import_react_dom2 = __toESM(require_react_dom());
+var import_react_dom3 = __toESM(require_react_dom());
 
 function parseStrategySelection(value) {
 return value === "adopt_with_request" || value === "migrate_first" ? value : void 0;
@@ -128540,7 +128534,7 @@ held ? "Request saved." : brief.delivery?.strategy === "migrate_first" ? "Reques
 host.onBriefAccepted(brief);
 return;
 }
-(0, import_react_dom2.flushSync)(() => host.onBriefAccepted(brief));
+(0, import_react_dom3.flushSync)(() => host.onBriefAccepted(brief));
 let heading = document.getElementById("highbay-saved-request");
 heading?.dataset.changeId === brief.change_id && heading.focus();
 }
@@ -131096,7 +131090,7 @@ return () => window.clearInterval(timer);
 }, [active]), nowMs;
 }
 
-var import_react50 = __toESM(require_react()), import_react_dom3 = __toESM(require_react_dom());
+var import_react50 = __toESM(require_react());
 var import_jsx_runtime73 = __toESM(require_jsx_runtime());
 function SetAsideDialog({ selection, rows, availability, home, onClose }) {
 let [attempt, setAttempt] = (0, import_react50.useState)(), shown2 = (0, import_react50.useRef)(selection);
@@ -131118,7 +131112,8 @@ title: pressed.title,
 waiting: () => waitingOn.current === pressed && shown2.current === pressed
 });
 shown2.current === pressed && (outcome.kind === "set_aside" ? close() : setAttempt(outcome.kind === "not_sent" ? void 0 : { selection: pressed, outcome }));
-}, dialog = /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
+};
+return /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 ModalDialog,
 {
 id: "build-set-aside",
@@ -131157,7 +131152,6 @@ selection.hasDependentChanges ? " You\u2019ll review the requests that depend on
 ] })
 }
 );
-return typeof document > "u" ? dialog : (0, import_react_dom3.createPortal)(dialog, document.body);
 }
 function sameSetAside(current, selection) {
 return current.id !== selection.id ? !1 : current.kind === "included" && selection.kind === "included" ? current.targetID === selection.targetID && current.endsBuild === selection.endsBuild && current.hasDependentChanges === selection.hasDependentChanges : current.kind === "waiting" && selection.kind === "waiting" ? current.holdsApproval === selection.holdsApproval && current.blocksOrder === selection.blocksOrder : !1;

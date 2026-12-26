@@ -88,8 +88,8 @@ type c4SuiteCommandData struct {
 // c4SuiteCommandFile creates a command in the evaluator module rather than
 // importing the candidate module's service implementations.
 func c4SuiteCommandFile(genpkg, name string, hasAgents, liveOptions bool) *codegen.File {
-	// Suite generation has already matched the module at <parent>/eval to
-	// the agreed parent. Its gen package is one level below that module.
+	// Suite generation has already matched the adjacent module to the agreed
+	// parent. Its gen package is one level below the test module.
 	parentModule := path.Dir(path.Dir(genpkg))
 	imports := []*codegen.ImportSpec{
 		codegen.SimpleImport("context"),

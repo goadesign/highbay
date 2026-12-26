@@ -18,12 +18,12 @@ func SuiteCommandFromManifests(rootGoMod, evalGoMod []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	evalFile := path.Join(TestModuleDir, "go.mod")
+	evalFile := path.Join(gomod.TestModuleDir, "go.mod")
 	suite, err := declaredModulePath(evalFile, evalGoMod)
 	if err != nil {
 		return "", err
 	}
-	if want := TestModulePath(parent); suite != want {
+	if want := gomod.TestModulePath(parent); suite != want {
 		return "", fmt.Errorf("%s declares module %q, want %q", evalFile, suite, want)
 	}
 	return SuiteCommandPackage(parent), nil
