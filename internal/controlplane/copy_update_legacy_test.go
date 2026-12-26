@@ -1,18 +1,23 @@
 // This file checks the owner's recovery actions for a saved update that
 // predates proof of the Git registration: deliberate restoration from current
 // staging, actionable reconciliation states, explicit confirmation for earlier
-// stopped attempts, and metadata-only release.
+// stopped attempts, and metadata-only release. It also checks what build
+// setup says about a missing copy, with and without a review to offer.
 package controlplane
 
 import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/scaffold"
@@ -435,6 +440,72 @@ func TestBuildSetupKeepsStagedWorkInAMissingCopy(t *testing.T) {
 	subject, ok := overview.WorkingCopyUpdates[0].Subject.AsMissingSetupCopy()
 	require.True(t, ok)
 	assert.Equal(t, "offered", subject.State)
+}
+
+// TestBuildSetupNamesWhyAMissingCopyHasNoReview verifies that when Highbay
+// cannot check a missing copy's Git registration, the first setup and a
+// later target's setup both give the owner one step without the check's
+// error, offer no review, keep that error on the check's span only, and keep
+// MakeCopy's refusal for their callers.
+func TestBuildSetupNamesWhyAMissingCopyHasNoReview(t *testing.T) {
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	cp := newBuildControlPlane(t, Options{TracerProvider: tracer})
+	ctx := asCaller("alice@example.com", CallerUser)
+	card := buildableChange(t, cp, "chg")
+	build := numberedTargetFixture(t, cp, card, 1)
+	base := writeAssignmentInventoryFixture(t, cp, build.Base, shopInventoryFixture)
+	build.BaseCommits[0], build.Targets[0].BaseCommit = base, base
+	build.TargetSetup = buildTargetSetup{State: "stopped", Step: "prepare_workers", Reason: "Setup was interrupted."}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+
+	workspace := cp.currentWorkspaceDir()
+	role := testwriter.TestsRole
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, role, role.Branch(build.Number), base)
+	require.NoError(t, err)
+	// A folder in place of the registration's index fails the inspection's
+	// read of it, while MakeCopy still finds the registration.
+	admin := productionBuildGit(t, copy.Dir(), "rev-parse", "--path-format=absolute", "--git-dir")
+	index := filepath.Join(admin, "index")
+	require.NoError(t, os.Remove(index))
+	require.NoError(t, os.Mkdir(index, 0o700))
+	require.NoError(t, os.Rename(copy.Dir(), filepath.Join(t.TempDir(), "moved-tester")))
+	const reason = "Highbay couldn't check the Tester's working copy at .highbay-tests. " +
+		"Check that Highbay can read the project and its Git files, then choose Retry build setup."
+	// assertInspections checks that each inspection so far kept its error.
+	assertInspections := func(count int) {
+		t.Helper()
+		inspected := endedSpansByName(spans, "highbay.controlplane.missing_working_copy.inspect")
+		if assert.Len(t, inspected, count) {
+			for _, span := range inspected {
+				assert.Equal(t, codes.Error, span.Status().Code)
+				assert.Contains(t, strings.Join(exceptionMessages(span), "\n"), "read the working copy's index: read ")
+			}
+		}
+	}
+
+	result, err := cp.FinishBuildSetup(ctx, &genhighbay.FinishBuildSetupPayload{
+		TargetID: genhighbay.BuildTargetID(build.Targets[0].ID),
+	})
+	require.NoError(t, err)
+	stopped, ok := result.Setup.Progress.AsStopped()
+	require.True(t, ok)
+	assert.Equal(t, "prepare_workers", stopped.Step)
+	assert.Equal(t, reason, stopped.Reason)
+	overview, err := cp.GetWorkspace(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, overview.WorkingCopyUpdates)
+	assertInspections(1)
+
+	release, err := cp.holdTargetCopies(t.Context())
+	require.NoError(t, err)
+	_, err = cp.preparePublishedTargetFolders(ctx, build, nil, workspace, "", base)
+	release()
+	require.ErrorIs(t, err, testwriter.ErrFolderInUse)
+	assert.EqualError(t, err, "prepare the Tester's working copy: "+reason)
+	var failure *setupCopyFailure
+	assert.NotErrorAs(t, err, &failure)
+	assertInspections(2)
 }
 
 // newLegacyReportCopy prepares the older comparison against real commits and

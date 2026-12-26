@@ -162,11 +162,14 @@ expect(page.text("main").includes("Highbay could not read all request titles."),
 await control(origin, "act", {key: "remove-working-copy"});
 browse.focus();
 browse.click();
-await until(() => page.text(".dp").includes("The Builder's working copy is missing."),
+const missingCopy = await until(() => page.$$('.dp [role="status"]')
+  .find(item => item.textContent.includes("Highbay can't find the Builder's working copy at .highbay-build in the project.")),
   "the file pane did not explain why the copy could not be read");
 expect(page.$('.dp input[aria-label="Search files"]')?.closest("[hidden]") &&
   !findFileAction("Refresh") && page.$('.dp-head button[aria-label="Back to Build"]'),
   "the missing folder left stale controls visible or no way back to Build");
+expect(missingCopy.textContent.includes("reopen the files from Build") && !missingCopy.textContent.includes("Refresh"),
+  "the missing folder's message named a control the file pane hides");
 page.$('.dp-head button[aria-label="Back to Build"]').click();
 await until(() => !page.$(".dp") && page.$(":focus") === browse,
   "returning to Build lost the review and its focus");
@@ -983,7 +986,7 @@ func (fixture *buildOperationsPageFixture) ListBuildWorkingCopyFiles(
 		return nil, genhighbay.MakeServiceNotInProgress(errors.New("The Builder finished this service."))
 	}
 	if fixture.copyMissing {
-		return nil, genhighbay.MakeNotFound(errors.New("The Builder's working copy is missing."))
+		return nil, genhighbay.MakeNotFound(missingWorkingCopy("Builder", ".highbay-build", reopenFilesFromBuild))
 	}
 	files := []*genhighbay.WorkingCopyFile{
 		{Key: "cmF0ZS50eHQ", Name: "rate.txt", CommittedStatus: " ", IndexStatus: "M", WorktreeStatus: "M"},
