@@ -525,8 +525,9 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				}))
 				blocked := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 				require.Equal(t, 2, blocked.TestWriter.Report)
-				assert.Eventually(t, func() bool { return secondPin.Check() != nil }, 10*time.Second, time.Millisecond,
-					"the settled queued report releases its copy")
+				// Confirming the stop saved the queued report's settled state,
+				// and that save released the report's copy in this goroutine.
+				assert.Error(t, secondPin.Check(), "the settled queued report releases its copy")
 				assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 				require.NoError(t, err)
 				assert.Equal(t, 2, assignment.Progress.Report)
@@ -547,8 +548,11 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			release <- struct{}{}
 			if tc.accept {
 				build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
-				assert.Eventually(t, func() bool { return secondPin.Check() != nil }, 10*time.Second, time.Millisecond,
-					"a judged report releases its copy")
+				// A judgment's span ends after it returns or releases the
+				// report's copy, so once the second judgment is exported the
+				// accepted report's copy is released.
+				waitForTesterJudgments(t, exporter, 2)
+				assert.Error(t, secondPin.Check(), "a judged report releases its copy")
 				assert.Equal(t, 2, build.TestWriter.Report)
 				assert.Equal(t, []string{"Add the tests Highbay accepted for change chg, report 2"}, tests.recorded(),
 					"only the second report's tests are recorded")

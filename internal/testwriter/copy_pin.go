@@ -12,7 +12,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"sync"
 
 	"golang.org/x/sys/unix"
 )
@@ -25,7 +24,11 @@ type (
 	// held folders with what the copy's path and its registration's path
 	// open now is exact, even on a file system that reuses numbers. The
 	// operation that took the pin owns it alone: a pin is never looked up,
-	// shared with another operation or made again from a path.
+	// shared with another operation or made again from a path. Check, Close
+	// and the methods of the copy Copy returns are not safe for concurrent
+	// use: only the pin's current owner calls them, one at a time, and an
+	// owner hands the pin to another goroutine only through a synchronized
+	// handoff, such as a slot guarded by a mutex.
 	CopyPin struct {
 		// copy is the working copy Pin opened, carrying this pin.
 		copy WorkingCopy
@@ -34,8 +37,6 @@ type (
 		// registration is the copy's registration folder, opened the same
 		// way.
 		registration *os.File
-		// mu serializes Check and Close.
-		mu sync.Mutex
 		// closed is set once Close has run.
 		closed bool
 	}
@@ -90,8 +91,6 @@ func (w WorkingCopy) Pin() (*CopyPin, error) {
 // folder. Git opens the folder by its path, which the pin does not hold, so a
 // replacement made between Check and that command is not seen.
 func (p *CopyPin) Check() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.closed {
 		return errPinClosed
 	}
@@ -126,8 +125,6 @@ func (p *CopyPin) Check() error {
 // Close releases both held folders. Later calls do nothing and return nil;
 // every later Check, and every Git command of the pinned copy, is refused.
 func (p *CopyPin) Close() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.closed {
 		return nil
 	}
