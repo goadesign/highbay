@@ -110,7 +110,9 @@ function composerSubmissionDecision(
       ? `Saves your request only. Start it after you ${ownerStep}.`
       : adoption?.next_action === "wait_for_repository_check"
         ? "Saves your request only. Start it once the earlier check finishes."
-        : "Saves your request only. Start migration once tests pass.";
+        : plainGo
+          ? "Saves your request only. Plan the Goa design once tests pass."
+          : "Saves your request only. Start migration once tests pass.";
     return {
       progress: "save",
       label: "Save request",
@@ -124,7 +126,7 @@ function composerSubmissionDecision(
     return {
       progress: "plan",
       label: "Plan change",
-      submittingLabel: "Starting…",
+      submittingLabel: "Planning…",
       planningOnFailed: true,
       saveOnly: false,
     };
@@ -248,7 +250,15 @@ export function createBriefController(host: BriefControllerHost) {
       (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
       adoption?.next_action === "wait_for_repository_check";
     host.announceStatus(
-      held ? "Request saved."
+      brief.delivery?.planning === true
+        ? brief.delivery.state === "sent"
+          ? "The Architect was notified."
+          : brief.delivery.state === "sending"
+            ? "Request saved. Notifying the Architect."
+            : brief.delivery.state === "retry"
+              ? "Request saved. Highbay couldn’t confirm the Architect notice."
+              : "Request saved."
+        : held ? "Request saved."
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
@@ -416,7 +426,11 @@ export function createBriefController(host: BriefControllerHost) {
     }
     const short = shortCommit(commit) ?? commit;
     if (host.visit() === visit) host.announceStatus(progress === "plan"
-      ? "The Architect was notified."
+      ? result.result.delivery?.state === "retry"
+        ? "Highbay couldn’t confirm the Architect notice."
+        : result.result.delivery?.state === "sending"
+          ? "Notifying the Architect."
+          : "The Architect was notified."
       : result.result.delivery?.state === "queued"
       ? `Request saved for commit ${short}.`
       : strategy === "migrate_first"

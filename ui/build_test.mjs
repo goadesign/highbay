@@ -183,7 +183,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     setItem: (key, value) => stored.set(key, value),
   } };
   vm.runInNewContext(built.outputFiles[0].text, {
-    module, exports: module.exports, window, crypto: webcrypto,
+    module, exports: module.exports, window, document: { getElementById: () => null }, crypto: webcrypto,
     require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
   });
   const codex = { client: "codex", program: "/agents/codex" };
@@ -370,6 +370,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().submitVariant, "secondary", "migrate_first on failed tests yields lead to test results");
   assert.equal(composer().submitHint, "Saves your request only. Start migration once tests pass.");
   assert.equal(composer().startNotice, undefined);
+  const plainGoFailed = controller.renderComposer({
+    migration: undefined,
+    adoption: { ...host.getAdoption(), repository: { ...adoption.repository, class: "go" } },
+    designing: [],
+  }, false).props;
+  assert.equal(plainGoFailed.submitHint, "Saves your request only. Plan the Goa design once tests pass.");
   const repairComposer = controller.renderComposer({ migration: undefined, adoption: host.getAdoption(), test_repair: {
     state: "working", base_commit: adoption.repository.commit, worker_action: "none",
     reason: { type: "failed_baseline", value: { ...adoption.baseline, state: "tests_failed" } },
@@ -388,6 +394,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked: false } });
   composer().onWords("");
   assert.equal(composer().submitLabel, "Plan change");
+  assert.equal(composer().submittingLabel, "Planning…", "Plan change uses Planning… while submitting, not Starting…");
   assert.equal(composer().submitVariant, "secondary", "empty Plan change leaves View test results primary");
   assert.equal(composer().submitHint, undefined, "no redundant helper line under Plan change");
   assert.equal(controller.planningDraftReady({ migration: undefined, adoption: host.getAdoption(), designing: [] }), false);
@@ -622,8 +629,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       canAct ? "The workspace cannot start this check." : null);
   }
   // Planning a saved request on failed tests sends explicit progress: "plan"
-  // and never starts a repository check.
-  {
+  // and never starts a repository check, announcing the actual returned delivery state.
+  for (const [deliveryState, expectedAnnouncement] of [
+    ["sent", "The Architect was notified."],
+    ["sending", "Notifying the Architect."],
+    ["retry", "Highbay couldn’t confirm the Architect notice."],
+  ]) {
     const planActions = [];
     const planPayloads = [];
     const planAnnouncements = [];
@@ -638,13 +649,47 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       request: async (operation, payload) => {
         planActions.push(operation);
         planPayloads.push(payload);
-        return { ok: true, result: { change_id: "chg-plan", delivery: { commit: "c".repeat(40), state: "sent", planning: true } } };
+        return { ok: true, result: { change_id: "chg-plan", delivery: { commit: "c".repeat(40), state: deliveryState, planning: true } } };
       },
     });
     await planner.startSavedBrief("chg-plan", "c".repeat(40), undefined, undefined, "plan");
     assert.deepEqual(planActions, ["start_saved_repository_brief"], "plan must not call beginCheckAction");
     assert.equal(planPayloads[0].progress, "plan");
-    assert.deepEqual(planAnnouncements, ["The Architect was notified."]);
+    assert.deepEqual(planAnnouncements, [expectedAnnouncement]);
+  }
+  // Submitting a new request with Plan change also announces the actual returned
+  // planning delivery state rather than treating it as storage-only save.
+  for (const [deliveryState, expectedAnnouncement] of [
+    ["sent", "The Architect was notified."],
+    ["sending", "Request saved. Notifying the Architect."],
+    ["retry", "Request saved. Highbay couldn’t confirm the Architect notice."],
+  ]) {
+    const planAnnouncements = [];
+    const failedAdoption = {
+      repository: { class: "go", commit: "c".repeat(40), branch: "main", findings: [], main_packages: [] },
+      baseline: { op_id: "1".repeat(32), commit: "c".repeat(40), state: "tests_failed", module_path: "example.com/shop" },
+      next_action: "fix_tests",
+    };
+    const planner = module.exports.createBriefController({
+      ...host,
+      draftScope: `new-plan-${deliveryState}`,
+      getTeam: () => ({ roles: [], saved_choices: {} }),
+      getAdoption: () => failedAdoption,
+      agents: { state: { installedChoices: options, options: null } },
+      canAct: () => true,
+      adoption: { ...host.adoption, beginCheckAction: () => {} },
+      announceStatus: (text) => planAnnouncements.push(text),
+      onBriefAccepted: () => {},
+      request: async () => ({
+        ok: true,
+        result: { change_id: "chg-new-plan", delivery: { commit: "c".repeat(40), state: deliveryState, planning: true } },
+      }),
+    });
+    const form = () => planner.renderComposer({ adoption: failedAdoption, designing: [] }, false).props;
+    form().onWords("Outline refund eligibility.");
+    form().onSubmit();
+    await new Promise(setImmediate);
+    assert.deepEqual(planAnnouncements, [expectedAnnouncement]);
   }
 
   // Each saved request owns its Start or Architect notice until the server
@@ -2499,7 +2544,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   // storage-only Save from already-authorized queued Start (delivery.planning
   // false with state !== "saved"), keeps View test results primary and Plan
   // change secondary, and names the Architect without repeating saved copy.
-  const planSavedBrief = (delivery) => renderToStaticMarkup(React.createElement(BriefView, {
+  const planSavedBrief = (delivery, extra = {}) => renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: failedOnMain,
     brief: { ...sentBrief, state: "brief_saved", action: "plan", delivery },
@@ -2515,6 +2560,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       onStartRepair() {},
       onOpenBaselineOutput() {},
     }),
+    ...extra,
   }));
   const storageOnlyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false });
   assert.match(storageOnlyPlan, /These tests already fail on main\.<\/p>/);
@@ -2523,6 +2569,9 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(storageOnlyPlan,
     new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Plan change")}`));
   assert.doesNotMatch(storageOnlyPlan, /Your request is saved/);
+  const busyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false }, { start: "starting" });
+  assert.match(busyPlan, busyButton("Planning…", "Plan change"), "Plan change shows Planning… while submitting, not Starting…");
+  assert.doesNotMatch(busyPlan, />Starting…</);
   const authorizedStartPlan = planSavedBrief({ commit: commitA, state: "queued", planning: false });
   assert.match(authorizedStartPlan, /Design will start when checks pass\. The Architect can outline scope and outcomes now\./);
   assert.match(authorizedStartPlan,

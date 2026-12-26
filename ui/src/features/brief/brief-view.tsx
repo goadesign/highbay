@@ -623,7 +623,7 @@ export function BriefView({
             <Button ref={recoverFocus} variant="secondary"
               disabled={actionAvailability === "unavailable" || start === "held" || startChoiceRequired}
               aria-disabled={starting || reconnecting || undefined}
-              busy={starting} busyLabel="Starting…"
+              busy={starting} busyLabel="Planning…"
               onClick={disabled ? undefined : onStartSaved}
             >
               {startSavedLabel}
