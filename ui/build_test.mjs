@@ -3386,6 +3386,24 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(canStartHtml, /TestOrderTotalRounding[\s\S]*\.\/internal\/pricing[\s\S]*\+ 2 more in \.\/internal\/orders/);
   assert.doesNotMatch(canStartHtml, /All 3/, "no duplicate All N button beside View test results");
   assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*data-variant="secondary"[^>]*>Prepare a fix<\/button>[\s\S]*Rerun tests/);
+  const failedPreviewErrorHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: { ...failedAdoption, repository: { ...failedAdoption.repository, branch: "main" } },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    canStartRepair: true,
+    discoverOpening: true,
+    failedPreview: { page: null, loading: false, error: "Request refused (HTTP 502)." },
+    onRunBaseline: () => {},
+    onStartRepair: () => {},
+    onOpenOutput: () => {},
+    onOpenBaselineOutput: () => {},
+    onRetryFailedPreview: () => {},
+    onOpenFailedTest: () => {},
+    onRefresh: () => {},
+  }));
+  assert.match(failedPreviewErrorHtml, /class="baseline-preview"[\s\S]*role="alert"[^>]*>Couldn’t load failed tests\. Request refused \(HTTP 502\)\.<\/p>[\s\S]*>Try again<\/button>/,
+    "failed baseline preview shows an explicit alert and Try again when page 1 fails to load");
   const openingRerunID = canStartHtml.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
   assert.ok(openingRerunID, "Discover opening Rerun tests carries an accessible description");
   assert.match(canStartHtml, new RegExp(`<p id="${openingRerunID}"[^>]*>Runs tests locally on commit <code>aaaaaaa</code>\\. Commit your fix to test it\\.</p>`));
@@ -9799,33 +9817,225 @@ test("full check output follows cursors and aborts when another check opens", as
   assert.equal(ctrl.state.evidence.output.pages.map(({ text }) => text).join(""), "other-check\n");
   assert.equal(ctrl.state.evidence.output.nextCursor, undefined);
 
-  // ensureBaselinePreview loads page 1 once for fix_tests, reuses it on direct
-  // test open (loading saved output + checked source immediately while keeping
-  // failures populated for Back), and clears when reconcileWorkspace leaves fix_tests.
+  // ensureBaselinePreview owns page 1 for fix_tests, surfaces outages without
+  // retrying on unrelated rerenders, shares in-flight and settled state with
+  // BaselineOutputPane, and detaches page 2+ pagination so card preview stays
+  // on page 1.
   const previewFailure = { package: "example.com/orders/internal/pricing", test: "TestOrderTotalRounding", output_cursor: "cur-t1" };
+  const previewSecondFailure = { package: "example.com/orders/internal/orders", test: "TestDiscountCap", output_cursor: "cur-t2" };
   const previewPage = {
-    op_id: opA, commit: "a".repeat(40), capture: "complete", log_status: "available", failures: [previewFailure],
+    op_id: opA, commit: "a".repeat(40), capture: "complete", log_status: "available", failures: [previewFailure], next_cursor: "cur-page-2",
   };
+  const pageTwo = {
+    op_id: opA, commit: "a".repeat(40), capture: "complete", log_status: "available", failures: [previewSecondFailure],
+  };
+
+  // 1. Temporary outage on first read: no auto-retry on repeated ensure, opening
+  // View test results shares the recorded failure without issuing a second
+  // request, and retrying from the open pane updates both pane and preview.
+  let resolveRetryPage;
   responses.push(
-    () => Promise.resolve({ ok: true, result: previewPage }),
+    () => Promise.resolve({ ok: false, kind: "server", status: 502, message: "Request refused (HTTP 502)." }),
+    () => new Promise((resolve) => { resolveRetryPage = resolve; }),
+  );
+  const outageCalls = calls.length;
+  await ctrl.ensureBaselinePreview(opA);
+  assert.equal(calls.length, outageCalls + 1, "initial preview read fetches page 1 once");
+  assert.equal(ctrl.state.baselinePreview.list.error, "Request refused (HTTP 502).");
+  assert.equal(ctrl.state.baselinePreview.list.page, null);
+  await ctrl.ensureBaselinePreview(opA);
+  assert.equal(calls.length, outageCalls + 1, "repeated ensureBaselinePreview does not auto-retry after failure");
+  ctrl.openBaselineOutput(opA, "Baseline tests failed", {});
+  assert.equal(calls.length, outageCalls + 1, "opening View test results reuses the shared failed first page without a duplicate fetch");
+  assert.equal(ctrl.state.evidence.output.failures, ctrl.state.baselinePreview.list);
+  assert.equal(ctrl.state.evidence.output.failures.error, "Request refused (HTTP 502).");
+  const retryPromise = ctrl.loadBaselineFailures();
+  assert.equal(calls.length, outageCalls + 2, "explicit Try again in pane issues one retry request");
+  assert.equal(ctrl.state.baselinePreview.list.loading, true);
+  assert.equal(ctrl.state.evidence.output.failures.loading, true);
+  // Second retry while in-flight joins without duplicating.
+  await ctrl.retryBaselinePreview(opA);
+  assert.equal(calls.length, outageCalls + 2, "retryBaselinePreview while in-flight joins the active retry");
+  resolveRetryPage({ ok: true, result: previewPage });
+  await retryPromise;
+  assert.equal(ctrl.state.baselinePreview.list.loading, false);
+  assert.equal(ctrl.state.baselinePreview.list.error, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.baselinePreview.list.page)), previewPage);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.evidence.output.failures.page)), previewPage,
+    "shared retry populates both pane and card preview");
+
+  // 2. Page 2+ pagination detaches from baselinePreview so extra rows and
+  // page-2 errors never mutate the card preview.
+  responses.push(
+    () => Promise.resolve({ ok: false, kind: "server", status: 503, message: "Temporary page 2 outage." }),
+    () => Promise.resolve({ ok: true, result: pageTwo }),
+  );
+  await ctrl.loadBaselineFailures();
+  assert.notEqual(ctrl.state.evidence.output.failures, ctrl.state.baselinePreview.list,
+    "loading page 2 detaches pane failures from shared preview");
+  assert.equal(ctrl.state.evidence.output.failures.error, "Temporary page 2 outage.");
+  assert.equal(ctrl.state.baselinePreview.list.error, null, "page 2 error never leaks onto card preview");
+  await ctrl.loadBaselineFailures();
+  assert.equal(ctrl.state.evidence.output.failures.page.failures.length, 2, "pane appends page 2 failures");
+  assert.equal(ctrl.state.baselinePreview.list.page.failures.length, 1, "card preview stays strictly on page 1");
+
+  // 3. Direct test open from preview retains page 1 for Back and reads test
+  // output + checked source immediately.
+  responses.push(
     () => Promise.resolve({ ok: true, result: { text: "--- FAIL: TestOrderTotalRounding\n", captured_bytes: 33, dropped_bytes: 0 } }),
     () => Promise.resolve({ ok: true, result: { commit: "a".repeat(40), files: [] } }),
   );
-  const startCalls = calls.length;
-  await ctrl.ensureBaselinePreview(opA);
-  await ctrl.ensureBaselinePreview(opA);
-  assert.equal(calls.length, startCalls + 1, "ensureBaselinePreview fetches page 1 at most once for the same opID");
-  assert.equal(calls[startCalls].op, "get_baseline_test_failures");
+  const directCalls = calls.length;
   ctrl.openBaselineTestFailure(opA, "Baseline tests failed", previewFailure, {});
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls[startCalls + 1].op, "read_check_output");
-  assert.deepEqual(calls[startCalls + 1].payload, { cursor: "cur-t1" });
-  assert.equal(calls[startCalls + 2].op, "get_baseline_test_source");
+  assert.equal(calls[directCalls].op, "read_check_output");
+  assert.deepEqual(calls[directCalls].payload, { cursor: "cur-t1" });
+  assert.equal(calls[directCalls + 1].op, "get_baseline_test_source");
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.evidence.output.selection)), { kind: "test", failure: previewFailure });
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.evidence.output.failures.page)), previewPage,
     "direct test open retains the failure list so Back to all failed tests needs no refetch");
+
+  // 4. Leaving fix_tests clears baselinePreview.
   ctrl.reconcileWorkspace({ next_action: "send_request", baseline: { op_id: opB, commit: "b".repeat(40), module_path: "example.com/orders", state: "passed" }, repository: { commit: "b".repeat(40), findings: [] } }, undefined, undefined);
   assert.equal(ctrl.state.baselinePreview, null, "reconcileWorkspace clears failed preview once fix_tests ends");
+
+  // 5. Opening View test results while preview page 1 is in-flight joins the
+  // single read with zero duplicate request; retrying from card preview after
+  // an outage updates cleanly.
+  let resolveInFlight;
+  responses.push(
+    () => new Promise((resolve) => { resolveInFlight = resolve; }),
+  );
+  const joinCalls = calls.length;
+  const inFlightPromise = ctrl.ensureBaselinePreview(opA);
+  assert.equal(calls.length, joinCalls + 1);
+  ctrl.openBaselineOutput(opA, "Baseline tests failed", {});
+  assert.equal(calls.length, joinCalls + 1, "opening View test results while preview is in-flight joins that read");
+  assert.equal(ctrl.state.evidence.output.failures.loading, true);
+  resolveInFlight({ ok: false, kind: "server", status: 502, message: "Gateway timeout." });
+  await inFlightPromise;
+  assert.equal(ctrl.state.evidence.output.failures.loading, false);
+  assert.equal(ctrl.state.evidence.output.failures.error, "Gateway timeout.");
+  responses.push(() => Promise.resolve({ ok: true, result: previewPage }));
+  await ctrl.retryBaselinePreview(opA);
+  assert.equal(calls.length, joinCalls + 2, "retryBaselinePreview retries once after failure");
+  assert.equal(ctrl.state.baselinePreview.list.error, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.evidence.output.failures.page)), previewPage,
+    "card preview retry also updates an already-open pane");
+
+  // 6. If a repair retains opA's open pane while reconcileWorkspace clears an
+  // in-flight card preview (because baseline moved to opB), the open pane hands
+  // off cleanly instead of hanging in loading=true, and the aborted preview
+  // reply is dropped.
+  ctrl.reconcileWorkspace({ next_action: "send_request", baseline: { op_id: opB, commit: "b".repeat(40), module_path: "example.com/orders", state: "passed" }, repository: { commit: "b".repeat(40), findings: [] } }, undefined, undefined);
+  let resolveStalePreview;
+  responses.push(
+    () => new Promise((resolve) => { resolveStalePreview = resolve; }),
+    () => Promise.resolve({ ok: true, result: previewPage }),
+  );
+  const handoffCalls = calls.length;
+  const stalePreviewPromise = ctrl.ensureBaselinePreview(opA);
+  ctrl.openBaselineOutput(opA, "Starting test output", {});
+  assert.equal(calls.length, handoffCalls + 1);
+  ctrl.reconcileWorkspace(
+    { next_action: "fix_tests", baseline: { op_id: opB, commit: "b".repeat(40), module_path: "example.com/orders", state: "tests_failed" }, repository: { commit: "b".repeat(40), findings: [] } },
+    { reason: { type: "failed_baseline", value: { op_id: opA, commit: "a".repeat(40), state: "tests_failed" } } },
+    undefined,
+  );
+  assert.equal(ctrl.state.baselinePreview, null, "baseline change clears old card preview");
+  assert.equal(calls[handoffCalls].signal.aborted, true, "old card preview read is aborted");
+  assert.equal(calls.length, handoffCalls + 2, "retained repair pane hands off cleanly to its own read");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctrl.state.evidence.output.failures.loading, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.evidence.output.failures.page)), previewPage);
+  resolveStalePreview({ ok: false, kind: "server", status: 500, message: "Stale error" });
+  await stalePreviewPromise;
+  assert.equal(ctrl.state.evidence.output.failures.error, null, "aborted preview reply never overwrites handed-off pane");
+});
+
+test("FailedBaselinePreview shows outage alert, retains focus while retrying, and focuses recovered test", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
+  const { window } = dom;
+  const { document } = window;
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    AbortController, TextEncoder, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { FailedBaselinePreview } = bundleChannelModule("src/features/project/baseline-test-failures.tsx", new Map(), runtime);
+    const root = createRoot(document.getElementById("root"));
+    const opID = "a".repeat(32);
+    const ensureCalls = [];
+    const retryCalls = [];
+    const onEnsure = (id) => ensureCalls.push(id);
+    const onRetry = (id) => retryCalls.push(id);
+    const renderPreview = (preview, extra) => React.act(async () => root.render(React.createElement(
+      "div", null,
+      React.createElement(FailedBaselinePreview, {
+        opID, preview, modulePath: "example.com/orders", disabled: false, onEnsure, onRetry, onOpenTest() {}, ...extra,
+      }),
+      React.createElement("button", { type: "button", id: "other" }, "Other action"),
+    )));
+    try {
+      await renderPreview({ page: null, loading: false, error: "Request refused (HTTP 502)." });
+      assert.deepEqual(ensureCalls, [opID], "mount calls onEnsure once");
+      assert.equal(document.querySelector(".baseline-preview [role='alert']")?.textContent,
+        "Couldn’t load failed tests. Request refused (HTTP 502).");
+      const retryBtn = [...document.querySelectorAll(".baseline-preview button")].find((b) => b.textContent === "Try again");
+      assert.ok(retryBtn, "preview renders Try again on outage");
+      retryBtn.focus();
+      await React.act(async () => retryBtn.click());
+      assert.deepEqual(retryCalls, [opID], "Try again invokes onRetry once");
+      await renderPreview({ page: null, loading: true, error: null });
+      assert.equal(document.activeElement === retryBtn, true, "Try again stays mounted and focused while loading");
+      assert.equal(retryBtn.textContent, "Loading…");
+      assert.equal(retryBtn.getAttribute("aria-disabled"), "true");
+      await renderPreview({
+        page: {
+          op_id: opID, commit: "a".repeat(40), capture: "complete", log_status: "available",
+          failures: [{ package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_cursor: "cur-1" }],
+        },
+        loading: false,
+        error: null,
+      });
+      const recovered = document.querySelector(".baseline-preview button[aria-label='View TestOrdersBaseline in example.com/orders/cmd/worker']");
+      assert.ok(recovered, "recovered preview renders the failed test row");
+      assert.equal(document.activeElement === recovered, true, "recovery moves focus from the unmounted retry button to the failed test");
+      assert.equal(document.querySelector(".baseline-preview [role='alert']"), null, "recovery clears the outage alert");
+
+      // When the user moves focus elsewhere while retrying, recovery must not
+      // steal focus from that other control.
+      await renderPreview({ page: null, loading: false, error: "Request refused (HTTP 503)." }, { opID: "b".repeat(32) });
+      const retryBtn2 = [...document.querySelectorAll(".baseline-preview button")].find((b) => b.textContent === "Try again");
+      retryBtn2.focus();
+      await React.act(async () => retryBtn2.click());
+      await renderPreview({ page: null, loading: true, error: null }, { opID: "b".repeat(32) });
+      const other = document.getElementById("other");
+      other.focus();
+      await renderPreview({
+        page: {
+          op_id: "b".repeat(32), commit: "b".repeat(40), capture: "complete", log_status: "available",
+          failures: [{ package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_cursor: "cur-1" }],
+        },
+        loading: false,
+        error: null,
+      }, { opID: "b".repeat(32) });
+      assert.equal(document.activeElement === other, true, "recovery never steals focus moved to another control");
+    } finally {
+      await React.act(async () => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
 });
 
 test("check log sections preserve matches and copied text across boundaries", async () => {

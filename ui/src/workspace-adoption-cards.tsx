@@ -436,6 +436,7 @@ export function WorkspaceAdoptionCards({
           onOpenOutput={adoption.openOutput}
           onOpenBaselineOutput={repairShowsCurrentOutput ? undefined : adoption.openBaselineOutput}
           onEnsureFailedPreview={repairShowsCurrentOutput ? undefined : adoption.ensureBaselinePreview}
+          onRetryFailedPreview={repairShowsCurrentOutput ? undefined : adoption.retryBaselinePreview}
           onOpenFailedTest={repairShowsCurrentOutput ? undefined : adoption.openBaselineTestFailure}
           onRefresh={adoption.recheckRepositoryFindings}
           renderFindingFiles={(files, title, fallbackFocus) => (
