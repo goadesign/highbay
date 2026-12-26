@@ -337,11 +337,9 @@ func heldElsewhere(t *testing.T, repo, branch string, locked bool) string {
 	return elsewhere
 }
 
-// TestMakeCopyRecreatesADeletedCopy deletes the copy's folder with the
-// file system after a commit on its branch, while git still registers it as
-// holding the branch: making again drops that registration of Highbay's own
-// copy and checks the same branch out again, so the accepted commit is kept,
-// and restores the exclude entry the user removed.
+// TestMakeCopyRecreatesADeletedCopy deletes a clean copy's folder while Git
+// still registers it. Making it again restores that registration and branch,
+// keeps the accepted commit, and restores the removed exclude entry.
 func TestMakeCopyRecreatesADeletedCopy(t *testing.T) {
 	t.Parallel()
 	branch := TestsRole.Branch(1)
@@ -352,6 +350,11 @@ func TestMakeCopyRecreatesADeletedCopy(t *testing.T) {
 	runGit(t, wc.Dir(), "add", "tests.txt")
 	runGit(t, wc.Dir(), "commit", "--quiet", "-m", "Accepted tests")
 	tip := runGit(t, wc.Dir(), "rev-parse", "HEAD")
+	reflog := runGit(t, wc.Dir(), "reflog", "--format=%H", "HEAD")
+	require.NotEmpty(t, reflog)
+	indexPath := filepath.Join(wc.gitDir, "index")
+	index, err := os.ReadFile(indexPath)
+	require.NoError(t, err)
 	require.NoError(t, os.RemoveAll(wc.Dir()))
 	listed := runGit(t, repo, "worktree", "list", "--porcelain")
 	require.Contains(t, listed, "worktree "+wc.Dir()+"\nHEAD "+tip+"\nbranch refs/heads/"+branch+"\nprunable",
@@ -363,9 +366,94 @@ func TestMakeCopyRecreatesADeletedCopy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, wc, again)
 	assert.Equal(t, tip, runGit(t, again.Dir(), "rev-parse", "HEAD"), "the branch keeps its commits")
+	assert.Equal(t, reflog, runGit(t, again.Dir(), "reflog", "--format=%H", "HEAD"),
+		"the original registration keeps its checkout history")
+	after, err := os.ReadFile(indexPath)
+	require.NoError(t, err)
+	assert.Equal(t, index, after, "setup keeps the original index bytes")
 	assert.FileExists(t, filepath.Join(again.Dir(), "tests.txt"))
 	assert.Empty(t, runGit(t, repo, "status", "--porcelain", "--untracked-files=all"))
 	assert.Empty(t, ranHooks(t, markers))
+}
+
+// TestMakeCopyKeepsStagedEntriesWhenTheFolderDisappears verifies that setup
+// cannot discard the surviving index while preparing the next build.
+func TestMakeCopyKeepsStagedEntriesWhenTheFolderDisappears(t *testing.T) {
+	t.Parallel()
+	role := TestsRole
+	previous, next := role.Branch(1), role.Branch(2)
+	repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+	copy, err := MakeCopy(t.Context(), repo, role, previous, "HEAD")
+	require.NoError(t, err)
+	writeFiles(t, copy.Dir(), map[string]string{"staged.txt": "staged version\n"})
+	runGit(t, copy.Dir(), "add", "--", "staged.txt")
+	indexPath := filepath.Join(copy.gitDir, "index")
+	index, err := os.ReadFile(indexPath)
+	require.NoError(t, err)
+	writeFiles(t, copy.Dir(), map[string]string{"staged.txt": "working version\n"})
+	original := filepath.Join(t.TempDir(), "original-copy")
+	require.NoError(t, os.Rename(copy.Dir(), original))
+
+	_, err = MakeCopy(t.Context(), repo, role, next, "HEAD")
+	require.ErrorIs(t, err, ErrFolderInUse)
+	require.NoDirExists(t, copy.Dir(), "setup leaves the original path free for the owner's copy")
+	surviving, err := os.ReadFile(indexPath)
+	require.NoError(t, err)
+	assert.Equal(t, index, surviving, "the registration keeps the index and its staged version")
+	assert.Empty(t, runGit(t, repo, "branch", "--list", next), "setup does not publish the next branch")
+
+	require.NoError(t, os.Rename(original, copy.Dir()))
+	opened, err := MakeCopy(t.Context(), repo, role, next, "HEAD")
+	require.NoError(t, err)
+	assert.Equal(t, copy, opened)
+	assert.Equal(t, "staged version", runGit(t, opened.Dir(), "show", ":staged.txt"))
+	assert.Equal(t, previous, runGit(t, opened.Dir(), "branch", "--show-current"))
+}
+
+// TestMakeCopyResumesThePrivateCheckout preserves complete files an
+// interrupted setup left and fills the rest on the registered branch.
+func TestMakeCopyResumesThePrivateCheckout(t *testing.T) {
+	t.Parallel()
+	role := TestsRole
+	repo, _ := newProject(t, map[string]string{"a.txt": "a\n", "b.txt": "b\n"})
+	copy, err := MakeCopy(t.Context(), repo, role, role.Branch(1), "HEAD")
+	require.NoError(t, err)
+	tip := runGit(t, copy.Dir(), "rev-parse", "HEAD")
+	runGit(t, copy.Dir(), "switch", "--detach", tip)
+	require.NoError(t, os.Rename(copy.Dir(), filepath.Join(t.TempDir(), "original")))
+
+	stage := filepath.Join(copy.gitDir, setupRecreationStage)
+	require.NoError(t, os.Mkdir(stage, 0o755))
+	writeFiles(t, stage, map[string]string{"a.txt": "a\n"})
+	file, err := os.Lstat(filepath.Join(stage, "a.txt"))
+	require.NoError(t, err)
+
+	// A lock belongs to Git. Even an otherwise valid partially written
+	// folder stays private and untouched while Git has the copy locked.
+	lock := filepath.Join(copy.gitDir, "index.lock")
+	require.NoError(t, os.WriteFile(lock, []byte("Git's lock\n"), 0o600))
+	next := role.Branch(2)
+	_, err = MakeCopy(t.Context(), repo, role, next, "HEAD")
+	require.ErrorIs(t, err, ErrFolderInUse)
+	require.ErrorContains(t, err, "Git index lock")
+	require.NoFileExists(t, filepath.Join(stage, "b.txt"))
+	savedLock, err := os.ReadFile(lock)
+	require.NoError(t, err)
+	require.Equal(t, "Git's lock\n", string(savedLock))
+	require.NoDirExists(t, copy.Dir())
+	require.NoError(t, os.Remove(lock))
+
+	restored, err := MakeCopy(t.Context(), repo, role, next, "HEAD")
+	require.NoError(t, err)
+	require.Equal(t, copy, restored)
+	require.NoDirExists(t, stage)
+	after, err := os.Lstat(filepath.Join(restored.Dir(), "a.txt"))
+	require.NoError(t, err)
+	assert.True(t, os.SameFile(file, after), "setup keeps the file left by the first checkout")
+	assert.FileExists(t, filepath.Join(restored.Dir(), "b.txt"))
+	assert.Equal(t, tip, runGit(t, restored.Dir(), "rev-parse", "HEAD"))
+	assert.Empty(t, runGit(t, restored.Dir(), "branch", "--show-current"))
+	assert.Empty(t, runGit(t, repo, "branch", "--list", next))
 }
 
 // TestOpenCopyAndMakeCopyForBothRoles verifies that OpenCopy returns false, nil

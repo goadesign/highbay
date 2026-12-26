@@ -1,6 +1,6 @@
-// This file recreates a working copy that was deleted while the control
-// plane held an interrupted update. Its staged files survive only in the
-// copy's registration in the project's repository, so Highbay writes them
+// This file recreates a missing working copy from the index Git keeps in
+// its registration. A caller supplies either a held update or proof that
+// the index matches the registered commit. Highbay writes the files
 // into a new private folder inside that registration, compares the folder
 // with the index, then publishes it at the copy's path with one rename that
 // never replaces anything there. Nothing is written into the published copy,
@@ -427,16 +427,7 @@ func recreateCopy(ctx context.Context, projectDir string, role Role, update Copy
 		return CopyRecreationLost, nil
 	}
 
-	// Finish the folder as ClaimCopyRecreation or a call that stopped left
-	// it: every entry already there must match the index, and only the
-	// names it lacks are written.
-	if _, err := c.stageEntries(ctx, stage, true); err != nil {
-		return 0, err
-	}
-	if err := c.writeMissing(ctx, stage); err != nil {
-		return 0, err
-	}
-	if _, err := c.stageEntries(ctx, stage, false); err != nil {
+	if err := c.completeStage(ctx, stage); err != nil {
 		return 0, err
 	}
 
@@ -461,18 +452,14 @@ func recreateCopy(ctx context.Context, projectDir string, role Role, update Copy
 		return CopyRecreationLost, nil
 	}
 	beforeRename()
-	err = renameat.NoReplace(unix.AT_FDCWD, stage, unix.AT_FDCWD, c.dir)
+	err = c.publishStage(stage)
 	switch {
 	case errors.Is(err, fs.ErrExist):
 		return c.occupiedState(ctx, role, update, recreation)
 	case errors.Is(err, renameat.ErrUnsupported) || errors.Is(err, unix.EXDEV):
 		return 0, &MissingCopyError{State: MissingCopyUnsupportedLocation}
 	case err != nil:
-		return 0, fmt.Errorf("publish the recreated working copy: %w", err)
-	}
-	// The rename must survive a crash before the caller records it.
-	if err := errors.Join(syncFolder(c.registration), syncFolder(c.project)); err != nil {
-		return 0, fmt.Errorf("save the recreated working copy's rename: %w", err)
+		return 0, err
 	}
 	return c.occupiedState(ctx, role, update, recreation)
 }
@@ -657,6 +644,30 @@ func (c *missingCopy) findRegistration(ctx context.Context, role Role, saved Wor
 // inspectRegistration checks the found registration's location, locks and
 // branch, then its index, reading only its HEAD, index and objects.
 func (c *missingCopy) inspectRegistration(ctx context.Context, update CopyAdvance) (MissingCopyState, error) {
+	state, err := c.inspectRegistrationLocation()
+	if err != nil || state != MissingCopyRecreatable {
+		return state, err
+	}
+	head, err := c.query(ctx, "symbolic-ref", "--quiet", "HEAD")
+	if exitCode(err) == 1 || err == nil && head != "refs/heads/"+update.Branch {
+		return MissingCopyBranchChanged, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	tip, err := c.query(ctx, "rev-parse", "--verify", "--quiet", "--end-of-options", head+"^{commit}")
+	if exitCode(err) == 1 || err == nil && tip != update.From && tip != update.To {
+		return MissingCopyBranchChanged, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return c.inspectIndex(ctx)
+}
+
+// inspectRegistrationLocation confirms the private folder can be renamed
+// to the copy's path and neither Git lock prevents reading its index.
+func (c *missingCopy) inspectRegistrationLocation() (MissingCopyState, error) {
 	parent, err := folderIdentity(c.project)
 	if err != nil {
 		return 0, fmt.Errorf("identify the project folder: %w", err)
@@ -679,21 +690,7 @@ func (c *missingCopy) inspectRegistration(ctx context.Context, update CopyAdvanc
 			return 0, fmt.Errorf("inspect %s in the working copy's registration: %w", lock.name, err)
 		}
 	}
-	head, err := c.query(ctx, "symbolic-ref", "--quiet", "HEAD")
-	if exitCode(err) == 1 || err == nil && head != "refs/heads/"+update.Branch {
-		return MissingCopyBranchChanged, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	tip, err := c.query(ctx, "rev-parse", "--verify", "--quiet", "--end-of-options", head+"^{commit}")
-	if exitCode(err) == 1 || err == nil && tip != update.From && tip != update.To {
-		return MissingCopyBranchChanged, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return c.inspectIndex(ctx)
+	return MissingCopyRecreatable, nil
 }
 
 // inspectIndex verifies the registration's index and reads its entries. It
@@ -759,6 +756,31 @@ func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error
 	}
 	c.index, c.staged = checksum, staged
 	return MissingCopyRecreatable, nil
+}
+
+// completeStage finishes a private folder whose entries all match the
+// index, then verifies that every staged file is present and matches.
+func (c missingCopy) completeStage(ctx context.Context, stage string) error {
+	if _, err := c.stageEntries(ctx, stage, true); err != nil {
+		return err
+	}
+	if err := c.writeMissing(ctx, stage); err != nil {
+		return err
+	}
+	_, err := c.stageEntries(ctx, stage, false)
+	return err
+}
+
+// publishStage moves the verified folder to the copy's path, replacing
+// nothing, and saves the rename before the caller records success.
+func (c missingCopy) publishStage(stage string) error {
+	if err := renameat.NoReplace(unix.AT_FDCWD, stage, unix.AT_FDCWD, c.dir); err != nil {
+		return fmt.Errorf("publish the recreated working copy: %w", err)
+	}
+	if err := errors.Join(syncFolder(c.registration), syncFolder(c.project)); err != nil {
+		return fmt.Errorf("save the recreated working copy's rename: %w", err)
+	}
+	return nil
 }
 
 // writeMissing writes the .git file and each staged file that the private

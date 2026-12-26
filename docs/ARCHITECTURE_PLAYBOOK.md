@@ -1082,7 +1082,17 @@ agreement revisions and the build state shown on the page.
 3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
 4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes generated contracts and clients and pins each service's implementation, command and composition owner in the import inventory. Highbay generates a command and initial service code for the services it composes. An adopted service keeps its existing command, constructors and interceptors. Highbay reads the pinned project's package imports to find the implementation used by its command. The base commit keeps the project's existing `eval/` module. When an adopted project lacks one, `makeDraft` renders the test module from the scaffold before the Architect edits the design. Story refresh resolves the new test module's Go dependencies in private compiler files against the captured project design. Highbay saves those files with the evaluated revision, and the first Build copies the exact files into its base. The Tester's preparation and report check read that published base to select the module, then regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
 5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;
-6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), then prepares the working copies. A missing copy with an interrupted update stops setup until the owner resolves the hold. Once the copies are available, Highbay registers the roles, releases the turns and asks the server to start the missing workers.
+6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it).
+   A missing copy with an interrupted update stops setup until the owner
+   resolves the hold. For other missing copies, testwriter creates a copy if
+   Git has no registration. If the registration survives and its unlocked
+   index matches the checked-out commit, testwriter restores the folder in that
+   registration. A lock, unfinished Git operation, staged changes or
+   unverifiable index stops setup with the registration intact. If a queued
+   Tester report still needs the missing folder, setup waits for the checker
+   to record that it could not open the copy before restoring it. After
+   preparing the copies, Highbay registers the roles,
+   releases the turns and asks the server to start the missing workers.
 
 | Affected services | Builders | Working copies |
 | --- | --- | --- |
