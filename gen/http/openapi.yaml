@@ -59300,6 +59300,10 @@ definitions:
         title: ProposalDeferral
         type: object
         properties:
+            agreement_ready:
+                type: boolean
+                description: Whether ordinary Agreement can proceed on the kept proposal without a review waiver.
+                example: true
             question_keys:
                 type: array
                 items:
@@ -59311,8 +59315,9 @@ definitions:
                     - Nihil est non praesentium cupiditate repudiandae doloremque.
                     - Ducimus rem ullam incidunt similique.
                     - Maxime velit est adipisci et.
-        description: A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.
+        description: A proposal kept for later, with the questions the owner can answer in Work and its current Agreement readiness.
         example:
+            agreement_ready: true
             question_keys:
                 - Fugit voluptatum.
                 - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -59320,6 +59325,7 @@ definitions:
                 - Maxime velit est adipisci et.
         required:
             - question_keys
+            - agreement_ready
     ProposeChangePayload:
         title: ProposeChangePayload
         type: object
@@ -89032,15 +89038,14 @@ definitions:
         properties:
             request:
                 type: object
-                description: The proposal, design question, Design update, agent request, person question, working copy review, or passing verdict.
+                description: The proposal ready for agreement, failed review, design question, Design update, agent request, person question, working copy review, or passing verdict.
                 example:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
                 anyOf:
                     - type: object
                       properties:
@@ -89119,16 +89124,26 @@ definitions:
                       required:
                         - type
                         - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - review_retry
+                        value:
+                            $ref: '#/definitions/WorkspaceProposal'
+                      required:
+                        - type
+                        - value
         description: One request for the project owner's attention.
         example:
             request:
-                type: agent
+                type: design_update
                 value:
-                    handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                    kind: question
-                    role: test_writer
-                    service_key: Expedita dolores fugit vero.
-                    summary: Debitis eligendi ut dignissimos delectus.
+                    change_id: Est amet et consectetur.
+                    request_revision: Soluta libero aut qui.
+                    summary: Debitis sit minus ratione.
+                    update_id: Est hic vitae.
         required:
             - request
     WorkspaceChange:
@@ -89158,7 +89173,7 @@ definitions:
                 example: Qui incidunt aperiam quasi modi.
             retry_review_id:
                 type: string
-                description: Exact current proposal review whose Skeptic start failed. Open the proposal at request_revision for recovery.
+                description: Exact current failed review that needs the owner's retry because no Skeptic is available. Open the proposal at request_revision.
                 example: review_zzfyiqx5rzacotkkrchx27jrqz
                 pattern: ^review_[a-z2-7]{26}$
             state:
@@ -89178,6 +89193,7 @@ definitions:
             action: none
             change_id: Amet vitae.
             deferral:
+                agreement_ready: true
                 question_keys:
                     - Fugit voluptatum.
                     - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89578,6 +89594,7 @@ definitions:
                     - action: none
                       change_id: Amet vitae.
                       deferral:
+                        agreement_ready: true
                         question_keys:
                             - Fugit voluptatum.
                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89599,6 +89616,7 @@ definitions:
                     - action: none
                       change_id: Amet vitae.
                       deferral:
+                        agreement_ready: true
                         question_keys:
                             - Fugit voluptatum.
                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89687,7 +89705,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceProposal'
-                description: Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.
+                description: Proposals available for agreement, including explicit review waivers and deferred proposals, newest original brief submission first, with ties by change ID.
                 example:
                     - change_id: Impedit iure ipsum non.
                       request_revision: Aut iure adipisci.
@@ -89745,29 +89763,26 @@ definitions:
                 description: Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.
                 example:
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
             waiting_agreement_details:
                 $ref: '#/definitions/WaitingAgreementDetails'
             waiting_agreements:
@@ -90008,6 +90023,7 @@ definitions:
                 - action: none
                   change_id: Amet vitae.
                   deferral:
+                    agreement_ready: true
                     question_keys:
                         - Fugit voluptatum.
                         - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -90029,6 +90045,7 @@ definitions:
                 - action: none
                   change_id: Amet vitae.
                   deferral:
+                    agreement_ready: true
                     question_keys:
                         - Fugit voluptatum.
                         - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -90689,29 +90706,26 @@ definitions:
             version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
             waiting:
                 - request:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
                 - request:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
                 - request:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
             waiting_agreement_details:
                 approval_blockers:
                     - change_id: "0"
@@ -90785,7 +90799,7 @@ definitions:
                 type: string
                 description: Plain-English summary of the proposed revision.
                 example: Eos sunt autem ut optio molestiae.
-        description: A saved change proposal awaiting the user's review.
+        description: A saved change proposal identified by its exact revision.
         example:
             change_id: Impedit iure ipsum non.
             request_revision: Aut iure adipisci.

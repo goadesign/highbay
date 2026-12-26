@@ -5461,12 +5461,15 @@ type ProposalCommandFiles struct {
 	NextCursor *string
 }
 
-// A saved choice to review a proposal later. The proposal stays available in
-// Work and its questions stay answerable.
+// A proposal kept for later, with the questions the owner can answer in Work
+// and its current Agreement readiness.
 type ProposalDeferral struct {
 	// Decision keys and ambiguity IDs still available to answer on this proposal.
 	// An empty list means there are no open questions.
 	QuestionKeys []string
+	// Whether ordinary Agreement can proceed on the kept proposal without a review
+	// waiver.
+	AgreementReady bool
 }
 
 // ProposeChangePayload is the payload type of the highbay service
@@ -10372,8 +10375,9 @@ type WorkspaceAgentRequest struct {
 
 // One request for the project owner's attention.
 type WorkspaceAttention struct {
-	// The proposal, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// The proposal ready for agreement, failed review, design question, Design
+	// update, agent request, person question, working copy review, or passing
+	// verdict.
 	Request WorkspaceRequest
 }
 
@@ -10387,10 +10391,10 @@ type WorkspaceChange struct {
 	State string
 	// The proposed revision when state is proposal.
 	RequestRevision *string
-	// Exact current proposal review whose Skeptic start failed. Open the proposal
-	// at request_revision for recovery.
+	// Exact current failed review that needs the owner's retry because no Skeptic
+	// is available. Open the proposal at request_revision.
 	RetryReviewID *ReviewID
-	// The owner's choice to review this exact proposed revision later, when saved.
+	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferral
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDelivery
@@ -10481,8 +10485,9 @@ type WorkspaceOverview struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChange
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposal
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -10541,7 +10546,7 @@ type WorkspaceOverview struct {
 	Migration *RepositoryMigration
 }
 
-// A saved change proposal awaiting the user's review.
+// A saved change proposal identified by its exact revision.
 type WorkspaceProposal struct {
 	// Identifier of the change with this proposal.
 	ChangeID string
@@ -23077,6 +23082,9 @@ type jsonProposalDeferralTransport struct {
 	// Decision keys and ambiguity IDs still available to answer on this proposal.
 	// An empty list means there are no open questions.
 	QuestionKeys []string `json:"question_keys"`
+	// Whether ordinary Agreement can proceed on the kept proposal without a review
+	// waiver.
+	AgreementReady *bool `json:"agreement_ready"`
 }
 
 // validatejsonProposalDeferralTransport checks decoded JSON before it becomes a service value.
@@ -23086,6 +23094,9 @@ func validatejsonProposalDeferralTransport(value *jsonProposalDeferralTransport)
 	}
 	if value.QuestionKeys == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_keys", "body"))
+	}
+	if value.AgreementReady == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreement_ready", "body"))
 	}
 	return err
 }
@@ -37181,8 +37192,9 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 
 // jsonWorkspaceAttentionTransport stores JSON fields until they have been validated.
 type jsonWorkspaceAttentionTransport struct {
-	// The proposal, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// The proposal ready for agreement, failed review, design question, Design
+	// update, agent request, person question, working copy review, or passing
+	// verdict.
 	Request *jsonWorkspaceRequestTransport `json:"request"`
 }
 
@@ -37249,6 +37261,13 @@ func validatejsonWorkspaceAttentionTransport(value *jsonWorkspaceAttentionTransp
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "review_retry":
+				actual, _ := value.Request.AsReviewRetry()
+				if actual != nil {
+					if err2 := validatejsonWorkspaceProposalTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -37266,10 +37285,10 @@ type jsonWorkspaceChangeTransport struct {
 	State *string `json:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `json:"request_revision,omitempty"`
-	// Exact current proposal review whose Skeptic start failed. Open the proposal
-	// at request_revision for recovery.
+	// Exact current failed review that needs the owner's retry because no Skeptic
+	// is available. Open the proposal at request_revision.
 	RetryReviewID *jsonReviewIDTransport `json:"retry_review_id,omitempty"`
-	// The owner's choice to review this exact proposed revision later, when saved.
+	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *jsonProposalDeferralTransport `json:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
@@ -37501,8 +37520,9 @@ type jsonWorkspaceOverviewTransport struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*jsonWorkspaceChangeTransport `json:"designing"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*jsonWorkspaceProposalTransport `json:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -65954,6 +65974,7 @@ type jsonWorkspaceRequestTransport struct {
 	WorkingCopyReview *jsonWorkspaceWorkingCopyReviewTransport
 	PersonQuestion    *jsonPersonQuestionRequestTransport
 	Verdict           *jsonWorkspaceVerdictTransport
+	ReviewRetry       *jsonWorkspaceProposalTransport
 }
 
 // jsonWorkspaceRequestTransportKind identifies the selected branch of jsonWorkspaceRequestTransport.
@@ -65967,6 +65988,7 @@ const (
 	jsonWorkspaceRequestTransportKindWorkingCopyReview jsonWorkspaceRequestTransportKind = "working_copy_review"
 	jsonWorkspaceRequestTransportKindPersonQuestion    jsonWorkspaceRequestTransportKind = "person_question"
 	jsonWorkspaceRequestTransportKindVerdict           jsonWorkspaceRequestTransportKind = "verdict"
+	jsonWorkspaceRequestTransportKindReviewRetry       jsonWorkspaceRequestTransportKind = "review_retry"
 )
 
 // Kind returns the selected branch.
@@ -66107,6 +66129,25 @@ func (u *jsonWorkspaceRequestTransport) SetVerdict(value *jsonWorkspaceVerdictTr
 	u.Verdict = value
 }
 
+// newjsonWorkspaceRequestTransportReviewRetry creates jsonWorkspaceRequestTransport with its review_retry branch selected.
+func newjsonWorkspaceRequestTransportReviewRetry(value *jsonWorkspaceProposalTransport) jsonWorkspaceRequestTransport {
+	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindReviewRetry, ReviewRetry: value}
+}
+
+// AsReviewRetry returns the review_retry branch when it is selected.
+func (u jsonWorkspaceRequestTransport) AsReviewRetry() (_ *jsonWorkspaceProposalTransport, ok bool) {
+	if u.kind != jsonWorkspaceRequestTransportKindReviewRetry {
+		return
+	}
+	return u.ReviewRetry, true
+}
+
+// SetReviewRetry selects the review_retry branch.
+func (u *jsonWorkspaceRequestTransport) SetReviewRetry(value *jsonWorkspaceProposalTransport) {
+	u.kind = jsonWorkspaceRequestTransportKindReviewRetry
+	u.ReviewRetry = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u jsonWorkspaceRequestTransport) Validate() error {
 	switch u.kind {
@@ -66145,10 +66186,15 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
 		}
 		return nil
+	case jsonWorkspaceRequestTransportKindReviewRetry:
+		if u.ReviewRetry == nil {
+			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("type", "jsonWorkspaceRequestTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRetry)})
 	}
 }
 
@@ -66173,6 +66219,8 @@ func (u jsonWorkspaceRequestTransport) MarshalJSON() ([]byte, error) {
 		value = u.PersonQuestion
 	case jsonWorkspaceRequestTransportKindVerdict:
 		value = u.Verdict
+	case jsonWorkspaceRequestTransportKindReviewRetry:
+		value = u.ReviewRetry
 	default:
 		return nil, fmt.Errorf("unexpected jsonWorkspaceRequestTransport branch %q", u.kind)
 	}
@@ -66272,8 +66320,17 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonWorkspaceRequestTransportKindVerdict
 		u.Verdict = value
+	case string(jsonWorkspaceRequestTransportKindReviewRetry):
+		var value *jsonWorkspaceProposalTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkspaceRequestTransportKindReviewRetry
+		u.ReviewRetry = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRetry)})
 	}
 	return u.Validate()
 }
@@ -97170,7 +97227,9 @@ func EncodeProposalDeferral(in *ProposalDeferral) ([]byte, error) {
 	}
 	var body *jsonProposalDeferralTransport
 	{
-		body = &jsonProposalDeferralTransport{}
+		body = &jsonProposalDeferralTransport{
+			AgreementReady: &in.AgreementReady,
+		}
 		body.QuestionKeys = make([]string, len(in.QuestionKeys))
 		for i, val := range in.QuestionKeys {
 			body.QuestionKeys[i] = val
@@ -97203,7 +97262,9 @@ func ValidateProposalDeferralValue(in *ProposalDeferral) error {
 
 	var body *jsonProposalDeferralTransport
 	{
-		body = &jsonProposalDeferralTransport{}
+		body = &jsonProposalDeferralTransport{
+			AgreementReady: &in.AgreementReady,
+		}
 		body.QuestionKeys = make([]string, len(in.QuestionKeys))
 		for i, val := range in.QuestionKeys {
 			body.QuestionKeys[i] = val
@@ -97240,7 +97301,9 @@ func DecodeProposalDeferral(data []byte) (out *ProposalDeferral, err error) {
 		return out, fmt.Errorf("validate ProposalDeferral JSON: %w", err)
 	}
 	{
-		out = &ProposalDeferral{}
+		out = &ProposalDeferral{
+			AgreementReady: *body.AgreementReady,
+		}
 		out.QuestionKeys = make([]string, len(body.QuestionKeys))
 		for i, val := range body.QuestionKeys {
 			out.QuestionKeys[i] = val
@@ -132909,6 +132972,15 @@ func EncodeWorkspaceAttention(in *WorkspaceAttention) ([]byte, error) {
 			u := requestValue
 			u.SetVerdict((*jsonWorkspaceVerdictTransport)(obj))
 			requestValue = u
+		case "review_retry":
+			actual, _ := in.Request.AsReviewRetry()
+			var obj *jsonWorkspaceProposalTransport
+			if actual != nil {
+				obj = encodeWorkspaceProposalToWorkspaceProposalTransport2(actual)
+			}
+			u := requestValue
+			u.SetReviewRetry((*jsonWorkspaceProposalTransport)(obj))
+			requestValue = u
 		}
 		body.Request = &requestValue
 	}
@@ -133004,6 +133076,15 @@ func ValidateWorkspaceAttentionValue(in *WorkspaceAttention) error {
 			}
 			u := requestValue
 			u.SetVerdict((*jsonWorkspaceVerdictTransport)(obj))
+			requestValue = u
+		case "review_retry":
+			actual, _ := in.Request.AsReviewRetry()
+			var obj *jsonWorkspaceProposalTransport
+			if actual != nil {
+				obj = encodeWorkspaceProposalToWorkspaceProposalTransport2(actual)
+			}
+			u := requestValue
+			u.SetReviewRetry((*jsonWorkspaceProposalTransport)(obj))
 			requestValue = u
 		}
 		body.Request = &requestValue
@@ -133103,6 +133184,15 @@ func DecodeWorkspaceAttention(data []byte) (out *WorkspaceAttention, err error) 
 			}
 			u := out.Request
 			u.SetVerdict((*WorkspaceVerdict)(obj))
+			out.Request = u
+		case "review_retry":
+			actual, _ := body.Request.AsReviewRetry()
+			var obj *WorkspaceProposal
+			if actual != nil {
+				obj = decodeWorkspaceProposalTransportToWorkspaceProposal(actual)
+			}
+			u := out.Request
+			u.SetReviewRetry((*WorkspaceProposal)(obj))
 			out.Request = u
 		}
 	}
@@ -134363,10 +134453,10 @@ func EncodeWorkspaceVerdict(in *WorkspaceVerdict) ([]byte, error) {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport4(in.EarlyAgreementReview)
 		}
 		if in.WaitingEnhancement != nil {
-			body.WaitingEnhancement = encodeWorkspaceProposalToWorkspaceProposalTransport3(in.WaitingEnhancement)
+			body.WaitingEnhancement = encodeWorkspaceProposalToWorkspaceProposalTransport4(in.WaitingEnhancement)
 		}
 		if in.BlockingDefectProposal != nil {
-			body.BlockingDefectProposal = encodeWorkspaceProposalToWorkspaceProposalTransport2(in.BlockingDefectProposal)
+			body.BlockingDefectProposal = encodeWorkspaceProposalToWorkspaceProposalTransport3(in.BlockingDefectProposal)
 		}
 	}
 	if err := validatejsonWorkspaceVerdictTransport(body); err != nil {
@@ -134409,10 +134499,10 @@ func ValidateWorkspaceVerdictValue(in *WorkspaceVerdict) error {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport4(in.EarlyAgreementReview)
 		}
 		if in.WaitingEnhancement != nil {
-			body.WaitingEnhancement = encodeWorkspaceProposalToWorkspaceProposalTransport3(in.WaitingEnhancement)
+			body.WaitingEnhancement = encodeWorkspaceProposalToWorkspaceProposalTransport4(in.WaitingEnhancement)
 		}
 		if in.BlockingDefectProposal != nil {
-			body.BlockingDefectProposal = encodeWorkspaceProposalToWorkspaceProposalTransport2(in.BlockingDefectProposal)
+			body.BlockingDefectProposal = encodeWorkspaceProposalToWorkspaceProposalTransport3(in.BlockingDefectProposal)
 		}
 	}
 	if err := validatejsonWorkspaceVerdictTransport(body); err != nil {
@@ -138052,7 +138142,9 @@ func decodePromotionApprovalTransportToPromotionApproval(v *jsonPromotionApprova
 }
 
 func decodeProposalDeferralTransportToProposalDeferral(v *jsonProposalDeferralTransport) *ProposalDeferral {
-	res := &ProposalDeferral{}
+	res := &ProposalDeferral{
+		AgreementReady: *v.AgreementReady,
+	}
 	res.QuestionKeys = make([]string, len(v.QuestionKeys))
 	for i, val := range v.QuestionKeys {
 		res.QuestionKeys[i] = val
@@ -142540,6 +142632,15 @@ func decodeWorkspaceAttentionTransportToWorkspaceAttention(v *jsonWorkspaceAtten
 		}
 		u := res.Request
 		u.SetVerdict((*WorkspaceVerdict)(obj))
+		res.Request = u
+	case "review_retry":
+		actual, _ := v.Request.AsReviewRetry()
+		var obj *WorkspaceProposal
+		if actual != nil {
+			obj = decodeWorkspaceProposalTransportToWorkspaceProposal(actual)
+		}
+		u := res.Request
+		u.SetReviewRetry((*WorkspaceProposal)(obj))
 		res.Request = u
 	}
 
@@ -147908,7 +148009,9 @@ func encodePromotionApprovalToPromotionApprovalTransport4(v *PromotionApproval) 
 }
 
 func encodeProposalDeferralToProposalDeferralTransport(v *ProposalDeferral) *jsonProposalDeferralTransport {
-	res := &jsonProposalDeferralTransport{}
+	res := &jsonProposalDeferralTransport{
+		AgreementReady: &v.AgreementReady,
+	}
 	res.QuestionKeys = make([]string, len(v.QuestionKeys))
 	for i, val := range v.QuestionKeys {
 		res.QuestionKeys[i] = val
@@ -154289,6 +154392,15 @@ func encodeWorkspaceAttentionToWorkspaceAttentionTransport(v *WorkspaceAttention
 		u := requestValue
 		u.SetVerdict((*jsonWorkspaceVerdictTransport)(obj))
 		requestValue = u
+	case "review_retry":
+		actual, _ := v.Request.AsReviewRetry()
+		var obj *jsonWorkspaceProposalTransport
+		if actual != nil {
+			obj = encodeWorkspaceProposalToWorkspaceProposalTransport2(actual)
+		}
+		u := requestValue
+		u.SetReviewRetry((*jsonWorkspaceProposalTransport)(obj))
+		requestValue = u
 	}
 	res.Request = &requestValue
 
@@ -154394,6 +154506,16 @@ func encodeWorkspaceProposalToWorkspaceProposalTransport3(v *WorkspaceProposal) 
 	return res
 }
 
+func encodeWorkspaceProposalToWorkspaceProposalTransport4(v *WorkspaceProposal) *jsonWorkspaceProposalTransport {
+	res := &jsonWorkspaceProposalTransport{
+		ChangeID:        &v.ChangeID,
+		Summary:         &v.Summary,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeWorkspaceQuestionToWorkspaceQuestionTransport(v *WorkspaceQuestion) *jsonWorkspaceQuestionTransport {
 	res := &jsonWorkspaceQuestionTransport{
 		DecisionKey:     &v.DecisionKey,
@@ -154420,10 +154542,10 @@ func encodeWorkspaceVerdictToWorkspaceVerdictTransport(v *WorkspaceVerdict) *jso
 		res.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport4(v.EarlyAgreementReview)
 	}
 	if v.WaitingEnhancement != nil {
-		res.WaitingEnhancement = encodeWorkspaceProposalToWorkspaceProposalTransport3(v.WaitingEnhancement)
+		res.WaitingEnhancement = encodeWorkspaceProposalToWorkspaceProposalTransport4(v.WaitingEnhancement)
 	}
 	if v.BlockingDefectProposal != nil {
-		res.BlockingDefectProposal = encodeWorkspaceProposalToWorkspaceProposalTransport2(v.BlockingDefectProposal)
+		res.BlockingDefectProposal = encodeWorkspaceProposalToWorkspaceProposalTransport3(v.BlockingDefectProposal)
 	}
 
 	return res
@@ -181539,6 +181661,13 @@ func validateProposalDeferralJSONValue(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "agreement_ready":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether ordinary Agreement can proceed on the kept proposal without a review waiver.",
+			); err != nil {
+				return err
+			}
 		case "question_keys":
 			if err := validateProposalDeferralJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -181548,6 +181677,7 @@ func validateProposalDeferralJSONValue(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"agreement_ready",
 				"question_keys",
 			})
 		}
@@ -197124,7 +197254,7 @@ func validateWorkspaceAttentionJSONValue(path string, value any, description str
 		case "request":
 			if err := validateWorkspaceAttentionJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The proposal, design question, Design update, agent request, person question, working copy review, or passing verdict.",
+				typed[key], "The proposal ready for agreement, failed review, design question, Design update, agent request, person question, working copy review, or passing verdict.",
 			); err != nil {
 				return err
 			}
@@ -197178,6 +197308,8 @@ func validateWorkspaceAttentionJSONValue2(path string, value any, description st
 		return validatePersonQuestionRequestJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "verdict":
 		return validateWorkspaceAttentionJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
+	case "review_retry":
+		return validateWorkspaceAttentionJSONValue3(generatedJSONChildPath(path, "value", false), branch, "Open this exact proposal's Overview to retry starting its Skeptic.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -197544,7 +197676,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 		case "deferral":
 			if err := validateProposalDeferralJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The owner's choice to review this exact proposed revision later, when saved.",
+				typed[key], "Work status for this exact proposal when the owner keeps it for later.",
 			); err != nil {
 				return err
 			}
@@ -197565,7 +197697,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 		case "retry_review_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact current proposal review whose Skeptic start failed. Open the proposal at request_revision for recovery.",
+				typed[key], "Exact current failed review that needs the owner's retry because no Skeptic is available. Open the proposal at request_revision.",
 			); err != nil {
 				return err
 			}
@@ -197796,7 +197928,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "ready_proposals":
 			if err := validateWorkspaceOverviewJSONValue13(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.",
+				typed[key], "Proposals available for agreement, including explicit review waivers and deferred proposals, newest original brief submission first, with ties by change ID.",
 			); err != nil {
 				return err
 			}
@@ -223413,6 +223545,12 @@ func checkWorkspaceAttentionWorkspaceAttentionValue(in *WorkspaceAttention, acti
 		if branch1, ok := in.Request.AsVerdict(); ok {
 			_ = branch1
 			if suffix, err := checkWorkspaceAttentionWorkspaceVerdictValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "request", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Request.AsReviewRetry(); ok {
+			_ = branch1
+			if suffix, err := checkWorkspaceAttentionWorkspaceProposalValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "request", false), "value", false) + suffix, err
 			}
 		}

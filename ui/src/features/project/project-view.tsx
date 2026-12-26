@@ -3,7 +3,6 @@ import React, { useLayoutEffect } from "react";
 import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, restoreWorkReadingPlace } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
-import { hasAvailableSkeptic } from "../../domain/roles";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
 
@@ -187,23 +186,27 @@ export function ProjectHome({
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Requests and designs">
         <h2>Requests and designs</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => {
-          const reviewFailed = change.retry_review_id !== undefined && !hasAvailableSkeptic(workspace.team.roles);
-          const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
-          const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
+          const reviewFailed = change.retry_review_id !== undefined;
+          const proposalRequest = workspace.waiting.find(({ request }) => (request.type === "proposal" || request.type === "question") &&
+            request.value.change_id === change.change_id && request.value.request_revision === change.request_revision)?.request.type;
           const kept = change.deferral;
           const count = kept?.question_keys.length ?? 0;
+          const keptLabel = kept === undefined ? undefined : [
+            "Kept for later",
+            ...(count === 0 ? [] : [`${count} ${count === 1 ? "question" : "questions"}`]),
+            ...(reviewFailed ? ["Review couldn’t start"] : kept.agreement_ready ? ["Ready to review"] : []),
+          ].join(" · ");
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
           const rowState = change.state !== "proposal"
             ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
-            : reviewFailed ? "Review couldn’t start" : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
+            : reviewFailed ? "Review couldn’t start" : proposalRequest === "question" ? "Question open" :
+              proposalRequest === "proposal" ? "Review design" : "Design";
           return (
             <ProjectChangeRow
               key={change.change_id}
               change={change}
-              state={kept === undefined ? rowState : reviewFailed ? "Kept for later · Review couldn’t start" :
-                count === 0 ? (isReady ? "Kept for later · Ready to review" : "Kept for later") :
-                `Kept for later · ${count} ${count === 1 ? "question" : "questions"}`}
+              state={keptLabel ?? rowState}
               kept={kept !== undefined}
               proposalRevision={reviewFailed || inOpenBuild || kept !== undefined ? change.request_revision : undefined}
               onNavigate={onNavigate}
@@ -231,7 +234,7 @@ export function ProjectHome({
 // ProjectChangeRow opens the current change, a replacement proposal revision on
 // an active build, or its exact merged verdict.
 function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }: {
-  change: Pick<WorkspaceChange, "change_id" | "summary">;
+  change: Pick<WorkspaceChange, "change_id" | "summary" | "retry_review_id">;
   state?: string;
   proposalRevision?: string;
   verdictRunID?: string;
@@ -241,7 +244,8 @@ function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept,
   const address: WorkspaceAddress = verdictRunID !== undefined
     ? { kind: "verdict", id: change.change_id, runID: verdictRunID }
     : proposalRevision !== undefined
-      ? { kind: "change", id: change.change_id, proposal: { revision: proposalRevision } }
+      ? { kind: "change", id: change.change_id, proposal: change.retry_review_id === undefined
+        ? { revision: proposalRevision } : { revision: proposalRevision, focus: "review-retry" } }
       : { kind: "change", id: change.change_id };
   return (
     <li tabIndex={kept ? -1 : undefined}

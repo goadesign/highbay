@@ -31,12 +31,6 @@ export function canStartRoleSession(
     (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
 }
 
-// hasAvailableSkeptic reports whether the team already has a Skeptic that can take its queue.
-export function hasAvailableSkeptic(roles: readonly TeamRoleState[]): boolean {
-  return roles.some((role) => role.role === "skeptic" &&
-    (role.availability === "running" || role.availability === "connected"));
-}
-
 // canRestartErroredRole reports whether Highbay can restart an errored agent
 // directly from the UI.
 export function canRestartErroredRole(

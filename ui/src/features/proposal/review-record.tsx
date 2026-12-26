@@ -94,13 +94,13 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
         ))}
       </>}
       {repairFindings.length === 0 ? null : <>
-        <p className="dp-group">Being addressed</p>
+        <p className="dp-group">Outstanding repairs</p>
         {repairFindings.map((item) => (
           <article className="dp-entry" key={item.id}>
             {reviewHead(item)}
             <p>
               {snapshot.defects_to_recheck.includes(item.id)
-                ? "Waiting for the Skeptic to recheck the repair."
+                ? "The Skeptic needs to recheck this repair."
                 : "The Architect is revising this part of the design."}
             </p>
           </article>

@@ -1097,7 +1097,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .ui-button {
       transition: transform 80ms var(--ease-standard);
     }
-    .ui-button:active:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
+    .ui-button:active:not(:disabled, :where([data-waiting], [aria-busy=true][aria-disabled=true])) {
       transform: scale(.985);
     }
   }
@@ -1107,7 +1107,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .ui-button:is(:disabled, :where([aria-busy=true][aria-disabled=true])) {
+  .ui-button:is(:disabled, :where([data-waiting], [aria-busy=true][aria-disabled=true])) {
     opacity: .55;
     cursor: not-allowed;
     box-shadow: none;
@@ -1122,12 +1122,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 14.5px;
     font-weight: 600;
   }
-  .ui-button[data-variant=primary]:hover:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
+  .ui-button[data-variant=primary]:hover:not(:disabled, :where([data-waiting], [aria-busy=true][aria-disabled=true])) {
     opacity: .92;
     background-color: var(--accent);
   }
-  .ui-button[data-variant=primary]:is(:disabled, :where([aria-busy=true][aria-disabled=true])),
-  .ui-button[data-variant=secondary][aria-busy=true][aria-disabled=true]:not(:disabled) {
+  .ui-button[data-variant=primary]:is(:disabled, :where([data-waiting], [aria-busy=true][aria-disabled=true])),
+  .ui-button[data-variant=secondary]:where([data-waiting], [aria-busy=true][aria-disabled=true]):not(:disabled) {
     opacity: 1;
     background-color: var(--surface-2);
     border-color: var(--border-strong);
@@ -1264,6 +1264,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-alert > p {
     overflow-wrap: anywhere;
+  }
+  .ui-alert > p + p {
+    margin-block-start: var(--s2);
+  }
+  .ui-alert > p + .ui-button {
+    margin-block-start: var(--s3);
   }
   .ui-alert[data-variant=warning] {
     border-color: var(--warning);
@@ -3207,6 +3213,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .discover-opening h1[tabindex="-1"],
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"],
+  .design-studio-lead h1[tabindex="-1"],
   .adoption-card h2[tabindex="-1"],
   .adoption-blockers :is(h1, h2)[tabindex="-1"],
   .repair-card h2[tabindex="-1"] {
@@ -3215,6 +3222,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+  .design-studio-lead h1[tabindex="-1"]:focus:not(:focus-visible),
+  .ui-question-card h2[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
@@ -3223,6 +3232,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .discover-opening h1[tabindex="-1"]:focus-visible,
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible,
+  .design-studio-lead h1[tabindex="-1"]:focus-visible,
+  .ui-question-card h2[tabindex="-1"]:focus-visible,
   .adoption-card h2[tabindex="-1"]:focus-visible,
   .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
   .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
@@ -6457,7 +6468,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-inline-size: 0;
   }
   .design-studio-lead h1 {
-    flex: 1 1 0;
     min-inline-size: 0;
     margin: 0;
     color: var(--text);
@@ -6812,13 +6822,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: var(--r-lg);
     background: var(--surface);
   }
-  .review-summary-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s2);
+  .design-studio-head > [data-review-retry] {
+    max-inline-size: 75ch;
   }
-  .review-summary-title h2 {
+  .review-summary h2 {
     margin: 0;
     font: 650 15px/1.3 var(--font);
   }
@@ -38905,9 +38912,6 @@ return role !== "test_repair" && role !== "legacy_cleanup";
 function canStartRoleSession(role) {
 return role.availability === "stopped" && isConfigurableAgentRole(role.role) && (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
 }
-function hasAvailableSkeptic(roles) {
-return roles.some((role) => role.role === "skeptic" && (role.availability === "running" || role.availability === "connected"));
-}
 function canRestartErroredRole(role) {
 return role.state === "error" && isConfigurableAgentRole(role.role) && (role.availability === "running" || role.availability === "stopped");
 }
@@ -39768,6 +39772,7 @@ return {
 disabled: disabled === !0 || availability === "unavailable" && !busy,
 "aria-disabled": waits ? !0 : ariaDisabled,
 "aria-busy": busy || void 0,
+"data-waiting": availability === "reconnecting" || void 0,
 onClick: waits ? ignorePress : onClick
 };
 }
@@ -46530,7 +46535,7 @@ let query = new URLSearchParams({ change: address.id });
 if (address.discover)
 return query.set("stage", "discover"), "/views?" + query;
 if (address.proposal !== void 0) {
-query.set("revision", address.proposal.revision), address.proposal.saved && query.set("version", "saved"), address.proposal.decision !== void 0 && query.set("decision", address.proposal.decision);
+query.set("revision", address.proposal.revision), address.proposal.saved && query.set("version", "saved"), address.proposal.focus !== void 0 && query.set("focus", address.proposal.focus), address.proposal.decision !== void 0 && query.set("decision", address.proposal.decision);
 let receipt = address.proposal.receipt;
 receipt?.kind === "update" ? query.set("answer-update", receipt.updateID) : receipt !== void 0 && query.set("recorded-answer", receipt.decisionKey);
 let walk = address.proposal.walk;
@@ -46561,11 +46566,11 @@ let saved = query.get("version") === "saved" ? !0 : void 0, walk = walkFromURL(q
 if (walk !== void 0) return { kind: "change", id: change, proposal: { revision, saved, walk } };
 let design2 = designFromURL(query, !0);
 if (design2 !== void 0) return { kind: "change", id: change, proposal: { revision, saved, design: design2 } };
-let update = query.get("answer-update"), recorded = query.get("recorded-answer"), receipt = update ? { kind: "update", updateID: update } : recorded ? { kind: "recorded", decisionKey: recorded } : void 0;
-return { kind: "change", id: change, proposal: {
+let update = query.get("answer-update"), recorded = query.get("recorded-answer"), receipt = update ? { kind: "update", updateID: update } : recorded ? { kind: "recorded", decisionKey: recorded } : void 0, decision = query.get("decision") || void 0;
+return saved === void 0 && decision === void 0 && receipt === void 0 && query.get("focus") === "review-retry" ? { kind: "change", id: change, proposal: { revision, focus: "review-retry" } } : { kind: "change", id: change, proposal: {
 revision,
 saved,
-decision: query.get("decision") || void 0,
+decision,
 receipt
 } };
 }
@@ -94561,7 +94566,7 @@ let tabs = [
 return showChanges && tabs.push({ id: "changes", label: "Before and after", address: designAddress({ kind: "changes" }) }), /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("header", { className: "design-studio-head", children: [
 eyebrow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "design-studio-eyebrow", children: eyebrow }),
 /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("div", { className: "design-studio-title-row", children: [
-/* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "design-studio-lead section-heading", children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("h1", { tabIndex: proposalArrival === void 0 ? void 0 : -1, "data-proposal-arrival": proposalArrival, children: title }) }),
+/* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "design-studio-lead section-heading", children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("h1", { tabIndex: -1, "data-proposal-arrival": proposalArrival, children: title }) }),
 actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "design-studio-actions", children: actions })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("nav", { className: "overview-tabs", "aria-label": "Design studio", children: tabs.map((tab) => /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(
@@ -95860,11 +95865,14 @@ design: { kind: "document", update: request.value.update_id }
 } : {
 kind: "change",
 id: request.value.change_id,
-proposal: {
+proposal: request.type === "review_retry" ? {
+revision: request.value.request_revision,
+focus: "review-retry"
+} : {
 revision: request.value.request_revision,
 decision: request.type === "question" ? request.value.decision_key : void 0
 }
-}, badgeVariant = request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : "Review proposal";
+}, badgeVariant = request.type === "design_update" || request.type === "review_retry" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : request.type === "review_retry" ? "Review couldn\u2019t start. Retry review" : "Review proposal";
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(
 WorkspaceLink,
 {
@@ -96021,7 +96029,7 @@ let { kind, handle } = request.value;
 return "agent:".concat(kind, ":").concat(handle);
 }
 let key = "".concat(request.value.change_id, "/").concat(request.type);
-return request.type === "design_update" ? "".concat(key, "/").concat(request.value.update_id) : request.type === "question" ? "".concat(key, "/").concat(request.value.decision_key) : request.type === "verdict" ? "".concat(key, "/").concat(request.value.run_id) : key;
+return request.type === "design_update" ? "".concat(key, "/").concat(request.value.update_id) : request.type === "question" ? "".concat(key, "/").concat(request.value.decision_key) : request.type === "verdict" ? "".concat(key, "/").concat(request.value.run_id) : request.type === "review_retry" ? "".concat(key, "/").concat(request.value.request_revision) : key;
 }
 
 var import_react32 = __toESM(require_react());
@@ -111591,9 +111599,13 @@ additionalProperties: !1
 ProposalDeferral: {
 type: "object",
 required: [
-"question_keys"
+"question_keys",
+"agreement_ready"
 ],
 properties: {
+agreement_ready: {
+type: "boolean"
+},
 question_keys: {
 type: "array",
 items: {
@@ -120925,6 +120937,25 @@ $ref: "#/$defs/WorkspaceVerdict"
 }
 },
 additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"review_retry"
+]
+},
+value: {
+$ref: "#/$defs/WorkspaceProposal"
+}
+},
+additionalProperties: !1
 }
 ]
 }
@@ -124206,12 +124237,16 @@ children: [
 workspace.designing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("section", { className: "project-band", "aria-label": "Requests and designs", children: [
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("h2", { children: "Requests and designs" }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("ul", { className: "workspace-rows", children: workspace.designing.map((change) => {
-let reviewFailed = change.retry_review_id !== void 0 && !hasAvailableSkeptic(workspace.team.roles), hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id), isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id), kept = change.deferral, count3 = kept?.question_keys.length ?? 0, inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewFailed ? "Review couldn\u2019t start" : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
+let reviewFailed = change.retry_review_id !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, kept = change.deferral, count3 = kept?.question_keys.length ?? 0, keptLabel = kept === void 0 ? void 0 : [
+"Kept for later",
+...count3 === 0 ? [] : ["".concat(count3, " ").concat(count3 === 1 ? "question" : "questions")],
+...reviewFailed ? ["Review couldn\u2019t start"] : kept.agreement_ready ? ["Ready to review"] : []
+].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewFailed ? "Review couldn\u2019t start" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design";
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 ProjectChangeRow,
 {
 change,
-state: kept === void 0 ? rowState : reviewFailed ? "Kept for later \xB7 Review couldn\u2019t start" : count3 === 0 ? isReady ? "Kept for later \xB7 Ready to review" : "Kept for later" : "Kept for later \xB7 ".concat(count3, " ").concat(count3 === 1 ? "question" : "questions"),
+state: keptLabel ?? rowState,
 kept: kept !== void 0,
 proposalRevision: reviewFailed || inOpenBuild || kept !== void 0 ? change.request_revision : void 0,
 onNavigate
@@ -124241,7 +124276,7 @@ setAside2
 ] });
 }
 function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }) {
-let address = verdictRunID !== void 0 ? { kind: "verdict", id: change.change_id, runID: verdictRunID } : proposalRevision !== void 0 ? { kind: "change", id: change.change_id, proposal: { revision: proposalRevision } } : { kind: "change", id: change.change_id };
+let address = verdictRunID !== void 0 ? { kind: "verdict", id: change.change_id, runID: verdictRunID } : proposalRevision !== void 0 ? { kind: "change", id: change.change_id, proposal: change.retry_review_id === void 0 ? { revision: proposalRevision } : { revision: proposalRevision, focus: "review-retry" } } : { kind: "change", id: change.change_id };
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 "li",
 {
@@ -126091,7 +126126,7 @@ let published = savedProposal ?? card, changed = opened !== void 0 && opened.rev
 kind: "change",
 id: current.id,
 proposal: { revision: opened.revision, walk: opened.walk }
-}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || returningToOverview && !options.editingProposal(current)), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
+}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || (opened.focus === "review-retry" || returningToOverview) && !options.editingProposal(current)), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
 if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
@@ -126136,7 +126171,7 @@ kind: "change",
 id: current.id,
 proposal: { revision: requested, receipt: { kind: "update", updateID: update.update_id } }
 } };
-let followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
+let followAddress = pinEarlierDesign ? { ...current, proposal: opened.focus === "review-retry" ? { revision: opened.revision, saved: !0 } : { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }
 function stageKeyFor(stage) {
@@ -141252,10 +141287,10 @@ reviewHead(item),
 ] }, item.id))
 ] }),
 repairFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("p", { className: "dp-group", children: "Being addressed" }),
+/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("p", { className: "dp-group", children: "Outstanding repairs" }),
 repairFindings.map((item) => /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("article", { className: "dp-entry", children: [
 reviewHead(item),
-/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("p", { children: snapshot.defects_to_recheck.includes(item.id) ? "Waiting for the Skeptic to recheck the repair." : "The Architect is revising this part of the design." })
+/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("p", { children: snapshot.defects_to_recheck.includes(item.id) ? "The Skeptic needs to recheck this repair." : "The Architect is revising this part of the design." })
 ] }, item.id))
 ] })
 ] });
@@ -141278,6 +141313,7 @@ onToggleReview,
 documentEditing,
 documentHistory,
 notice,
+reviewRecovery,
 historical,
 exportAgreed,
 onQuestion,
@@ -141304,6 +141340,7 @@ reviewOpen,
 documentEditing,
 documentHistory,
 notice,
+designNotices: reviewRecovery,
 historical,
 exportAgreed,
 onQuestion,
@@ -144096,12 +144133,19 @@ async function retry(button) {
 setStarting(!0), setFailure(void 0);
 try {
 let result = await request("retry_design_review", { change_id: changeID, review_id: reviewID });
-(result.ok || result.status === 409) && (button === document.activeElement && button.closest("main")?.querySelector("h1")?.focus({ preventScroll: !0 }), result.ok && setAvailable(!0), await onRefresh()), result.ok || setFailure(result.message);
+if (result.ok || result.status === 409) {
+if (button === document.activeElement) {
+let main = button.closest("main");
+(main?.querySelector("h1:not(.highbay-visually-hidden), .ui-question-card h2[tabindex='-1']") ?? main?.closest("#highbay-workspace-view"))?.focus({ preventScroll: !0 });
+}
+result.ok && setAvailable(!0), await onRefresh();
+}
+result.ok || setFailure(result.message);
 } finally {
 setStarting(!1);
 }
 }
-return available ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { className: "overview-status", role: "status", children: "Waiting for the Skeptic." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", children: [
+return available ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { className: "overview-status", role: "status", children: "Waiting for the Skeptic." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-retry": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "The design review couldn\u2019t start." }),
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "alert", children: failure2 }),
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
@@ -144745,8 +144789,11 @@ return;
 forgetDraft(editorKey, activeDraft), setInlineDrafts((drafts) => ({ ...drafts, [destination]: next.draft })), setAnswerEdit({ scope: JSON.stringify([revision.request_revision, nextReceipt]), key, previous: conflict.current_answer }), onNavigate({ kind: "change", id: changeID, proposal: { revision: revision.request_revision, receipt: nextReceipt } });
 }
 let deferNoteID = (0, import_react93.useId)(), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime125.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime125.jsxs)("div", { className: "proposal-defer", children: [
-/* @__PURE__ */ (0, import_jsx_runtime125.jsx)(Button, { variant: "ghost", disabled, "aria-describedby": deferNoteID, onClick: onDefer, children: "Not now" }),
-/* @__PURE__ */ (0, import_jsx_runtime125.jsx)("p", { id: deferNoteID, className: "proposal-agreement-note", children: replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you." })
+/* @__PURE__ */ (0, import_jsx_runtime125.jsx)(Button, { variant: "ghost", disabled, "aria-describedby": deferNoteID, onClick: onDefer.run, children: "Not now" }),
+/* @__PURE__ */ (0, import_jsx_runtime125.jsxs)("p", { id: deferNoteID, className: "proposal-agreement-note", children: [
+replacingBuild ? "This update stays in Build" : "This proposal stays in Work",
+onDefer.leavesNeedsYou ? " and leaves Needs you." : "."
+] })
 ] }), draftSaveNotice = proposalAnswerSaveNotice(activeDraft, "page", !removingQuestion && activeDraft.words.trim() !== ""), pendingNotice = pendingAnswerConflict === void 0 ? void 0 : reviewSavedAnswerNotice({
 conflict: pendingAnswerConflict,
 attempt: attempted,
@@ -145189,11 +145236,8 @@ architectPending.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime125.jsxs)("s
 onOpenChannel !== void 0 && (receiptUpdate?.status.state !== "pending" || nextQuestion !== void 0) && architectPending.some((item) => item.waiting) ? /* @__PURE__ */ (0, import_jsx_runtime125.jsx)(Button, { variant: "ghost", onClick: onOpenChannel, children: "Ask in Project channel" }) : null
 ] }) : null,
 repairs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime125.jsxs)("section", { className: "review-summary", "aria-label": "Independent review", children: [
-/* @__PURE__ */ (0, import_jsx_runtime125.jsxs)("div", { className: "review-summary-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime125.jsx)("h2", { children: "Independent review" }),
-/* @__PURE__ */ (0, import_jsx_runtime125.jsx)(Badge, { variant: "warning", children: repairs.length === 1 ? "1 finding needs attention" : "".concat(repairs.length, " findings need attention") })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime125.jsx)("p", { className: "overview-status", children: snapshot.defects_to_recheck.length === 0 ? "The Architect needs to address these findings before the Skeptic can recheck them." : snapshot.defects_to_recheck.length === 1 ? "The Skeptic needs to recheck one repair before you can agree." : "The Skeptic needs to recheck ".concat(snapshot.defects_to_recheck.length, " repairs before you can agree.") })
+/* @__PURE__ */ (0, import_jsx_runtime125.jsx)("p", { className: "overview-status", role: "status", children: snapshot.defects_to_recheck.length === 0 ? "The Architect needs to address these findings before the Skeptic can recheck them." : "".concat(agreement?.reviewStatus === "pending" || agreement?.reviewStatus === "running" ? "Waiting for the Skeptic to recheck" : "The Skeptic needs to recheck", " ").concat(snapshot.defects_to_recheck.length === 1 ? "one repair" : "".concat(snapshot.defects_to_recheck.length, " repairs"), " before you can agree.") })
 ] }) : null,
 agreementLeads ? decision : null,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime125.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
@@ -145310,7 +145354,7 @@ item.key
 ] }) : null,
 agreement === void 0 || position.kind !== "scope" && nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("div", { className: "walk-bar-end", children: agreement(position.kind === "scope") })
 ] }),
-reviewRecovery,
+reviewRecovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { className: "walk-status", children: reviewRecovery }),
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { className: "walk-status", role: "status", children: "Showing the last evaluated design." }) : null,
 position.kind === "scope" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
 WalkReading,
@@ -146300,7 +146344,19 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, availableSkeptic = hasAvailableSkeptic(team.roles), retryReviewID = editableFeedback && !availableSkeptic ? design.snapshot.retry_review_id : void 0, reviewStatus = design.snapshot.retry_review_id !== void 0 && availableSkeptic ? "pending" : design.snapshot.skeptic_status, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = retryReviewID === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(WorkspaceLink, { address: next, onNavigate: navigateWithinProposal, children: "Retry review in Overview" }), agreement = {
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), retryReviewID = editableFeedback && workProposal?.retry_review_id === design.snapshot.retry_review_id ? workProposal?.retry_review_id : void 0, reviewStatus = workProposal !== void 0 && workProposal.retry_review_id === void 0 && design.snapshot.retry_review_id !== void 0 ? "pending" : design.snapshot.skeptic_status, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = retryReviewID === void 0 ? editableFeedback && (reviewStatus === "pending" || reviewStatus === "running") ? "Waiting for the Skeptic." : void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsxs)(import_jsx_runtime129.Fragment, { children: [
+"The design review couldn\u2019t start.",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+address: { kind: "change", id: changeID, proposal: { revision: requestRevision, focus: "review-retry" } },
+onNavigate: navigateWithinProposal,
+children: "Retry review in Overview"
+}
+)
+] }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_retry" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
@@ -146352,10 +146408,8 @@ reviewOpen,
 onToggleReview,
 documentEditing,
 documentHistory: historyButton,
-notice: reviewRecovery === void 0 ? revisionNotice : /* @__PURE__ */ (0, import_jsx_runtime129.jsxs)(import_jsx_runtime129.Fragment, { children: [
-revisionNotice,
-reviewRecovery
-] }),
+notice: revisionNotice,
+reviewRecovery,
 historical: address.proposal.saved === !0 && !currentDesign,
 exportAgreed,
 onQuestion: (position, subject) => companion.openDesignNote(changeID, subject, {
@@ -146499,10 +146553,14 @@ previous_answer: previous,
 answer
 }, address, submittedDraft),
 replacingBuild,
-onDefer: !currentDesign || design.deferred || !readyProposal && questionsToAnswer.size === 0 ? void 0 : () => onUpdateProposal("defer_proposal", {
-change_id: changeID,
-request_revision: requestRevision
-}, replacingBuild ? buildAddress : { kind: "project" }),
+onDefer: !currentDesign || design.deferred || !readyProposal && !leavesNeedsYou ? void 0 : {
+leavesNeedsYou,
+run: () => onUpdateProposal(
+"defer_proposal",
+{ change_id: changeID, request_revision: requestRevision },
+replacingBuild ? buildAddress : { kind: "project" }
+)
+},
 onDecline: savedCard?.proposed_revision?.request_revision !== requestRevision ? void 0 : () => onUpdateProposal(
 "decline_revision",
 { change_id: changeID, request_revision: requestRevision },

@@ -47,6 +47,20 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 	work, ok := oldest.Work.AsReviewOwed()
 	require.True(t, ok)
 	require.Equal(t, first.ReviewID, work.ReviewID)
+	kept, err := cp.DeferProposal(owner, &genhighbay.ChangeRevision{
+		ChangeID: first.ChangeID, RequestRevision: work.ReviewedRevision,
+	})
+	require.NoError(t, err)
+	require.Len(t, kept.Waiting, 1)
+	retry, ok := kept.Waiting[0].Request.AsReviewRetry()
+	require.True(t, ok)
+	require.Equal(t, second.ChangeID, retry.ChangeID)
+	require.Len(t, kept.Designing, 2)
+	firstRow := kept.Designing[1]
+	require.Equal(t, first.ChangeID, firstRow.ChangeID)
+	require.NotNil(t, firstRow.Deferral)
+	require.False(t, firstRow.Deferral.AgreementReady, "the waiver does not make a kept proposal ready")
+	require.Equal(t, &first.ReviewID, firstRow.RetryReviewID)
 
 	entered, finish := make(chan struct{}), make(chan struct{})
 	attempts := 0
@@ -103,4 +117,11 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 	require.Equal(t, skepticStatusRunning, waiting.SkepticStatus)
 	require.Nil(t, waiting.RetryReviewID)
 	require.Equal(t, &second.ReviewID, waiting.Agreement.ReviewID)
+	afterReport, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.Empty(t, afterReport.Waiting)
+	require.Len(t, afterReport.Designing, 2)
+	require.Equal(t, first.ChangeID, afterReport.Designing[1].ChangeID)
+	require.NotNil(t, afterReport.Designing[1].Deferral)
+	require.True(t, afterReport.Designing[1].Deferral.AgreementReady, "the accepted review makes the kept proposal ready")
 }

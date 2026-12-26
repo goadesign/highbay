@@ -29,9 +29,10 @@ export type AnswerReceiptAddress =
   | { kind: "update"; updateID: string };
 
 type ProposalAddress = { revision: string; saved?: true } & (
-  { decision?: string; receipt?: AnswerReceiptAddress; walk?: never; design?: never } |
-  { walk: WalkPosition; decision?: never; design?: never; receipt?: never } |
-  { design: DesignPosition; decision?: never; walk?: never; receipt?: never }
+  { decision?: string; receipt?: AnswerReceiptAddress; walk?: never; design?: never; focus?: never } |
+  { walk: WalkPosition; decision?: never; design?: never; receipt?: never; focus?: never } |
+  { design: DesignPosition; decision?: never; walk?: never; receipt?: never; focus?: never } |
+  { focus: "review-retry"; saved?: never; decision?: never; receipt?: never; walk?: never; design?: never }
 );
 
 // isProposalOverview identifies the proposal itself, with no focused reply,
@@ -112,6 +113,7 @@ export function workspaceURL(address: WorkspaceAddress): string {
     if (address.proposal !== undefined) {
       query.set("revision", address.proposal.revision);
       if (address.proposal.saved) query.set("version", "saved");
+      if (address.proposal.focus !== undefined) query.set("focus", address.proposal.focus);
       if (address.proposal.decision !== undefined) query.set("decision", address.proposal.decision);
       const receipt = address.proposal.receipt;
       if (receipt?.kind === "update") query.set("answer-update", receipt.updateID);
@@ -168,8 +170,12 @@ export function addressFromURL(search: string): WorkspaceAddress {
       const receipt: AnswerReceiptAddress | undefined = update
         ? { kind: "update", updateID: update }
         : recorded ? { kind: "recorded", decisionKey: recorded } : undefined;
+      const decision = query.get("decision") || undefined;
+      if (saved === undefined && decision === undefined && receipt === undefined && query.get("focus") === "review-retry") {
+        return { kind: "change", id: change, proposal: { revision, focus: "review-retry" } };
+      }
       return { kind: "change", id: change, proposal: {
-        revision, saved, decision: query.get("decision") || undefined, receipt,
+        revision, saved, decision, receipt,
       } };
     }
     if (query.get("stage") === "discover") {

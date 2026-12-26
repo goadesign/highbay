@@ -2,7 +2,7 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useCallback, useId, useRef, useState } from "react";
 import {
-  Badge, Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage,
   renderMessageMarkdown, useNarrowViewport,
   type QuestionDraft,
@@ -105,7 +105,7 @@ interface ProposalViewProps {
     Promise<Outcome<unknown> | undefined>;
   onChangeAnswer: (updateID: string, previous: AcceptedDecisionAnswer, answer: DecisionSubmission, draft: SubmittedAnswerDraft) =>
     Promise<Outcome<DesignUpdate> | undefined>;
-  onDefer?: () => void;
+  onDefer?: { run: () => void; leavesNeedsYou: boolean };
   replacingBuild: boolean;
   onDecline?: () => void;
   onCorrect: (row: CorrectionRow) => void;
@@ -455,9 +455,9 @@ export function ProposalView({
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
     : onDefer === undefined ? undefined : (
       <div className="proposal-defer">
-        <Button variant="ghost" disabled={disabled} aria-describedby={deferNoteID} onClick={onDefer}>Not now</Button>
+        <Button variant="ghost" disabled={disabled} aria-describedby={deferNoteID} onClick={onDefer.run}>Not now</Button>
         <p id={deferNoteID} className="proposal-agreement-note">
-          {replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you."}
+          {replacingBuild ? "This update stays in Build" : "This proposal stays in Work"}{onDefer.leavesNeedsYou ? " and leaves Needs you." : "."}
         </p>
       </div>
     );
@@ -834,18 +834,13 @@ export function ProposalView({
           ) : null}
           {repairs.length > 0 ? (
             <section className="review-summary" aria-label="Independent review">
-              <div className="review-summary-title">
-                <h2>Independent review</h2>
-                <Badge variant="warning">
-                  {repairs.length === 1 ? "1 finding needs attention" : `${repairs.length} findings need attention`}
-                </Badge>
-              </div>
-              <p className="overview-status">
+              <h2>Independent review</h2>
+              <p className="overview-status" role="status">
                 {snapshot.defects_to_recheck.length === 0
                   ? "The Architect needs to address these findings before the Skeptic can recheck them."
-                  : snapshot.defects_to_recheck.length === 1
-                    ? "The Skeptic needs to recheck one repair before you can agree."
-                    : `The Skeptic needs to recheck ${snapshot.defects_to_recheck.length} repairs before you can agree.`}
+                  : `${agreement?.reviewStatus === "pending" || agreement?.reviewStatus === "running"
+                    ? "Waiting for the Skeptic to recheck" : "The Skeptic needs to recheck"} ${snapshot.defects_to_recheck.length === 1
+                    ? "one repair" : `${snapshot.defects_to_recheck.length} repairs`} before you can agree.`}
               </p>
             </section>
           ) : null}

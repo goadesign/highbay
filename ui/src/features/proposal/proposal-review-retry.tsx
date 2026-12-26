@@ -23,7 +23,11 @@ export function ProposalReviewRetry({ changeID, reviewID, request, onRefresh, av
     try {
       const result = await request("retry_design_review", { change_id: changeID, review_id: reviewID });
       if (result.ok || result.status === 409) {
-        if (button === document.activeElement) button.closest("main")?.querySelector("h1")?.focus({ preventScroll: true });
+        if (button === document.activeElement) {
+          const main = button.closest("main");
+          const heading = main?.querySelector<HTMLElement>("h1:not(.highbay-visually-hidden), .ui-question-card h2[tabindex='-1']");
+          (heading ?? main?.closest<HTMLElement>("#highbay-workspace-view"))?.focus({ preventScroll: true });
+        }
         if (result.ok) setAvailable(true);
         await onRefresh();
       }
@@ -35,7 +39,7 @@ export function ProposalReviewRetry({ changeID, reviewID, request, onRefresh, av
 
   if (available) return <p className="overview-status" role="status">Waiting for the Skeptic.</p>;
   return (
-    <Alert variant="warning">
+    <Alert variant="warning" data-review-retry="">
       <p role="status">The design review couldn’t start.</p>
       {failure === undefined ? null : <p role="alert">{failure}</p>}
       <Button variant={secondary ? "secondary" : "primary"} availability={availability}

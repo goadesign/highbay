@@ -2435,8 +2435,9 @@ type GetWorkspaceResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals,omitempty" json:"ready_proposals,omitempty" xml:"ready_proposals,omitempty"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -3423,8 +3424,9 @@ type DeferProposalResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals,omitempty" json:"ready_proposals,omitempty" xml:"ready_proposals,omitempty"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -3795,8 +3797,9 @@ type SetAsideChangeResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals,omitempty" json:"ready_proposals,omitempty" xml:"ready_proposals,omitempty"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -3873,8 +3876,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals,omitempty" json:"ready_proposals,omitempty" xml:"ready_proposals,omitempty"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -18966,10 +18970,10 @@ type WorkspaceChangeResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Exact current proposal review whose Skeptic start failed. Open the proposal
-	// at request_revision for recovery.
+	// Exact current failed review that needs the owner's retry because no Skeptic
+	// is available. Open the proposal at request_revision.
 	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
-	// The owner's choice to review this exact proposed revision later, when saved.
+	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
@@ -18982,6 +18986,9 @@ type ProposalDeferralResponseBody struct {
 	// Decision keys and ambiguity IDs still available to answer on this proposal.
 	// An empty list means there are no open questions.
 	QuestionKeys []string `form:"question_keys,omitempty" json:"question_keys,omitempty" xml:"question_keys,omitempty"`
+	// Whether ordinary Agreement can proceed on the kept proposal without a review
+	// waiver.
+	AgreementReady *bool `form:"agreement_ready,omitempty" json:"agreement_ready,omitempty" xml:"agreement_ready,omitempty"`
 }
 
 // BriefDeliveryResponseBody is used to define fields on response body types.
@@ -19071,8 +19078,9 @@ type CurrentDesignSourceResponseBody struct {
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
-	// The proposal, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// The proposal ready for agreement, failed review, design question, Design
+	// update, agent request, person question, working copy review, or passing
+	// verdict.
 	Request *WorkspaceRequestResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
 }
 
@@ -43139,6 +43147,7 @@ type WorkspaceRequestResponseBody struct {
 	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
 	personQuestion    *PersonQuestionRequestResponseBody
 	verdict           *WorkspaceVerdictResponseBody
+	reviewRetry       *WorkspaceProposalResponseBody
 }
 
 // WorkspaceRequestResponseBodyKind records which WorkspaceRequestResponseBody branch is selected.
@@ -43159,6 +43168,8 @@ const (
 	WorkspaceRequestResponseBodyKindPersonQuestion WorkspaceRequestResponseBodyKind = "person_question"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
 	WorkspaceRequestResponseBodyKindVerdict WorkspaceRequestResponseBodyKind = "verdict"
+	// WorkspaceRequestResponseBodyKindReviewRetry identifies the review_retry branch.
+	WorkspaceRequestResponseBodyKindReviewRetry WorkspaceRequestResponseBodyKind = "review_retry"
 )
 
 // Kind returns the selected branch.
@@ -43334,6 +43345,30 @@ func (u *WorkspaceRequestResponseBody) SetVerdict(v *WorkspaceVerdictResponseBod
 	}
 }
 
+// NewWorkspaceRequestResponseBodyReviewRetry constructs WorkspaceRequestResponseBody with the review_retry branch set.
+func NewWorkspaceRequestResponseBodyReviewRetry(v *WorkspaceProposalResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:        WorkspaceRequestResponseBodyKindReviewRetry,
+		reviewRetry: v,
+	}
+}
+
+// AsReviewRetry returns the value when the review_retry branch is selected.
+func (u WorkspaceRequestResponseBody) AsReviewRetry() (_ *WorkspaceProposalResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindReviewRetry {
+		return
+	}
+	return u.reviewRetry, true
+}
+
+// SetReviewRetry selects the review_retry branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetReviewRetry(v *WorkspaceProposalResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:        WorkspaceRequestResponseBodyKindReviewRetry,
+		reviewRetry: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u WorkspaceRequestResponseBody) Validate() error {
 	_, err := u.Value()
@@ -43353,6 +43388,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
+			string(WorkspaceRequestResponseBodyKindReviewRetry),
 		})
 	case WorkspaceRequestResponseBodyKindProposal:
 		if u.proposal == nil {
@@ -43389,6 +43425,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.verdict, nil
+	case WorkspaceRequestResponseBodyKindReviewRetry:
+		if u.reviewRetry == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.reviewRetry, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceRequestResponseBodyKindProposal),
@@ -43398,6 +43439,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
+			string(WorkspaceRequestResponseBodyKindReviewRetry),
 		})
 	}
 }
@@ -43475,6 +43517,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetVerdict(v)
+	case string(WorkspaceRequestResponseBodyKindReviewRetry):
+		var v *WorkspaceProposalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReviewRetry(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceRequestResponseBody")
@@ -43487,6 +43535,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
+			string(WorkspaceRequestResponseBodyKindReviewRetry),
 		})
 	}
 	return nil
@@ -95087,6 +95136,9 @@ func ValidateProposalDeferralResponseBody(body *ProposalDeferralResponseBody) (e
 	if body.QuestionKeys == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_keys", "body"))
 	}
+	if body.AgreementReady == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreement_ready", "body"))
+	}
 	return
 }
 
@@ -95095,6 +95147,9 @@ func ValidateProposalDeferralResponseBody(body *ProposalDeferralResponseBody) (e
 func validateProposalDeferralResponseBody(body *ProposalDeferralResponseBody, path string) (err error) {
 	if body.QuestionKeys == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question_keys", path))
+	}
+	if body.AgreementReady == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreement_ready", path))
 	}
 	return
 }
@@ -95513,6 +95568,13 @@ func ValidateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "review_retry":
+				actual, _ := body.Request.AsReviewRetry()
+				if actual != nil {
+					if err2 := validateWorkspaceProposalResponseBody(actual, "body.request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -95578,6 +95640,13 @@ func validateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 				actual, _ := body.Request.AsVerdict()
 				if actual != nil {
 					if err2 := validateWorkspaceVerdictResponseBody(actual, path+".request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "review_retry":
+				actual, _ := body.Request.AsReviewRetry()
+				if actual != nil {
+					if err2 := validateWorkspaceProposalResponseBody(actual, path+".request.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}

@@ -28387,7 +28387,9 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 // value of type *highbay.ProposalDeferral from a value of type
 // *ProposalDeferralResponseBody.
 func unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral(v *ProposalDeferralResponseBody) *highbay.ProposalDeferral {
-	res := &highbay.ProposalDeferral{}
+	res := &highbay.ProposalDeferral{
+		AgreementReady: *v.AgreementReady,
+	}
 	res.QuestionKeys = make([]string, len(v.QuestionKeys))
 	for i, val := range v.QuestionKeys {
 		res.QuestionKeys[i] = val
@@ -28599,6 +28601,15 @@ func unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention(v *Works
 		}
 		u := res.Request
 		u.SetVerdict((*highbay.WorkspaceVerdict)(obj))
+		res.Request = u
+	case "review_retry":
+		actual, _ := v.Request.AsReviewRetry()
+		var obj *highbay.WorkspaceProposal
+		if actual != nil {
+			obj = unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal(actual)
+		}
+		u := res.Request
+		u.SetReviewRetry((*highbay.WorkspaceProposal)(obj))
 		res.Request = u
 	}
 

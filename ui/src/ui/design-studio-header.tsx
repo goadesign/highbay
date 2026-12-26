@@ -53,7 +53,7 @@ export function DesignStudioHeader({
       {eyebrow === undefined ? null : <div className="design-studio-eyebrow">{eyebrow}</div>}
       <div className="design-studio-title-row">
         <div className="design-studio-lead section-heading">
-          <h1 tabIndex={proposalArrival === undefined ? undefined : -1} data-proposal-arrival={proposalArrival}>{title}</h1>
+          <h1 tabIndex={-1} data-proposal-arrival={proposalArrival}>{title}</h1>
         </div>
         {actions === undefined ? null : <div className="design-studio-actions">{actions}</div>}
       </div>

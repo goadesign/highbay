@@ -386,6 +386,60 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			require.Equal(t, &freshReviewID, snapshot.RetryReviewID)
 			require.NotNil(t, snapshot.Agreement)
 			require.Len(t, snapshot.DefectsToRecheck, tc.defects)
+
+			// Work, Needs you and project status name recovery even when
+			// repairs make the optional waiver unavailable.
+			overview, err := reopened.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.Len(t, overview.Designing, 1)
+			require.Equal(t, &freshReviewID, overview.Designing[0].RetryReviewID)
+			require.Len(t, overview.Waiting, 1)
+			retry, ok := overview.Waiting[0].Request.AsReviewRetry()
+			require.True(t, ok)
+			require.Equal(t, proposal.ChangeID, retry.ChangeID)
+			require.Equal(t, proposal.RequestRevision, retry.RequestRevision)
+			status, err := reopened.ProjectStatus(owner)
+			require.NoError(t, err)
+			require.Equal(t, "Retry the design review from the proposal’s Overview.", status.Attention)
+
+			team.mu.Lock()
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{{
+				Role: "skeptic", Handle: "skeptic-1", Availability: "connected",
+				State: "waiting", Attention: "none", Assignment: "no_work",
+			}}
+			team.mu.Unlock()
+			attached, err := reopened.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.NotEqual(t, overview.Version, attached.Version)
+			require.Empty(t, attached.Waiting)
+			require.Equal(t, overview.ReadyProposals, attached.ReadyProposals)
+			require.Len(t, attached.Designing, 1)
+			require.Nil(t, attached.Designing[0].RetryReviewID)
+			status, err = reopened.ProjectStatus(owner)
+			require.NoError(t, err)
+			require.Empty(t, status.Attention)
+			team.mu.Lock()
+			team.personQuestions = []*genhighbay.PersonQuestionRequest{{
+				QuestionID: "review-question", Role: "guide", Handle: "architect",
+				Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+				Question: "When do you want to tell the operators?", AskedAt: "2026-01-01T00:00:00Z",
+				Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 1, SentAtMs: 1767225600000},
+			}}
+			team.mu.Unlock()
+			withQuestion, err := reopened.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.Len(t, withQuestion.Waiting, 1)
+			question, ok := withQuestion.Waiting[0].Request.AsPersonQuestion()
+			require.True(t, ok)
+			require.Equal(t, "review-question", question.QuestionID)
+			status, err = reopened.ProjectStatus(owner)
+			require.NoError(t, err)
+			require.Equal(t, "The Architect needs your attention.", status.Attention)
+			team.mu.Lock()
+			team.snapshot.Roles = nil
+			team.personQuestions = nil
+			team.mu.Unlock()
+
 			assignment, err := reopened.GetSkepticAssignment(skeptic)
 			require.NoError(t, err)
 			rechecks := make([]*genhighbay.ReportedSkepticRecheck, 0, tc.defects)
@@ -434,10 +488,10 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 
 			ps := startPageServer(t, reopened)
 			ps.act("submit current review", func() {
-				status, err := team.ReadTeam(owner)
+				roleStatus, err := team.ReadTeam(owner)
 				require.NoError(t, err)
-				require.Len(t, status.Roles, 1)
-				require.Equal(t, "skeptic", status.Roles[0].Role)
+				require.Len(t, roleStatus.Roles, 1)
+				require.Equal(t, "skeptic", roleStatus.Roles[0].Role)
 				report := &genhighbay.SubmitDesignReviewPayload{
 					ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision, ReviewID: oldReviewID,
 					Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: rechecks,
@@ -449,6 +503,13 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 				require.Equal(t, "running", owed.SkepticStatus)
 				require.Nil(t, owed.RetryReviewID)
 				require.Equal(t, snapshot.Agreement, owed.Agreement, "a stale report cannot change what the owner sees")
+				running, err := reopened.GetWorkspace(owner)
+				require.NoError(t, err)
+				require.Empty(t, running.Waiting)
+				require.Equal(t, overview.ReadyProposals, running.ReadyProposals)
+				status, err := reopened.ProjectStatus(owner)
+				require.NoError(t, err)
+				require.Empty(t, status.Attention)
 				report.ReviewID = freshReviewID
 				_, err = reopened.SubmitDesignReview(skeptic, report)
 				require.NoError(t, err)
@@ -456,6 +517,9 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, "ready", accepted.Agreement.State)
 				require.Empty(t, accepted.DefectsToRecheck)
+				status, err = reopened.ProjectStatus(owner)
+				require.NoError(t, err)
+				require.Equal(t, "Review and confirm the change.", status.Attention)
 				for _, finding := range accepted.SkepticFindings {
 					require.False(t, openDefect(finding))
 					require.NotEmpty(t, finding.Rechecks)
@@ -468,21 +532,29 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 				"failure": retryFailure, "failure_status": retryStatus,
 			}, `
 const search = "?change=" + input.change + "&revision=" + input.revision;
+const recoverySearch = search + "&focus=review-retry";
 const page = await openPage(origin, { link: input.link });
 const findButton = (name) => page.$$("main button").find((button) => button.textContent.trim() === name);
 const loaded = (candidate) => candidate.text("main h1") === input.title;
 const work = await until(() => page.$$("main a").find((link) =>
   link.textContent.includes(input.title) && link.textContent.includes("Review couldn’t start")), "Work did not link to review recovery");
-expect(new page.win.URL(work.href).search === search, "Work did not link to the exact proposal");
-work.click();
+expect(new page.win.URL(work.href).search === recoverySearch, "Work did not link to the exact proposal");
+expect(page.text(".workspace-count") === "1", "Needs you did not count the failed review");
+page.$("#highbay-needs-you-toggle").click();
+const recoveryLink = await until(() => page.$$("#highbay-needs-you-tray a").find((link) =>
+  link.textContent.includes("Review couldn’t start") && link.textContent.includes(input.title)),
+  "Needs you did not explain the failed review");
+expect(new page.win.URL(recoveryLink.href).search === recoverySearch, "Needs you did not link to the exact proposal");
+recoveryLink.click();
 await until(() => loaded(page) && findButton("Retry review"), "the current proposal did not offer Retry");
+expect(page.sent("POST", input.start).length === 0, "opening the recovery link started the review");
 expect(page.doc.body.textContent.includes("The design review couldn’t start."), "the failed startup had no status");
 
 if (input.defects > 0) {
   expect(page.doc.body.textContent.includes("The Skeptic needs to recheck 4 repairs"), "the four repairs were not assigned to the Skeptic");
   expect(!findButton("Agree without review"), "unproved repairs allowed an early Agreement");
   findButton("4 review findings").click();
-  await until(() => page.doc.body.textContent.includes("Waiting for the Skeptic to recheck the repair."),
+  await until(() => page.doc.body.textContent.includes("The Skeptic needs to recheck this repair."),
     "the review record lost its assigned recheck state");
 } else {
   expect(findButton("Agree without review"), "the zero-defect proposal lost its explicit waiver");
@@ -490,8 +562,8 @@ if (input.defects > 0) {
 const architecture = page.$$('nav[aria-label="Design studio"] a').find((link) => link.textContent === "Architecture");
 expect(architecture, "Architecture was not available");
 architecture.click();
-const returnTo = await until(() => page.$$("main a").find((link) => link.textContent === "Retry review in Overview"),
-  "the reading tab did not link to review recovery");
+const returnTo = await until(() => page.$$("main .inspect-notices a").find((link) => link.textContent === "Retry review in Overview"),
+  "the reading tab did not place the recovery link in its inset notices");
 expect(!findButton("Retry review"), "the reading tab offered another Retry");
 returnTo.click();
 const first = await until(() => findButton("Retry review"), "Overview did not restore the Retry action");
@@ -540,6 +612,13 @@ second.click();
 await until(() => !findButton("Retry review") && !findButton("Retrying review…"), "the accepted retry still offered recovery");
 expect(page.sent("POST", input.start).length === 2, "the accepted retry targeted a different review");
 expect(page.doc.activeElement === page.$("main h1"), "focus was lost when Retry left the page");
+await until(() => !page.$(".workspace-count"), "Needs you counted a review the Skeptic owns");
+expect(page.doc.body.textContent.includes(input.defects > 0
+  ? "Waiting for the Skeptic to recheck 4 repairs" : "Waiting for the Skeptic."),
+  "the accepted retry gave no progress status");
+if (input.defects === 0) {
+  expect(findButton("Agree without review"), "the waiting proposal lost its explicit waiver");
+}
 await control(origin, "act", { key: "submit current review" });
 
 const storage = page.win.localStorage;
@@ -547,6 +626,7 @@ page.close();
 const reread = await openPage(origin, { storage, search });
 await until(() => loaded(reread) && reread.doc.body.textContent.includes("Review complete."),
   "reloading the proposal did not show the accepted current report");
+expect(reread.text(".workspace-count") === "1", "the reviewed proposal did not ask the owner to agree");
 expect(!reread.$$("main button").some((button) => button.textContent.trim() === "Retry review"),
   "the accepted report still offered recovery");
 reread.close();

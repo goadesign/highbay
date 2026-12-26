@@ -556,6 +556,13 @@ or **Design doc** to read more about the design. Back returns to the link you
 opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
+If the independent reviewer (the Skeptic) couldn't start, open the proposal
+from the retry request in **Needs you** or from **Work**. On **Overview**,
+choose **Retry review** to start the Skeptic for that revision. While the
+Skeptic reviews, **Needs you** shows any questions or other actions that
+still need you. If **Agree without review** is available, you can choose it
+on the proposal. Repairs that need a Skeptic recheck still block Agreement.
+
 Use **Download SVG** to export the selected diagram from an agreed design.
 Architecture exports use the arrangement saved with that version.
 Once the project has a merged request or a committed Goa Golden
@@ -590,9 +597,10 @@ If the browser cannot clear the draft after a confirmed send, the page shows
 the result and offers **Discard draft** again. Check Project channel before
 sending again if delivery was unconfirmed or the draft reappears after reopening.
 **Skip for now** leaves the question open. **Not now** keeps the whole
-proposal for later and removes its questions from **Needs you**. Open the
-**Kept for later** row in Work to answer the remaining questions. Answering
-a question or receiving a newer proposal ends the deferral. On a ready
+proposal for later and removes its actions from **Needs you**. Open the
+**Kept for later** row in Work to retry the review or answer remaining questions.
+When ordinary Agreement is available, the row says **Ready to review**.
+Answering a question or receiving a newer proposal ends the deferral. On a ready
 proposal, **Change** beside **Agree and build** shows who will start and their
 launch choices.
 

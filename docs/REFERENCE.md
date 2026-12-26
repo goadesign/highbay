@@ -2695,12 +2695,24 @@ project. It shows its ordinary reconnect state for a lost connection.
 - `designing` and `ready_proposals` list the newest original brief submissions
   first. `merged` lists the latest landings first. Both orders use change ID
   for ties. `waiting` lists unanswered Project channel requests oldest first.
+  `ready_proposals` includes proposals that allow Agreement with an explicit
+  review waiver. The `proposal` entry in `waiting` asks the owner to act when
+  the proposal is ready for ordinary Agreement.
+  A `review_retry` entry asks the owner to open the exact proposal's Overview
+  when its reviewer couldn't start and no Skeptic is available. It carries
+  the proposal's `change_id`, `request_revision`, and `summary`. To retry,
+  the owner uses the current review ID on Overview. Independent questions
+  can still show in `waiting` while a Skeptic is available.
 - Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
   and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or
   merged agreement — `request_revision` names that exact proposed revision.
+  `retry_review_id` appears when the owner can retry the failed review from Work.
+  It stays available on the Work row when the owner keeps the proposal for later.
   When the owner chose **Not now**, `deferral.question_keys` lists the
-  questions they can still answer when they reopen that revision.
+  questions they can still answer when they reopen that revision, and
+  `deferral.agreement_ready` reports whether ordinary Agreement can proceed
+  without a review waiver.
   Saved briefs carry `delivery` (during repository setup) and server-computed
   `action`.
 - Before the project has a published starter or a saved evaluated design,

@@ -1476,6 +1476,26 @@ test("workspace reads explain known recovery failures and preserve other errors"
       if (shown) assert.deepEqual(Object.keys(read.selected), ["brief"], `${name}: no design comes with it`);
     }
   });
+  await t.test("a retry link keeps the proposal it names after replacement", async () => {
+    const page = { kind: "change", id: "refunds", proposal: { revision: "refunds@1", focus: "review-retry" } };
+    const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
+    const latest = { unreadable: [], waiting: [], merged: [], agreement_summaries: [],
+      designing: [{ change_id: "refunds", state: "proposal", request_revision: "refunds@2" }] };
+    const calls = [];
+    const reading = async (op, payload) => {
+      calls.push([op, payload]);
+      if (op === "get_change") return { ok: true, result: card };
+      if (op === "read_submitted_brief") return { ok: true, result: { change_id: "refunds" } };
+      return { ok: true, result: { request_revision: payload.request_revision } };
+    };
+    const read = await readSelectedChange(page, latest, null, signal, reading,
+      { editingProposal: () => false, observeUpdates: () => {} });
+    assert.equal(read.kind, "ok");
+    assert.equal(read.selected.earlierDesign.request_revision, "refunds@1");
+    assert.deepEqual(structuredClone(read.followAddress), { ...page, proposal: { revision: "refunds@1", saved: true } });
+    assert.deepEqual(calls.map(([op]) => op), ["read_submitted_brief", "get_change", "get_studio_snapshot"]);
+    assert.equal(calls.at(-1)[1].request_revision, "refunds@1");
+  });
 });
 
 test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
@@ -14139,7 +14159,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   const reviewHtml = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, reviewProps));
   assert.ok(reviewHtml.includes('data-layout="overview"') && reviewHtml.includes('class="proposal-split-body"'),
     "ProposalView lifts DesignStudioHeader into the shared overview frame above the split columns");
-  assert.ok(reviewHtml.includes('class="review-summary"') && reviewHtml.includes("1 finding needs attention") &&
+  assert.ok(reviewHtml.includes('class="review-summary"') && reviewHtml.includes("The Architect needs to address these findings") &&
     reviewHtml.includes(">1 review finding<") && !reviewHtml.includes(">Show details<"),
     "The repair summary remains visible alongside the proposal's review finding action");
 

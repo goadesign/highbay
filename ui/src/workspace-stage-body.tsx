@@ -39,7 +39,7 @@ import {
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
-import { hasAvailableSkeptic, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
@@ -597,8 +597,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const walk = address.proposal?.walk;
     const walkFlowKeys = new Set(design.snapshot.proposal_flow_keys);
     const walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key));
-    // A failed reread, a newer proposal or a saved agreement is a lasting
-    // reason no action on the proposal shown can run.
+    // Saved designs, superseded proposals and designs that failed to reload cannot be changed.
     const proposalAvailability = subjectError !== null || selected.newerProposal !== undefined ||
       address.proposal?.saved === true ? "unavailable" : buildAvailability;
     const proposalDisabled = proposalAvailability !== "available";
@@ -720,13 +719,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       : { kind: "current_target", target_id: target.id };
     const retry = buildRecovery?.retry;
     const readiness = design.snapshot.agreement;
-    const availableSkeptic = hasAvailableSkeptic(team.roles);
-    const retryReviewID = editableFeedback && !availableSkeptic ? design.snapshot.retry_review_id : undefined;
-    const reviewStatus = design.snapshot.retry_review_id !== undefined && availableSkeptic
-      ? "pending" : design.snapshot.skeptic_status;
+    const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
+    const retryReviewID = editableFeedback && workProposal?.retry_review_id === design.snapshot.retry_review_id ? workProposal?.retry_review_id : undefined;
+    const reviewStatus = workProposal !== undefined && workProposal.retry_review_id === undefined &&
+      design.snapshot.retry_review_id !== undefined ? "pending" : design.snapshot.skeptic_status;
     const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
-    const reviewRecovery = retryReviewID === undefined ? undefined :
-      <WorkspaceLink address={next} onNavigate={navigateWithinProposal}>Retry review in Overview</WorkspaceLink>;
+    const reviewRecovery = retryReviewID === undefined
+      ? editableFeedback && (reviewStatus === "pending" || reviewStatus === "running") ? "Waiting for the Skeptic." : undefined :
+      <>The design review couldn’t start.{" "}<WorkspaceLink variant="accent"
+        address={{ kind: "change", id: changeID, proposal: { revision: requestRevision, focus: "review-retry" } }}
+        onNavigate={navigateWithinProposal}>Retry review in Overview</WorkspaceLink></>;
+    const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_retry" || request.type === "question" ||
+      request.type === "proposal") && request.value.change_id === changeID && request.value.request_revision === requestRevision);
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -778,7 +782,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           onToggleReview={onToggleReview}
           documentEditing={documentEditing}
           documentHistory={historyButton}
-          notice={reviewRecovery === undefined ? revisionNotice : <>{revisionNotice}{reviewRecovery}</>}
+          notice={revisionNotice} reviewRecovery={reviewRecovery}
           historical={address.proposal.saved === true && !currentDesign}
           exportAgreed={exportAgreed}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
@@ -914,9 +918,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           change_id: changeID, update_id: updateID, request_revision: requestRevision, previous_answer: previous, answer,
         }, address, submittedDraft)}
         replacingBuild={replacingBuild}
-        onDefer={!currentDesign || design.deferred || (!readyProposal && questionsToAnswer.size === 0) ? undefined : () => onUpdateProposal("defer_proposal", {
-          change_id: changeID, request_revision: requestRevision,
-        }, replacingBuild ? buildAddress : { kind: "project" })}
+        onDefer={!currentDesign || design.deferred || (!readyProposal && !leavesNeedsYou) ? undefined : {
+          leavesNeedsYou, run: () => onUpdateProposal("defer_proposal", { change_id: changeID, request_revision: requestRevision },
+            replacingBuild ? buildAddress : { kind: "project" }),
+        }}
         onDecline={savedCard?.proposed_revision?.request_revision !== requestRevision ? undefined : () =>
           onUpdateProposal(
             "decline_revision",

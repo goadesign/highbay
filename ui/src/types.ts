@@ -979,6 +979,7 @@ export interface ProposalCommandFiles {
 }
 
 export interface ProposalDeferral {
+  agreement_ready: boolean;
   question_keys: string[];
 }
 
@@ -2586,7 +2587,7 @@ export interface WorkspaceAgentRequest {
 }
 
 export interface WorkspaceAttention {
-  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "person_question"; "value": PersonQuestionRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
+  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "person_question"; "value": PersonQuestionRequest } | { "type": "verdict"; "value": WorkspaceVerdict } | { "type": "review_retry"; "value": WorkspaceProposal });
 }
 
 export interface WorkspaceChange {
@@ -10880,9 +10881,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "ProposalDeferral": {
     "type": "object",
     "required": [
-      "question_keys"
+      "question_keys",
+      "agreement_ready"
     ],
     "properties": {
+      "agreement_ready": {
+        "type": "boolean"
+      },
       "question_keys": {
         "type": "array",
         "items": {
@@ -20211,6 +20216,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/WorkspaceVerdict"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "review_retry"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceProposal"
               }
             },
             "additionalProperties": false

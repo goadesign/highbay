@@ -18565,6 +18565,7 @@ type WorkspaceRequest struct {
 	workingCopyReview *WorkspaceWorkingCopyReview
 	personQuestion    *PersonQuestionRequest
 	verdict           *WorkspaceVerdict
+	reviewRetry       *WorkspaceProposal
 }
 
 // WorkspaceRequestKind records which WorkspaceRequest branch is selected.
@@ -18585,6 +18586,8 @@ const (
 	WorkspaceRequestKindPersonQuestion WorkspaceRequestKind = "person_question"
 	// WorkspaceRequestKindVerdict identifies the verdict branch.
 	WorkspaceRequestKindVerdict WorkspaceRequestKind = "verdict"
+	// WorkspaceRequestKindReviewRetry identifies the review_retry branch.
+	WorkspaceRequestKindReviewRetry WorkspaceRequestKind = "review_retry"
 )
 
 // Kind returns the selected branch.
@@ -18760,6 +18763,30 @@ func (u *WorkspaceRequest) SetVerdict(v *WorkspaceVerdict) {
 	}
 }
 
+// NewWorkspaceRequestReviewRetry constructs WorkspaceRequest with the review_retry branch set.
+func NewWorkspaceRequestReviewRetry(v *WorkspaceProposal) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:        WorkspaceRequestKindReviewRetry,
+		reviewRetry: v,
+	}
+}
+
+// AsReviewRetry returns the value when the review_retry branch is selected.
+func (u WorkspaceRequest) AsReviewRetry() (_ *WorkspaceProposal, ok bool) {
+	if u.kind != WorkspaceRequestKindReviewRetry {
+		return
+	}
+	return u.reviewRetry, true
+}
+
+// SetReviewRetry selects the review_retry branch and stores v.
+func (u *WorkspaceRequest) SetReviewRetry(v *WorkspaceProposal) {
+	*u = WorkspaceRequest{
+		kind:        WorkspaceRequestKindReviewRetry,
+		reviewRetry: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u WorkspaceRequest) Validate() error {
 	_, err := u.Value()
@@ -18779,6 +18806,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
+			string(WorkspaceRequestKindReviewRetry),
 		})
 	case WorkspaceRequestKindProposal:
 		if u.proposal == nil {
@@ -18815,6 +18843,11 @@ func (u WorkspaceRequest) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
 		}
 		return u.verdict, nil
+	case WorkspaceRequestKindReviewRetry:
+		if u.reviewRetry == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.reviewRetry, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceRequestKindProposal),
@@ -18824,6 +18857,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
+			string(WorkspaceRequestKindReviewRetry),
 		})
 	}
 }
@@ -18901,6 +18935,12 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetVerdict(v)
+	case string(WorkspaceRequestKindReviewRetry):
+		var v *WorkspaceProposal
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReviewRetry(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceRequest")
@@ -18913,6 +18953,7 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
+			string(WorkspaceRequestKindReviewRetry),
 		})
 	}
 	return nil

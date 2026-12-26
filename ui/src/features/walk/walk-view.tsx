@@ -100,7 +100,7 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
           <div className="walk-bar-end">{agreement(position.kind === "scope")}</div>
         )}
       </nav>
-      {reviewRecovery}
+      {reviewRecovery === undefined ? null : <p className="walk-status">{reviewRecovery}</p>}
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
       {position.kind === "scope" ? (
         <WalkReading boundary={boundary} index={index} snapshot={snapshot}

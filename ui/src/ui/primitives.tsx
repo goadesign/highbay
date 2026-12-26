@@ -72,6 +72,7 @@ export function actionControl({
     disabled: disabled === true || (availability === "unavailable" && !busy),
     "aria-disabled": waits ? true : ariaDisabled,
     "aria-busy": busy || undefined,
+    "data-waiting": availability === "reconnecting" || undefined,
     onClick: waits ? ignorePress : onClick,
   };
 }

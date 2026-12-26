@@ -571,13 +571,13 @@ button.workspace-link:disabled {
   margin-block-end: var(--s5);
 }
 
-/* The Discover opening's heading, the request page's heading and the
-   repository cards' headings (migration, test repair, dependency update) take
+/* The Discover, request, Design and repository review headings take
    focus when the page moves it there, for example after the pressed button
    disappears. The ring follows the words, shows only for keyboard focus and
    uses the accent color, not the browser's full-width default box. */
 .discover-opening h1[tabindex="-1"],
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"],
+.design-studio-lead h1[tabindex="-1"],
 .adoption-card h2[tabindex="-1"],
 .adoption-blockers :is(h1, h2)[tabindex="-1"],
 .repair-card h2[tabindex="-1"] {
@@ -587,6 +587,8 @@ button.workspace-link:disabled {
 
 .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+.design-studio-lead h1[tabindex="-1"]:focus:not(:focus-visible),
+.ui-question-card h2[tabindex="-1"]:focus:not(:focus-visible),
 .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
 .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
 .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
@@ -596,6 +598,8 @@ button.workspace-link:disabled {
 
 .discover-opening h1[tabindex="-1"]:focus-visible,
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus-visible,
+.design-studio-lead h1[tabindex="-1"]:focus-visible,
+.ui-question-card h2[tabindex="-1"]:focus-visible,
 .adoption-card h2[tabindex="-1"]:focus-visible,
 .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
 .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
