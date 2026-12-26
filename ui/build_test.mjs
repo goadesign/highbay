@@ -216,8 +216,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     },
   };
   let controller = module.exports.createBriefController(host);
-  const composer = () => controller.renderComposer({ migration: undefined, test_repair: undefined,
-    adoption: host.getAdoption() }, false).props;
+  const composer = (designing = []) => controller.renderComposer({ migration: undefined, test_repair: undefined,
+    adoption: host.getAdoption(), designing }, false).props;
   const picker = () => composer().launchOptions.props;
   const submit = async () => {
     composer().onSubmit();
@@ -341,6 +341,22 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = () => ({ repository: { ...adoption.repository, class: "go" }, next_action: "run_baseline" });
   assert.equal(composer().submitLabel, "Plan Goa design, then design");
   assert.equal(composer().strategySelector.props.children[0].props.children[1], "Review a Goa design first");
+  // A running migration takes the place of the choice to migrate first: the
+  // form hides the choice and names only the migration beside the action,
+  // and the draft keeps the choice for when the migration ends.
+  const runningMigration = {
+    can_stop: false, checkout_commit: adoption.repository.commit, migration_change_id: "chg-migration",
+    starting_commit: adoption.repository.commit, state: "designing", target_branch: "main",
+  };
+  const besideRunning = controller.renderComposer({ migration: runningMigration, test_repair: undefined, designing: [],
+    adoption: host.getAdoption() }, false).props;
+  assert.equal(besideRunning.disabled, true, "a running migration holds the draft");
+  assert.equal(besideRunning.strategySelector, undefined, "the running migration takes the choice's place");
+  assert.equal(besideRunning.submitLabel, "Start designing", "the action names no second migration");
+  assert.equal(besideRunning.submitHint, "You can send this draft once the migration finishes.");
+  assert.equal(besideRunning.startNotice, undefined, "the hint beside the action is the form's only note");
+  assert.equal(composer().submitLabel, "Plan Goa design, then design", "the draft keeps the choice once the migration ends");
+  assert.equal(composer().submitVariant, "primary", "with no check to recover, the form's action leads");
 
   // Saving on a failed commit keeps the chosen strategy. The service check
   // notice belongs to starting on a later commit, where checks can run.
@@ -442,23 +458,31 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   });
   const restartHint = (subject) => `All requests saved on this commit wait until you restart ${subject}.`;
   const retryHint = (subject) => `Your request will wait until you retry ${subject}.`;
-  // A draft a standalone migration holds can only be edited, and the check
-  // card beside it states what a stop holds, so that draft leaves out only
-  // the stop's hint: besideMigration is its hint there.
+  // A draft a standalone migration holds can only be edited, and the hint
+  // beside Save names only what ends that hold: the migration, which the
+  // owner can still stop here. The check card beside it states what a stop
+  // holds. Once a check offers its Restart or Retry, that step leads the
+  // page and Save follows with less emphasis; a check still stopping offers
+  // no step yet, so Save keeps the lead.
+  const besideMigration = "You can send this draft once you stop the migration or it finishes.";
   const standaloneMigration = {
     can_stop: true, checkout_commit: adoption.repository.commit, migration_change_id: "chg-migration",
     starting_commit: adoption.repository.commit, state: "waiting_for_baseline", target_branch: "main",
   };
-  for (const [name, hint, besideMigration, fields] of [
-    ["a stopping dependency check", restartHint("the dependency check"), undefined, { next_action: "checking_design_dependencies",
+  // A failed dependency or boundary check offers Retry on its card when its
+  // saved request on this commit can start again: retryable is that request.
+  const retryable = [{ change_id: "chg-held", summary: "Show order totals.", state: "brief_saved", action: "start",
+    delivery: { commit: adoption.repository.commit, state: "queued" } }];
+  for (const [name, hint, recovery, fields] of [
+    ["a stopping dependency check", restartHint("the dependency check"), "primary", { next_action: "checking_design_dependencies",
       dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopping" } }],
-    ["a stopped dependency check", restartHint("the dependency check"), undefined, { next_action: "restart_check",
+    ["a stopped dependency check", restartHint("the dependency check"), "secondary", { next_action: "restart_check",
       dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopped" } }],
-    ["stopping tests", restartHint("the tests"), undefined, { next_action: "wait_for_baseline", baseline: baselineOf({ state: "stopping" }) }],
-    ["stopped tests", restartHint("the tests"), undefined, { next_action: "restart_check",
+    ["stopping tests", restartHint("the tests"), "primary", { next_action: "wait_for_baseline", baseline: baselineOf({ state: "stopping" }) }],
+    ["stopped tests", restartHint("the tests"), "secondary", { next_action: "restart_check",
       baseline: baselineOf({ state: "interrupted", failure_reason: "stopped" }) }],
-    ["a failed dependency check", retryHint("the dependency check"), retryHint("the dependency check"), { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
-    ["a failed boundary check", retryHint("the boundary check"), retryHint("the boundary check"), { next_action: "retry_service_imports", baseline: adoption.baseline,
+    ["a failed dependency check", retryHint("the dependency check"), "secondary", { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
+    ["a failed boundary check", retryHint("the boundary check"), "secondary", { next_action: "retry_service_imports", baseline: adoption.baseline,
       import_check_failure: { message: "Fix the design." } }],
   ]) {
     host.getAdoption = () => ({ repository: adoption.repository, ...fields });
@@ -466,7 +490,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(composer().submitLabel, "Save request", name);
     assert.equal(composer().submitHint, hint, name);
     assert.equal(composer().startNotice, undefined, `${name}: no second note`);
-    const held = controller.renderComposer({ migration: standaloneMigration, test_repair: undefined,
+    assert.equal(composer(retryable).submitVariant, recovery, `${name}: the card's step leads the page`);
+    const held = controller.renderComposer({ migration: standaloneMigration, test_repair: undefined, designing: [],
       adoption: host.getAdoption() }, false).props;
     assert.equal(held.disabled, true, `${name}: a migration holds the draft`);
     assert.equal(held.submitLabel, "Save request", `${name}: beside a migration`);
@@ -475,6 +500,14 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(calls.at(-1).operation, "start_repository_brief", name);
     assert.equal(announced.at(-1), "Request saved.", name);
   }
+  // Retry cleanup on the tests' card is the page's step too, and a failed
+  // check whose saved request cannot start again offers none.
+  host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_check_cleanup",
+    baseline: baselineOf({ state: "cleanup_pending" }) });
+  assert.equal(composer().submitVariant, "secondary", "Retry cleanup leads the page");
+  host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_design_dependencies", baseline: adoption.baseline });
+  assert.equal(composer([{ ...retryable[0], action: "none" }]).submitVariant, "primary",
+    "with no Retry on the card, the form's action leads");
   // While the tests run, a started request can reach the Architect before
   // they finish, so the announcement names only what waits: design.
   host.getAdoption = () => ({
@@ -4367,6 +4400,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     message: null,
     architect: undefined,
     submitLabel: "Start migration",
+    submitVariant: "primary",
     launchOptions: null,
     onWords: () => {},
     onFiles: () => {},
@@ -7921,10 +7955,15 @@ test("Discover's opening states a stopped check's hold beside the step each view
         for (const repositoryClass of ["go", "goa_off_path", "goa_golden_path"]) {
           const label = `${repositoryClass}, ${name}`;
           window.localStorage.clear();
-          await React.act(async () => root.render(React.createElement(ExistingRepositoryOpening, {
+          // Stopped tests offer Restart on their card, which then leads the
+          // page; a check still stopping offers no step yet.
+          const recoveryOffered = held.next_action === "restart_check";
+          const render = (offered) => React.act(async () => root.render(React.createElement(ExistingRepositoryOpening, {
             key: label, scope: "orders", projectName: "Orders", adoption: { repository: repository(repositoryClass), ...held },
             controller, disabled: false, renderComposer: () => React.createElement("p", null, "Request form"),
+            recoveryOffered: offered,
           })));
+          await render(recoveryOffered);
           const landing = `Anything you start on this commit waits until you restart ${subject}.`;
           if (repositoryClass === "goa_golden_path") {
             assert.match(text(), /Request form/, `${label}: opens on the request form`);
@@ -7937,6 +7976,17 @@ test("Discover's opening states a stopped check's hold beside the step each view
           assert.match(text(), new RegExp(`What startsHighbay waits until you restart ${subject} on commit eeeeeee\\.`),
             `${label}: What starts names the hold`);
           assert.doesNotMatch(text(), /passing repository checks|Anything you start/, `${label}: one statement of the hold`);
+          const start = [...document.querySelectorAll("#root button")].find((button) => /^Start/.test(button.textContent));
+          assert.equal(start?.dataset.variant, recoveryOffered ? "secondary" : "primary", `${label}: the card's step leads the page`);
+          if (recoveryOffered) {
+            // Once the tests restart, the next read gives Start the lead
+            // back on the same control, keeping the focus on it.
+            start.focus();
+            await render(false);
+            assert.ok([...document.querySelectorAll("#root button")].includes(start), `${label}: the same Start control`);
+            assert.equal(start.dataset.variant, "primary", `${label}: Start leads once the card offers no step`);
+            assert.ok(document.activeElement === start, `${label}: the focus stays on Start`);
+          }
         }
       }
     } finally {
@@ -21334,7 +21384,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     const root = createRoot(host);
     try {
       const words = "Remind readers before a reserved title is released.";
-      const renderHome = (designing) => React.act(() => root.render(React.createElement(ProjectHome, {
+      const renderHome = (designing, submitVariant = "primary") => React.act(() => root.render(React.createElement(ProjectHome, {
         ...projectHomeProps,
         mergeNotice: undefined,
         workspace: { ...projectHomeProps.workspace, designing, merged: [] },
@@ -21343,7 +21393,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         composer: React.createElement(BriefComposer, {
           draft: { words, attempted: false, fileNames: [] },
           files: [], saving: false, disabled: false, message: null,
-          submitLabel: "Start designing", submittingLabel: "Starting…",
+          submitLabel: "Start designing", submitVariant, submittingLabel: "Starting…",
           launchOptions: null, onWords: () => {}, onFiles: () => {}, onSubmit: () => {},
         }),
       })));
@@ -21360,8 +21410,11 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       field.focus();
       field.setSelectionRange(12, 12);
 
-      for (const designing of [[first], [second, first]]) {
-        renderHome(designing);
+      // A read that puts a check's Restart on the card gives the submit
+      // control less emphasis, and the next read gives the lead back: the
+      // same control changes style without moving focus out of the draft.
+      for (const [designing, submitVariant] of [[[first], "secondary"], [[second, first], "primary"]]) {
+        renderHome(designing, submitVariant);
         const band = host.querySelector('section[aria-label="Designing"]');
         assert.ok(host.querySelector("form[data-brief-form]") === form, "a new row must keep the same form");
         assert.ok(dom.window.document.activeElement === field, "a new row must leave focus in the draft");
@@ -21369,6 +21422,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         assert.equal(field.selectionEnd, 12);
         assert.equal(field.value, words);
         assert.ok(form.querySelector('button[type="submit"]') === submit, "a new row must keep the same submit control");
+        assert.equal(submit.dataset.variant, submitVariant, "the submit control follows the card's step");
         assert.equal(form.querySelector("label").textContent, "What do you want to build?");
         assert.equal(band.querySelectorAll("li").length, designing.length);
         assert.ok(form.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,

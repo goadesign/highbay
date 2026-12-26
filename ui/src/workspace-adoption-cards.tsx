@@ -9,11 +9,11 @@ import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
+  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep, checkRecoveryOffered,
   currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers, requestWaitsOnCheck,
-  resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
-  type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
+  resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckRequest, serviceCheckRetryable, serviceCheckStep,
+  shortCommit, stoppableCheck, type AdoptionService, type AdoptionStrategy, type OpenRequestCheck, type ServiceCheckRequest,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
 import { migrationOffersImportReview } from "./domain/migration";
@@ -28,7 +28,7 @@ import {
 } from "./domain/test-repair";
 import type {
   BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
-  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange, WorkspaceOverview,
+  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { startError, startState, type RequestActions } from "./workspace-brief-controller";
@@ -91,6 +91,7 @@ export function projectDiscoverEntry({
   const entry = discoverOpening ? (
     <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
       adoption={adoption} controller={controller} disabled={disabled} review={review} renderComposer={composer}
+      recoveryOffered={checkRecoveryOffered(workspace)}
       renderReadiness={review === undefined ? undefined : (importReviewEvidence) =>
         renderAdoptionPanel({ ...options, importReviewEvidence })} />
   ) : showComposer ? composer() : migration !== undefined && featureID === undefined && hasUnsavedRequest
@@ -102,7 +103,7 @@ export interface WorkspaceAdoptionCardsProps {
   workspaceAdoption: WorkspaceAdoption | undefined;
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
-  designing?: readonly Pick<WorkspaceChange, "change_id" | "summary" | "state" | "action" | "delivery">[];
+  designing?: readonly ServiceCheckRequest[];
   roles: readonly TeamRoleState[];
   roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
@@ -233,14 +234,9 @@ export function WorkspaceAdoptionCards({
   const evidence = adoption.state.evidence;
   const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
   const serviceCheckCommit = workspaceAdoption?.repository.commit;
-  const serviceCheckBrief = workspaceAdoption !== undefined && hasServiceCheck(workspaceAdoption) &&
-    serviceCheckCommit !== undefined
-    ? designing?.find((item) =>
-      item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit &&
-      (migration === undefined || item.change_id === migration.feature_change_id))
-    : undefined;
+  const serviceCheckBrief = serviceCheckRequest(workspaceAdoption, designing, migration);
   const onRetryServiceCheck = onStartSavedBrief !== undefined && serviceCheckCommit !== undefined &&
-    (serviceCheckBrief !== undefined ? serviceCheckBrief.action === "start" : migration !== undefined)
+    serviceCheckRetryable(workspaceAdoption, designing, migration)
     ? () => {
       const id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
       if (id !== undefined) {

@@ -14,8 +14,11 @@ type DiscoverGoal = "start" | "feature" | "migration";
 
 // ExistingRepositoryOpening connects observed repository facts to preview,
 // feature entry and standalone migration without changing a feature draft.
+// recoveryOffered says the check card below offers the step that unblocks
+// this commit, which is then the page's main action: the migration's start
+// stays available with less emphasis.
 export function ExistingRepositoryOpening({
-  scope, projectName, adoption, controller, disabled, review, renderComposer, renderReadiness,
+  scope, projectName, adoption, controller, disabled, review, renderComposer, renderReadiness, recoveryOffered,
 }: {
   scope: string;
   projectName: string;
@@ -25,6 +28,7 @@ export function ExistingRepositoryOpening({
   review?: BoundaryReview;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
   renderReadiness?: (importEvidence?: React.ReactNode) => React.ReactNode;
+  recoveryOffered: boolean;
 }) {
   const viewKey = draftKey(scope, "discover-goal");
   const [goal, setGoal] = useState<DiscoverGoal>(() => {
@@ -168,7 +172,8 @@ export function ExistingRepositoryOpening({
             </dl>
             {action.error === null ? null : <p className="workspace-error" role="alert">{action.error}</p>}
             {branch === undefined ? <p>Switch to a local Git branch to start migration.</p> : null}
-            <Button type="button" variant="primary" disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
+            <Button type="button" variant={recoveryOffered ? "secondary" : "primary"}
+              disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
               onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</Button>
           </div>
         </section>

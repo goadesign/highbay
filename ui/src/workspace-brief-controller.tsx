@@ -7,7 +7,7 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, checkRecoveryOffered, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   serviceCheckStep, shortCommit, stoppedCheckName, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type StartState,
@@ -393,7 +393,10 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   // renderComposer builds the request form for the workspace. While a
-  // migration runs, the person can still edit a draft but not send it.
+  // migration runs, the person can still edit a draft but not send it, and
+  // the hint beside Save says what ends that hold. The choice to migrate
+  // first hides meanwhile, since the running migration takes its place; the
+  // draft keeps the choice for when the migration ends.
   // keepImportsAt names the service import check the person already
   // reviewed on Discover's opening.
   function renderComposer(
@@ -411,7 +414,7 @@ export function createBriefController(host: BriefControllerHost) {
     const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
     const keepReviewedImports = keepImportsAt !== undefined && keepImportsAt === review?.baseline.op_id;
-    const strategyRepository = firstRequestStrategyRepository(adoption);
+    const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
     const plainGo = strategyRepository?.class === "go";
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     // While an earlier check waits for the owner's confirmation, a request
@@ -431,27 +434,31 @@ export function createBriefController(host: BriefControllerHost) {
         ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;
     const saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== undefined;
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
-    const startNotice = state.draft.attempted || waitsFor !== undefined
+    const startNotice = state.draft.attempted || waitsFor !== undefined || migrationHolds
       ? undefined
       : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
+    // While a migration runs, the hint beside Save names only what ends it:
+    // stopping the migration, where Highbay still allows it, or the end of
+    // the migration. A stopped migration no longer holds the form.
+    const migrationHint = workspace.migration === undefined ? undefined : workspace.migration.can_stop
+      ? "You can send this draft once you stop the migration or it finishes."
+      : "You can send this draft once the migration finishes.";
     // A submission already on its way is checked, not sent again, so the
-    // paused step adds no hint to it. Beside a migration the check card
-    // states what a stop holds, so the draft it holds leaves the stop out.
-    const waitHint = migrationHolds && stopped !== undefined ? undefined : waitsFor;
-    const submitHint = waitsFor !== undefined
+    // paused step adds no hint to it.
+    const submitHint = migrationHint ?? (waitsFor !== undefined
       ? state.draft.attempted ? undefined
         : blocked ? "You can send this draft once the project checks allow it."
-        : unavailableChoice ?? waitHint
+        : unavailableChoice ?? waitsFor
       : blocked
       ? undefined
       : unavailableChoice ?? (saveOnly
         ? savingForRepair
           ? "After you merge the fix, start your request here."
           : "After you commit a fix for the failing tests, start your saved request."
-        : undefined);
+        : undefined));
     return (
       <BriefComposer
         draft={state.draft}
@@ -463,6 +470,7 @@ export function createBriefController(host: BriefControllerHost) {
         existingRepository={adoption?.repository.commit !== undefined}
         submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? plainGo
           ? "Plan Goa design, then design" : "Migrate first, then design" : "Start designing"}
+        submitVariant={checkRecoveryOffered(workspace) ? "secondary" : "primary"}
         submittingLabel={saveOnly ? "Saving…" : "Starting…"}
         startNotice={startNotice}
         submitHint={submitHint}
