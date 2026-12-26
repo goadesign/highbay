@@ -242,7 +242,7 @@ func (r *reportChecker) reported(ctx context.Context) []string {
 		r.recordReadFailure(ctx, err)
 		return nil
 	}
-	if !found || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported {
+	if !found || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported || saved.testerCopyReviewBlocks() {
 		return nil
 	}
 	provenance, hasProvenance, err := r.cp.cards.loadMadeFrom()
@@ -315,7 +315,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 		return false
 	}
 	if !found || saved.ChangeID != changeID || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported ||
-		hasProvenance && buildDropped(provenance, saved) {
+		saved.testerCopyReviewBlocks() || hasProvenance && buildDropped(provenance, saved) {
 		return false
 	}
 	id := reportIdentityOf(saved)
@@ -373,6 +373,16 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	}
 	if ctx.Err() != nil && !unconfirmed {
 		span.AddEvent("stopped before a verdict; the build stays reported")
+		return false
+	}
+	var collision *testwriter.IgnoredAdvanceCollision
+	if errors.As(err, &collision) {
+		if recorded, saveErr := r.cp.startTesterAdvanceReview(ctx, saved, collision); saveErr != nil {
+			recordJudgeFailure(span, saveErr, "save Tester working copy review")
+			r.retryLater(span, id)
+		} else if recorded {
+			span.AddEvent("the submitted report waits for the owner's working copy review")
+		}
 		return false
 	}
 	var verdict testWriterAssignment

@@ -4,7 +4,7 @@
 // handles, channels, or revision digests.
 
 import type {
-  StudioAgreementBlocker, TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
+  BuildWorker, StudioAgreementBlocker, TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
   WorkspaceActivity, WorkspaceAgentActivity, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
 } from "../types";
 
@@ -252,13 +252,15 @@ export function formatSenderName(
   return `${base} · ${title}`;
 }
 
-// copyReviewTitle names the Builder who owns the copy in Needs you.
+// copyReviewTitle names the worker who owns the copy in Needs you.
 export function copyReviewTitle(
-  serviceKey: string | undefined,
+  worker: BuildWorker | undefined,
   serviceTitles?: ReadonlyMap<string, string>,
   singleServiceKey?: string,
 ): string {
-  const name = serviceKey === undefined ? "Builder" : serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
+  if (worker === undefined) return "Review the working copy";
+  const name = worker.role === "test_writer" ? "Tester" : worker.service_key === undefined ? "Builder"
+    : serviceBuilderTitle(worker.service_key, serviceTitles, singleServiceKey);
   return `Review the ${name}’s working copy`;
 }
 

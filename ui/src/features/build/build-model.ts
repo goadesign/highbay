@@ -485,7 +485,7 @@ export function buildStageWorkers(
         ?? roles.find((role) => role.role === "test_writer")
     : undefined;
   const blockedTester = baseTesterStatus !== undefined && !baseTesterStatus.ready && !baseTesterStatus.attention &&
-    !target.paused && serverTesterBlocker !== undefined
+    serverTesterBlocker !== undefined && (!target.paused || serverTesterBlocker.blocker.kind === "working_copy_review")
     ? workerBlockerSummary(serverTesterBlocker.blocker)
     : undefined;
   const testerStatus = blockedTester === undefined || baseTesterStatus === undefined

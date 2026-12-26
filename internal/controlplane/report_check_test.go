@@ -143,6 +143,218 @@ func (s *standInCopy) recordedParents() []string {
 // accepting is a stand-in check that accepts the copy.
 func accepting(context.Context, int) (testwriter.Verdict, error) { return testwriter.Verdict{}, nil }
 
+// TestSubmittedTesterReportWaitsForIgnoredDraft exercises the real Git carry,
+// the owner APIs, and the checker across a restart. The test replaces only
+// the compilation and recording operations after Git has moved the copy.
+func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
+	t.Parallel()
+	const shipping = "services/shipping/service.go"
+	const ignoredDraft = "private draft\n"
+	const otherDraft = "private unrelated work\n"
+	const other = "notes.local"
+	const owner = "alice@example.com"
+	user := asCaller(owner, CallerUser)
+	team := &TeamBinding{Owner: owner, Service: &teamServiceFixture{
+		snapshot: genhighbay.TeamSnapshot{Team: "test-team", Roles: []*genhighbay.TeamRoleState{{
+			Role: "test_writer", Handle: "tester", Availability: "stopped", Assignment: "nothing_owed",
+		}}},
+	}}
+	opts := Options{WorkspaceDir: t.TempDir(), CardsDir: t.TempDir(), Team: team}
+	cp := newBuildControlPlane(t, opts)
+	tests := &standInCopy{check: accepting}
+	openTests := func(context.Context, string, scaffold.Layout) (buildCopy, error) { return tests, nil }
+	cp.buildCopyFactory = openTests
+	workspace := cp.currentWorkspaceDir()
+	writeWorkspaceFiles(t, workspace, map[string]string{".gitignore": "/" + shipping + "\n/" + other + "\n"})
+	commitAllForLayoutTest(t, workspace)
+	card := buildableChange(t, cp, "chg")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
+	branch := testwriter.TestsRole.Branch(saved.Number)
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.TestsRole, branch, base)
+	require.NoError(t, err)
+	productionBuildGit(t, workspace, "switch", "-c", "next-base", base)
+	writeWorkspaceFiles(t, workspace, map[string]string{shipping: "package shipping\n"})
+	productionBuildGit(t, workspace, "add", "-f", "--", shipping)
+	productionBuildGit(t, workspace, "commit", "-m", "Add Shipping")
+	next := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	productionBuildGit(t, workspace, "switch", saved.Targets[0].ProjectBranch)
+	target := saved.Targets[0]
+	target.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	target.BaseCommit = next
+	saved.Targets = append(saved.Targets, target)
+	saved.TestWriter.Read = true // The Tester read the assignment before the agreement changed.
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	writeWorkspaceFiles(t, copy.Dir(), map[string]string{shipping: ignoredDraft, other: otherDraft})
+	reported := reportTests(t, cp, card.RequestRevision)
+	report, ok := reported.Work.AsReported()
+	require.True(t, ok)
+	waitForReview := func(previous genhighbay.WorkingCopyReviewID) genhighbay.WorkingCopyReviewID {
+		var reviewID genhighbay.WorkingCopyReviewID
+		require.Eventually(t, func() bool {
+			state, err := cp.GetWorkspace(user)
+			if err != nil || state.OpenBuild == nil || state.OpenBuild.TargetProgress == nil {
+				return false
+			}
+			for _, item := range state.OpenBuild.TargetProgress.WorkerBlockers {
+				if review, found := item.Blocker.AsWorkingCopyReview(); found && item.Worker.Handle == "tester" && review.ID != previous {
+					reviewID = review.ID
+					return true
+				}
+			}
+			return false
+		}, 8*time.Second, 20*time.Millisecond)
+		return reviewID
+	}
+	reviewID := waitForReview("")
+	assert.Zero(t, tests.checked())
+	assertFileContent(t, filepath.Join(copy.Dir(), shipping), ignoredDraft)
+	assert.Equal(t, base, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	before := readBuildFile(t, cp, card.ChangeID)
+	assert.NotContains(t, string(before), shipping)
+	assert.NotContains(t, string(before), ignoredDraft)
+	require.NoError(t, cp.Close())
+	cp = newBuildControlPlane(t, opts)
+	cp.buildCopyFactory = openTests
+	assert.Empty(t, newReportChecker(cp).reported(t.Context()), "startup leaves the held report out of the queue")
+	state, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	targetID := genhighbay.BuildTargetID(target.ID)
+	assert.Condition(t, func() bool {
+		for _, row := range state.Waiting {
+			if request, ok := row.Request.AsWorkingCopyReview(); ok && request.TargetID == targetID && request.ReviewID == reviewID {
+				return true
+			}
+		}
+		return false
+	}, "Needs you contains the Tester's persisted review after restart")
+	check := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: targetID, ReviewID: reviewID}
+	list := &genhighbay.ListBuildIgnoredCollisionPathsPayload{TargetID: targetID, ReviewID: reviewID}
+	_, err = cp.ListBuildIgnoredCollisionPaths(asCaller(owner, CallerTestWriter), list)
+	assertRefused(t, err, "forbidden")
+	staleTarget := *check
+	staleTarget.TargetID = genhighbay.BuildTargetID(saved.Targets[0].ID)
+	_, err = cp.CheckBuildWorkingCopy(user, &staleTarget)
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &changed)
+	assert.Equal(t, targetID, changed.Target.ID)
+	_, err = cp.PauseBuild(user, &genhighbay.PauseBuildPayload{TargetID: targetID})
+	require.NoError(t, err)
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	assertRefused(t, err, "conflict")
+	page, err := cp.ListBuildIgnoredCollisionPaths(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, []string{shipping}, page.Paths)
+	_, err = cp.ResumeBuild(user, &genhighbay.ResumeBuildPayload{TargetID: targetID})
+	require.NoError(t, err)
+	before = readBuildFile(t, cp, card.ChangeID)
+	cp.workingCopyTurn <- struct{}{}
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	<-cp.workingCopyTurn
+	assertRefused(t, err, "conflict")
+	lock := productionBuildGit(t, copy.Dir(), "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+	require.NoError(t, os.WriteFile(lock, nil, 0o600))
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	assertRefused(t, err, "conflict")
+	assert.Equal(t, before, readBuildFile(t, cp, card.ChangeID))
+	assert.Zero(t, tests.checked())
+	require.NoError(t, os.Rename(lock, filepath.Join(t.TempDir(), "index.lock")))
+
+	// Simulate Git discarding an unreferenced replay commit. This stale
+	// evidence cannot clear the still-present draft. The report is retried
+	// through Git and records a new review before checking any tests.
+	cp.mu.RLock()
+	builds, err := cp.cards.loadProjectBuilds()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	builds.Current.TesterCopyReview.Advance.Result = strings.Repeat("f", 40)
+	saveProjectTargetFixture(t, cp, builds)
+	_, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	assertRefused(t, err, "conflict")
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	assertRefused(t, err, "conflict")
+	check.ReviewID = waitForReview(reviewID)
+	list.ReviewID = check.ReviewID
+	assert.Zero(t, tests.checked())
+	assert.Equal(t, base, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	assertFileContent(t, filepath.Join(copy.Dir(), shipping), ignoredDraft)
+
+	backup := filepath.Join(t.TempDir(), "shipping.go")
+	require.NoError(t, os.Rename(filepath.Join(copy.Dir(), shipping), backup))
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	require.NoError(t, err)
+	accepted := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
+	assert.Equal(t, report.Report, accepted.TestWriter.Report)
+	assert.Equal(t, 1, tests.checked())
+	assert.Equal(t, 1, tests.recordCalls())
+	assert.Equal(t, next, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	assertFileContent(t, backup, ignoredDraft)
+	assertFileContent(t, filepath.Join(copy.Dir(), other), otherDraft)
+	_, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	assertRefused(t, err, "not_found")
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	require.NoError(t, err)
+	require.NoError(t, cp.Close())
+	assert.Equal(t, 1, tests.checked(), "a repeat check cannot run the accepted report again")
+}
+
+// TestTesterCopyReviewEndsWithItsTarget checks that a saved hold cannot be
+// acted on after its target is replaced or its build is dropped.
+func TestTesterCopyReviewEndsWithItsTarget(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	user := asCaller("alice@example.com", CallerUser)
+	card := buildableChange(t, cp, "chg")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	var check genhighbay.CheckBuildWorkingCopyPayload
+	openReview := func() {
+		saved.TestWriter.State, saved.ReportNumber = testsReported, 1
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+		collision := &testwriter.IgnoredAdvanceCollision{
+			Head: saved.Base, Result: saved.DesignCommit, Folder: testwriter.WorkingCopyFolder{Inode: 1}, PathCount: 1,
+		}
+		opened, err := cp.startTesterAdvanceReview(t.Context(), saved, collision)
+		require.NoError(t, err)
+		require.True(t, opened)
+		cp.mu.RLock()
+		build, found, err := cp.cards.loadOpenBuild()
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		require.True(t, found)
+		check = genhighbay.CheckBuildWorkingCopyPayload{
+			TargetID: genhighbay.BuildTargetID(build.TesterCopyReview.TargetID), ReviewID: build.TesterCopyReview.Evidence.ID,
+		}
+		saved = build
+	}
+	openReview()
+	next := saved.Targets[0]
+	var err error
+	next.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	saved.Targets = append(saved.Targets, next)
+	saved.TestWriter, saved.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	_, err = cp.CheckBuildWorkingCopy(user, &check)
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &changed)
+	require.NotNil(t, changed.Target)
+	assert.Equal(t, next.ID, string(changed.Target.ID))
+	assert.NotContains(t, string(readBuildFile(t, cp, card.ChangeID)), string(check.ReviewID))
+	assert.Empty(t, newReportChecker(cp).reported(t.Context()))
+
+	openReview()
+	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{
+		ChangeID: card.ChangeID, StartedAt: saved.StartedAt.Format(time.RFC3339Nano),
+	})
+	require.NoError(t, err)
+	_, err = cp.CheckBuildWorkingCopy(user, &check)
+	require.ErrorAs(t, err, &changed)
+	assert.Nil(t, changed.Target)
+	assert.Empty(t, newReportChecker(cp).reported(t.Context()))
+}
+
 // TestAReportIsJudgedWithoutAnotherCall runs the checker and reports twice. A
 // report returns reported with its number at once, while the check it wakes
 // is still running. Each verdict becomes unread for the Tester. An acceptance

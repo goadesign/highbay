@@ -1,5 +1,5 @@
-// This file records the owner's request to inspect a Builder's copy and
-// rechecks the exact obstruction before making that assignment unread.
+// This file records the owner's request to inspect a Builder or Tester copy.
+// It rechecks an obstruction before releasing the assignment or report.
 package controlplane
 
 import (
@@ -16,22 +16,43 @@ import (
 )
 
 type (
-	// builderCopyReview holds one owner request, from refusal through the
-	// Builder's first read after clearance. The evidence is historical.
-	builderCopyReview struct {
+	// workingCopyReview holds an owner request until the worker can read its
+	// assignment again. Its evidence records the last completed observation.
+	workingCopyReview struct {
 		TargetID string                       `json:"target_id"`
-		Slot     int                          `json:"slot"`
-		Service  string                       `json:"service,omitempty"`
-		Handle   string                       `json:"handle"`
 		Evidence genhighbay.WorkingCopyReview `json:"evidence"`
 		Resumed  bool                         `json:"resumed,omitempty"`
+		Advance  *workingCopyAdvance          `json:"advance,omitempty"`
 	}
 
-	// builderCopyObservation is the result of reading the current checkout.
+	// workingCopyAdvance keeps the replayed commit and checkout identity for a
+	// same-branch update. The evidence already names its original commit.
+	workingCopyAdvance struct {
+		Result string                       `json:"result"`
+		Folder testwriter.WorkingCopyFolder `json:"folder"`
+	}
+
+	// builderCopyReview binds a review to the assigned Builder and service.
+	builderCopyReview struct {
+		workingCopyReview
+		Slot    int    `json:"slot"`
+		Service string `json:"service,omitempty"`
+		Handle  string `json:"handle"`
+	}
+
+	// selectedCopyReview identifies a current review. A Tester has one review
+	// on the build and does not use a Builder slot.
+	selectedCopyReview struct {
+		*workingCopyReview
+		builder *builderCopyReview
+	}
+
+	// workingCopyObservation is the result of reading the current checkout.
 	// A busy copy leaves the previous completed evidence in place.
-	builderCopyObservation struct {
+	workingCopyObservation struct {
 		evidence genhighbay.WorkingCopyReview
 		blocked  bool
+		stale    bool
 		busy     error
 	}
 
@@ -43,6 +64,9 @@ type (
 		joinBase string
 	}
 )
+
+// testerCopyReviewWait tells the Tester where the owner can clear the hold.
+const testerCopyReviewWait = "The project owner needs to review ignored files in your working copy in Needs you on Build."
 
 // CheckBuildWorkingCopy rechecks the Git condition without moving the copy.
 // A pass retires the owner request and makes the same assignment unread.
@@ -56,34 +80,34 @@ func (c *ControlPlane) CheckBuildWorkingCopy(
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	targetID := string(p.TargetID)
-	if err := c.recheckBuilderCopyReview(work, targetID, string(p.ReviewID)); err != nil {
+	if err := c.recheckWorkingCopyReview(work, targetID, string(p.ReviewID)); err != nil {
 		return nil, err
 	}
 	return c.readBuildTarget(work, team, targetID)
 }
 
-// recheckBuilderCopyReview saves the current observation and makes the
+// recheckWorkingCopyReview saves the current observation and makes the
 // assignment unread when neither obstruction remains.
-func (c *ControlPlane) recheckBuilderCopyReview(ctx context.Context, targetID, reviewID string) error {
-	_, err := c.withBuilderCopyReview(ctx, targetID, reviewID,
-		func(workspace string, build buildFile, review builderCopyReview) error {
+func (c *ControlPlane) recheckWorkingCopyReview(ctx context.Context, targetID, reviewID string) error {
+	_, err := c.withWorkingCopyReview(ctx, targetID, reviewID,
+		func(workspace string, build buildFile, review selectedCopyReview) error {
 			if build.Paused {
-				return genhighbay.MakeConflict(errors.New("Resume the build before checking the Builder's copy."))
+				return genhighbay.MakeConflict(fmt.Errorf("Resume the build before checking the %s's copy.", review.workerName()))
 			}
-			observation, err := c.observeBuilderCopyReview(ctx, workspace, build, review)
+			observation, err := c.observeWorkingCopyReview(ctx, workspace, build, review)
 			if err != nil {
 				return genhighbay.MakeUnavailable(err)
 			}
-			return c.finishBuilderCopyReview(ctx, workspace, review, observation)
+			return c.finishWorkingCopyReview(ctx, workspace, review, observation)
 		})
 	return err
 }
 
-// withBuilderCopyReview binds the target, workspace and slot while an owner
+// withWorkingCopyReview binds the target, workspace and copy turn while an owner
 // reads the review's checkout. A missing or resumed review runs no callback.
-func (c *ControlPlane) withBuilderCopyReview(
+func (c *ControlPlane) withWorkingCopyReview(
 	ctx context.Context, targetID, reviewID string,
-	read func(workspace string, build buildFile, review builderCopyReview) error,
+	read func(workspace string, build buildFile, review selectedCopyReview) error,
 ) (bool, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
@@ -103,14 +127,19 @@ func (c *ControlPlane) withBuilderCopyReview(
 		c.mu.RUnlock()
 		return true, genhighbay.MakeConflict(errors.New("The build target is not ready. Reopen the working copy review when setup finishes."))
 	}
-	turn := c.builderSlotTurns[review.Slot]
+	turn := c.workingCopyTurn
+	if review.builder != nil {
+		turn = c.builderSlotTurns[review.builder.Slot]
+	}
 	select {
 	case turn <- struct{}{}:
 		c.mu.RUnlock()
 		defer func() { <-turn }()
 	default:
 		c.mu.RUnlock()
-		return true, genhighbay.MakeConflict(errors.New("The Builder's copy is in use. Wait for the current operation to finish."))
+		return true, genhighbay.MakeConflict(fmt.Errorf(
+			"The %s's copy is in use. Wait for the current operation to finish.", review.workerName(),
+		))
 	}
 	return true, read(workspace, build, review)
 }
@@ -149,16 +178,88 @@ func (build buildFile) copyReview(slot int) (builderCopyReview, bool) {
 }
 
 // copyReviewByID selects only a review still attached to its current target.
-func (build buildFile) copyReviewByID(id string) (builderCopyReview, bool) {
+func (build buildFile) copyReviewByID(id string) (selectedCopyReview, bool) {
 	for _, item := range build.CopyReviews {
 		if string(item.Evidence.ID) == id {
 			review, current := build.copyReview(item.Slot)
 			if current && review.Evidence.ID == item.Evidence.ID {
-				return review, true
+				return selectedCopyReview{workingCopyReview: &review.workingCopyReview, builder: &review}, true
 			}
 		}
 	}
-	return builderCopyReview{}, false
+	if review := build.testerCopyReview(); review != nil && string(review.Evidence.ID) == id {
+		return selectedCopyReview{workingCopyReview: review}, true
+	}
+	return selectedCopyReview{}, false
+}
+
+// testerCopyReview reads the request for this target's single Tester copy.
+func (build buildFile) testerCopyReview() *workingCopyReview {
+	review := build.TesterCopyReview
+	target := build.newestAcceptedTarget()
+	if review != nil && target != nil && review.TargetID == target.ID &&
+		(build.Roles == buildRolesBuilderAndTestWriter || build.Roles == buildRolesTestWriterOnly) &&
+		string(review.Evidence.ExpectedBase) == build.testsBaseCommit() &&
+		review.Evidence.ExpectedBranch == testwriter.TestsRole.Branch(build.Number) {
+		return review
+	}
+	return nil
+}
+
+// testerCopyReviewBlocks holds Tester work until the owner checks the current
+// obstruction. It also keeps a submitted report out of the judging queue.
+func (build buildFile) testerCopyReviewBlocks() bool {
+	review := build.testerCopyReview()
+	return review != nil && !review.Resumed
+}
+
+// startTesterAdvanceReview saves the exact obstruction if the same Tester
+// assignment or submitted report still owns the copy.
+func (c *ControlPlane) startTesterAdvanceReview(
+	ctx context.Context, before buildFile, collision *testwriter.IgnoredAdvanceCollision,
+) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	current, found, err := c.cards.loadOpenBuild()
+	if err != nil || !found {
+		return false, err
+	}
+	active, err := c.activeBuildFound(current, found)
+	if err != nil || !active {
+		return false, err
+	}
+	target := current.newestAcceptedTarget()
+	if target == nil || !sameBuilderTarget(current, before) || !current.targetSetupAcceptsWork() ||
+		current.ReportNumber != before.ReportNumber || current.TestWriter.State != before.TestWriter.State {
+		return false, nil
+	}
+	role := testwriter.TestsRole
+	review := ignoredAdvanceReview(role, role.Branch(current.Number), current.testsBaseCommit(), collision)
+	review.TargetID = target.ID
+	if !review.recordObservation(current.testerCopyReview()) {
+		return true, nil
+	}
+	current.TesterCopyReview = &review
+	return true, c.cards.saveOpenBuild(current)
+}
+
+// role selects the registered working copy to read for this review.
+func (review selectedCopyReview) role() testwriter.Role {
+	if review.builder != nil {
+		return testwriter.BuilderSlotRole(review.builder.Slot)
+	}
+	return testwriter.TestsRole
+}
+
+// workerName names the role that holds this review's checkout.
+func (review selectedCopyReview) workerName() string {
+	if review.builder != nil {
+		return "Builder"
+	}
+	return "Tester"
 }
 
 // builderCopyReviewRefusal shows a saved owner request on the worker's calls
@@ -233,7 +334,7 @@ func (c *ControlPlane) refuseBuilderCheckout(
 		return refusal
 	}
 	evidence := builderCopyEvidence(role, destination, head, visible, ordinary)
-	saved, err := c.startBuilderCopyReview(ctx, build, slot, evidence)
+	saved, err := c.startBuilderCopyReview(ctx, build, slot, workingCopyReview{Evidence: evidence})
 	if err != nil {
 		return err
 	}
@@ -246,17 +347,13 @@ func (c *ControlPlane) refuseBuilderCheckout(
 // startBuilderCopyReview saves the observation from a blocked worker call
 // before returning the same evidence to that worker.
 func (c *ControlPlane) startBuilderCopyReview(
-	ctx context.Context, build buildFile, slot int, evidence genhighbay.WorkingCopyReview,
+	ctx context.Context, build buildFile, slot int, review workingCopyReview,
 ) (bool, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	target := build.newestAcceptedTarget()
 	destination, assigned := build.builderCopyDestination(slot)
 	if !ok || principal.Kind != CallerBuilder || principal.CallerID == "" || target == nil || !assigned {
 		return false, nil
-	}
-	review := builderCopyReview{
-		TargetID: target.ID, Slot: slot, Service: destination.service,
-		Handle: principal.CallerID, Evidence: evidence,
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -279,18 +376,82 @@ func (c *ControlPlane) startBuilderCopyReview(
 	}) {
 		return false, nil
 	}
-	if prior, found := current.copyReview(slot); found && !prior.Resumed {
-		review.Evidence.ID = prior.Evidence.ID
-		review.Evidence.ObservedAt = prior.Evidence.ObservedAt
-		if reflect.DeepEqual(prior, review) {
-			return true, nil
+	review.TargetID = target.ID
+	if !current.recordBuilderCopyReview(builderCopyReview{
+		workingCopyReview: review, Slot: slot, Service: destination.service, Handle: principal.CallerID,
+	}) {
+		return true, nil
+	}
+	return true, c.cards.saveOpenBuild(current)
+}
+
+// recordBuilderCopyReview keeps an unchanged current observation and its ID.
+func (build *buildFile) recordBuilderCopyReview(review builderCopyReview) bool {
+	prior, found := build.copyReview(review.Slot)
+	var previous *workingCopyReview
+	if found && prior.Handle == review.Handle {
+		previous = &prior.workingCopyReview
+	}
+	if !review.recordObservation(previous) {
+		return false
+	}
+	build.replaceCopyReview(review)
+	return true
+}
+
+// recordBuilderAdvanceReview attaches the refusal to the newly installed
+// dependency target before the same build save exposes either one.
+func (build *buildFile) recordBuilderAdvanceReview(
+	slot int, service string, collision *testwriter.IgnoredAdvanceCollision,
+) bool {
+	target := build.newestAcceptedTarget()
+	destination, assigned := build.builderCopyDestination(slot)
+	if target == nil || !build.targetSetupAcceptsWork() || !assigned || destination.service != service {
+		return false
+	}
+	for _, worker := range build.WorkerSlots {
+		if worker.Slot != slot || worker.Handle == "" {
+			continue
+		}
+		review := ignoredAdvanceReview(testwriter.BuilderSlotRole(slot), destination.branch, destination.base, collision)
+		review.TargetID = target.ID
+		build.recordBuilderCopyReview(builderCopyReview{
+			workingCopyReview: review, Slot: slot, Service: service, Handle: worker.Handle,
+		})
+		return true
+	}
+	return false
+}
+
+// recordObservation retains the request identity until it is cleared.
+func (review *workingCopyReview) recordObservation(previous *workingCopyReview) bool {
+	if previous != nil && !previous.Resumed {
+		review.Evidence.ID = previous.Evidence.ID
+		review.Evidence.ObservedAt = previous.Evidence.ObservedAt
+		if reflect.DeepEqual(previous, review) {
+			return false
 		}
 	} else {
 		review.Evidence.ID = genhighbay.WorkingCopyReviewID(newOperationID())
 	}
 	review.Evidence.ObservedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	current.replaceCopyReview(review)
-	return true, c.cards.saveOpenBuild(current)
+	return true
+}
+
+// ignoredAdvanceReview records the checkout and result without keeping any
+// ignored names. The owner reads an exact list when opening the review.
+func ignoredAdvanceReview(
+	role testwriter.Role, branch, base string, collision *testwriter.IgnoredAdvanceCollision,
+) workingCopyReview {
+	return workingCopyReview{
+		Evidence: genhighbay.WorkingCopyReview{
+			Folder: role.Folder, Commit: genhighbay.RepositoryCommit(collision.Head),
+			ExpectedBranch: branch, ExpectedBase: genhighbay.RepositoryCommit(base),
+			Checkout: genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: branch}),
+			Paths:    []string{}, IgnoredPathCount: &collision.PathCount,
+		},
+		Advance: &workingCopyAdvance{Result: collision.Result, Folder: collision.Folder},
+	}
 }
 
 // replaceCopyReview retains at most one current request or notice per slot.
@@ -311,20 +472,29 @@ func (review builderCopyReview) assignmentNotice(changeID string) AssignmentGene
 	}
 }
 
-// observeBuilderCopyReview checks whether the assigned checkout can be used
+// observeWorkingCopyReview checks whether the assigned checkout can be used
 // without moving uncommitted work or replacing ignored evaluator files.
-func (c *ControlPlane) observeBuilderCopyReview(
-	ctx context.Context, workspace string, build buildFile, review builderCopyReview,
-) (builderCopyObservation, error) {
-	role := testwriter.BuilderSlotRole(review.Slot)
-	copy, facts, err := openBuilderReviewCopy(ctx, workspace, role)
+func (c *ControlPlane) observeWorkingCopyReview(
+	ctx context.Context, workspace string, build buildFile, review selectedCopyReview,
+) (workingCopyObservation, error) {
+	role := review.role()
+	copy, facts, err := openWorkingCopyForReview(ctx, workspace, review)
 	if err != nil {
 		if expectedRequestRefusal(err) {
-			return builderCopyObservation{busy: err}, nil
+			return workingCopyObservation{busy: err}, nil
 		}
-		return builderCopyObservation{}, err
+		return workingCopyObservation{}, err
 	}
-	destination, _ := build.builderCopyDestination(review.Slot)
+	if review.Advance != nil {
+		paths, current, err := review.ignoredAdvancePaths(ctx, copy, facts)
+		if err != nil || !current || len(paths) == 0 {
+			return workingCopyObservation{stale: !current && err == nil}, err
+		}
+		evidence := review.Evidence
+		evidence.IgnoredPathCount = new(len(paths))
+		return workingCopyObservation{evidence: evidence, blocked: true}, nil
+	}
+	destination, _ := build.builderCopyDestination(review.builder.Slot)
 	var collisions testwriter.SliceJoinCollisions
 	offBranch := facts.Detached || facts.Branch != destination.branch
 	if offBranch {
@@ -333,7 +503,7 @@ func (c *ControlPlane) observeBuilderCopyReview(
 		collisions.Head, err = copy.Head(ctx)
 	}
 	if err != nil {
-		return builderCopyObservation{}, err
+		return workingCopyObservation{}, err
 	}
 	facts.ConflictPaths = collisions.Paths
 	facts.IncompleteSwitch, facts.StagedOnly = collisions.IncompleteSwitch, collisions.StagedOnly
@@ -347,27 +517,27 @@ func (c *ControlPlane) observeBuilderCopyReview(
 	if offBranch && ordinary {
 		facts, err = copy.SliceReviewFacts(ctx, collisions.Head, destination.branch, destination.joinBase, facts)
 		if err != nil {
-			return builderCopyObservation{}, err
+			return workingCopyObservation{}, err
 		}
 	}
-	return builderCopyObservation{
+	return workingCopyObservation{
 		evidence: builderCopyEvidence(role, destination, collisions.Head, facts, ordinary),
 		blocked:  recovery || ordinary || len(collisions.Paths) > 0,
 	}, nil
 }
 
-// openBuilderReviewCopy observes checkout identity and unfinished Git work
+// openWorkingCopyForReview observes checkout identity and unfinished Git work
 // shared by the saved review and the read-only names listing.
-func openBuilderReviewCopy(
-	ctx context.Context, workspace string, role testwriter.Role,
+func openWorkingCopyForReview(
+	ctx context.Context, workspace string, review selectedCopyReview,
 ) (testwriter.WorkingCopy, testwriter.CopyFacts, error) {
-	copy, found, err := testwriter.OpenCopy(ctx, workspace, role)
+	copy, found, err := testwriter.OpenCopy(ctx, workspace, review.role())
 	if err != nil {
 		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, err
 	}
 	if !found {
-		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, errors.New(
-			"The Builder's working copy is missing. Restore the copy before retrying.",
+		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, fmt.Errorf(
+			"The %s's working copy is missing. Restore the copy before retrying.", review.workerName(),
 		)
 	}
 	facts, err := copy.Facts(ctx)
@@ -377,22 +547,32 @@ func openBuilderReviewCopy(
 	if facts.Operation != "none" {
 		operation := strings.ReplaceAll(facts.Operation, "_", "-")
 		return copy, facts, genhighbay.MakeConflict(fmt.Errorf(
-			"The Builder's copy has an unfinished Git %s. Resolve it in Git before retrying.", operation,
+			"The %s's copy has an unfinished Git %s. Resolve it in Git before retrying.", review.workerName(), operation,
 		))
 	}
 	if facts.IndexLock != "" {
-		return copy, facts, genhighbay.MakeConflict(errors.New(
-			"Git holds the index lock in the Builder's copy. Wait for the lock to clear.",
+		return copy, facts, genhighbay.MakeConflict(fmt.Errorf(
+			"Git holds the index lock in the %s's copy. Wait for the lock to clear.", review.workerName(),
 		))
 	}
 	return copy, facts, nil
 }
 
-// finishBuilderCopyReview updates the same request, or records one unread
+// ignoredAdvancePaths binds the list to the exact saved branch and replay.
+func (review selectedCopyReview) ignoredAdvancePaths(
+	ctx context.Context, copy testwriter.WorkingCopy, facts testwriter.CopyFacts,
+) ([]string, bool, error) {
+	if facts.Detached || facts.Branch != review.Evidence.ExpectedBranch {
+		return nil, false, nil
+	}
+	return copy.IgnoredAdvancePaths(ctx, string(review.Evidence.Commit), review.Advance.Result, review.Advance.Folder)
+}
+
+// finishWorkingCopyReview updates the same request, or records one unread
 // assignment notice after the exact obstruction clears.
-func (c *ControlPlane) finishBuilderCopyReview(
-	ctx context.Context, workspace string, previous builderCopyReview,
-	observation builderCopyObservation,
+func (c *ControlPlane) finishWorkingCopyReview(
+	ctx context.Context, workspace string, previous selectedCopyReview,
+	observation workingCopyObservation,
 ) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -405,11 +585,12 @@ func (c *ControlPlane) finishBuilderCopyReview(
 		return nil
 	}
 	if build.Paused || !build.targetSetupAcceptsWork() {
-		return genhighbay.MakeConflict(errors.New("Resume the build before checking the Builder's copy."))
+		return genhighbay.MakeConflict(fmt.Errorf("Resume the build before checking the %s's copy.", review.workerName()))
 	}
 	if observation.busy != nil {
 		return observation.busy
 	}
+	wakeReport := false
 	if observation.blocked {
 		evidence := observation.evidence
 		evidence.ID, evidence.ObservedAt = review.Evidence.ID, review.Evidence.ObservedAt
@@ -418,15 +599,40 @@ func (c *ControlPlane) finishBuilderCopyReview(
 		}
 		evidence.ObservedAt = time.Now().UTC().Format(time.RFC3339Nano)
 		review.Evidence = evidence
-	} else {
+	} else if review.builder != nil {
 		review.Resumed = true
-		idx := activeSliceIndexForSlot(build, review.Slot)
+		idx := activeSliceIndexForSlot(build, review.builder.Slot)
 		build.Slices[idx].Read = false
 		build.Builder.Read = false
+	} else if build.TestWriter.State == testsReported {
+		review.workingCopyReview = nil
+		wakeReport = true
+	} else {
+		review.Resumed = true
+		build.TestWriter.Read = false
 	}
-	build.replaceCopyReview(review)
-	if err := c.cards.saveOpenBuild(build); err != nil {
+	if review.builder != nil {
+		build.replaceCopyReview(*review.builder)
+	} else {
+		build.TesterCopyReview = review.workingCopyReview
+	}
+	err = c.cards.saveOpenBuild(build)
+	if err != nil && !savePublished(err) {
 		return genhighbay.MakeUnavailable(err)
+	}
+	if wakeReport {
+		select {
+		case c.reportWake <- struct{}{}:
+		default: // The report checker already has a wake waiting.
+		}
+	}
+	if err != nil {
+		return genhighbay.MakeUnavailable(err)
+	}
+	if observation.stale {
+		return genhighbay.MakeConflict(errors.New(
+			"The working copy or its proposed update changed. Highbay will check the next update before writing.",
+		))
 	}
 	return nil
 }
@@ -467,9 +673,9 @@ func builderCopyEvidence(
 	return evidence
 }
 
-// validateBuilderCopyReviews protects the stored assignment identity and the
+// validateCopyReviews protects the stored assignment identity and the
 // copy-turn selection from malformed records before any Git check.
-func (build buildFile) validateBuilderCopyReviews() error {
+func (build buildFile) validateCopyReviews() error {
 	seen := make(map[int]bool, len(build.CopyReviews))
 	for _, review := range build.CopyReviews {
 		if review.Slot < 0 || review.Slot > testwriter.MaxParallelBuilders || seen[review.Slot] ||
@@ -477,15 +683,41 @@ func (build buildFile) validateBuilderCopyReviews() error {
 			review.Evidence.PathCount < len(review.Evidence.Paths) {
 			return errors.New("an invalid Builder working copy review is saved")
 		}
-		if err := genhighbay.ValidateWorkingCopyReviewValue(&review.Evidence); err != nil {
+		if err := review.validate(); err != nil {
 			return fmt.Errorf("invalid saved Builder working copy evidence: %w", err)
 		}
 		seen[review.Slot] = true
 	}
+	if review := build.TesterCopyReview; review != nil {
+		if review.Advance == nil || !opIDPattern.MatchString(review.TargetID) ||
+			review.Evidence.Folder != testwriter.TestsRole.Folder {
+			return errors.New("an invalid Tester working copy review is saved")
+		}
+		if err := review.validate(); err != nil {
+			return fmt.Errorf("invalid saved Tester working copy evidence: %w", err)
+		}
+	}
 	return nil
 }
 
-// builderCopyReviewMessage gives the worker the same evidence as the owner.
+// validate requires a saved checkout and replayed commit for an advance review.
+func (review workingCopyReview) validate() error {
+	if err := genhighbay.ValidateWorkingCopyReviewValue(&review.Evidence); err != nil {
+		return err
+	}
+	if advance := review.Advance; advance != nil {
+		branch, onBranch := review.Evidence.Checkout.AsOnBranch()
+		if !onBranch || branch.Name != review.Evidence.ExpectedBranch ||
+			!commitIDPattern.MatchString(advance.Result) ||
+			advance.Folder.Inode == 0 || review.Evidence.IgnoredPathCount == nil {
+			return errors.New("invalid saved working copy advance")
+		}
+	}
+	return nil
+}
+
+// builderCopyReviewMessage gives the worker enough evidence to wait for the
+// owner, who can read the ignored path labels separately.
 func builderCopyReviewMessage(evidence genhighbay.WorkingCopyReview) string {
 	head := "detached at " + string(evidence.Commit)
 	if branch, ok := evidence.Checkout.AsOnBranch(); ok {
@@ -509,7 +741,11 @@ func builderCopyReviewMessage(evidence genhighbay.WorkingCopyReview) string {
 		details += fmt.Sprintf(" Affected paths (%d): %s.", evidence.PathCount, strings.Join(paths, ", "))
 	}
 	if count := evidence.IgnoredPathCount; count != nil {
-		details += fmt.Sprintf(" Ignored files blocking the switch (%d).", *count)
+		operation := "switch"
+		if branch, ok := evidence.Checkout.AsOnBranch(); ok && branch.Name == evidence.ExpectedBranch {
+			operation = "update"
+		}
+		details += fmt.Sprintf(" Ignored files blocking the %s (%d).", operation, *count)
 	}
 	return details + " Highbay kept the copy and asked the person to review the changes. Wait for the assignment notice before changing this copy."
 }

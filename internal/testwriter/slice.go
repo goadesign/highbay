@@ -636,6 +636,9 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
+	if err := w.refuseIgnoredAdvance(writeCtx, oldHead, newTip); err != nil {
+		return 0, "", CopyFacts{}, err
+	}
 	if facts.UncommittedCount > 0 {
 		preparedOnly, current, err := w.restorePreparedTests(writeCtx, sliceBranch, oldHead)
 		if err != nil {

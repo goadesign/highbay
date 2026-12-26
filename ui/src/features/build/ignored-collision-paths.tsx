@@ -24,6 +24,7 @@ interface IgnoredCollisionPathsProps {
   reviewID: IgnoredPathRequest["review_id"];
   savedCount: number;
   observation: string;
+  operation: "update" | "branch switch";
   request: WorkspaceRequest;
   busy: boolean;
   paused: boolean;
@@ -44,7 +45,7 @@ export function IgnoredCollisionPaths(props: IgnoredCollisionPathsProps) {
 
 // IgnoredPathDisclosure reopens the first live page after each owner recheck.
 function IgnoredPathDisclosure({
-  targetID, reviewID, savedCount, observation, request, busy, paused, checking,
+  targetID, reviewID, savedCount, observation, operation, request, busy, paused, checking,
 }: IgnoredCollisionPathsProps) {
   const disclosureID = useId();
   const [expanded, setExpanded] = useState(false);
@@ -142,7 +143,7 @@ function IgnoredPathDisclosure({
               : `${current.result.total} current ignored paths shown.`}
           </p>
         ) : <p ref={status} role="status" tabIndex={-1}>
-          {changedIgnoredStatus(current.result.total, paused)}
+          {changedIgnoredStatus(current.result.total, operation, paused)}
         </p>}
         {multiPage ? <FileReviewPager rangeRef={topRange}
           offset={displayedPosition.offset} shown={current.result.paths.length} total={current.result.total} unit="path"
@@ -174,10 +175,10 @@ function IgnoredPathDisclosure({
 
 // changedIgnoredStatus reports a live count that differs from the saved review
 // or dropped to zero, omitting Check again while the build is paused.
-function changedIgnoredStatus(total: number, paused: boolean): string {
+function changedIgnoredStatus(total: number, operation: IgnoredCollisionPathsProps["operation"], paused: boolean): string {
   const update = paused ? "" : " Check again to update the saved review.";
-  if (total === 0) return `No ignored files block the branch switch now.${update}`;
-  const count = total === 1 ? "1 ignored file now blocks the branch switch."
-    : `${total} ignored files now block the branch switch.`;
+  if (total === 0) return `No ignored files block the ${operation} now.${update}`;
+  const count = total === 1 ? `1 ignored file now blocks the ${operation}.`
+    : `${total} ignored files now block the ${operation}.`;
   return count + update;
 }

@@ -50,6 +50,16 @@ type (
 	}
 )
 
+// dependencyCopyAdoption describes how far the requesting Builder's copy moved
+// when the new shared dependency base was published.
+type dependencyCopyAdoption int
+
+const (
+	dependencyCopyWaiting dependencyCopyAdoption = iota
+	dependencyCopyAdopted
+	dependencyCopyNeedsReview
+)
+
 // applyCommittedBaseGeneration transitions saved from PendingBaseGen to nextGen.
 // rebasedCallerSlot is the calling Builder slot when its working copy cleanly
 // rebased onto nextGen, or -1 when the caller stayed on prevGen (e.g. dirty
@@ -354,7 +364,7 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	// limit and retain the record for recovery if the server stops.
 	work, cancel := c.checkDeadline(context.WithoutCancel(ctx))
 	defer cancel()
-	nextBaseCommit, callerRebased, err := c.completePendingBaseGeneration(
+	nextBaseCommit, adoption, err := c.completePendingBaseGeneration(
 		work, c.activeWorkspaceDir, ready.repo, prefix, current, ready.slot, ready.sliceServiceKey,
 	)
 	if err != nil {
@@ -362,14 +372,20 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	}
 	nextBranch := testwriter.BaseBranch(saved.Number, nextGen)
 	var status string
-	if callerRebased {
+	switch adoption {
+	case dependencyCopyAdopted:
 		res.FilesWritten = append(res.FilesWritten, changed...)
 		slices.Sort(res.FilesWritten)
 		status = fmt.Sprintf(
 			" Advanced Studio base generation to %s (%s) and updated %s in your working copy.",
 			nextBranch, nextBaseCommit[:12], strings.Join(changed, ", "),
 		)
-	} else {
+	case dependencyCopyNeedsReview:
+		status = fmt.Sprintf(
+			" Advanced Studio base generation to %s (%s). Ignored files block the update to your working copy. The project owner can review them in Needs you on Build.",
+			nextBranch, nextBaseCommit[:12],
+		)
+	default:
 		status = fmt.Sprintf(
 			" Advanced Studio base generation to %s (%s), but your working copy could not rebase automatically. Review git status, commit your intended changes in the implementation directory from your assignment, and set aside any other edits before calling check_project or get_builder_assignment again.",
 			nextBranch, nextBaseCommit[:12],
@@ -388,7 +404,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	current buildFile,
 	callerSlot int,
 	callerSliceServiceKey string,
-) (nextBaseCommit string, callerRebased bool, err error) {
+) (nextBaseCommit string, adoption dependencyCopyAdoption, err error) {
 	pending := *current.PendingBaseGen
 	prevGen := current.BaseGeneration
 	prevBaseCommit := current.BaseCommits[prevGen]
@@ -420,7 +436,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 
 	nextBaseCommit, err = c.publishPendingStudioBase(ctx, repo, prefix, current.AttemptID, nextGen)
 	if err != nil {
-		return "", false, err
+		return "", dependencyCopyWaiting, err
 	}
 	step = "carry_work"
 
@@ -434,14 +450,14 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	}
 	for _, sl := range current.Slices {
 		if err := ctx.Err(); err != nil {
-			return "", false, err
+			return "", dependencyCopyWaiting, err
 		}
 		if sl.State == "checked" {
 			outcome, stopped := c.transplantAndRecheckSlice(
 				ctx, repo, prefix, next, nextGen, prevBaseCommit, sl, current.DesignDeps,
 			)
 			if stopped != nil {
-				return "", false, stopped
+				return "", dependencyCopyWaiting, stopped
 			}
 			transplanted[sl.ServiceKey] = outcome
 		}
@@ -456,57 +472,58 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	}()
 	latest, err := c.currentPendingStudioBase(current.AttemptID, nextGen)
 	if err != nil {
-		return "", false, err
+		return "", dependencyCopyWaiting, err
 	}
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	if err := work.Err(); err != nil {
-		return "", false, err
+		return "", dependencyCopyWaiting, err
 	}
 	queuedBases, err := queuedEditingBaseGenerations(work, repo, latest, latest.Slices)
 	if err != nil {
-		return "", false, err
+		return "", dependencyCopyWaiting, err
 	}
 
 	rebasedCallerSlot := -1
+	var collision *testwriter.IgnoredAdvanceCollision
 	if callerSlot >= 0 && callerSliceServiceKey != "" {
 		role := testwriter.BuilderSlotRole(callerSlot)
 		sliceBranch := testwriter.SliceBranch(current.Number, callerSliceServiceKey)
 		wc, hasCopy, openErr := testwriter.OpenCopy(work, workspace, role)
 		if openErr != nil {
-			return "", false, openErr
+			return "", dependencyCopyWaiting, openErr
 		}
 		if hasCopy {
 			location, locationErr := readStudioServiceLocation(work, repo, prefix, nextBaseCommit, callerSliceServiceKey)
 			if locationErr != nil {
-				return "", false, locationErr
+				return "", dependencyCopyWaiting, locationErr
 			}
 			outcome, _, _, rebaseErr := wc.RebaseSliceOntoBase(
 				work, role, sliceBranch, nextBaseCommit, location.Implementation, []string{prevBaseCommit},
 			)
-			if rebaseErr != nil {
-				return "", false, rebaseErr
+			if rebaseErr != nil && !errors.As(rebaseErr, &collision) {
+				return "", dependencyCopyWaiting, rebaseErr
 			}
 			if outcome == testwriter.SliceRebased {
 				rebasedCallerSlot = callerSlot
-				callerRebased = true
+				adoption = dependencyCopyAdopted
 			}
 		}
 	}
 	for _, sl := range latest.Slices {
 		if err := work.Err(); err != nil {
-			return "", false, err
+			return "", dependencyCopyWaiting, err
 		}
 		if outcome := transplanted[sl.ServiceKey]; sl.State == "checked" && outcome.passed {
 			outcome, err = retainTransplantedStudioSlice(work, repo, latest, nextGen, nextBaseCommit, sl, outcome)
 			if err != nil {
-				return "", false, err
+				return "", dependencyCopyWaiting, err
 			}
 			transplanted[sl.ServiceKey] = outcome
 		}
 	}
 	if err := work.Err(); err != nil {
-		return "", false, err
+		return "", dependencyCopyWaiting, err
 	}
 	applyCommittedBaseGeneration(&latest, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted, queuedBases)
 	if pending.Target != nil {
@@ -521,16 +538,19 @@ func (c *ControlPlane) completePendingBaseGeneration(
 			latest.TargetSetup = buildTargetSetup{State: "ready"}
 		}
 	}
+	if collision != nil && latest.recordBuilderAdvanceReview(callerSlot, callerSliceServiceKey, collision) {
+		adoption = dependencyCopyNeedsReview
+	}
 	if allSlicesCheckedAt(latest) {
 		assembled, asmErr := assembleStudioCandidate(work, repo, latest)
 		if asmErr != nil {
-			return "", false, fmt.Errorf("assemble Studio candidate after advancing to g%d: %w", nextGen, asmErr)
+			return "", dependencyCopyWaiting, fmt.Errorf("assemble Studio candidate after advancing to g%d: %w", nextGen, asmErr)
 		}
 		latest.AssembledCommit = assembled
 		latest.AutoVerifyFailure = nil
 	}
 	if err := c.cards.saveOpenBuild(latest); err != nil {
-		return "", false, err
+		return "", dependencyCopyWaiting, err
 	}
 	c.clearAllUnconsumedChecks()
 	autoVerify := readyForAutoVerification(latest, c.storedEvaluator())
@@ -539,7 +559,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	if autoVerify {
 		c.scheduleAutoVerification()
 	}
-	return nextBaseCommit, callerRebased, nil
+	return nextBaseCommit, adoption, nil
 }
 
 // stopDependencyTarget keeps the accepted manifests and records where their
