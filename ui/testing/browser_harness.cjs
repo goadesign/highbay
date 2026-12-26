@@ -3457,6 +3457,35 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   assert.deepEqual(resolutions().map(({ status }) => status), [409]);
   await capture("deleted-copy-returned-refusal", checkAgain);
 
+  // Check again keeps its place through a reconnect: it stays focused and
+  // announced unavailable, and a key or pointer press reads nothing until a
+  // fresh overview makes it available again.
+  const reviewReads = () => tab.requests.filter(({ method, url }) => method === "GET" &&
+    url.includes("/workspace/working-copy-updates/")).length;
+  const checkAgainHeld = `(() => {
+    const button = (${checkAgain});
+    return button === window.highbayCheckAgain && document.activeElement === button && !button.disabled &&
+      button.getAttribute("aria-disabled") === "true";
+  })()`;
+  await evaluate(tab, `(window.highbayCheckAgain = ${checkAgain}).focus()`);
+  // A change-feed request may already be waiting on the server, and the
+  // failed reply goes only to the next one: hiding the tab ends the waiting
+  // request and showing it again starts that next one.
+  await gateRequest(overview, "hold");
+  await gateRequest("GET /change-updates", "reply", unavailable);
+  await returnToBuildTab();
+  await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
+  await wait(checkAgainHeld, "Reconnecting did not keep Check again focused and announced unavailable");
+  const readsWhileReconnecting = reviewReads();
+  await pressEnter(tab);
+  await pointerPress(checkAgain);
+  await wait(checkAgainHeld, "A key or pointer press on reconnecting Check again moved focus or made it available");
+  assert.equal(reviewReads(), readsWhileReconnecting, "Reconnecting Check again read the working copy review");
+  await returnToBuildTab();
+  await finishBuildReconnect();
+  await wait(`document.activeElement === window.highbayCheckAgain && !window.highbayCheckAgain.disabled &&
+    !window.highbayCheckAgain.hasAttribute("aria-disabled")`, "Fresh overview did not restore the focused Check again");
+
   // Step 6: Removing the returned folder lets Check again recover, confirm release, and survive reload.
   await act("remove-returned-copy-folder");
   await evaluate(tab, `(${checkAgain}).focus()`);

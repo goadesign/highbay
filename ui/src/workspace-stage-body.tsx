@@ -82,6 +82,7 @@ export interface WorkspaceStageBodyProps {
   missingAgreementTitle: boolean;
   agreementRow: (agreement: BuildAgreement) => { id: string; title: string; address: WorkspaceAddress };
   included: readonly BuildAgreementRow[];
+  includedSetAside: readonly SetAsideSelection[];
   waitingAgreements: readonly BuildAgreementRow[];
   preparingAgreements: readonly BuildAgreementRow[];
   buildWaitingAgreements: readonly BuildAgreementRow[];
@@ -161,7 +162,7 @@ export interface WorkspaceStageBodyProps {
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
     mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildAvailability, buildRunAction, showBuild, onPauseBuild,
-    heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
+    heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow, includedSetAside,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
@@ -475,12 +476,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         error={verdictActionError ?? buildError}
         onNavigate={onNavigate}
         onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, at)}
-        // The verdict sets a request aside with the same selection as its row in
-        // the build, so both confirm the same request and detect the same change.
-        onSetAside={target?.id !== run.target_id || target.agreements.length < 2 || missingAgreementTitle ||
+        // The run's summary names that exact revision, so a title the workspace
+        // couldn't read keeps this choice; the build still owns the selection.
+        onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
-          const selection = included.find((row) => row.id === changeRevisionKey(agreement))?.setAside;
-          if (selection !== undefined) onSelectSetAside(selection);
+          const selection = includedSetAside.find((item) => item.id === changeRevisionKey(agreement));
+          if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary });
         }}
         onMerge={!canMerge ? undefined : (review) => onMergeVerdict(
           approval === "recorded" ? "merge_change" : "approve_and_merge",

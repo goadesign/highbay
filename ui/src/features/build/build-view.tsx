@@ -905,7 +905,7 @@ function SetAsideMenu({ label, disabled, onSelect }: {
 // consequence, the dialog says the request changed and offers only Close.
 export function SetAsideDialog({ selection, rows, availability, onClose }: {
   selection: SetAsideSelection | undefined;
-  rows: readonly BuildAgreementRow[];
+  rows: readonly Pick<BuildAgreementRow, "setAside">[];
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {

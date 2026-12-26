@@ -7463,6 +7463,155 @@ test("Set aside asks one fixed question about the request it names once, and a c
   }
 });
 
+test("a failed verdict keeps Set aside, named by its run, while a request title is unread", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
+  // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
+  dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+  dom.window.HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+    this.dispatchEvent(new dom.window.Event("close"));
+  };
+  const built = buildSync({
+    stdin: {
+      contents: `
+        export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
+        export { SetAsideDialog } from "./src/features/build/build-view.tsx";
+        export { buildWorkspaceAgreementLists, hasMissingAgreementTitle } from "./src/workspace-build-agreements.ts";
+        export { changeRevisionKey } from "./src/domain/journey.ts";
+      `,
+      resolveDir: dirname,
+      loader: "ts",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder, queueMicrotask,
+    window: dom.window, document: dom.window.document, require: uiRequire,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+    HTMLDialogElement: dom.window.HTMLDialogElement,
+  });
+  const globals = {
+    window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+    HTMLDialogElement: dom.window.HTMLDialogElement,
+    getComputedStyle: dom.window.getComputedStyle, MutationObserver: dom.window.MutationObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const document = dom.window.document;
+  const root = createRoot(document.getElementById("root"));
+  const { WorkspaceStageBody, SetAsideDialog, buildWorkspaceAgreementLists, hasMissingAgreementTitle, changeRevisionKey } = mod.exports;
+
+  const refunds = { change_id: "chg-refunds", request_revision: "rev-1" };
+  const cap = { change_id: "chg-cap", request_revision: "rev-2" };
+  // The workspace read the first request's title but not the second one's.
+  const workspace = {
+    version: "v1",
+    team: {
+      team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
+      dismissed_notices: [], recent_messages: [], roles: [],
+    },
+    open_build: {
+      ...refunds, started_at: "2026-12-26T01:00:00Z", total_slices: 1, checked_slices: 1,
+      target_progress: {
+        target: { id: "tgt-1", agreements: [refunds, cap] }, paused: false, phase: "implementing",
+        setup: { progress: { state: "ready" } }, worker_blockers: [],
+      },
+    },
+    designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] },
+    agreement_summaries: [{ ...refunds, summary: "Refunds up to $50 are instant." }],
+    checkable_merges: [], working_copy_updates: [],
+  };
+  const titles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary]));
+  const missingAgreementTitle = hasMissingAgreementTitle(workspace, [refunds, cap], titles);
+  const confirmed = [];
+  const lists = buildWorkspaceAgreementLists(workspace, titles, missingAgreementTitle, (payload) => confirmed.push(payload), () => {});
+  assert.deepEqual([missingAgreementTitle, lists.included.map((row) => row.setAside)], [true, [undefined, undefined]],
+    "Build rows still offer Set aside only once every title is read");
+
+  // The run recorded the summary each request had when it was agreed.
+  const failedRun = (targetID) => ({
+    run_id: "run-1", ...refunds, target_id: targetID,
+    agreements: [{ ...refunds, summary: "Refunds up to $50 are instant." }, { ...cap, summary: "Cap refunds at $500." }],
+    accepted_at: "2026-12-26T01:05:00Z", candidate_commit: "c".repeat(40), suite_commit: "d".repeat(40),
+    inputs_current: true, test_source: { source: "evaluator" },
+    state: {
+      type: "completed",
+      value: {
+        suite_id: "suite", environment: "sim",
+        report: {
+          report_digest: "e".repeat(64), passed: false,
+          counts: { required: 1, passed: 0, failed: 1, not_run: 0, harness_error: 0 },
+          scenarios: [{ id: "refund_cap", outcome: "failed", error: "Cap exceeded" }],
+        },
+      },
+    },
+    review: {
+      approval: { state: "blocked", reason: "The check did not pass." }, binary_digests: {}, independent_reviews: [],
+      story_context: { state: "not_recorded" },
+    },
+  });
+  let selected;
+  const noop = () => {};
+  const renderVerdict = (run) => React.act(async () => root.render(React.createElement(WorkspaceStageBody, {
+    draftScope: "scope-test", projectName: "Shop", address: { kind: "verdict", id: refunds.change_id, runID: run.run_id },
+    showBuild: false, workspace, disconnected: false, actionAvailability: "available", buildAvailability: "available",
+    subjectError: null, heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
+    verdict: {
+      runKey: run.run_id, result: run, evidenceResult: run,
+      history: { runs: [run], current_target_id: "tgt-1", unreadable_runs: [], unreadable_holds_approval: false },
+    },
+    verdictError: null, verdictPending: false, onSelectSetAside: (selection) => { selected = selection; },
+    request: async (op) => { throw new Error(`unexpected request ${op}`); },
+    onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
+    adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
+  })));
+
+  try {
+    await renderVerdict(failedRun("tgt-1"));
+    const capSetAside = document.querySelector('[aria-label="Set aside Cap refunds at $500."]');
+    assert.equal(capSetAside?.disabled, false, "the verdict names the request from its run and offers Set aside");
+    await React.act(async () => capSetAside.click());
+    assert.deepEqual({ ...selected, confirm: typeof selected.confirm }, {
+      kind: "included", id: changeRevisionKey(cap), title: "Cap refunds at $500.", targetID: "tgt-1",
+      endsBuild: false, hasDependentChanges: false, confirm: "function",
+    }, "the build's own Set aside for that revision, named by the run");
+
+    // The confirmation checks the choice against the build's Set aside list,
+    // as the workspace overlay passes it, so it names the request and confirms it.
+    await React.act(async () => root.render(React.createElement(SetAsideDialog, {
+      selection: selected, rows: lists.includedSetAside.map((option) => ({ setAside: option })),
+      availability: "available", onClose: noop,
+    })));
+    const dialog = document.getElementById("build-set-aside");
+    assert.deepEqual([
+      document.getElementById(dialog.getAttribute("aria-describedby"))?.textContent,
+      Array.from(dialog.querySelectorAll("button"), (button) => button.textContent.trim()),
+    ], ["Cap refunds at $500.", ["Close", "Keep in build", "Set aside"]]);
+    await React.act(async () => Array.from(dialog.querySelectorAll("button")).at(-1).click());
+    assert.equal(JSON.stringify(confirmed), JSON.stringify([{ agreement: cap, from: { kind: "current_target", target_id: "tgt-1" } }]),
+      "confirming sets aside that exact revision from this build target");
+
+    // A run of another build target has no current request to set aside.
+    await renderVerdict(failedRun("tgt-0"));
+    assert.equal(document.querySelectorAll('[aria-label^="Set aside "]').length, 0,
+      "a run of an earlier target never names a request in today's build");
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
 test("Work's build band keeps Start build and Set aside through a reconnect and sends nothing until a fresh read", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
@@ -11399,6 +11548,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     buildToPause: undefined,
     onClosePauseBuild: () => {},
     setAside: undefined,
+    includedSetAside: [],
     onCloseSetAside: () => {},
     card: undefined,
     selected: null,

@@ -1,6 +1,6 @@
 // Workspace agreement rows bind the exact saved revision to its available actions.
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
-import type { BuildAgreementRow, BuildWaitingAction } from "./features/build/build-view";
+import type { BuildAgreementRow, BuildWaitingAction, SetAsideSelection } from "./features/build/build-view";
 import type { BuildAgreement, Operations, WorkspaceOverview } from "./types";
 import type { BuildOperation } from "./workspace-route";
 
@@ -105,20 +105,22 @@ export function buildWorkspaceAgreementLists(
     ...waitingAgreements.slice(readyKeys.size),
     ...preparingAgreements.filter((row) => row.id !== blockerKey && approvalBlockers.has(row.id)),
   ];
+  // Each request in the active build has one Set aside, whether or not its
+  // title was read. Build rows offer it only with every title; a verdict names
+  // the request from its run, and the confirmation checks against this list.
+  const includedSetAside = activeTarget === undefined ? [] : activeTarget.agreements.map(
+    (agreement, index): SetAsideSelection => ({
+      kind: "included", id: changeRevisionKey(agreement), title: agreementRow(agreement).title, targetID: activeTarget.id,
+      endsBuild: index === 0, hasDependentChanges: index < activeTarget.agreements.length - 1,
+      confirm: () => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } }),
+    }),
+  );
 
   return {
-    agreementRow,
-    included: activeTarget === undefined ? [] : activeTarget.agreements.map((agreement, index): BuildAgreementRow => {
-      const row = agreementRow(agreement);
-      return {
-        ...row,
-        setAside: missingAgreementTitle ? undefined : {
-          kind: "included", id: row.id, title: row.title, targetID: activeTarget.id, endsBuild: index === 0,
-          hasDependentChanges: index < activeTarget.agreements.length - 1,
-          confirm: () => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } }),
-        },
-      };
-    }),
+    agreementRow, includedSetAside,
+    included: activeTarget === undefined ? [] : activeTarget.agreements.map((agreement, index): BuildAgreementRow => ({
+      ...agreementRow(agreement), setAside: missingAgreementTitle ? undefined : includedSetAside[index],
+    })),
     waitingAgreements, preparingAgreements, buildWaitingAgreements,
     setAsideAgreements: workspace.set_aside_agreements.map((agreement) => ({
       ...agreementRow(agreement),

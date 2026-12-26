@@ -128395,24 +128395,24 @@ return key === blockerKey ? waitingRow(agreement, "Review this design with the e
 ...preparingBlocker === void 0 ? [] : [preparingBlocker],
 ...waitingAgreements.slice(readyKeys.size),
 ...preparingAgreements.filter((row) => row.id !== blockerKey && approvalBlockers.has(row.id))
-];
-return {
-agreementRow,
-included: activeTarget === void 0 ? [] : activeTarget.agreements.map((agreement, index2) => {
-let row = agreementRow(agreement);
-return {
-...row,
-setAside: missingAgreementTitle ? void 0 : {
+], includedSetAside = activeTarget === void 0 ? [] : activeTarget.agreements.map(
+(agreement, index2) => ({
 kind: "included",
-id: row.id,
-title: row.title,
+id: changeRevisionKey(agreement),
+title: agreementRow(agreement).title,
 targetID: activeTarget.id,
 endsBuild: index2 === 0,
 hasDependentChanges: index2 < activeTarget.agreements.length - 1,
 confirm: () => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } })
-}
-};
-}),
+})
+);
+return {
+agreementRow,
+includedSetAside,
+included: activeTarget === void 0 ? [] : activeTarget.agreements.map((agreement, index2) => ({
+...agreementRow(agreement),
+setAside: missingAgreementTitle ? void 0 : includedSetAside[index2]
+})),
 waitingAgreements,
 preparingAgreements,
 buildWaitingAgreements,
@@ -134809,7 +134809,7 @@ buildAvailability,
 buildToPause,
 onClosePauseBuild,
 setAside: setAside2,
-included,
+includedSetAside,
 onCloseSetAside,
 card,
 selected,
@@ -135001,7 +135001,7 @@ onRetry: adoption.retryCleanupStoryReport
 SetAsideDialog,
 {
 selection: setAside2,
-rows: included,
+rows: includedSetAside.map((option) => ({ setAside: option })),
 availability: buildAvailability,
 onClose: onCloseSetAside
 }
@@ -145236,6 +145236,7 @@ buildVerdict,
 building,
 missingAgreementTitle,
 agreementRow,
+includedSetAside,
 included,
 waitingAgreements,
 preparingAgreements,
@@ -145561,9 +145562,9 @@ pending: verdictPending || buildBusy || disabled,
 error: verdictActionError ?? buildError,
 onNavigate,
 onCheckAgain: checkableTarget === void 0 ? void 0 : () => onCheckTargetAgain(checkableTarget, at4),
-onSetAside: target?.id !== run.target_id || target.agreements.length < 2 || missingAgreementTitle || run.state.type !== "completed" || run.state.value.report.passed ? void 0 : (agreement) => {
-let selection = included.find((row) => row.id === changeRevisionKey(agreement))?.setAside;
-selection !== void 0 && onSelectSetAside(selection);
+onSetAside: target?.id !== run.target_id || target.agreements.length < 2 || run.state.type !== "completed" || run.state.value.report.passed ? void 0 : (agreement) => {
+let selection = includedSetAside.find((item) => item.id === changeRevisionKey(agreement));
+selection !== void 0 && onSelectSetAside({ ...selection, title: agreement.summary });
 },
 onMerge: canMerge ? (review) => onMergeVerdict(
 approval === "recorded" ? "merge_change" : "approve_and_merge",
@@ -146425,6 +146426,7 @@ children: pendingUpdates > 0 && !readingReceipt ? "History \xB7 ".concat(pending
 ), verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null, hasCurrentDesign = workspace.has_current_design, shown2 = workspace, composer = (keepImportsAt) => brief.renderComposer(shown2, disabled, keepImportsAt), missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles), {
 agreementRow,
 included,
+includedSetAside,
 waitingAgreements,
 preparingAgreements,
 buildWaitingAgreements,
@@ -146559,6 +146561,7 @@ building,
 missingAgreementTitle,
 agreementRow,
 included,
+includedSetAside,
 waitingAgreements,
 preparingAgreements,
 buildWaitingAgreements,
@@ -146646,7 +146649,7 @@ onClosePauseBuild: () => {
 buildToPause !== void 0 && (buildToPause = void 0, render());
 },
 setAside: setAside2,
-included,
+includedSetAside,
 onCloseSetAside: () => {
 setAside2 = void 0, render();
 },
