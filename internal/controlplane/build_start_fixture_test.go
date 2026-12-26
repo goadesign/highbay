@@ -129,3 +129,18 @@ func makeBuildFixtureBuilderCopy(t *testing.T, cp *ControlPlane) {
 		testwriter.SliceBranch(build.Number, build.Slices[0].ServiceKey), build.CurrentBaseCommit())
 	require.NoError(t, err)
 }
+
+// makeBuildFixtureTesterCopy makes the open build's real Tester copy, whose
+// folders report_tests_finished holds while a report waits for its check.
+func makeBuildFixtureTesterCopy(t *testing.T, cp *ControlPlane) {
+	t.Helper()
+	cp.mu.RLock()
+	build, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found, "the fixture must start its build before making its copy")
+	workspace, _, _ := cp.currentWorkspaceTarget()
+	_, err = testwriter.MakeCopy(t.Context(), workspace, testwriter.TestsRole,
+		testwriter.TestsRole.Branch(build.Number), build.testsBaseCommit())
+	require.NoError(t, err)
+}

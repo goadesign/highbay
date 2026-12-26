@@ -182,9 +182,10 @@ func (c *ControlPlane) checkTesterCopyAvailable(op *testerCheckOperation) error 
 // makeTesterCopy prepares the numbered copy after checking its saved report
 // and check. The caller holds the Tester's working-copy turn through setup.
 // While a report of this build waits for its check, setup keeps the copy at
-// the Tester's path as it is, and never makes a new one there: with nothing
-// at the path it wakes the report checker, which records that it could not
-// check the report, and refuses.
+// the Tester's path as it is, and never makes a new one there. With nothing
+// at the path it refuses: it wakes the report checker, which records that it
+// could not check the report, or, while the owner's review of the Tester's
+// copy holds the report, names that review's Check again, which records it.
 func (c *ControlPlane) makeTesterCopy(
 	ctx context.Context, workspace string, number int, commit string,
 ) (testwriter.WorkingCopy, error) {
@@ -206,6 +207,12 @@ func (c *ControlPlane) makeTesterCopy(
 		copy, found, err := testwriter.OpenCopy(ctx, workspace, testwriter.TestsRole)
 		if err != nil || found {
 			return copy, err
+		}
+		if current.testerCopyReviewBlocks() {
+			return testwriter.WorkingCopy{}, errors.New(
+				"The Tester's working copy is missing while it waits for your review in Needs you. " +
+					"Select Check again there, then retry build setup.",
+			)
 		}
 		select {
 		case c.reportWake <- struct{}{}:

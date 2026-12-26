@@ -418,7 +418,7 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err != nil {
 		return nil, recordBuildError(span, err, "open test-writer copy")
 	}
-	if !hasCopy && c.buildCopyFactory == nil {
+	if !hasCopy {
 		return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 			"The test writer's folder %s is missing: ask the user to build this change again on the views page.",
 			shquote.Quote(folder),
@@ -429,38 +429,36 @@ func (c *ControlPlane) ReportTestsFinished(
 	// copy, and a published report hands the pin to the report checker.
 	var pin *testwriter.CopyPin
 	defer func() { c.reports.closeReportCopy(pin) }()
-	if hasCopy {
-		pin, err = wc.Pin()
-		if err != nil {
-			return nil, recordBuildError(span, reportCopyRefusal(folder, err), "pin test-writer copy")
-		}
-		wc = pin.Copy()
-		ownBranch := testwriter.TestsRole.Branch(saved.Number)
-		exists, err := copyBranchExists(work, repo, ownBranch)
-		if err != nil {
-			return nil, recordBuildError(span, err, "check assignment read")
-		}
-		if !exists {
-			return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-				"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
-				saved.ChangeID,
-			)), "check assignment read")
-		}
-		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
-			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
-				"The test writer's folder %s is missing: ask the user to build this change again on the views page.",
-				shquote.Quote(folder),
-			)), "check test-writer folder")
-		}
-		facts, factsErr := wc.Facts(work)
-		if factsErr != nil {
-			return nil, recordBuildError(span, reportCopyRefusal(folder, factsErr), "read test-writer copy")
-		}
-		if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
-			return nil, recordBuildError(span, copyOffBranchRefusal(
-				testwriter.TestsRole, saved.ChangeID, ownBranch, true, facts, "report_tests_finished",
-			), "check test-writer copy")
-		}
+	pin, err = wc.Pin()
+	if err != nil {
+		return nil, recordBuildError(span, reportCopyRefusal(folder, err), "pin test-writer copy")
+	}
+	wc = pin.Copy()
+	ownBranch := testwriter.TestsRole.Branch(saved.Number)
+	exists, err := copyBranchExists(work, repo, ownBranch)
+	if err != nil {
+		return nil, recordBuildError(span, err, "check assignment read")
+	}
+	if !exists {
+		return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
+			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
+			saved.ChangeID,
+		)), "check assignment read")
+	}
+	if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
+		return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
+			"The test writer's folder %s is missing: ask the user to build this change again on the views page.",
+			shquote.Quote(folder),
+		)), "check test-writer folder")
+	}
+	facts, factsErr := wc.Facts(work)
+	if factsErr != nil {
+		return nil, recordBuildError(span, reportCopyRefusal(folder, factsErr), "read test-writer copy")
+	}
+	if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
+		return nil, recordBuildError(span, copyOffBranchRefusal(
+			testwriter.TestsRole, saved.ChangeID, ownBranch, true, facts, "report_tests_finished",
+		), "check test-writer copy")
 	}
 
 	c.mu.Lock()
@@ -500,10 +498,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, candidates); err != nil {
 		return nil, genhighbay.MakeInvalidCoverage(err)
 	}
-	if pin != nil {
-		if err := pin.Check(); err != nil {
-			return nil, recordBuildError(span, reportCopyRefusal(folder, err), "check test-writer copy")
-		}
+	if err := pin.Check(); err != nil {
+		return nil, recordBuildError(span, reportCopyRefusal(folder, err), "check test-writer copy")
 	}
 	if status, err := c.testerCheckState(state.TesterCheck); status == checkOperationUnconfirmed {
 		if err != nil {

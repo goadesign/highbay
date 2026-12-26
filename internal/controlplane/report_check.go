@@ -341,10 +341,20 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	))
 	defer span.End()
 
-	// Phase 3: take the copy the report was made in, then carry it before
-	// admitting any Go commands. A copy no longer at its path is the report's
+	// Phase 3: an earlier check that may still run, or whose stop the owner
+	// has not finished confirming, keeps the Tester copy, and the report waits
+	// for that confirmation to settle it. Otherwise take the copy the report
+	// was made in, then carry it before admitting any Go commands. A copy no
+	// longer at its path, or a report without its copy, is the report's
 	// could_not_run verdict. An interrupted checkout keeps its report and has
 	// no check to confirm stopped.
+	if err := r.cp.requireTesterCopyAvailable(); err != nil {
+		if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
+			recordJudgeFailure(span, err, "read Tester copy ownership")
+			r.retryLater(span, id)
+		}
+		return false
+	}
 	pin, origin := r.takeReportCopy(id)
 	defer r.returnReportCopy(id, pin)
 	deadline := time.Now().Add(r.limit)
@@ -354,20 +364,12 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	testsBase := saved.testsBaseCommit()
 	var copy buildCopy
 	var v testwriter.Verdict
-	switch {
-	case origin == reportCopyLost:
+	if origin == reportCopyLost {
 		err = errReportCopyLost
-	case pin != nil:
+	} else {
 		err = pin.Check()
 	}
 	if err == nil && len(saved.Targets) >= 2 {
-		if err := r.cp.requireTesterCopyAvailable(); err != nil {
-			if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
-				recordJudgeFailure(span, err, "read Tester copy ownership")
-				r.retryLater(span, id)
-			}
-			return false
-		}
 		err = r.carryReportedTestsCopy(checkCtx, saved, pin)
 	}
 	if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
@@ -518,8 +520,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 // carryReportedTestsCopy carries the Tester working copy onto the newest
 // accepted target base before checking a report, so a target base advance
 // during test authoring does not cause false outside-module findings. pin is
-// the report's pinned copy, or nil for a report saved before this server
-// started, whose copy is opened at the Tester's path.
+// the report's pinned copy.
 func (r *reportChecker) carryReportedTestsCopy(ctx context.Context, saved buildFile, pin *testwriter.CopyPin) error {
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -533,20 +534,7 @@ func (r *reportChecker) carryReportedTestsCopy(ctx context.Context, saved buildF
 	if err != nil {
 		return err
 	}
-	var wc testwriter.WorkingCopy
-	if pin != nil {
-		wc = pin.Copy()
-	} else {
-		var found bool
-		wc, found, err = testwriter.OpenCopy(work, workspace, testwriter.TestsRole)
-		if err != nil {
-			return &openCopyError{err: err}
-		}
-		if !found {
-			return &openCopyError{err: errors.New("the test writer's working copy does not exist")}
-		}
-	}
-	if _, err := carryTesterWork(work, wc, repo, saved, r.cp.copyJournal(saved, testerCopySlot)); err != nil {
+	if _, err := carryTesterWork(work, pin.Copy(), repo, saved, r.cp.copyJournal(saved, testerCopySlot)); err != nil {
 		var offBranch *genhighbay.CopyOffBranch
 		if errors.As(err, &offBranch) {
 			return &testwriter.AuthorError{Finding: testwriter.Finding{
@@ -559,12 +547,11 @@ func (r *reportChecker) carryReportedTestsCopy(ctx context.Context, saved buildF
 	return nil
 }
 
-// check opens the working copy, pin's when it is not nil, writes the
-// required tests for stories into it, and checks it, returning the copy,
-// which records an accepted verdict. A failure to open the copy is an
-// *openCopyError, and an error from Prepare that the author caused an
-// *testwriter.AuthorError; any other error says nothing about the author's
-// work.
+// check opens pin's working copy, writes the required tests for stories into
+// it, and checks it, returning the copy, which records an accepted verdict.
+// A failure to open the copy is an *openCopyError, and an error from Prepare
+// that the author caused an *testwriter.AuthorError; any other error says
+// nothing about the author's work.
 func (r *reportChecker) check(
 	ctx context.Context, pin *testwriter.CopyPin, branch, base string, stories []designeval.StorySummary,
 	designDeps map[string]string,
@@ -580,9 +567,8 @@ func (r *reportChecker) check(
 	return copy, v, err
 }
 
-// openReportCopy opens the test writer's copy using the suite in the target
-// base: pin's copy, or for a nil pin the copy at the Tester's path, which the
-// workspace locates with the shared Git objects.
+// openReportCopy opens pin's copy of the test writer's work using the suite
+// in the target base.
 func (c *ControlPlane) openReportCopy(
 	ctx context.Context, pin *testwriter.CopyPin, base string, designDeps map[string]string,
 ) (buildCopy, error) {
@@ -590,16 +576,16 @@ func (c *ControlPlane) openReportCopy(
 	if err != nil {
 		return nil, err
 	}
-	if c.buildCopyFactory != nil || pin == nil {
-		return c.openBuildCopy(ctx, workspace, layout, designDeps)
+	if c.buildCopyFactory != nil {
+		return c.buildCopyFactory(ctx, workspace, layout)
 	}
 	return c.newWriterBuildCopy(pin.Copy(), layout, designDeps)
 }
 
-// checkReportedTestsTip checks the actual tests copy, pin's when it is not
-// nil, and its branch tip before recording. The caller holds
-// workingCopyTurn; this gate never joins a copy, marks a read, or rejects
-// tests at B. Only the caller records accepted work.
+// checkReportedTestsTip checks pin's copy of the tests and its branch tip
+// before recording. The caller holds workingCopyTurn; this gate never joins a
+// copy, marks a read, or rejects tests at B. Only the caller records accepted
+// work.
 func (r *reportChecker) checkReportedTestsTip(
 	ctx context.Context, saved buildFile, pin *testwriter.CopyPin,
 ) (string, testwriter.Verdict, error) {
@@ -608,20 +594,7 @@ func (r *reportChecker) checkReportedTestsTip(
 	r.cp.workspaceMu.RLock()
 	defer r.cp.workspaceMu.RUnlock()
 	workspace := r.cp.activeWorkspaceDir
-	var copy testwriter.WorkingCopy
-	if pin != nil {
-		copy = pin.Copy()
-	} else {
-		var found bool
-		var err error
-		copy, found, err = testwriter.OpenCopy(work, workspace, testwriter.TestsRole)
-		if err != nil {
-			return "", testwriter.Verdict{}, &openCopyError{err: err}
-		}
-		if !found {
-			return "", testwriter.Verdict{}, &openCopyError{err: errors.New("the test writer's working copy does not exist")}
-		}
-	}
+	copy := pin.Copy()
 	facts, err := copy.Facts(work)
 	if err != nil {
 		return "", testwriter.Verdict{}, err

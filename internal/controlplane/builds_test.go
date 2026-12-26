@@ -389,6 +389,7 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 	card := buildableChange(t, cp, "chg")
 	buildableChange(t, cp, "unbuilt")
 	saveAssignedBuildFixture(t, cp, card)
+	makeBuildFixtureTesterCopy(t, cp)
 	_, err := getTestWriterOutcome(cp, tests)
 	require.NoError(t, err)
 	before := readBuildFile(t, cp, "chg")

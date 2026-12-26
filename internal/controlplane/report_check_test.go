@@ -1,11 +1,11 @@
 // This file tests the report checker that a control plane with a bound team
 // runs, with a stand-in for the test writer's working copy: a verdict follows
 // each report without another call, a newer report or a stop saves nothing
-// for the check in progress, a restarted server judges what is reported, a
-// report waits for the last step of a check, a build that could not be read
-// is read again within the retry bound, each limit and cause of a check
-// that cannot run, who reads the findings' text, and what supervision sees
-// of verdicts.
+// for the check in progress, a restarted server cannot verify the folder a
+// waiting report came from and asks for a new report, a report waits for the
+// last step of a check, a build that could not be read is read again within
+// the retry bound, each limit and cause of a check that cannot run, who reads
+// the findings' text, and what supervision sees of verdicts.
 package controlplane
 
 import (
@@ -144,8 +144,11 @@ func (s *standInCopy) recordedParents() []string {
 func accepting(context.Context, int) (testwriter.Verdict, error) { return testwriter.Verdict{}, nil }
 
 // TestSubmittedTesterReportWaitsForIgnoredDraft exercises the real Git carry,
-// the owner APIs, and the checker across a restart. The test replaces only
-// the compilation and recording operations after Git has moved the copy.
+// the owner APIs, and the checker across a restart. The restarted server
+// holds no folders for the waiting report, so Check again saves its
+// could_not_run verdict and keeps the review; the Tester's next report waits
+// behind the same review. The test replaces only the compilation and
+// recording operations after Git has moved the copy.
 func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	t.Parallel()
 	const shipping = "services/shipping/service.go"
@@ -249,6 +252,20 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	assert.Equal(t, []string{shipping}, page.Paths)
 	_, err = cp.ResumeBuild(user, &genhighbay.ResumeBuildPayload{TargetID: targetID})
 	require.NoError(t, err)
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, errReportCopyLost.Error())
+	stopped := mustOpenBuildFile(t, cp)
+	assert.Equal(t, testsCouldNotRun, stopped.TestWriter.State)
+	assert.Equal(t, report.Report, stopped.ReportNumber)
+	assert.Equal(t, stepUnverifiedReportCopy, stopped.TestWriter.Step)
+	require.NotNil(t, stopped.TesterCopyReview)
+	assert.Equal(t, reviewID, stopped.TesterCopyReview.Evidence.ID, "the review stays")
+	assert.Zero(t, tests.checked())
+	assert.Equal(t, base, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	assertFileContent(t, filepath.Join(copy.Dir(), shipping), ignoredDraft)
+	report, ok = reportTests(t, cp, card.RequestRevision).Work.AsReported()
+	require.True(t, ok)
 	before = readBuildFile(t, cp, card.ChangeID)
 	cp.workingCopyTurn <- struct{}{}
 	_, err = cp.CheckBuildWorkingCopy(user, check)
@@ -439,11 +456,7 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			exporter := tracetest.NewInMemoryExporter()
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-			newFixture := newReportStateFixture
-			if tc.accept || tc.firstError != nil {
-				newFixture = newReportFixture
-			}
-			cp, revision := newFixture(t, Options{TracerProvider: provider}, tests)
+			cp, revision := newReportFixture(t, Options{TracerProvider: provider}, tests)
 
 			basis := mustOpenBuildFile(t, cp)
 			basis.Stories = refundStory("Refund over the limit")
@@ -463,24 +476,20 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				})
 				require.NoError(t, err)
 			}
-			// A report waits with the copy it was made in; the copy-less
-			// fixture's reports have none.
-			hasCopy := tc.accept || tc.firstError != nil
+			// A report waits with the copy it was made in.
 			firstPin := reportWhileCopyTurnIsHeld(t, cp, func() {
 				report("Statement from report one")
 			})
-			require.Equal(t, hasCopy, firstPin != nil)
+			require.NotNil(t, firstPin)
 			require.Equal(t, 1, receive(t, checking))
 			stopped, _, err := cp.StopWhileIdle(t.Context(), func() bool { return true })
 			require.NoError(t, err)
 			assert.False(t, stopped, "an accepted report keeps the project server running while its checks execute")
 			report("Statement from report two")
 			secondPin := waitingReportPin(cp)
-			if hasCopy {
-				assert.NoError(t, firstPin.Check(), "a later report must not close a copy a check is using")
-				require.NotNil(t, secondPin)
-				assert.NotSame(t, firstPin, secondPin)
-			}
+			assert.NoError(t, firstPin.Check(), "a later report must not close a copy a check is using")
+			require.NotNil(t, secondPin)
+			assert.NotSame(t, firstPin, secondPin)
 			release <- struct{}{}
 			owner := asCaller("alice@example.com", CallerUser)
 			wantReport := 2
@@ -516,10 +525,8 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				report(wantStatement)
 			}
 			require.Equal(t, 2, receive(t, checking), "the next permitted report is checked")
-			if hasCopy {
-				assert.Error(t, firstPin.Check(), "the superseded check closed its own copy")
-			}
-			if hasCopy && tc.firstError == nil {
+			assert.Error(t, firstPin.Check(), "the superseded check closed its own copy")
+			if tc.firstError == nil {
 				assert.NoError(t, secondPin.Check(), "the second check still holds its copy")
 			}
 			build := mustStartedBuild(t, cp, owner, "chg")
@@ -724,7 +731,8 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 // place it reads one: the scan a server start or a wake begins with, and the
 // read a judgment begins with. Nothing reports again. The checker reads again
 // by itself, and once the build can be read it is judged and its verdict
-// saved.
+// saved. The scan's build stands for one an earlier server run left
+// reported, so no copy is held for it and its verdict is could_not_run.
 func TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe(t *testing.T) {
 	t.Parallel()
 	for _, place := range []string{"the scan", "the judgment's read"} {
@@ -762,6 +770,15 @@ func TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe(t *testing.T) {
 			assert.Zero(t, tests.checked(), "an unreadable build is not judged")
 
 			require.NoError(t, os.WriteFile(file, reported, 0o600))
+			if place == "the scan" {
+				// No report call in this server's run holds the report's copy.
+				build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
+				verdict, ok := build.TestWriter.Tests.AsCouldNotRun()
+				require.True(t, ok)
+				assert.Equal(t, errReportCopyLost.Error()+".", verdict.Reason)
+				assert.Zero(t, tests.checked())
+				return
+			}
 			build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 			assert.Equal(t, 1, build.TestWriter.Report, "no other report was needed")
 		})
@@ -771,8 +788,10 @@ func TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe(t *testing.T) {
 // TestRetriesAfterAFailedReadAreBounded leaves a reported build unreadable.
 // The checker reads again by itself only maxRetriesAfterFailure times in a
 // row, then stays idle however long the test waits. Once the build can be
-// read, the next wake judges it, and that round starts the count again: a
-// build left unreadable afterwards gets the same number of retries.
+// read, the next wake judges it: no copy is held for a build saved reported
+// without a report, so its verdict is could_not_run. That round starts the
+// count again: a build left unreadable afterwards gets the same number of
+// retries.
 func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
@@ -781,7 +800,7 @@ func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 	tests := &standInCopy{check: func(context.Context, int) (testwriter.Verdict, error) {
 		return needsChanges("RefundOverLimit is not implemented"), nil
 	}}
-	cp, _ := newReportStateFixture(t, Options{TracerProvider: provider}, tests)
+	cp, _ := newReportBuildFixture(t, Options{TracerProvider: provider}, tests)
 	cp.reports.retry = 50 * time.Millisecond
 	file := filepath.Join(cp.cards.dir, openBuildRecordFile)
 	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{"state": testsReported}))
@@ -806,8 +825,9 @@ func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(file, reported, 0o600))
 	cp.reportWake <- struct{}{}
-	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
-	assert.Equal(t, 1, tests.checked())
+	// No report call in this server's run holds the report's copy.
+	waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
+	assert.Zero(t, tests.checked())
 
 	// A round that read everything started the count again.
 	require.NoError(t, os.WriteFile(file, []byte("{"), 0o600))
@@ -860,13 +880,15 @@ func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 }
 
-// TestAStoppedServerSavesNothingAndARestartedOneJudges stops the server
-// while a check runs: Close waits until the check, which takes a moment to
-// stop, has returned, and nothing is saved, so the build stays reported. A server started again
-// on the same folders judges that build without another report. Its working
-// copy remains in place while the owner's checkout changes. The resumed check
-// still produces a verdict using the target's original layout.
-func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
+// TestAStoppedServerSavesNothingAndARestartedOneAsksForANewReport stops the
+// server while a check runs: Close waits until the check, which takes a
+// moment to stop, has returned, and nothing is saved, so the build stays
+// reported. While the server is stopped, the reported copy moves away and a
+// folder with the same .git file, branch and files takes its path. A server
+// started again holds no folders for the report, so it cannot verify which
+// folder the report came from: it saves the report's could_not_run verdict
+// with its coverage and leaves the folder at the path as it was.
+func TestAStoppedServerSavesNothingAndARestartedOneAsksForANewReport(t *testing.T) {
 	t.Parallel()
 	checking, ended := make(chan int, 1), make(chan struct{})
 	// pin is set before Close ends the check's context, so the check reads it
@@ -884,8 +906,12 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	}}
 	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir()}
 	cp, revision := newReportFixture(t, opts, tests)
+	payload := testerConfirmationReport(t, cp, revision)
 	readBothAssignments(t, cp)
-	pin = reportWhileCopyTurnIsHeld(t, cp, func() { reportTests(t, cp, revision) })
+	pin = reportWhileCopyTurnIsHeld(t, cp, func() {
+		_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), payload)
+		require.NoError(t, err)
+	})
 	require.NotNil(t, pin)
 	receive(t, checking)
 	reported := readBuildFile(t, cp, "chg")
@@ -900,15 +926,34 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	assert.Equal(t, reported, readBuildFile(t, cp, "chg"), "nothing is saved after the report")
 	assert.Empty(t, tests.recorded())
 
-	// The owner's checkout can change while the server is stopped. On restart
-	// the production checker uses the test module from the original Build.
-	require.NoError(t, os.Remove(filepath.Join(opts.WorkspaceDir, "eval", "go.mod")))
+	folder := filepath.Join(opts.WorkspaceDir, testwriter.TestsRole.Folder)
+	link, err := os.ReadFile(filepath.Join(folder, ".git"))
+	require.NoError(t, err)
+	head := productionBuildGit(t, folder, "rev-parse", "HEAD")
+	replaceTesterCopy(t, folder, link)
+	productionBuildGit(t, folder, "checkout-index", "--all")
+	require.Equal(t, head, productionBuildGit(t, folder, "rev-parse", "HEAD"))
+	files := copiedFiles(t, folder)
+	indexFile := productionBuildGit(t, folder, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	index, err := os.ReadFile(indexFile)
+	require.NoError(t, err)
+
+	// The restarted server runs the production checker.
 	opts.Team = &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}
 	restarted := newControlPlane(t, opts)
-	build := waitForTests(t, restarted, genhighbay.WrittenTestProgressKindNeedsChanges)
+	build := waitForTests(t, restarted, genhighbay.WrittenTestProgressKindCouldNotRun)
 	assert.Equal(t, 1, build.TestWriter.Report)
-	failed, _ := build.TestWriter.Tests.AsNeedsChanges()
-	assert.Positive(t, failed.FindingCount)
+	verdict, ok := build.TestWriter.Tests.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Equal(t, errReportCopyLost.Error()+".", verdict.Reason)
+	assert.Equal(t, stepUnverifiedReportCopy, verdict.Step)
+	assert.Equal(t, payload.CoverageStatements, mustOpenBuildFile(t, restarted).TestWriter.CoverageStatements)
+	assert.Equal(t, files, copiedFiles(t, folder), "no tests are written into the folder at the path")
+	after, err := os.ReadFile(indexFile)
+	require.NoError(t, err)
+	assert.Equal(t, index, after, "Git's index of the folder at the path is unchanged")
+	assert.Equal(t, head, productionBuildGit(t, folder, "rev-parse", "HEAD"))
+	assert.Empty(t, tests.recorded())
 }
 
 // TestReportWithUnconfirmedStopStaysStoppedAfterRestart checks the saved
@@ -1236,11 +1281,7 @@ func TestTheWholeCheckLimit(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			newFixture := newReportStateFixture
-			if tc.want == genhighbay.WrittenTestProgressKindAccepted {
-				newFixture = newReportFixture
-			}
-			cp, revision := newFixture(t, Options{}, &standInCopy{check: tc.check})
+			cp, revision := newReportFixture(t, Options{}, &standInCopy{check: tc.check})
 			readBothAssignments(t, cp)
 			cp.reports.limit = tc.limit
 			reportTests(t, cp, revision)
@@ -1299,11 +1340,7 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			exporter := tracetest.NewInMemoryExporter()
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-			newFixture := newReportStateFixture
-			if tc.tests.record != nil {
-				newFixture = newReportFixture
-			}
-			cp, revision := newFixture(t, Options{TracerProvider: provider}, &standInCopy{})
+			cp, revision := newReportFixture(t, Options{TracerProvider: provider}, &standInCopy{})
 			readBothAssignments(t, cp)
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 				if tc.copyErr != nil {
@@ -1380,7 +1417,7 @@ func TestStoredEvaluatorProjectsNeverJudge(t *testing.T) {
 func TestOnlyTheTestWriterAndTheUserReadFindings(t *testing.T) {
 	t.Parallel()
 	const finding = "RefundOverLimit is not implemented"
-	cp, revision := newReportStateFixture(t, Options{}, &standInCopy{})
+	cp, revision := newReportFixture(t, Options{}, &standInCopy{})
 	srv := roleServer(t, cp)
 	at := "2026-11-13T09:30:00Z"
 	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{"state": testsNeedChanges, "findings": []string{finding}, "checked_at": at}))
@@ -1760,18 +1797,8 @@ func newReportFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPl
 	t.Helper()
 	cp, saved := newReportBuildFixture(t, opts, copy)
 	if !cp.storedEvaluator() {
-		_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
-			testwriter.TestsRole.Branch(saved.Number), saved.testsBaseCommit())
-		require.NoError(t, err)
+		makeBuildFixtureTesterCopy(t, cp)
 	}
-	return cp, saved.RequestRevision
-}
-
-// newReportStateFixture serves report cases that finish before validating the
-// Tester branch tip.
-func newReportStateFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPlane, string) {
-	t.Helper()
-	cp, saved := newReportBuildFixture(t, opts, copy)
 	return cp, saved.RequestRevision
 }
 

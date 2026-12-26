@@ -45,7 +45,9 @@ func (j dropDuringCopyAdvance) SetBranch(ctx context.Context, set func() error) 
 }
 
 // TestInterruptedTesterCopyUpdateKeepsItsReport exercises a crash and a real
-// Drop after Git installs the new tree but before the ref can move.
+// Drop after Git installs the new tree but before the ref can move. The
+// report waits through the interrupted update; once the update finishes, the
+// restarted server, which holds no copy for that report, saves could_not_run.
 func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 	for _, name := range []string{
 		"finish current report",
@@ -400,12 +402,17 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				assertFileContent(t, backup, "package shipping\n// owner draft\n")
 				assert.Zero(t, tests.checked())
 			} else {
+				// The update finishes, and the report the earlier server run
+				// accepted, which no copy is held for, could not run.
 				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, finish))
-				accepted := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
-				assert.Equal(t, saved.ReportNumber, accepted.TestWriter.Report)
+				stopped := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
+				assert.Equal(t, saved.ReportNumber, stopped.TestWriter.Report)
+				verdict, ok := stopped.TestWriter.Tests.AsCouldNotRun()
+				require.True(t, ok)
+				assert.Equal(t, errReportCopyLost.Error()+".", verdict.Reason)
 				assert.Equal(t, next, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
-				assert.Equal(t, 1, tests.checked())
-				assert.Equal(t, 1, tests.recordCalls())
+				assert.Zero(t, tests.checked())
+				assert.Zero(t, tests.recordCalls())
 			}
 			overview, err = cp.GetWorkspace(user)
 			require.NoError(t, err)

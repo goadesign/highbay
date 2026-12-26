@@ -278,15 +278,23 @@ func TestAReplacementDuringSubmitSavesNothing(t *testing.T) {
 // does not make a new Tester copy at the path of a report that waits for its
 // check: it wakes the checker, which saves could_not_run, and refuses. With
 // the copy's registration pruned, Git would let setup add a new folder there.
+// While the owner's review of the Tester's copy holds the report, the checker
+// does not judge it, so setup names the review's Check again instead.
 func TestTesterSetupDoesNotRecreateTheCopyOfAQueuedReport(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name  string
-		prune bool
-		step  string
+		name    string
+		prune   bool
+		review  bool
+		refusal string
+		step    string
 	}{
-		{name: "folder moved away", step: stepReturnReportCopy},
-		{name: "folder moved away and its registration pruned", prune: true, step: stepReportFromCurrentCopy},
+		{name: "folder moved away", refusal: "could not check the earlier report", step: stepReturnReportCopy},
+		{
+			name: "folder moved away and its registration pruned", prune: true,
+			refusal: "could not check the earlier report", step: stepReportFromCurrentCopy,
+		},
+		{name: "folder moved away during the owner's review", review: true, refusal: "Select Check again there"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -298,15 +306,30 @@ func TestTesterSetupDoesNotRecreateTheCopyOfAQueuedReport(t *testing.T) {
 			folder := filepath.Join(workspace, testwriter.TestsRole.Folder)
 			reportWhileCopyTurnIsHeld(t, cp, func() {
 				reportTests(t, cp, revision)
+				if tc.review {
+					reported := mustOpenBuildFile(t, cp)
+					recorded, err := cp.startTesterAdvanceReview(t.Context(), reported, &testwriter.IgnoredAdvanceCollision{
+						Head: productionBuildGit(t, folder, "rev-parse", "HEAD"), Result: reported.DesignCommit,
+						Folder: testwriter.WorkingCopyFolder{Inode: 1}, PathCount: 1,
+					})
+					require.NoError(t, err)
+					require.True(t, recorded)
+				}
 				require.NoError(t, os.Rename(folder, filepath.Join(t.TempDir(), "earlier-tests")))
 				if tc.prune {
 					productionBuildGit(t, workspace, "worktree", "prune")
 				}
 				// Setup holds the same turn the test holds here.
 				_, err := cp.makeTesterCopy(t.Context(), workspace, saved.Number, saved.testsBaseCommit())
-				require.ErrorContains(t, err, "could not check the earlier report")
+				require.ErrorContains(t, err, tc.refusal)
 				require.NoDirExists(t, folder)
 			})
+			if tc.review {
+				waiting := mustOpenBuildFile(t, cp)
+				assert.Equal(t, testsReported, waiting.TestWriter.State, "the review keeps the report waiting")
+				assert.NotNil(t, waiting.TesterCopyReview)
+				return
+			}
 
 			stopped := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 			verdict, ok := stopped.TestWriter.Tests.AsCouldNotRun()

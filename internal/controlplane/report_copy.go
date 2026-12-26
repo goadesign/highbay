@@ -6,8 +6,9 @@
 // waiting. A check, its carry onto a newer target and its record run only on
 // the pinned copy, so a folder put at the copy's path in the meantime, even an
 // exact copy with the same .git file, branch and files, is never judged or
-// written to. A report saved before this server started has no pin, and its
-// copy is opened by its path as before.
+// written to. Pins last only while this server runs: a report still waiting
+// after a restart has none, so nothing shows which folder it was made in, and
+// Highbay saves its could_not_run verdict without opening that path.
 package controlplane
 
 import (
@@ -30,18 +31,10 @@ type (
 		// mu guards the fields below.
 		mu sync.Mutex
 		// waiting is the report the pin was taken for. pin is nil when no pin
-		// waits: none was taken, a judgment or Check again holds it, or it
-		// was released.
+		// waits: none was taken in this server's run, a judgment or Check
+		// again holds it, or it was released.
 		waiting reportIdentity
 		pin     *testwriter.CopyPin
-		// beforeStart is the one report this server found waiting, saved
-		// before it started, whose copy is opened by its path; the zero
-		// identity when there is none.
-		beforeStart reportIdentity
-		// settled is set once beforeStart is decided: by the first take,
-		// which finds the report saved before this server started, or by the
-		// first report this server accepts, which replaces that one.
-		settled bool
 		// closed is set when the checker's run ends; a pin handed over
 		// afterwards is released at once.
 		closed bool
@@ -55,29 +48,32 @@ const (
 	// reportCopyPinned is the copy report_tests_finished pinned for the
 	// report.
 	reportCopyPinned reportCopyOrigin = iota + 1
-	// reportCopyBeforeStart is the copy at the Tester's path, for the report
-	// saved before this server started.
-	reportCopyBeforeStart
-	// reportCopyLost is no copy: this server accepted the report but no
-	// longer holds its pin, so nothing shows which folder it was made in.
+	// reportCopyLost is no copy: this server holds no pin for the report,
+	// because an earlier server run accepted it or the pin was released, so
+	// nothing shows which folder it was made in.
 	reportCopyLost
 )
 
 const (
-	// stepReturnReportCopy is the Tester's step when the reported copy's
+	// stepReturnReportCopy is the user's step when the reported copy's
 	// folder is away from its path while Git still registers it there.
 	stepReturnReportCopy = "Return the test writer's working copy to the .highbay-tests folder of the project, " +
 		"then ask the test writer to report again."
-	// stepReportFromCurrentCopy is the Tester's step when the reported copy
-	// was replaced or can no longer be shown to be the one reported from.
-	stepReportFromCurrentCopy = "Ask the test writer to review the tests in its current working copy, " +
-		"then report again."
+	// stepReportFromCurrentCopy is the user's step when the reported copy was
+	// replaced: another folder is at its path.
+	stepReportFromCurrentCopy = "Ask the test writer to check the tests in the .highbay-tests folder of the project " +
+		"and report again."
+	// stepUnverifiedReportCopy is the user's step when Highbay holds no pin
+	// for the report, so it does not know whether the reported copy is still
+	// at its path, was moved away, or was replaced.
+	stepUnverifiedReportCopy = "If the test writer's working copy was moved out of the .highbay-tests folder " +
+		"of the project, return it there. Then ask the test writer to check its tests and report again."
 )
 
 var (
-	// errReportCopyLost refuses a check of a report this server accepted when
-	// it no longer holds the report's pin.
-	errReportCopyLost = errors.New("Highbay no longer holds the working copy this report was made in")
+	// errReportCopyLost refuses a check of a report whose pin this server
+	// does not hold.
+	errReportCopyLost = errors.New("Highbay couldn't verify the folder this report came from, so it didn't run the checks")
 	// errReportChangedBeforeCheck refuses Check again when the report its
 	// review holds was replaced, ended or dropped before the copy was checked.
 	errReportChangedBeforeCheck = errors.New(
@@ -86,48 +82,32 @@ var (
 )
 
 // holdReportCopy keeps pin for id, the report report_tests_finished has just
-// published, and releases the pin an earlier report left. A nil pin comes
-// only from a report admitted without a Tester copy through
-// buildCopyFactory, whose check opens what the factory stands in for, as for
-// the report saved before this server started. The caller holds the card
-// lock.
+// published, and releases the pin an earlier report left. The caller holds
+// the card lock.
 func (r *reportChecker) holdReportCopy(id reportIdentity, pin *testwriter.CopyPin) {
 	r.copies.mu.Lock()
-	r.copies.settled = true
 	released := r.copies.pin
 	if r.copies.closed {
 		released, pin = pin, nil
 	}
 	r.copies.waiting, r.copies.pin = id, pin
-	if pin == nil && !r.copies.closed {
-		r.copies.beforeStart = id
-	}
 	r.copies.mu.Unlock()
 	r.closeReportCopy(released)
 }
 
 // takeReportCopy hands the caller, a judgment or Check again of id holding
 // the Tester's working-copy turn, the pin id waits with, which the caller
-// returns with returnReportCopy. A report saved before this server started
-// has none and is reportCopyBeforeStart; any other report without its pin is
-// reportCopyLost.
+// returns with returnReportCopy. A report without its pin, such as one an
+// earlier server run accepted, is reportCopyLost.
 func (r *reportChecker) takeReportCopy(id reportIdentity) (*testwriter.CopyPin, reportCopyOrigin) {
 	r.copies.mu.Lock()
 	defer r.copies.mu.Unlock()
-	if !r.copies.settled {
-		// This server has accepted no report yet, so id was saved before it
-		// started.
-		r.copies.settled, r.copies.beforeStart = true, id
+	if r.copies.pin == nil || r.copies.waiting != id {
+		return nil, reportCopyLost
 	}
-	switch {
-	case r.copies.pin != nil && r.copies.waiting == id:
-		pin := r.copies.pin
-		r.copies.pin = nil
-		return pin, reportCopyPinned
-	case r.copies.beforeStart == id:
-		return nil, reportCopyBeforeStart
-	}
-	return nil, reportCopyLost
+	pin := r.copies.pin
+	r.copies.pin = nil
+	return pin, reportCopyPinned
 }
 
 // returnReportCopy gives pin back to the slot while id still waits for its
@@ -154,11 +134,10 @@ func (r *reportChecker) returnReportCopy(id reportIdentity, pin *testwriter.Copy
 	}
 }
 
-// buildsSaved releases the waiting pin, and forgets the report saved before
-// this server started, once a build record the card store published no
-// longer holds that report waiting. The card store calls it under the card
-// lock for every record it publishes, including one whose directory sync
-// then fails.
+// buildsSaved releases the waiting pin once a build record the card store
+// published no longer holds its report waiting. The card store calls it
+// under the card lock for every record it publishes, including one whose
+// directory sync then fails.
 func (r *reportChecker) buildsSaved(state projectBuilds) {
 	var id reportIdentity
 	if state.Current != nil && state.Current.TestWriter.State == testsReported {
@@ -169,29 +148,20 @@ func (r *reportChecker) buildsSaved(state projectBuilds) {
 	if r.copies.pin != nil && r.copies.waiting != id {
 		released, r.copies.pin = r.copies.pin, nil
 	}
-	if r.copies.beforeStart != id {
-		r.copies.beforeStart = reportIdentity{}
-	}
 	r.copies.mu.Unlock()
 	r.closeReportCopy(released)
 }
 
-// releaseEndedReportCopy releases the waiting pin, and forgets the report
-// saved before this server started, when the open build no longer holds that
-// report waiting: after a drop, which saves the project's provenance record
-// rather than a build record buildsSaved sees. A record that cannot be read
-// releases nothing. The caller holds the card lock.
+// releaseEndedReportCopy releases the waiting pin when the open build no
+// longer holds its report waiting: after a drop, which saves the project's
+// provenance record rather than a build record buildsSaved sees. A record
+// that cannot be read releases nothing. The caller holds the card lock.
 func (r *reportChecker) releaseEndedReportCopy() {
 	r.copies.mu.Lock()
 	var released *testwriter.CopyPin
 	if r.copies.pin != nil {
 		if waits, err := r.stillWaits(r.copies.waiting); err == nil && !waits {
 			released, r.copies.pin = r.copies.pin, nil
-		}
-	}
-	if r.copies.beforeStart != (reportIdentity{}) {
-		if waits, err := r.stillWaits(r.copies.beforeStart); err == nil && !waits {
-			r.copies.beforeStart = reportIdentity{}
 		}
 	}
 	r.copies.mu.Unlock()
@@ -210,28 +180,23 @@ func (r *reportChecker) closeReportCopies() {
 
 // checkWaitingReportCopy reports whether id's copy is still the folder its
 // report was made in, before Check again clears the working copy review id
-// waits behind: the waiting pin's Check, nothing for the report saved before
-// this server started, and errReportCopyLost otherwise. The caller holds the
-// card lock.
+// waits behind: the waiting pin's Check, and errReportCopyLost without one.
+// The caller holds the card lock.
 func (r *reportChecker) checkWaitingReportCopy(id reportIdentity) error {
 	r.copies.mu.Lock()
 	defer r.copies.mu.Unlock()
-	switch {
-	case r.copies.pin != nil && r.copies.waiting == id:
-		return r.copies.pin.Check()
-	case r.copies.beforeStart == id:
-		return nil
+	if r.copies.pin == nil || r.copies.waiting != id {
+		return errReportCopyLost
 	}
-	return errReportCopyLost
+	return r.copies.pin.Check()
 }
 
 // recheckReportedTesterCopy is Check again of the Tester's working copy
 // review while the report it holds waits for its check, under the Tester's
-// working-copy turn. It observes the copy the report was made in: the
-// report's pinned copy, or the copy at the Tester's path for a report saved
-// before this server started. When that copy is gone, the review stays: a
-// folder away from its path is refused until it returns, and a replaced
-// copy saves the report's could_not_run verdict with its coverage.
+// working-copy turn. It observes the report's pinned copy. When that copy is
+// gone, the review stays: a folder away from its path is refused until it
+// returns, and a replaced copy, or a report without its pin, saves the
+// report's could_not_run verdict with its coverage.
 func (c *ControlPlane) recheckReportedTesterCopy(
 	ctx context.Context, workspace string, build buildFile, review selectedCopyReview,
 ) error {
@@ -251,13 +216,6 @@ func (c *ControlPlane) recheckReportedTesterCopy(
 		return genhighbay.MakeConflict(errReportChangedBeforeCheck)
 	}
 	pin, origin := c.reports.takeReportCopy(id)
-	if origin == reportCopyBeforeStart {
-		observation, err := c.observeWorkingCopyReview(ctx, workspace, build, review)
-		if err != nil {
-			return genhighbay.MakeUnavailable(err)
-		}
-		return c.refuseGoneReportCopy(id, c.finishWorkingCopyReview(ctx, workspace, review, observation))
-	}
 	if origin == reportCopyLost {
 		return c.refuseGoneReportCopy(id, errReportCopyLost)
 	}
@@ -383,7 +341,7 @@ func reportCopyVerdict(err error) testWriterAssignment {
 		return testWriterAssignment{
 			State:  testsCouldNotRun,
 			Reason: errReportCopyLost.Error() + ".",
-			Step:   stepReportFromCurrentCopy,
+			Step:   stepUnverifiedReportCopy,
 		}
 	}
 	return testWriterAssignment{

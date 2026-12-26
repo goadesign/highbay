@@ -5632,20 +5632,31 @@ written to, even an exact copy with the same `.git` file, branch and files:
   and report again.
 - If the copy was replaced, because another folder is at the path or Git no
   longer registers the copy there, the verdict is `could_not_run`, with the
-  step to have the Tester review its current working copy and report again.
+  step to have the Tester check the tests in `.highbay-tests` and report
+  again.
 - While the owner reviews the Tester's copy, **Check again** keeps the review
   in both cases. For a folder away from its path, it asks the owner to return
-  it. For a replaced copy, it saves the report's `could_not_run` verdict.
+  it. For a replaced copy, or a report waiting from before a restart, it saves
+  the report's `could_not_run` verdict.
 - While a report waits and nothing is at `.highbay-tests`, build setup does
   not make a new copy there: it refuses until Highbay has saved the report's
-  verdict.
+  verdict. While the owner reviews the Tester's copy, setup names that
+  review's **Check again**, which saves it.
 
-A report saved before the server started has no open folders, so Highbay
-checks it in the copy now at `.highbay-tests`. Git itself opens the copy by its
-path. Highbay confirms the folders just before each Git command and writes
-its own files, such as the index lock, through the folders it keeps open. It
-does not detect a folder swapped in between that confirmation and the Git
-command that follows it.
+Highbay keeps those folders open only while it runs. A report still waiting
+after a restart has no open folders, so nothing shows which folder it was
+made in. Highbay does not open, prepare, check or write `.highbay-tests` for
+that report. It saves the report's `could_not_run` verdict, `Highbay couldn't
+verify the folder this report came from, so it didn't run the checks.`, keeps
+its coverage statements, and gives the step to return the copy to
+`.highbay-tests` if it was moved, then have the Tester check its tests and
+report again. A report whose earlier check's commands may still run waits
+for the owner to [confirm they stopped](#confirm_check_stopped) instead.
+
+Git itself opens the copy by its path. Highbay confirms the folders just
+before each Git command and writes its own files, such as the index lock,
+through the folders it keeps open. It does not detect a folder swapped in
+between that confirmation and the Git command that follows it.
 
 When Highbay cannot confirm that a report's commands stopped, it keeps the
 files they may still use and tries to save `could_not_run` for that report,
@@ -5678,12 +5689,14 @@ merging them.
 One judgment runs at a time, in the project's turn. A report that arrives
 during a judgment makes the server discard that judgment's verdict and judge
 the latest report next. Stopping the server ends a judgment without saving
-it, and the next server judges every reported build when it starts. A
-verdict that could not be saved is judged again a minute later, and when a
-build could not be read at all, at a start or before a judgment, the checker
-reads the builds again a minute later. Each is tried up to three times in a
-row; after that the build stays `reported` until the next report or server
-start. Findings contain no absolute path.
+it. The next server does not run the checks of a report still waiting when
+it starts: it saves `could_not_run`, as described above for a report waiting
+after a restart, or first waits for the owner to confirm an earlier check
+stopped. A verdict that could not be saved is judged again a minute later,
+and when a build could not be read at all, at a start or before a judgment,
+the checker reads the builds again a minute later. Each is tried up to three
+times in a row; after that the build stays `reported` until the next report
+or server start. Findings contain no absolute path.
 
 ### `get_build`
 
