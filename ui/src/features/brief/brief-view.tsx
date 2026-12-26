@@ -398,18 +398,27 @@ export function BriefView({
   // waits for Continue, or for Retry after Highbay could not confirm it, says
   // nothing more, even while a check runs: the Send block says what is next.
   const reachedArchitect = sent || brief.architect_read_at !== undefined || direction !== undefined;
-  const deliveryStatus = (showSavedStatus && !waitsOnCheck) || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved) ||
-    delivery?.state === "saved"
-    ? "Your request is saved."
-    : brief.architect_read_at !== undefined ? "The Architect read this request."
+  // A current-commit plan reports its known Architect delivery state rather
+  // than collapsing to "Your request is saved." when Start is also offered.
+  const planDelivery = delivery?.planning === true && !staleDelivery && delivery.state !== "saved" ? delivery : undefined;
+  const deliveryStatus = planDelivery !== undefined
+    ? brief.architect_read_at !== undefined ? "The Architect read this request."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
-      : sent ? "Sent to the Architect. It hasn’t been opened yet."
-        : importReview !== undefined ? "Your request is saved."
-        : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
-          : adoptionLeads ? "Saved. Waiting for the repository checks."
-            : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
-              ? "Saved. The Architect hasn’t opened this request."
-              : "Saved. Waiting to reach the Architect.";
+        : planDelivery.state === "sent" ? "Sent to the Architect for planning."
+          : planDelivery.state === "sending" ? "Sending to the Architect for planning."
+            : "Saved. Highbay couldn’t confirm that the Architect received this request for planning."
+    : (showSavedStatus && !waitsOnCheck) || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved) ||
+      delivery?.state === "saved"
+      ? "Your request is saved."
+      : brief.architect_read_at !== undefined ? "The Architect read this request."
+        : direction !== undefined ? "The Architect reported the scope and outcomes."
+        : sent ? "Sent to the Architect. It hasn’t been opened yet."
+          : importReview !== undefined ? "Your request is saved."
+          : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
+            : adoptionLeads ? "Saved. Waiting for the repository checks."
+              : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
+                ? "Saved. The Architect hasn’t opened this request."
+                : "Saved. Waiting to reach the Architect.";
   // A migration waiting for its checks shows its card on this page, and the
   // card says the request is saved. A check of the migration's own replaces
   // that card, so the request's status says it then.
@@ -808,6 +817,7 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
 }) {
   const delivery = brief.delivery;
   const kept = stale ? undefined : delivery?.kept_service_imports;
+  const adoptionAuthorized = delivery !== undefined && delivery.state !== "saved" && delivery.planning !== true;
   return (
     <section className="brief-original" aria-label="Submitted request">
       {showHeading ? (
@@ -830,9 +840,15 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
           {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at last review</span>}
           {delivery.service?.type === "existing" ? (
-            <span>Adopting {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</span>
+            <span>
+              {adoptionAuthorized ? (
+                <>Adopting {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</>
+              ) : (
+                <>Saved target: {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</>
+              )}
+            </span>
           ) : delivery.service?.type === "new_service" ? (
-            <span>Adding a new service</span>
+            <span>{adoptionAuthorized ? "Adding a new service" : "Saved target: new service"}</span>
           ) : null}
         </div>
       ) : null}

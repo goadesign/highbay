@@ -45,7 +45,7 @@ export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
-  baselinePassNote?: string;
+  baselineRunNote?: string;
   hasUnsavedRequest?: boolean;
   composerReady?: boolean;
   migrationHeld?: boolean;
@@ -401,9 +401,10 @@ export function WorkspaceAdoptionCards({
             // While a migration holds the request, its panel presents the
             // running dependency check, its Stop and that Stop's refusal.
             onStop: migrationPresentsCheck ? undefined : (check) => void adoption.stopCheck(check),
-            onRestart: (check) => void adoption.restartCheck(check),
+            onRestart: (check, keepFocus) => void adoption.restartCheck(check, keepFocus),
             onRetryCleanup: (opID) => void adoption.retryBaselineCleanup(opID),
             takeRestartFocus: adoption.takeRestartFocus,
+            takeRestartedNoticeFocus: adoption.takeRestartedNoticeFocus,
           }}
           canStartRepair={canStartTestRepair(workspaceAdoption, testRepair)}
           startingRepair={adoption.state.repair.pending === "start"}
@@ -421,7 +422,7 @@ export function WorkspaceAdoptionCards({
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
           requestSaved={options?.requestSaved}
-          baselinePassNote={options?.baselinePassNote}
+          baselineRunNote={options?.baselineRunNote}
           hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
@@ -575,14 +576,19 @@ export function WorkspaceBriefStage({
   // so a check of another commit leaves this request where it was saved.
   const openRequest: OpenRequestCheck | undefined = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : undefined;
   const delivery = brief.delivery;
-  const baselinePassNote = migrationForBrief === undefined && brief.action === "none" &&
-    delivery !== undefined && currentCommit !== undefined && delivery.commit === currentCommit
-    ? delivery.planning === true && delivery.state !== "saved"
-      ? "Once checks pass, you choose when to start design."
-      : delivery.state === "queued"
-        ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
-        : undefined
-    : undefined;
+  // A current-commit plan explains that testing alone doesn't start design even
+  // when Start is also offered on the same screen; brief.action === "none" gates
+  // only the queued pass promise (where Start is absent because design is queued).
+  const currentCommitDelivery = migrationForBrief === undefined && delivery !== undefined &&
+    currentCommit !== undefined && delivery.commit === currentCommit ? delivery : undefined;
+  const baselineRunNote = currentCommitDelivery === undefined ? undefined
+    : currentCommitDelivery.planning === true && currentCommitDelivery.state !== "saved"
+      ? canStartSaved
+        ? "Runs your tests locally without starting design."
+        : "Runs your tests locally. Once checks pass, you choose when to start design."
+      : brief.action === "none" && currentCommitDelivery.state === "queued"
+        ? "Runs your tests locally. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
+        : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
   const checkNotice = adoption.checkNotice();
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
@@ -605,7 +611,7 @@ export function WorkspaceBriefStage({
               brief.delivery.commit === workspaceAdoption.repository.commit)),
           strategyChoiceShown: strategyRepository !== undefined && !canSummarizeOptions,
           requestSaved: true,
-          baselinePassNote,
+          baselineRunNote,
           migrationHeld: migrationForBrief !== undefined || brief.delivery?.strategy === "migrate_first",
           planActionShown: canPlanSaved,
           inFeatureBrief: true,

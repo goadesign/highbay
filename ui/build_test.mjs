@@ -318,7 +318,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
         : next_action === "wait_for_baseline" ? { ...adoption.baseline, state: "running" } : adoption.baseline,
     });
     if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
-      assert.equal(composer().startNotice, next_action === "run_baseline" ? baselinePurpose : undefined);
+      assert.equal(composer().startNotice, next_action === "run_baseline" ? baselinePurpose : "Design waits until the running tests pass.");
       assert.equal(composer().submitHint, undefined);
     } else if (next_action === "checking_service_imports") {
       assert.match(composer().startNotice, /comparing service imports with the committed Goa design/);
@@ -5590,24 +5590,54 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(staleGoaMarkup, /before sending your saved request to the Architect/);
   assert.doesNotMatch(staleGoaMarkup, /Once checks pass, you choose when to start design\./);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
-  // Baseline pass consequences distinguish a current-commit plan from a queued
-  // request while keeping saved-only and stale-commit briefs quiet.
-  const planEffect = "Once checks pass, you choose when to start design.";
-  const queuedEffect = "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect.";
-  for (const [label, commit, delivery, expected, absent] of [
-    ["plan", migrationCommit, { state: "sent", planning: true }, `Runs your tests locally. ${planEffect}`, /before sending your saved request to the Architect/],
-    ["queued", migrationCommit, { state: "queued", planning: false }, `Runs your tests locally. ${queuedEffect}`, /Once checks pass, you choose when to start design\./],
-    ["saved", migrationCommit, { state: "saved", planning: false }, "Runs your tests locally.", /Once checks pass, you choose when to start design\.|before sending your saved request to the Architect/],
-    ["stale plan", cleanupCommitA, { state: "sent", planning: true }, "Runs your tests locally.", /Once checks pass, you choose when to start design\.|before sending your saved request to the Architect/],
+  // Baseline pass consequences, right-rail delivery status, and saved target
+  // copy mirror real server brief.action states across plan, queued, saved-only,
+  // and stale-commit briefs.
+  const planStartNote = "Runs your tests locally without starting design.";
+  const planNoStartNote = "Runs your tests locally. Once checks pass, you choose when to start design.";
+  const queuedEffect = "Runs your tests locally. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect.";
+  for (const [label, action, commit, delivery, expected, absent, status, scope] of [
+    ["plan with start", "start", migrationCommit, { state: "sent", planning: true }, planStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting /, "Sent to the Architect for planning.", "Saved target: <code>cmd/legacy</code>"],
+    ["plan sending", "none", migrationCommit, { state: "sending", planning: true }, planNoStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting /, "Sending to the Architect for planning.", "Saved target: <code>cmd/legacy</code>"],
+    ["plan retry", "start", migrationCommit, { state: "retry", planning: true }, planStartNote, /Sent to the Architect for planning\.|Your request is saved\.|Adopting /, "Saved. Highbay couldn’t confirm that the Architect received this request for planning.", "Saved target: <code>cmd/legacy</code>"],
+    ["queued", "none", migrationCommit, { state: "queued", planning: false }, queuedEffect, /without starting design|Once checks pass, you choose when to start design\.|Saved target:/, undefined, "Adopting <code>cmd/legacy</code>"],
+    ["saved", "start", migrationCommit, { state: "saved", planning: false }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Adopting /, "Your request is saved.", "Saved target: <code>cmd/legacy</code>"],
+    ["stale plan", "start", cleanupCommitA, { state: "sent", planning: true }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Sent to the Architect for planning\./, undefined, "Saved target: <code>cmd/legacy</code>"],
   ]) {
     const markup = renderToStaticMarkup(WorkspaceBriefStage({
       ...checkedCommit,
-      brief: { ...checkedCommit.brief, action: "none", delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, ...delivery } },
+      brief: {
+        ...checkedCommit.brief, action,
+        delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, service: { type: "existing", value: { package_dir: "cmd/legacy" } }, ...delivery },
+      },
       workspaceAdoption: { repository: { ...reviewAdoption.repository, class: "goa_golden_path", commit }, baseline: undefined, next_action: "run_baseline" },
     }));
     assert.ok(markup.includes(expected) && />Test this commit</.test(markup), `${label}: expected baseline pass consequence`);
-    assert.doesNotMatch(markup, absent, `${label}: unexpected baseline pass consequence`);
+    if (status !== undefined) assert.ok(markup.includes(status), `${label}: expected right-rail status`);
+    assert.ok(markup.includes(scope), `${label}: expected saved/adopted scope wording`);
+    assert.doesNotMatch(markup, absent, `${label}: unexpected wording`);
   }
+  // A saved-only request with running baseline tests explains that Start waits
+  // for the running tests and uses a choice prompt for the service picker.
+  const runningSavedStart = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: {
+      ...checkedCommit.brief, action: "start",
+      delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "saved", planning: false, service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
+    },
+    workspaceAdoption: {
+      repository: {
+        ...reviewAdoption.repository, class: "go", commit: migrationCommit, main_packages: ["cmd/legacy"],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one.", files: noFindingFiles }],
+      },
+      baseline: { op_id: "7".repeat(32), commit: migrationCommit, module_path: "example.com/orders", state: "running" },
+      next_action: "wait_for_baseline",
+    },
+  }));
+  assert.ok(runningSavedStart.includes("Design waits until the running tests pass."), "running tests explain why Start waits");
+  assert.ok(runningSavedStart.includes("Which program should Highbay use?"), "service picker asks a choice prompt");
+  assert.ok(runningSavedStart.includes("Saved target: <code>cmd/legacy</code>"), "pre-authorization rail distinguishes saved target");
+  assert.doesNotMatch(runningSavedStart, /couldn’t identify a server or worker|Adopting <code>cmd\/legacy<\/code>/);
   assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests locally to catch existing failures before design\. If they fail, your request stays saved and design waits\./);
   assert.equal(staleGoaMarkup.match(/catch existing failures/g)?.length, 1);
   // A legacy request saved to migrate first names the migration action it shows.
@@ -8204,9 +8234,13 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
     assert.equal(controller.takeCheckNoticeFocus(), notice !== null, `${name}: the notice takes the focus`);
     assert.equal(controller.state.baseline.error, null, `${name}: the baseline start shows no stop or restart error`);
     // Only this page's accepted Stop hands the stopped check's Restart the
-    // focus, and only once.
+    // focus, and only once. Symmetrically, only an accepted Restart hands a
+    // newer running operation's notice the focus, and only once.
     assert.equal(controller.takeRestartFocus(opID), step === "stop" && reply.ok === true, `${name}: Restart takes the focus`);
     assert.equal(controller.takeRestartFocus(opID), false, `${name}: Restart takes the focus once`);
+    assert.equal(controller.takeRestartedNoticeFocus(check, opID), false, `${name}: old op never claims restarted notice focus`);
+    assert.equal(controller.takeRestartedNoticeFocus(check, newer), step === "restart" && reply.ok === true, `${name}: restarted notice takes the focus`);
+    assert.equal(controller.takeRestartedNoticeFocus(check, newer), false, `${name}: restarted notice takes the focus once`);
     if (afterFailedRead !== undefined) {
       shown = after;
       controller.reconcileWorkspace(shown, undefined, undefined);
@@ -8418,7 +8452,7 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
     });
     const restarts = [];
     const controls = {
-      changeFor: () => undefined, onStop: () => {}, onRestart: (check) => restarts.push(check.opID),
+      changeFor: () => undefined, onStop: () => {}, onRestart: (check, keepFocus) => restarts.push([check.opID, keepFocus]),
       takeRestartFocus: () => false,
     };
     const root = createRoot(document.getElementById("root"));
@@ -8438,7 +8472,7 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
       restart().focus();
       await React.act(async () => restart().click());
       assert.equal(focused(), "notice", "the pressed Restart hands the focus to its check's notice");
-      assert.deepEqual(restarts, [opID, opID], "each click restarts the check it shows");
+      assert.deepEqual(restarts, [[opID, false], [opID, true]], "each click restarts the check and tracks whether Restart held focus");
       for (const [label, adoption] of [
         ["the check runs with Stop", running("b".repeat(32))],
         ["another tab stopped it again", stopped("c".repeat(32))],
@@ -8652,6 +8686,7 @@ test("the focus a Stop dropped reaches Restart once Restart can take it", async 
     const opID = "d".repeat(32);
     let stopInFlight = true;
     let claim = opID;
+    let restartedClaim;
     const controls = {
       changeFor: (op) => stopInFlight && op === opID ? { opID, step: "stop", pending: "stop", error: null } : undefined,
       onStop: () => {}, onRestart: () => {},
@@ -8660,14 +8695,20 @@ test("the focus a Stop dropped reaches Restart once Restart can take it", async 
         claim = undefined;
         return true;
       },
+      takeRestartedNoticeFocus: (kind, runningOp) => {
+        if (restartedClaim?.kind !== kind || restartedClaim.stoppedOpID === runningOp) return false;
+        restartedClaim = undefined;
+        return true;
+      },
     };
     const root = createRoot(document.getElementById("root"));
-    const show = () => React.act(async () => root.render(React.createElement(DependencyCheckSection, {
-      adoption: { next_action: "restart_check", dependency_check: { op_id: opID, state: "stopped" } },
-      inFeatureBrief: true, controls, disabled: false,
-    })));
+    const show = (key = "a", adoption = { next_action: "restart_check", dependency_check: { op_id: opID, state: "stopped" } }) =>
+      React.act(async () => root.render(React.createElement(DependencyCheckSection, {
+        key, adoption, inFeatureBrief: true, controls, disabled: false,
+      })));
     const restart = () => [...document.querySelectorAll("#root button")]
       .find((item) => item.textContent === "Restart dependency check");
+    const notice = () => document.querySelector("#root p.adoption-baseline-copy");
     try {
       await show();
       assert.equal(restart()?.disabled, true, "Restart waits for the Stop in flight");
@@ -8690,6 +8731,25 @@ test("the focus a Stop dropped reaches Restart once Restart can take it", async 
       other.blur();
       await show();
       assert.equal(document.activeElement === document.body, true, "a later render never pulls the focus back");
+
+      // A Restart that moves the panel to a new mount restores focus to the
+      // new running notice when unmounting the old notice left focus on body,
+      // and leaves focus alone when the user moved elsewhere.
+      const nextOp = "e".repeat(32);
+      const runningAdoption = {
+        next_action: "checking_design_dependencies",
+        dependency_check: { op_id: nextOp, state: "running" },
+        running_check: { op_id: nextOp, progress: { type: "preparing", value: { step: "modules" } } },
+      };
+      restartedClaim = { kind: "dependencies", stoppedOpID: opID };
+      notice().focus();
+      assert.equal(document.activeElement === notice(), true, "notice starts focused before remount");
+      await show("b", runningAdoption);
+      assert.equal(document.activeElement === notice(), true, "remounted running notice takes focus after Restart");
+      restartedClaim = { kind: "dependencies", stoppedOpID: opID };
+      other.focus();
+      await show("c", runningAdoption);
+      assert.equal(document.activeElement === other, true, "remounted running notice leaves user focus elsewhere");
     } finally {
       await React.act(async () => root.unmount());
     }

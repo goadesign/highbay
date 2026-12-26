@@ -360,6 +360,11 @@ export function designStartNotice(
   switch (adoption?.next_action) {
     case "run_baseline":
       return "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+    case "wait_for_baseline":
+      return adoption.baseline?.state === "stopping" ? undefined
+        : migration && adoption.repository.class !== "go"
+          ? "Migration waits until the running tests pass."
+          : "Design waits until the running tests pass.";
     case "prepare_service_imports":
     case "retry_service_imports": {
       const design = commit === undefined ? "the committed Goa design" : `the Goa design on commit ${commit}`;
