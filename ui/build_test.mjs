@@ -629,11 +629,16 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       canAct ? "The workspace cannot start this check." : null);
   }
   // Planning a saved request on failed tests sends explicit progress: "plan"
-  // and never starts a repository check, announcing the actual returned delivery state.
-  for (const [deliveryState, expectedAnnouncement] of [
-    ["sent", "The Architect was notified."],
-    ["sending", "Notifying the Architect."],
-    ["retry", "Highbay couldn’t confirm the Architect notice."],
+  // and never starts a repository check, announcing the actual returned delivery state
+  // (saying the Architect was notified only when state is "sent").
+  for (const [delivery, expectedAnnouncement] of [
+    [{ commit: "c".repeat(40), state: "sent", planning: true }, "The Architect was notified."],
+    [{ commit: "c".repeat(40), state: "sending", planning: true }, "Notifying the Architect."],
+    [{ commit: "c".repeat(40), state: "sending", planning: false }, "Notifying the Architect."],
+    [{ commit: "c".repeat(40), state: "retry", planning: true }, "Highbay couldn’t confirm the Architect notice."],
+    [{ commit: "c".repeat(40), state: "queued", planning: false }, "Request saved. Design waits for the checks on this commit."],
+    [{ commit: "c".repeat(40), state: "saved", planning: false }, "Request saved."],
+    [undefined, "Request saved."],
   ]) {
     const planActions = [];
     const planPayloads = [];
@@ -649,7 +654,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       request: async (operation, payload) => {
         planActions.push(operation);
         planPayloads.push(payload);
-        return { ok: true, result: { change_id: "chg-plan", delivery: { commit: "c".repeat(40), state: deliveryState, planning: true } } };
+        return { ok: true, result: { change_id: "chg-plan", delivery } };
       },
     });
     await planner.startSavedBrief("chg-plan", "c".repeat(40), undefined, undefined, "plan");
@@ -657,12 +662,14 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(planPayloads[0].progress, "plan");
     assert.deepEqual(planAnnouncements, [expectedAnnouncement]);
   }
-  // Submitting a new request with Plan change also announces the actual returned
-  // planning delivery state rather than treating it as storage-only save.
-  for (const [deliveryState, expectedAnnouncement] of [
-    ["sent", "The Architect was notified."],
-    ["sending", "Request saved. Notifying the Architect."],
-    ["retry", "Request saved. Highbay couldn’t confirm the Architect notice."],
+  // Submitting a new request with Plan change uses the same delivery-state mapping
+  // (including idempotent replays whose delivery later changed).
+  for (const [delivery, expectedAnnouncement] of [
+    [{ commit: "c".repeat(40), state: "sent", planning: true }, "The Architect was notified."],
+    [{ commit: "c".repeat(40), state: "sending", planning: true }, "Request saved. Notifying the Architect."],
+    [{ commit: "c".repeat(40), state: "retry", planning: true }, "Request saved. Highbay couldn’t confirm the Architect notice."],
+    [{ commit: "c".repeat(40), state: "queued", planning: false }, "Request saved. Design waits for the checks on this commit."],
+    [undefined, "Request saved."],
   ]) {
     const planAnnouncements = [];
     const failedAdoption = {
@@ -672,7 +679,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     };
     const planner = module.exports.createBriefController({
       ...host,
-      draftScope: `new-plan-${deliveryState}`,
+      draftScope: `new-plan-${delivery?.state ?? "none"}`,
       getTeam: () => ({ roles: [], saved_choices: {} }),
       getAdoption: () => failedAdoption,
       agents: { state: { installedChoices: options, options: null } },
@@ -682,7 +689,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       onBriefAccepted: () => {},
       request: async () => ({
         ok: true,
-        result: { change_id: "chg-new-plan", delivery: { commit: "c".repeat(40), state: deliveryState, planning: true } },
+        result: { change_id: "chg-new-plan", delivery },
       }),
     });
     const form = () => planner.renderComposer({ adoption: failedAdoption, designing: [] }, false).props;

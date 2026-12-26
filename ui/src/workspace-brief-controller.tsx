@@ -17,7 +17,7 @@ import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } fr
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { Failure, Outcome } from "./transport";
-import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
+import type { BriefDelivery, SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -142,6 +142,30 @@ function composerSubmissionDecision(
   };
 }
 
+// planDeliveryAnnouncement maps the returned delivery state of a Plan change
+// call to one truthful live-region announcement across both the composer and
+// saved-request paths. Only a confirmed "sent" delivery reports that the
+// Architect was notified.
+function planDeliveryAnnouncement(
+  delivery: BriefDelivery | undefined,
+  created: boolean,
+): string {
+  switch (delivery?.state) {
+    case "sent":
+      return "The Architect was notified.";
+    case "sending":
+      return created ? "Request saved. Notifying the Architect." : "Notifying the Architect.";
+    case "retry":
+      return created
+        ? "Request saved. Highbay couldn’t confirm the Architect notice."
+        : "Highbay couldn’t confirm the Architect notice.";
+    case "queued":
+      return "Request saved. Design waits for the checks on this commit.";
+    default:
+      return "Request saved.";
+  }
+}
+
 export function createBriefController(host: BriefControllerHost) {
   const storageKey = draftKey(host.draftScope, "request");
   const state = {
@@ -234,7 +258,7 @@ export function createBriefController(host: BriefControllerHost) {
     return state.draft;
   }
 
-  function acceptBrief(brief: SubmittedBrief) {
+  function acceptBrief(brief: SubmittedBrief, progress?: BriefProgress) {
     clearBriefDraft(storageKey, state.draft);
     state.draft = newBriefDraft();
     state.files = [];
@@ -250,14 +274,8 @@ export function createBriefController(host: BriefControllerHost) {
       (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
       adoption?.next_action === "wait_for_repository_check";
     host.announceStatus(
-      brief.delivery?.planning === true
-        ? brief.delivery.state === "sent"
-          ? "The Architect was notified."
-          : brief.delivery.state === "sending"
-            ? "Request saved. Notifying the Architect."
-            : brief.delivery.state === "retry"
-              ? "Request saved. Highbay couldn’t confirm the Architect notice."
-              : "Request saved."
+      progress === "plan" || brief.delivery?.planning === true
+        ? planDeliveryAnnouncement(brief.delivery, true)
         : held ? "Request saved."
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
@@ -370,7 +388,7 @@ export function createBriefController(host: BriefControllerHost) {
         })
         : await host.request("submit_brief", payload);
       if (state.draft !== attempt) return;
-      if (result.ok) acceptBrief(result.result);
+      if (result.ok) acceptBrief(result.result, useAdoptionStart ? progress : undefined);
       else {
         state.draftMessage = result.message;
         if (result.status === 400 || result.status === 409 || result.status === 422) {
@@ -426,11 +444,7 @@ export function createBriefController(host: BriefControllerHost) {
     }
     const short = shortCommit(commit) ?? commit;
     if (host.visit() === visit) host.announceStatus(progress === "plan"
-      ? result.result.delivery?.state === "retry"
-        ? "Highbay couldn’t confirm the Architect notice."
-        : result.result.delivery?.state === "sending"
-          ? "Notifying the Architect."
-          : "The Architect was notified."
+      ? planDeliveryAnnouncement(result.result.delivery, false)
       : result.result.delivery?.state === "queued"
       ? `Request saved for commit ${short}.`
       : strategy === "migrate_first"
