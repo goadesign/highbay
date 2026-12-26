@@ -153,6 +153,10 @@ const (
 	storyRefreshStateSucceeded = "succeeded"
 	// storyRefreshStateFailed reports that Story evaluation failed or timed out.
 	storyRefreshStateFailed = "failed"
+	// designAwaitsStart reports that the repository-head design was not run:
+	// at first use no saved request's Start covers the checkout
+	// (startCoversCheckout).
+	designAwaitsStart = "awaiting_start"
 
 	// studioRefreshError identifies a design check that could not finish.
 	studioRefreshError = "refresh_error"
@@ -184,8 +188,9 @@ func (c *ControlPlane) refreshStory(
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if err := c.requireAdoptionReady(ctx); err != nil {
-		return nil, err
+	checkout, firstUse, gateErr := c.requireDraftCheckout(ctx)
+	if gateErr != nil {
+		return nil, gateErr
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	key := storyRefreshKey{
@@ -227,6 +232,16 @@ func (c *ControlPlane) refreshStory(
 	}
 	if err != nil {
 		return nil, err
+	}
+	// At first use the draft is evaluated only from the commit the person's
+	// Start covers, so a draft made before the checkout moved is brought to
+	// that commit first.
+	if drafted := madeFrom.snapshot().projectCommit(); firstUse && update.updateID == "" &&
+		drafted != string(checkout.Commit) {
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"the draft was made from commit %s, but design started on commit %s: call update_draft to bring "+
+				"the draft to this commit, then call refresh_story again", drafted, checkout.Commit,
+		))
 	}
 	digest := designeval.SnapshotDigest(files)
 	if prepared.tree != "" {

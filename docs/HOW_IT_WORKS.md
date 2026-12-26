@@ -336,7 +336,10 @@ observed repository class, module path, commit, and any readiness findings:
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
-saves its first proposal.
+saves its first proposal. In a project with no design of its own yet, the
+Architect can plan from the committed files but runs no design code until you
+choose **Start designing** on that saved request in Discover. It then designs
+the same request, with your words as you gave them.
 
 Before starting, open **Design agents** to choose the coding client, model, and
 effort for the Architect and Skeptic. Highbay checks which clients are installed
@@ -605,7 +608,10 @@ Path design, the project header shows **Work** and **Current design** tabs.
 **Architecture**, **Contracts**, **Goa source**, and **Design doc** views. In
 its architecture view, **Arrange layout** lets you move items, and **Save
 layout** writes the arrangement to `diagram/layout.json` when the working tree
-is clean.
+is clean. Until the project has a design of its own, Highbay runs the
+committed design only after you start a request or a migration on the current
+commit. Before that, **Goa source** and **Design doc** show the committed
+files, and the other views say what starts the check.
 
 In **Design doc**, **Repository docs** lists the Markdown committed at the
 top of the project folder or under its `docs/`. Choose a file to read the committed text,

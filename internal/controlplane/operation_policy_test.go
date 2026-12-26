@@ -154,6 +154,7 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 	}
 	checks := next("highbay", genhighbay.NewBriefNextActionWaitForChecks(running))
 	workspace := next("person", genhighbay.NewBriefNextActionWorkspace(&genhighbay.BriefWorkspaceAction{Action: "run_baseline"}))
+	startRequest := next("person", genhighbay.NewBriefNextActionStartRequest(&genhighbay.StartRequest{}))
 	record := next("architect", genhighbay.NewBriefNextActionRecordOutcomes(running))
 	ready := next("architect", genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}))
 	continueDesign := next("architect", genhighbay.NewBriefNextActionContinueDesign(&genhighbay.ContinueDesign{Commit: current}))
@@ -171,6 +172,7 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 		{"read with outcomes to record", "get_brief", "Reading the brief", record, "Reading the brief"},
 		{"refused read", "get_brief", "Reading the brief", nil, "Updating the design draft"},
 		{"outcomes recorded while the checks run", "record_brief_outcomes", "Defining outcomes", checks, ""},
+		{"outcomes recorded before the person's Start", "record_brief_outcomes", "Defining outcomes", startRequest, ""},
 		{"outcomes recorded, ready to draft", "record_brief_outcomes", "Defining outcomes", ready, "Drafting the proposal"},
 		{"correction answered, the person's step waits", "address_brief_correction", "Answering the correction", workspace, ""},
 		{"correction answered, design continues", "address_brief_correction", "Answering the correction",

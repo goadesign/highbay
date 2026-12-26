@@ -99,6 +99,19 @@ var _ = Service("orders", func() {
 	require.NotNil(t, workspace.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), workspace.Adoption.NextAction)
 	assert.Nil(t, workspace.Adoption.Repository.DependencyFloorBlock)
+	// Before the person's Start, Current design and the Architect's overview
+	// run nothing: only evaluating this design finds its Goa below the floor.
+	// The committed source stays readable.
+	waiting, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	assert.Equal(t, "awaiting_start", waiting.RefreshState)
+	assert.Nil(t, waiting.DependencyFloorBlock)
+	assert.Empty(t, waiting.ModelJSON)
+	assert.Contains(t, waiting.DesignDocs.SourceFiles, file)
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+	overview, err := cp.GetDesignOverview(guide, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "awaiting_start", overview.RefreshState)
 	posted, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
 		Progress:      "start",
 		SubmissionKey: "828572f6-60ae-40d9-aa64-4560f08719e0",
@@ -275,6 +288,20 @@ var _ = Service("orders", func() {
 	link, err := os.Readlink(filepath.Join(module, scriptLink))
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Base(script), link)
+	// The merged repair is a new commit, which the request's Start does not
+	// cover: Current design waits until the person starts the request there.
+	studio, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	assert.Equal(t, "awaiting_start", studio.RefreshState)
+	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: posted.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, posted.Brief, saved.Brief, "the saved request keeps its words")
+	assert.EqualValues(t, "start", saved.Action, "the request's own Start covers the merged commit")
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start", ChangeID: posted.ChangeID, Commit: head, Strategy: posted.Delivery.Strategy,
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
 	studio, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.Nil(t, studio.DependencyFloorBlock)

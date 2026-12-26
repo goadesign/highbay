@@ -422,6 +422,14 @@ var InitializeProject = Type("InitializeProject", func() {
 	Description("The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.")
 })
 
+// StartRequest names the person's own step on a saved request no Start
+// covers yet, such as one the Architect began from a coding session.
+var StartRequest = Type("StartRequest", func() {
+	Description("The person starts this saved request in Highbay with Start designing, or with Plan change while " +
+		"its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts " +
+		"nothing for it before that.")
+})
+
 // BriefWorkspaceAction carries a workspace step into a brief result unchanged.
 var BriefWorkspaceAction = Type("BriefWorkspaceAction", func() {
 	Description("The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.")
@@ -492,6 +500,7 @@ var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 		Attribute("continue_design", ContinueDesign)
 		Attribute("ready_to_draft", ReadyToDraft)
 		Attribute("initialize_project", InitializeProject)
+		Attribute("start_request", StartRequest)
 		Attribute("workspace", BriefWorkspaceAction)
 		Attribute("record_outcomes", BriefCommitChecks, "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.")
 		Attribute("wait_for_checks", BriefCommitChecks, "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.")

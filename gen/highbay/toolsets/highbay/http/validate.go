@@ -1625,8 +1625,8 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 		}
 	}
 	if body.RefreshState != nil {
-		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed" || *body.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
 		}
 	}
 	if body.SkepticStatus != nil {

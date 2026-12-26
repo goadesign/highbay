@@ -1122,6 +1122,19 @@ func ValidateAddressBriefCorrectionResultRunningChecksTransport(value *AddressBr
 	return err
 }
 
+// AddressBriefCorrectionResultStartRequestTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultStartRequestTransport struct {
+}
+
+// ValidateAddressBriefCorrectionResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultStartRequestTransport(value *AddressBriefCorrectionResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // AddressBriefCorrectionResultTransport stores JSON fields until they have been validated.
 type AddressBriefCorrectionResultTransport struct {
 	// Who acts next after this report and the one available step.
@@ -5969,14 +5982,28 @@ func ValidateBeginChangeResultServiceImportReviewTransport(value *BeginChangeRes
 	return err
 }
 
+// BeginChangeResultStartRequestTransport stores JSON fields until they have been validated.
+type BeginChangeResultStartRequestTransport struct {
+}
+
+// ValidateBeginChangeResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultStartRequestTransport(value *BeginChangeResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginChangeResultTransport stores JSON fields until they have been validated.
 type BeginChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID *string `json:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *BeginChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BeginChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 }
 
@@ -7897,14 +7924,28 @@ func ValidateBeginMigrationChangeResultServiceImportReviewTransport(value *Begin
 	return err
 }
 
+// BeginMigrationChangeResultStartRequestTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultStartRequestTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultStartRequestTransport(value *BeginMigrationChangeResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginMigrationChangeResultTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID *string `json:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *BeginMigrationChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BeginMigrationChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 }
 
@@ -16801,6 +16842,19 @@ func ValidateGetBriefResultServiceImportReviewTransport(value *GetBriefResultSer
 	return err
 }
 
+// GetBriefResultStartRequestTransport stores JSON fields until they have been validated.
+type GetBriefResultStartRequestTransport struct {
+}
+
+// ValidateGetBriefResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultStartRequestTransport(value *GetBriefResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetBriefResultTransport stores JSON fields until they have been validated.
 type GetBriefResultTransport struct {
 	// Server-issued identity of the change the person described.
@@ -24044,7 +24098,11 @@ type GetDesignOverviewResultTransport struct {
 	HeadCommit *GetDesignOverviewResultRepositoryCommitTransport `json:"head_commit,omitempty"`
 	// Whether this is the repository design, a proposal, or an agreed design.
 	SubjectKind *string `json:"subject_kind"`
-	// Latest system design evaluation state.
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
 	RefreshState *string `json:"refresh_state"`
 	// Skeptic review state for this revision.
 	SkepticStatus *string `json:"skeptic_status"`
@@ -24110,8 +24168,8 @@ func ValidateGetDesignOverviewResultTransport(value *GetDesignOverviewResultTran
 		}
 	}
 	if value.RefreshState != nil {
-		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed" || *value.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
 		}
 	}
 	if value.SkepticStatus != nil {
@@ -34820,6 +34878,19 @@ type RecordBriefOutcomesResultRunningChecksTransport struct {
 
 // ValidateRecordBriefOutcomesResultRunningChecksTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultRunningChecksTransport(value *RecordBriefOutcomesResultRunningChecksTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// RecordBriefOutcomesResultStartRequestTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultStartRequestTransport struct {
+}
+
+// ValidateRecordBriefOutcomesResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultStartRequestTransport(value *RecordBriefOutcomesResultStartRequestTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -46277,6 +46348,7 @@ type AddressBriefCorrectionResultBriefNextActionTransport struct {
 	ContinueDesign          *AddressBriefCorrectionResultContinueDesignTransport
 	ReadyToDraft            *AddressBriefCorrectionResultReadyToDraftTransport
 	InitializeProject       *AddressBriefCorrectionResultInitializeProjectTransport
+	StartRequest            *AddressBriefCorrectionResultStartRequestTransport
 	Workspace               *AddressBriefCorrectionResultBriefWorkspaceActionTransport
 	RecordOutcomes          *AddressBriefCorrectionResultBriefCommitChecksTransport
 	WaitForChecks           *AddressBriefCorrectionResultBriefCommitChecksTransport
@@ -46294,6 +46366,7 @@ const (
 	AddressBriefCorrectionResultBriefNextActionTransportKindContinueDesign          AddressBriefCorrectionResultBriefNextActionTransportKind = "continue_design"
 	AddressBriefCorrectionResultBriefNextActionTransportKindReadyToDraft            AddressBriefCorrectionResultBriefNextActionTransportKind = "ready_to_draft"
 	AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject       AddressBriefCorrectionResultBriefNextActionTransportKind = "initialize_project"
+	AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest            AddressBriefCorrectionResultBriefNextActionTransportKind = "start_request"
 	AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace               AddressBriefCorrectionResultBriefNextActionTransportKind = "workspace"
 	AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes          AddressBriefCorrectionResultBriefNextActionTransportKind = "record_outcomes"
 	AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks           AddressBriefCorrectionResultBriefNextActionTransportKind = "wait_for_checks"
@@ -46400,6 +46473,25 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) AsInitializeProjec
 func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetInitializeProject(value *AddressBriefCorrectionResultInitializeProjectTransport) {
 	u.kind = AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject
 	u.InitializeProject = value
+}
+
+// NewAddressBriefCorrectionResultBriefNextActionTransportStartRequest creates AddressBriefCorrectionResultBriefNextActionTransport with its start_request branch selected.
+func NewAddressBriefCorrectionResultBriefNextActionTransportStartRequest(value *AddressBriefCorrectionResultStartRequestTransport) AddressBriefCorrectionResultBriefNextActionTransport {
+	return AddressBriefCorrectionResultBriefNextActionTransport{kind: AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u AddressBriefCorrectionResultBriefNextActionTransport) AsStartRequest() (_ *AddressBriefCorrectionResultStartRequestTransport, ok bool) {
+	if u.kind != AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetStartRequest(value *AddressBriefCorrectionResultStartRequestTransport) {
+	u.kind = AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
 }
 
 // NewAddressBriefCorrectionResultBriefNextActionTransportWorkspace creates AddressBriefCorrectionResultBriefNextActionTransport with its workspace branch selected.
@@ -46544,6 +46636,11 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
 		}
 		return nil
+	case AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
+		}
+		return nil
 	case AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
@@ -46577,7 +46674,7 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "AddressBriefCorrectionResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(AddressBriefCorrectionResultBriefNextActionTransportKindRestartForCurrentCommit), string(AddressBriefCorrectionResultBriefNextActionTransportKindChooseService), string(AddressBriefCorrectionResultBriefNextActionTransportKindContinueDesign), string(AddressBriefCorrectionResultBriefNextActionTransportKindReadyToDraft), string(AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject), string(AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace), string(AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes), string(AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks), string(AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes), string(AddressBriefCorrectionResultBriefNextActionTransportKindAddressCorrection), string(AddressBriefCorrectionResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(AddressBriefCorrectionResultBriefNextActionTransportKindRestartForCurrentCommit), string(AddressBriefCorrectionResultBriefNextActionTransportKindChooseService), string(AddressBriefCorrectionResultBriefNextActionTransportKindContinueDesign), string(AddressBriefCorrectionResultBriefNextActionTransportKindReadyToDraft), string(AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject), string(AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest), string(AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace), string(AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes), string(AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks), string(AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes), string(AddressBriefCorrectionResultBriefNextActionTransportKindAddressCorrection), string(AddressBriefCorrectionResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -46598,6 +46695,8 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) MarshalJSON() ([]b
 		value = u.ReadyToDraft
 	case AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
 	case AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes:
@@ -48826,6 +48925,7 @@ type BeginChangeResultBriefNextActionTransport struct {
 	ContinueDesign          *BeginChangeResultContinueDesignTransport
 	ReadyToDraft            *BeginChangeResultReadyToDraftTransport
 	InitializeProject       *BeginChangeResultInitializeProjectTransport
+	StartRequest            *BeginChangeResultStartRequestTransport
 	Workspace               *BeginChangeResultBriefWorkspaceActionTransport
 	RecordOutcomes          *BeginChangeResultBriefCommitChecksTransport
 	WaitForChecks           *BeginChangeResultBriefCommitChecksTransport
@@ -48843,6 +48943,7 @@ const (
 	BeginChangeResultBriefNextActionTransportKindContinueDesign          BeginChangeResultBriefNextActionTransportKind = "continue_design"
 	BeginChangeResultBriefNextActionTransportKindReadyToDraft            BeginChangeResultBriefNextActionTransportKind = "ready_to_draft"
 	BeginChangeResultBriefNextActionTransportKindInitializeProject       BeginChangeResultBriefNextActionTransportKind = "initialize_project"
+	BeginChangeResultBriefNextActionTransportKindStartRequest            BeginChangeResultBriefNextActionTransportKind = "start_request"
 	BeginChangeResultBriefNextActionTransportKindWorkspace               BeginChangeResultBriefNextActionTransportKind = "workspace"
 	BeginChangeResultBriefNextActionTransportKindRecordOutcomes          BeginChangeResultBriefNextActionTransportKind = "record_outcomes"
 	BeginChangeResultBriefNextActionTransportKindWaitForChecks           BeginChangeResultBriefNextActionTransportKind = "wait_for_checks"
@@ -48949,6 +49050,25 @@ func (u BeginChangeResultBriefNextActionTransport) AsInitializeProject() (_ *Beg
 func (u *BeginChangeResultBriefNextActionTransport) SetInitializeProject(value *BeginChangeResultInitializeProjectTransport) {
 	u.kind = BeginChangeResultBriefNextActionTransportKindInitializeProject
 	u.InitializeProject = value
+}
+
+// NewBeginChangeResultBriefNextActionTransportStartRequest creates BeginChangeResultBriefNextActionTransport with its start_request branch selected.
+func NewBeginChangeResultBriefNextActionTransportStartRequest(value *BeginChangeResultStartRequestTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsStartRequest() (_ *BeginChangeResultStartRequestTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetStartRequest(value *BeginChangeResultStartRequestTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
 }
 
 // NewBeginChangeResultBriefNextActionTransportWorkspace creates BeginChangeResultBriefNextActionTransport with its workspace branch selected.
@@ -49093,6 +49213,11 @@ func (u BeginChangeResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
 		}
 		return nil
+	case BeginChangeResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
 	case BeginChangeResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
@@ -49126,7 +49251,7 @@ func (u BeginChangeResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "BeginChangeResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginChangeResultBriefNextActionTransportKindChooseService), string(BeginChangeResultBriefNextActionTransportKindContinueDesign), string(BeginChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginChangeResultBriefNextActionTransportKindInitializeProject), string(BeginChangeResultBriefNextActionTransportKindWorkspace), string(BeginChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginChangeResultBriefNextActionTransportKindRecheckOutcomes), string(BeginChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginChangeResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginChangeResultBriefNextActionTransportKindChooseService), string(BeginChangeResultBriefNextActionTransportKindContinueDesign), string(BeginChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginChangeResultBriefNextActionTransportKindInitializeProject), string(BeginChangeResultBriefNextActionTransportKindStartRequest), string(BeginChangeResultBriefNextActionTransportKindWorkspace), string(BeginChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginChangeResultBriefNextActionTransportKindRecheckOutcomes), string(BeginChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginChangeResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -49147,6 +49272,8 @@ func (u BeginChangeResultBriefNextActionTransport) MarshalJSON() ([]byte, error)
 		value = u.ReadyToDraft
 	case BeginChangeResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case BeginChangeResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
 	case BeginChangeResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case BeginChangeResultBriefNextActionTransportKindRecordOutcomes:
@@ -50086,6 +50213,7 @@ type BeginMigrationChangeResultBriefNextActionTransport struct {
 	ContinueDesign          *BeginMigrationChangeResultContinueDesignTransport
 	ReadyToDraft            *BeginMigrationChangeResultReadyToDraftTransport
 	InitializeProject       *BeginMigrationChangeResultInitializeProjectTransport
+	StartRequest            *BeginMigrationChangeResultStartRequestTransport
 	Workspace               *BeginMigrationChangeResultBriefWorkspaceActionTransport
 	RecordOutcomes          *BeginMigrationChangeResultBriefCommitChecksTransport
 	WaitForChecks           *BeginMigrationChangeResultBriefCommitChecksTransport
@@ -50103,6 +50231,7 @@ const (
 	BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign          BeginMigrationChangeResultBriefNextActionTransportKind = "continue_design"
 	BeginMigrationChangeResultBriefNextActionTransportKindReadyToDraft            BeginMigrationChangeResultBriefNextActionTransportKind = "ready_to_draft"
 	BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject       BeginMigrationChangeResultBriefNextActionTransportKind = "initialize_project"
+	BeginMigrationChangeResultBriefNextActionTransportKindStartRequest            BeginMigrationChangeResultBriefNextActionTransportKind = "start_request"
 	BeginMigrationChangeResultBriefNextActionTransportKindWorkspace               BeginMigrationChangeResultBriefNextActionTransportKind = "workspace"
 	BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes          BeginMigrationChangeResultBriefNextActionTransportKind = "record_outcomes"
 	BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks           BeginMigrationChangeResultBriefNextActionTransportKind = "wait_for_checks"
@@ -50209,6 +50338,25 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) AsInitializeProject(
 func (u *BeginMigrationChangeResultBriefNextActionTransport) SetInitializeProject(value *BeginMigrationChangeResultInitializeProjectTransport) {
 	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject
 	u.InitializeProject = value
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportStartRequest creates BeginMigrationChangeResultBriefNextActionTransport with its start_request branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportStartRequest(value *BeginMigrationChangeResultStartRequestTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsStartRequest() (_ *BeginMigrationChangeResultStartRequestTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetStartRequest(value *BeginMigrationChangeResultStartRequestTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
 }
 
 // NewBeginMigrationChangeResultBriefNextActionTransportWorkspace creates BeginMigrationChangeResultBriefNextActionTransport with its workspace branch selected.
@@ -50353,6 +50501,11 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
 		}
 		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
 	case BeginMigrationChangeResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
@@ -50386,7 +50539,7 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "BeginMigrationChangeResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginMigrationChangeResultBriefNextActionTransportKindChooseService), string(BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign), string(BeginMigrationChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject), string(BeginMigrationChangeResultBriefNextActionTransportKindWorkspace), string(BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes), string(BeginMigrationChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginMigrationChangeResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginMigrationChangeResultBriefNextActionTransportKindChooseService), string(BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign), string(BeginMigrationChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject), string(BeginMigrationChangeResultBriefNextActionTransportKindStartRequest), string(BeginMigrationChangeResultBriefNextActionTransportKindWorkspace), string(BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes), string(BeginMigrationChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginMigrationChangeResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -50407,6 +50560,8 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) MarshalJSON() ([]byt
 		value = u.ReadyToDraft
 	case BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case BeginMigrationChangeResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
 	case BeginMigrationChangeResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes:
@@ -54450,6 +54605,7 @@ type GetBriefResultBriefNextActionTransport struct {
 	ContinueDesign          *GetBriefResultContinueDesignTransport
 	ReadyToDraft            *GetBriefResultReadyToDraftTransport
 	InitializeProject       *GetBriefResultInitializeProjectTransport
+	StartRequest            *GetBriefResultStartRequestTransport
 	Workspace               *GetBriefResultBriefWorkspaceActionTransport
 	RecordOutcomes          *GetBriefResultBriefCommitChecksTransport
 	WaitForChecks           *GetBriefResultBriefCommitChecksTransport
@@ -54467,6 +54623,7 @@ const (
 	GetBriefResultBriefNextActionTransportKindContinueDesign          GetBriefResultBriefNextActionTransportKind = "continue_design"
 	GetBriefResultBriefNextActionTransportKindReadyToDraft            GetBriefResultBriefNextActionTransportKind = "ready_to_draft"
 	GetBriefResultBriefNextActionTransportKindInitializeProject       GetBriefResultBriefNextActionTransportKind = "initialize_project"
+	GetBriefResultBriefNextActionTransportKindStartRequest            GetBriefResultBriefNextActionTransportKind = "start_request"
 	GetBriefResultBriefNextActionTransportKindWorkspace               GetBriefResultBriefNextActionTransportKind = "workspace"
 	GetBriefResultBriefNextActionTransportKindRecordOutcomes          GetBriefResultBriefNextActionTransportKind = "record_outcomes"
 	GetBriefResultBriefNextActionTransportKindWaitForChecks           GetBriefResultBriefNextActionTransportKind = "wait_for_checks"
@@ -54573,6 +54730,25 @@ func (u GetBriefResultBriefNextActionTransport) AsInitializeProject() (_ *GetBri
 func (u *GetBriefResultBriefNextActionTransport) SetInitializeProject(value *GetBriefResultInitializeProjectTransport) {
 	u.kind = GetBriefResultBriefNextActionTransportKindInitializeProject
 	u.InitializeProject = value
+}
+
+// NewGetBriefResultBriefNextActionTransportStartRequest creates GetBriefResultBriefNextActionTransport with its start_request branch selected.
+func NewGetBriefResultBriefNextActionTransportStartRequest(value *GetBriefResultStartRequestTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsStartRequest() (_ *GetBriefResultStartRequestTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *GetBriefResultBriefNextActionTransport) SetStartRequest(value *GetBriefResultStartRequestTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
 }
 
 // NewGetBriefResultBriefNextActionTransportWorkspace creates GetBriefResultBriefNextActionTransport with its workspace branch selected.
@@ -54717,6 +54893,11 @@ func (u GetBriefResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
 		}
 		return nil
+	case GetBriefResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
 	case GetBriefResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
@@ -54750,7 +54931,7 @@ func (u GetBriefResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "GetBriefResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit), string(GetBriefResultBriefNextActionTransportKindChooseService), string(GetBriefResultBriefNextActionTransportKindContinueDesign), string(GetBriefResultBriefNextActionTransportKindReadyToDraft), string(GetBriefResultBriefNextActionTransportKindInitializeProject), string(GetBriefResultBriefNextActionTransportKindWorkspace), string(GetBriefResultBriefNextActionTransportKindRecordOutcomes), string(GetBriefResultBriefNextActionTransportKindWaitForChecks), string(GetBriefResultBriefNextActionTransportKindRecheckOutcomes), string(GetBriefResultBriefNextActionTransportKindAddressCorrection), string(GetBriefResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit), string(GetBriefResultBriefNextActionTransportKindChooseService), string(GetBriefResultBriefNextActionTransportKindContinueDesign), string(GetBriefResultBriefNextActionTransportKindReadyToDraft), string(GetBriefResultBriefNextActionTransportKindInitializeProject), string(GetBriefResultBriefNextActionTransportKindStartRequest), string(GetBriefResultBriefNextActionTransportKindWorkspace), string(GetBriefResultBriefNextActionTransportKindRecordOutcomes), string(GetBriefResultBriefNextActionTransportKindWaitForChecks), string(GetBriefResultBriefNextActionTransportKindRecheckOutcomes), string(GetBriefResultBriefNextActionTransportKindAddressCorrection), string(GetBriefResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -54771,6 +54952,8 @@ func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 		value = u.ReadyToDraft
 	case GetBriefResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case GetBriefResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
 	case GetBriefResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case GetBriefResultBriefNextActionTransportKindRecordOutcomes:
@@ -63586,6 +63769,7 @@ type RecordBriefOutcomesResultBriefNextActionTransport struct {
 	ContinueDesign          *RecordBriefOutcomesResultContinueDesignTransport
 	ReadyToDraft            *RecordBriefOutcomesResultReadyToDraftTransport
 	InitializeProject       *RecordBriefOutcomesResultInitializeProjectTransport
+	StartRequest            *RecordBriefOutcomesResultStartRequestTransport
 	Workspace               *RecordBriefOutcomesResultBriefWorkspaceActionTransport
 	RecordOutcomes          *RecordBriefOutcomesResultBriefCommitChecksTransport
 	WaitForChecks           *RecordBriefOutcomesResultBriefCommitChecksTransport
@@ -63603,6 +63787,7 @@ const (
 	RecordBriefOutcomesResultBriefNextActionTransportKindContinueDesign          RecordBriefOutcomesResultBriefNextActionTransportKind = "continue_design"
 	RecordBriefOutcomesResultBriefNextActionTransportKindReadyToDraft            RecordBriefOutcomesResultBriefNextActionTransportKind = "ready_to_draft"
 	RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject       RecordBriefOutcomesResultBriefNextActionTransportKind = "initialize_project"
+	RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest            RecordBriefOutcomesResultBriefNextActionTransportKind = "start_request"
 	RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace               RecordBriefOutcomesResultBriefNextActionTransportKind = "workspace"
 	RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes          RecordBriefOutcomesResultBriefNextActionTransportKind = "record_outcomes"
 	RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks           RecordBriefOutcomesResultBriefNextActionTransportKind = "wait_for_checks"
@@ -63709,6 +63894,25 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) AsInitializeProject()
 func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetInitializeProject(value *RecordBriefOutcomesResultInitializeProjectTransport) {
 	u.kind = RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject
 	u.InitializeProject = value
+}
+
+// NewRecordBriefOutcomesResultBriefNextActionTransportStartRequest creates RecordBriefOutcomesResultBriefNextActionTransport with its start_request branch selected.
+func NewRecordBriefOutcomesResultBriefNextActionTransportStartRequest(value *RecordBriefOutcomesResultStartRequestTransport) RecordBriefOutcomesResultBriefNextActionTransport {
+	return RecordBriefOutcomesResultBriefNextActionTransport{kind: RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u RecordBriefOutcomesResultBriefNextActionTransport) AsStartRequest() (_ *RecordBriefOutcomesResultStartRequestTransport, ok bool) {
+	if u.kind != RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetStartRequest(value *RecordBriefOutcomesResultStartRequestTransport) {
+	u.kind = RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
 }
 
 // NewRecordBriefOutcomesResultBriefNextActionTransportWorkspace creates RecordBriefOutcomesResultBriefNextActionTransport with its workspace branch selected.
@@ -63853,6 +64057,11 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
 		}
 		return nil
+	case RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
+		}
+		return nil
 	case RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
@@ -63886,7 +64095,7 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "RecordBriefOutcomesResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(RecordBriefOutcomesResultBriefNextActionTransportKindRestartForCurrentCommit), string(RecordBriefOutcomesResultBriefNextActionTransportKindChooseService), string(RecordBriefOutcomesResultBriefNextActionTransportKindContinueDesign), string(RecordBriefOutcomesResultBriefNextActionTransportKindReadyToDraft), string(RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject), string(RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace), string(RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes), string(RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks), string(RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes), string(RecordBriefOutcomesResultBriefNextActionTransportKindAddressCorrection), string(RecordBriefOutcomesResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(RecordBriefOutcomesResultBriefNextActionTransportKindRestartForCurrentCommit), string(RecordBriefOutcomesResultBriefNextActionTransportKindChooseService), string(RecordBriefOutcomesResultBriefNextActionTransportKindContinueDesign), string(RecordBriefOutcomesResultBriefNextActionTransportKindReadyToDraft), string(RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject), string(RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest), string(RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace), string(RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes), string(RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks), string(RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes), string(RecordBriefOutcomesResultBriefNextActionTransportKindAddressCorrection), string(RecordBriefOutcomesResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -63907,6 +64116,8 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) MarshalJSON() ([]byte
 		value = u.ReadyToDraft
 	case RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
 	case RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes:
@@ -76981,6 +77192,15 @@ func encodeBriefNextActionOutcomeToAddressBriefCorrectionResultBriefNextActionOu
 		u := actionValue
 		u.SetInitializeProject((*AddressBriefCorrectionResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *AddressBriefCorrectionResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToAddressBriefCorrectionResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*AddressBriefCorrectionResultStartRequestTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *AddressBriefCorrectionResultBriefWorkspaceActionTransport
@@ -77091,6 +77311,15 @@ func encodeBriefNextActionOutcomeToBeginChangeResultBriefNextActionOutcomeTransp
 		}
 		u := actionValue
 		u.SetInitializeProject((*BeginChangeResultInitializeProjectTransport)(obj))
+		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *BeginChangeResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToBeginChangeResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*BeginChangeResultStartRequestTransport)(obj))
 		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
@@ -77203,6 +77432,15 @@ func encodeBriefNextActionOutcomeToBeginMigrationChangeResultBriefNextActionOutc
 		u := actionValue
 		u.SetInitializeProject((*BeginMigrationChangeResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *BeginMigrationChangeResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToBeginMigrationChangeResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*BeginMigrationChangeResultStartRequestTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *BeginMigrationChangeResultBriefWorkspaceActionTransport
@@ -77314,6 +77552,15 @@ func encodeBriefNextActionOutcomeToGetBriefResultBriefNextActionOutcomeTransport
 		u := actionValue
 		u.SetInitializeProject((*GetBriefResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *GetBriefResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToGetBriefResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*GetBriefResultStartRequestTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *GetBriefResultBriefWorkspaceActionTransport
@@ -77424,6 +77671,15 @@ func encodeBriefNextActionOutcomeToRecordBriefOutcomesResultBriefNextActionOutco
 		}
 		u := actionValue
 		u.SetInitializeProject((*RecordBriefOutcomesResultInitializeProjectTransport)(obj))
+		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *RecordBriefOutcomesResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToRecordBriefOutcomesResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*RecordBriefOutcomesResultStartRequestTransport)(obj))
 		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
@@ -92889,6 +93145,36 @@ func encodeSkepticReviewOwedToSubmitDesignReviewResultSkepticReviewOwedTransport
 	reviewID := SubmitDesignReviewResultReviewIDTransport(v.ReviewID)
 	res.ReviewID = &reviewID
 	res.OriginalBrief = encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport(v.OriginalBrief)
+
+	return res
+}
+
+func encodeStartRequestToAddressBriefCorrectionResultStartRequestTransport(v *highbay.StartRequest) *AddressBriefCorrectionResultStartRequestTransport {
+	res := &AddressBriefCorrectionResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToBeginChangeResultStartRequestTransport(v *highbay.StartRequest) *BeginChangeResultStartRequestTransport {
+	res := &BeginChangeResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToBeginMigrationChangeResultStartRequestTransport(v *highbay.StartRequest) *BeginMigrationChangeResultStartRequestTransport {
+	res := &BeginMigrationChangeResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToGetBriefResultStartRequestTransport(v *highbay.StartRequest) *GetBriefResultStartRequestTransport {
+	res := &GetBriefResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToRecordBriefOutcomesResultStartRequestTransport(v *highbay.StartRequest) *RecordBriefOutcomesResultStartRequestTransport {
+	res := &RecordBriefOutcomesResultStartRequestTransport{}
 
 	return res
 }

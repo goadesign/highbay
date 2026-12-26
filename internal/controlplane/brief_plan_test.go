@@ -71,7 +71,7 @@ func TestSaveTellsNobodyUntilThePersonPlansOrStarts(t *testing.T) {
 	assertRefusalSays(t, err, "conflict", "saved this request without starting it")
 	opened, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BriefNextActionKindWorkspace, opened.NextAction.Action.Kind())
+	assert.Equal(t, genhighbay.BriefNextActionKindStartRequest, opened.NextAction.Action.Kind())
 
 	p.reopen(t)
 	waits("after a restart")
@@ -135,7 +135,7 @@ func TestPlanLetsTheArchitectPlanButNotDesign(t *testing.T) {
 	assert.EqualValues(t, "start", p.read(t, id).Action)
 	waiting, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BriefNextActionKindWorkspace, waiting.NextAction.Action.Kind())
+	assert.Equal(t, genhighbay.BriefNextActionKindStartRequest, waiting.NextAction.Action.Kind())
 	assertRefusalSays(t, p.continueDesign(id, p.commit), "conflict", "sent no new message")
 	p.cp.work.wait(checkWork)
 	assert.Equal(t, []string{"wake:" + id}, p.told(id), "a Continue from an older page authorizes no design")

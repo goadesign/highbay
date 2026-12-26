@@ -2538,7 +2538,10 @@ user's words when they request a new change in a coding session. Returns a
 server-issued `change_id` and, during first-use repository setup, `adoption` and `next_action`: who acts next for this change's setup and the
 exact step (for example, initialize the project, restart for the current commit,
 choose a service, or have the person resolve a workspace step such as
-`review_service_imports`), derived by the server from the adoption.
+`review_service_imports`), derived by the server from the adoption. Until the person starts the request,
+design waits for them: wherever the setup would let design continue,
+`next_action` is `start_request` (actor `person`). The person starts this same
+saved request in Highbay, and Highbay tells the Architect on its `change_id`.
 The same words in the same authenticated session reuse that ID while the brief
 has no proposal.
 
@@ -2552,9 +2555,10 @@ repository setup, the Architect also receives `adoption`, `next_action` (who
 acts next for this request's setup and the exact step, including both commits
 when the saved commit is stale), and the request's `repository_scope`.
 
-- For a request saved with `progress: "save"`, or a plan-only request once its
-  commit's checks pass with no other setup step or correction open,
-  `next_action` is `workspace` (`action: "send_request"`, actor `person`).
+- For a request saved with `progress: "save"`, a request the Architect began
+  with [`begin_change`](#begin_change) that the person has not started, or a
+  plan-only request once its commit's checks pass with no other setup step or
+  correction open, `next_action` is `start_request` (actor `person`).
 - While Highbay runs checks for an explicitly started feature, or while the
   latest baseline of the request's commit is `tests_failed` on a planned or
   started request, `next_action` is `record_outcomes` (until the Architect
@@ -3354,7 +3358,7 @@ If evaluation of the checked-out commit times out, the method returns
 
 | Input | Subject (`subject_kind`) |
 | --- | --- |
-| No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
+| No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. Before the project has a design of its own, Highbay runs that design only on a commit the person started a request or a migration on; until then the source files and documents stay readable and `refresh_state` is `awaiting_start`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
 | `change_id` | The latest revision: `proposal` while the card waits for agreement or a proposed revision waits beside it, `confirmed` otherwise. |
 | `change_id` and `request_revision` | The named revision. The card's current revision is `confirmed` once agreed and `proposal` before. A waiting draft is `proposal`. The `early_agreement_review.proposal_revision` returns the accepted design as `confirmed`, using the proposal ID the Skeptic needs to report. |
 
@@ -3363,7 +3367,7 @@ If evaluation of the checked-out commit times out, the method returns
 | Field | Meaning |
 | --- | --- |
 | Subject identity (`subject_kind`, `head_commit`, and the card's `change_id`/`request_revision`) | Which exact design this overview describes, as selected by the input table above. |
-| `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
+| `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics`, `failed`, or `awaiting_start` when `repository_head` waits for the person's Start on its commit. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the overview shows the last design that evaluated. |
 | `skeptic_status` | The Skeptic's review status for this revision. It is `did_not_run` for `repository_head`. |
 | `agreement_state` | The [agreement gate](#agreement-gate)'s verdict for the current proposal. Values are `ready`, `skeptic_running`, or `blocked`. |
@@ -3386,7 +3390,7 @@ source files, and step-through data.
 
 | Field | Meaning |
 | --- | --- |
-| `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
+| `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics`, `failed`, or `awaiting_start` when `repository_head` waits for the person's Start on its commit. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the snapshot shows the last design that evaluated. A `compile_error` diagnostic then carries the failure. |
 | `diagnostics` | The evaluation's [diagnostics](#design-evaluation) (`code`, `file?`, `line?`, `flow_key?`, `target_key?`, `message`). A proposal shows specification requirements for its own scope. |
 | `areas`, `flows`, `decisions` | The Story's Areas, causal flows, examples, and Decisions. Both trunk and branch steps include their declared `assumptions` in order. Each finalized Decision option can declare a `commitment` and separate structural `deltas`. |
@@ -3963,6 +3967,14 @@ does) without running an evaluation. Call it before drafting each new change,
 such as after the user merges a passed build, and whenever a design file
 changed in the project folder outside Highbay (after committing an outside design
 change when a build or verification reports `design_changed_outside`).
+
+Before the project has a design of its own, `update_draft` and
+[`refresh_story`](#refresh_story) run only once the person has started a
+request or a migration on the project's current commit. Until then both return
+`unprocessable` ("design has not started on this commit"), and the Architect
+plans from the committed files. When the person starts a request on a new
+commit, `refresh_story` returns `conflict` for a draft made from the earlier
+commit; `update_draft` brings the draft to the new one.
 
 If a completed Design change request is waiting to enter the draft,
 Highbay first applies the difference between the two saved proposals for

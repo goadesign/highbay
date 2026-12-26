@@ -204,11 +204,12 @@ func (brief briefRecord) choices() *briefRepositoryScope {
 	return nil
 }
 
-// architectNextAction is the one derivation of the step get_brief and
-// record_brief_outcomes give the Architect. A correction comes first, so the
-// Architect is never told to stop before it opens one. A request the person
-// only saved, or only allowed planning for once its tests no longer fail,
-// waits for the person's start. While drafting waits for the checks of the
+// architectNextAction is the one derivation of the step get_brief,
+// record_brief_outcomes and begin_change give the Architect. A correction
+// comes first, so the Architect is never told to stop before it opens one. A
+// request the person only saved, only allowed planning for once its tests no
+// longer fail, or one the Architect began and nobody started yet, waits for
+// the person's start. While drafting waits for the checks of the
 // request's commit (checks, from briefCommitChecks), the Architect records
 // the scope and outcomes on that commit, then waits for Highbay. Once the
 // setup lets design continue, a direction saved for another commit must be
@@ -242,6 +243,11 @@ func (brief briefRecord) architectNextAction(
 	setup := briefSetupAction(adoption, scope)
 	if brief.Delivery != nil && brief.Delivery.Planning && (setup == nil || setup.Actor == "architect") {
 		// Planning allowed nothing past the scope and outcomes.
+		return personStartsRequest()
+	}
+	if brief.Delivery == nil && setup != nil && setup.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign {
+		// A request the Architect began has no Start: at first use design
+		// waits for the person's (startCoversCheckout), as their page shows.
 		return personStartsRequest()
 	}
 	if recheck && (setup == nil || setup.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign ||
@@ -290,7 +296,8 @@ func architectToldToWait(next *genhighbay.BriefNextActionOutcome) bool {
 	}
 	switch next.Action.Kind() {
 	case genhighbay.BriefNextActionKindWaitForChecks, genhighbay.BriefNextActionKindWorkspace,
-		genhighbay.BriefNextActionKindChooseService, genhighbay.BriefNextActionKindRestartForCurrentCommit:
+		genhighbay.BriefNextActionKindStartRequest, genhighbay.BriefNextActionKindChooseService,
+		genhighbay.BriefNextActionKindRestartForCurrentCommit:
 		return true
 	default:
 		return false
@@ -431,11 +438,11 @@ func (c *ControlPlane) claimRepositoryBrief(
 	return claim, nil
 }
 
-// personStartsRequest is the Architect's step while the person has not
-// started the request: the person sends it from the workspace.
+// personStartsRequest is the Architect's step while no Start of the person's
+// covers the request: the person starts this same saved request in Highbay.
 func personStartsRequest() *genhighbay.BriefNextActionOutcome {
 	return &genhighbay.BriefNextActionOutcome{
-		Actor: "person", Action: genhighbay.NewBriefNextActionWorkspace(&genhighbay.BriefWorkspaceAction{Action: "send_request"}),
+		Actor: "person", Action: genhighbay.NewBriefNextActionStartRequest(&genhighbay.StartRequest{}),
 	}
 }
 

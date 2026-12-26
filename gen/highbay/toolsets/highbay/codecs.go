@@ -2539,6 +2539,7 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 			"continue_design",
 			"ready_to_draft",
 			"initialize_project",
+			"start_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -2643,6 +2644,17 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "start_request",
 			},
 		},
 	},
@@ -8412,7 +8424,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
 		JSONType:    "object",
-		Description: "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.",
+		Description: "Who acts next on this change and the exact step, derived like get_brief's: a repository setup step, the person's start of this same saved request, or the Architect's own step.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
@@ -8433,6 +8445,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			"continue_design",
 			"ready_to_draft",
 			"initialize_project",
+			"start_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -8537,6 +8550,17 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "start_request",
 			},
 		},
 	},
@@ -10614,7 +10638,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
 		JSONType:    "object",
-		Description: "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.",
+		Description: "Who acts next on this change and the exact step, derived like get_brief's: a repository setup step, the person's start of this same saved request, or the Architect's own step.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
@@ -10635,6 +10659,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			"continue_design",
 			"ready_to_draft",
 			"initialize_project",
+			"start_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -10739,6 +10764,17 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "start_request",
 			},
 		},
 	},
@@ -20350,6 +20386,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 			"continue_design",
 			"ready_to_draft",
 			"initialize_project",
+			"start_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -20454,6 +20491,17 @@ var getBriefResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "start_request",
 			},
 		},
 	},
@@ -38930,7 +38978,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
 		JSONType:    "string",
-		Description: "Latest system design evaluation state.",
+		Description: "Latest system design evaluation state. awaiting_start means Highbay has not run the repository's committed design because no request is started on this commit yet: before a project has its own Highbay design, Highbay runs design code only on a commit the person started a request or a migration on. The source files and documents are still returned.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
@@ -48525,6 +48573,7 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 			"continue_design",
 			"ready_to_draft",
 			"initialize_project",
+			"start_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -48629,6 +48678,17 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "start_request",
 			},
 		},
 	},
@@ -87729,7 +87789,7 @@ func validateBeginChangeResultJSONValue(path string, value any, description stri
 		case "next_action":
 			if err := validateBeginChangeResultBriefNextActionOutcomeTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.",
+				typed[key], "Who acts next on this change and the exact step, derived like get_brief's: a repository setup step, the person's start of this same saved request, or the Architect's own step.",
 			); err != nil {
 				return err
 			}
@@ -89307,7 +89367,7 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "start_request", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -89324,6 +89384,8 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "initialize_project":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "start_request":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "workspace":
 		return validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "record_outcomes":
@@ -89337,7 +89399,7 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 	case "clarify_correction":
 		return validateBeginChangeResultBriefCorrectionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "start_request", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
 	}
 }
 
@@ -98085,7 +98147,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "refresh_state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Latest system design evaluation state.",
+				typed[key], "Latest system design evaluation state. awaiting_start means Highbay has not run the repository's committed design because no request is started on this commit yet: before a project has its own Highbay design, Highbay runs design code only on a commit the person started a request or a migration on. The source files and documents are still returned.",
 			); err != nil {
 				return err
 			}
@@ -99611,6 +99673,15 @@ func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *toolhttp.B
 		u := res.Action
 		u.SetInitializeProject((*InitializeProject)(obj))
 		res.Action = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *StartRequest
+		if actual != nil {
+			obj = decodeStartRequestTransportToStartRequest(actual)
+		}
+		u := res.Action
+		u.SetStartRequest((*StartRequest)(obj))
+		res.Action = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *BriefWorkspaceAction
@@ -99698,6 +99769,11 @@ func decodeReadyToDraftTransportToReadyToDraft(v *toolhttp.ReadyToDraftTransport
 }
 func decodeInitializeProjectTransportToInitializeProject(v *toolhttp.InitializeProjectTransport) *InitializeProject {
 	res := &InitializeProject{}
+
+	return res
+}
+func decodeStartRequestTransportToStartRequest(v *toolhttp.StartRequestTransport) *StartRequest {
+	res := &StartRequest{}
 
 	return res
 }
@@ -99952,6 +100028,15 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextA
 		u := actionValue
 		u.SetInitializeProject((*toolhttp.InitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *toolhttp.StartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*toolhttp.StartRequestTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *toolhttp.BriefWorkspaceActionTransport
@@ -100041,6 +100126,11 @@ func encodeReadyToDraftToReadyToDraftTransport(v *ReadyToDraft) *toolhttp.ReadyT
 }
 func encodeInitializeProjectToInitializeProjectTransport(v *InitializeProject) *toolhttp.InitializeProjectTransport {
 	res := &toolhttp.InitializeProjectTransport{}
+
+	return res
+}
+func encodeStartRequestToStartRequestTransport(v *StartRequest) *toolhttp.StartRequestTransport {
+	res := &toolhttp.StartRequestTransport{}
 
 	return res
 }

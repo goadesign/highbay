@@ -1481,6 +1481,7 @@ type BriefNextAction struct {
 	continueDesign          *ContinueDesignTransport
 	readyToDraft            *ReadyToDraftTransport
 	initializeProject       *InitializeProjectTransport
+	startRequest            *StartRequestTransport
 	workspace               *BriefWorkspaceActionTransport
 	recordOutcomes          *BriefCommitChecksTransport
 	waitForChecks           *BriefCommitChecksTransport
@@ -1503,6 +1504,8 @@ const (
 	BriefNextActionKindReadyToDraft BriefNextActionKind = "ready_to_draft"
 	// BriefNextActionKindInitializeProject identifies the initialize_project branch.
 	BriefNextActionKindInitializeProject BriefNextActionKind = "initialize_project"
+	// BriefNextActionKindStartRequest identifies the start_request branch.
+	BriefNextActionKindStartRequest BriefNextActionKind = "start_request"
 	// BriefNextActionKindWorkspace identifies the workspace branch.
 	BriefNextActionKindWorkspace BriefNextActionKind = "workspace"
 	// BriefNextActionKindRecordOutcomes identifies the record_outcomes branch.
@@ -1639,6 +1642,30 @@ func (u *BriefNextAction) SetInitializeProject(v *InitializeProjectTransport) {
 	*u = BriefNextAction{
 		kind:              BriefNextActionKindInitializeProject,
 		initializeProject: v,
+	}
+}
+
+// NewBriefNextActionStartRequest constructs BriefNextAction with the start_request branch set.
+func NewBriefNextActionStartRequest(v *StartRequestTransport) BriefNextAction {
+	return BriefNextAction{
+		kind:         BriefNextActionKindStartRequest,
+		startRequest: v,
+	}
+}
+
+// AsStartRequest returns the value when the start_request branch is selected.
+func (u BriefNextAction) AsStartRequest() (_ *StartRequestTransport, ok bool) {
+	if u.kind != BriefNextActionKindStartRequest {
+		return
+	}
+	return u.startRequest, true
+}
+
+// SetStartRequest selects the start_request branch and stores v.
+func (u *BriefNextAction) SetStartRequest(v *StartRequestTransport) {
+	*u = BriefNextAction{
+		kind:         BriefNextActionKindStartRequest,
+		startRequest: v,
 	}
 }
 
@@ -1803,6 +1830,7 @@ func (u BriefNextAction) Value() (any, error) {
 			string(BriefNextActionKindContinueDesign),
 			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
+			string(BriefNextActionKindStartRequest),
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),
@@ -1835,6 +1863,11 @@ func (u BriefNextAction) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
 		}
 		return u.initializeProject, nil
+	case BriefNextActionKindStartRequest:
+		if u.startRequest == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.startRequest, nil
 	case BriefNextActionKindWorkspace:
 		if u.workspace == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
@@ -1872,6 +1905,7 @@ func (u BriefNextAction) Value() (any, error) {
 			string(BriefNextActionKindContinueDesign),
 			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
+			string(BriefNextActionKindStartRequest),
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),
@@ -1943,6 +1977,12 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetInitializeProject(v)
+	case string(BriefNextActionKindStartRequest):
+		var v *StartRequestTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartRequest(v)
 	case string(BriefNextActionKindWorkspace):
 		var v *BriefWorkspaceActionTransport
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -1989,6 +2029,7 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			string(BriefNextActionKindContinueDesign),
 			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
+			string(BriefNextActionKindStartRequest),
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),

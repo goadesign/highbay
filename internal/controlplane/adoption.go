@@ -771,22 +771,6 @@ func (c *ControlPlane) workspaceAdoption(
 	return state
 }
 
-// requireAdoptionReady holds design work until the currently bound repository
-// is ready. Saving or reading the user's words remains available during setup.
-func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
-	reading, err := c.readWorkspaceAdoption(ctx)
-	if errors.Is(err, errCardsClosed) {
-		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
-	}
-	if err != nil {
-		return err
-	}
-	if adoptionReady(reading.adoption) {
-		return nil
-	}
-	return adoptionNotReady()
-}
-
 // adoptionNotReady tells callers where the project owner can finish setup.
 func adoptionNotReady() error {
 	return genhighbay.MakeUnprocessable(errors.New("finish repository setup in Discover before sending this request to the Architect"))

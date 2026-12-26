@@ -1953,7 +1953,7 @@ export interface StudioSnapshot {
   proposal_view_key?: string;
   pulse_pools: StudioPulsePool[];
   pulse_streams: StudioPulseStream[];
-  refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
+  refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed" | "awaiting_start";
   repository_document_commit?: string;
   repository_documents?: RepositoryDocumentCatalog;
   request_revision?: string;
@@ -15996,7 +15996,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "running",
           "succeeded",
           "succeeded_with_diagnostics",
-          "failed"
+          "failed",
+          "awaiting_start"
         ]
       },
       "repository_document_commit": {

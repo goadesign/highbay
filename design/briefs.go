@@ -150,7 +150,7 @@ var BegunChange = Type("BegunChange", func() {
 	Description("The saved change and the current repository setup required before design can start.")
 	Attribute("change_id", String, "Server-issued identity to name in propose_change.")
 	Attribute("adoption", WorkspaceAdoption, "Current setup and next action for a first-use repository.")
-	Attribute("next_action", BriefNextActionOutcome, "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.")
+	Attribute("next_action", BriefNextActionOutcome, "Who acts next on this change and the exact step, derived like get_brief's: a repository setup step, the person's start of this same saved request, or the Architect's own step.")
 	Required("change_id")
 })
 

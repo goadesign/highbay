@@ -94699,6 +94699,9 @@ return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !==
 function designChecked(snapshot) {
 return snapshot.stale || snapshot.refresh_state === "succeeded" || snapshot.refresh_state === "succeeded_with_diagnostics";
 }
+function uncheckedDesignText(snapshot, waiting) {
+return snapshot.refresh_state === "awaiting_start" ? "Highbay checks this design once you start a request or a migration on this commit." : waiting;
+}
 function serviceTitle(snapshot, key) {
 return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
 }
@@ -116769,7 +116772,8 @@ enum: [
 "running",
 "succeeded",
 "succeeded_with_diagnostics",
-"failed"
+"failed",
+"awaiting_start"
 ]
 },
 repository_document_commit: {
@@ -139636,7 +139640,7 @@ onNavigate
 ] })
 ] })
 }
-) }) : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("div", { className: "ct-body", children: /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { className: "ct-none", children: designChecked(snapshot) ? "This design has no service contracts." : "Contracts appear once Highbay has checked this design." }) });
+) }) : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("div", { className: "ct-body", children: /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { className: "ct-none", children: designChecked(snapshot) ? "This design has no service contracts." : uncheckedDesignText(snapshot, "Contracts appear once Highbay has checked this design.") }) });
 }
 function MethodContract({ service, method, selectedType, snapshot, resolver, address, onNavigate, actions }) {
 let grpc = method.kind === "grpc" || method.kind === "grpc_stream", wireLine = methodWireSummary(method), usingFlows = snapshot.flows.filter(
@@ -140937,7 +140941,7 @@ example.expect
 ] })
 ] })
 }
-) }) : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("div", { className: "fl-body", children: /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "fl-none", children: designChecked(snapshot) ? "Flows describe how a request moves through your services. The Architect adds them when a change needs one." : "Flows appear once Highbay has checked this design." }) });
+) }) : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("div", { className: "fl-body", children: /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "fl-none", children: designChecked(snapshot) ? "Flows describe how a request moves through your services. The Architect adds them when a change needs one." : uncheckedDesignText(snapshot, "Flows appear once Highbay has checked this design.") }) });
 }
 
 var import_react80 = __toESM(require_react());
@@ -141461,7 +141465,7 @@ highlightedFlow === void 0 || effectiveHighlighted === void 0 ? null : /* @__PUR
 ] })
 ] }),
 view === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)(import_jsx_runtime110.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { children: architectureEmpty ? designChecked(snapshot) ? "The architecture diagram appears once the Architect adds the system's services to the design." : "The architecture diagram appears once Highbay has checked this design." : "This diagram is unavailable in the selected design." }),
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { children: architectureEmpty ? designChecked(snapshot) ? "The architecture diagram appears once the Architect adds the system's services to the design." : uncheckedDesignText(snapshot, "The architecture diagram appears once Highbay has checked this design.") : "This diagram is unavailable in the selected design." }),
 snapshot.service_contracts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(Ledger, { label: "Services", children: snapshot.service_contracts.map((item) => /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(WorkspaceLink, { address: address({ kind: "contracts", serviceKey: item.service_key }), onNavigate, children: item.title }) }, item.service_key)) })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
 DesignDiagram,

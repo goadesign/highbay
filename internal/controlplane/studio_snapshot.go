@@ -256,6 +256,9 @@ func derefStr(p *string) string {
 
 // studioRepositoryHeadSnapshot reads and evaluates committed repository HEAD
 // (when present) and overlays any unwritten baseline_layout.json entries.
+// At first use the design runs only on a checkout a saved request's Start
+// covers (headDesignRuns); before that the snapshot keeps the committed source
+// and documents and reports awaiting_start.
 func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	ctx context.Context,
 	principal Principal,
@@ -352,7 +355,18 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		if err != nil {
 			return nil, err
 		}
+		runs := false
 		if hasMod && hasSum {
+			runs, err = c.headDesignRuns(ctx, commit)
+			if err != nil {
+				return nil, err
+			}
+			if !runs {
+				// The source files and documents below stay readable.
+				refreshState = designAwaitsStart
+			}
+		}
+		if runs {
 			manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
 			evaluation, cancel := context.WithTimeout(ctx, defaultStoryRefreshTimeout)
 			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", authored, manifests, nil)

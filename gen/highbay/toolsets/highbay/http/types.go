@@ -227,8 +227,9 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
-		// Who acts next for this new change's repository setup and the exact step,
-		// derived from the adoption before any scope is saved.
+		// Who acts next on this change and the exact step, derived like get_brief's: a
+		// repository setup step, the person's start of this same saved request, or the
+		// Architect's own step.
 		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	}
 	// BeginMigrationChangePayloadTransport is the internal JSON transport type for BeginMigrationChangePayload.
@@ -252,8 +253,9 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
-		// Who acts next for this new change's repository setup and the exact step,
-		// derived from the adoption before any scope is saved.
+		// Who acts next on this change and the exact step, derived like get_brief's: a
+		// repository setup step, the person's start of this same saved request, or the
+		// Architect's own step.
 		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	}
 	// CheckLegacyCleanupPayloadTransport is the internal JSON transport type for CheckLegacyCleanupPayload.
@@ -1055,7 +1057,11 @@ type (
 		HeadCommit *RepositoryCommitTransport `json:"head_commit,omitempty"`
 		// Whether this is the repository design, a proposal, or an agreed design.
 		SubjectKind *string `json:"subject_kind"`
-		// Latest system design evaluation state.
+		// Latest system design evaluation state. awaiting_start means Highbay has not
+		// run the repository's committed design because no request is started on this
+		// commit yet: before a project has its own Highbay design, Highbay runs design
+		// code only on a commit the person started a request or a migration on. The
+		// source files and documents are still returned.
 		RefreshState *string `json:"refresh_state"`
 		// Skeptic review state for this revision.
 		SkepticStatus *string `json:"skeptic_status"`
@@ -5368,6 +5374,12 @@ type (
 		// How to reach the original request for this change: a saved brief, or the
 		// request recorded on the Change Card.
 		OriginalBrief *OriginalBriefTransport `json:"original_brief"`
+	}
+	// StartRequestTransport is the internal JSON transport type for StartRequestTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartRequestTransport struct {
 	}
 	// StartedBuildTransport is the internal JSON transport type for StartedBuildTransport.
 	// It lives in the toolset-local http package and is used only for JSON

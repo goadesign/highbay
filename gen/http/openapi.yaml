@@ -13406,12 +13406,9 @@ definitions:
             change_id: Reiciendis dicta ut nobis quidem.
             next_action:
                 action:
-                    type: record_outcomes
+                    type: choose_service
                     value:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        state:
-                            type: running
-                            value: {}
                 actor: highbay
             outcomes:
                 direction:
@@ -14339,12 +14336,9 @@ definitions:
             change_id: Est ducimus qui ipsum distinctio illo corporis.
             next_action:
                 action:
-                    type: record_outcomes
+                    type: choose_service
                     value:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        state:
-                            type: running
-                            value: {}
                 actor: highbay
         required:
             - change_id
@@ -14834,12 +14828,9 @@ definitions:
                 system_scope: foo
             next_action:
                 action:
-                    type: record_outcomes
+                    type: choose_service
                     value:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        state:
-                            type: running
-                            value: {}
                 actor: highbay
             planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             revision: 6964558644416825037
@@ -14974,12 +14965,9 @@ definitions:
                 type: object
                 description: The one available step, derived from the brief's saved inputs, scope and current repository checks.
                 example:
-                    type: record_outcomes
+                    type: choose_service
                     value:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        state:
-                            type: running
-                            value: {}
                 anyOf:
                     - type: object
                       properties:
@@ -15033,6 +15021,17 @@ definitions:
                                 - initialize_project
                         value:
                             $ref: '#/definitions/InitializeProject'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - start_request
+                        value:
+                            $ref: '#/definitions/StartRequest'
                       required:
                         - type
                         - value
@@ -15113,12 +15112,9 @@ definitions:
         description: Who acts next on a saved brief and the exact step. The server derives both fields together. The Architect uses this result when starting a change, reading a brief or saving outcomes.
         example:
             action:
-                type: record_outcomes
+                type: choose_service
                 value:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    state:
-                        type: running
-                        value: {}
             actor: highbay
         required:
             - actor
@@ -65057,6 +65053,11 @@ definitions:
         required:
             - change_id
             - candidate_commit
+    StartRequest:
+        title: StartRequest
+        type: object
+        description: The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.
+        example: {}
     StartedBuild:
         title: StartedBuild
         type: object
@@ -73939,14 +73940,15 @@ definitions:
                       unbounded: true
             refresh_state:
                 type: string
-                description: Latest system design evaluation state.
-                example: succeeded_with_diagnostics
+                description: 'Latest system design evaluation state. awaiting_start means Highbay has not run the repository''s committed design because no request is started on this commit yet: before a project has its own Highbay design, Highbay runs design code only on a commit the person started a request or a migration on. The source files and documents are still returned.'
+                example: none
                 enum:
                     - none
                     - running
                     - succeeded
                     - succeeded_with_diagnostics
                     - failed
+                    - awaiting_start
             repository_document_commit:
                 type: string
                 description: The owned saved design's repository baseline to check when opening linked Markdown. Omitted for Current design and a saved design without a committed baseline.
@@ -77294,7 +77296,7 @@ definitions:
                       name: "011"
                       type_key: p
                   unbounded: true
-            refresh_state: succeeded_with_diagnostics
+            refresh_state: none
             repository_document_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             repository_documents:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

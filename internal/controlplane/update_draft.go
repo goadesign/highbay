@@ -49,7 +49,7 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if err := c.requireAdoptionReady(ctx); err != nil {
+	if _, _, err := c.requireDraftCheckout(ctx); err != nil {
 		return nil, err
 	}
 	wsDir, dev, ino := c.currentWorkspaceTarget()

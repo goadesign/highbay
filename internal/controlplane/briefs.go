@@ -144,8 +144,9 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 			if proposed {
 				continue
 			}
+			checks := c.briefCommitChecks(ctx, adoption, existing.Delivery)
 			return &genhighbay.BegunChange{
-				ChangeID: changeID, Adoption: adoption, NextAction: briefSetupAction(adoption, nil),
+				ChangeID: changeID, Adoption: adoption, NextAction: existing.architectNextAction(adoption, checks, false),
 			}, nil
 		}
 		brief := briefRecord{
@@ -156,7 +157,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 			return nil, err
 		}
 		return &genhighbay.BegunChange{
-			ChangeID: changeID, Adoption: adoption, NextAction: briefSetupAction(adoption, nil),
+			ChangeID: changeID, Adoption: adoption, NextAction: brief.architectNextAction(adoption, nil, false),
 		}, nil
 	}
 }

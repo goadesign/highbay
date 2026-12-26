@@ -25356,6 +25356,11 @@ test("empty flows tab shows one explanation and no search chrome", async () => {
     assert.doesNotMatch(rootElement.textContent, /Architect adds them/);
     await rerender({ snapshot: { ...snapshot, refresh_state: "running" }, address: inspectAddress, onNavigate: noopNavigate });
     assert.match(rootElement.textContent, /Flows appear once Highbay has checked this design\./);
+    // Before a first Start nothing will check the design, so the tab names the step.
+    await rerender({ snapshot: { ...snapshot, refresh_state: "awaiting_start" }, address: inspectAddress, onNavigate: noopNavigate });
+    assert.match(rootElement.textContent,
+      /Highbay checks this design once you start a request or a migration on this commit\./);
+    assert.doesNotMatch(rootElement.textContent, /appear once Highbay has checked/);
   } finally { await cleanup(); }
 });
 

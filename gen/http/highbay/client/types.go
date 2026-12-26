@@ -2749,8 +2749,9 @@ type BeginChangeResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Current setup and next action for a first-use repository.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 }
 
@@ -2948,8 +2949,9 @@ type BeginMigrationChangeResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Current setup and next action for a first-use repository.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 }
 
@@ -4195,7 +4197,11 @@ type GetStudioSnapshotResponseBody struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
-	// Latest system design evaluation state.
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
 	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
@@ -20445,6 +20451,10 @@ type ReadyToDraftResponseBody struct {
 type InitializeProjectResponseBody struct {
 }
 
+// StartRequestResponseBody is used to define fields on response body types.
+type StartRequestResponseBody struct {
+}
+
 // BriefWorkspaceActionResponseBody is used to define fields on response body
 // types.
 type BriefWorkspaceActionResponseBody struct {
@@ -26240,6 +26250,7 @@ type BriefNextActionResponseBody struct {
 	continueDesign          *ContinueDesignResponseBody
 	readyToDraft            *ReadyToDraftResponseBody
 	initializeProject       *InitializeProjectResponseBody
+	startRequest            *StartRequestResponseBody
 	workspace               *BriefWorkspaceActionResponseBody
 	recordOutcomes          *BriefCommitChecksResponseBody
 	waitForChecks           *BriefCommitChecksResponseBody
@@ -26262,6 +26273,8 @@ const (
 	BriefNextActionResponseBodyKindReadyToDraft BriefNextActionResponseBodyKind = "ready_to_draft"
 	// BriefNextActionResponseBodyKindInitializeProject identifies the initialize_project branch.
 	BriefNextActionResponseBodyKindInitializeProject BriefNextActionResponseBodyKind = "initialize_project"
+	// BriefNextActionResponseBodyKindStartRequest identifies the start_request branch.
+	BriefNextActionResponseBodyKindStartRequest BriefNextActionResponseBodyKind = "start_request"
 	// BriefNextActionResponseBodyKindWorkspace identifies the workspace branch.
 	BriefNextActionResponseBodyKindWorkspace BriefNextActionResponseBodyKind = "workspace"
 	// BriefNextActionResponseBodyKindRecordOutcomes identifies the record_outcomes branch.
@@ -26398,6 +26411,30 @@ func (u *BriefNextActionResponseBody) SetInitializeProject(v *InitializeProjectR
 	*u = BriefNextActionResponseBody{
 		kind:              BriefNextActionResponseBodyKindInitializeProject,
 		initializeProject: v,
+	}
+}
+
+// NewBriefNextActionResponseBodyStartRequest constructs BriefNextActionResponseBody with the start_request branch set.
+func NewBriefNextActionResponseBodyStartRequest(v *StartRequestResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:         BriefNextActionResponseBodyKindStartRequest,
+		startRequest: v,
+	}
+}
+
+// AsStartRequest returns the value when the start_request branch is selected.
+func (u BriefNextActionResponseBody) AsStartRequest() (_ *StartRequestResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindStartRequest {
+		return
+	}
+	return u.startRequest, true
+}
+
+// SetStartRequest selects the start_request branch and stores v.
+func (u *BriefNextActionResponseBody) SetStartRequest(v *StartRequestResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:         BriefNextActionResponseBodyKindStartRequest,
+		startRequest: v,
 	}
 }
 
@@ -26562,6 +26599,7 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			string(BriefNextActionResponseBodyKindContinueDesign),
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindStartRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
@@ -26594,6 +26632,11 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
 		}
 		return u.initializeProject, nil
+	case BriefNextActionResponseBodyKindStartRequest:
+		if u.startRequest == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.startRequest, nil
 	case BriefNextActionResponseBodyKindWorkspace:
 		if u.workspace == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
@@ -26631,6 +26674,7 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			string(BriefNextActionResponseBodyKindContinueDesign),
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindStartRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
@@ -26702,6 +26746,12 @@ func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetInitializeProject(v)
+	case string(BriefNextActionResponseBodyKindStartRequest):
+		var v *StartRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartRequest(v)
 	case string(BriefNextActionResponseBodyKindWorkspace):
 		var v *BriefWorkspaceActionResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -26748,6 +26798,7 @@ func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
 			string(BriefNextActionResponseBodyKindContinueDesign),
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindStartRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
@@ -68981,8 +69032,8 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 		}
 	}
 	if body.RefreshState != nil {
-		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed" || *body.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
 		}
 	}
 	for _, e := range body.Diagnostics {
