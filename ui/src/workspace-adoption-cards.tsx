@@ -2,9 +2,7 @@
 // legacy cleanup cards to the adoption controller without coupling views to app state.
 import React from "react";
 import { BriefView } from "./features/brief/brief-view";
-import {
-  AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection, type BaselinePassEffect,
-} from "./features/project/adoption-panel";
+import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { ExistingRepositoryOpening, UnsentFeatureDraft } from "./features/project/discover-opening";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
@@ -47,7 +45,7 @@ export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
-  baselinePassEffect?: BaselinePassEffect;
+  baselinePassNote?: string;
   hasUnsavedRequest?: boolean;
   composerReady?: boolean;
   migrationHeld?: boolean;
@@ -423,7 +421,7 @@ export function WorkspaceAdoptionCards({
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
           requestSaved={options?.requestSaved}
-          baselinePassEffect={options?.baselinePassEffect}
+          baselinePassNote={options?.baselinePassNote}
           hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
@@ -576,6 +574,15 @@ export function WorkspaceBriefStage({
   // The server advances only the requests saved on the checked-out commit,
   // so a check of another commit leaves this request where it was saved.
   const openRequest: OpenRequestCheck | undefined = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : undefined;
+  const delivery = brief.delivery;
+  const baselinePassNote = migrationForBrief === undefined && brief.action === "none" &&
+    delivery !== undefined && currentCommit !== undefined && delivery.commit === currentCommit
+    ? delivery.planning === true && delivery.state !== "saved"
+      ? "Once checks pass, you choose when to start design."
+      : delivery.state === "queued"
+        ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
+        : undefined
+    : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
   const checkNotice = adoption.checkNotice();
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
@@ -598,14 +605,7 @@ export function WorkspaceBriefStage({
               brief.delivery.commit === workspaceAdoption.repository.commit)),
           strategyChoiceShown: strategyRepository !== undefined && !canSummarizeOptions,
           requestSaved: true,
-          baselinePassEffect: migrationForBrief === undefined && brief.action === "none" &&
-            brief.delivery?.commit === currentCommit
-            ? brief.delivery.planning === true && brief.delivery.state !== "saved"
-              ? "plan"
-              : brief.delivery.state === "queued"
-                ? "queued"
-                : undefined
-            : undefined,
+          baselinePassNote,
           migrationHeld: migrationForBrief !== undefined || brief.delivery?.strategy === "migrate_first",
           planActionShown: canPlanSaved,
           inFeatureBrief: true,

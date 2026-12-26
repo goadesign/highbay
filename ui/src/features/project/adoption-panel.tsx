@@ -34,12 +34,6 @@ export interface ServiceCheckActionState {
   onNavigate?: (address: WorkspaceAddress) => void;
 }
 
-// BaselinePassEffect names what passing baseline checks on this commit unlocks
-// for the open saved request: "queued" runs remaining repository checks and
-// notifies the Architect automatically; "plan" lets the person choose when to
-// start design once checks pass.
-export type BaselinePassEffect = "queued" | "plan";
-
 interface AdoptionPanelProps {
   adoption: WorkspaceAdoption;
   disabled: boolean;
@@ -63,7 +57,7 @@ interface AdoptionPanelProps {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
-  baselinePassEffect?: BaselinePassEffect;
+  baselinePassNote?: string;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
@@ -150,7 +144,7 @@ export function AdoptionPanel({
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
-  baselinePassEffect,
+  baselinePassNote,
   hasUnsavedRequest = false,
   serviceCheckAction,
   outputOpen = false,
@@ -227,11 +221,6 @@ export function AdoptionPanel({
   const baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null;
   const optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption);
   const firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
-  const continuesRequest = baselinePassEffect === "queued"
-    ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
-    : baselinePassEffect === "plan"
-      ? "Once checks pass, you choose when to start design."
-      : undefined;
   // Tests stopping or stopped on this commit hold anything started there. Each
   // view of Discover's opening says so beside the step it offers.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
@@ -242,7 +231,7 @@ export function AdoptionPanel({
   const runningCheck = summary === undefined ? undefined : runningCheckFor(adoption, baseline?.op_id);
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
-    ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
+    ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", baselinePassNote].filter(Boolean).join(" ")
     : baselineHeld ? discoverOpening ? undefined : heldDesign("baseline", openRequest)
     : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
@@ -438,7 +427,7 @@ export function AdoptionPanel({
                       {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
                         <>
                           <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
-                          {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                          {canRunBaseline && baselinePassNote !== undefined ? ` ${baselinePassNote}` : null}
                         </>
                       )}
                     </>
