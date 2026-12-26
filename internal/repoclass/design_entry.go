@@ -2,18 +2,33 @@
 package repoclass
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"go/parser"
 	"go/token"
+	"io"
 	"io/fs"
 	"maps"
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/gomod"
 )
+
+// designEntrySource lists and opens files in the same captured module.
+type designEntrySource interface {
+	ReadDir(string) ([]gomod.Entry, error)
+	OpenFile(string) (io.ReadCloser, error)
+}
 
 // StandardDesignDir is the conventional entry package for a Goa module.
 const StandardDesignDir = "design"
+
+// ErrNoGoaDesignEntry means the source contains no conventional design,
+// explicit Goa API, or Goa service package.
+var ErrNoGoaDesignEntry = errors.New("no Goa design package found")
 
 // GoaDesignEntry selects the package to import from one module's captured
 // Go files. The snapshot reader excludes nested modules. An established
@@ -22,13 +37,78 @@ const StandardDesignDir = "design"
 // Discovery requires one API package, or one service package when there is no
 // API package. No source is executed.
 func GoaDesignEntry(files map[string]string) (string, error) {
-	names := slices.Sorted(maps.Keys(files))
+	return goaDesignEntry(slices.Sorted(maps.Keys(files)), func(name string) (string, error) {
+		return files[name], nil
+	})
+}
+
+// GoaDesignEntryFromSource selects the entry from a pinned module without
+// loading nested modules, following links, or retaining application source.
+func GoaDesignEntryFromSource(ctx context.Context, source designEntrySource) (string, error) {
+	names, err := goaDesignSourcePaths(ctx, source, ".")
+	if err != nil {
+		return "", err
+	}
+	slices.Sort(names)
+	return goaDesignEntry(names, func(name string) (string, error) {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		file, err := source.OpenFile(name)
+		if err != nil {
+			return "", err
+		}
+		raw, err := io.ReadAll(file)
+		return string(raw), errors.Join(err, file.Close())
+	})
+}
+
+// goaDesignSourcePaths enumerates Go files in the module's own directories.
+func goaDesignSourcePaths(ctx context.Context, source designEntrySource, dir string) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	entries, err := source.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	if dir != "." && slices.ContainsFunc(entries, func(entry gomod.Entry) bool {
+		return gomod.IsModuleManifest(entry.Name, entry.Type.IsDir())
+	}) {
+		return nil, nil
+	}
+	var names []string
+	for _, entry := range entries {
+		name := path.Join(dir, entry.Name)
+		if entry.Type.IsDir() {
+			if name == "gen" || !eligibleDesignPath(name) {
+				continue
+			}
+			children, err := goaDesignSourcePaths(ctx, source, name)
+			if err != nil {
+				return nil, err
+			}
+			names = append(names, children...)
+		} else if entry.Type.IsRegular() && eligibleDesignSource(name) {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// goaDesignEntry applies the same selection to files captured in memory
+// and files opened from a pinned module.
+func goaDesignEntry(names []string, readFile func(string) (string, error)) (string, error) {
 	fset := token.NewFileSet()
 	for _, name := range names {
 		if path.Dir(name) != StandardDesignDir || !eligibleDesignSource(name) {
 			continue
 		}
-		file, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		source, err := readFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read Goa design source %s: %w", name, err)
+		}
+		file, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
 		if err != nil || len(file.Decls) != 0 {
 			// Leave build constraints and compiler diagnostics for the
 			// established entry to the generator.
@@ -39,10 +119,13 @@ func GoaDesignEntry(files map[string]string) (string, error) {
 	services := make(map[string]bool)
 	for _, name := range names {
 		dir := path.Dir(name)
-		if dir == StandardDesignDir || !eligibleDesignSource(name) {
+		if dir == StandardDesignDir || !eligibleDesignSource(name) || strings.HasSuffix(name, "_gen.go") {
 			continue
 		}
-		source := files[name]
+		source, err := readFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read Goa design source %s: %w", name, err)
+		}
 		header, err := parser.ParseFile(fset, name, source, parser.ImportsOnly)
 		// Even a partial header can identify a Goa import. The full
 		// parse below reports a malformed candidate.
@@ -79,7 +162,7 @@ func GoaDesignEntry(files map[string]string) (string, error) {
 	}
 	switch len(candidates) {
 	case 0:
-		return "", fmt.Errorf("no Goa design package found; provide %s/*.go or a single package declaring the Goa API or service", StandardDesignDir)
+		return "", fmt.Errorf("%w; provide %s/*.go or a single package declaring the Goa API or service", ErrNoGoaDesignEntry, StandardDesignDir)
 	case 1:
 		for dir := range candidates {
 			return dir, nil
@@ -91,8 +174,12 @@ func GoaDesignEntry(files map[string]string) (string, error) {
 // eligibleDesignSource excludes generated, hidden, and test sources that
 // cannot select the authored entry to import.
 func eligibleDesignSource(name string) bool {
-	if !fs.ValidPath(name) || strings.ContainsRune(name, '\\') || strings.HasPrefix(name, "gen/") ||
-		!strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+	return eligibleDesignPath(name) && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
+}
+
+// eligibleDesignPath keeps discovery in the module's authored directories.
+func eligibleDesignPath(name string) bool {
+	if !fs.ValidPath(name) || strings.ContainsRune(name, '\\') || strings.HasPrefix(name, "gen/") {
 		return false
 	}
 	for segment := range strings.SplitSeq(name, "/") {

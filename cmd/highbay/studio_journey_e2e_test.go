@@ -146,7 +146,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.Equal(t, revision, work.RequestRevision)
 	input, err := os.OpenRoot(work.InputDirectory)
 	require.NoError(t, err)
-	files, readErr := designversion.ReadDraft(work.InputDirectory, input)
+	files, readErr := designversion.ReadDraft(work.InputDirectory, input, "design")
 	require.NoError(t, input.Close())
 	require.NoError(t, readErr)
 	for name, content := range files {

@@ -20,6 +20,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // committedDesignCanonicalError preserves a failed canonicalization's actual
@@ -75,7 +76,7 @@ func (c *ControlPlane) readDraftSnapshot(
 func (s *cardStore) readStorySource(
 	ctx context.Context, path string, root *os.Root,
 ) (map[string]string, preparedDesignCommit, error) {
-	files, err := designversion.ReadDraft(path, root)
+	files, err := designversion.ReadDraft(path, root, repoclass.StandardDesignDir)
 	if err != nil {
 		return nil, preparedDesignCommit{}, genhighbay.MakeUnprocessable(err)
 	}
@@ -275,7 +276,7 @@ func (c *ControlPlane) makeDraft(
 	var files map[string]string
 	usingProject := design == nil
 	if usingProject {
-		files, err = designversion.ReadDraft(wsDir, project)
+		files, err = designversion.ReadDraft(wsDir, project, repoclass.StandardDesignDir)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("read project module; run init_project or create go.mod before calling refresh_story: %w", err)

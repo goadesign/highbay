@@ -18,6 +18,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/sys/unix"
@@ -528,7 +529,7 @@ func committedDesignRefusal(commit string, err error) error {
 // readDraftUpdateFiles reuses the canonical walk's safety without requiring Go
 // to parse: malformed draft files belong in the result's correction list.
 func readDraftUpdateFiles(dir string, root *os.Root) (map[string]string, error) {
-	files, err := designeval.ReadDesignFilesFromRoot(dir, root)
+	files, err := designeval.ReadDesignFilesFromRoot(dir, root, repoclass.StandardDesignDir)
 	if err != nil {
 		return nil, err
 	}

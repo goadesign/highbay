@@ -23,6 +23,44 @@ import (
 	modzip "golang.org/x/mod/zip"
 )
 
+// TestStageContractClosureParentPreservesNonstandardEntry keeps the entry
+// and its declared asset beside the evaluator without staging application code.
+func TestStageContractClosureParentPreservesNonstandardEntry(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	const entry = "api/public/design.go"
+	const asset = "api/public/title.txt"
+	const runtime = "api/private/runtime.go"
+	const nested = "tools/design/design.go"
+	const design = `package public
+import (
+	_ "embed"
+	. "goa.design/goa/v3/dsl"
+)
+//go:embed title.txt
+var title string
+var _ = API("orders", func() { Title(title) })
+`
+	studioVerifyWriteFile(t, src, "go.mod", "module example.com/orders\n\ngo 1.27.3\n")
+	studioVerifyWriteFile(t, src, entry, design)
+	studioVerifyWriteFile(t, src, asset, "Orders")
+	studioVerifyWriteFile(t, src, runtime, "package private\nfunc run() {}\n")
+	studioVerifyWriteFile(t, src, "tools/go.mod", "module example.com/tools\n")
+	studioVerifyWriteFile(t, src, nested, design)
+
+	entryDir, err := stageContractClosureParent(t.Context(), src, dst, "eval")
+	require.NoError(t, err)
+	require.Equal(t, "api/public", entryDir)
+	require.NoError(t, stageSuiteBaseInputs(t.Context(), src, dst, entryDir))
+	copied, err := os.ReadFile(filepath.Join(dst, entry))
+	require.NoError(t, err)
+	assert.Equal(t, design, string(copied))
+	title, err := os.ReadFile(filepath.Join(dst, asset))
+	require.NoError(t, err)
+	assert.Equal(t, "Orders", string(title))
+	assert.NoFileExists(t, filepath.Join(dst, runtime))
+	assert.NoFileExists(t, filepath.Join(dst, nested))
+}
+
 // studioVerifyProgram is a self-contained Studio eval program that imports
 // example.com/studiov/gen/alpha (allowed inside ContractFilesClosure), reports
 // every bound candidate binary digest, and passes when both binaries are present.
@@ -227,7 +265,7 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 		studioVerifyWriteFile(t, src, "go.mod", "module example.com/studiov\n\ngo 1.24\n")
 		require.NoError(t, os.MkdirAll(filepath.Join(src, "gen"), 0o700))
 		require.NoError(t, os.Symlink("/etc/hosts", filepath.Join(src, "gen", "leak.go")))
-		err := stageContractClosureParent(src, t.TempDir(), "eval")
+		_, err := stageContractClosureParent(t.Context(), src, t.TempDir(), "eval")
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "symbolic link")
 	})
@@ -237,7 +275,7 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 		src := t.TempDir()
 		studioVerifyWriteFile(t, src, "go.mod", "module example.com/studiov\n\ngo 1.24\n")
 		require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(src, "services")))
-		err := stageContractClosureParent(src, t.TempDir(), "eval")
+		_, err := stageContractClosureParent(t.Context(), src, t.TempDir(), "eval")
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "symbolic link")
 	})
@@ -385,7 +423,7 @@ func TestStudioSuiteModuleCompatibilityUsesOwnDownloads(t *testing.T) {
 			cache := t.TempDir()
 			baseTC := studioProxyDownload(t, proxy, cache, parent)
 			suiteTC := studioProxyDownload(t, proxy, cache, suite)
-			err := checkStudioSuiteModuleCompatibility(t.Context(), baseTC, suiteTC, parent, suite)
+			err := checkStudioSuiteModuleCompatibility(t.Context(), baseTC, suiteTC, parent, suite, "design")
 			if tt.wantErr == "" {
 				assert.NoError(t, err)
 				return

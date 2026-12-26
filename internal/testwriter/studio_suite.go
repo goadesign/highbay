@@ -23,6 +23,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // readBaseContractClosure reads root {go.mod, go.sum} and every regular file
@@ -180,7 +181,8 @@ func stageStrippedStudioCompileRoot(
 			return "", fmt.Errorf("stage contract file %s: %w", name, err)
 		}
 	}
-	if err := designeval.StageContractPackageInputs(ctx, parentDst, closure.Files, closure.Manifests, closure.Source); err != nil {
+	if err := designeval.StageContractPackageInputs(ctx, parentDst, closure.Files, closure.Manifests,
+		closure.Source, repoclass.StandardDesignDir); err != nil {
 		return "", fmt.Errorf("stage the agreed design replacements: %w", err)
 	}
 	suiteSrc := filepath.Join(srcRoot, filepath.FromSlash(modulePath))

@@ -92,7 +92,7 @@ func stageRootEmbeddedFiles(
 	ctx context.Context, dest string, files map[string]string, source ModuleSource, designDir string,
 ) error {
 	names, err := embeddedDesignPaths(ctx, files, source, func(name string) bool {
-		return IsAuthoredDesignPath(name) || path.Dir(name) == designDir
+		return IsAuthoredDesignPath(name) || IsGoaEntrySourcePath(name, designDir)
 	})
 	if err != nil {
 		return err

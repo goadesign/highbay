@@ -46,7 +46,7 @@ func TestBuildDesignSynchronizesOnlyOwnedFiles(t *testing.T) {
 	}
 	for range 2 {
 		require.NoError(t, writeBuildDesign(t.Context(), root, design))
-		got, err := designeval.ReadDesignFilesFromRoot(dir, root)
+		got, err := designeval.ReadDesignFilesFromRoot(dir, root, "design")
 		require.NoError(t, err)
 		assert.Equal(t, design, got)
 		for name, text := range preserved {

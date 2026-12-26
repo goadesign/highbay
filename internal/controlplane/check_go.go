@@ -131,7 +131,8 @@ func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr err
 			goMod = string(raw)
 		}
 	}
-	return designeval.StageContractPackageInputs(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
+	return designeval.StageContractPackageInputs(ctx, dstDir, nil,
+		map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root), "")
 }
 
 // runGo executes a command from its selected module in the operation's source.

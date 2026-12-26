@@ -18,6 +18,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"golang.org/x/sys/unix"
 )
 
@@ -36,7 +37,7 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 			return fmt.Errorf("saved design file %q is outside the design walk", name)
 		}
 	}
-	current, err := designeval.ReadDesignFilesFromRoot(root.Name(), root)
+	current, err := designeval.ReadDesignFilesFromRoot(root.Name(), root, repoclass.StandardDesignDir)
 	if err != nil {
 		return err
 	}

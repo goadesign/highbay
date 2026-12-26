@@ -26,6 +26,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitenv"
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
@@ -137,32 +138,44 @@ func copyRegularFile(src, dst string, mode fs.FileMode) error {
 }
 
 // stageContractClosureParent copies only root {go.mod, go.sum} and regular files
-// matching designeval.IsContractClosurePath from baseModuleDir into dstDir,
-// excluding suiteRel so the suite cannot compile against service implementations.
-func stageContractClosureParent(baseModuleDir, dstDir, suiteRel string) error {
+// matching the pinned module's contract closure into dstDir. It excludes
+// suiteRel and application packages. The returned entry is empty only for a
+// base that supplies generated contract files without authored Goa source.
+func stageContractClosureParent(
+	ctx context.Context, baseModuleDir, dstDir, suiteRel string,
+) (_ string, retErr error) {
+	root, err := os.OpenRoot(baseModuleDir)
+	if err != nil {
+		return "", err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	entryDir, err := repoclass.GoaDesignEntryFromSource(ctx, designeval.SourceFromRoot(root))
+	if err != nil && !errors.Is(err, repoclass.ErrNoGoaDesignEntry) {
+		return "", err
+	}
 	if err := os.MkdirAll(dstDir, 0o700); err != nil {
-		return err
+		return "", err
 	}
 	for _, manifest := range []string{"go.mod", "go.sum"} {
 		src := filepath.Join(baseModuleDir, manifest)
 		info, err := os.Lstat(src)
 		if errors.Is(err, fs.ErrNotExist) {
 			if manifest == "go.mod" {
-				return errors.New("base commit is missing go.mod")
+				return "", errors.New("base commit is missing go.mod")
 			}
 			continue
 		}
 		if err != nil {
-			return err
+			return "", err
 		}
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("base commit %s is not a regular file", manifest)
+			return "", fmt.Errorf("base commit %s is not a regular file", manifest)
 		}
 		if err := copyRegularFile(src, filepath.Join(dstDir, manifest), info.Mode()); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return filepath.WalkDir(baseModuleDir, func(full string, d fs.DirEntry, walkErr error) error {
+	err = filepath.WalkDir(baseModuleDir, func(full string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -185,13 +198,15 @@ func stageContractClosureParent(baseModuleDir, dstDir, suiteRel string) error {
 			}
 			return nil
 		}
+		selected := designeval.IsGoaEntrySourcePath(slashRel, entryDir)
+		inClosure := selected || designeval.IsContractClosurePath(slashRel)
 		if d.Type()&fs.ModeSymlink != 0 {
-			if designeval.IsContractClosurePath(slashRel) || designeval.IsContractClosureDirPath(slashRel) {
+			if inClosure || designeval.IsContractClosureDirPath(slashRel) {
 				return fmt.Errorf("base contract closure path %s cannot be a symbolic link", slashRel)
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || !designeval.IsContractClosurePath(slashRel) {
+		if !d.Type().IsRegular() || !inClosure {
 			return nil
 		}
 		info, err := d.Info()
@@ -200,6 +215,7 @@ func stageContractClosureParent(baseModuleDir, dstDir, suiteRel string) error {
 		}
 		return copyRegularFile(full, filepath.Join(dstDir, filepath.FromSlash(slashRel)), info.Mode())
 	})
+	return entryDir, err
 }
 
 // stageSuiteModuleTree copies regular files from srcModuleDir into dstModuleDir,
@@ -335,7 +351,7 @@ func supplementSuiteGoSum(stagedParentDir, suiteModuleDir string) error {
 
 // studioAuthoredDesignPatterns returns buildable Go package patterns for the
 // authored design packages present under stagedParentDir.
-func studioAuthoredDesignPatterns(stagedParentDir string) ([]string, error) {
+func studioAuthoredDesignPatterns(stagedParentDir, entryDir string) ([]string, error) {
 	roots := make(map[string]bool)
 	err := filepath.WalkDir(stagedParentDir, func(full string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() {
@@ -346,6 +362,10 @@ func studioAuthoredDesignPatterns(stagedParentDir string) ([]string, error) {
 			return err
 		}
 		slashRel := filepath.ToSlash(rel)
+		if entryDir != repoclass.StandardDesignDir && designeval.IsGoaEntrySourcePath(slashRel, entryDir) {
+			roots["./"+entryDir] = true
+			return nil
+		}
 		if !strings.HasSuffix(slashRel, ".go") || !designeval.IsAuthoredDesignPath(slashRel) {
 			return nil
 		}
@@ -442,9 +462,9 @@ func studioModuleIdentity(m studioListedModule) (string, error) {
 // compareStudioDesignLoads. Both loads run offline on the modules each
 // module's own download fetched.
 func checkStudioSuiteModuleCompatibility(
-	ctx context.Context, baseTC, suiteTC buildToolchain, stagedParentDir, suiteModuleDir string,
+	ctx context.Context, baseTC, suiteTC buildToolchain, stagedParentDir, suiteModuleDir, entryDir string,
 ) error {
-	patterns, err := studioAuthoredDesignPatterns(stagedParentDir)
+	patterns, err := studioAuthoredDesignPatterns(stagedParentDir, entryDir)
 	if err != nil {
 		return err
 	}
@@ -580,10 +600,11 @@ func (r *runner) prepareWrittenStudioSuite(
 	suiteDir := filepath.Join(p.WorkDir, "suite")
 	stagedParentDir := filepath.Join(suiteDir, filepath.FromSlash(path.Clean(p.CandidateModule)))
 	suiteModuleDir := filepath.Join(suiteDir, filepath.FromSlash(path.Clean(p.SuiteModule)))
-	if err := stageContractClosureParent(baseModuleDir, stagedParentDir, slashRelSuite); err != nil {
+	entryDir, err := stageContractClosureParent(ctx, baseModuleDir, stagedParentDir, slashRelSuite)
+	if err != nil {
 		return "", stageError(StageCompile, "Staging the agreed contract closure for the suite failed.", err)
 	}
-	if err := stageSuiteBaseInputs(ctx, baseModuleDir, stagedParentDir); err != nil {
+	if err := stageSuiteBaseInputs(ctx, baseModuleDir, stagedParentDir, entryDir); err != nil {
 		return "", stageError(StageCompile, "Staging the agreed local design dependencies failed.", err)
 	}
 	if err := stageSuiteModuleTree(suiteRawModuleDir, suiteModuleDir); err != nil {
@@ -607,7 +628,8 @@ func (r *runner) prepareWrittenStudioSuite(
 	if err != nil {
 		return "", stageError(StageCompile, summarySuiteBuild, err)
 	}
-	if err := checkStudioSuiteModuleCompatibility(ctx, baseToolchain, suiteToolchain, stagedParentDir, suiteModuleDir); err != nil {
+	if err := checkStudioSuiteModuleCompatibility(ctx, baseToolchain, suiteToolchain,
+		stagedParentDir, suiteModuleDir, entryDir); err != nil {
 		return "", stageError(StageCompile, summarySuiteBuild, err)
 	}
 	suiteBin := filepath.Join(suiteBinDir, "suite")
@@ -625,7 +647,7 @@ func (r *runner) prepareWrittenStudioSuite(
 
 // stageSuiteBaseInputs streams selected packages from the immutable
 // base checkout into the stripped parent used by both Go module graphs.
-func stageSuiteBaseInputs(ctx context.Context, baseDir, dest string) (err error) {
+func stageSuiteBaseInputs(ctx context.Context, baseDir, dest, entryDir string) (err error) {
 	root, err := os.OpenRoot(baseDir)
 	if err != nil {
 		return err
@@ -635,5 +657,12 @@ func stageSuiteBaseInputs(ctx context.Context, baseDir, dest string) (err error)
 	if err != nil {
 		return err
 	}
-	return designeval.StageContractPackageInputs(ctx, dest, files, manifests, designeval.SourceFromRoot(root))
+	if entryDir != "" && entryDir != repoclass.StandardDesignDir {
+		design, err := designeval.ReadDesignFilesFromRoot(baseDir, root, entryDir)
+		if err != nil {
+			return err
+		}
+		maps.Copy(files, design)
+	}
+	return designeval.StageContractPackageInputs(ctx, dest, files, manifests, designeval.SourceFromRoot(root), entryDir)
 }

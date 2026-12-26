@@ -97,7 +97,7 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 	require.NoError(t, err)
 	root, err := os.OpenRoot(workspace)
 	require.NoError(t, err)
-	folder, readErr := designeval.ReadDesignFilesFromRoot(workspace, root)
+	folder, readErr := designeval.ReadDesignFilesFromRoot(workspace, root, "design")
 	require.NoError(t, errors.Join(readErr, root.Close()))
 	original := map[string]string{}
 	for file, text := range folder {
