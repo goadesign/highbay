@@ -14,6 +14,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"golang.org/x/mod/modfile"
 )
@@ -49,7 +50,7 @@ func PrepareVerificationFixture(ctx context.Context, source, dir, cache string) 
 		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	suite, err := root.OpenRoot(designeval.TestModuleDir)
+	suite, err := root.OpenRoot(gomod.TestModuleDir)
 	if err != nil {
 		return err
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -380,7 +381,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	var nestedChanges []string
 	baseNested := nestedModuleDirs(baseEntries)
 	for _, dir := range nestedModuleDirs(candEntries) {
-		if dir != designeval.TestModuleDir && !slices.Contains(baseNested, dir) {
+		if dir != gomod.TestModuleDir && !slices.Contains(baseNested, dir) {
 			return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s adds %s/go.mod; remove the new nested module and check the slice again", candidateCommit, dir))
 		}
 	}
