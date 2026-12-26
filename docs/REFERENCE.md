@@ -636,20 +636,27 @@ local Herdr agents Highbay started for it. Other projects and agent sessions you
 started yourself keep running. Those sessions lose access to the reset project.
 
 When a finished check left temporary files that Highbay could not remove, or
-when saved build state holds open working-copy reviews or earlier restoration
-attempt folders, the preview adds a `Leaves:` line. For checks, it counts the
-checks whose files Highbay found but could not remove, and separately the
-checks whose removal Highbay could not confirm. For open working-copy reviews,
-`Removes:` warns that Highbay's recovery actions for them will no longer be
-available after reset, while `Leaves:` lists the referenced working-copy
-folders (where Git may still hold staged edits inside the repository's Git
-directory and where Git cleanup can remove missing worktree records) together
-with any located earlier restoration attempt folder paths or unlocated earlier
-attempts. If saved build state cannot be read, `Leaves:` warns that Highbay
-could not check for open working-copy reviews or earlier restoration attempt
-folders while still allowing reset to recover corrupt state. The reset leaves
-those files and folders untouched, and it never removes a folder it could not
-verify as a check's own. If the previewed reviews, attempt folders, or check
+when saved build state holds open working-copy reviews, the preview adds a
+`Leaves:` section for files and Git state that reset leaves untouched outside
+Highbay's private folders. For checks, it counts the checks whose files Highbay
+found but could not remove, and separately the checks whose removal Highbay
+could not confirm. For open working-copy reviews, `Removes:` counts the saved
+review records that reset deletes; `Leaves:` lists separately any working-copy
+files on disk, any staged edits Git still holds inside the repository's Git
+directory, and any located earlier restoration attempt folder paths (or
+unlocated earlier attempts); and a separate `Warning:` block explains that
+Highbay's recovery actions for those reviews will no longer be available and
+what to save before confirming, including that later Git cleanup (such as
+`git worktree prune`) can discard staged edits for missing working-copy folders.
+If saved build state cannot be read, `Removes:` notes that reset still deletes
+the unreadable saved build state (it never appears under `Leaves:`), and a
+separate `Warning:` block explains that Highbay could not check for open
+working-copy reviews or earlier restoration attempt folders, that any saved
+reviews in it will be lost permanently, and what to inspect before confirming so
+corrupt state stays recoverable without implying the record survives. The reset
+never removes a folder it could not verify as a check's own, and leaves working
+copies, Git worktree records, Git staging state, and leftover restoration
+attempt folders untouched. If the previewed reviews, attempt folders, or check
 lists change before the reset starts, Highbay removes nothing; run the command
 again to review them.
 
