@@ -60,7 +60,8 @@ export function ExistingRepositoryOpening({
   const stopped = stoppedCheckName(adoption);
   // A migration started while the checks wait for the owner is saved, and
   // its planning waits for that step: What starts names it instead of
-  // promising checks Highbay will not run on its own.
+  // promising checks Highbay will not run on its own. The header above names
+  // the checked-out commit, and the card that offers the step names its own.
   const ownerStep = checkoutOwnerStep(adoption);
   const serviceRequired = serviceChoice && repository.main_packages.length > 0 &&
     (service === undefined || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir));
@@ -170,7 +171,7 @@ export function ExistingRepositoryOpening({
               <div>
                 <dt>What starts</dt>
                 <dd>{ownerStep !== undefined
-                  ? <>Highbay saves the migration. Planning waits until you {ownerStep} on commit <code>{shortCommit(commit)}</code>.</>
+                  ? `Highbay saves the migration. Planning waits until you ${ownerStep}.`
                   : baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
                   : <>Highbay waits for passing repository checks on commit <code>{shortCommit(commit)}</code>.</>}
                   {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.</dd>

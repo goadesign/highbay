@@ -36,14 +36,16 @@ export function failedCheckName(adoption: WorkspaceAdoption | undefined): string
   }
 }
 
-// checkoutOwnerStep names the step the owner takes on the checked-out
-// commit's checks before Highbay continues work saved there, in the words
-// of the control that takes it: confirming that an earlier check's
-// commands stopped, restarting a stopped check, retrying a failed one, or
-// retrying a cleanup or running a fresh check. Highbay takes none of these
-// steps on its own. It returns undefined while Highbay continues by itself.
+// checkoutOwnerStep names the step the owner takes before Highbay continues
+// work saved on the checked-out commit, in the words of the card that offers
+// it: confirming that an earlier check's commands stopped, restarting a
+// stopped check, retrying a failed one, or retrying a cleanup or running a
+// fresh check. Highbay takes none of these steps on its own. The step names
+// no commit: an earlier check can have run on another commit, and its card
+// names the one it ran on. It returns undefined while Highbay continues by
+// itself.
 export function checkoutOwnerStep(adoption: WorkspaceAdoption): string | undefined {
-  if (adoption.next_action === "confirm_check_stopped") return "confirm the commands stopped";
+  if (adoption.next_action === "confirm_check_stopped") return "confirm the earlier commands stopped";
   const stopped = stoppedCheckName(adoption);
   if (stopped !== undefined) return `restart ${stopped}`;
   const failed = failedCheckName(adoption);
@@ -83,16 +85,21 @@ export function serviceCheckRetryable(
   return request !== undefined ? request.action === "start" : migration !== undefined;
 }
 
-// checkRecoveryOffered reports whether the checked-out commit's check card
-// offers the step that unblocks work there: Restart for a stopped check,
-// Retry cleanup for a baseline cleanup Highbay could not finish, or Retry
-// for a failed dependency or boundary check. That step is then the page's
-// main action, so the request form and Discover's migration preview beside
-// the card give their own step less emphasis. A check that is still
-// stopping offers no step yet, and the form keeps its main action.
+// checkRecoveryOffered reports whether a check card offers the step that
+// unblocks work on the checked-out commit: the confirmation that an earlier
+// check's commands stopped, on whichever commit it ran, Restart for a
+// stopped check, Retry cleanup for a baseline cleanup Highbay could not
+// finish, Run a fresh check once Highbay could not verify that cleanup, or
+// Retry for a failed dependency or boundary check. That card then leads the
+// page, so the request form and Discover's migration preview beside it give
+// their own step less emphasis. The confirmation card keeps its Confirm
+// button secondary on purpose, so the person checks first. A check that is
+// still stopping offers no step yet, and the form keeps its main action.
 export function checkRecoveryOffered(workspace: Pick<WorkspaceOverview, "adoption" | "designing" | "migration">): boolean {
   const { adoption, designing, migration } = workspace;
+  if (adoption?.unconfirmed_check !== undefined) return true;
   if (restartableCheck(adoption) !== undefined || retryableBaselineCleanup(adoption) !== undefined) return true;
+  if (adoption?.next_action === "rerun_baseline" && adoption.baseline !== undefined) return true;
   const failed = adoption?.next_action === "retry_design_dependencies" || adoption?.next_action === "retry_service_imports";
   return failed && migration === undefined && serviceCheckRetryable(adoption, designing, undefined);
 }

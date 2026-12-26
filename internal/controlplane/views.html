@@ -127690,7 +127690,7 @@ return "the boundary check";
 }
 }
 function checkoutOwnerStep(adoption) {
-if (adoption.next_action === "confirm_check_stopped") return "confirm the commands stopped";
+if (adoption.next_action === "confirm_check_stopped") return "confirm the earlier commands stopped";
 let stopped = stoppedCheckName(adoption);
 if (stopped !== void 0) return "restart ".concat(stopped);
 let failed = failedCheckName(adoption);
@@ -127708,7 +127708,7 @@ return request !== void 0 ? request.action === "start" : migration !== void 0;
 }
 function checkRecoveryOffered(workspace) {
 let { adoption, designing, migration } = workspace;
-return restartableCheck(adoption) !== void 0 || retryableBaselineCleanup(adoption) !== void 0 ? !0 : (adoption?.next_action === "retry_design_dependencies" || adoption?.next_action === "retry_service_imports") && migration === void 0 && serviceCheckRetryable(adoption, designing, void 0);
+return adoption?.unconfirmed_check !== void 0 || restartableCheck(adoption) !== void 0 || retryableBaselineCleanup(adoption) !== void 0 || adoption?.next_action === "rerun_baseline" && adoption.baseline !== void 0 ? !0 : (adoption?.next_action === "retry_design_dependencies" || adoption?.next_action === "retry_service_imports") && migration === void 0 && serviceCheckRetryable(adoption, designing, void 0);
 }
 
 var import_jsx_runtime67 = __toESM(require_jsx_runtime());
@@ -136350,13 +136350,7 @@ onChange: setService
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("dt", { children: "What starts" }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("dd", { children: [
-ownerStep !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
-"Highbay saves the migration. Planning waits until you ",
-ownerStep,
-" on commit ",
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("code", { children: shortCommit(commit) }),
-"."
-] }) : baselinePassed ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
+ownerStep !== void 0 ? "Highbay saves the migration. Planning waits until you ".concat(ownerStep, ".") : baselinePassed ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
 "Highbay uses the passing test results for commit ",
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("code", { children: shortCommit(commit) }),
 " and finishes any remaining repository checks."

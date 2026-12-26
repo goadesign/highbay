@@ -413,6 +413,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().submitLabel, "Save request", "migrating first still only saves");
   assert.equal(composer().submittingLabel, "Saving…");
   assert.equal(composer().submitHint, "Your request will wait for confirmation.");
+  assert.equal(composer().submitVariant, "secondary", "the confirmation card leads the page");
   assert.equal(composer().startNotice, undefined);
   host.request = async (operation, payload) => {
     calls.push({ operation, payload });
@@ -500,11 +501,15 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(calls.at(-1).operation, "start_repository_brief", name);
     assert.equal(announced.at(-1), "Request saved.", name);
   }
-  // Retry cleanup on the tests' card is the page's step too, and a failed
-  // check whose saved request cannot start again offers none.
+  // Retry cleanup or Run a fresh check on the tests' card is the page's step
+  // too, and a failed check whose saved request cannot start again offers
+  // none.
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_check_cleanup",
     baseline: baselineOf({ state: "cleanup_pending" }) });
   assert.equal(composer().submitVariant, "secondary", "Retry cleanup leads the page");
+  host.getAdoption = () => ({ repository: adoption.repository, next_action: "rerun_baseline",
+    baseline: baselineOf({ state: "cleanup_unverified", verdict: "passed" }) });
+  assert.equal(composer().submitVariant, "secondary", "Run a fresh check leads the page");
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_design_dependencies", baseline: adoption.baseline });
   assert.equal(composer([{ ...retryable[0], action: "none" }]).submitVariant, "primary",
     "with no Retry on the card, the form's action leads");
@@ -7973,7 +7978,7 @@ test("Discover's opening states a stopped check's hold beside the step each view
           assert.equal(text().split(landing).length - 1, 1, `${label}: the goals name the hold once`);
           const migrationGoal = [...document.querySelectorAll("#root .discover-goals button")][0];
           await React.act(async () => migrationGoal.click());
-          assert.match(text(), new RegExp(`What startsHighbay saves the migration\\. Planning waits until you restart ${subject} on commit eeeeeee\\.`),
+          assert.match(text(), new RegExp(`What startsHighbay saves the migration\\. Planning waits until you restart ${subject}\\. You review`),
             `${label}: What starts names the hold`);
           assert.doesNotMatch(text(), /passing repository checks|Anything you start/, `${label}: one statement of the hold`);
           const start = [...document.querySelectorAll("#root button")].find((button) => /^Start/.test(button.textContent));
@@ -7997,18 +8002,20 @@ test("Discover's opening states a stopped check's hold beside the step each view
       for (const [name, held, waits] of [
         ["a failed dependency check", { next_action: "retry_design_dependencies", baseline: baseline({ state: "passed", verdict: "passed" }),
           dependency_check: { op_id: op, commit, state: "failed", message: "Could not resolve design dependencies." } },
-        "Highbay saves the migration. Planning waits until you retry the dependency check on commit eeeeeee."],
+        "Highbay saves the migration. Planning waits until you retry the dependency check."],
         ["a failed boundary check", { next_action: "retry_service_imports", baseline: baseline({ state: "passed", verdict: "passed" }),
           import_check_failure: { message: "Fix the design." } },
-        "Highbay saves the migration. Planning waits until you retry the boundary check on commit eeeeeee."],
+        "Highbay saves the migration. Planning waits until you retry the boundary check."],
         ["a cleanup to retry", { next_action: "retry_check_cleanup", baseline: baseline({ state: "cleanup_pending", verdict: "passed" }) },
-          "Highbay saves the migration. Planning waits until you retry cleanup on commit eeeeeee."],
+          "Highbay saves the migration. Planning waits until you retry cleanup."],
         ["a fresh check to run", { next_action: "rerun_baseline", baseline: baseline({ state: "cleanup_unverified", verdict: "passed" }) },
-          "Highbay saves the migration. Planning waits until you run a fresh check on commit eeeeeee."],
+          "Highbay saves the migration. Planning waits until you run a fresh check."],
+        // The earlier commands ran on another commit than the checkout's,
+        // and their card names it: the step names no commit.
         ["an earlier check's unconfirmed stop", { next_action: "confirm_check_stopped", unconfirmed_check: {
           accepts_requests: true, check: "baseline", commit: "a".repeat(40), module_path: "example.com/orders", op_id: op,
           started_at: "2026-12-25T15:00:00Z" } },
-        "Highbay saves the migration. Planning waits until you confirm the commands stopped on commit eeeeeee."],
+        "Highbay saves the migration. Planning waits until you confirm the earlier commands stopped."],
         ["tests not run yet", { next_action: "run_baseline" }, "Highbay waits for passing repository checks on commit eeeeeee."],
       ]) {
         window.localStorage.clear();
