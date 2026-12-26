@@ -285,7 +285,7 @@ summary:focus-visible {
   transition: none;
 }
 .ui-button[data-variant="primary"] {
-  min-block-size: 42px;
+  min-block-size: var(--primary-control-block-size);
   padding-inline: 20px;
   background-color: var(--accent);
   color: var(--accent-text);

@@ -9,12 +9,15 @@ import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep, checkRecoveryOffered,
+  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
   currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers, requestWaitsOnCheck,
-  resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckRequest, serviceCheckRetryable, serviceCheckStep,
-  shortCommit, stoppableCheck, type AdoptionService, type AdoptionStrategy, type OpenRequestCheck, type ServiceCheckRequest,
+  resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
+  type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
 } from "./domain/adoption";
+import {
+  checkRecoveryOffered, serviceCheckRequest, serviceCheckRetryable, type ServiceCheckRequest,
+} from "./domain/checkout-recovery";
 import type { WorkspaceAddress } from "./domain/journey";
 import { migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";

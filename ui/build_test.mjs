@@ -7973,7 +7973,7 @@ test("Discover's opening states a stopped check's hold beside the step each view
           assert.equal(text().split(landing).length - 1, 1, `${label}: the goals name the hold once`);
           const migrationGoal = [...document.querySelectorAll("#root .discover-goals button")][0];
           await React.act(async () => migrationGoal.click());
-          assert.match(text(), new RegExp(`What startsHighbay waits until you restart ${subject} on commit eeeeeee\\.`),
+          assert.match(text(), new RegExp(`What startsHighbay saves the migration\\. Planning waits until you restart ${subject} on commit eeeeeee\\.`),
             `${label}: What starts names the hold`);
           assert.doesNotMatch(text(), /passing repository checks|Anything you start/, `${label}: one statement of the hold`);
           const start = [...document.querySelectorAll("#root button")].find((button) => /^Start/.test(button.textContent));
@@ -7988,6 +7988,37 @@ test("Discover's opening states a stopped check's hold beside the step each view
             assert.ok(document.activeElement === start, `${label}: the focus stays on Start`);
           }
         }
+      }
+      // Highbay runs none of these steps on its own, so a migration started
+      // beside them is saved and waits for the owner: What starts names that
+      // step, never checks Highbay finishes by itself. Tests that have not
+      // run yet do start on their own.
+      const baseline = (fields) => ({ op_id: op, commit, module_path: "example.com/orders", ...fields });
+      for (const [name, held, waits] of [
+        ["a failed dependency check", { next_action: "retry_design_dependencies", baseline: baseline({ state: "passed", verdict: "passed" }),
+          dependency_check: { op_id: op, commit, state: "failed", message: "Could not resolve design dependencies." } },
+        "Highbay saves the migration. Planning waits until you retry the dependency check on commit eeeeeee."],
+        ["a failed boundary check", { next_action: "retry_service_imports", baseline: baseline({ state: "passed", verdict: "passed" }),
+          import_check_failure: { message: "Fix the design." } },
+        "Highbay saves the migration. Planning waits until you retry the boundary check on commit eeeeeee."],
+        ["a cleanup to retry", { next_action: "retry_check_cleanup", baseline: baseline({ state: "cleanup_pending", verdict: "passed" }) },
+          "Highbay saves the migration. Planning waits until you retry cleanup on commit eeeeeee."],
+        ["a fresh check to run", { next_action: "rerun_baseline", baseline: baseline({ state: "cleanup_unverified", verdict: "passed" }) },
+          "Highbay saves the migration. Planning waits until you run a fresh check on commit eeeeeee."],
+        ["an earlier check's unconfirmed stop", { next_action: "confirm_check_stopped", unconfirmed_check: {
+          accepts_requests: true, check: "baseline", commit: "a".repeat(40), module_path: "example.com/orders", op_id: op,
+          started_at: "2026-12-25T15:00:00Z" } },
+        "Highbay saves the migration. Planning waits until you confirm the commands stopped on commit eeeeeee."],
+        ["tests not run yet", { next_action: "run_baseline" }, "Highbay waits for passing repository checks on commit eeeeeee."],
+      ]) {
+        window.localStorage.clear();
+        await React.act(async () => root.render(React.createElement(ExistingRepositoryOpening, {
+          key: name, scope: "orders", projectName: "Orders", adoption: { repository: repository("goa_off_path"), ...held },
+          controller, disabled: false, renderComposer: () => React.createElement("p", null, "Request form"), recoveryOffered: false,
+        })));
+        await React.act(async () => [...document.querySelectorAll("#root .discover-goals button")][0].click());
+        const starts = [...document.querySelectorAll("#root dt")].find((term) => term.textContent === "What starts")?.nextElementSibling;
+        assert.equal(starts?.textContent, `${waits} You review the plan and approve the files before Highbay applies changes on main.`, name);
       }
     } finally {
       await React.act(async () => root.unmount());

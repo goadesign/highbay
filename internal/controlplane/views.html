@@ -692,6 +692,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --r-lg: 14px;
     --r-xl: 20px;
     --r-pill: 9999px;
+    --primary-control-block-size: 42px;
     --topbar-h: 56px;
     --change-header-block-size: 40px;
     --sticky-top: var(--topbar-h);
@@ -1112,7 +1113,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     transition: none;
   }
   .ui-button[data-variant=primary] {
-    min-block-size: 42px;
+    min-block-size: var(--primary-control-block-size);
     padding-inline: 20px;
     background-color: var(--accent);
     color: var(--accent-text);
@@ -3022,7 +3023,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-block-size: 42px;
+    min-block-size: var(--primary-control-block-size);
     padding: 0 20px;
     border-radius: var(--r-md);
     background: var(--accent);
@@ -9526,6 +9527,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--s2);
+    min-block-size: var(--primary-control-block-size);
     margin-block-start: var(--s2);
   }
   .brief-submit-note {
@@ -13001,6 +13003,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: var(--r-md);
     padding: var(--s4);
     margin-block-start: var(--s3);
+  }
+  .discover-preview-start {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--primary-control-block-size);
   }
   .discover-preview dl {
     display: grid;
@@ -123069,30 +123076,6 @@ if (adoption.baseline?.failure_reason === "stopped") return { opID: adoption.bas
 function checkSubject(check2) {
 return check2 === "dependencies" ? "the dependency check" : "the tests";
 }
-function stoppedCheckName(adoption) {
-switch (checkoutSetupStep(adoption)) {
-case "checking_design_dependencies":
-return adoption?.dependency_check?.state === "stopping" ? checkSubject("dependencies") : void 0;
-case "wait_for_baseline":
-return adoption?.baseline?.state === "stopping" ? checkSubject("baseline") : void 0;
-}
-let check2 = checkoutStoppedCheck(adoption)?.check;
-return check2 === void 0 ? void 0 : checkSubject(check2);
-}
-function serviceCheckRequest(adoption, designing, migration) {
-let commit = adoption?.repository.commit;
-if (!(adoption === void 0 || commit === void 0 || !hasServiceCheck(adoption)))
-return designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === commit && (migration === void 0 || item.change_id === migration.feature_change_id));
-}
-function serviceCheckRetryable(adoption, designing, migration) {
-if (adoption?.repository.commit === void 0) return !1;
-let request = serviceCheckRequest(adoption, designing, migration);
-return request !== void 0 ? request.action === "start" : migration !== void 0;
-}
-function checkRecoveryOffered(workspace) {
-let { adoption, designing, migration } = workspace;
-return restartableCheck(adoption) !== void 0 || retryableBaselineCleanup(adoption) !== void 0 ? !0 : (adoption?.next_action === "retry_design_dependencies" || adoption?.next_action === "retry_service_imports") && migration === void 0 && serviceCheckRetryable(adoption, designing, void 0);
-}
 function stopHoldsDesign(check2) {
 return check2 === "dependencies" ? "Stopping the dependency check puts design on hold for all requests saved on this commit until you restart it." : "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
 }
@@ -127688,6 +127671,46 @@ path === void 0 || code === null || positions.set(path, { full: file2.hasAttribu
 return positions;
 }
 
+function stoppedCheckName(adoption) {
+switch (checkoutSetupStep(adoption)) {
+case "checking_design_dependencies":
+return adoption?.dependency_check?.state === "stopping" ? checkSubject("dependencies") : void 0;
+case "wait_for_baseline":
+return adoption?.baseline?.state === "stopping" ? checkSubject("baseline") : void 0;
+}
+let check2 = checkoutStoppedCheck(adoption)?.check;
+return check2 === void 0 ? void 0 : checkSubject(check2);
+}
+function failedCheckName(adoption) {
+switch (adoption?.next_action) {
+case "retry_design_dependencies":
+return "the dependency check";
+case "retry_service_imports":
+return "the boundary check";
+}
+}
+function checkoutOwnerStep(adoption) {
+if (adoption.next_action === "confirm_check_stopped") return "confirm the commands stopped";
+let stopped = stoppedCheckName(adoption);
+if (stopped !== void 0) return "restart ".concat(stopped);
+let failed = failedCheckName(adoption);
+return failed !== void 0 ? "retry ".concat(failed) : retryableBaselineCleanup(adoption) !== void 0 ? "retry cleanup" : baselineAwaitsCleanup(adoption) ? "run a fresh check" : void 0;
+}
+function serviceCheckRequest(adoption, designing, migration) {
+let commit = adoption?.repository.commit;
+if (!(adoption === void 0 || commit === void 0 || !hasServiceCheck(adoption)))
+return designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === commit && (migration === void 0 || item.change_id === migration.feature_change_id));
+}
+function serviceCheckRetryable(adoption, designing, migration) {
+if (adoption?.repository.commit === void 0) return !1;
+let request = serviceCheckRequest(adoption, designing, migration);
+return request !== void 0 ? request.action === "start" : migration !== void 0;
+}
+function checkRecoveryOffered(workspace) {
+let { adoption, designing, migration } = workspace;
+return restartableCheck(adoption) !== void 0 || retryableBaselineCleanup(adoption) !== void 0 ? !0 : (adoption?.next_action === "retry_design_dependencies" || adoption?.next_action === "retry_service_imports") && migration === void 0 && serviceCheckRetryable(adoption, designing, void 0);
+}
+
 var import_jsx_runtime67 = __toESM(require_jsx_runtime());
 function startPending(actions) {
 return [...actions.values()].some((action) => action.step === "start" && action.pending);
@@ -127699,14 +127722,6 @@ return action?.step === "start" && action.pending ? "starting" : startPending(ac
 function startError(actions, changeID) {
 let action = changeID === void 0 ? void 0 : actions.get(changeID);
 return action?.step === "start" ? action.error : null;
-}
-function failedCheckName(adoption) {
-switch (adoption?.next_action) {
-case "retry_design_dependencies":
-return "the dependency check";
-case "retry_service_imports":
-return "the boundary check";
-}
 }
 function createBriefController(host) {
 let storageKey = draftKey(host.draftScope, "request"), state = {
@@ -136230,7 +136245,7 @@ recoveryOffered
 let viewKey = draftKey(scope, "discover-goal"), [goal, setGoal] = (0, import_react70.useState)(() => {
 let saved = storedValue(viewKey);
 return saved === "feature" || saved === "migration" ? saved : "start";
-}), [service, setService] = (0, import_react70.useState)(), [comparison, setComparison] = (0, import_react70.useState)(), container = (0, import_react70.useRef)(null), featureButton = (0, import_react70.useRef)(null), migrationButton = (0, import_react70.useRef)(null), focus2 = (0, import_react70.useRef)(void 0), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", direct = !layoutChoice && review === void 0, view = direct ? "feature" : goal === "migration" && !canOfferMigration ? "start" : goal, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", stopped = stoppedCheckName(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
+}), [service, setService] = (0, import_react70.useState)(), [comparison, setComparison] = (0, import_react70.useState)(), container = (0, import_react70.useRef)(null), featureButton = (0, import_react70.useRef)(null), migrationButton = (0, import_react70.useRef)(null), focus2 = (0, import_react70.useRef)(void 0), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", direct = !layoutChoice && review === void 0, view = direct ? "feature" : goal === "migration" && !canOfferMigration ? "start" : goal, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", stopped = stoppedCheckName(adoption), ownerStep = checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
 (0, import_react70.useLayoutEffect)(() => {
 focus2.current !== void 0 && (view === "start" ? ((focus2.current === "feature" ? featureButton.current : migrationButton.current) ?? featureButton.current)?.focus() : container.current?.querySelector("h1[tabindex='-1']")?.focus(), focus2.current = void 0);
 }, [view]);
@@ -136335,9 +136350,9 @@ onChange: setService
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("dt", { children: "What starts" }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("dd", { children: [
-stopped !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
-"Highbay waits until you restart ",
-stopped,
+ownerStep !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
+"Highbay saves the migration. Planning waits until you ",
+ownerStep,
 " on commit ",
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("code", { children: shortCommit(commit) }),
 "."
@@ -136362,7 +136377,7 @@ branch === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import
 ] }),
 action.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { className: "workspace-error", role: "alert", children: action.error }),
 branch === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { children: "Switch to a local Git branch to start migration." }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("div", { className: "discover-preview-start", children: /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
 Button,
 {
 type: "button",
@@ -136371,7 +136386,7 @@ disabled: disabled || commit === void 0 || branch === void 0 || serviceRequired 
 onClick: () => void startMigration(),
 children: action.pending === "start" ? "Starting\u2026" : startLabel
 }
-)
+) })
 ] })
 ] }),
 renderReadiness?.(view === "start" && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(

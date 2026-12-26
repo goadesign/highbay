@@ -120,6 +120,14 @@
   margin-block-start: var(--s3);
 }
 
+/* Start gives up its emphasis while the check card below offers the
+   commit's next step, so its row keeps a primary button's height. */
+.discover-preview-start {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--primary-control-block-size);
+}
+
 .discover-preview dl {
   display: grid;
   gap: var(--s3);

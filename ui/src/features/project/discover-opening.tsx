@@ -2,8 +2,9 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import {
-  needsServiceChoice, resolveServiceSelection, shortCommit, stoppedCheckName, type AdoptionService, type BoundaryReview,
+  needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview,
 } from "../../domain/adoption";
+import { checkoutOwnerStep, stoppedCheckName } from "../../domain/checkout-recovery";
 import type { WorkspaceAdoption } from "../../types";
 import type { AdoptionController } from "../../workspace-adoption-controller";
 import { Button, DetailPane, Icon, LinkButton } from "../../ui";
@@ -57,6 +58,10 @@ export function ExistingRepositoryOpening({
   // Save, the goals here, and the migration preview under What starts. The
   // check's own card then names only its state.
   const stopped = stoppedCheckName(adoption);
+  // A migration started while the checks wait for the owner is saved, and
+  // its planning waits for that step: What starts names it instead of
+  // promising checks Highbay will not run on its own.
+  const ownerStep = checkoutOwnerStep(adoption);
   const serviceRequired = serviceChoice && repository.main_packages.length > 0 &&
     (service === undefined || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir));
   const action = controller.state.migration;
@@ -164,7 +169,8 @@ export function ExistingRepositoryOpening({
               </div>
               <div>
                 <dt>What starts</dt>
-                <dd>{stopped !== undefined ? <>Highbay waits until you restart {stopped} on commit <code>{shortCommit(commit)}</code>.</>
+                <dd>{ownerStep !== undefined
+                  ? <>Highbay saves the migration. Planning waits until you {ownerStep} on commit <code>{shortCommit(commit)}</code>.</>
                   : baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
                   : <>Highbay waits for passing repository checks on commit <code>{shortCommit(commit)}</code>.</>}
                   {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.</dd>
@@ -172,9 +178,11 @@ export function ExistingRepositoryOpening({
             </dl>
             {action.error === null ? null : <p className="workspace-error" role="alert">{action.error}</p>}
             {branch === undefined ? <p>Switch to a local Git branch to start migration.</p> : null}
-            <Button type="button" variant={recoveryOffered ? "secondary" : "primary"}
-              disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
-              onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</Button>
+            <div className="discover-preview-start">
+              <Button type="button" variant={recoveryOffered ? "secondary" : "primary"}
+                disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
+                onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</Button>
+            </div>
           </div>
         </section>
       )}

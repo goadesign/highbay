@@ -102,6 +102,10 @@
   --r-lg: 14px;
   --r-xl: 20px;
   --r-pill: 9999px;
+  /* A primary button or link's height. A row whose action can lose its
+     emphasis while the page offers another step reserves it, so what
+     follows the row stays in place as the emphasis changes. */
+  --primary-control-block-size: 42px;
   --topbar-h: 56px;
   /* ChangeHeader publishes its measured height for supporting side panes. */
   --change-header-block-size: 40px;

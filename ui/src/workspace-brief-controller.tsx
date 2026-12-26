@@ -7,11 +7,12 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, checkRecoveryOffered, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  serviceCheckStep, shortCommit, stoppedCheckName, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type StartState,
 } from "./domain/adoption";
+import { checkRecoveryOffered, failedCheckName, stoppedCheckName } from "./domain/checkout-recovery";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
@@ -77,18 +78,6 @@ export function startState(actions: RequestActions, changeID: string | undefined
 export function startError(actions: RequestActions, changeID: string | undefined): string | null {
   const action = changeID === undefined ? undefined : actions.get(changeID);
   return action?.step === "start" ? action.error : null;
-}
-
-// failedCheckName names the failed check whose Retry a request saved on the
-// checked-out commit waits for. Saving a request runs nothing: only Retry on
-// the check's card, which names the same check, runs it again.
-function failedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
-  switch (adoption?.next_action) {
-    case "retry_design_dependencies":
-      return "the dependency check";
-    case "retry_service_imports":
-      return "the boundary check";
-  }
 }
 
 export function createBriefController(host: BriefControllerHost) {
