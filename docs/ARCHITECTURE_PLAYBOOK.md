@@ -464,8 +464,8 @@ is still `queued`, sends the first notice early while keeping `Planning: false`.
 Every scope replacement advances the brief's `ScopeRevision` / `revision`, and
 one shared stage derivation (`changeStage` / `needsRecheck`) drives `recheck`
 across `get_workspace`, `read_submitted_brief`, `get_brief`, and
-`propose_change` whenever a direction recorded on an earlier commit moves to a
-new commit.
+`propose_change` whenever a direction recorded on another commit, or without
+one, moves to the request's current commit.
 
 The card store owns migration authorization. A migration accepted with a
 feature shares the feature's brief manifest and the atomic write that commits

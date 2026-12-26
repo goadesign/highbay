@@ -2129,7 +2129,7 @@ or `new_service`). `progress` controls how far Highbay takes the request now:
 
 - `save`: stores the words, files, `commit`, optional `service`, and optional
   `strategy` without authorizing checks, committed design execution, or an
-  Architect notice. Highbay projects those choices in `delivery` with
+  Architect notice. Highbay returns those choices in `delivery` with
   `state: "saved"` and `planning: false`. Nothing runs and no agent is told—
   even across server restarts or after tests later pass—until the owner calls
   [`start_saved_repository_brief`](#start_saved_repository_brief) with `plan`
@@ -2145,8 +2145,8 @@ or `new_service`). `progress` controls how far Highbay takes the request now:
   Passing tests alone never start design; the owner must explicitly choose
   `progress: "start"` from the saved request.
 - `start`: saves the request and scope atomically, schedules its repository
-  checks (checking Goa dependencies before starting or joining a baseline
-  check), and authorizes Highbay to run committed Goa design code on the host
+  checks (checking Goa dependencies before starting a new baseline check), and
+  authorizes Highbay to run committed Goa design code on the host
   with the owner's file and network access after tests pass when the commit
   lacks `gen/highbay_imports.json`. Highbay generates the inventory in a
   temporary copy and checks committed service sources against it without

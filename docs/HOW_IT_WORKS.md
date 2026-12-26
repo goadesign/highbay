@@ -244,8 +244,8 @@ observed repository class, module path, commit, and any readiness findings:
   correct inline before drafting—without running repository checks or committed
   design code. Passing tests alone never start design for a plan-only request:
   open the request once tests pass and choose **Start designing** to continue
-  with the recorded plan on the same commit. If you had already started a
-  request on that commit before its tests failed, choosing **Plan change** on
+  with the recorded plan on the same commit. If you had already started the
+  request on that commit, choosing **Plan change** on
   its page notifies the Architect early while keeping your earlier start
   authorization so design starts automatically once checks pass. If tests stop
   failing or the commit changes before **Plan change** reaches Highbay, Highbay
