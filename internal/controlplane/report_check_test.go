@@ -278,6 +278,16 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	assert.Equal(t, before, readBuildFile(t, cp, card.ChangeID))
 	assert.Zero(t, tests.checked())
 	require.NoError(t, os.Rename(lock, filepath.Join(t.TempDir(), "index.lock")))
+	// A Tester's copy moved away is named by the Tester's own folder, and the
+	// refusal saves nothing.
+	away := filepath.Join(t.TempDir(), "tests-copy")
+	require.NoError(t, os.Rename(copy.Dir(), away))
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	assertRefused(t, err, "unavailable")
+	assert.EqualError(t, err, "Highbay can't find the Tester's working copy at .highbay-tests in the project. "+
+		"If you moved that folder, return it there, then select Check again.")
+	assert.Equal(t, before, readBuildFile(t, cp, card.ChangeID))
+	require.NoError(t, os.Rename(away, copy.Dir()))
 
 	// Simulate Git discarding an unreferenced replay commit. This stale
 	// evidence cannot clear the still-present draft. The report is retried

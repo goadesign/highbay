@@ -4,11 +4,27 @@ import type { BuildAgreement, BuildTarget, ChangeRevision, Operations, Workspace
 import { addressForBuildTarget, collectPendingConfirmations, type AddAgreements, type WorkspaceRequest } from "./workspace-route";
 import type { Failure } from "./transport";
 
+// BuildErrorNotice retains a build refusal message and whether it comes from
+// a typed tests_branch_in_use refusal whose Reference section helps resolve it.
+export interface BuildErrorNotice {
+  message: string;
+  externalBranchRecovery?: boolean;
+}
+
+// buildErrorNotice maps a failed build action into a typed display notice.
+export function buildErrorNotice(failure: Failure): BuildErrorNotice {
+  return {
+    message: failure.message,
+    externalBranchRecovery: failure.body?.name === "tests_branch_in_use" ? true : undefined,
+  };
+}
+
 // BuildAdmissionNotice retains the outcome and exact request for the saved agreements.
 export interface BuildAdmissionNotice {
   request: AddAgreements;
   message: string;
   retry: boolean;
+  externalBranchRecovery?: boolean;
   acceptedBuild?: WorkspaceAddress;
   // A failure received after navigation also appears on the visit that received it.
   receivedOnOtherVisit?: number;
@@ -63,7 +79,8 @@ export function admissionNotice(
   }
   const retry = failure.body.name !== "target_changed" && failure.body.name !== "drafted_before_drop" &&
     failure.body.name !== "design_changed_outside" && failure.body.name !== "not_found";
-  return { request, message: failure.message, retry, receivedOnOtherVisit };
+  const externalBranchRecovery = failure.body.name === "tests_branch_in_use" ? true : undefined;
+  return { request, message: failure.message, retry, externalBranchRecovery, receivedOnOtherVisit };
 }
 
 // designBuildRecovery binds a previous outcome or the saved ready list to the design being read.
@@ -85,6 +102,7 @@ export function designBuildRecovery(
     notice.request.agreements.every((item, index) => ready[index] !== undefined &&
       changeRevisionKey(item) === changeRevisionKey(ready[index]))) ? notice.request : undefined;
   const build = notice?.acceptedBuild ?? (open === undefined ? undefined : addressForBuildTarget(open.agreements));
-  return { message: notice?.message, retry, retrying, link: build ?? { kind: "project" } satisfies WorkspaceAddress,
+  return { message: notice?.message, externalBranchRecovery: notice?.externalBranchRecovery,
+    retry, retrying, link: build ?? { kind: "project" } satisfies WorkspaceAddress,
     label: build === undefined ? "Open Work" : "Open Build" };
 }

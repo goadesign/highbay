@@ -22,7 +22,8 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type {
   BuildOperation, BuildRunActionState, ProposalArrival, WorkspaceActionAvailability, WorkspaceRequest,
 } from "./workspace-route";
-import { WorkspaceLink, WorkspaceStage } from "./ui";
+import { ExternalBranchRecoveryLink, WorkspaceLink, WorkspaceStage } from "./ui";
+import type { BuildErrorNotice } from "./workspace-build-admission";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { WorkspaceCopyUpdates, type OpenBuildExit } from "./workspace-copy-updates";
 
@@ -43,8 +44,11 @@ export interface WorkspaceBuildStageProps {
   buildDesign?: { targetID: string; snapshot: StudioSnapshot } | null;
   testFindings?: TestFindings | null;
   testFindingsError?: string;
-  buildError?: string;
+  buildError?: BuildErrorNotice;
   subjectError: string | null;
+  // actionAvailability is the workspace's action availability, for actions
+  // that are not Build operations, such as a working copy review.
+  actionAvailability: WorkspaceActionAvailability;
   buildAvailability: WorkspaceActionAvailability;
   buildRunAction: BuildRunActionState;
   disconnected: boolean;
@@ -64,7 +68,7 @@ export function WorkspaceBuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildAvailability, buildRunAction, disconnected, agents,
+  buildError, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, endOpenBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
@@ -92,10 +96,14 @@ export function WorkspaceBuildStage({
   const checkNotice = checkAnswer === null ? undefined : <CheckNotice message={checkAnswer} adoption={adoption} />;
   const copyUpdates = (updates: WorkspaceOverview["working_copy_updates"], withinDetail = false) =>
     updates.length === 0 ? undefined : <WorkspaceCopyUpdates workspace={workspace} updates={updates}
-      withinDetail={withinDetail} disabled={disconnected} endOpenBuild={endOpenBuild}
+      withinDetail={withinDetail} availability={actionAvailability} endOpenBuild={endOpenBuild}
       request={request} onRefresh={onRefresh} />;
   const combinedNotice = (updates: WorkspaceOverview["working_copy_updates"]) =>
     checkNotice === undefined ? copyUpdates(updates) : <>{copyUpdates(updates)}{checkNotice}</>;
+
+  const buildNotice = buildError === undefined ? (subjectError ?? undefined) : (
+    <>{buildError.message}{buildError.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</>
+  );
 
   if (targetProgress === undefined || openBuild === undefined || heading === undefined || work === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
@@ -117,7 +125,7 @@ export function WorkspaceBuildStage({
           offline={disconnected}
           checkNotice={combinedNotice(workspace.working_copy_updates)}
           testerRecovery={testerCheckNotice}
-          notice={buildError ?? subjectError ?? undefined}
+          notice={buildNotice}
         />
       );
     }
@@ -401,7 +409,7 @@ export function WorkspaceBuildStage({
       }}
       availability={buildAvailability}
       verdict={buildVerdict}
-      notice={buildError ?? subjectError ?? undefined}
+      notice={buildNotice}
       onRetryRead={buildError === undefined && subjectError !== null ? onRefresh : undefined}
       agreedDesign={included.length === 1 ? (
         <AgreedBuildDesign

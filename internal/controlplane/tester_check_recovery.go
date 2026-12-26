@@ -153,19 +153,6 @@ func (c *ControlPlane) testerCheckRecovery(
 	}
 }
 
-// requireTesterCopyAvailable is checked under workingCopyTurn before touching
-// the Tester copy. Its gate is the project slot, even if someone renamed the
-// earlier copy or created another directory at the usual path.
-func (c *ControlPlane) requireTesterCopyAvailable() error {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	state, err := c.cards.loadProjectBuilds()
-	if err != nil {
-		return err
-	}
-	return c.checkTesterCopyAvailable(state.TesterCheck)
-}
-
 // checkTesterCopyAvailable reports whether a saved Tester check still owns or
 // awaits confirmation on the Tester working copy. The caller holds c.mu.
 func (c *ControlPlane) checkTesterCopyAvailable(op *testerCheckOperation) error {
@@ -177,6 +164,19 @@ func (c *ControlPlane) checkTesterCopyAvailable(op *testerCheckOperation) error 
 		return errors.Join(errTesterCheckHeld, err)
 	}
 	return err
+}
+
+// requireTesterCopyAvailable is checked under workingCopyTurn before touching
+// the Tester copy. Its gate is the project slot, even if someone renamed the
+// earlier copy or created another directory at the usual path.
+func (c *ControlPlane) requireTesterCopyAvailable() error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return err
+	}
+	return c.checkTesterCopyAvailable(state.TesterCheck)
 }
 
 // makeTesterCopy prepares the numbered copy after checking its saved report
@@ -222,7 +222,7 @@ func (c *ControlPlane) makeTesterCopy(
 			"The Tester's working copy is missing. Wait for Highbay to record that it could not check the earlier report, then retry build setup.",
 		)
 	}
-	return c.prepareWorkingCopy(ctx, workspace, testwriter.TestsRole.Branch(number), commit, testwriter.TestsRole, testerCopySlot)
+	return c.prepareWorkingCopy(ctx, workspace, testwriter.TestsRole.Branch(number), commit, testwriter.TestsRole, testerCopySlot, "")
 }
 
 // clearTesterCheckEvidence removes the marker after a proven stop. The

@@ -1,6 +1,15 @@
 .file-review-list:not([hidden]) {
   display: grid;
   gap: var(--s3);
+  min-inline-size: 0;
+}
+
+.file-review-list > * {
+  min-inline-size: 0;
+}
+
+.file-review-list > p {
+  overflow-wrap: anywhere;
 }
 
 .file-review-list > .ui-button {

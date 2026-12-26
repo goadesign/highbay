@@ -7,6 +7,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
+import { actionControl } from "./primitives";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { BuildRunActionState } from "../workspace-route";
 
@@ -44,13 +45,34 @@ export function WorkspaceBar({
   pauseBuild, pausedBuild,
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
+  const barRef = useRef<HTMLElement>(null);
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const pausedBuildLink = useRef<HTMLAnchorElement>(null);
   const recoverPauseFocus = useFocusOnRemoval(pausedBuildLink);
   const pausing = pauseBuild?.state === "pausing";
   const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
+  // Publish the measured top-bar height on :root so phone sheets, docks, and
+  // scroll anchors stay flush below the bar whenever narrow widths wrap it.
+  useLayoutEffect(() => {
+    const element = barRef.current;
+    if (element === null) return;
+    const root = element.ownerDocument.documentElement;
+    const measure = () => {
+      if (element.offsetHeight > 0) {
+        root.style.setProperty("--topbar-h", `${element.offsetHeight}px`);
+      }
+    };
+    measure();
+    const ResizeObs = element.ownerDocument.defaultView?.ResizeObserver;
+    const observer = ResizeObs === undefined ? undefined : new ResizeObs(measure);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--topbar-h");
+    };
+  }, []);
   return (
-    <header className="workspace-bar">
+    <header ref={barRef} className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
         <WorkspaceLink address={{ kind: "project" }} title={`Go to ${project}`}
           current={address.kind === "project"} onNavigate={onNavigate}>
@@ -95,10 +117,12 @@ export function WorkspaceBar({
               className="workspace-run-stop"
               type="button"
               aria-label="Pause build"
-              disabled={pauseBuild.state === "unavailable" || pauseBuild.state === "resuming"}
-              aria-disabled={pausing || pauseBuild.state === "reconnecting" || undefined}
-              aria-busy={pausing || undefined}
-              onClick={pauseBuild.state === "available" ? pauseBuild.run : undefined}
+              {...actionControl({
+                availability: pauseBuild.state === "pausing" ? undefined
+                  : pauseBuild.state === "resuming" ? "unavailable" : pauseBuild.state,
+                busy: pausing,
+                onClick: pauseBuild.run,
+              })}
             ><Icon name="pause" />Pause</button>
           )}
         </span>
@@ -149,7 +173,8 @@ export function ChangeHeader({ stage, stageAddresses, build, merged = false, onN
     if (element === null || workspace == null) return;
     const measure = () => workspace.style.setProperty("--change-header-block-size", `${element.offsetHeight}px`);
     measure();
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    const ResizeObs = element.ownerDocument.defaultView?.ResizeObserver;
+    const observer = ResizeObs === undefined ? undefined : new ResizeObs(measure);
     observer?.observe(element);
     return () => {
       observer?.disconnect();

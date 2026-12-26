@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -77,29 +80,36 @@ func (c *ControlPlane) CheckBuildWorkingCopy(
 	if err != nil {
 		return nil, err
 	}
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	work, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.working_copy_review.check")
+	defer span.End()
+	work, cancel := context.WithTimeout(work, layoutReadTimeout)
 	defer cancel()
 	targetID := string(p.TargetID)
-	if err := c.recheckWorkingCopyReview(work, targetID, string(p.ReviewID)); err != nil {
+	if err := c.recheckWorkingCopyReview(work, span, targetID, string(p.ReviewID)); err != nil {
 		return nil, err
 	}
 	return c.readBuildTarget(work, team, targetID)
 }
 
 // recheckWorkingCopyReview saves the current observation and makes the
-// assignment unread when neither obstruction remains.
-func (c *ControlPlane) recheckWorkingCopyReview(ctx context.Context, targetID, reviewID string) error {
+// assignment unread when neither obstruction remains. span is the check's
+// span, which records why Highbay could not read the copy.
+func (c *ControlPlane) recheckWorkingCopyReview(
+	ctx context.Context, span trace.Span, targetID, reviewID string,
+) error {
+	// The review's own control repeats the check after a refusal.
+	const retry = "Check again"
 	_, err := c.withWorkingCopyReview(ctx, targetID, reviewID,
 		func(workspace string, build buildFile, review selectedCopyReview) error {
 			if build.Paused {
 				return genhighbay.MakeConflict(fmt.Errorf("Resume the build before checking the %s's copy.", review.workerName()))
 			}
 			if review.builder == nil && build.TestWriter.State == testsReported {
-				return c.recheckReportedTesterCopy(ctx, workspace, build, review)
+				return c.recheckReportedTesterCopy(ctx, span, workspace, build, review, retry)
 			}
-			observation, err := c.observeWorkingCopyReview(ctx, workspace, build, review)
+			observation, err := c.observeWorkingCopyReview(ctx, workspace, build, review, retry)
 			if err != nil {
-				return genhighbay.MakeUnavailable(err)
+				return workingCopyReadFailure(span, review.workerName(), review.role().Folder, retry, err)
 			}
 			return c.finishWorkingCopyReview(ctx, workspace, review, observation)
 		})
@@ -452,11 +462,12 @@ func (review builderCopyReview) assignmentNotice(changeID string) AssignmentGene
 }
 
 // observeWorkingCopyReview checks whether the assigned checkout can be used
-// without moving uncommitted work or replacing ignored evaluator files.
+// without moving uncommitted work or replacing ignored evaluator files. retry
+// names the control that repeats the check, for the missing-copy refusal.
 func (c *ControlPlane) observeWorkingCopyReview(
-	ctx context.Context, workspace string, build buildFile, review selectedCopyReview,
+	ctx context.Context, workspace string, build buildFile, review selectedCopyReview, retry string,
 ) (workingCopyObservation, error) {
-	copy, facts, err := openWorkingCopyForReview(ctx, workspace, review)
+	copy, facts, err := openWorkingCopyForReview(ctx, workspace, review, retry)
 	if err != nil {
 		if expectedRequestRefusal(err) {
 			return workingCopyObservation{busy: err}, nil
@@ -516,17 +527,20 @@ func observeOpenedCopyReview(
 }
 
 // openWorkingCopyForReview observes checkout identity and unfinished Git work
-// shared by the saved review and the read-only names listing.
+// shared by the saved review and the read-only names listing. A missing copy
+// and unfinished Git work are refusals the owner can act on; retry names the
+// caller's control in the missing-copy refusal. Any other error is a failure to
+// read the copy.
 func openWorkingCopyForReview(
-	ctx context.Context, workspace string, review selectedCopyReview,
+	ctx context.Context, workspace string, review selectedCopyReview, retry string,
 ) (testwriter.WorkingCopy, testwriter.CopyFacts, error) {
 	copy, found, err := testwriter.OpenCopy(ctx, workspace, review.role())
 	if err != nil {
 		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, err
 	}
 	if !found {
-		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, fmt.Errorf(
-			"The %s's working copy is missing. Restore the copy before retrying.", review.workerName(),
+		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, genhighbay.MakeUnavailable(
+			missingWorkingCopy(review.workerName(), review.role().Folder, "select "+retry),
 		)
 	}
 	facts, err := reviewCopyFacts(ctx, copy, review)
@@ -554,6 +568,49 @@ func reviewCopyFacts(
 		))
 	}
 	return facts, nil
+}
+
+// missingWorkingCopy tells the project owner that the worker's working copy is
+// not at folder, relative to the project. Highbay cannot tell a moved folder
+// from a deleted one, so the one step it names is returning a moved folder,
+// followed by next: how the owner reads the copy again from what the page
+// still shows after this refusal.
+func missingWorkingCopy(worker, folder, next string) error {
+	return fmt.Errorf("Highbay can't find the %s's working copy at %s in the project. "+
+		"If you moved that folder, return it there, then %s.", worker, folder, next)
+}
+
+// workingCopyReadFailure is the project owner's answer when Highbay could not
+// read the worker's working copy in folder, relative to the project, for Check
+// again, the ignored-path list or the Builder's file list. retry names the
+// control that repeats the read. A declared refusal returns unchanged. When
+// folder holds something Highbay cannot verify as the copy
+// (testwriter.ErrFolderInUse), the owner's step is the same whatever is
+// there: keep its contents and return any original folder. span keeps what
+// testwriter found there as an event, without marking the read failed. Any
+// other error is Git's or the file system's own text, with absolute paths and
+// Git arguments: span records it as the failure, and the owner reads that
+// Highbay could not read the copy.
+func workingCopyReadFailure(span trace.Span, worker, folder, retry string, err error) error {
+	if expectedRequestRefusal(err) {
+		return err
+	}
+	if errors.Is(err, testwriter.ErrFolderInUse) {
+		span.AddEvent("working_copy_unverified", trace.WithAttributes(
+			attribute.String("highbay.working_copy.reason", err.Error()),
+		))
+		return genhighbay.MakeUnavailable(fmt.Errorf(
+			"Highbay can't verify that %s in the project is the %s's working copy. "+
+				"Check what it holds and keep anything you need. "+
+				"If you have the original folder, return it there, then select %s.",
+			folder, worker, retry,
+		))
+	}
+	recordBuildError(span, err, "read the working copy")
+	return genhighbay.MakeUnavailable(fmt.Errorf(
+		"Highbay couldn't read the %s's working copy in %s. Check that the folder is accessible, then select %s.",
+		worker, folder, retry,
+	))
 }
 
 // ignoredAdvancePaths binds the list to the exact saved branch and replay.

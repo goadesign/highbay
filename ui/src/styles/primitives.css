@@ -443,6 +443,7 @@ summary:focus-visible {
   font-size: 14px;
   box-shadow: var(--shadow-card);
 }
+.ui-alert > p { overflow-wrap: anywhere; }
 .ui-alert[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
 .ui-alert[data-variant="destructive"] {
   border-color: var(--danger);
@@ -691,6 +692,11 @@ summary:focus-visible {
   gap: 0.75rem;
   padding: 1rem 1.25rem;
   border-block-end: 1px solid var(--border);
+}
+/* A long title or description wraps beside Close instead of widening the dialog. */
+.highbay-modal-header > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .highbay-modal-title {
   font-size: 1.05rem;

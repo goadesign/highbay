@@ -2138,7 +2138,7 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 
 // BuildGetWorkingCopyUpdatePayload builds the payload for the highbay
 // get_working_copy_update endpoint from CLI flags.
-func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *string, highbayGetWorkingCopyUpdateOffset *string) (*highbay.GetWorkingCopyUpdatePayload, error) {
+func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *string, highbayGetWorkingCopyUpdatePage *string, highbayGetWorkingCopyUpdateStagedPage *string) (*highbay.GetWorkingCopyUpdatePayload, error) {
 	var err error
 	var updateID string
 	{
@@ -2151,18 +2151,26 @@ func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *strin
 			return nil, err
 		}
 	}
-	var offset *int
+	var page *string
 	{
-		if highbayGetWorkingCopyUpdateOffset != nil {
-			var v int64
-			v, err = strconv.ParseInt(*highbayGetWorkingCopyUpdateOffset, 10, strconv.IntSize)
-			val := int(v)
-			offset = &val
-			if err != nil {
-				return nil, fmt.Errorf("invalid value for offset, must be INT")
+		if highbayGetWorkingCopyUpdatePage != nil {
+			page = highbayGetWorkingCopyUpdatePage
+			err = goa.MergeErrors(err, goa.ValidatePattern("page", *highbayGetWorkingCopyUpdatePage, "^[A-Za-z0-9_-]+$"))
+			if utf8.RuneCountInString(*highbayGetWorkingCopyUpdatePage) > 128 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("page", *highbayGetWorkingCopyUpdatePage, utf8.RuneCountInString(*highbayGetWorkingCopyUpdatePage), 128, false))
 			}
-			if val < 0 {
-				err = goa.MergeErrors(err, goa.InvalidRangeError("offset", val, 0, true))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var stagedPage *string
+	{
+		if highbayGetWorkingCopyUpdateStagedPage != nil {
+			stagedPage = highbayGetWorkingCopyUpdateStagedPage
+			err = goa.MergeErrors(err, goa.ValidatePattern("staged_page", *highbayGetWorkingCopyUpdateStagedPage, "^[A-Za-z0-9_-]+$"))
+			if utf8.RuneCountInString(*highbayGetWorkingCopyUpdateStagedPage) > 128 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("staged_page", *highbayGetWorkingCopyUpdateStagedPage, utf8.RuneCountInString(*highbayGetWorkingCopyUpdateStagedPage), 128, false))
 			}
 			if err != nil {
 				return nil, err
@@ -2171,7 +2179,14 @@ func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *strin
 	}
 	v := &highbay.GetWorkingCopyUpdatePayload{}
 	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
-	v.Offset = offset
+	if page != nil {
+		tmppage := highbay.WorkingCopyReviewPage(*page)
+		v.Page = &tmppage
+	}
+	if stagedPage != nil {
+		tmpstagedPage := highbay.WorkingCopyReviewPage(*stagedPage)
+		v.StagedPage = &tmpstagedPage
+	}
 
 	return v, nil
 }
@@ -2207,7 +2222,44 @@ func BuildGetWorkingCopyUpdateFilePayload(highbayGetWorkingCopyUpdateFileUpdateI
 	}
 	v := &highbay.GetWorkingCopyUpdateFilePayload{}
 	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
-	v.File = highbay.GitPathKey(file)
+	v.File = highbay.WorkingCopyReviewFileKey(file)
+
+	return v, nil
+}
+
+// BuildRestoreMissingWorkingCopyPayload builds the payload for the highbay
+// restore_missing_working_copy endpoint from CLI flags.
+func BuildRestoreMissingWorkingCopyPayload(highbayRestoreMissingWorkingCopyBody *string, highbayRestoreMissingWorkingCopyUpdateID *string) (*highbay.RestoreMissingWorkingCopyPayload, error) {
+	var err error
+	var body RestoreMissingWorkingCopyRequestBody
+	{
+		if highbayRestoreMissingWorkingCopyBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRestoreMissingWorkingCopyBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"review_version\": \"0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_version", body.ReviewVersion, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayRestoreMissingWorkingCopyUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayRestoreMissingWorkingCopyUpdateID
+		err = goa.MergeErrors(err, goa.ValidatePattern("update_id", updateID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RestoreMissingWorkingCopyPayload{
+		ReviewVersion: highbay.WorkingCopyReviewVersion(body.ReviewVersion),
+	}
+	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
 
 	return v, nil
 }
@@ -2223,11 +2275,12 @@ func BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBody *s
 		}
 		err = json.Unmarshal([]byte(*highbayResolveWorkingCopyUpdateBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"recreate\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"release_deleted\",\n      \"review_version\": \"0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae\"\n   }'")
 		}
-		if !(body.Resolution == "finish" || body.Resolution == "restore" || body.Resolution == "release" || body.Resolution == "recreate" || body.Resolution == "release_deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "restore", "release", "recreate", "release_deleted"}))
+		if !(body.Resolution == "finish" || body.Resolution == "restore" || body.Resolution == "release" || body.Resolution == "release_deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "restore", "release", "release_deleted"}))
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_version", body.ReviewVersion, "^[0-9a-f]{64}$"))
 		if err != nil {
 			return nil, err
 		}
@@ -2244,44 +2297,8 @@ func BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBody *s
 		}
 	}
 	v := &highbay.ResolveWorkingCopyUpdatePayload{
-		Resolution: body.Resolution,
-	}
-	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
-
-	return v, nil
-}
-
-// BuildRetryWorkingCopyRecreationPayload builds the payload for the highbay
-// retry_working_copy_recreation endpoint from CLI flags.
-func BuildRetryWorkingCopyRecreationPayload(highbayRetryWorkingCopyRecreationBody *string, highbayRetryWorkingCopyRecreationUpdateID *string) (*highbay.RetryWorkingCopyRecreationPayload, error) {
-	var err error
-	var body RetryWorkingCopyRecreationRequestBody
-	{
-		if highbayRetryWorkingCopyRecreationBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*highbayRetryWorkingCopyRecreationBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"preparation_id\": \"e12e58a0d8fcacc254aeff0225574d48\"\n   }'")
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.preparation_id", body.PreparationID, "^[0-9a-f]{32}$"))
-		if err != nil {
-			return nil, err
-		}
-	}
-	var updateID string
-	{
-		if highbayRetryWorkingCopyRecreationUpdateID == nil {
-			return nil, fmt.Errorf("missing required flag --update-id")
-		}
-		updateID = *highbayRetryWorkingCopyRecreationUpdateID
-		err = goa.MergeErrors(err, goa.ValidatePattern("update_id", updateID, "^[0-9a-f]{32}$"))
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.RetryWorkingCopyRecreationPayload{
-		PreparationID: highbay.WorkingCopyPreparationID(body.PreparationID),
+		Resolution:    body.Resolution,
+		ReviewVersion: highbay.WorkingCopyReviewVersion(body.ReviewVersion),
 	}
 	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
 

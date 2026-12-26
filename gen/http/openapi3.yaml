@@ -1491,34 +1491,46 @@ paths:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 working_copy_updates:
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -2555,27 +2567,36 @@ paths:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 working_copy_updates:
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -2836,7 +2857,7 @@ paths:
 
                         copy_folder_in_use: A working copy's folder in the project folder, .highbay-build or .highbay-tests, is a file or a folder that is not a linked working copy of the project's repository; nothing was saved. The message names the folder and ends with the step to move it out of the project.
 
-                        tests_branch_in_use: The branch Highbay checks out in a missing working copy, highbay/build-<n> or highbay/tests-<n>, is checked out in another folder; nothing was saved. The message names that folder, quoted, and ends with the step that frees the branch.
+                        tests_branch_in_use: The branch Highbay reserves for a missing working copy is held by another working copy outside its slot; nothing was saved. The message names the branch, quotes the other folder when printable, describes what is at that path without following links, and states the owner's next step.
 
                         working_copy_busy: Another build is starting, a worker is reading its assignment into its working copy, or a test check holds the test writer's working copy; nothing was saved. Start the build again when that has ended.
 
@@ -10388,27 +10409,36 @@ paths:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 working_copy_updates:
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -36711,20 +36741,26 @@ paths:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 working_copy_updates:
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
-                                    - branch: Harum perspiciatis iste voluptatem quis.
-                                      busy: true
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    - busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
                                       role:
                                         kind: builder
                                         service_key: b
+                                      subject:
+                                        kind: missing_setup_copy
+                                        state: held_for_setup
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -37601,27 +37637,38 @@ paths:
             tags:
                 - highbay
             summary: get_working_copy_update highbay
-            description: Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The status names the available action and whether releasing the copy means the Tester needs to submit again. Reading never changes the copy.
+            description: Read the working copy review the owner opened in Work or Build. The result names the available action, any earlier committed comparison for a branch update, and any verified staged comparison available for restoring a missing copy. Page keys select the same reviewed comparison in either direction. Reading never changes the working copy.
             operationId: highbay#get_working_copy_update
             parameters:
-                - name: offset
+                - name: page
                   in: query
-                  description: Offset from the last page. Omit it to read from the first path.
+                  description: Page key for the earlier committed comparison of a branch update. Omit it to read the first page.
                   allowEmptyValue: true
                   schema:
-                    type: integer
-                    description: Offset from the last page. Omit it to read from the first path.
-                    example: 7821438955504499986
-                    format: int64
-                    minimum: 0
-                  example: 7821438955504499986
+                    type: string
+                    description: Page key for the earlier committed comparison of a branch update. Omit it to read the first page.
+                    example: kzz
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 128
+                  example: kzz
+                - name: staged_page
+                  in: query
+                  description: Page key for the verified staged comparison shown in setup_source. Omit it to read the first page.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Page key for the verified staged comparison shown in setup_source. Omit it to read the first page.
+                    example: kzz
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 128
+                  example: kzz
                 - name: update_id
                   in: path
-                  description: The update shown in Project or Build.
+                  description: The working copy review shown in Work or Build.
                   required: true
                   schema:
                     type: string
-                    description: The update shown in Project or Build.
+                    description: The working copy review shown in Work or Build.
                     example: 73c6c44ead6737a3449f71cf9d86d53d
                     pattern: ^[0-9a-f]{32}$
                   example: 73c6c44ead6737a3449f71cf9d86d53d
@@ -37633,19 +37680,45 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/WorkingCopyUpdateReview'
                             example:
+                                branch_in_use_reason: ymn
                                 comparison_available: false
                                 files:
-                                    - key: 8tm
+                                    - key: e0m
                                       name: Est beatae.
-                                    - key: 8tm
+                                    - key: e0m
                                       name: Est beatae.
-                                    - key: 8tm
+                                    - key: e0m
                                       name: Est beatae.
-                                next_offset: 6924446391195589580
+                                next_page: kzz
+                                offset: 7166102755535419817
+                                previous_page: kzz
                                 previous_preparation:
                                     folder: "0"
                                     id: e12e58a0d8fcacc254aeff0225574d48
-                                status: copy_replaced
+                                reconciliation:
+                                    branch: nvx
+                                    paths:
+                                        - Veritatis vel sint.
+                                        - Aut atque quis mollitia eaque harum.
+                                        - Eveniet et quia animi.
+                                    reason: unchecked_files
+                                review_version: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
+                                setup_source:
+                                    branch: ay
+                                    commit: aa66d0097250f94356f89b6647b789a8f6a41e62d1e19ce8f921fa42cdbbbd88
+                                    files:
+                                        - key: e0m
+                                          name: Est beatae.
+                                        - key: e0m
+                                          name: Est beatae.
+                                        - key: e0m
+                                          name: Est beatae.
+                                    next_page: kzz
+                                    offset: 4780904584954330286
+                                    previous_page: kzz
+                                    staged_edits: true
+                                    total_paths: 6782607019859362306
+                                status: restore_blocked
                                 total_paths: 7561649418136011433
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -37661,7 +37734,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The working copy update no longer holds the copy.'
+                    description: 'not_found: The working copy review is no longer open.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37673,8 +37746,21 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+                "409":
+                    description: 'conflict: The file comparison changed or the page key does not select this review. Open the current first page.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read the working copy update.'
+                    description: 'unavailable: Highbay could not read the working copy review.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37691,30 +37777,30 @@ paths:
             tags:
                 - highbay
             summary: get_working_copy_update_file highbay
-            description: Show the owner a listed file's committed versions and diff from an interrupted update. Both commits come from the saved update, which can be inspected after Drop while it still holds the copy. Does not read staged, working, or ignored files.
+            description: Show the owner a listed file's two Git versions and diff. A branch update key compares the two recorded commits. A staged comparison key compares the checked-out commit with the verified staged version and binds the selected path to the reviewed state.
             operationId: highbay#get_working_copy_update_file
             parameters:
                 - name: update_id
                   in: path
-                  description: The update that listed the file.
+                  description: The working copy review that listed the file.
                   required: true
                   schema:
                     type: string
-                    description: The update that listed the file.
+                    description: The working copy review that listed the file.
                     example: 73c6c44ead6737a3449f71cf9d86d53d
                     pattern: ^[0-9a-f]{32}$
                   example: 73c6c44ead6737a3449f71cf9d86d53d
                 - name: file
                   in: path
-                  description: The exact file key from that update's listing.
+                  description: The exact file key from that review's listing.
                   required: true
                   schema:
                     type: string
-                    description: The exact file key from that update's listing.
-                    example: 8tm
+                    description: The exact file key from that review's listing.
+                    example: e0m
                     pattern: ^[A-Za-z0-9_-]+$
                     maxLength: 8192
-                  example: 8tm
+                  example: e0m
             responses:
                 "200":
                     description: OK response.
@@ -37749,7 +37835,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The update has closed or does not change the selected path.'
+                    description: 'not_found: The review has closed or does not change the selected path.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37762,18 +37848,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'commit_unavailable: The repository no longer holds one of the two commits in the recorded update.'
+                    description: |-
+                        commit_unavailable: The repository no longer holds one of the two commits in the recorded update.
+
+                        conflict: The staged file comparison changed. Open the current first page.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: commit_unavailable
-                                temporary: false
-                                timeout: false
+                            examples:
+                                commit_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: commit_unavailable
+                                        temporary: false
+                                        timeout: false
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
                 "422":
                     description: 'unprocessable: The supplied key does not address a safe file path.'
                     content:
@@ -37788,7 +37887,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read the committed file versions.'
+                    description: 'unavailable: Highbay could not read the reviewed file versions.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37805,16 +37904,16 @@ paths:
             tags:
                 - highbay
             summary: resolve_working_copy_update highbay
-            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Release deleted clears the hold after the owner confirms that Highbay may proceed without the old copy's uncommitted files. Both the folder and its Git registration must be absent, and an active build must stop using that copy first. Release deleted only saves the decision. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.
+            description: Use the action the owner selected after reading the working copy review. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the copy is verified clean and safe for its branch and active build scope, leaving any legacy hold's Git files untouched. Release deleted clears the hold after the owner confirms proceeding without a missing copy whose folder and Git registration are both gone. Every resolution names the exact review_version the owner reviewed so changed build state, report state, or stopped-attempt presence is refused with conflict.
             operationId: highbay#resolve_working_copy_update
             parameters:
                 - name: update_id
                   in: path
-                  description: The update the owner inspected.
+                  description: The working copy review the owner inspected.
                   required: true
                   schema:
                     type: string
-                    description: The update the owner inspected.
+                    description: The working copy review the owner inspected.
                     example: 73c6c44ead6737a3449f71cf9d86d53d
                     pattern: ^[0-9a-f]{32}$
                   example: 73c6c44ead6737a3449f71cf9d86d53d
@@ -37826,7 +37925,8 @@ paths:
                         schema:
                             $ref: '#/components/schemas/ResolveWorkingCopyUpdateRequestBody'
                         example:
-                            resolution: recreate
+                            resolution: release_deleted
+                            review_version: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
             responses:
                 "204":
                     description: No Content response.
@@ -37844,7 +37944,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The update changed, the copy is in use, or the selected action no longer applies.'
+                    description: 'conflict: The review changed, the copy is in use, or the selected action no longer applies.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37869,36 +37969,42 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
-    /workspace/working-copy-updates/{update_id}/retry-recreation:
+    /workspace/working-copy-updates/{update_id}/restore-missing:
         post:
             tags:
                 - highbay
-            summary: retry_working_copy_recreation highbay
-            description: Make a new copy from Git's staged files after the owner reviews the attempt that stopped. Files from that attempt stay in their folder. The owner confirms the original was deleted and edits have stopped. The update stays held for review.
-            operationId: highbay#retry_working_copy_recreation
+            summary: restore_missing_working_copy highbay
+            description: The project owner confirms the original working copy was deleted after reviewing the exact Git files available for restoration and any earlier stopped attempt. Highbay restores those files at their registered path only if the path remains empty and the reviewed state still applies. A verified clean restoration on the expected local branch with no waiting report or check releases a setup hold while leaving setup stopped. Recovered staged edits, another active branch, a detached commit, or any open branch update keep the copy held for review.
+            operationId: highbay#restore_missing_working_copy
             parameters:
                 - name: update_id
                   in: path
-                  description: The held update whose working copy is still missing.
+                  description: The missing working copy review the owner inspected.
                   required: true
                   schema:
                     type: string
-                    description: The held update whose working copy is still missing.
+                    description: The missing working copy review the owner inspected.
                     example: 73c6c44ead6737a3449f71cf9d86d53d
                     pattern: ^[0-9a-f]{32}$
                   example: 73c6c44ead6737a3449f71cf9d86d53d
             requestBody:
-                description: Request body for retry_working_copy_recreation.
+                description: Request body for restore_missing_working_copy.
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/RetryWorkingCopyRecreationRequestBody'
+                            $ref: '#/components/schemas/RestoreMissingWorkingCopyRequestBody'
                         example:
-                            preparation_id: e12e58a0d8fcacc254aeff0225574d48
+                            review_version: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
             responses:
-                "204":
-                    description: No Content response.
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RestoreMissingWorkingCopyResponseBody'
+                            example:
+                                outcome: released
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -37913,7 +38019,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The owner''s retry refers to an earlier attempt, or Highbay cannot make a working copy in the current state.'
+                    description: 'conflict: The reviewed state changed or restoring files is no longer available. Read the current working copy review.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37926,7 +38032,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read the copy or save the result.'
+                    description: 'unavailable: Highbay could not verify the working copy or save its restoration.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -59212,19 +59318,25 @@ components:
             properties:
                 resolution:
                     type: string
-                    description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Release deleted confirms proceeding without a folder and Git registration that are both gone. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.
-                    example: recreate
+                    description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a verified clean copy or a moved setup registration. Release deleted confirms proceeding without a folder and Git registration that are both gone.
+                    example: release_deleted
                     enum:
                         - finish
                         - restore
                         - release
-                        - recreate
                         - release_deleted
+                review_version:
+                    type: string
+                    description: The exact review_version from get_working_copy_update that the owner reviewed before confirming.
+                    example: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
+                    pattern: ^[0-9a-f]{64}$
             description: Request body for resolve_working_copy_update.
             example:
-                resolution: recreate
+                resolution: release_deleted
+                review_version: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
             required:
                 - resolution
+                - review_version
         ResolvedWorkingCopyIndex:
             type: object
             properties:
@@ -59293,19 +59405,33 @@ components:
                 - base_revision
                 - target_revision
                 - idempotency_key
-        RetryWorkingCopyRecreationRequestBody:
+        RestoreMissingWorkingCopyRequestBody:
             type: object
             properties:
-                preparation_id:
+                review_version:
                     type: string
-                    description: The stopped attempt the owner reviewed. Read its ID from get_working_copy_update.
-                    example: e12e58a0d8fcacc254aeff0225574d48
-                    pattern: ^[0-9a-f]{32}$
-            description: Request body for retry_working_copy_recreation.
+                    description: The exact review_version from get_working_copy_update, binding the hold, active build placement, report state, Git staging state, and any earlier stopped attempt.
+                    example: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
+                    pattern: ^[0-9a-f]{64}$
+            description: Request body for restore_missing_working_copy.
             example:
-                preparation_id: e12e58a0d8fcacc254aeff0225574d48
+                review_version: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
             required:
-                - preparation_id
+                - review_version
+        RestoreMissingWorkingCopyResponseBody:
+            type: object
+            properties:
+                outcome:
+                    type: string
+                    description: Whether a verified clean setup working copy was released or the copy stays held for review.
+                    example: released
+                    enum:
+                        - released
+                        - held
+            example:
+                outcome: released
+            required:
+                - outcome
         ReviseChangePayload:
             type: object
             properties:
@@ -87710,27 +87836,141 @@ components:
             properties:
                 folder:
                     type: string
-                    description: The local folder where files from the attempt stay, when Highbay still finds that folder.
+                    description: A local folder matching the stopped attempt’s recorded name, when Highbay locates one.
                     example: "0"
                     minLength: 1
                 id:
                     type: string
-                    description: The attempt to name if the working copy review allows a retry.
+                    description: The stopped attempt covered by this review.
                     example: e12e58a0d8fcacc254aeff0225574d48
                     pattern: ^[0-9a-f]{32}$
-            description: The stopped attempt and the location where the owner can inspect its files. The working copy review's status determines whether another attempt is available.
+            description: An earlier stopped restoration attempt and its located folder path when Highbay finds one. Highbay never moves or deletes this folder.
             example:
                 folder: "0"
                 id: e12e58a0d8fcacc254aeff0225574d48
             required:
                 - id
-        WorkingCopyUpdate:
+        WorkingCopyReconciliation:
             type: object
             properties:
                 branch:
                     type: string
-                    description: The branch checked out when the update was admitted.
-                    example: Harum perspiciatis iste voluptatem quis.
+                    description: The local branch currently checked out when reason is other_branch, later_commits, or unrelated_commits.
+                    example: nvx
+                    minLength: 1
+                paths:
+                    type: array
+                    items:
+                        type: string
+                        example: Veritatis vel sint.
+                    description: Examples of affected paths, escaped for display. An empty list means no example path is available.
+                    example:
+                        - Veritatis vel sint.
+                        - Aut atque quis mollitia eaque harum.
+                        - Eveniet et quia animi.
+                reason:
+                    type: string
+                    description: What Highbay found in the working copy or open build.
+                    example: unchecked_files
+                    enum:
+                        - changed_files
+                        - ignored_files
+                        - unchecked_files
+                        - unkept_commit
+                        - other_branch
+                        - later_commits
+                        - unrelated_commits
+                        - different_report
+                        - additional_entries
+            description: Work, ignored files, branch mismatch, newer or unrelated commits, another pending report, or unchecked entries that prevent release.
+            example:
+                branch: nvx
+                paths:
+                    - Veritatis vel sint.
+                    - Aut atque quis mollitia eaque harum.
+                    - Eveniet et quia animi.
+                reason: unchecked_files
+            required:
+                - reason
+                - paths
+        WorkingCopySetupSource:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The checked-out local branch. Absent when the working copy is detached.
+                    example: ay
+                    minLength: 1
+                commit:
+                    type: string
+                    description: The commit this working copy has checked out.
+                    example: aa66d0097250f94356f89b6647b789a8f6a41e62d1e19ce8f921fa42cdbbbd88
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkingCopyUpdateFile'
+                    description: The requested page of staged file differences between commit and the verified Git index.
+                    example:
+                        - key: e0m
+                          name: Est beatae.
+                        - key: e0m
+                          name: Est beatae.
+                        - key: e0m
+                          name: Est beatae.
+                next_page:
+                    type: string
+                    description: Use this value in staged_page to read the next page of the same staged comparison.
+                    example: kzz
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 128
+                offset:
+                    type: integer
+                    description: Number of staged paths preceding this page.
+                    example: 4780904584954330286
+                    format: int64
+                    minimum: 0
+                previous_page:
+                    type: string
+                    description: Use this value in staged_page to return to the preceding page of the same staged comparison.
+                    example: kzz
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 128
+                staged_edits:
+                    type: boolean
+                    description: Whether Git’s staged files differ from the checked-out commit. Restored staged edits keep the copy held.
+                    example: true
+                total_paths:
+                    type: integer
+                    description: Total number of staged differences in this verified comparison.
+                    example: 6782607019859362306
+                    format: int64
+                    minimum: 0
+            description: The working copy’s checked-out commit and verified staging area read from Git now. Its paged file listing stays independent of any earlier committed branch-update comparison.
+            example:
+                branch: ay
+                commit: aa66d0097250f94356f89b6647b789a8f6a41e62d1e19ce8f921fa42cdbbbd88
+                files:
+                    - key: e0m
+                      name: Est beatae.
+                    - key: e0m
+                      name: Est beatae.
+                    - key: e0m
+                      name: Est beatae.
+                next_page: kzz
+                offset: 4780904584954330286
+                previous_page: kzz
+                staged_edits: true
+                total_paths: 6782607019859362306
+            required:
+                - commit
+                - staged_edits
+                - files
+                - offset
+                - total_paths
+        WorkingCopyUpdate:
+            type: object
+            properties:
                 busy:
                     type: boolean
                     description: The working copy is in use. The owner can check when the operation ends.
@@ -87741,7 +87981,7 @@ components:
                     example: Cupiditate sint earum suscipit aut delectus.
                 id:
                     type: string
-                    description: The saved update to check.
+                    description: The saved working copy review to open.
                     example: 73c6c44ead6737a3449f71cf9d86d53d
                     pattern: ^[0-9a-f]{32}$
                 role:
@@ -87778,37 +88018,92 @@ components:
                           example: {}
                           required:
                             - kind
-            description: The recorded update of a Builder or Tester working copy. It stays available after the build that started it closes.
+                subject:
+                    type: object
+                    description: The saved reason the person can review this working copy.
+                    example:
+                        kind: missing_setup_copy
+                        state: held_for_setup
+                        target_id: 592dfbd056af2253afdd30b581624d0a
+                    anyOf:
+                        - type: object
+                          properties:
+                            branch:
+                                type: string
+                                description: Name of the branch Highbay was updating.
+                                example: ae
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - branch_update
+                          description: The working copy stopped while being updated on its branch.
+                          example:
+                            branch: ae
+                          required:
+                            - branch
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - missing_setup_copy
+                            state:
+                                type: string
+                                description: Offered when the open setup awaits a recovery decision, held_for_setup when an accepted hold blocks the open setup, or held when the review remains open independently of setup.
+                                example: offered
+                                enum:
+                                    - offered
+                                    - held_for_setup
+                                    - held
+                            target_id:
+                                type: string
+                                description: The target setup that found the working copy missing.
+                                example: 592dfbd056af2253afdd30b581624d0a
+                                pattern: ^[0-9a-f]{32}$
+                          description: Build setup found the working copy missing while Git still registered it.
+                          example:
+                            state: offered
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                          required:
+                            - target_id
+                            - state
+                            - kind
+            description: The open review of a Builder or Tester working copy. An accepted hold stays available after the build that started it closes.
             example:
-                branch: Harum perspiciatis iste voluptatem quis.
                 busy: true
                 folder: Cupiditate sint earum suscipit aut delectus.
                 id: 73c6c44ead6737a3449f71cf9d86d53d
                 role:
                     kind: builder
                     service_key: b
+                subject:
+                    kind: missing_setup_copy
+                    state: held_for_setup
+                    target_id: 592dfbd056af2253afdd30b581624d0a
             required:
                 - id
                 - role
                 - folder
-                - branch
+                - subject
                 - busy
         WorkingCopyUpdateFile:
             type: object
             properties:
                 key:
                     type: string
-                    description: The exact Git path in the recorded comparison.
-                    example: 8tm
+                    description: The key selecting this file in the reviewed comparison.
+                    example: e0m
                     pattern: ^[A-Za-z0-9_-]+$
                     maxLength: 8192
                 name:
                     type: string
                     description: The repository-relative path escaped for display.
                     example: Est beatae.
-            description: A path that changed between the two recorded commits. The key opens its committed file versions.
+            description: A path that differs in the reviewed Git versions. The key opens the versions from the same review.
             example:
-                key: 8tm
+                key: e0m
                 name: Est beatae.
             required:
                 - key
@@ -87816,34 +88111,60 @@ components:
         WorkingCopyUpdateReview:
             type: object
             properties:
+                branch_in_use_reason:
+                    type: string
+                    description: The observed external working copy holding this slot’s reserved branch and the owner’s next step, set when status is branch_in_use.
+                    example: ymn
+                    minLength: 1
                 comparison_available:
                     type: boolean
-                    description: Whether the project repository still holds both recorded commits for inspection.
+                    description: Whether the earlier committed comparison of a branch update is available for inspection.
                     example: false
                 files:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkingCopyUpdateFile'
-                    description: The next page of files changed between the recorded commits.
+                    description: The requested page of paths changed between the recorded commits of a branch update. Empty for a missing setup copy.
                     example:
-                        - key: 8tm
+                        - key: e0m
                           name: Est beatae.
-                        - key: 8tm
+                        - key: e0m
                           name: Est beatae.
-                        - key: 8tm
+                        - key: e0m
                           name: Est beatae.
-                next_offset:
+                next_page:
+                    type: string
+                    description: Use this value to read the next page of the earlier committed comparison.
+                    example: kzz
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 128
+                offset:
                     type: integer
-                    description: The next offset into this update's immutable list of affected paths.
-                    example: 6924446391195589580
+                    description: Number of paths preceding this page in the earlier committed comparison.
+                    example: 7166102755535419817
                     format: int64
-                    minimum: 1
+                    minimum: 0
+                previous_page:
+                    type: string
+                    description: Use this value to return to the preceding page of the earlier committed comparison.
+                    example: kzz
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 128
                 previous_preparation:
                     $ref: '#/components/schemas/WorkingCopyPreparation'
+                reconciliation:
+                    $ref: '#/components/schemas/WorkingCopyReconciliation'
+                review_version:
+                    type: string
+                    description: Opaque version binding this review’s hold, active build placement, report state, Git state, and stopped-attempt evidence. Send this exact value when resolving or restoring.
+                    example: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
+                    pattern: ^[0-9a-f]{64}$
+                setup_source:
+                    $ref: '#/components/schemas/WorkingCopySetupSource'
                 status:
                     type: string
-                    description: Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, or the copy can be released. A release may require the Tester to report again. A held copy reports the condition blocking the owner.
-                    example: copy_replaced
+                    description: The action the owner can take now or the condition keeping the working copy held.
+                    example: restore_blocked
                     enum:
                         - ready_to_finish
                         - ready_to_restore
@@ -87851,6 +88172,7 @@ components:
                         - ready_to_release_report_again
                         - ready_to_recreate
                         - ready_to_release_deleted
+                        - ready_to_release_moved
                         - restore_blocked
                         - mixed
                         - paused
@@ -87858,38 +88180,69 @@ components:
                         - busy
                         - git_index_locked
                         - evidence_missing
-                        - registration_unverified
                         - registration_gone
                         - registration_changed
+                        - branch_in_use
                         - registration_locked
                         - staged_state_unusable
                         - recreation_unsupported
+                        - needs_reconciliation
+                        - inspection_incomplete
+                        - waiting_for_tester_check
                 total_paths:
                     type: integer
-                    description: Number of known affected tracked paths across all pages.
+                    description: Number of known affected tracked paths across all pages of the earlier committed comparison.
                     example: 7561649418136011433
                     format: int64
                     minimum: 0
-            description: Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.
+            description: Read-only inspection of an open working copy review. For a branch update, files lists the earlier recorded committed comparison. When a missing copy has a verified Git staging source, setup_source carries its staged comparison separately. review_version binds every displayed fact for resolve_working_copy_update and restore_missing_working_copy. Inspecting changes no files or branch.
             example:
+                branch_in_use_reason: ymn
                 comparison_available: false
                 files:
-                    - key: 8tm
+                    - key: e0m
                       name: Est beatae.
-                    - key: 8tm
+                    - key: e0m
                       name: Est beatae.
-                    - key: 8tm
+                    - key: e0m
                       name: Est beatae.
-                next_offset: 6924446391195589580
+                next_page: kzz
+                offset: 7166102755535419817
+                previous_page: kzz
                 previous_preparation:
                     folder: "0"
                     id: e12e58a0d8fcacc254aeff0225574d48
-                status: copy_replaced
+                reconciliation:
+                    branch: nvx
+                    paths:
+                        - Veritatis vel sint.
+                        - Aut atque quis mollitia eaque harum.
+                        - Eveniet et quia animi.
+                    reason: unchecked_files
+                review_version: 0759d52bfa2c4cb71987cb73420ad1939b594a13d690d1e8b0badf76d9c5e4ae
+                setup_source:
+                    branch: ay
+                    commit: aa66d0097250f94356f89b6647b789a8f6a41e62d1e19ce8f921fa42cdbbbd88
+                    files:
+                        - key: e0m
+                          name: Est beatae.
+                        - key: e0m
+                          name: Est beatae.
+                        - key: e0m
+                          name: Est beatae.
+                    next_page: kzz
+                    offset: 4780904584954330286
+                    previous_page: kzz
+                    staged_edits: true
+                    total_paths: 6782607019859362306
+                status: restore_blocked
                 total_paths: 7561649418136011433
             required:
                 - status
+                - review_version
                 - files
                 - comparison_available
+                - offset
                 - total_paths
         WorkspaceActivity:
             type: object
@@ -89140,20 +89493,26 @@ components:
                         $ref: '#/components/schemas/WorkingCopyUpdate'
                     description: Updates holding their Builder or Tester copy. An empty list means no update holds a copy.
                     example:
-                        - branch: Harum perspiciatis iste voluptatem quis.
-                          busy: true
+                        - busy: true
                           folder: Cupiditate sint earum suscipit aut delectus.
                           id: 73c6c44ead6737a3449f71cf9d86d53d
                           role:
                             kind: builder
                             service_key: b
-                        - branch: Harum perspiciatis iste voluptatem quis.
-                          busy: true
+                          subject:
+                            kind: missing_setup_copy
+                            state: held_for_setup
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                        - busy: true
                           folder: Cupiditate sint earum suscipit aut delectus.
                           id: 73c6c44ead6737a3449f71cf9d86d53d
                           role:
                             kind: builder
                             service_key: b
+                          subject:
+                            kind: missing_setup_copy
+                            state: held_for_setup
+                            target_id: 592dfbd056af2253afdd30b581624d0a
             description: The project owner's readable changes, team, open build, and requests for attention at one read.
             example:
                 activity:
@@ -90073,20 +90432,26 @@ components:
                     - change_id: "0"
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                 working_copy_updates:
-                    - branch: Harum perspiciatis iste voluptatem quis.
-                      busy: true
+                    - busy: true
                       folder: Cupiditate sint earum suscipit aut delectus.
                       id: 73c6c44ead6737a3449f71cf9d86d53d
                       role:
                         kind: builder
                         service_key: b
-                    - branch: Harum perspiciatis iste voluptatem quis.
-                      busy: true
+                      subject:
+                        kind: missing_setup_copy
+                        state: held_for_setup
+                        target_id: 592dfbd056af2253afdd30b581624d0a
+                    - busy: true
                       folder: Cupiditate sint earum suscipit aut delectus.
                       id: 73c6c44ead6737a3449f71cf9d86d53d
                       role:
                         kind: builder
                         service_key: b
+                      subject:
+                        kind: missing_setup_copy
+                        state: held_for_setup
+                        target_id: 592dfbd056af2253afdd30b581624d0a
             required:
                 - version
                 - team

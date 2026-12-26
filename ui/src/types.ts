@@ -1224,7 +1224,8 @@ export interface ResolveDesignUpdateRequestBody {
 }
 
 export interface ResolveWorkingCopyUpdateRequestBody {
-  resolution: "finish" | "restore" | "release" | "recreate" | "release_deleted";
+  resolution: "finish" | "restore" | "release" | "release_deleted";
+  review_version: string;
 }
 
 export interface ResolvedWorkingCopyIndex {
@@ -1238,8 +1239,12 @@ export interface RestoreDesignRevisionRequestBody {
   target_revision: string;
 }
 
-export interface RetryWorkingCopyRecreationRequestBody {
-  preparation_id: string;
+export interface RestoreMissingWorkingCopyRequestBody {
+  review_version: string;
+}
+
+export interface RestoreMissingWorkingCopyResponseBody {
+  outcome: "released" | "held";
 }
 
 export interface RevisedBriefWording {
@@ -2499,12 +2504,29 @@ export interface WorkingCopyPreparation {
   id: string;
 }
 
+export interface WorkingCopyReconciliation {
+  branch?: string;
+  paths: string[];
+  reason: "changed_files" | "ignored_files" | "unchecked_files" | "unkept_commit" | "other_branch" | "later_commits" | "unrelated_commits" | "different_report" | "additional_entries";
+}
+
+export interface WorkingCopySetupSource {
+  branch?: string;
+  commit: string;
+  files: WorkingCopyUpdateFile[];
+  next_page?: string;
+  offset: number;
+  previous_page?: string;
+  staged_edits: boolean;
+  total_paths: number;
+}
+
 export interface WorkingCopyUpdate {
-  branch: string;
   busy: boolean;
   folder: string;
   id: string;
   role: ({ "kind": "builder"; "service_key": string } | { "kind": "test_writer" });
+  subject: ({ "branch": string; "kind": "branch_update" } | { "kind": "missing_setup_copy"; "state": "offered" | "held_for_setup" | "held"; "target_id": string });
 }
 
 export interface WorkingCopyUpdateFile {
@@ -2513,11 +2535,17 @@ export interface WorkingCopyUpdateFile {
 }
 
 export interface WorkingCopyUpdateReview {
+  branch_in_use_reason?: string;
   comparison_available: boolean;
   files: WorkingCopyUpdateFile[];
-  next_offset?: number;
+  next_page?: string;
+  offset: number;
+  previous_page?: string;
   previous_preparation?: WorkingCopyPreparation;
-  status: "ready_to_finish" | "ready_to_restore" | "ready_to_release" | "ready_to_release_report_again" | "ready_to_recreate" | "ready_to_release_deleted" | "restore_blocked" | "mixed" | "paused" | "copy_replaced" | "busy" | "git_index_locked" | "evidence_missing" | "registration_unverified" | "registration_gone" | "registration_changed" | "registration_locked" | "staged_state_unusable" | "recreation_unsupported";
+  reconciliation?: WorkingCopyReconciliation;
+  review_version: string;
+  setup_source?: WorkingCopySetupSource;
+  status: "ready_to_finish" | "ready_to_restore" | "ready_to_release" | "ready_to_release_report_again" | "ready_to_recreate" | "ready_to_release_deleted" | "ready_to_release_moved" | "restore_blocked" | "mixed" | "paused" | "copy_replaced" | "busy" | "git_index_locked" | "evidence_missing" | "registration_gone" | "registration_changed" | "branch_in_use" | "registration_locked" | "staged_state_unusable" | "recreation_unsupported" | "needs_reconciliation" | "inspection_incomplete" | "waiting_for_tester_check";
   total_paths: number;
 }
 
@@ -2671,7 +2699,8 @@ export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 export type GetWorkspaceRequest = Record<string, never>;
 
 export interface GetWorkingCopyUpdateRequest {
-  "offset"?: number;
+  "page"?: string;
+  "staged_page"?: string;
   "update_id": string;
 }
 
@@ -2682,7 +2711,7 @@ export interface GetWorkingCopyUpdateFileRequest {
 
 export type ResolveWorkingCopyUpdateRequest = ResolveWorkingCopyUpdateRequestBody & { "update_id": string };
 
-export type RetryWorkingCopyRecreationRequest = RetryWorkingCopyRecreationRequestBody & { "update_id": string };
+export type RestoreMissingWorkingCopyRequest = RestoreMissingWorkingCopyRequestBody & { "update_id": string };
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -3082,7 +3111,7 @@ export interface Operations {
   get_working_copy_update: { request: GetWorkingCopyUpdateRequest; result: WorkingCopyUpdateReview; failure: ServerError };
   get_working_copy_update_file: { request: GetWorkingCopyUpdateFileRequest; result: FileChangeDetail; failure: ServerError };
   resolve_working_copy_update: { request: ResolveWorkingCopyUpdateRequest; result: undefined; failure: ServerError };
-  retry_working_copy_recreation: { request: RetryWorkingCopyRecreationRequest; result: undefined; failure: ServerError };
+  restore_missing_working_copy: { request: RestoreMissingWorkingCopyRequest; result: RestoreMissingWorkingCopyResponseBody; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   rerun_baseline_check: { request: RerunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   retry_check_cleanup: { request: RetryCheckCleanupRequest; result: BaselineCheck; failure: ServerError };
@@ -3258,8 +3287,11 @@ function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
 
 function encodeGetWorkingCopyUpdate(request: GetWorkingCopyUpdateRequest): EncodedRequest {
   const query = new URLSearchParams();
-  if (request.offset !== undefined) {
-    query.set("offset", String(request.offset));
+  if (request.page !== undefined) {
+    query.set("page", String(request.page));
+  }
+  if (request.staged_page !== undefined) {
+    query.set("staged_page", String(request.staged_page));
   }
   const search = query.toString();
   return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + (search === "" ? "" : "?" + search), body: undefined };
@@ -3274,9 +3306,9 @@ function encodeResolveWorkingCopyUpdate(request: ResolveWorkingCopyUpdateRequest
   return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/resolve", body: JSON.stringify(payload) };
 }
 
-function encodeRetryWorkingCopyRecreation(request: RetryWorkingCopyRecreationRequest): EncodedRequest {
+function encodeRestoreMissingWorkingCopy(request: RestoreMissingWorkingCopyRequest): EncodedRequest {
   const { update_id: _update_id, ...payload } = request;
-  return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/retry-recreation", body: JSON.stringify(payload) };
+  return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/restore-missing", body: JSON.stringify(payload) };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -3929,7 +3961,7 @@ function decodeResolveWorkingCopyUpdateFailure(_status: number, value: unknown):
   return isServerError(value);
 }
 
-function decodeRetryWorkingCopyRecreationFailure(_status: number, value: unknown): value is Operations["retry_working_copy_recreation"]["failure"] {
+function decodeRestoreMissingWorkingCopyFailure(_status: number, value: unknown): value is Operations["restore_missing_working_copy"]["failure"] {
   return isServerError(value);
 }
 
@@ -4379,7 +4411,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_working_copy_update: { method: "GET", success: 200, encode: encodeGetWorkingCopyUpdate, decode: isWorkingCopyUpdateReview, decodeFailure: decodeGetWorkingCopyUpdateFailure },
   get_working_copy_update_file: { method: "GET", success: 200, encode: encodeGetWorkingCopyUpdateFile, decode: isFileChangeDetail, decodeFailure: decodeGetWorkingCopyUpdateFileFailure },
   resolve_working_copy_update: { method: "POST", success: 204, encode: encodeResolveWorkingCopyUpdate, decode: isNoContent, decodeFailure: decodeResolveWorkingCopyUpdateFailure },
-  retry_working_copy_recreation: { method: "POST", success: 204, encode: encodeRetryWorkingCopyRecreation, decode: isNoContent, decodeFailure: decodeRetryWorkingCopyRecreationFailure },
+  restore_missing_working_copy: { method: "POST", success: 200, encode: encodeRestoreMissingWorkingCopy, decode: isRestoreMissingWorkingCopyResponseBody, decodeFailure: decodeRestoreMissingWorkingCopyFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
   retry_check_cleanup: { method: "POST", success: 200, encode: encodeRetryCheckCleanup, decode: isBaselineCheck, decodeFailure: decodeRetryCheckCleanupFailure },
@@ -12197,7 +12229,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "ResolveWorkingCopyUpdateRequestBody": {
     "type": "object",
     "required": [
-      "resolution"
+      "resolution",
+      "review_version"
     ],
     "properties": {
       "resolution": {
@@ -12206,9 +12239,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "finish",
           "restore",
           "release",
-          "recreate",
           "release_deleted"
         ]
+      },
+      "review_version": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -12249,14 +12284,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "RetryWorkingCopyRecreationRequestBody": {
+  "RestoreMissingWorkingCopyRequestBody": {
     "type": "object",
     "required": [
-      "preparation_id"
+      "review_version"
     ],
     "properties": {
-      "preparation_id": {
+      "review_version": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RestoreMissingWorkingCopyResponseBody": {
+    "type": "object",
+    "required": [
+      "outcome"
+    ],
+    "properties": {
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "released",
+          "held"
+        ]
       }
     },
     "additionalProperties": false
@@ -19307,19 +19358,91 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkingCopyReconciliation": {
+    "type": "object",
+    "required": [
+      "reason",
+      "paths"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "paths": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "changed_files",
+          "ignored_files",
+          "unchecked_files",
+          "unkept_commit",
+          "other_branch",
+          "later_commits",
+          "unrelated_commits",
+          "different_report",
+          "additional_entries"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopySetupSource": {
+    "type": "object",
+    "required": [
+      "commit",
+      "staged_edits",
+      "files",
+      "offset",
+      "total_paths"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkingCopyUpdateFile"
+        }
+      },
+      "next_page": {
+        "type": "string"
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "previous_page": {
+        "type": "string"
+      },
+      "staged_edits": {
+        "type": "boolean"
+      },
+      "total_paths": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkingCopyUpdate": {
     "type": "object",
     "required": [
       "id",
       "role",
       "folder",
-      "branch",
+      "subject",
       "busy"
     ],
     "properties": {
-      "branch": {
-        "type": "string"
-      },
       "busy": {
         "type": "boolean"
       },
@@ -19367,6 +19490,58 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      },
+      "subject": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "branch",
+              "kind"
+            ],
+            "properties": {
+              "branch": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "branch_update"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "target_id",
+              "state",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "missing_setup_copy"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "offered",
+                  "held_for_setup",
+                  "held"
+                ]
+              },
+              "target_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -19391,11 +19566,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "status",
+      "review_version",
       "files",
       "comparison_available",
+      "offset",
       "total_paths"
     ],
     "properties": {
+      "branch_in_use_reason": {
+        "type": "string"
+      },
       "comparison_available": {
         "type": "boolean"
       },
@@ -19405,12 +19585,27 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/WorkingCopyUpdateFile"
         }
       },
-      "next_offset": {
+      "next_page": {
+        "type": "string"
+      },
+      "offset": {
         "type": "integer",
-        "minimum": 1
+        "minimum": 0
+      },
+      "previous_page": {
+        "type": "string"
       },
       "previous_preparation": {
         "$ref": "#/$defs/WorkingCopyPreparation"
+      },
+      "reconciliation": {
+        "$ref": "#/$defs/WorkingCopyReconciliation"
+      },
+      "review_version": {
+        "type": "string"
+      },
+      "setup_source": {
+        "$ref": "#/$defs/WorkingCopySetupSource"
       },
       "status": {
         "type": "string",
@@ -19421,6 +19616,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "ready_to_release_report_again",
           "ready_to_recreate",
           "ready_to_release_deleted",
+          "ready_to_release_moved",
           "restore_blocked",
           "mixed",
           "paused",
@@ -19428,12 +19624,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "busy",
           "git_index_locked",
           "evidence_missing",
-          "registration_unverified",
           "registration_gone",
           "registration_changed",
+          "branch_in_use",
           "registration_locked",
           "staged_state_unusable",
-          "recreation_unsupported"
+          "recreation_unsupported",
+          "needs_reconciliation",
+          "inspection_incomplete",
+          "waiting_for_tester_check"
         ]
       },
       "total_paths": {
@@ -20702,6 +20901,11 @@ export function isRepositoryFindingFilePage(value: unknown): value is Repository
 // isRepositoryMigration validates a parsed answer against the generated RepositoryMigration schema.
 export function isRepositoryMigration(value: unknown): value is RepositoryMigration {
   return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
+}
+
+// isRestoreMissingWorkingCopyResponseBody validates a parsed answer against the generated RestoreMissingWorkingCopyResponseBody schema.
+export function isRestoreMissingWorkingCopyResponseBody(value: unknown): value is RestoreMissingWorkingCopyResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/RestoreMissingWorkingCopyResponseBody" });
 }
 
 // isRoleAgentModel validates a parsed answer against the generated RoleAgentModel schema.

@@ -18,6 +18,8 @@ import (
 	"io/fs"
 	"sync"
 
+	"go.opentelemetry.io/otel/trace"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -196,9 +198,12 @@ func (r *reportChecker) checkWaitingReportCopy(id reportIdentity) error {
 // working-copy turn. It observes the report's pinned copy. When that copy is
 // gone, the review stays: a folder away from its path is refused until it
 // returns, and a replaced copy, or a report without its pin, saves the
-// report's could_not_run verdict with its coverage.
+// report's could_not_run verdict with its coverage. Any other failure to read
+// the copy is the check's own read failure: span records it, and retry names
+// the control that repeats the check.
 func (c *ControlPlane) recheckReportedTesterCopy(
-	ctx context.Context, workspace string, build buildFile, review selectedCopyReview,
+	ctx context.Context, span trace.Span, workspace string, build buildFile, review selectedCopyReview,
+	retry string,
 ) error {
 	// reportMu first: a verdict saved here is serialized with the checker's,
 	// and no report is accepted until it is released. A report accepted while
@@ -217,7 +222,7 @@ func (c *ControlPlane) recheckReportedTesterCopy(
 	}
 	pin, origin := c.reports.takeReportCopy(id)
 	if origin == reportCopyLost {
-		return c.refuseGoneReportCopy(id, errReportCopyLost)
+		return c.refuseGoneReportCopy(id, review, retry, errReportCopyLost)
 	}
 	err = pin.Check()
 	var observation workingCopyObservation
@@ -236,27 +241,27 @@ func (c *ControlPlane) recheckReportedTesterCopy(
 	c.reports.returnReportCopy(id, pin)
 	switch {
 	case reportCopyGone(err):
-		return c.refuseGoneReportCopy(id, err)
+		return c.refuseGoneReportCopy(id, review, retry, err)
 	case err != nil:
-		return genhighbay.MakeUnavailable(err)
+		return workingCopyReadFailure(span, review.workerName(), review.role().Folder, retry, err)
 	}
-	return c.refuseGoneReportCopy(id, c.finishWorkingCopyReview(ctx, workspace, review, observation))
+	return c.refuseGoneReportCopy(id, review, retry, c.finishWorkingCopyReview(ctx, workspace, review, observation))
 }
 
-// refuseGoneReportCopy answers Check again when err says the copy the
-// waiting report id was made in is gone (reportCopyGone), keeping the
-// review: a folder away from its path is refused until it returns, and any
-// other gone copy saves id's could_not_run verdict. Any other err returns as
-// it is. The caller holds reportMu.
-func (c *ControlPlane) refuseGoneReportCopy(id reportIdentity, err error) error {
+// refuseGoneReportCopy answers Check again of review when err says the copy
+// the waiting report id was made in is gone (reportCopyGone), keeping the
+// review: a folder away from its path gets the same missing-copy refusal as
+// any review, naming retry, until it returns, and any other gone copy saves
+// id's could_not_run verdict. Any other err returns as it is. The caller
+// holds reportMu.
+func (c *ControlPlane) refuseGoneReportCopy(
+	id reportIdentity, review selectedCopyReview, retry string, err error,
+) error {
 	switch {
 	case !reportCopyGone(err):
 		return err
 	case errors.Is(err, testwriter.ErrCopyTemporarilyMissing):
-		return genhighbay.MakeConflict(errors.New(
-			"The Tester's working copy is not in the .highbay-tests folder of the project. " +
-				"Return it there, then select Check again.",
-		))
+		return genhighbay.MakeUnavailable(missingWorkingCopy(review.workerName(), review.role().Folder, "select "+retry))
 	}
 	verdict := reportCopyVerdict(err)
 	_, current, saveErr := c.reports.saveVerdict(id, verdict, "", false)

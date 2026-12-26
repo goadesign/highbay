@@ -342,6 +342,29 @@ async function evaluate(tab, expression, sessionId = tab.sessionId, contextId) {
   return result.value;
 }
 
+// FOCUS_DESCRIPTION names the focused element for a failure message: its tag,
+// then its role, id and aria-label when present. It never reads a field's
+// value or an element's text.
+const FOCUS_DESCRIPTION = `(() => {
+  const active = document.activeElement;
+  if (active === null || active === document.body) return "the page body";
+  const parts = [active.tagName.toLowerCase()];
+  for (const name of ["role", "id", "aria-label"]) {
+    const value = active.getAttribute(name);
+    if (value) parts.push(name + "=" + JSON.stringify(value));
+  }
+  return parts.join(" ");
+})()`;
+
+// waitOrFail waits for condition. On timeout it throws message, then the
+// focused element and the page's visible text, each under its own label.
+async function waitOrFail(tab, condition, message) {
+  if (!(await until(tab, condition)).timed_out) return;
+  const focused = await evaluate(tab, FOCUS_DESCRIPTION);
+  const text = await evaluate(tab, "document.body.innerText");
+  throw new Error(`${message}.\nFocused element: ${focused}\nPage text:\n${text}`);
+}
+
 async function until(tab, expression) {
   const deadline = Date.now() + STEP_TIMEOUT_MS;
   for (;;) {
@@ -2278,6 +2301,7 @@ async function main() {
     else if (input.interrupted_copy_update) await runInterruptedCopyUpdateScenario(dt, input);
     else if (input.release_deleted_copy) await runDeletedCopyReleaseScenario(dt, input);
     else if (input.legacy_copy_update) await runLegacyCopyUpdateScenario(dt, input);
+    else if (input.setup_copy_restore) await runSetupCopyRestoreScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.migration_plan_action) await runMigrationPlanActionScenario(dt, input);
@@ -2431,9 +2455,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(input.change) + "#link=" + input.link);
   const browse = `Array.from(document.querySelectorAll('main button'))
     .find(button => button.textContent.trim() === 'Review files')`;
-  const wait = async (condition, message) => {
-    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
-  };
+  const wait = (condition, message) => waitOrFail(tab, condition, message);
   // Select the service so the reader stays on its row when Verify becomes ready.
   const service = `document.querySelector('.build-list [data-build-stage="service"]')`;
   await wait(`Boolean(${service})`, "Build did not show its service");
@@ -2812,6 +2834,27 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
     "Closing files after the next target did not return to Review files");
 
+  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
+    }
+  };
+  const overview = "GET /workspace/overview";
+  const unavailable = { status: 503, body: {
+    name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
+  } };
+  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  const beginBuildReconnect = async () => {
+    await gateRequest(overview, "hold");
+    await gateRequest("GET /change-updates", "reply", unavailable);
+    await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
+  };
+  const finishBuildReconnect = async () => {
+    await gateRequest(overview, "wait-held");
+    await gateRequest(overview, "release");
+    await wait(`!(${reconnecting})`, "The fresh overview did not restore the workspace");
+  };
+
   // With the service's files open, the owner adds a ready change from Build.
   // The added change becomes the build's design source and the page moves
   // from the change's address to the Build address; the files and the
@@ -2838,9 +2881,31 @@ async function runWorkingCopyReviewScenario(dt, input) {
   if (!ready.ok) throw new Error("Could not publish the fixture's ready change");
   const add = `Array.from(document.querySelectorAll('main button')).find(button => button.textContent.trim() === 'Add to this build now')`;
   await wait(`Boolean(${add})`, "Build did not offer the ready change");
-  await evaluate(tab, `(${add}).click()`);
+  // A reconnect while Add is focused keeps the person's place, and no
+  // press reaches the server until a fresh read restores the workspace.
+  const additions = () => tab.requests.filter(({ method, url }) =>
+    method === "POST" && new URL(url).pathname === "/build/target").length;
+  const additionsBefore = additions();
+  await evaluate(tab, `window.highbayAddOpener = (${add}), window.highbayAddOpener.focus(), true`);
+  await beginBuildReconnect();
+  await wait(`(() => {
+    const button = (${add});
+    return button === window.highbayAddOpener && document.activeElement === button && !button.disabled &&
+      button.getAttribute('aria-disabled') === 'true' && button.matches(':focus-visible');
+  })()`, "Add to this build now lost focus during reconnect");
+  await pressEnter(tab);
+  await tapKey(" ", 32, "Space");
+  await evaluate(tab, `(${add}).click(), true`);
+  if (additions() !== additionsBefore || !await evaluate(tab, `document.activeElement === window.highbayAddOpener`)) {
+    throw new Error("Add to this build now acted or lost focus before the overview returned");
+  }
+  await finishBuildReconnect();
+  await wait(`document.activeElement === window.highbayAddOpener && !window.highbayAddOpener.hasAttribute('aria-disabled')`,
+    "The fresh overview did not restore Add to this build now in place");
+  await pressEnter(tab);
   await wait(`location.search === '?view=build' && ${included("Hold refunds for returns")}`,
     "Add did not move the page to the Build address with both changes");
+  if (additions() !== additionsBefore + 1) throw new Error("Add to this build now did not send exactly one addition");
   await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected}`,
     "Adding a change closed the service's files or its selected row");
 
@@ -2849,26 +2914,6 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const actions = `document.querySelector('[aria-label="Actions for Hold refunds for returns"]')`;
   const dialogOpen = `Boolean(document.querySelector('#build-set-aside[open]'))`;
   const confirmSetAside = `Array.from(document.querySelectorAll('#build-set-aside[open] button')).find(button => button.textContent.trim() === 'Set aside')`;
-  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
-    for (const type of ["keyDown", "keyUp"]) {
-      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
-    }
-  };
-  const overview = "GET /workspace/overview";
-  const unavailable = { status: 503, body: {
-    name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
-  } };
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
-  const beginBuildReconnect = async () => {
-    await gateRequest(overview, "hold");
-    await gateRequest("GET /change-updates", "reply", unavailable);
-    await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
-  };
-  const finishBuildReconnect = async () => {
-    await gateRequest(overview, "wait-held");
-    await gateRequest(overview, "release");
-    await wait(`!(${reconnecting})`, "The fresh overview did not restore the workspace");
-  };
   // Returning to the tab starts the fresh read without waiting for the
   // background retry. Use this only after checking focus while offline.
   const returnToBuildTab = async () => {
@@ -2925,7 +2970,10 @@ async function runWorkingCopyReviewScenario(dt, input) {
     .some(link => link.textContent.trim() === 'Hold refunds for returns')`;
   await wait(`!(${dialogOpen}) && ${requestStillShown} && ${shipmentsSelected} && ${earlierFiles}`,
     "Escape during reconnect did not dismiss Set aside and preserve the request and earlier files");
-  await verifySetAsideFocus("a dismissed");
+  // The request's actions stay through a reconnect, so focus returns to
+  // them as it does when the page is current.
+  await wait(`document.activeElement === (${actions})`,
+    "Escape during reconnect did not return focus to the request's actions");
   await returnToBuildTab();
   await finishBuildReconnect();
   await wait(included("Hold refunds for returns"), "The fresh overview did not restore the request actions");
@@ -3035,8 +3083,10 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
-// runLegacyCopyUpdateScenario reviews an older hold without touching Git and
-// releases it after the original returns, with the warning to report again.
+// runLegacyCopyUpdateScenario reviews an older hold with deliberate
+// restoration readiness while missing, then releases it after the original
+// returns — confirming earlier stopped-attempt preservation when present and
+// settling only the exact pending report.
 async function runLegacyCopyUpdateScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -3044,11 +3094,19 @@ async function runLegacyCopyUpdateScenario(dt, input) {
   await navigate(tab, project + "#link=" + input.link);
   const button = (name, scope) => `Array.from(document.querySelectorAll(${JSON.stringify(scope + " button")}))
     .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  const paneButton = (name) => `Array.from(document.querySelectorAll(".dp button"))
+    .find(button => !button.closest("dialog") && button.textContent.trim() === ${JSON.stringify(name)})`;
   const review = button("Review working copy", "main");
-  const again = button("Check again", ".dp");
-  const release = button("Release working copy", ".dp");
-  const recreate = button("Recreate from staged changes", ".dp");
-  const retry = button("Try again with a new copy", ".dp");
+  const again = paneButton("Check again");
+  const release = paneButton("Release working copy");
+  const recreateBranch = paneButton("Recreate copy");
+  const retry = paneButton("Create new copy");
+  const copyDestination = paneButton("Copy destination path");
+  const copyPrevious = paneButton("Copy stopped attempt path");
+  const confirmDialogSelector = "dialog[id^=copy-resolve-confirm-][open]";
+  const confirmDialog = `document.querySelector(${JSON.stringify(confirmDialogSelector)})`;
+  const cancelConfirm = button("Cancel", confirmDialogSelector);
+  const submitConfirm = button("Release working copy", confirmDialogSelector);
   const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
   const back = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
   const wait = async (condition, message) => {
@@ -3068,12 +3126,13 @@ async function runLegacyCopyUpdateScenario(dt, input) {
 
   await wait(`Boolean(${review})`, "Project did not show the saved working copy update after restart");
   await activate(review);
-  const held = `Boolean(${again}) && Boolean(${openFile}) && !(${recreate}) && !(${retry}) && !(${release})`;
-  await wait(held, "The review offered a Git action on an unverified copy");
   if (input.previous_preparation) {
-    await wait(`document.querySelector(".dp")?.textContent.includes(${JSON.stringify(input.previous_preparation)})`,
-      "The held copy did not show the earlier preparation");
-    await capture("legacy-copy-still-held", again);
+    await wait(`Boolean(${retry}) && Boolean(${again}) && Boolean(${openFile})
+      && Boolean(${copyDestination}) && Boolean(${copyPrevious})
+      && document.querySelector(".dp")?.textContent.includes(${JSON.stringify(input.previous_preparation)})
+      && document.querySelector(".dp")?.textContent.includes("Staged changes in Git now")`,
+    "The missing legacy copy with earlier preparation did not show retry, both copy paths, and staged section");
+    await capture("legacy-copy-missing-with-preparation", retry);
     await activate(openFile);
     await wait(`document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")`,
       "The committed diff was not available while the copy was held");
@@ -3081,7 +3140,11 @@ async function runLegacyCopyUpdateScenario(dt, input) {
     await activate(back);
     await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the changed file");
   } else {
-    await capture("legacy-copy-held-without-preparation", again);
+    await wait(`Boolean(${recreateBranch}) && Boolean(${again}) && Boolean(${openFile})
+      && Boolean(${copyDestination}) && !(${release})
+      && document.querySelector(".dp")?.textContent.includes("Staged changes in Git now")`,
+    "The missing legacy copy did not offer deliberate restoration from current staging");
+    await capture("legacy-copy-missing-without-preparation", recreateBranch);
   }
 
   const moved = await fetch(input.origin + "/__test/act", {
@@ -3093,21 +3156,184 @@ async function runLegacyCopyUpdateScenario(dt, input) {
   const newReads = tab.requests.filter(copyReviewReads).length + 1;
   await activate(again);
   assert.ok(await settle(tab, copyReviewReads, newReads), "Check again did not read the returned copy");
-  if (input.previous_preparation) {
-    await wait(`${held} && !(${again}).disabled`, "The returned copy stopped holding the earlier preparation");
-    await capture("legacy-copy-returned-with-preparation", again);
-    await dt.send("Target.closeTarget", { targetId: tab.targetId });
-    return;
-  }
   await wait(`Boolean(${release}) &&
     document.getElementById((${release}).getAttribute("aria-describedby"))?.textContent.includes("submit a new report")`,
   "Release did not show the required report warning");
-  await capture("legacy-copy-release-requires-report", release);
-  await activate(release);
+  if (input.previous_preparation) {
+    await wait(`Boolean(${copyPrevious}) && document.querySelector(".dp")?.textContent.includes(${JSON.stringify(input.previous_preparation)})`,
+      "Returned legacy copy lost the earlier stopped attempt path");
+    await capture("legacy-copy-returned-with-preparation", release);
+    await activate(release);
+    await wait(`Boolean(${confirmDialog}) && document.activeElement === (${cancelConfirm})
+      && (${confirmDialog}).textContent.includes(${JSON.stringify(input.previous_preparation)})
+      && (${confirmDialog}).textContent.includes("leaves this folder untouched")
+      && (${confirmDialog}).textContent.includes("Could not run")`,
+    "Release with earlier preparation did not open Cancel-first informed confirmation");
+    await capture("legacy-copy-confirm-release-with-preparation", cancelConfirm);
+    await pressEnter(tab);
+    await wait(`!(${confirmDialog}) && document.activeElement === (${release})`,
+      "Cancel did not return focus to Release working copy");
+    await activate(release);
+    await wait(`Boolean(${submitConfirm})`, "Reopening confirmation did not show Release working copy");
+    await activate(submitConfirm);
+  } else {
+    await capture("legacy-copy-release-requires-report", release);
+    await activate(release);
+  }
   await wait(`!document.querySelector(".dp") && !(${review})`, "Release did not clear the review");
   await navigate(tab, project);
   await wait(`Boolean(document.querySelector('main[data-view="project"]')) && !(${review})`,
     "Reopening Project did not show the released state");
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// runSetupCopyRestoreScenario exercises missing setup-copy offer -> inspect
+// staged file diff -> deliberate restoration -> stays held -> clean & release.
+async function runSetupCopyRestoreScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  const project = input.origin + "/views";
+  await navigate(tab, project + "#link=" + input.link);
+  const button = (name, scope = "main") => `Array.from(document.querySelectorAll(${JSON.stringify(scope + " button")}))
+    .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  const paneButton = (name) => `Array.from(document.querySelectorAll(".dp button"))
+    .find(button => !button.closest("dialog") && button.textContent.trim() === ${JSON.stringify(name)})`;
+  const review = button("Review working copy");
+  const recreateStaged = paneButton("Recreate copy");
+  const release = paneButton("Release working copy");
+  const checkAgain = paneButton("Check again");
+  const dialogSelector = "dialog[id^=copy-recreate-][open]";
+  const confirmDialog = `document.querySelector(${JSON.stringify(dialogSelector)})`;
+  const cancelRestore = button("Cancel", dialogSelector);
+  const confirmRestore = button("Recreate copy", dialogSelector);
+  const openStaged = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.staged_file + '"]')})`;
+  const back = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
+  const wait = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
+  };
+  const activate = async (node) => {
+    await evaluate(tab, `(${node}).focus()`);
+    await pressEnter(tab);
+  };
+  const viewports = BRIEF_VIEWPORTS.filter(([width]) => [1920, 1440, 1280, 390].includes(width));
+  const capture = async (name, node) => {
+    await captureBriefScreens(tab, input.capture_directory, name, async () => {
+      await evaluate(tab, `(${node})?.scrollIntoView({ block: "nearest" }), true`);
+    }, viewports);
+    await setViewport(tab, 1440, 900);
+  };
+
+  await wait(`Boolean(${review})`, "Project did not show the missing setup working copy notice");
+  await activate(review);
+  await wait(`Boolean(${recreateStaged}) && Boolean(${openStaged})
+    && document.querySelector(".dp")?.textContent.includes("Staged changes in Git now")`,
+  "Setup copy review did not show staged file list and restore action");
+  await capture("setup-copy-offer-staged", recreateStaged);
+
+  await activate(openStaged);
+  await wait(`document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+kept staged draft")`,
+    "Staged file diff could not be opened");
+  await capture("setup-copy-staged-diff", back);
+  await activate(back);
+  await wait(`document.activeElement === (${openStaged})`, "Back did not return focus to staged file row");
+
+  await activate(recreateStaged);
+  await wait(`Boolean(${confirmDialog}) && document.activeElement === (${cancelRestore})
+    && (${confirmDialog}).textContent.includes("Destination folder:")`,
+  "Setup copy restoration did not open Cancel-first modal naming destination");
+  // Verify on phone that the sheet sits cleanly below the wrapped header and
+  // the confirmation modal's primary button fits on a single line.
+  await setViewport(tab, 390, 844);
+  const phoneRestoreCheck = await evaluate(tab, `(() => {
+    const bar = document.querySelector(".workspace-bar")?.getBoundingClientRect();
+    const dp = document.querySelector(".dp")?.getBoundingClientRect();
+    const btn = (${confirmRestore})?.getBoundingClientRect();
+    return { barBottom: bar?.bottom ?? 0, dpTop: dp?.top ?? 0, btnHeight: btn?.height ?? 0 };
+  })()`);
+  assert(phoneRestoreCheck.dpTop >= phoneRestoreCheck.barBottom - 1,
+    `Phone detail sheet overlapped wrapped workspace bar: ${JSON.stringify(phoneRestoreCheck)}`);
+  assert(phoneRestoreCheck.btnHeight > 0 && phoneRestoreCheck.btnHeight <= 48,
+    `Phone modal primary button wrapped onto multiple lines: ${JSON.stringify(phoneRestoreCheck)}`);
+  await setViewport(tab, 1440, 900);
+  const desktopShrinkCheck = await evaluate(tab, `(() => {
+    const bar = document.querySelector(".workspace-bar")?.getBoundingClientRect();
+    const topbar = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+    return { barHeight: bar?.height ?? 0, topbar };
+  })()`);
+  assert(desktopShrinkCheck.barHeight <= 60 && Math.abs(desktopShrinkCheck.topbar - desktopShrinkCheck.barHeight) <= 1,
+    `WorkspaceBar did not shrink --topbar-h back on desktop resize: ${JSON.stringify(desktopShrinkCheck)}`);
+  await capture("setup-copy-confirm-restore", cancelRestore);
+  await activate(confirmRestore);
+  await wait(`!(${confirmDialog}) && Boolean(${checkAgain}) && !(${recreateStaged}) && Boolean(${openStaged})`,
+    "Restored staged setup copy did not stay open with Check again and inspectable staged file");
+  const heldText = await evaluate(tab, '({ pane: document.querySelector(".dp")?.textContent ?? "", card: document.querySelector("section.adoption-card")?.textContent ?? "" })');
+  assert(heldText.pane.includes("The folder has uncommitted changes, so build setup stays stopped."),
+    `Restored setup pane did not lead with observable state: ${heldText.pane}`);
+  assert(heldText.pane.includes("Review the staged changes below and check the folder for other edits")
+    && heldText.pane.includes("Back up both outside this folder before restoring a clean checkout on the build branch")
+    && heldText.pane.includes("Staged changes in Git now")
+    && !heldText.pane.includes("clear your work")
+    && !heldText.pane.includes("save or commit"),
+  `Restored setup pane guidance mismatch: ${heldText.pane}`);
+  assert(heldText.card.includes("Build setup needs a working copy review")
+    && !heldText.card.includes("Working copy missing during build setup"),
+  `Setup card title contradicted restored copy: ${heldText.card}`);
+  // Close and reopen Review working copy to confirm the card title and staged
+  // list remain consistent across reopen too.
+  await activate('document.querySelector(".dp .dp-close")');
+  await wait(`!document.querySelector(".dp") && Boolean(${review})`, "Closing held review did not return to Work");
+  await activate(review);
+  await wait(`Boolean(${checkAgain}) && Boolean(${openStaged})
+    && document.querySelector(".dp")?.textContent.includes("Staged changes in Git now")
+    && document.querySelector("section.adoption-card")?.textContent.includes("Build setup needs a working copy review")`,
+  "Reopened restored setup copy did not keep truthful card title beside staged changes");
+  await capture("setup-copy-held-reconciliation", checkAgain);
+  await activate(openStaged);
+  await wait(`document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+kept staged draft")`,
+    "Restored copy staged file diff could not be opened");
+  await activate(back);
+  await wait(`document.activeElement === (${openStaged})`,
+    "Back from restored staged file did not return focus to staged row");
+
+  const movedExternal = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: "move-restored-to-external" }),
+  });
+  assert.equal(movedExternal.status, 204);
+  await activate(checkAgain);
+  const externalGuideLink = 'document.querySelector(\'.dp a[href="https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery"]\')';
+  await wait(`Boolean(${externalGuideLink})
+    && document.querySelector(".dp")?.textContent.includes(${JSON.stringify(input.external_dir)})
+    && (${externalGuideLink}).textContent.trim() === "How to free the branch"`,
+  "External branch holder did not show the branch_in_use message and concise clickable Reference link");
+  for (const [width, height] of viewports) {
+    await setViewport(tab, width, height);
+    const overflow = await evaluate(tab, `(() => {
+      const pane = document.querySelector(".dp");
+      const body = document.querySelector(".dp-body") ?? pane;
+      const effect = document.querySelector('.dp [id^="copy-update-effect-"]');
+      return {
+        paneScroll: body?.scrollWidth ?? 0,
+        paneClient: body?.clientWidth ?? 0,
+        effectScroll: effect?.scrollWidth ?? 0,
+        effectClient: effect?.clientWidth ?? 0,
+      };
+    })()`);
+    assert(overflow.paneScroll <= overflow.paneClient + 1 && overflow.effectScroll <= overflow.effectClient + 1,
+      `branch_in_use overflowed horizontally at ${width}x${height}: ${JSON.stringify(overflow)}`);
+  }
+  await setViewport(tab, 1440, 900);
+  await capture("setup-copy-branch-in-use", externalGuideLink);
+
+  const committed = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: "return-and-commit-setup-copy" }),
+  });
+  assert.equal(committed.status, 204);
+  await activate(checkAgain);
+  await wait(`Boolean(${release}) && !(${externalGuideLink})`, "Check again after returning and committing did not enable Release working copy");
+  await activate(release);
+  await wait(`!document.querySelector(".dp") && !(${review})`, "Release did not clear the setup hold");
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
@@ -3121,24 +3347,24 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(input.change) + "#link=" + input.link);
   const button = (name, scope = "main") => `Array.from(document.querySelectorAll(${JSON.stringify(scope + " button")}))
     .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  const paneButton = (name) => `Array.from(document.querySelectorAll(".dp button"))
+    .find(button => !button.closest("dialog") && button.textContent.trim() === ${JSON.stringify(name)})`;
   const review = button("Review working copy");
   const reviewInDetail = button("Review working copy", "#build-stage-detail");
-  const finish = button("Finish update", ".dp");
-  const release = button("Release working copy", ".dp");
-  const restore = button("Restore previous files", ".dp");
-  const recreate = button("Recreate from staged changes", ".dp");
+  const finish = paneButton("Finish update");
+  const release = paneButton("Release working copy");
+  const restore = paneButton("Restore previous files");
+  const recreate = paneButton("Recreate copy");
   const recreationDialog = 'document.querySelector("dialog[id^=copy-recreate-][open]")';
   const dismissRecreation = button("Cancel", "dialog[id^=copy-recreate-][open]");
-  const confirmRecreation = button("Recreate deleted copy", "dialog[id^=copy-recreate-][open]");
-  const retryCopy = button("Try again with a new copy", ".dp");
-  const confirmRetry = button("Try again with a new copy", "dialog[id^=copy-recreate-][open]");
+  const confirmRecreation = button("Recreate copy", "dialog[id^=copy-recreate-][open]");
+  const retryCopy = paneButton("Create new copy");
+  const confirmRetry = button("Create new copy", "dialog[id^=copy-recreate-][open]");
   const resolutions = () => tab.requests.filter(({ method, url }) => method === "POST" &&
-    (url.endsWith("/resolve") || url.endsWith("/retry-recreation")));
-  const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
+    (url.endsWith("/resolve") || url.endsWith("/restore-missing")));
+  const openFile = `document.querySelector(${JSON.stringify('.dp section[aria-labelledby^="copy-update-files-"] button[aria-label="Open ' + input.affected + '"]')})`;
   const backToFiles = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
-  const wait = async (condition, message) => {
-    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
-  };
+  const wait = (condition, message) => waitOrFail(tab, condition, message);
   const act = async (key) => {
     const response = await fetch(input.origin + "/__test/act", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
@@ -3187,8 +3413,13 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await captureCopyUpdateReference(dt, input, "project", viewports);
   await evaluate(tab, `(${review}).focus()`);
   await pressEnter(tab);
-  await wait(`Boolean(${recreate}) && Boolean(${openFile}) && document.querySelector(".dp")?.textContent.includes("Return the original")
-    && !(${finish}) && !(${release}) && !(${restore})`, "The missing copy did not explain the owner’s choices");
+  await wait(`Boolean(${recreate}) && Boolean(${openFile}) && !(${finish}) && !(${release}) && !(${restore})`,
+    "The missing copy did not show Recreate copy and the affected file list");
+  const missingText = await evaluate(tab, 'document.querySelector(".dp")?.textContent ?? ""');
+  assert(missingText.includes("The folder is missing.")
+    && missingText.includes("If you moved it, put it back and choose Check again.")
+    && missingText.includes("If you deleted it, review the staged changes below."),
+  `The missing copy did not explain moved and deleted choices: ${missingText}`);
   await capture("project-copy-update-can-recreate", recreate);
   await evaluate(tab, `(${openFile}).focus()`);
   await pressEnter(tab);
@@ -3213,8 +3444,8 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   const openRecreation = async (trigger = recreate) => {
     await evaluate(tab, `(${trigger}).focus()`);
     await pressEnter(tab);
-    await wait(`(${recreationDialog})?.textContent.includes("share its Git staging area")
-      && (${recreationDialog})?.textContent.includes("Unstaged edits")
+    await wait(`(${recreationDialog})?.textContent.includes("share the same Git state")
+      && (${recreationDialog})?.textContent.includes("unstaged, untracked, and ignored")
       && document.activeElement === (${dismissRecreation})`, "Recreation did not require informed confirmation");
   };
   await openRecreation();
@@ -3226,22 +3457,22 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await openRecreation();
   await evaluate(tab, `(${confirmRecreation}).focus()`);
   await pressEnter(tab);
-  await wait(`!(${recreationDialog}) && Boolean(${retryCopy}) && document.querySelector(".dp")?.textContent.includes("highbay-recreate-")`,
+  await wait(`!(${recreationDialog}) && Boolean(${retryCopy}) && document.querySelector(".dp")?.textContent.includes("highbay-preparation-")`,
     "Refusal did not identify the preserved preparation or offer a fresh attempt");
   assert.deepEqual(resolutions().map(({ status }) => status), [204, 409]);
   await capture("project-copy-update-can-retry-recreation", retryCopy);
   await openRecreation(retryCopy);
-  await wait(`Boolean(${confirmRetry}) && (${recreationDialog})?.textContent.includes("Files from the last attempt stay")
-    && !(${recreationDialog})?.textContent.includes("highbay-recreate-")`,
-    "The retry did not explain that the earlier files stay in the folder shown in the review");
+  await wait(`Boolean(${confirmRetry}) && (${recreationDialog})?.textContent.includes("leaves this folder untouched")
+    && (${recreationDialog})?.textContent.includes("highbay-preparation-")`,
+    "The retry did not name the actual earlier folder path and confirm leaving it untouched");
   await capture("project-copy-update-confirm-retry", dismissRecreation);
   await evaluate(tab, `(${confirmRetry}).focus()`);
   await pressEnter(tab);
   await wait(`Boolean(${restore}) && document.querySelector(".dp")?.textContent.includes("earlier assignment")
     && document.querySelector(".dp")?.textContent.includes("Stop editing this copy")
     && !(${finish}) && !(${release})`, "Recreation did not keep the obsolete update held for restoration");
-  assert.deepEqual(resolutions().map(({ status }) => status), [204, 409, 204]);
-  assert(resolutions().at(-1).url.endsWith("/retry-recreation"));
+  assert.deepEqual(resolutions().map(({ status }) => status), [204, 409, 200]);
+  assert(resolutions().at(-1).url.endsWith("/restore-missing"));
   await wait(`document.activeElement === (${restore})`,
     "Recreation did not keep keyboard focus on the next recovery action");
   await capture("project-copy-update-can-restore", restore);
@@ -3249,7 +3480,7 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await pressEnter(tab);
   await wait(`!document.querySelector(".dp") && !(${review}) && document.activeElement.id === "highbay-workspace-view"`,
     "Restoring the copy did not return focus to the project");
-  assert.deepEqual(resolutions().map(({ status }) => status), [204, 409, 204, 204]);
+  assert.deepEqual(resolutions().map(({ status }) => status), [204, 409, 200, 204]);
   await navigate(tab, project);
   await wait(`Boolean(document.querySelector("main")) && !(${review})`, "The resolved update returned after reload");
   await capture("project-copy-update-restored", 'document.getElementById("highbay-workspace-view")');
@@ -3268,7 +3499,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
     .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
   const paneButton = (name) => `Array.from(document.querySelectorAll(".dp button"))
     .find(button => !button.closest("dialog") && button.textContent.trim() === ${JSON.stringify(name)})`;
-  const paneCondition = 'document.querySelector(".dp section[aria-labelledby^=\'copy-update-condition-\']")';
+  const paneCondition = 'document.querySelector(".dp section[aria-label=\'Working copy status\']")';
   const review = button("Review working copy");
   const reviewInDetail = button("Review working copy", "#build-stage-detail");
   const checkAgain = paneButton("Check again");
@@ -3277,7 +3508,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   const releaseDeleted = paneButton("Stop waiting for missing copy");
   const finish = paneButton("Finish update");
   const restore = paneButton("Restore previous files");
-  const recreate = paneButton("Recreate from staged changes");
+  const recreate = paneButton("Recreate copy");
   const dialogSelector = "dialog[id^=copy-release-deleted-][open]";
   const releaseDialog = `document.querySelector(${JSON.stringify(dialogSelector)})`;
   const dismissRelease = button("Cancel", dialogSelector);
@@ -3290,9 +3521,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
   const backToFiles = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
   const resolutions = () => tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve"));
-  const wait = async (condition, message) => {
-    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
-  };
+  const wait = (condition, message) => waitOrFail(tab, condition, message);
   const act = async (key) => {
     const response = await fetch(input.origin + "/__test/act", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
@@ -3331,6 +3560,18 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
     for (const type of ["keyDown", "keyUp"]) {
       await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
+    }
+  };
+  // pointerPress presses and releases the mouse at the center of node.
+  const pointerPress = async (node) => {
+    const point = await evaluate(tab, `(() => {
+      const button = (${node});
+      button.scrollIntoView({ block: "center" });
+      const box = button.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await tab.dt.send("Input.dispatchMouseEvent", { ...point, type, button: "left", clickCount: 1 }, tab.sessionId);
     }
   };
   const viewports = BRIEF_VIEWPORTS.filter(([, , label]) => label !== "tablet" && label !== "small-phone");
@@ -3417,17 +3658,24 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   if (await evaluate(tab, `Boolean(${setAsideDialog}) || document.activeElement !== window.highbayEndBuildDirect`)) {
     throw new Error("Reconnecting Set aside… opened the dialog or lost focus");
   }
+  await pointerPress(endBuildDirect);
+  if (await evaluate(tab, `Boolean(${setAsideDialog}) || document.activeElement !== window.highbayEndBuildDirect`)) {
+    throw new Error("A pointer press on reconnecting Set aside… opened the dialog or lost focus");
+  }
   await returnToBuildTab();
   await finishBuildReconnect();
   await wait(`document.activeElement === window.highbayEndBuildDirect && !window.highbayEndBuildDirect.hasAttribute("aria-disabled")`,
     "Fresh overview did not restore the focused Set aside… action");
 
   await setViewport(tab, 1440, 900);
-  await pressEnter(tab);
+  await pointerPress(endBuildDirect);
   await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
-    "Reopening Set aside after reconnect did not open its confirmation dialog");
+    "A pointer press on Set aside… after reconnect did not open its confirmation dialog");
   await evaluate(tab, `(${confirmSetAside}).click()`);
-  await wait(`!(${setAsideDialog}) && (Boolean(${review}) || Boolean(${openProject}))`,
+  // Build keeps its own Review working copy until the refreshed workspace
+  // shows the ended build, so wait for the build's list to go first.
+  await wait(`!(${setAsideDialog}) && !document.querySelector('section[aria-label="In this build"]') &&
+    (Boolean(${review}) || Boolean(${openProject}))`,
     "Ending the build via Set aside did not return to Work or show Open project");
   if (await evaluate(tab, `!(${review}) && Boolean(${openProject})`)) {
     await evaluate(tab, `(${openProject}).click()`);
@@ -3467,10 +3715,39 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pressEnter(tab);
   await wait(`!(${releaseDialog}) && Boolean(${checkAgain}) && !(${releaseDeleted})
     && Boolean(document.querySelector(".dp [role='alert']"))
-    && (${paneCondition})?.textContent.includes("A file or folder is now at this path")`,
+    && (${paneCondition})?.textContent.includes("Another file, folder, or working copy is now at this path")`,
   "Returned folder did not refuse stale release confirmation and reload into neutral occupied-path guidance");
   assert.deepEqual(resolutions().map(({ status }) => status), [409]);
   await capture("deleted-copy-returned-refusal", checkAgain);
+
+  // Check again keeps its place through a reconnect: it stays focused and
+  // announced unavailable, and a key or pointer press reads nothing until a
+  // fresh overview makes it available again.
+  const reviewReads = () => tab.requests.filter(({ method, url }) => method === "GET" &&
+    url.includes("/workspace/working-copy-updates/")).length;
+  const checkAgainHeld = `(() => {
+    const button = (${checkAgain});
+    return button === window.highbayCheckAgain && document.activeElement === button && !button.disabled &&
+      button.getAttribute("aria-disabled") === "true";
+  })()`;
+  await evaluate(tab, `(window.highbayCheckAgain = ${checkAgain}).focus()`);
+  // A change-feed request may already be waiting on the server, and the
+  // failed reply goes only to the next one: hiding the tab ends the waiting
+  // request and showing it again starts that next one.
+  await gateRequest(overview, "hold");
+  await gateRequest("GET /change-updates", "reply", unavailable);
+  await returnToBuildTab();
+  await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
+  await wait(checkAgainHeld, "Reconnecting did not keep Check again focused and announced unavailable");
+  const readsWhileReconnecting = reviewReads();
+  await pressEnter(tab);
+  await pointerPress(checkAgain);
+  await wait(checkAgainHeld, "A key or pointer press on reconnecting Check again moved focus or made it available");
+  assert.equal(reviewReads(), readsWhileReconnecting, "Reconnecting Check again read the working copy review");
+  await returnToBuildTab();
+  await finishBuildReconnect();
+  await wait(`document.activeElement === window.highbayCheckAgain && !window.highbayCheckAgain.disabled &&
+    !window.highbayCheckAgain.hasAttribute("aria-disabled")`, "Fresh overview did not restore the focused Check again");
 
   // Step 6: Removing the returned folder lets Check again recover, confirm release, and survive reload.
   await act("remove-returned-copy-folder");

@@ -1,12 +1,32 @@
 // Native controls use a closed set of workspace variants and keep browser input behavior.
 import React from "react";
 
+// ActionAvailability says whether an action can run now. "reconnecting"
+// means it runs again after the workspace's next fresh read, with nothing for
+// the person to do here; "unavailable" means a lasting reason stops it.
+export type ActionAvailability = "available" | "reconnecting" | "unavailable";
+
+// ActionControl is what decides whether a native button acts: the action's
+// availability, the person's own outstanding request, a caller's lasting
+// restriction (disabled) and a caller's local reason to wait (aria-disabled).
+interface ActionControl {
+  availability?: ActionAvailability;
+  busy?: boolean;
+  disabled?: boolean;
+  "aria-disabled"?: React.AriaAttributes["aria-disabled"];
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+}
+
 type ButtonProps = Omit<React.ComponentPropsWithRef<"button">, "className" | "children"> & {
   variant?: "default" | "primary" | "secondary" | "ghost" | "step";
   // busy marks the pressed action while its reply is outstanding: the button
   // keeps focus, reads as busy and unavailable, and ignores every press,
-  // including a form's submit.
+  // including a form's submit. It alone sets aria-busy.
   busy?: boolean;
+  // availability says whether the action can run now. While the workspace
+  // reconnects the button keeps focus, reads as unavailable and ignores every
+  // press until a fresh read; a lasting reason disables it natively.
+  availability?: ActionAvailability;
 } & (
   // busyLabel replaces the button's label while busy, such as "Stopping…"
   // for "Stop migration". The button stays as wide as the wider of the two
@@ -18,7 +38,10 @@ type ButtonProps = Omit<React.ComponentPropsWithRef<"button">, "className" | "ch
 
 // Button renders an action. The primary variant identifies the action that advances the view.
 export function Button(props: ButtonProps) {
-  const { variant = "default", type = "button", busy = false, busyLabel, children, onClick, ...button } = props;
+  const {
+    variant = "default", type = "button", busy = false, busyLabel, availability, children,
+    disabled, "aria-disabled": ariaDisabled, onClick, ...button
+  } = props;
   // The label not shown is kept, invisible and unnamed, in the same column:
   // the stylesheet renders data-reserve beneath the shown label at no height.
   const label = props.busyLabel === undefined ? children : (
@@ -28,10 +51,29 @@ export function Button(props: ButtonProps) {
   );
   return (
     <button className="ui-button" type={type} data-variant={variant}
-      data-primary-action={variant === "primary" ? "true" : undefined}
-      aria-disabled={busy || undefined} aria-busy={busy || undefined}
-      onClick={busy ? (event) => event.preventDefault() : onClick} {...button}>{label}</button>
+      data-primary-action={variant === "primary" ? "true" : undefined} {...button}
+      {...actionControl({ availability, busy, disabled, "aria-disabled": ariaDisabled, onClick })}>{label}</button>
   );
+}
+
+// actionControl is the one mapping from ActionControl to a native button's
+// attributes, used by Button and by the workspace bar's own Pause button. A
+// lasting reason disables the button natively: the caller's disabled, or an
+// unavailable action unless the button is busy with the person's own request,
+// which often is what makes the action unavailable. A reconnect, the person's
+// outstanding request or a caller's local reason keeps it focusable and
+// announced unavailable, and every press, including the click a form's
+// implicit submit sends to its default button, does nothing.
+export function actionControl({
+  availability = "available", busy = false, disabled, "aria-disabled": ariaDisabled, onClick,
+}: ActionControl) {
+  const waits = busy || availability === "reconnecting" || ariaDisabled === true || ariaDisabled === "true";
+  return {
+    disabled: disabled === true || (availability === "unavailable" && !busy),
+    "aria-disabled": waits ? true : ariaDisabled,
+    "aria-busy": busy || undefined,
+    onClick: waits ? ignorePress : onClick,
+  };
 }
 
 interface LinkButtonProps extends Omit<React.ComponentPropsWithRef<"button">, "className"> {
@@ -81,4 +123,24 @@ export function TextInput({ type = "text", ...props }: Omit<React.ComponentProps
 // Checkbox changes an explicitly labeled boolean choice.
 export function Checkbox(props: Omit<React.ComponentPropsWithRef<"input">, "className" | "type">) {
   return <input className="ui-checkbox" type="checkbox" {...props} />;
+}
+
+const externalBranchRecoveryURL =
+  "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery";
+
+// ExternalBranchRecoveryLink opens the Reference section explaining how to free
+// a reserved build branch held by an external working copy (starting with the
+// locked and unknown-owner stop condition).
+export function ExternalBranchRecoveryLink() {
+  return (
+    <a className="adoption-policies" href={externalBranchRecoveryURL}
+      target="_blank" rel="noopener noreferrer">
+      How to free the branch
+    </a>
+  );
+}
+
+// ignorePress stops a press on a button that waits, including a form's submit.
+function ignorePress(event: React.MouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
 }

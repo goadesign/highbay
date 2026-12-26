@@ -36,6 +36,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/verify"
@@ -55,17 +57,26 @@ type (
 		locked bool
 	}
 
-	// emptySlot is what the project's repository registers for a copy path
-	// that holds nothing, as MakeCopy acts on it.
-	emptySlot struct {
-		// holder is a working copy at another path with the branch checked
-		// out, which MakeCopy refuses, or nil.
-		holder *listedCopy
-		// registered is set when a registration still names the path, as
-		// after the copy's folder was deleted: MakeCopy refuses with
-		// ErrFolderInUse and leaves the registration and its staged changes intact.
-		registered bool
+	// branchHolder is the working copy at another path that has a role's
+	// branch checked out, as git worktree list reports it, with what is at
+	// its path. It is comparable, so two readings of the same repository
+	// are equal.
+	branchHolder struct {
+		// branch is the branch's short name, such as highbay/tests-1.
+		branch string
+		// path is the holder's folder as Git recorded it.
+		path string
+		// entry is what is at path, read without following a link.
+		entry holderEntry
+		// locked is set when Git reports the holder's registration locked
+		// (git worktree lock).
+		locked bool
 	}
+
+	// holderEntry says what is at a branch holder's path. Only the entries'
+	// presence and type are read: none proves that Git links the folder to
+	// the project.
+	holderEntry int
 
 	// roleError wraps a sentinel error with a role-specific message so
 	// errors.Is matches the sentinel while Error names the role's folder or
@@ -131,6 +142,21 @@ var (
 	// step to take, which touches only that registration; branchInUse states
 	// the step for each case.
 	ErrBranchInUse = errors.New("the build branch is held by another working copy")
+)
+
+const (
+	// holderNothingAtPath means nothing is at the holder's path: the folder
+	// was moved or deleted, and Git cannot tell which.
+	holderNothingAtPath holderEntry = iota + 1
+	// holderNotAFolder means a file, a link or another entry that is not a
+	// folder is at the path. Highbay does not follow it or look inside.
+	holderNotAFolder
+	// holderFolderWithoutGitEntry means a folder is at the path with no
+	// .git entry in it.
+	holderFolderWithoutGitEntry
+	// holderFolderWithGitEntry means a folder is at the path with an entry
+	// named .git in it.
+	holderFolderWithGitEntry
 )
 
 // CheckIdentity reads the author and committer identity exactly as Git
@@ -213,12 +239,12 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 	case !errors.Is(err, fs.ErrNotExist):
 		return WorkingCopy{}, false, fmt.Errorf("inspect %s: %w", dir, err)
 	}
-	slot, err := readEmptySlot(ctx, project, dir, branch)
+	slot, err := observeEmptySlot(ctx, project, dir, role, branch)
 	if err != nil {
 		return WorkingCopy{}, false, err
 	}
-	if slot.holder != nil {
-		return WorkingCopy{}, false, branchInUse(*slot.holder, role, branch)
+	if slot.State == EmptySlotBranchElsewhere {
+		return WorkingCopy{}, false, slot.Refusal()
 	}
 	return WorkingCopy{}, false, nil
 }
@@ -264,19 +290,12 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 	if _, err := requireCommit(ctx, project, base); err != nil {
 		return WorkingCopy{}, err
 	}
-	slot, err := readEmptySlot(ctx, project, dir, branch)
+	slot, err := observeEmptySlot(ctx, project, dir, role, branch)
 	if err != nil {
 		return WorkingCopy{}, err
 	}
-	if slot.holder != nil {
-		return WorkingCopy{}, branchInUse(*slot.holder, role, branch)
-	}
-	if slot.registered {
-		return WorkingCopy{}, roleError{
-			sentinel: ErrFolderInUse,
-			msg: fmt.Sprintf("Highbay could not find the working copy at %s. Git still holds its registration and any staged changes. "+
-				"If you moved the folder, return it there before choosing Retry build setup.", role.Folder),
-		}
+	if err := slot.Refusal(); err != nil {
+		return WorkingCopy{}, err
 	}
 	if err := excludeFolders(ctx, project, role); err != nil {
 		return WorkingCopy{}, err
@@ -559,37 +578,44 @@ func gitFileNames(raw []byte, dir, admin string) bool {
 	return err == nil && same
 }
 
-// branchInUse names the other checkout holding branch. The owner can
-// switch an intact checkout. A missing or broken checkout may still
-// have staged work in its registration, so the refusal asks the owner
-// to preserve that state. Paths are quoted, and paths with nonprinting
-// characters are omitted so their contents cannot imitate instructions.
-func branchInUse(c listedCopy, role Role, branch string) error {
-	prefix := fmt.Sprintf("branch %s, which Highbay reserves for %s, is held by another working copy",
-		branch, role.copyName())
-	if !printableName(c.path) {
-		return roleError{
-			sentinel: ErrBranchInUse,
-			msg: prefix + ", at a path that is not shown because it holds a line break or another character " +
-				"that is not printed. Find it with git worktree list in the project and check its condition before retrying.",
-		}
-	}
-	word := shquote.Quote(c.path)
-	var problem string
-	if _, err := os.Lstat(c.path); errors.Is(err, fs.ErrNotExist) {
-		problem = fmt.Sprintf("The registered folder %s is missing.", word)
-	} else if _, err := os.Lstat(filepath.Join(c.path, ".git")); errors.Is(err, fs.ErrNotExist) {
-		problem = fmt.Sprintf("Git's working copy link is missing from %s. Check the folder and keep any files you need.", word)
+// branchInUse states why MakeCopy refuses a copy of the branch h holds for
+// role: the branch, where its holder is when the path can be shown, what is
+// at that path, and the owner's shortest next step. A lock makes the step
+// checking with whoever locked it, since the copy may be someone else's. The
+// message holds no command and never suggests removing anything. A path is
+// quoted, and one with a character that is not printed is left out so its
+// contents cannot imitate instructions.
+func branchInUse(h branchHolder, role Role) error {
+	msg := fmt.Sprintf("branch %s, which Highbay reserves for %s, is held by another working copy",
+		h.branch, role.copyName())
+	if printableName(h.path) {
+		msg += " at " + shquote.Quote(h.path) + "."
 	} else {
-		return roleError{
-			sentinel: ErrBranchInUse,
-			msg:      fmt.Sprintf("%s: %s has it checked out; switch that folder to another branch, then try again", prefix, word),
-		}
+		msg += " at a path not shown because it holds a character that is not printed."
 	}
-	msg := prefix + ". " + problem + " The registration can still hold staged changes. " +
-		"If you have the original working copy, return it before retrying."
-	if c.locked {
-		msg += " Git has locked the registration. Check with the person who locked it before changing it."
+	switch h.entry {
+	case holderNothingAtPath:
+		msg += " Nothing is there now; Git cannot tell whether it was moved or deleted, and its registration " +
+			"may still hold staged changes."
+	case holderNotAFolder:
+		msg += " Something other than a folder is there; Highbay did not look inside."
+	case holderFolderWithoutGitEntry:
+		msg += " The folder there has no .git entry, and its registration may still hold staged changes."
+	}
+	switch {
+	case h.locked:
+		msg += " Git has locked its registration, so it may be someone else's: check with whoever locked it " +
+			"before changing anything."
+	case h.entry == holderNothingAtPath:
+		msg += " If you moved it, reconnect it where it is now; if it was deleted, recover it, then try again."
+	case h.entry == holderNotAFolder:
+		msg += " Check what it is before changing anything."
+	case h.entry == holderFolderWithoutGitEntry:
+		msg += " If it is your copy, keep its files, reconnect it and switch it to a new branch at the same " +
+			"commit, then try again."
+	default:
+		msg += " If it is your copy of this project, switch it to a new branch at the same commit, which " +
+			"keeps its changes, then try again."
 	}
 	return roleError{sentinel: ErrBranchInUse, msg: msg}
 }
@@ -620,26 +646,80 @@ func listCopies(ctx context.Context, project string) ([]listedCopy, error) {
 	return listed, nil
 }
 
-// readEmptySlot reads what the project's repository registers for dir, a
-// copy path that holds nothing, before a copy of branch is made there.
-// MakeCopy and InspectEmptySlot both use it, so the slot InspectEmptySlot
-// reports free is one MakeCopy fills without removing anything.
-func readEmptySlot(ctx context.Context, project, dir, branch string) (emptySlot, error) {
+// observeEmptySlot reads what the project's repository registers for dir, a
+// copy path of role that holds nothing, before a copy of branch is made
+// there: a working copy at another path that holds branch, with what is at
+// its path, before a registration that still names dir. MakeCopy,
+// InspectCopy and InspectEmptySlot all use it, so the slot InspectEmptySlot
+// reports free is one MakeCopy fills without removing anything, and each
+// refusal is the same.
+func observeEmptySlot(ctx context.Context, project, dir string, role Role,
+	branch string) (EmptySlotObservation, error) {
 	listed, err := listCopies(ctx, project)
 	if err != nil {
-		return emptySlot{}, err
+		return EmptySlotObservation{}, err
 	}
-	var slot emptySlot
+	var holder *listedCopy
+	registered := false
 	for _, c := range listed {
 		same, err := samePath(c.path, dir)
 		switch {
 		case err == nil && same:
-			slot.registered = true
+			registered = true
 		case c.branch == "refs/heads/"+branch:
-			slot.holder = &c
+			holder = &c
 		}
 	}
-	return slot, nil
+	switch {
+	case holder != nil:
+		entry, err := readHolderEntry(holder.path)
+		if err != nil {
+			return EmptySlotObservation{}, fmt.Errorf("inspect the working copy that holds branch %s: %w", branch, err)
+		}
+		return EmptySlotObservation{State: EmptySlotBranchElsewhere, role: role, holder: branchHolder{
+			branch: branch, path: holder.path, entry: entry, locked: holder.locked,
+		}}, nil
+	case registered:
+		return EmptySlotObservation{State: EmptySlotRegistered, role: role}, nil
+	}
+	return EmptySlotObservation{State: EmptySlotFree, role: role}, nil
+}
+
+// readHolderEntry says what is at path without following a link there: it
+// reads the path's own entry and, for a folder opened without following a
+// link, the entry named .git in it. Its errors name no path.
+func readHolderEntry(path string) (holderEntry, error) {
+	var named unix.Stat_t
+	err := unix.Lstat(path, &named)
+	switch {
+	case errors.Is(err, unix.ENOENT):
+		return holderNothingAtPath, nil
+	case err != nil:
+		return 0, err
+	case named.Mode&unix.S_IFMT != unix.S_IFDIR:
+		return holderNotAFolder, nil
+	}
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	switch {
+	case errors.Is(err, unix.ENOENT):
+		return holderNothingAtPath, nil
+	case errors.Is(err, unix.ELOOP) || errors.Is(err, unix.ENOTDIR):
+		return holderNotAFolder, nil
+	case err != nil:
+		return 0, err
+	}
+	var git unix.Stat_t
+	found := unix.Fstatat(fd, ".git", &git, unix.AT_SYMLINK_NOFOLLOW)
+	if err := unix.Close(fd); err != nil {
+		return 0, err
+	}
+	switch {
+	case errors.Is(found, unix.ENOENT):
+		return holderFolderWithoutGitEntry, nil
+	case found != nil:
+		return 0, found
+	}
+	return holderFolderWithGitEntry, nil
 }
 
 // addCopy asks Git to create the role's unregistered working copy. Git
