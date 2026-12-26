@@ -179,16 +179,16 @@ cannot establish that every query, permission check or network call follows
 that guidance.
 
 Services can keep separate tables on the same SQL server. They can also
-share a Pulse instance through generated clients. Pulse manages access to
-Redis. In both cases, one service owns each dataset and other services use
-its API by default.
+use the same Redis server for Pulse streams and worker pools through clients
+Highbay generates. In both cases, one service owns each dataset and other
+services use its API by default.
 
 Even a read-only query can break if another service renames a column. Direct
 access to another service’s data requires your explicit request for a shared
-schema contract. Name the owner, the consumers, the operations each may
-perform and who controls schema changes. Existing code and database
-permissions do not grant this exception. Highbay checks Go imports, so review
-database access separately.
+schema contract. In the design document, name the owner, the consumers, the
+operations each may perform and who controls schema changes. Existing code
+and database permissions do not grant this exception. Highbay checks Go
+imports, so review database access separately.
 
 [Agent roles](REFERENCE.md#callers-and-refusals) limit which Highbay operations
 each agent can call. Agents and candidate programs still run with your file
