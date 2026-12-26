@@ -227,7 +227,11 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			exporter := tracetest.NewInMemoryExporter()
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-			cp, revision := newReportFixture(t, Options{TracerProvider: provider}, tests)
+			newFixture := newReportStateFixture
+			if tc.accept || tc.firstError != nil {
+				newFixture = newReportFixture
+			}
+			cp, revision := newFixture(t, Options{TracerProvider: provider}, tests)
 
 			basis := mustOpenBuildFile(t, cp)
 			basis.Stories = refundStory("Refund over the limit")
@@ -535,7 +539,7 @@ func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 	tests := &standInCopy{check: func(context.Context, int) (testwriter.Verdict, error) {
 		return needsChanges("RefundOverLimit is not implemented"), nil
 	}}
-	cp, _ := newReportFixture(t, Options{TracerProvider: provider}, tests)
+	cp, _ := newReportStateFixture(t, Options{TracerProvider: provider}, tests)
 	cp.reports.retry = 50 * time.Millisecond
 	file := filepath.Join(cp.cards.dir, openBuildRecordFile)
 	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{"state": testsReported}))
@@ -952,6 +956,12 @@ func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 func TestTheWholeCheckLimit(t *testing.T) {
 	t.Parallel()
 	const limit = 500 * time.Millisecond
+	// A late success must become a deadline verdict before the branch tip
+	// is read. A subsequent tip read could also fail at the deadline.
+	checker := reportChecker{limit: limit}
+	verdict := checker.verdictOf(testwriter.Verdict{}, nil, time.Now())
+	assert.Equal(t, testsCouldNotRun, verdict.State, "the deadline verdict precedes the tip read")
+
 	sleepThen := func(d time.Duration, v testwriter.Verdict) func(context.Context, int) (testwriter.Verdict, error) {
 		return func(context.Context, int) (testwriter.Verdict, error) {
 			time.Sleep(d)
@@ -976,7 +986,11 @@ func TestTheWholeCheckLimit(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cp, revision := newReportFixture(t, Options{}, &standInCopy{check: tc.check})
+			newFixture := newReportStateFixture
+			if tc.want == genhighbay.WrittenTestProgressKindAccepted {
+				newFixture = newReportFixture
+			}
+			cp, revision := newFixture(t, Options{}, &standInCopy{check: tc.check})
 			readBothAssignments(t, cp)
 			cp.reports.limit = tc.limit
 			reportTests(t, cp, revision)
@@ -1035,7 +1049,11 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			exporter := tracetest.NewInMemoryExporter()
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-			cp, revision := newReportFixture(t, Options{TracerProvider: provider}, &standInCopy{})
+			newFixture := newReportStateFixture
+			if tc.tests.record != nil {
+				newFixture = newReportFixture
+			}
+			cp, revision := newFixture(t, Options{TracerProvider: provider}, &standInCopy{})
 			readBothAssignments(t, cp)
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 				if tc.copyErr != nil {
@@ -1112,7 +1130,7 @@ func TestStoredEvaluatorProjectsNeverJudge(t *testing.T) {
 func TestOnlyTheTestWriterAndTheUserReadFindings(t *testing.T) {
 	t.Parallel()
 	const finding = "RefundOverLimit is not implemented"
-	cp, revision := newReportFixture(t, Options{}, &standInCopy{})
+	cp, revision := newReportStateFixture(t, Options{}, &standInCopy{})
 	srv := roleServer(t, cp)
 	at := "2026-11-13T09:30:00Z"
 	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{"state": testsNeedChanges, "findings": []string{finding}, "checked_at": at}))
@@ -1486,25 +1504,36 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 	})
 }
 
-// newReportFixture returns a control plane with options opts and a bound
-// team, so it runs its report checker, in which alice's change "chg" is
-// confirmed and has a saved build at the returned revision. The report
-// checker reads the stand-in once a report wakes it. The underlying numbered
-// Git copy still supplies the branch and candidate tips the checker validates.
+// newReportFixture also creates the numbered Tester working copy that the
+// checker reads when it validates and records an accepted report.
 func newReportFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPlane, string) {
 	t.Helper()
-	cp := newBuildControlPlane(t, opts)
-	card := buildableChange(t, cp, "chg")
-	saved := saveAssignedBuildFixture(t, cp, card)
+	cp, saved := newReportBuildFixture(t, opts, copy)
 	if !cp.storedEvaluator() {
-		// The checker uses the stand-in, but reads the actual numbered copy
-		// and branch tip before recording its verdict.
 		_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
 			testwriter.TestsRole.Branch(saved.Number), saved.testsBaseCommit())
 		require.NoError(t, err)
 	}
+	return cp, saved.RequestRevision
+}
+
+// newReportStateFixture serves report cases that finish before validating the
+// Tester branch tip.
+func newReportStateFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPlane, string) {
+	t.Helper()
+	cp, saved := newReportBuildFixture(t, opts, copy)
+	return cp, saved.RequestRevision
+}
+
+// newReportBuildFixture starts the checker with the saved build for alice's
+// change "chg" and installs the test's simulated Prepare, Check, and Record.
+func newReportBuildFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPlane, buildFile) {
+	t.Helper()
+	cp := newBuildControlPlane(t, opts)
+	card := buildableChange(t, cp, "chg")
+	saved := saveAssignedBuildFixture(t, cp, card)
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
-	return cp, card.RequestRevision
+	return cp, saved
 }
 
 // reportTests reports alice's change "chg" finished at revision as its test
