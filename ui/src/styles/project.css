@@ -288,6 +288,7 @@
   padding: var(--s3) var(--s4);
   background: var(--warning-soft);
   color: var(--warning);
+  overflow-wrap: anywhere;
 }
 
 .recovery-notice { border-radius: var(--r-md); }

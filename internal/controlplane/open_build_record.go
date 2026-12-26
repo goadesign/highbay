@@ -667,6 +667,16 @@ func validateProjectBuilds(state projectBuilds) error {
 	if err := validateOpenBuild(*state.Current); err != nil {
 		return err
 	}
+	if offer := state.Current.TargetSetup.CopyOffer; offer.ID != "" &&
+		(state.copyUpdate(offer.Slot) != nil || state.copyUpdateByID(offer.ID) != nil) {
+		return errors.New("the stopped build offers a review already held by the project")
+	}
+	if id := state.Current.TargetSetup.CopyHoldID; id != "" &&
+		!slices.ContainsFunc(state.CopyUpdates, func(hold workingCopyUpdate) bool {
+			return hold.ID == id && hold.Setup != (setupCopyRecovery{})
+		}) {
+		return errors.New("the stopped build names an unavailable working copy hold")
+	}
 	if state.Current.TestWriter.State == testsAwaitingCheckCleanup &&
 		(state.TesterCheck == nil || !state.TesterCheck.Confirmed) {
 		return errors.New("the open build is waiting for cleanup without a confirmed Tester check")

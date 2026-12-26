@@ -34,7 +34,7 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  AgentDiscoveryNotice, Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  AgentDiscoveryNotice, Button, DesignMarkdown, ExternalBranchRecoveryLink, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
@@ -51,7 +51,7 @@ import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, Studio
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { designBuildRecovery } from "./workspace-build-admission";
+import type { BuildErrorNotice, designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
@@ -91,7 +91,7 @@ export interface WorkspaceStageBodyProps {
   buildDesign: { targetID: string; snapshot: StudioSnapshot } | null;
   testFindings: TestFindings | null;
   testFindingsError: string | undefined;
-  buildError: string | undefined;
+  buildError: BuildErrorNotice | undefined;
   buildOutcome: string | undefined;
   buildRecovery: ReturnType<typeof designBuildRecovery>;
   agreementPhase: "saving" | "adding" | undefined;
@@ -242,7 +242,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
     const build = !hasBuild && buildError === undefined && buildOutcome === undefined ? null : (
       <>
-        {buildError === undefined ? null : <p role="alert">{buildError}</p>}
+        {buildError === undefined ? null : <p role="alert">{buildError.message}{buildError.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</p>}
         {buildOutcome === undefined ? null : <p role="status">{buildOutcome}</p>}
         {missingAgreementTitle ? (
           <Button variant="secondary" disabled={buildBusy} onClick={onRefresh}>Retry reading request titles</Button>
@@ -471,7 +471,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         replyDraftScope={draftScope}
         offline={disconnected}
         pending={verdictPending || buildBusy || disabled}
-        error={verdictActionError ?? buildError}
+        error={verdictActionError ?? buildError?.message}
         onNavigate={onNavigate}
         onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, at)}
         onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||

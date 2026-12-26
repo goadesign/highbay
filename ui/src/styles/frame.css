@@ -23,7 +23,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 20;
-  min-height: var(--topbar-h);
+  min-height: var(--topbar-min-h);
   display: flex;
   align-items: center;
   gap: var(--s4);
@@ -516,6 +516,10 @@ button.workspace-link:disabled {
   min-inline-size: 0;
 }
 
+.stage-lead > [role="alert"] {
+  overflow-wrap: anywhere;
+}
+
 /* A saved approval may leave only the agreement in Overview. Keep it in the reading column. */
 .workspace-main[data-view="verdict"] > .stage-lead:empty {
   display: none;
@@ -627,6 +631,7 @@ button.workspace-link:disabled {
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 14px;
+  overflow-wrap: anywhere;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

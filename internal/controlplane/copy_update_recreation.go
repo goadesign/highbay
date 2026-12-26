@@ -1,6 +1,6 @@
-// This file owns the saved decisions before and after publishing a
-// reconstructed working copy. Git inspection and file writes belong to
-// testwriter, and every effect here keeps the copy turn held.
+// This file owns startup reconciliation of stopped working copy preparations,
+// build-record persistence helpers for restoration attempts, and error mapping
+// for missing-copy inspections.
 package controlplane
 
 import (
@@ -14,10 +14,13 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
-// recoverUnverifiedCopyPreparations assigns review IDs to recorded older
-// preparations before requests and the report worker start. Their saved
-// location helps the owner find files without authorizing any Git operation.
-func (c *ControlPlane) recoverUnverifiedCopyPreparations(ctx context.Context) error {
+// recoverStoppedCopyPreparations reconciles saved restoration attempts before
+// requests and background workers start. A preparation already published at
+// the role path clears its preparation record (and rebinds a verified
+// branch update's folder identity when its registration and ID match). Any
+// unpublished preparation or older saved recreation receives a review ID so
+// restarts never resume writing into or removing earlier folders.
+func (c *ControlPlane) recoverStoppedCopyPreparations(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	state, err := c.cards.loadProjectBuilds()
@@ -27,7 +30,30 @@ func (c *ControlPlane) recoverUnverifiedCopyPreparations(ctx context.Context) er
 	changed := false
 	for i := range state.CopyUpdates {
 		update := &state.CopyUpdates[i]
-		if update.Advance.RegistrationID == "" && update.Recreation.Stage != "" && update.PreparationToPreserve == "" {
+		if update.PreparationToPreserve != "" {
+			continue
+		}
+		switch {
+		case update.Preparation.Stage != "":
+			obs, inspectErr := testwriter.InspectCopyPreparation(
+				ctx, c.activeWorkspaceDir, update.role(), update.Preparation,
+			)
+			if inspectErr == nil && obs.State == testwriter.CopyRecreationInstalled {
+				if update.Setup == (setupCopyRecovery{}) && update.Advance.RegistrationID != "" &&
+					update.Preparation.Registration == update.Advance.Registration &&
+					update.Preparation.RegistrationID == update.Advance.RegistrationID {
+					update.Advance.Folder = update.Preparation.Folder
+				}
+				update.Preparation = testwriter.CopyPreparation{}
+				changed = true
+				continue
+			}
+			if inspectErr != nil {
+				recordBuildError(trace.SpanFromContext(ctx), inspectErr, "inspect a stopped working copy preparation during startup")
+			}
+			update.PreparationToPreserve = newOperationID()
+			changed = true
+		case update.Recreation.Stage != "":
 			update.PreparationToPreserve = newOperationID()
 			changed = true
 		}
@@ -38,77 +64,25 @@ func (c *ControlPlane) recoverUnverifiedCopyPreparations(ctx context.Context) er
 	return c.cards.commitProjectBuilds(ctx, state)
 }
 
-// inspectedAdvance lets review recognize the exact published folder if the
-// process stopped before it could save that folder as the held checkout.
-func (update workingCopyUpdate) inspectedAdvance(state testwriter.CopyRecreationState) testwriter.CopyAdvance {
-	advance := update.Advance
-	if update.Recreation.Stage != "" && update.PreparationToPreserve == "" &&
-		state == testwriter.CopyRecreationInstalled {
-		advance.Folder = update.Recreation.Folder
-	}
-	return advance
-}
-
-// recreateCopyUpdate saves the private stage before filling it. Publication
-// creates the missing checkout without moving its branch. The copy stays held
-// for a fresh review once the exact new directory is recorded.
-func (c *ControlPlane) recreateCopyUpdate(
-	ctx context.Context, update workingCopyUpdate, observed testwriter.CopyRecreationState,
-) error {
+// copyRecreationDeadline lets the server finish an accepted restoration
+// within its build deadline even if the browser closes. The caller holds
+// workspaceMu.RLock.
+func (c *ControlPlane) copyRecreationDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
 	life, stop := context.WithCancel(context.WithoutCancel(ctx))
-	defer stop()
 	stopOnClose := context.AfterFunc(c.serverCtx, stop)
-	defer stopOnClose()
 	if c.serverCtx.Err() != nil {
 		stop()
 	}
 	work, cancel := c.buildStartDeadline(life)
-	defer cancel()
-	if err := work.Err(); err != nil {
-		return err
+	return work, func() {
+		cancel()
+		stopOnClose()
+		stop()
 	}
-
-	if update.Recreation.Stage == "" || update.PreparationToPreserve != "" ||
-		observed == testwriter.CopyRecreationLost {
-		stage, err := testwriter.ClaimCopyRecreation(work, c.activeWorkspaceDir, update.role(), update.Advance)
-		if err != nil {
-			return copyRecreationError(err)
-		}
-		claimed := update
-		claimed.Recreation = stage
-		claimed.PreparationToPreserve = ""
-		if err := c.saveCopyRecreation(work, update, claimed); err != nil {
-			return err
-		}
-		update = claimed
-		observed = testwriter.CopyRecreationPrivate
-	}
-	if observed != testwriter.CopyRecreationInstalled {
-		state, err := testwriter.RecreateCopy(work, c.activeWorkspaceDir, update.role(), update.Advance, update.Recreation)
-		if errors.Is(err, testwriter.ErrCopyRecreationChanged) {
-			blocked := update
-			blocked.PreparationToPreserve = newOperationID()
-			if err := c.saveCopyRecreation(work, update, blocked); err != nil {
-				return err
-			}
-			return genhighbay.MakeConflict(errors.New("Highbay stopped because it could not verify the files from this attempt. Review the last attempt before trying again."))
-		}
-		if err != nil {
-			return copyRecreationError(err)
-		}
-		if state != testwriter.CopyRecreationInstalled {
-			return genhighbay.MakeConflict(errors.New("The working copy path changed. Review it again before recreating the copy."))
-		}
-	}
-
-	published := update
-	published.Advance.Folder = update.Recreation.Folder
-	published.Recreation = testwriter.CopyRecreation{}
-	return c.saveCopyRecreation(work, update, published)
 }
 
-// saveCopyRecreation advances just the same hold while preserving changes to
-// the current build or other holds that happened during the Git operations.
+// saveCopyRecreation updates only the exact hold while preserving changes to
+// the current build or other holds that occurred during Git operations.
 func (c *ControlPlane) saveCopyRecreation(ctx context.Context, before, after workingCopyUpdate) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -124,35 +98,19 @@ func (c *ControlPlane) saveCopyRecreation(ctx context.Context, before, after wor
 	return c.cards.commitProjectBuilds(ctx, state)
 }
 
-// cleanupUnusedCopyRecreation releases a stage that became unnecessary when
-// the original came back. A stage with unverified files stays where it is.
-func (c *ControlPlane) cleanupUnusedCopyRecreation(ctx context.Context, span trace.Span, update workingCopyUpdate) {
-	err := testwriter.RemoveCopyRecreation(ctx, c.activeWorkspaceDir, update.role(), update.Advance, update.Recreation)
-	var changed *testwriter.MissingCopyError
-	if errors.As(err, &changed) || errors.Is(err, testwriter.ErrCopyRecreationChanged) {
-		span.AddEvent("kept the prepared folder because it could not be verified for removal")
-	} else if err != nil {
-		recordBuildError(span, err, "remove the unused working copy preparation")
-	}
-}
-
-// missingCopyReviewStatus explains which condition enables the owner's next
-// action after the registered checkout folder could not be opened.
+// missingCopyReviewStatus maps a missing-copy observation to the review status
+// explaining which condition enables the owner's next action.
 func missingCopyReviewStatus(state testwriter.MissingCopyState) (string, error) {
 	switch state {
 	case testwriter.MissingCopyRecreatable:
 		return "ready_to_recreate", nil
 	case testwriter.MissingCopyPresent:
 		return "copy_replaced", nil
-	case testwriter.MissingCopyRegistrationChanged:
-		return "registration_changed", nil
-	case testwriter.MissingCopyRegistrationUnverified:
-		return "registration_unverified", nil
 	case testwriter.MissingCopyRegistrationLocked:
 		return "registration_locked", nil
 	case testwriter.MissingCopyIndexLocked:
 		return "git_index_locked", nil
-	case testwriter.MissingCopyBranchChanged, testwriter.MissingCopyStagedStateUnavailable:
+	case testwriter.MissingCopyStagedStateUnavailable:
 		return "staged_state_unusable", nil
 	case testwriter.MissingCopyUnsupportedLocation:
 		return "recreation_unsupported", nil
@@ -161,9 +119,13 @@ func missingCopyReviewStatus(state testwriter.MissingCopyState) (string, error) 
 	}
 }
 
-// copyRecreationError maps changed Git evidence to a refusal that asks the
-// owner to read the new condition without treating it as a server failure.
+// copyRecreationError maps changed Git evidence to a conflict refusal that
+// asks the owner to reopen the current review rather than treating it as a
+// server failure.
 func copyRecreationError(err error) error {
+	if errors.Is(err, testwriter.ErrCopySourceChanged) {
+		return copyReviewChanged()
+	}
 	var changed *testwriter.MissingCopyError
 	if !errors.As(err, &changed) {
 		return err

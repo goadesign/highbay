@@ -1,13 +1,13 @@
-// Project and Build expose the same saved checkout updates, even when an
-// earlier Build has already closed.
+// Work and Build expose the same saved working copy reviews, including setup
+// holds and interrupted branch updates that outlive the build that started them.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
-  FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyPreparation, WorkingCopyUpdate,
-  WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
+  FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyPreparation, WorkingCopyReconciliation,
+  WorkingCopyUpdate, WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
 } from "./types";
 import {
-  Button, CopyRecoveryDialog, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, LinkButton, ModalDialog,
-  canFocusCopyRecovery, useFocusOnRemoval, writeClipboardText,
+  Button, CopyRecoveryDialog, DetailPane, ExternalBranchRecoveryLink, FileReviewPager, FileReviewRows,
+  FileReviewVersions, LinkButton, ModalDialog, canFocusCopyRecovery, useFocusOnRemoval, writeClipboardText,
 } from "./ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "./workspace-route";
 
@@ -26,6 +26,11 @@ interface CopyUpdateActions {
   onRefresh: () => void;
 }
 
+interface SelectedCopyFile {
+  file: WorkingCopyUpdateFile;
+  diffLabel: "Recorded update" | "Staged change";
+}
+
 const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
   resolution: ResolveWorkingCopyUpdateRequest["resolution"];
   label: string;
@@ -34,11 +39,11 @@ const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
   ready_to_restore: { resolution: "restore", label: "Restore previous files" },
   ready_to_release: { resolution: "release", label: "Release working copy" },
   ready_to_release_report_again: { resolution: "release", label: "Release working copy" },
+  ready_to_release_moved: { resolution: "release", label: "Release working copy" },
   ready_to_release_deleted: { resolution: "release_deleted", label: "Stop waiting for missing copy" },
-  ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" },
 };
 
-const retryCopyLabel = "Try again with a new copy";
+const retryRestoreLabel = "Create new copy";
 
 export function WorkspaceCopyUpdates({
   workspace, updates = workspace.working_copy_updates, withinDetail, endOpenBuild, ...actions
@@ -76,6 +81,9 @@ function CopyUpdateNotice({
   const headingID = `copy-update-title-${update.id}`;
   const Heading = withinDetail ? "h3" : "h2";
   const roleName = update.role.kind === "test_writer" ? "Tester" : "Builder";
+  const title = update.subject.kind === "missing_setup_copy"
+    ? "Build setup needs a working copy review"
+    : "Working copy update interrupted";
   useEffect(() => {
     if (!update.busy) setInterrupted(true);
   }, [update.busy]);
@@ -84,7 +92,7 @@ function CopyUpdateNotice({
     <section ref={noticeRef} className="adoption-card" data-placement={withinDetail ? "below" : undefined}
       aria-labelledby={headingID}>
       <div className="adoption-title">
-        <Heading id={headingID}>Working copy update interrupted</Heading>
+        <Heading id={headingID}>{title}</Heading>
         {withinDetail ? null : <p>{roleName} · <code>{update.folder}</code></p>}
       </div>
       <div className="adoption-actions">
@@ -111,51 +119,132 @@ function CopyUpdateReview({
     onClose: () => void;
     onResolved: () => void;
   }) {
-  const [offsets, setOffsets] = useState([0]);
+  const [page, setPage] = useState<string>();
+  const [stagedPage, setStagedPage] = useState<string>();
   const [reload, setReload] = useState(0);
-  const [loaded, setLoaded] = useState<{ offset: number; read: number; buildState: string; result: WorkingCopyUpdateReview }>();
+  const [loaded, setLoaded] = useState<{
+    page: string | undefined;
+    stagedPage: string | undefined;
+    read: number;
+    buildState: string;
+    result: WorkingCopyUpdateReview;
+  }>();
   const [error, setError] = useState<string>();
   const [resolving, setResolving] = useState(false);
-  const [confirmRecreation, setConfirmRecreation] = useState<{ previous: WorkingCopyPreparation | undefined }>();
-  const [confirmReleaseDeleted, setConfirmReleaseDeleted] = useState(false);
+  const [confirmRestoration, setConfirmRestoration] = useState<{
+    reviewVersion: string;
+    previous: WorkingCopyPreparation | undefined;
+  }>();
+  const [confirmResolution, setConfirmResolution] = useState<{
+    resolution: ResolveWorkingCopyUpdateRequest["resolution"];
+    label: string;
+    reviewVersion: string;
+    reportAgain: boolean;
+    previous: WorkingCopyPreparation | undefined;
+  }>();
+  const [confirmReleaseDeleted, setConfirmReleaseDeleted] = useState<{
+    reviewVersion: string;
+    previous: WorkingCopyPreparation | undefined;
+  }>();
   const [copyFolder, setCopyFolder] = useState<
-    | { kind: "copied"; folder: string }
-    | { kind: "failed"; folder: string }
-    | { kind: "manual"; folder: string; opener: HTMLButtonElement }
+    | { target: "destination" | "previous"; kind: "copied" | "failed"; folder: string }
+    | { target: "destination" | "previous"; kind: "manual"; folder: string; label: string; opener: HTMLButtonElement }
   >();
   const copyAttempt = useRef(0);
-  const cancelRecreation = useRef<HTMLButtonElement>(null);
+  const cancelRestoration = useRef<HTMLButtonElement>(null);
+  const cancelResolution = useRef<HTMLButtonElement>(null);
   const cancelReleaseDeleted = useRef<HTMLButtonElement>(null);
-  const [selected, setSelected] = useState<WorkingCopyUpdateFile>();
+  const [selected, setSelected] = useState<SelectedCopyFile>();
   const heading = useRef<HTMLHeadingElement>(null);
   const paneBody = useRef<HTMLDivElement>(null);
   const fileBack = useRef<HTMLButtonElement>(null);
   const fileReturn = useRef<{ opener: HTMLButtonElement; top: number }>(undefined);
-  const offset = offsets.at(-1) ?? 0;
-  const loading = loaded?.offset !== offset || loaded.read !== reload || loaded.buildState !== buildState;
+
+  const loading = loaded === undefined || loaded.page !== page || loaded.stagedPage !== stagedPage ||
+    loaded.read !== reload || loaded.buildState !== buildState;
   const review = loaded?.buildState === buildState ? loaded.result : undefined;
   const action = review === undefined ? undefined : copyUpdateActions[review.status];
+  const setupSource = review?.setup_source;
   const previousPreparation = review?.previous_preparation;
   const previousFolder = previousPreparation?.folder;
-  const activeCopy = previousFolder !== undefined && copyFolder?.folder === previousFolder ? copyFolder : undefined;
-  const copyRecovery = activeCopy?.kind === "manual" ? activeCopy : undefined;
-  const canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== undefined;
-  const exitForReview = review?.status === "registration_gone" ? endOpenBuild : undefined;
-  const recreationOpen = confirmRecreation !== undefined && action?.resolution === "recreate" &&
-    confirmRecreation.previous?.id === previousPreparation?.id;
-  const releaseDeletedOpen = confirmReleaseDeleted && action?.resolution === "release_deleted";
+  const activeDestinationCopy = copyFolder?.target === "destination" && copyFolder.folder === update.folder
+    ? copyFolder : undefined;
+  const activePreviousCopy = previousFolder !== undefined &&
+    copyFolder?.target === "previous" && copyFolder.folder === previousFolder
+    ? copyFolder : undefined;
+  const copyRecovery = activeDestinationCopy?.kind === "manual" ? activeDestinationCopy
+    : activePreviousCopy?.kind === "manual" ? activePreviousCopy : undefined;
+  const canRestoreMissing = review?.status === "ready_to_recreate" && setupSource !== undefined;
+  const canRetryRestoration = canRestoreMissing && previousPreparation !== undefined;
+  const showBuildExit = review?.status === "registration_gone" ||
+    (review?.status === "needs_reconciliation" &&
+      (review.reconciliation?.reason === "other_branch" ||
+        review.reconciliation?.reason === "later_commits" ||
+        review.reconciliation?.reason === "unrelated_commits" ||
+        review.reconciliation?.reason === "different_report"));
+  const exitForReview = showBuildExit ? endOpenBuild : undefined;
+  // Confirmation modals stay pinned to the exact review_version the owner read;
+  // a refreshed review with a different version closes the dialog for re-review.
+  const restorationOpen = confirmRestoration !== undefined && canRestoreMissing &&
+    review !== undefined && confirmRestoration.reviewVersion === review.review_version;
+  const resolutionConfirmOpen = confirmResolution !== undefined && action !== undefined &&
+    review !== undefined && confirmResolution.reviewVersion === review.review_version &&
+    confirmResolution.resolution === action.resolution;
+  const releaseDeletedOpen = confirmReleaseDeleted !== undefined && action?.resolution === "release_deleted" &&
+    review !== undefined && confirmReleaseDeleted.reviewVersion === review.review_version;
   const effectID = `copy-update-effect-${update.id}`;
   const busy = (loading && error === undefined) || resolving;
+  const restoreLabel = canRestoreMissing
+    ? (previousPreparation === undefined ? "Recreate copy" : retryRestoreLabel)
+    : undefined;
+  const primaryAction: { label: string; onClick: () => void } | undefined =
+    review === undefined || (error !== undefined && loading) ? undefined
+    : canRestoreMissing && restoreLabel !== undefined ? {
+      label: restoreLabel,
+      onClick: () => setConfirmRestoration({
+        reviewVersion: review.review_version,
+        previous: previousPreparation,
+      }),
+    }
+    : action !== undefined ? {
+      label: action.label,
+      onClick: () => {
+        if (action.resolution === "release_deleted") {
+          setConfirmReleaseDeleted({ reviewVersion: review.review_version, previous: previousPreparation });
+        } else if (previousPreparation !== undefined) {
+          setConfirmResolution({
+            resolution: action.resolution,
+            label: action.label,
+            reviewVersion: review.review_version,
+            reportAgain: review.status === "ready_to_release_report_again",
+            previous: previousPreparation,
+          });
+        } else {
+          void resolve(action.resolution, review.review_version);
+        }
+      },
+    }
+    : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
-    void request("get_working_copy_update", { update_id: update.id, offset }, controller.signal).then((answer) => {
+    void request("get_working_copy_update", {
+      update_id: update.id,
+      ...(page === undefined ? {} : { page }),
+      ...(stagedPage === undefined ? {} : { staged_page: stagedPage }),
+    }, controller.signal).then((answer) => {
       if (controller.signal.aborted) return;
-      if (answer.ok) setLoaded({ offset, read: reload, buildState, result: answer.result });
-      else setError(answer.message);
+      if (answer.ok) {
+        setLoaded({ page, stagedPage, read: reload, buildState, result: answer.result });
+        setConfirmRestoration((cur) => cur?.reviewVersion === answer.result.review_version ? cur : undefined);
+        setConfirmResolution((cur) => cur?.reviewVersion === answer.result.review_version ? cur : undefined);
+        setConfirmReleaseDeleted((cur) => cur?.reviewVersion === answer.result.review_version ? cur : undefined);
+      } else {
+        setError(answer.message);
+      }
     });
     return () => controller.abort();
-  }, [buildState, offset, reload, request, update.id]);
+  }, [buildState, page, reload, request, stagedPage, update.id]);
 
   useLayoutEffect(() => {
     if (selected !== undefined) {
@@ -171,81 +260,159 @@ function CopyUpdateReview({
     else heading.current?.focus({ preventScroll: true });
   }, [selected]);
 
-  function openFile(key: string, opener: HTMLButtonElement) {
-    const file = review?.files.find((entry) => entry.key === key);
+  function openFile(
+    files: WorkingCopyUpdateFile[] | undefined,
+    diffLabel: SelectedCopyFile["diffLabel"],
+    key: string,
+    opener: HTMLButtonElement,
+  ) {
+    const file = files?.find((entry) => entry.key === key);
     if (file === undefined) return;
     fileReturn.current = { opener, top: paneBody.current?.scrollTop ?? 0 };
-    setSelected(file);
+    setSelected({ file, diffLabel });
   }
 
-  function changePage(pageOffsets: number[]) {
+  function changeComparisonPage(nextPage: string | undefined) {
     setError(undefined);
-    setOffsets(pageOffsets);
+    setPage(nextPage);
+  }
+
+  function changeStagedPage(nextPage: string | undefined) {
+    setError(undefined);
+    setStagedPage(nextPage);
   }
 
   function checkAgain() {
     setError(undefined);
+    setPage(undefined);
+    setStagedPage(undefined);
     setReload((n) => n + 1);
   }
 
-  async function copyFolderPath(value: string, opener: HTMLButtonElement) {
+  async function copyFolderPath(
+    target: "destination" | "previous",
+    label: string,
+    value: string,
+    opener: HTMLButtonElement,
+  ) {
     const attempt = ++copyAttempt.current;
     const previousFocus = opener.ownerDocument.activeElement;
     setCopyFolder(undefined);
     const copied = await writeClipboardText(value);
     if (attempt !== copyAttempt.current || !opener.isConnected) return;
-    if (copied) setCopyFolder({ kind: "copied", folder: value });
-    else if (canFocusCopyRecovery(opener, previousFocus)) setCopyFolder({ kind: "manual", folder: value, opener });
-    else setCopyFolder({ kind: "failed", folder: value });
+    if (copied) setCopyFolder({ target, kind: "copied", folder: value });
+    else if (canFocusCopyRecovery(opener, previousFocus)) setCopyFolder({ target, kind: "manual", folder: value, label, opener });
+    else setCopyFolder({ target, kind: "failed", folder: value });
   }
 
-  async function resolve(resolution: ResolveWorkingCopyUpdateRequest["resolution"], previous?: WorkingCopyPreparation) {
+  async function resolve(
+    resolution: ResolveWorkingCopyUpdateRequest["resolution"],
+    reviewVersion: string,
+  ) {
     setResolving(true);
     setError(undefined);
-    const answer = previous === undefined
-      ? await request("resolve_working_copy_update", { update_id: update.id, resolution })
-      : await request("retry_working_copy_recreation", { update_id: update.id, preparation_id: previous.id });
+    const answer = await request("resolve_working_copy_update", {
+      update_id: update.id,
+      resolution,
+      review_version: reviewVersion,
+    });
     setResolving(false);
-    setConfirmRecreation(undefined);
-    setConfirmReleaseDeleted(false);
-    if (answer.ok && resolution !== "recreate") {
+    setConfirmResolution(undefined);
+    setConfirmReleaseDeleted(undefined);
+    if (answer.ok) {
       onResolved();
     } else {
-      if (!answer.ok) setError(answer.message);
+      setError(answer.message);
+      setPage(undefined);
+      setStagedPage(undefined);
       setReload((n) => n + 1);
     }
   }
 
+  async function restoreMissing(reviewVersion: string) {
+    setResolving(true);
+    setError(undefined);
+    const answer = await request("restore_missing_working_copy", {
+      update_id: update.id,
+      review_version: reviewVersion,
+    });
+    setResolving(false);
+    setConfirmRestoration(undefined);
+    if (answer.ok && answer.result.outcome === "released") {
+      onResolved();
+    } else {
+      if (!answer.ok) setError(answer.message);
+      setPage(undefined);
+      setStagedPage(undefined);
+      setReload((n) => n + 1);
+    }
+  }
+
+  const paneSubtitle = selected !== undefined ? undefined
+    : update.subject.kind === "branch_update" ? <>{roleName} · <code>{update.subject.branch}</code></>
+    : setupSource?.branch !== undefined ? <>{roleName} · <code>{setupSource.branch}</code></>
+    : setupSource !== undefined ? <>{roleName} · Detached commit <code>{setupSource.commit.slice(0, 12)}</code></>
+    : roleName;
+
+  const reconciliationPaths = review?.status === "needs_reconciliation" ? (review.reconciliation?.paths ?? []) : [];
+  const showSetupSourceSection = setupSource !== undefined &&
+    (review?.status === "ready_to_recreate" || setupSource.staged_edits);
+  const listedStagedNames = new Set(setupSource?.files.map((item) => item.name) ?? []);
+  const unshownReconciliationPath = reconciliationPaths.find((path) =>
+    !(review?.reconciliation?.reason === "changed_files" && showSetupSourceSection && listedStagedNames.has(path)));
+  const reconciliationPathLabel = review?.reconciliation?.reason === "ignored_files"
+    ? "Ignored path (inspect in the folder):"
+    : review?.reconciliation?.reason === "unchecked_files"
+      ? "Unchecked path (inspect in the folder):"
+      : showSetupSourceSection
+        ? "Other changed path (inspect in the folder):"
+        : "Changed path (inspect in the folder):";
+
   return (
-    <DetailPane place="side" title={selected?.name ?? "Review working copy"}
+    <DetailPane place="side" title={selected?.file.name ?? "Review working copy"}
       returnTo={selected === undefined ? "the working copy update" : "the working copy review"}
-      sub={selected === undefined ? <>{roleName} · <code>{update.branch}</code></> : undefined}
+      sub={paneSubtitle}
       readingHeader={selected === undefined ? undefined : {}}
       headingRef={heading} bodyRef={paneBody} back={selected === undefined ? undefined : {
         onClick: () => setSelected(undefined), ref: fileBack, text: "Back to affected files",
       }}
       returnFocusTo={returnFocusTo} onClose={onClose}>
       <div className="file-review-list" hidden={selected !== undefined}>
-        <section className="file-review-list" aria-labelledby={`copy-update-condition-${update.id}`}>
-          <h3 id={`copy-update-condition-${update.id}`}>Working copy</h3>
-          <p><code>{update.folder}</code></p>
+        <section className="file-review-list" aria-label="Working copy status">
+          <p>Destination folder:<br />
+            <code className="change-file-text">{update.folder}</code><br />
+            <LinkButton variant="text" onClick={(event) => void copyFolderPath(
+              "destination", "Destination folder", update.folder, event.currentTarget,
+            )}>
+              Copy destination path
+            </LinkButton></p>
+          {activeDestinationCopy?.kind === "copied" ? <p role="status">Copied destination path.</p>
+            : activeDestinationCopy?.kind === "failed" ? <p role="status">Couldn’t copy destination path. Try again.</p>
+            : null}
           {review === undefined
             ? error === undefined ? <p role="status">Checking the working copy…</p> : null
             : <>
-              <p id={effectID}>{copyUpdateEffect(review.status, exitForReview, update.branch, previousPreparation)}</p>
+              <p id={effectID}>{copyUpdateEffect(review, update, exitForReview)}</p>
+              {review.status === "branch_in_use" ? <p><ExternalBranchRecoveryLink /></p> : null}
+              {unshownReconciliationPath === undefined ? null : (
+                <p>{reconciliationPathLabel}<br />
+                  <code className="change-file-text">{unshownReconciliationPath}</code></p>
+              )}
               {previousPreparation === undefined ? null : previousFolder === undefined
-                ? <p>{canRetryRecreation
-                  ? "Highbay couldn’t find the folder from the last unverified attempt."
+                ? <p>{canRetryRestoration
+                  ? "Highbay couldn’t locate a folder for that stopped attempt."
                   : "Highbay couldn’t locate a folder for that attempt."}</p>
-                : <p>{canRetryRecreation
-                  ? "Check this folder for files from the last unverified attempt."
-                  : "A folder matching that attempt’s name is here:"}<br />
+                : <p>{canRetryRestoration
+                  ? "Earlier stopped attempt (left in place):"
+                  : "Folder matching the stopped attempt’s name:"}<br />
                   <code className="change-file-text">{previousFolder}</code><br />
-                  <LinkButton variant="text" onClick={(event) => void copyFolderPath(previousFolder, event.currentTarget)}>
-                    Copy folder path
+                  <LinkButton variant="text" onClick={(event) => void copyFolderPath(
+                    "previous", "Stopped attempt folder", previousFolder, event.currentTarget,
+                  )}>
+                    Copy stopped attempt path
                   </LinkButton></p>}
-              {activeCopy?.kind === "copied" ? <p role="status">Copied folder path.</p>
-                : activeCopy?.kind === "failed" ? <p role="status">Couldn’t copy folder path. Try again.</p>
+              {activePreviousCopy?.kind === "copied" ? <p role="status">Copied stopped attempt path.</p>
+                : activePreviousCopy?.kind === "failed" ? <p role="status">Couldn’t copy stopped attempt path. Try again.</p>
                 : null}
             </>}
           {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
@@ -261,91 +428,179 @@ function CopyUpdateReview({
                 </Button>
                 <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
               </>
-            ) : action === undefined || (error !== undefined && (loading || !canRetryRecreation)) ? (
-              <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
             ) : (
-              <Button variant="primary" disabled={disabled} busy={busy}
-                aria-describedby={effectID} onClick={() => {
-                  if (action.resolution === "recreate") setConfirmRecreation({ previous: previousPreparation });
-                  else if (action.resolution === "release_deleted") setConfirmReleaseDeleted(true);
-                  else void resolve(action.resolution);
-                }}>
-                {canRetryRecreation ? retryCopyLabel : action.label}
-              </Button>
+              <>
+                {primaryAction !== undefined ? (
+                  <Button variant="primary" disabled={disabled} busy={busy}
+                    aria-describedby={effectID} onClick={primaryAction.onClick}>
+                    {primaryAction.label}
+                  </Button>
+                ) : null}
+                {primaryAction === undefined || canRestoreMissing ? (
+                  <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
+                ) : null}
+              </>
             )}
           </div>
         </section>
-        {review === undefined ? null : (
+        {!showSetupSourceSection || setupSource === undefined ? null : (
+          <section className="file-review-list" aria-labelledby={`copy-update-staged-${update.id}`}>
+            <h3 id={`copy-update-staged-${update.id}`}>Staged changes in Git now</h3>
+            <p>{setupSource.branch !== undefined
+              ? <>Branch <code>{setupSource.branch}</code> at <code>{setupSource.commit.slice(0, 12)}</code></>
+              : <>Detached commit <code>{setupSource.commit.slice(0, 12)}</code></>}</p>
+            {setupSource.total_paths === 0 ? <p>Git has no staged file differences from this commit.</p>
+              : <>
+                <FileReviewPager offset={setupSource.offset} shown={setupSource.files.length}
+                  total={setupSource.total_paths}
+                  navigation={setupSource.total_paths <= setupSource.files.length ? undefined : {
+                    busy,
+                    onPrevious: setupSource.previous_page === undefined ? undefined
+                      : () => changeStagedPage(setupSource.previous_page),
+                    onNext: setupSource.next_page === undefined ? undefined
+                      : () => changeStagedPage(setupSource.next_page),
+                  }} />
+                <FileReviewRows label="Staged files in Git now" files={setupSource.files}
+                  disabled={busy || disabled}
+                  onOpen={(key, opener) => openFile(setupSource.files, "Staged change", key, opener)} />
+              </>}
+          </section>
+        )}
+        {review === undefined || update.subject.kind !== "branch_update" ? null : (
           <section className="file-review-list" aria-labelledby={`copy-update-files-${update.id}`}>
             <h3 id={`copy-update-files-${update.id}`}>Files affected by this update</h3>
             {!review.comparison_available ? <p>A recorded Git commit is unavailable. The file comparison can’t be opened.</p>
               : review.total_paths === 0 ? <p>The recorded commits have the same files.</p>
               : <>
-                <FileReviewPager offset={loaded?.offset ?? 0} shown={review.files.length} total={review.total_paths}
+                <FileReviewPager offset={review.offset} shown={review.files.length} total={review.total_paths}
                   navigation={review.total_paths <= review.files.length ? undefined : {
                     busy,
-                    onPrevious: offsets.length > 1 ? () => changePage(offsets.slice(0, -1)) : undefined,
-                    onNext: review.next_offset === undefined ? undefined : () => {
-                      const next = review.next_offset;
-                      if (next !== undefined) changePage([...offsets, next]);
-                    },
+                    onPrevious: review.previous_page === undefined ? undefined
+                      : () => changeComparisonPage(review.previous_page),
+                    onNext: review.next_page === undefined ? undefined
+                      : () => changeComparisonPage(review.next_page),
                   }} />
                 <FileReviewRows label="Affected tracked files" files={review.files} disabled={busy || disabled}
-                  onOpen={openFile} />
+                  onOpen={(key, opener) => openFile(review.files, "Recorded update", key, opener)} />
               </>}
           </section>
         )}
       </div>
-      {selected === undefined ? null : <CopyUpdateFile key={selected.key} updateID={update.id} file={selected}
-        disabled={disabled} request={request} />}
-      <ModalDialog id={`copy-recreate-${update.id}`} open={recreationOpen}
-        title={confirmRecreation?.previous === undefined ? "Recreate the deleted working copy?" : "Make a new copy from staged files?"}
-        initialFocus={cancelRecreation} dismissible={!resolving}
-        onClose={() => setConfirmRecreation(undefined)}
+      {selected === undefined ? null : <CopyUpdateFile key={selected.file.key} updateID={update.id}
+        file={selected.file} diffLabel={selected.diffLabel} disabled={disabled} request={request} />}
+      <ModalDialog id={`copy-recreate-${update.id}`} open={restorationOpen}
+        title={confirmRestoration?.previous === undefined ? "Recreate deleted copy?" : "Create a new copy?"}
+        initialFocus={cancelRestoration} dismissible={!resolving}
+        onClose={() => setConfirmRestoration(undefined)}
         footer={<>
-          <Button ref={cancelRecreation} variant="secondary" disabled={resolving}
-            onClick={() => setConfirmRecreation(undefined)}>Cancel</Button>
+          <Button ref={cancelRestoration} variant="secondary" disabled={resolving}
+            onClick={() => setConfirmRestoration(undefined)}>Cancel</Button>
           <Button variant="primary" disabled={disabled} busy={resolving}
-            onClick={() => void resolve("recreate", confirmRecreation?.previous)}>
-            {confirmRecreation?.previous === undefined ? "Recreate deleted copy" : retryCopyLabel}
+            onClick={() => {
+              if (confirmRestoration !== undefined) void restoreMissing(confirmRestoration.reviewVersion);
+            }}>
+            {confirmRestoration?.previous === undefined
+              ? (restoreLabel ?? "Recreate copy")
+              : retryRestoreLabel}
           </Button>
         </>}>
-        <p>Recreate only if you deleted the original. Stop editing the copy and let Git commands finish.</p>
-        <p>Highbay can recreate the files Git had staged. Unstaged edits, untracked files and ignored files can only come from the original folder.</p>
-        <p>If you moved the original, return it to this folder. A recreated folder would share its Git staging area with the moved copy.</p>
-        {confirmRecreation?.previous?.folder === undefined ? null :
-          <p>Files from the last attempt stay in the folder shown in the review.</p>}
+        <div className="file-review-list">
+          <p>Destination folder:<br />
+            <code className="change-file-text">{update.folder}</code></p>
+          <p>Recreate only if you deleted the original. Tracked files include staged edits and deletions; unstaged, untracked, and ignored files won’t come back. Stop editing this copy and let Git commands finish first.</p>
+          <p>If you moved the original folder, return it to that destination instead so two folders don’t share the same Git state.</p>
+          {confirmRestoration?.previous === undefined ? null : (
+            <PreviousPreparationWarning previous={confirmRestoration.previous} />
+          )}
+        </div>
+      </ModalDialog>
+      <ModalDialog id={`copy-resolve-confirm-${update.id}`} open={resolutionConfirmOpen}
+        title={`${confirmResolution?.label ?? "Release working copy"}?`}
+        initialFocus={cancelResolution} dismissible={!resolving}
+        onClose={() => setConfirmResolution(undefined)}
+        footer={<>
+          <Button ref={cancelResolution} variant="secondary" disabled={resolving}
+            onClick={() => setConfirmResolution(undefined)}>Cancel</Button>
+          <Button variant="primary" disabled={disabled} busy={resolving}
+            onClick={() => {
+              if (confirmResolution !== undefined) {
+                void resolve(confirmResolution.resolution, confirmResolution.reviewVersion);
+              }
+            }}>
+            {confirmResolution?.label ?? "Release working copy"}
+          </Button>
+        </>}>
+        <div className="file-review-list">
+          <p>{confirmResolution === undefined ? null
+            : confirmResolution.resolution === "finish"
+              ? "Finish update moves the branch to the commit the updated files came from and clears this review."
+              : confirmResolution.resolution === "restore"
+                ? "Restore previous files reverts the affected files and staged changes to the checked-out commit and clears this review."
+                : confirmResolution.reportAgain
+                  ? "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’."
+                  : "Your files and commits stay in place. Continuing clears this review without moving or deleting files."}</p>
+          {confirmResolution?.previous === undefined ? null : (
+            <PreviousPreparationWarning previous={confirmResolution.previous} />
+          )}
+        </div>
       </ModalDialog>
       <ModalDialog id={`copy-release-deleted-${update.id}`} open={releaseDeletedOpen}
         title="Stop waiting for this missing copy?"
         initialFocus={cancelReleaseDeleted} dismissible={!resolving}
-        onClose={() => setConfirmReleaseDeleted(false)}
+        onClose={() => setConfirmReleaseDeleted(undefined)}
         footer={<>
           <Button ref={cancelReleaseDeleted} variant="secondary" disabled={resolving}
-            onClick={() => setConfirmReleaseDeleted(false)}>Cancel</Button>
+            onClick={() => setConfirmReleaseDeleted(undefined)}>Cancel</Button>
           <Button variant="primary" disabled={disabled} busy={resolving}
-            onClick={() => void resolve("release_deleted")}>
+            onClick={() => {
+              if (confirmReleaseDeleted !== undefined) {
+                void resolve("release_deleted", confirmReleaseDeleted.reviewVersion);
+              }
+            }}>
             Stop waiting
           </Button>
         </>}>
         <div className="file-review-list">
-          <p>Commits on <code>{update.branch}</code> stay in Git. Highbay can’t recover uncommitted work, including staged files.</p>
+          <p>{update.subject.kind === "branch_update"
+            ? <>Commits on <code>{update.subject.branch}</code> stay in Git. Highbay can’t recover uncommitted work, including staged files.</>
+            : "Commits on your branches stay in Git. Highbay can’t recover uncommitted work, including staged files."}</p>
           <p>If you moved this folder, save any edits first.</p>
           <p>No files are deleted and no build starts.</p>
-          {previousFolder === undefined ? null :
-            <p>Unverified files from the last attempt stay in the folder shown in the review.</p>}
+          {confirmReleaseDeleted?.previous === undefined ? null : (
+            <PreviousPreparationWarning previous={confirmReleaseDeleted.previous} />
+          )}
         </div>
       </ModalDialog>
-      <CopyRecoveryDialog id={`copy-folder-${update.id}`} title="Copy folder path" label="Folder path"
+      <CopyRecoveryDialog id={`copy-folder-${update.id}`}
+        title={copyRecovery?.target === "destination" ? "Copy destination path" : "Copy stopped attempt path"}
+        label={copyRecovery?.label ?? "Folder path"}
         text={copyRecovery?.folder} opener={copyRecovery?.opener} onClose={() => setCopyFolder(undefined)} />
     </DetailPane>
   );
 }
 
-// CopyUpdateFile opens just the recorded committed versions for this file.
-function CopyUpdateFile({ updateID, file, disabled, request }: {
+// PreviousPreparationWarning names the earlier stopped attempt folder (or its
+// absence) as a standalone block without describing the dialog's main action.
+function PreviousPreparationWarning({ previous }: {
+  previous: WorkingCopyPreparation;
+}) {
+  if (previous.folder !== undefined) {
+    return <>
+      <p>Earlier stopped attempt (left untouched):<br />
+        <code className="change-file-text">{previous.folder}</code></p>
+      <p>Highbay leaves this folder untouched. Save any files you need from that earlier attempt before continuing.</p>
+    </>;
+  }
+  return (
+    <p>Highbay couldn’t locate a folder for the earlier stopped attempt. Save any files you kept from that earlier attempt before continuing.</p>
+  );
+}
+
+// CopyUpdateFile opens the exact reviewed Git versions for one listed file.
+function CopyUpdateFile({ updateID, file, diffLabel, disabled, request }: {
   updateID: string;
   file: WorkingCopyUpdateFile;
+  diffLabel: SelectedCopyFile["diffLabel"];
   disabled: boolean;
   request: WorkspaceRequest;
 }) {
@@ -362,8 +617,8 @@ function CopyUpdateFile({ updateID, file, disabled, request }: {
     return () => controller.abort();
   }, [attempt, file.key, request, updateID]);
   return <section className="file-review-list">
-    {detail !== undefined ? <FileReviewVersions detail={detail} name={file.name} diffLabel="Recorded update" />
-      : error === undefined ? <p role="status">Reading the committed file versions…</p>
+    {detail !== undefined ? <FileReviewVersions detail={detail} name={file.name} diffLabel={diffLabel} />
+      : error === undefined ? <p role="status">Reading the reviewed file versions…</p>
       : <>
         <p className="workspace-error" role="alert">{error}</p>
         <Button variant="secondary" disabled={disabled} onClick={() => { setError(undefined); setAttempt(attempt + 1); }}>
@@ -375,22 +630,41 @@ function CopyUpdateFile({ updateID, file, disabled, request }: {
 
 // copyUpdateEffect explains the checkout condition and the available action.
 function copyUpdateEffect(
-  status: WorkingCopyUpdateReview["status"],
+  review: WorkingCopyUpdateReview,
+  update: WorkingCopyUpdate,
   exitRequest: OpenBuildExit | undefined,
-  branch: string,
-  previousPreparation: WorkingCopyPreparation | undefined,
 ): string {
-  switch (status) {
+  const branch = update.subject.kind === "branch_update" ? update.subject.branch : undefined;
+  const setupSource = review.setup_source;
+  const previousPreparation = review.previous_preparation;
+  switch (review.status) {
     case "ready_to_finish":
       return "The updated files and staged changes are in place. Finish update moves the branch to the commit they came from.";
     case "ready_to_release":
+      if (update.subject.kind === "missing_setup_copy") {
+        return "This working copy is clean on its branch. Release working copy clears this review so you can retry build setup.";
+      }
       return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
     case "ready_to_release_report_again":
       return "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’.";
     case "ready_to_release_deleted":
-      return `This path is empty and Git has no working copy registered for it or its branch. Stop waiting so a future build can prepare a fresh copy. Commits on ${branch} stay in Git.`;
+      if (branch !== undefined) {
+        return `This path is empty and Git has no working copy registered for it or its branch. Stop waiting so a future build can prepare a fresh copy. Commits on ${branch} stay in Git.`;
+      }
+      return "This path is empty and Git has no working copy registered for it. Stop waiting so you can retry build setup with a fresh copy. Commits on your branches stay in Git.";
+    case "ready_to_release_moved":
+      return "No working copy is registered at this path. Another working copy exists elsewhere, and Highbay can’t confirm whether it is the original. Release working copy clears this review without moving or deleting files so you can retry build setup.";
     case "ready_to_recreate":
-      return "Return the original working copy here if you moved it. If you deleted it, stop editing the copy and recreate the files Git had staged. You can review the recreated copy before releasing it.";
+      if (previousPreparation !== undefined) {
+        return "An earlier attempt stopped and may have left files behind. Save any files you need from the folder below before trying again. Creating a new copy leaves that earlier folder untouched and restores tracked files, including staged edits and deletions.";
+      }
+      if (setupSource?.staged_edits) {
+        return "If you moved the original folder, return it here instead. If you deleted it, review the staged changes below, then recreate the copy. Tracked files include staged edits and deletions; unstaged, untracked, and ignored files won’t come back. After recreating, review and save or commit your changes so the folder is clean before releasing the copy.";
+      }
+      if (setupSource?.branch !== undefined) {
+        return "If you moved the original folder, return it here instead. If you deleted it, recreating puts a clean copy of this branch back here. Unstaged, untracked, and ignored files won’t come back.";
+      }
+      return "If you moved the original folder, return it here instead. If you deleted it, recreating restores this commit without a branch. Save or branch your work before releasing the copy. Unstaged, untracked, and ignored files won’t come back.";
     case "mixed":
       return "Some affected files or staged changes differ from the recorded update. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
     case "ready_to_restore":
@@ -400,32 +674,87 @@ function copyUpdateEffect(
     case "paused":
       return "The updated files are in place. Resume the build or finish its setup to make Finish update available.";
     case "copy_replaced":
-      return "A file or folder is now at this path without a matching Git working copy. Check its contents and save any files you want to keep elsewhere, then move it aside and check again.";
-    case "registration_gone": {
-      if (exitRequest === undefined) {
-        return "This folder and its Git staging state are gone while an open build is using it. End the open build first. When the build ends, reopen Review working copy.";
-      }
-      const dependents = exitRequest.hasDependentChanges ? " Dependent requests return for review." : "";
-      return `This folder and its Git staging state are gone while an open build is using it. Set “${exitRequest.title}” aside to end the build.${dependents} When the build ends, reopen Review working copy.`;
-    }
+      return "Another file, folder, or working copy is now at this path. Save any files you want to keep, move it aside—using Git if it is a linked working copy you own—then check again.";
+    case "registration_gone":
+      return `This folder and its Git staging state are gone while an open build needs it. ${openBuildExitStep(exitRequest)}`;
     case "registration_changed":
-      return "Git links this path to a different working copy, or links the original copy to another folder. If you moved the original folder with its Git setup, return it here, then check again.";
-    case "registration_unverified":
-      if (previousPreparation !== undefined) {
-        return "Highbay is keeping this open because a stopped attempt may have left files behind. Save any you need before Git removes them during cleanup.";
-      }
-      return "Highbay can’t verify which Git working copy this update came from. Git may still hold staged changes beyond the committed versions shown below. If you moved the original folder, return it and check again.";
+      return "Git links this path to a different working copy, or links the original copy to another folder. If you moved the original folder with its Git setup, return it here; if you own another linked copy here, move it aside with Git without removing its setup, then check again.";
+    case "branch_in_use":
+      return review.branch_in_use_reason === undefined
+        ? "Another working copy outside this slot holds this build branch. Free that branch, then check again."
+        : review.branch_in_use_reason.replace(/^[a-z]/, (lead) => lead.toUpperCase());
     case "registration_locked":
       return "Git has locked this working copy’s setup. Check with the person who locked it before trying again.";
     case "staged_state_unusable":
-      return "Highbay can’t verify that the staged files still match the interrupted update or its branch. Return the original folder if you have it, then check again.";
+      return "Highbay can’t verify that the staged files still match a clean Git index. Return the original folder if you have it, then check again.";
     case "recreation_unsupported":
       return "Highbay can’t safely place a recreated copy on this filesystem. Return the original folder if you have it.";
+    case "needs_reconciliation":
+      return reconciliationEffect(review.reconciliation, exitRequest, setupSource);
+    case "inspection_incomplete":
+      return "Git could not finish inspecting this working copy. Resolve any Git error or filesystem issue in the folder, then check again.";
+    case "waiting_for_tester_check":
+      return "An acceptance-test check is currently using this working copy. Wait for that check to finish, then check again.";
     case "busy":
       return "Git or Highbay is using this copy. Check again after that operation ends.";
     case "git_index_locked":
       return "A Git index lock is blocking this working copy. Let any running Git command finish, then check again. If no Git command is running, inspect the checkout’s lock before trying again.";
     case "evidence_missing":
       return "Save any files and staged changes you want to keep outside this working copy. The entire copy must agree with its recorded branch before Highbay can use it again.";
+  }
+}
+
+// openBuildExitStep builds one consistent next step for reviews held by an open build.
+function openBuildExitStep(exitRequest: OpenBuildExit | undefined, alternative?: string): string {
+  if (exitRequest === undefined) {
+    return alternative === undefined
+      ? "End the open build first, then choose Check again or reopen Review working copy."
+      : `${alternative}, or end the open build first, then choose Check again.`;
+  }
+  const dependents = exitRequest.hasDependentChanges ? " Dependent requests return for review." : "";
+  return alternative === undefined
+    ? `Set “${exitRequest.title}” aside to end the build.${dependents} When the build ends, reopen Review working copy.`
+    : `${alternative}, or set “${exitRequest.title}” aside to end the build.${dependents} When the build ends, reopen Review working copy.`;
+}
+
+// reconciliationEffect explains why a present copy needs review before release.
+function reconciliationEffect(
+  reconciliation: WorkingCopyReconciliation | undefined,
+  exitRequest: OpenBuildExit | undefined,
+  setupSource: WorkingCopyUpdateReview["setup_source"],
+): string {
+  switch (reconciliation?.reason) {
+    case "changed_files":
+      if (setupSource?.staged_edits) {
+        return "Review the staged changes below. Unstaged or untracked changes aren’t shown here—open the destination folder to inspect them, save or commit your changes so the folder is clean, then check again.";
+      }
+      if (setupSource !== undefined) {
+        return "Git has no staged changes. Open the destination folder to inspect unstaged or untracked files, save or commit your changes so the folder is clean, then check again.";
+      }
+      return "Highbay couldn’t read staged changes safely from Git. Open the destination folder to inspect your changes, save or commit them so the folder is clean, then check again.";
+    case "ignored_files":
+      return "This working copy contains ignored files that a later build could expose or disturb. Move them out of this folder, then check again.";
+    case "unchecked_files":
+      return "Git is configured to skip checking some tracked files in this working copy. Clear assume-unchanged or skip-worktree entries after saving any edits, then check again.";
+    case "unkept_commit":
+      return "This working copy is on a detached commit. Save the commit on a branch or switch to a local branch before releasing it, then check again.";
+    case "other_branch": {
+      const name = reconciliation.branch ?? "another branch";
+      return `This copy is clean on ${name}, while the open build needs its build branch. ${openBuildExitStep(exitRequest, "Switch it to the build branch")}`;
+    }
+    case "later_commits": {
+      const name = reconciliation.branch ?? "its recorded branch";
+      return `This copy has newer commits on ${name} beyond the interrupted update while the open build is active. Your commits stay in Git. ${openBuildExitStep(exitRequest)}`;
+    }
+    case "unrelated_commits": {
+      const name = reconciliation.branch ?? "its recorded branch";
+      return `This copy is on a commit on ${name} outside the interrupted update’s history while the open build is active. Your commits stay in Git. ${openBuildExitStep(exitRequest)}`;
+    }
+    case "different_report":
+      return `The open build has a newer acceptance-test report waiting that does not match this earlier review. ${openBuildExitStep(exitRequest)}`;
+    case "additional_entries":
+      return "This folder contains extra files or folders beyond what Git restored. Save anything you want to keep elsewhere and clean the folder, then check again.";
+    default:
+      return "This working copy has changes that must be reviewed before Highbay can use it again. Save any work you want to keep, then check again.";
   }
 }

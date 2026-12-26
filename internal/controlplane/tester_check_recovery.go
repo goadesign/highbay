@@ -153,6 +153,19 @@ func (c *ControlPlane) testerCheckRecovery(
 	}
 }
 
+// checkTesterCopyAvailable reports whether a saved Tester check still owns or
+// awaits confirmation on the Tester working copy. The caller holds c.mu.
+func (c *ControlPlane) checkTesterCopyAvailable(op *testerCheckOperation) error {
+	if op != nil && op.Confirmed {
+		return errTesterCheckHeld
+	}
+	status, err := c.testerCheckState(op)
+	if status != checkOperationIdle {
+		return errors.Join(errTesterCheckHeld, err)
+	}
+	return err
+}
+
 // requireTesterCopyAvailable is checked under workingCopyTurn before touching
 // the Tester copy. Its gate is the project slot, even if someone renamed the
 // earlier copy or created another directory at the usual path.
@@ -163,14 +176,7 @@ func (c *ControlPlane) requireTesterCopyAvailable() error {
 	if err != nil {
 		return err
 	}
-	if state.TesterCheck != nil && state.TesterCheck.Confirmed {
-		return errTesterCheckHeld
-	}
-	status, err := c.testerCheckState(state.TesterCheck)
-	if status != checkOperationIdle {
-		return errors.Join(errTesterCheckHeld, err)
-	}
-	return err
+	return c.checkTesterCopyAvailable(state.TesterCheck)
 }
 
 // makeTesterCopy prepares the numbered copy after checking operation ownership.
@@ -181,7 +187,7 @@ func (c *ControlPlane) makeTesterCopy(
 	if err := c.requireTesterCopyAvailable(); err != nil {
 		return testwriter.WorkingCopy{}, err
 	}
-	return c.prepareWorkingCopy(ctx, workspace, testwriter.TestsRole.Branch(number), commit, testwriter.TestsRole, testerCopySlot)
+	return c.prepareWorkingCopy(ctx, workspace, testwriter.TestsRole.Branch(number), commit, testwriter.TestsRole, testerCopySlot, "")
 }
 
 // clearTesterCheckEvidence removes the marker after a proven stop. The

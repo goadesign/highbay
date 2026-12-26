@@ -442,6 +442,7 @@ summary:focus-visible {
   background: var(--surface);
   font-size: 14px;
   box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
 }
 .ui-alert[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
 .ui-alert[data-variant="destructive"] {

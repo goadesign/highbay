@@ -122,7 +122,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_working_copy_update":        {CallerUser},
 	"get_working_copy_update_file":   {CallerUser},
 	"resolve_working_copy_update":    {CallerUser},
-	"retry_working_copy_recreation":  {CallerUser},
+	"restore_missing_working_copy":   {CallerUser},
 	"wait_for_changes":               {CallerUser},
 	"run_baseline_check":             {CallerUser},
 	"rerun_baseline_check":           {CallerUser},
@@ -332,7 +332,7 @@ func applyOperationPolicy(
 	e.GetWorkingCopyUpdate = wrap("get_working_copy_update", e.GetWorkingCopyUpdate)
 	e.GetWorkingCopyUpdateFile = wrap("get_working_copy_update_file", e.GetWorkingCopyUpdateFile)
 	e.ResolveWorkingCopyUpdate = wrap("resolve_working_copy_update", e.ResolveWorkingCopyUpdate)
-	e.RetryWorkingCopyRecreation = wrap("retry_working_copy_recreation", e.RetryWorkingCopyRecreation)
+	e.RestoreMissingWorkingCopy = wrap("restore_missing_working_copy", e.RestoreMissingWorkingCopy)
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.RerunBaselineCheck = wrap("rerun_baseline_check", e.RerunBaselineCheck)
