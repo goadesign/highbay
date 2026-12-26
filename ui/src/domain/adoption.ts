@@ -89,8 +89,24 @@ export type BaselineLogSelection =
   | { kind: "full" }
   | { kind: "test"; failure: BaselineTestFailure };
 
+// FocusTargetRef holds an owning card's focus destination without coupling
+// domain contracts to React.
+export interface FocusTargetRef {
+  readonly current: HTMLElement | null;
+}
+
 // OpenCheckOutput names the check and the button that owns the return focus.
-export type OpenCheckOutput = (opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails) => void;
+// Callers inside a repository readiness card also pass that card's heading ref
+// as fallbackFocus so closing output after a reread removes the button returns
+// focus to that card; callers outside a readiness card or without a card
+// heading of their own omit fallbackFocus.
+export type OpenCheckOutput = (
+  opID: string,
+  title: string,
+  opener: HTMLButtonElement,
+  details?: CheckDetails,
+  fallbackFocus?: FocusTargetRef,
+) => void;
 
 // BaselineEvidence identifies the check that produced the open log or source.
 export interface BaselineEvidence {

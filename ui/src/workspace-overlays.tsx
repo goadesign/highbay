@@ -402,6 +402,7 @@ export function WorkspaceOverlays({
           key={adoption.evidenceVersion}
           output={evidence.output}
           opener={evidence.opener}
+          fallbackFocus={evidence.fallbackFocus}
           baselineEvidence={baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair)}
           disabled={disabled}
           onClose={adoption.closeEvidence}
