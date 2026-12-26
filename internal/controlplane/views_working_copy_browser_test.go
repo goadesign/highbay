@@ -93,6 +93,7 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		"checkout_folder": review.Folder, "checkout_branch": checkoutBranch, "build_branch": review.ExpectedBranch,
 		"working_copy_review": true, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 		"working_copy_recheck": recheck,
+		"working_copy_pause":   fmt.Sprintf("POST /build/target/%032x/pause", 4),
 	})
 	require.NoError(t, err)
 	input := filepath.Join(t.TempDir(), "working-copy.json")

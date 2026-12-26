@@ -2894,6 +2894,55 @@ async function runWorkingCopyReviewScenario(dt, input) {
     "Setting the added change aside closed the service's files or its selected row");
   await verifySetAsideFocus("a successful");
 
+  // Confirming Pause keeps keyboard focus on the secondary Pause control while
+  // its request is pending, at full opacity over its opaque muted fill so the
+  // focus ring never fades below contrast, and ignores repeat presses until
+  // Resume build takes its place.
+  const pauseControl = `document.querySelector('main .build-stage-actions button[aria-label="Pause build"]')`;
+  const confirmPause = `Array.from(document.querySelectorAll('#pause-build[open] button')).find(button => button.textContent.trim() === 'Pause build')`;
+  const pauseIdleBg = await evaluate(tab, `getComputedStyle(${pauseControl}).backgroundColor`);
+  const gatePause = async (action) => {
+    const response = await fetch(input.origin + "/__test/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: input.working_copy_pause }),
+    });
+    if (!response.ok) throw new Error("The pause fixture could not " + action);
+  };
+  await gatePause("hold");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmPause}) && !document.querySelector('#pause-build').inert`, "Pause did not ask to confirm");
+  await evaluate(tab, `(${confirmPause}).focus(), true`);
+  await pressEnter(tab);
+  await gatePause("wait-held");
+  await wait(`(() => {
+    const button = ${pauseControl};
+    if (!button || document.querySelector('#pause-build[open]')) return false;
+    return document.activeElement === button &&
+      button.getAttribute('data-variant') === 'secondary' &&
+      button.getAttribute('aria-busy') === 'true' &&
+      button.getAttribute('aria-disabled') === 'true' &&
+      button.matches(':focus-visible');
+  })()`, "Pending secondary Pause did not keep keyboard focus");
+  const pendingPauseStyle = await evaluate(tab, `(() => {
+    const style = getComputedStyle(${pauseControl});
+    return { opacity: style.opacity, backgroundColor: style.backgroundColor, cursor: style.cursor };
+  })()`);
+  if (pendingPauseStyle.opacity !== "1" || pendingPauseStyle.backgroundColor === pauseIdleBg ||
+      pendingPauseStyle.cursor !== "not-allowed") {
+    throw new Error("Pending secondary Pause faded or kept its idle fill: " + JSON.stringify({
+      idleBackground: pauseIdleBg, pendingPauseStyle,
+    }));
+  }
+  await pressEnter(tab);
+  await wait(`!document.querySelector('#pause-build[open]') && document.activeElement === (${pauseControl})`,
+    "Pressing Enter while Pause was pending reopened the dialog or moved focus");
+  await gatePause("release");
+  await wait(`(() => {
+    const resume = document.querySelector('main .build-stage-actions button');
+    return resume?.textContent?.trim() === 'Resume build' &&
+      document.activeElement === resume &&
+      getComputedStyle(resume).opacity === '1';
+  })()`, "Completing Pause did not hand focus to Resume build at full opacity");
+
   // A new numbered build replaces this one while focus is in the files. The
   // files belong to the earlier build and close; the new build's heading
   // takes focus. The set-aside dialog returns focus after it closes, so the
