@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,10 +41,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			})
 			card := confirmTwoServiceBuild(t, cp, repo, "replay")
 			user := asCaller("alice@example.com", CallerUser)
-			first, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			})
-			require.NoError(t, err)
+			first := startTwoServicePredecessor(t, cp, user, card)
 			builder, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 			require.NoError(t, err)
 			assert.True(t, builder.Read)
@@ -150,6 +148,29 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.IsType(t, SliceBuilders{}, team.lastRegisteredFolders())
 		})
 	}
+}
+
+// startTwoServicePredecessor shares the starter's generated files while each
+// test creates its own Build, assignments, and work branches.
+func startTwoServicePredecessor(
+	t *testing.T, cp *ControlPlane, user context.Context, card *genhighbay.ChangeCard,
+) *singleAgreementStart {
+	t.Helper()
+	generate := cp.studioGenerate
+	useStudioTwoServiceGeneration(t, cp)
+	defer func() {
+		// The view can show Ready before the server finishes the accepted start.
+		cp.work.wait(buildStartWork)
+		cp.studioGenerate = generate
+	}()
+	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	stopped, _ := started.Progress.Setup.Progress.AsStopped()
+	require.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind(),
+		"Build setup stopped: %+v", stopped)
+	return started
 }
 
 // assembleCheckedStudioFixture records passing slice checks against real
