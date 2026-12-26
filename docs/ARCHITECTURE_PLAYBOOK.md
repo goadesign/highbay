@@ -1310,10 +1310,14 @@ owner rechecks the copy, then resumes that report through the report checker.
 For an admitted same-branch update, the control plane saves the working copy's
 directory identity, branch, old and proposed commits, and the exact
 assignment or report in the project build record before the copy changes.
-The copy remains held if Git cannot update the branch or safely put the
-files back. The reverse checks for ignored files in its own direction and
-uses Git's two-tree merge, which leaves unrelated edits and index entries
-alone. This record belongs to the copy and survives restart, target
+When the branch command ran but its result is unknown, Highbay rereads the
+branch, affected files and staging area outside the card lock. It can
+finish the automatic update if all three agree with the proposed commit.
+If Git exits with its fatal status and the branch has moved, the owner
+must review the copy. A failed update that cannot safely put the files
+back leaves the copy held. The reverse checks for ignored files in its own
+direction and uses Git's two-tree merge, which leaves unrelated edits and
+index entries alone. This record belongs to the copy and survives restart, target
 replacement and Drop. Assignment reads and report handling check it before
 they use the copy. The owner can open any affected path's committed versions
 and diff from that exact pair in the project's Git object store while the

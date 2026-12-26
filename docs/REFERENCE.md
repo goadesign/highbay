@@ -5068,20 +5068,21 @@ still belongs to the current assignment.
   review shows their folder if it is still there. **Try again with a new copy**
   makes a new copy from Git's staged files and leaves the earlier files where
   they are. If you moved the original, return that folder.
-- When both the folder and Git's staging record are gone, the owner can
-  confirm release of the deleted copy. Committed work stays in the project.
+- When both the folder and Git's staging record are gone, choose **Stop
+  waiting for missing copy** and confirm **Stop waiting**. Committed work
+  stays in the project.
   Highbay can create a fresh copy from committed work during build setup.
   It cannot recover uncommitted files from the missing copy. If you moved
   the folder, save the files you want to keep before clearing the hold.
   If a folder is at the path and Highbay cannot open it, review its
   contents and save the files you want to keep before moving it somewhere
   safe. Then choose **Check again**.
-  If the review says the current build still needs the copy, open the
-  first included request's actions in Build and choose **Set aside** when
-  it is available. This ends the build, keeps its commits and can send
-  dependent requests back for review. Return to the working copy review
-  to release it. Restore the request from **Set aside** in Work to build it
-  again when its design is ready.
+  If the review says the current build still needs the copy, choose
+  **Set aside…** to open the confirmation for the first included request.
+  Confirming ends the build, keeps its commits, and can send dependent
+  requests back for review. Reopen **Review working copy** to clear the
+  hold. Restore the request from **Set aside** in Work to build it again
+  when its design is ready.
 - If the affected paths disagree, compare the two recorded versions with
   the files and the staged changes in the checkout. Save any versions you
   intend to keep outside the checkout. Restore only the affected files and

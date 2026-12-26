@@ -2784,7 +2784,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: noop,
+    onSelectSetAside: noop,
     onMergeVerdict: noop,
     onCheckTargetAgain: noop,
     selected: {
@@ -6710,7 +6710,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: () => {},
+    onSelectSetAside: () => {},
     onMergeVerdict: () => {},
     onCheckTargetAgain: () => {},
     selected: null,
@@ -6899,7 +6899,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: () => {},
+    onSelectSetAside: () => {},
     onMergeVerdict: () => {},
     onCheckTargetAgain: () => {},
     selected: null,
@@ -10281,7 +10281,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: noop,
+    onSelectSetAside: noop,
     onMergeVerdict: noop,
     onCheckTargetAgain: noop,
     selected: {
@@ -11187,8 +11187,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     buildAvailability: "available",
     buildToPause: undefined,
     onClosePauseBuild: () => {},
-    verdictSetAside: undefined,
-    onCloseVerdictSetAside: () => {},
+    setAside: undefined,
+    onCloseSetAside: () => {},
     card: undefined,
     selected: null,
     mergedDesign: null,
@@ -11415,7 +11415,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: () => {},
+    onSelectSetAside: () => {},
     onMergeVerdict: () => {},
     onCheckTargetAgain: () => {},
     selected: null,
@@ -14264,7 +14264,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: noop,
+    onSelectSetAside: noop,
     onMergeVerdict: noop,
     onCheckTargetAgain: noop,
     selected: {
@@ -26145,9 +26145,10 @@ test("working copy recovery uses tagged roles, names the first exit request when
     throw new Error(`unexpected op ${op}`);
   };
   let refreshed = 0;
-  const render = (workspace) => React.act(async () => root.render(
+  let endedBuild = 0;
+  const render = (workspace, extra = {}) => React.act(async () => root.render(
     React.createElement(mod.exports.WorkspaceCopyUpdates, {
-      workspace, disabled: false, request, onRefresh: () => { refreshed += 1; },
+      workspace, disabled: false, request, onRefresh: () => { refreshed += 1; }, ...extra,
     }),
   ));
   const findBtn = (label, scope = document) => Array.from(scope.querySelectorAll("button"))
@@ -26155,60 +26156,86 @@ test("working copy recovery uses tagged roles, names the first exit request when
   const conditionText = () => document.querySelector(".dp section[aria-labelledby^='copy-update-condition-']")?.textContent ?? "";
 
   try {
-    // 1. Tagged role labels render Builder and Tester cleanly, and single-request open build names exact title.
+    // 1. Tagged role labels render Builder and Tester cleanly, and single-request open build offers direct Set aside.
     const singleSummary = [{ ...firstAgreement, summary: "Refunds up to $50 are instant." }];
-    await render(makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [testUpdate, builderUpdate] }));
+    await render(
+      makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [testUpdate, builderUpdate] }),
+      { onEndOpenBuild: () => { endedBuild += 1; }, withinDetail: true },
+    );
     const notices = Array.from(document.querySelectorAll("section.adoption-card"));
     assert.equal(notices.length, 2);
-    assert.ok(notices[0].textContent.includes("Tester") && notices[0].textContent.includes(".highbay-tests"));
-    assert.ok(notices[1].textContent.includes("Builder") && notices[1].textContent.includes(".highbay-build-shop"));
+    assert.ok(notices[0].textContent.includes("Working copy update interrupted"));
 
     await React.act(async () => findBtn("Review working copy", notices[0]).click());
     assert.ok(conditionText().includes("“Refunds up to $50 are instant.”"), "single-request registration_gone names first request");
-    assert.ok(conditionText().includes("Set aside") && !conditionText().includes("dependent requests"), "single-request copy omits dependent warning");
-    assert.ok(!conditionText().includes("Git registration"), "copy avoids raw Git registration jargon");
+    assert.ok(conditionText().includes("When the build ends, reopen Review working copy.") && !conditionText().includes("dependent requests"),
+      "single-request copy tells owner to reopen Review working copy without dependent warning");
+    assert.ok(!conditionText().includes("Git registration") && !conditionText().includes("check again here") && !conditionText().includes("from Work"),
+      "copy avoids raw jargon, false in-place return, and unlabeled Work reference");
     assert.equal(findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true, "blocked review offers no deleted-copy release");
-    assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "blocked review offers Check again");
+    const directExitBtn = findBtn("Set aside…", document.querySelector(".dp"));
+    assert.equal(directExitBtn !== undefined, true, "blocked review offers direct Set aside action");
+    assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "blocked review keeps Check again");
+    await React.act(async () => directExitBtn.click());
+    assert.equal(endedBuild, 1, "direct Set aside opens existing Set aside callback");
 
-    // 2. Multi-request open build names ONLY the first included request and discloses dependent review.
+    // 2. Multi-request open build names ONLY the first included request and discloses dependent review; fallback points to one visible menu.
     const multiSummaries = [
       { ...firstAgreement, summary: "First base request" },
       { ...secondAgreement, summary: "Second dependent request" },
     ];
-    await render(makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: multiSummaries }));
-    assert.ok(conditionText().includes("first included request “First base request”"));
-    assert.ok(!conditionText().includes("Second dependent request"));
-    assert.ok(conditionText().includes("dependent requests will return for review"));
+    await render(
+      makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: multiSummaries }),
+      { withinDetail: true },
+    );
+    assert.ok(conditionText().includes("Under “In this build”") && conditionText().includes("“First base request”"));
+    assert.ok(!conditionText().includes("Second dependent request") && !conditionText().includes("or Work (In the build)"));
+    assert.ok(conditionText().includes("Dependent requests return for review."));
+    assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true, "no direct button without callback");
 
-    // 3. Unreadable titles or verification_unreadable suppress blind Set aside instructions.
-    await render(makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: singleSummary }));
+    // 3. Unreadable titles or verification_unreadable suppress blind Set aside instructions and direct button.
+    await render(
+      makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: singleSummary }),
+      { onEndOpenBuild: () => { endedBuild += 1; } },
+    );
     assert.ok(!conditionText().includes("Set aside"), "missing title suppresses blind Set aside guidance");
-    await render(makeWorkspace({ openBuild: openBuild([firstAgreement], "verification_unreadable"), summaries: singleSummary }));
+    assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
+    await render(
+      makeWorkspace({ openBuild: openBuild([firstAgreement], "verification_unreadable"), summaries: singleSummary }),
+      { onEndOpenBuild: () => { endedBuild += 1; } },
+    );
     assert.ok(!conditionText().includes("Set aside"), "verification_unreadable suppresses blind Set aside guidance");
+    assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
 
     // 4. Non-recreate status with previous_preparation keeps status copy intact and shows preserved path cleanly.
     nextReview = {
       status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file],
       previous_preparation: { id: "prep-1", folder: "/var/tmp/highbay-recreate-123" },
     };
-    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
-    assert.ok(conditionText().includes("Committed changes stay on highbay/tests-1"), "ready_to_release_deleted keeps status text");
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate, builderUpdate] }));
+    const workNotices = Array.from(document.querySelectorAll("section.adoption-card"));
+    assert.ok(workNotices[0].textContent.includes("Tester") && workNotices[0].textContent.includes(".highbay-tests"));
+    assert.ok(workNotices[1].textContent.includes("Builder") && workNotices[1].textContent.includes(".highbay-build-shop"));
+    assert.ok(conditionText().includes("Commits on highbay/tests-1 stay in Git."), "ready_to_release_deleted keeps status text without promising branch reuse");
     assert.equal(document.querySelector(".dp code.change-file-text")?.textContent, "/var/tmp/highbay-recreate-123");
     assert.equal(findBtn("Try again with a new copy", document.querySelector(".dp")) === undefined, true, "non-recreate state does not show recreate retry");
     const releaseBtn = findBtn("Stop waiting for missing copy", document.querySelector(".dp"));
     assert.equal(releaseBtn !== undefined && findBtn("Release working copy", document.querySelector(".dp")) === undefined, true,
       "ready_to_release_deleted offers its distinct action");
 
-    // 5. Cancel-first confirmation sends 0 resolves and returns focus to opener.
+    // 5. Cancel-first confirmation is concise, spaced, sends 0 resolves, and returns focus to opener.
     releaseBtn.focus();
     await React.act(async () => releaseBtn.click());
     const dialog = () => document.querySelector("dialog[id^='copy-release-deleted-'][open]");
     assert.equal(dialog() !== null, true, "release_deleted opens confirmation dialog");
     const cancelBtn = findBtn("Cancel", dialog());
     assert.equal(document.activeElement === cancelBtn, true, "Cancel receives initial focus");
-    assert.ok(dialog().textContent.includes("highbay/tests-1") && dialog().textContent.includes("can’t be recovered by Highbay"));
-    assert.ok(dialog().textContent.includes("next build setup creates a fresh copy"));
-    assert.ok(dialog().textContent.includes("Files from the last unverified attempt stay in the folder shown in the review."));
+    assert.ok(dialog().querySelector(".file-review-list") !== null, "confirmation paragraphs are spaced");
+    assert.ok(dialog().textContent.includes("Commits on highbay/tests-1 stay in Git."));
+    assert.ok(dialog().textContent.includes("Highbay can’t recover uncommitted work, including staged files."));
+    assert.ok(dialog().textContent.includes("If you moved this folder, save any edits first."));
+    assert.ok(dialog().textContent.includes("No files are deleted and no build starts."));
+    assert.ok(dialog().textContent.includes("Unverified files from the last attempt stay in the folder shown in the review."));
     assert.ok(!dialog().textContent.includes("highbay-recreate-123"), "modal does not repeat absolute path");
     const beforeCancel = calls.filter(({ op }) => op === "resolve_working_copy_update").length;
     await React.act(async () => cancelBtn.click());
@@ -26216,14 +26243,15 @@ test("working copy recovery uses tagged roles, names the first exit request when
     assert.equal(calls.filter(({ op }) => op === "resolve_working_copy_update").length, beforeCancel);
     assert.equal(document.activeElement === releaseBtn, true, "Cancel returns focus to opener");
 
-    // 6. Wrong-state 409 denial closes modal, shows alert, and reloads into copy_replaced without release button.
+    // 6. Wrong-state 409 denial closes modal, shows outcome alert, and reloads into neutral copy_replaced without release button.
     await React.act(async () => releaseBtn.click());
     nextReview = { status: "copy_replaced", comparison_available: true, total_paths: 1, files: [file] };
-    resolveAnswer = { ok: false, status: 409, message: "A folder appeared at .highbay-tests." };
+    resolveAnswer = { ok: false, status: 409, message: "Highbay kept this working copy update open." };
     await React.act(async () => findBtn("Stop waiting", dialog()).click());
     assert.equal(dialog() === null, true, "409 refusal closes confirmation dialog");
-    assert.equal(document.querySelector(".dp [role='alert']")?.textContent, "A folder appeared at .highbay-tests.");
-    assert.ok(conditionText().includes("This path is occupied by another file or folder."));
+    assert.equal(document.querySelector(".dp [role='alert']")?.textContent, "Highbay kept this working copy update open.");
+    assert.ok(conditionText().includes("A file or folder is now at this path without a matching Git working copy."));
+    assert.ok(!conditionText().includes("before returning the original"), "copy_replaced does not contradict a returned original");
     assert.equal(findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true, "copy_replaced hides release button");
     assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "copy_replaced shows Check again");
 

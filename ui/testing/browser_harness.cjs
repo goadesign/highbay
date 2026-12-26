@@ -3195,18 +3195,19 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   const review = button("Review working copy");
   const reviewInDetail = button("Review working copy", "#build-stage-detail");
   const checkAgain = paneButton("Check again");
+  const endBuildDirect = paneButton("Set aside…");
   const release = paneButton("Release working copy");
   const releaseDeleted = paneButton("Stop waiting for missing copy");
   const finish = paneButton("Finish update");
   const restore = paneButton("Restore previous files");
   const recreate = paneButton("Recreate from staged changes");
-  const closePane = 'document.querySelector(".dp .dp-close")';
   const dialogSelector = "dialog[id^=copy-release-deleted-][open]";
   const releaseDialog = `document.querySelector(${JSON.stringify(dialogSelector)})`;
   const dismissRelease = button("Cancel", dialogSelector);
   const confirmRelease = button("Stop waiting", dialogSelector);
   const firstActions = 'document.querySelector(\'section[aria-label="In this build"] button[aria-label^="Actions for "]\')';
   const setAsideDialog = 'document.querySelector("#build-set-aside[open]")';
+  const cancelSetAside = button("Cancel", "#build-set-aside[open]");
   const confirmSetAside = button("Set aside", "#build-set-aside[open]");
   const openProject = 'Array.from(document.querySelectorAll("main a")).find(link => link.textContent.trim() === "Open project")';
   const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
@@ -3235,7 +3236,8 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   };
 
   // Step 1: On the open Ready build, Acceptance tests shows the blocked review
-  // naming the first included request's title and keeps committed file diffs openable.
+  // naming the first included request's title, offering direct Set aside, and
+  // keeping committed file diffs openable.
   const testsTab = '[role="tab"][aria-label="Acceptance tests"]';
   await wait(`Boolean(document.querySelector(${JSON.stringify(testsTab)})) && Boolean(${firstActions})`,
     "Build did not show Acceptance tests and the first included request's actions");
@@ -3247,11 +3249,11 @@ async function runDeletedCopyReleaseScenario(dt, input) {
     "Acceptance tests did not show Review working copy");
   await evaluate(tab, `(${reviewInDetail}).focus()`);
   await pressEnter(tab);
-  await wait(`Boolean(${checkAgain}) && Boolean(${openFile}) && !(${releaseDeleted}) && !(${release})
+  await wait(`Boolean(${endBuildDirect}) && Boolean(${checkAgain}) && Boolean(${openFile}) && !(${releaseDeleted}) && !(${release})
     && (${paneCondition})?.textContent.includes(${JSON.stringify(firstTitle)})
-    && (${paneCondition})?.textContent.includes("Set aside")`,
-  "Blocked deleted-copy review did not name the first request and Set aside without offering release");
-  await capture("deleted-copy-blocked-in-build", checkAgain);
+    && (${paneCondition})?.textContent.includes("When the build ends, reopen Review working copy.")`,
+  "Blocked deleted-copy review did not name the first request and offer direct Set aside without release");
+  await capture("deleted-copy-blocked-in-build", endBuildDirect);
   await evaluate(tab, `(${openFile}).focus()`);
   await pressEnter(tab);
   await wait(`Boolean(document.querySelector(".dp [role='tabpanel']")) && document.activeElement?.textContent === ${JSON.stringify(input.affected)}`,
@@ -3260,18 +3262,32 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pressEnter(tab);
   await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the affected file row");
 
-  // Step 2: Close the review and end the build via the first included request's Set aside.
-  await evaluate(tab, `(${closePane}).focus()`);
+  // Step 2: Open existing Set aside confirmation directly from the blocked review;
+  // verify Cancel on desktop and Escape on phone return focus to Set aside… inside
+  // the exact open review pane, then confirm Set aside to end the build and land on Work.
+  await evaluate(tab, `(${endBuildDirect}).focus()`);
   await pressEnter(tab);
-  await wait(`!document.querySelector(".dp") && document.activeElement === (${reviewInDetail})`,
-    "Closing the blocked review did not return focus to Review working copy");
-  await evaluate(tab, `(${firstActions}).focus()`);
-  await tapKey("ArrowDown", 40);
-  await wait(`document.activeElement?.getAttribute("role") === "menuitem" && document.activeElement.textContent.trim() === "Set aside"`,
-    "First request actions did not offer Set aside");
+  await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})`,
+    "Direct Set aside action did not open the existing confirmation dialog for the first request");
+  await evaluate(tab, `(${cancelSetAside}).focus()`);
   await pressEnter(tab);
-  await wait(`Boolean(${confirmSetAside}) && !document.querySelector("#build-set-aside").inert`,
-    "Set aside did not open its confirmation dialog");
+  await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) && document.activeElement === (${endBuildDirect})`,
+    "Canceling Set aside on desktop did not return focus to Set aside… inside the review");
+  await setViewport(tab, 390, 844);
+  await evaluate(tab, `(${endBuildDirect}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})`,
+    "Direct Set aside action did not open the confirmation dialog on phone");
+  const blockedUnderBackdrop = await evaluate(tab, `document.elementFromPoint(24, 24)?.closest("#build-set-aside") !== null`);
+  assert.equal(blockedUnderBackdrop, true, "Modal backdrop did not intercept background pointer hits on phone");
+  await tapKey("Escape", 27);
+  await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) && document.activeElement === (${endBuildDirect})`,
+    "Escape from Set aside on phone did not return focus to Set aside… inside the review");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${endBuildDirect}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
+    "Reopening Set aside did not open its confirmation dialog");
   await evaluate(tab, `(${confirmSetAside}).click()`);
   await wait(`!(${setAsideDialog}) && (Boolean(${review}) || Boolean(${openProject}))`,
     "Ending the build via Set aside did not return to Work or show Open project");
@@ -3293,8 +3309,10 @@ async function runDeletedCopyReleaseScenario(dt, input) {
     await evaluate(tab, `(${releaseDeleted}).focus()`);
     await pressEnter(tab);
     await wait(`Boolean(${releaseDialog}) && document.activeElement === (${dismissRelease})
-      && (${releaseDialog}).textContent.includes("Committed changes on")
-      && (${releaseDialog}).textContent.includes("can’t be recovered by Highbay")`,
+      && (${releaseDialog}).textContent.includes("Commits on")
+      && (${releaseDialog}).textContent.includes("stay in Git.")
+      && (${releaseDialog}).textContent.includes("Highbay can’t recover uncommitted work")
+      && (${releaseDialog}).textContent.includes("No files are deleted and no build starts.")`,
     "Deleted-copy release did not open a Cancel-first informed confirmation");
   };
   await openReleaseConfirm();
@@ -3311,8 +3329,8 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pressEnter(tab);
   await wait(`!(${releaseDialog}) && Boolean(${checkAgain}) && !(${releaseDeleted})
     && Boolean(document.querySelector(".dp [role='alert']"))
-    && (${paneCondition})?.textContent.includes("This path is occupied")`,
-  "Returned folder did not refuse stale release confirmation and reload into occupied-path guidance");
+    && (${paneCondition})?.textContent.includes("A file or folder is now at this path")`,
+  "Returned folder did not refuse stale release confirmation and reload into neutral occupied-path guidance");
   assert.deepEqual(resolutions().map(({ status }) => status), [409]);
   await capture("deleted-copy-returned-refusal", checkAgain);
 

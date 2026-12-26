@@ -100,7 +100,7 @@ export interface WorkspaceStageBodyProps {
   verdictError: string | null;
   verdictActionError: string | undefined;
   verdictPending: boolean;
-  onSelectVerdictSetAside: (selection: SetAsideSelection) => void;
+  onSelectSetAside: (selection: SetAsideSelection) => void;
   onMergeVerdict: (
     operation: "approve_and_merge" | "merge_change",
     payload: Operations["merge_change"]["request"],
@@ -164,7 +164,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
-    mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
+    mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
@@ -229,6 +229,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onNavigate={onNavigate} />;
   }
 
+  const firstSetAside = workspace.open_build?.target_progress?.phase === "verification_unreadable" || buildBusy
+    ? undefined : included[0]?.setAside;
+  const onEndOpenBuild = firstSetAside === undefined ? undefined : () => onSelectSetAside(firstSetAside);
+
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
     const build = !hasBuild && buildError === undefined && buildOutcome === undefined ? null : (
@@ -275,7 +279,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onNavigate={onNavigate}
         build={<>
           <WorkspaceCopyUpdates workspace={workspace} disabled={disabled}
-            request={request} onRefresh={onRefresh} />
+            onEndOpenBuild={onEndOpenBuild} request={request} onRefresh={onRefresh} />
           {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
             <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}
@@ -313,6 +317,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
+        onEndOpenBuild={onEndOpenBuild}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
         adoption={adoption} request={request}
@@ -468,7 +473,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
           const index = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
           if (index < 0) return;
-          onSelectVerdictSetAside({
+          onSelectSetAside({
             kind: "included",
             title: agreement.summary,
             endsBuild: index === 0,

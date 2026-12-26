@@ -52,6 +52,7 @@ export interface WorkspaceBuildStageProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
+  onEndOpenBuild?: () => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
   adoption: AdoptionController;
@@ -64,7 +65,7 @@ export function WorkspaceBuildStage({
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildAvailability, buildRunAction, disconnected, agents,
-  serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
+  serviceTitles, singleServiceKey, onPauseBuild, onEndOpenBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
@@ -91,7 +92,8 @@ export function WorkspaceBuildStage({
   const checkNotice = checkAnswer === null ? undefined : <CheckNotice message={checkAnswer} adoption={adoption} />;
   const copyUpdates = (updates: WorkspaceOverview["working_copy_updates"], withinDetail = false) =>
     updates.length === 0 ? undefined : <WorkspaceCopyUpdates workspace={workspace} updates={updates}
-      withinDetail={withinDetail} disabled={disconnected} request={request} onRefresh={onRefresh} />;
+      withinDetail={withinDetail} disabled={disconnected} onEndOpenBuild={onEndOpenBuild}
+      request={request} onRefresh={onRefresh} />;
   const combinedNotice = (updates: WorkspaceOverview["working_copy_updates"]) =>
     checkNotice === undefined ? copyUpdates(updates) : <>{copyUpdates(updates)}{checkNotice}</>;
 
