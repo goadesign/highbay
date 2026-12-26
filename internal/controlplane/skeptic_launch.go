@@ -56,20 +56,19 @@ func (c *ControlPlane) RetryDesignReview(ctx context.Context, p *genhighbay.Retr
 		_, err = c.recordSkepticLaunch(ctx, []skepticLaunch{{changeID: p.ChangeID, reviewID: string(*reviewID)}}, start)
 		return err
 	})
-	var policy *TeamPolicyRefusal
-	var service *goa.ServiceError
-	switch {
-	case err == nil:
+	switch failure := requestErrorOwner(err).(type) {
+	case nil:
 		return nil
-	case errors.As(err, &policy):
-		return genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Retry review again.")))
-	case errors.As(err, &service) && (service.Name == "conflict" || service.Name == "team_unavailable"):
-		return service
-	default:
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "retry the current proposal review")
-		return genhighbay.MakeTeamUnavailable(errors.New("Highbay could not complete the retry. Reopen the proposal and check its review status."))
+	case *TeamPolicyRefusal:
+		return genhighbay.MakeUnprocessable(errors.New(failure.Step("then choose Retry review again.")))
+	case *goa.ServiceError:
+		if failure.Name == "conflict" || failure.Name == "team_unavailable" {
+			return failure
+		}
 	}
+	span.RecordError(err)
+	span.SetStatus(codes.Error, "retry the current proposal review")
+	return genhighbay.MakeTeamUnavailable(errors.New("Highbay could not complete the retry. Reopen the proposal and check its review status."))
 }
 
 // resumeSkepticReview makes a listener available to saved work at startup.
@@ -86,7 +85,7 @@ func (c *ControlPlane) resumeSkepticReview(work []skepticOwedWork) {
 		_, launchErr := c.recordSkepticLaunch(ctx, reviews, start)
 		return errors.Join(readErr, launchErr)
 	})
-	if err != nil && ctx.Err() == nil {
+	if err != nil && ctx.Err() == nil && !skepticLaunchRefused(err) {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "resume the Skeptic for saved review work")
 	}
@@ -147,7 +146,7 @@ func (c *ControlPlane) startSkepticReview(
 		updated, err = c.recordSkepticLaunch(ctx, []skepticLaunch{review}, start)
 		return err
 	})
-	if err != nil && c.serverCtx.Err() == nil {
+	if err != nil && c.serverCtx.Err() == nil && !skepticLaunchRefused(err) {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start the current proposal review")
 	}
@@ -178,8 +177,12 @@ func (c *ControlPlane) recordSkepticLaunch(
 	if launchErr != nil {
 		status = skepticStatusDidNotRun
 		span := trace.SpanFromContext(ctx)
-		span.RecordError(launchErr)
-		span.SetStatus(codes.Error, "start the Skeptic for the current review")
+		if skepticLaunchRefused(launchErr) {
+			span.AddEvent("skeptic.launch_refused")
+		} else {
+			span.RecordError(launchErr)
+			span.SetStatus(codes.Error, "start the Skeptic for the current review")
+		}
 	}
 
 	c.mu.Lock()
@@ -217,6 +220,19 @@ func (c *ControlPlane) recordSkepticLaunch(
 		span.SetStatus(codes.Error, "save the current review's launch outcome")
 	}
 	return updated, errors.Join(launchErr, publishErr)
+}
+
+// skepticLaunchRefused classifies an ordinary refusal of a launch. A
+// conflict joined to an independent fault still needs error telemetry.
+func skepticLaunchRefused(err error) bool {
+	switch failure := requestErrorOwner(err).(type) {
+	case *TeamPolicyRefusal:
+		return true
+	case *goa.ServiceError:
+		return failure.Name == "conflict"
+	default:
+		return false
+	}
 }
 
 // pendingSkepticLaunch binds an automatic start to the saved pending review.

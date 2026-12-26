@@ -4,11 +4,15 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -151,7 +155,10 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 		setSkeptic("running", "working", "subscribed")
 		return nil
 	}
-	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
+	traces := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(traces))
+	t.Cleanup(func() { require.NoError(t, provider.Shutdown(context.Background())) })
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}, TracerProvider: provider})
 	owner := asCaller(pageOwner, CallerUser)
 	guide := asCaller(pageOwner, CallerGuide)
 	skeptic := asCaller(pageOwner, CallerSkeptic)
@@ -259,6 +266,38 @@ page.close();
 	stale.RequestRevision = "superseded"
 	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, &stale)))
 	require.Equal(t, 1, attempts)
+
+	start := team.ensureSkeptic
+	refusal := genhighbay.MakeConflict(errors.New("The reviewer connection could not be confirmed."))
+	for _, trial := range []struct {
+		err    error
+		name   string
+		status codes.Code
+		event  string
+	}{
+		{err: refusal, name: "conflict", status: codes.Unset, event: "skeptic.launch_refused"},
+		{err: errors.Join(refusal, errors.New("saved review could not be read")), name: "team_unavailable",
+			status: codes.Error, event: "exception"},
+	} {
+		team.mu.Lock()
+		team.ensureSkeptic = func(context.Context) error { return trial.err }
+		team.mu.Unlock()
+		require.Equal(t, trial.name, goaErrorName(cp.RetryDesignReview(owner, retry)))
+		var last sdktrace.ReadOnlySpan
+		for _, span := range slices.Backward(traces.Ended()) {
+			if span.Name() == "highbay.controlplane.retry_design_review" {
+				last = span
+				break
+			}
+		}
+		require.NotNil(t, last)
+		require.Equal(t, trial.status, last.Status().Code)
+		require.NotEmpty(t, last.Events())
+		require.Equal(t, trial.event, last.Events()[0].Name)
+	}
+	team.mu.Lock()
+	team.ensureSkeptic = start
+	team.mu.Unlock()
 	require.NoError(t, cp.RetryDesignReview(owner, retry))
 	require.Equal(t, 2, attempts)
 	assignment, err = cp.GetSkepticAssignment(skeptic)
