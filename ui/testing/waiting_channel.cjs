@@ -29,7 +29,7 @@ const view = `
   const workspace = { team, activity: [], agreement_summaries: [], checkable_merges: [], designing: [],
     has_current_design: false, merged: [], preparing_agreements: [], ready_agreements: [], ready_proposals: [],
     set_aside_agreements: [], unreadable: [], version: "fixture", waiting_agreements: [],
-    waiting_agreement_details: { approval_blockers: [] } };
+    waiting_agreement_details: { approval_blockers: [] }, working_copy_updates: [] };
   let detailsOpen = false;
   let detailOpener;
   let waiting = [];
@@ -108,7 +108,7 @@ const view = `
         onClose={() => { detailsOpen = false; render(); }}><p>Project details</p></DetailPane> : null}
       <WorkspaceOverlays address={address} displayedChangeID={null} backgroundWork={[]}
         stageAgents={[]} showAgents agentsAttention={false} agentsWorking={false} actionAvailability="available" buildBusy={false}
-        onClosePauseBuild={idle} onCloseVerdictSetAside={idle}
+        onClosePauseBuild={idle} onCloseSetAside={idle}
         selected={null} mergedDesign={null} session={{ draft_scope: "waiting-channel" }}
         workspace={{ ...workspace, waiting }} working={new Set()} changes={[]}
         serviceTitles={new Map()} settledWorkerHandles={new Set()} adoption={adoption} agents={agents}

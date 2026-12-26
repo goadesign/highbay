@@ -174,8 +174,17 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 			priorBases = append(priorBases, saved.BaseCommits[generation])
 		}
 	}
-	outcome, _, facts, err := wc.RebaseSliceOntoBase(ctx, role, sliceBranch, targetBase, location.Implementation, priorBases)
+	outcome, _, facts, err := wc.RebaseSliceOntoBase(
+		ctx, role, sliceBranch, targetBase, location.Implementation, priorBases, c.copyJournal(saved, sl.WorkerSlot),
+	)
 	if err != nil {
+		const nextAfterReview = "After the owner resolves the hold, call get_builder_assignment."
+		if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
+			return genhighbay.MakeWorkingCopyBusy(fmt.Errorf("%w. %s", testwriter.ErrCopyAdvanceInterrupted, nextAfterReview))
+		}
+		if errors.Is(err, testwriter.ErrCopyAdvanceObsolete) {
+			return builderAssignmentChanged()
+		}
 		var collision *testwriter.IgnoredAdvanceCollision
 		if errors.As(err, &collision) {
 			review := ignoredAdvanceReview(role, sliceBranch, targetBase, collision)
@@ -186,7 +195,7 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 			if !recorded {
 				return builderAssignmentChanged()
 			}
-			return genhighbay.MakeWorkingCopyBusy(collision)
+			return genhighbay.MakeWorkingCopyBusy(fmt.Errorf("%w %s", collision, nextAfterReview))
 		}
 		return err
 	}
@@ -202,8 +211,10 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 			"Changes on %s prevent moving the Builder's copy to %s (%s). Highbay kept the copy. Commit your allowed handwritten changes under %s/ and keep other changes separate, then call %s when the copy is clean.",
 			sliceBranch, baseBranch, targetBase, location.Implementation, operation,
 		)
-		if facts.Operation != "none" || facts.IndexLock != "" {
+		if facts.Operation != "none" {
 			msg = fmt.Sprintf("Git is using the Builder's copy on %s. Highbay kept the copy. When the Git operation ends, call %s again.", sliceBranch, operation)
+		} else if facts.IndexLock != "" {
+			msg = fmt.Sprintf("The Builder's copy on %s has a Git index lock. Highbay kept the copy. Ask the project owner to check the lock, then call %s again.", sliceBranch, operation)
 		}
 		return &genhighbay.CopyOffBranch{
 			Name:             "copy_off_branch",
@@ -561,6 +572,9 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	sl := owned.file.Slices[sliceIdx]
 	role := testwriter.BuilderSlotRole(slot)
+	if err := c.requireWorkingCopyAvailable(slot); err != nil {
+		return builderAssignmentRead{}, recordBuildError(span, err, "check Builder copy ownership")
+	}
 	if refusal := owned.file.builderCopyReviewRefusal(slot); refusal != nil {
 		return builderAssignmentRead{}, recordBuildError(span, refusal, "await working copy review")
 	}
@@ -797,6 +811,9 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		))
 	}
 	sl := saved.Slices[sliceIdx]
+	if err := c.requireWorkingCopyAvailable(slot); err != nil {
+		return builderReadyCopy{}, err
+	}
 	if refusal := saved.builderCopyReviewRefusal(slot); refusal != nil {
 		return builderReadyCopy{}, refusal
 	}

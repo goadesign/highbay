@@ -247,16 +247,21 @@ func CheckSliceWorkingTreePaths(
 	if out == "" {
 		return nil, nil, nil
 	}
+	var changes []CopyPathChange
+	for entry := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
+		change, err := parseStatusEntry(entry)
+		if err != nil {
+			return nil, nil, err
+		}
+		changes = append(changes, change)
+	}
 	cleanPrefix := path.Clean(repoPrefix)
 	outputs, err := sliceBaseOutputs(ctx, project, cleanPrefix, b)
 	if err != nil {
 		return nil, nil, err
 	}
-	for entry := range strings.SplitSeq(out, "\x00") {
-		if len(entry) < 4 {
-			continue
-		}
-		repoRel := entry[3:]
+	for _, change := range changes {
+		repoRel := change.Path
 		modRel, inPrefix := stripRepoPrefix(repoRel, cleanPrefix)
 		if !inPrefix {
 			changed = append(changed, repoRel)
@@ -567,6 +572,7 @@ func (facts CopyFacts) UncommittedBlocksSliceJoin(number int) bool {
 // index, and branch ref completely untouched.
 func (w WorkingCopy) RebaseSliceOntoBase(
 	ctx context.Context, role Role, sliceBranch, newBase, serviceDir string, priorBases []string,
+	journal CopyAdvanceJournal,
 ) (SliceRebaseOutcome, string, CopyFacts, error) {
 	if err := w.opened(); err != nil {
 		return 0, "", CopyFacts{}, err
@@ -632,23 +638,27 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 		return SliceRebaseConflict, "", facts, nil
 	}
 	if len(testerAuthored) > 0 {
-		return w.rebaseTesterWithAuthoredWork(ctx, cleanPrefix, sliceBranch, oldHead, newTip, testerAuthored)
+		return w.rebaseTesterWithAuthoredWork(ctx, cleanPrefix, sliceBranch, oldHead, newTip, testerAuthored, journal)
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
 	if err := w.refuseIgnoredAdvance(writeCtx, oldHead, newTip); err != nil {
 		return 0, "", CopyFacts{}, err
 	}
+	update, err := w.beginCopyAdvance(writeCtx, sliceBranch, oldHead, newTip, journal)
+	if err != nil {
+		return 0, "", CopyFacts{}, err
+	}
 	if facts.UncommittedCount > 0 {
 		preparedOnly, current, err := w.restorePreparedTests(writeCtx, sliceBranch, oldHead)
 		if err != nil {
-			return 0, "", CopyFacts{}, err
+			return 0, "", CopyFacts{}, errors.Join(ErrCopyAdvanceInterrupted, err)
 		}
 		if !preparedOnly {
-			return SliceRebaseDirty, "", current, nil
+			return SliceRebaseDirty, "", current, clearCopyAdvance(writeCtx, journal)
 		}
 	}
-	advanced, facts, err := w.advanceCleanSliceToCommit(writeCtx, role, sliceBranch, oldHead, newTip)
+	advanced, facts, err := w.advanceCleanSliceToCommit(writeCtx, role, update, journal)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
@@ -822,73 +832,40 @@ func readCommitMessage(ctx context.Context, project, commit string) (string, err
 // advanceCleanSliceToCommit moves a clean slice worktree from oldHead to
 // newTip, then updates its branch only if it still points to oldHead.
 func (w WorkingCopy) advanceCleanSliceToCommit(
-	writeCtx context.Context, role Role, sliceBranch, oldHead, newTip string,
+	writeCtx context.Context, role Role, update CopyAdvance, journal CopyAdvanceJournal,
 ) (bool, CopyFacts, error) {
 	recheckBranch, recheckFacts, err := w.readFacts(writeCtx)
 	if err != nil {
-		return false, CopyFacts{}, err
+		return false, CopyFacts{}, errors.Join(err, clearCopyAdvance(writeCtx, journal))
 	}
-	if recheckFacts.Detached || recheckBranch != sliceBranch || recheckFacts.Operation != "none" ||
+	if recheckFacts.Detached || recheckBranch != update.Branch || recheckFacts.Operation != "none" ||
 		recheckFacts.IndexLock != "" || recheckFacts.UncommittedCount > 0 {
 		if recheckFacts.IndexLock != "" {
 			recheckFacts.Step = indexLockStep(role, recheckFacts.IndexLock)
 		}
-		return false, recheckFacts, nil
+		return false, recheckFacts, clearCopyAdvance(writeCtx, journal)
 	}
-	recheckHead, err := w.requireCommit(writeCtx, "refs/heads/"+sliceBranch)
+	recheckHead, err := w.requireCommit(writeCtx, "refs/heads/"+update.Branch)
 	if err != nil {
-		return false, CopyFacts{}, err
+		return false, CopyFacts{}, errors.Join(err, clearCopyAdvance(writeCtx, journal))
 	}
-	if recheckHead != oldHead {
-		return false, recheckFacts, nil
+	if recheckHead != update.From {
+		return false, recheckFacts, clearCopyAdvance(writeCtx, journal)
 	}
 	// Refresh index stat metadata so files rewritten with identical bytes
 	// are recognized as up to date by read-tree.
 	if _, err := w.git(writeCtx, w.dir, nil, "update-index", "-q", "--refresh"); err != nil {
-		return false, CopyFacts{}, fmt.Errorf("refresh slice index before update: %w", err)
+		return false, CopyFacts{}, errors.Join(
+			fmt.Errorf("refresh slice index before update: %w", err), clearCopyAdvance(writeCtx, journal),
+		)
 	}
-	if _, err := w.git(writeCtx, w.dir, nil, "read-tree", "-m", "-u", oldHead, newTip); err != nil {
-		return false, CopyFacts{}, fmt.Errorf("update slice working tree to %s: %w", newTip, err)
-	}
-	if _, err := w.git(writeCtx, w.dir, nil, "update-ref", "refs/heads/"+sliceBranch, newTip, oldHead); err != nil {
-		return w.recoverSliceAdvance(writeCtx, sliceBranch, oldHead, newTip, err)
+	if err := w.installCopyAdvance(writeCtx, update, journal, nil); err != nil {
+		facts, refusal := w.copyAdvanceRefusal(writeCtx, role, err)
+		return false, facts, refusal
 	}
 	updatedFacts, err := w.Facts(writeCtx)
 	if err != nil {
 		return false, CopyFacts{}, err
 	}
 	return true, updatedFacts, nil
-}
-
-// recoverSliceAdvance checks whether the ref update landed. When it did
-// not, a two-tree merge can undo the installed files without clearing
-// concurrent edits. A changed checkout or index requires the Builder to
-// inspect the worktree before retrying.
-func (w WorkingCopy) recoverSliceAdvance(
-	ctx context.Context, sliceBranch, oldHead, newTip string, updateErr error,
-) (bool, CopyFacts, error) {
-	failure := fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, updateErr)
-	inspect := errors.New("inspect git status and git diff --cached in your working copy before retrying")
-	branch, facts, err := w.readFacts(ctx)
-	if err != nil {
-		return false, CopyFacts{}, errors.Join(failure, inspect, err)
-	}
-	ref, err := w.requireCommit(ctx, "refs/heads/"+sliceBranch)
-	if err != nil {
-		return false, facts, errors.Join(failure, inspect, err)
-	}
-	if branch == sliceBranch && ref == newTip {
-		return true, facts, nil
-	}
-	if branch != sliceBranch || ref != oldHead || facts.Operation != "none" || facts.IndexLock != "" {
-		return false, facts, errors.Join(failure, inspect)
-	}
-	if _, err := w.git(ctx, w.dir, nil, "diff", "--quiet", "--cached", "--no-ext-diff",
-		"--ignore-submodules=none", newTip, "--"); err != nil {
-		return false, facts, errors.Join(failure, inspect, err)
-	}
-	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", newTip, oldHead); err != nil {
-		return false, facts, errors.Join(failure, inspect, err)
-	}
-	return false, facts, failure
 }

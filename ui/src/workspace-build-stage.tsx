@@ -24,6 +24,7 @@ import type {
 } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
+import { WorkspaceCopyUpdates, type OpenBuildExit } from "./workspace-copy-updates";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
@@ -44,6 +45,9 @@ export interface WorkspaceBuildStageProps {
   testFindingsError?: string;
   buildError?: string;
   subjectError: string | null;
+  // actionAvailability is the workspace's action availability, for actions
+  // that are not Build operations, such as a working copy review.
+  actionAvailability: WorkspaceActionAvailability;
   buildAvailability: WorkspaceActionAvailability;
   buildRunAction: BuildRunActionState;
   disconnected: boolean;
@@ -51,6 +55,7 @@ export interface WorkspaceBuildStageProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
+  endOpenBuild?: OpenBuildExit;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
   adoption: AdoptionController;
@@ -62,8 +67,8 @@ export function WorkspaceBuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildAvailability, buildRunAction, disconnected, agents,
-  serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
+  buildError, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
+  serviceTitles, singleServiceKey, onPauseBuild, endOpenBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
@@ -82,11 +87,18 @@ export function WorkspaceBuildStage({
   });
   const targetProgress = openBuild?.target_progress;
   const testerCheck = workspace.tester_check_recovery;
-  const testerRecovery = testerCheck === undefined ? undefined : (
+  const testerCopyUpdate = workspace.working_copy_updates.find((update) => update.role.kind === "test_writer");
+  const testerCheckNotice = testerCheck === undefined ? undefined : (
     <WorkspaceTesterCheck check={testerCheck} adoption={adoption} disabled={disconnected} />
   );
   const checkAnswer = adoption.checkNotice();
   const checkNotice = checkAnswer === null ? undefined : <CheckNotice message={checkAnswer} adoption={adoption} />;
+  const copyUpdates = (updates: WorkspaceOverview["working_copy_updates"], withinDetail = false) =>
+    updates.length === 0 ? undefined : <WorkspaceCopyUpdates workspace={workspace} updates={updates}
+      withinDetail={withinDetail} availability={actionAvailability} endOpenBuild={endOpenBuild}
+      request={request} onRefresh={onRefresh} />;
+  const combinedNotice = (updates: WorkspaceOverview["working_copy_updates"]) =>
+    checkNotice === undefined ? copyUpdates(updates) : <>{copyUpdates(updates)}{checkNotice}</>;
 
   if (targetProgress === undefined || openBuild === undefined || heading === undefined || work === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
@@ -106,8 +118,8 @@ export function WorkspaceBuildStage({
           onNavigate={onNavigate}
           availability={buildAvailability}
           offline={disconnected}
-          checkNotice={checkNotice}
-          testerRecovery={testerRecovery}
+          checkNotice={combinedNotice(workspace.working_copy_updates)}
+          testerRecovery={testerCheckNotice}
           notice={buildError ?? subjectError ?? undefined}
         />
       );
@@ -115,8 +127,9 @@ export function WorkspaceBuildStage({
     return (
       <WorkspaceStage>
         <h1>The build is no longer open.</h1>
+        {copyUpdates(workspace.working_copy_updates)}
         {checkNotice}
-        {testerRecovery}
+        {testerCheckNotice}
         <WorkspaceLink address={{ kind: "project" }} onNavigate={onNavigate}>Open project</WorkspaceLink>
       </WorkspaceStage>
     );
@@ -207,6 +220,16 @@ export function WorkspaceBuildStage({
   const {
     currentDetails, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, services: stageServices,
   } = work;
+  const testerCopyHeld = testerCopyUpdate !== undefined && !testerCopyUpdate.busy;
+  const testerRecovery = testerCopyUpdate === undefined ? testerCheckNotice : (
+    <>{copyUpdates([testerCopyUpdate], testerStatus !== undefined)}{testerCheckNotice}</>
+  );
+  const shownTesterStatus = testerStatus === undefined || testerStatus.ready ? testerStatus
+    : testerCopyHeld ? {
+      ...testerStatus, label: "Needs you", active: false, attention: true, detail: undefined,
+    } : testerCheck === undefined ? testerStatus : {
+      ...testerStatus, label: "Waiting for confirmation", active: false, attention: true, detail: undefined,
+    };
   // The files pane keeps what the person opened for the whole Build. A check
   // or a successor target of the same Build leaves it as earlier evidence,
   // and only the person opens the current source.
@@ -249,13 +272,24 @@ export function WorkspaceBuildStage({
   const services = stageServices.map((row) => {
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
+    const held = workspace.working_copy_updates.filter(
+      (update) => update.role.kind === "builder" && update.role.service_key === row.id,
+    );
+    const needsOwner = !row.checked && held.some((update) => !update.busy);
     return {
       ...row,
+      ...(needsOwner ? { attention: true, active: false, detail: "Needs you" } : {}),
+      copyUpdate: copyUpdates(held, true),
       title: service?.title ?? row.title,
       address: service?.container_key === undefined || viewKey === undefined
         ? undefined
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
     };
+  });
+  const unmatchedUpdates = workspace.working_copy_updates.filter((update) => {
+    if (update.role.kind !== "builder") return false;
+    const { service_key: serviceKey } = update.role;
+    return !services.some(({ id }) => id === serviceKey);
   });
 
   const agreedFlowKeys = new Set(evaluation?.proposal_flow_keys);
@@ -301,10 +335,8 @@ export function WorkspaceBuildStage({
       preparationSteps={buildPreparationSteps(targetProgress)}
       loadingSlices={loadingSlices}
       services={services}
-      testerStatus={testerStatus === undefined || testerStatus.ready || testerCheck === undefined ? testerStatus : {
-        ...testerStatus, label: "Waiting for confirmation", active: false, attention: true, detail: undefined,
-      }}
-      checkNotice={checkNotice}
+      testerStatus={shownTesterStatus}
+      checkNotice={combinedNotice(unmatchedUpdates)}
       testerRecovery={testerRecovery}
       testerRole={testerRole}
       testerActivity={testerActivity}

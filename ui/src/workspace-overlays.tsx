@@ -150,11 +150,11 @@ export interface WorkspaceOverlaysProps {
   buildAvailability: WorkspaceActionAvailability;
   buildToPause: PausableBuild | undefined;
   onClosePauseBuild: () => void;
-  verdictSetAside: SetAsideSelection | undefined;
+  setAside: SetAsideSelection | undefined;
   // included lists the requests in the active build as the latest read shows
-  // them, so the verdict's Set aside confirmation can tell a changed request.
+  // them, so the Set aside confirmation can tell a changed request.
   included: readonly BuildAgreementRow[];
-  onCloseVerdictSetAside: () => void;
+  onCloseSetAside: () => void;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
   mergedDesign: StudioSnapshot | null;
@@ -245,7 +245,7 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
   actionAvailability, buildAvailability, buildToPause,
-  onClosePauseBuild, verdictSetAside, included, onCloseVerdictSetAside,
+  onClosePauseBuild, setAside, included, onCloseSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
@@ -461,8 +461,8 @@ export function WorkspaceOverlays({
         onClose={adoption.closeCleanupStoryReport}
         onRetry={adoption.retryCleanupStoryReport}
       />
-      <SetAsideDialog selection={verdictSetAside} rows={included} availability={buildAvailability}
-        onClose={onCloseVerdictSetAside} />
+      <SetAsideDialog selection={setAside} rows={included} availability={buildAvailability}
+        onClose={onCloseSetAside} />
       <CopyRecoveryDialog
         id="highbay-workspace-editable-file"
         title="Copy file path"

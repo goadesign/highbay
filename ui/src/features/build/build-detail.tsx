@@ -41,6 +41,8 @@ export interface BuildServiceDetailRow {
   state: BuilderSliceProgress["state"];
   sliceCommit?: string;
   address?: WorkspaceAddress;
+  // copyUpdate lets the owner inspect the matching service's held Builder copy.
+  copyUpdate?: React.ReactNode;
   builder?: TeamRoleState;
   // activity is the Builder's live activity, for its actions in this row.
   activity?: WorkspaceAgentActivity;
@@ -536,6 +538,7 @@ export function BuildDetailPane({
           </h2>
         </div>
       </div>
+      {service.copyUpdate}
       {role === undefined ? null : (
         <div className="build-detail-worker">
           <RoleAvatar role="builder" />

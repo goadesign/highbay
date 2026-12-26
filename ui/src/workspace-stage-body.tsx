@@ -8,6 +8,7 @@ import {
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
@@ -99,7 +100,7 @@ export interface WorkspaceStageBodyProps {
   verdictError: string | null;
   verdictActionError: string | undefined;
   verdictPending: boolean;
-  onSelectVerdictSetAside: (selection: SetAsideSelection) => void;
+  onSelectSetAside: (selection: SetAsideSelection) => void;
   onMergeVerdict: (
     operation: "approve_and_merge" | "merge_change",
     payload: Operations["merge_change"]["request"],
@@ -163,7 +164,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
-    mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
+    mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
@@ -228,6 +229,15 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onNavigate={onNavigate} />;
   }
 
+  const firstSetAside = included[0]?.setAside;
+  const endOpenBuild = targetProgress?.phase === "verification_unreadable" || firstSetAside?.kind !== "included"
+    ? undefined : {
+    title: firstSetAside.title,
+    hasDependentChanges: firstSetAside.hasDependentChanges,
+    availability: agreementAvailability,
+    open: () => onSelectSetAside(firstSetAside),
+  };
+
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
     const build = !hasBuild && buildError === undefined && buildOutcome === undefined ? null : (
@@ -272,8 +282,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoptionPanel={discover.adoptionPanel}
         composer={discover.entry}
         onNavigate={onNavigate}
-        build={workspace.tester_check_recovery === undefined || heading !== undefined ? build : <>
-          <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />
+        build={<>
+          <WorkspaceCopyUpdates workspace={workspace} availability={actionAvailability}
+            endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh} />
+          {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
+            <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}
         </>}
         setAside={setAside}
@@ -302,6 +315,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testFindingsError={testFindingsError}
         buildError={buildError}
         subjectError={subjectError?.message ?? null}
+        actionAvailability={actionAvailability}
         buildAvailability={buildAvailability}
         buildRunAction={buildRunAction}
         disconnected={disconnected}
@@ -309,6 +323,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
+        endOpenBuild={endOpenBuild}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
         adoption={adoption} request={request}
@@ -460,25 +475,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         error={verdictActionError ?? buildError}
         onNavigate={onNavigate}
         onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, at)}
-        onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
+        // The verdict sets a request aside with the same selection as its row in
+        // the build, so both confirm the same request and detect the same change.
+        onSetAside={target?.id !== run.target_id || target.agreements.length < 2 || missingAgreementTitle ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
-          const index = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
-          if (index < 0) return;
-          onSelectVerdictSetAside({
-            kind: "included",
-            id: changeRevisionKey(agreement),
-            title: agreement.summary,
-            targetID: target.id,
-            endsBuild: index === 0,
-            hasDependentChanges: index < target.agreements.length - 1,
-            confirm: () => onUpdateBuild({
-              operation: "set_aside_change",
-              payload: {
-                agreement: { change_id: agreement.change_id, request_revision: agreement.request_revision },
-                from: { kind: "current_target", target_id: target.id },
-              },
-            }),
-          });
+          const selection = included.find((row) => row.id === changeRevisionKey(agreement))?.setAside;
+          if (selection !== undefined) onSelectSetAside(selection);
         }}
         onMerge={!canMerge ? undefined : (review) => onMergeVerdict(
           approval === "recorded" ? "merge_change" : "approve_and_merge",

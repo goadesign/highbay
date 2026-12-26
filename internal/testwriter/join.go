@@ -395,8 +395,16 @@ func (w WorkingCopy) handleJoinWriteError(writeCtx context.Context, role Role,
 // readFacts returns the raw branch name (empty when detached) and the
 // formatted CopyFacts of w.
 func (w WorkingCopy) readFacts(ctx context.Context) (string, CopyFacts, error) {
+	branch, facts, _, err := w.readFactsAndChanges(ctx)
+	return branch, facts, err
+}
+
+// readFactsAndChanges reads what readFacts reads and also returns the copy's
+// whole status, sorted by path, so a reader that needs every change reads
+// status once.
+func (w WorkingCopy) readFactsAndChanges(ctx context.Context) (string, CopyFacts, []CopyPathChange, error) {
 	if err := w.opened(); err != nil {
-		return "", CopyFacts{}, err
+		return "", CopyFacts{}, nil, err
 	}
 	var rawBranch string
 	var facts CopyFacts
@@ -408,26 +416,25 @@ func (w WorkingCopy) readFacts(ctx context.Context) (string, CopyFacts, error) {
 	case exitCode(err) == 1:
 		facts.Detached = true
 	default:
-		return "", CopyFacts{}, err
+		return "", CopyFacts{}, nil, err
 	}
 	op, err := w.readOperation()
 	if err != nil {
-		return "", CopyFacts{}, err
+		return "", CopyFacts{}, nil, err
 	}
 	facts.Operation = op
 	lockPath := filepath.Join(w.gitDir, "index.lock")
 	if _, err := os.Lstat(lockPath); err == nil {
 		facts.IndexLock = lockPath
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return "", CopyFacts{}, fmt.Errorf("inspect index.lock in the working copy's git folder: %w", err)
+		return "", CopyFacts{}, nil, fmt.Errorf("inspect index.lock in the working copy's git folder: %w", err)
 	}
-	uncommitted, count, err := w.readUncommitted(ctx)
+	changes, err := w.ChangedPaths(ctx)
 	if err != nil {
-		return "", CopyFacts{}, err
+		return "", CopyFacts{}, nil, err
 	}
-	facts.Uncommitted = uncommitted
-	facts.UncommittedCount = count
-	return rawBranch, facts, nil
+	facts.Uncommitted, facts.UncommittedCount = uncommittedEvidence(changes)
+	return rawBranch, facts, changes, nil
 }
 
 // readOperation inspects w.gitDir to report any Git operation in progress in
@@ -491,18 +498,6 @@ func (w WorkingCopy) readOperation() (string, error) {
 	return "none", nil
 }
 
-// readUncommitted returns the first maxWorkFiles uncommitted or untracked
-// paths in byte order, each formatted via CleanName, and the total count of
-// uncommitted or untracked paths in w.
-func (w WorkingCopy) readUncommitted(ctx context.Context) ([]string, int, error) {
-	changes, err := w.ChangedPaths(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	shown, count := uncommittedEvidence(changes)
-	return shown, count, nil
-}
-
 // uncommittedEvidence formats the first paths and counts the whole observed
 // change list, after the caller has selected the files its reader can see.
 func uncommittedEvidence(changes []CopyPathChange) ([]string, int) {
@@ -513,27 +508,28 @@ func uncommittedEvidence(changes []CopyPathChange) ([]string, int) {
 	return shown, len(changes)
 }
 
-// ChangedPaths reads bounded, NUL-delimited status from the registered copy's
-// Git index and tree. A rename appears as a deletion and an addition.
+// ChangedPaths reads status from the registered copy's Git index and tree,
+// sorted by path. A rename appears as a deletion and an addition. The list
+// grows with the copy's changes, so it is read as git prints it.
 func (w WorkingCopy) ChangedPaths(ctx context.Context) ([]CopyPathChange, error) {
 	return w.changedPaths(ctx, nil)
 }
 
 // changedPaths reads status from the real index or a supplied private index.
 func (w WorkingCopy) changedPaths(ctx context.Context, env []string) ([]CopyPathChange, error) {
-	out, err := w.git(ctx, w.dir, env, copyStatusArgs...)
-	if err != nil {
-		return nil, fmt.Errorf("read the working copy's status: %w", err)
-	}
 	var changes []CopyPathChange
-	for entry := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
-		if entry == "" {
-			continue
+	err := w.gitEntries(ctx, w.dir, env, func(entry string) error {
+		change, err := parseStatusEntry(entry)
+		if err == nil {
+			changes = append(changes, change)
 		}
-		if len(entry) < 4 || entry[2] != ' ' {
-			return nil, errors.New("Git returned an invalid working copy status entry")
-		}
-		changes = append(changes, CopyPathChange{Path: entry[3:], Index: entry[0], Worktree: entry[1]})
+		return err
+	}, copyStatusArgs...)
+	switch {
+	case errors.Is(err, errInvalidStatusEntry):
+		return nil, err
+	case err != nil:
+		return nil, fmt.Errorf("read the working copy's status: %w", err)
 	}
 	slices.SortFunc(changes, func(a, b CopyPathChange) int { return cmp.Compare(a.Path, b.Path) })
 	return slices.Compact(changes), nil

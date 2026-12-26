@@ -159,6 +159,84 @@ var TesterCheckRecovery = Type("TesterCheckRecovery", func() {
 	Required("op_id", "build_number", "report_number", "started_at")
 })
 
+// BuilderCopyAssignment identifies the service of a held Builder copy.
+var BuilderCopyAssignment = Type("BuilderCopyAssignment", func() {
+	Description("The service whose Builder working copy is held.")
+	Attribute("service_key", String, "The service named by the recorded Builder branch.", func() { MinLength(1) })
+	Required("service_key")
+})
+
+// TesterCopyAssignment identifies a held acceptance-test copy.
+var TesterCopyAssignment = Type("TesterCopyAssignment", func() {
+	Description("The held Tester working copy serves the build's acceptance tests.")
+})
+
+// WorkingCopyUpdate identifies an assigned branch update the owner can check.
+var WorkingCopyUpdate = Type("WorkingCopyUpdate", func() {
+	Description("The recorded update of a Builder or Tester working copy. It stays available after the build that started it closes.")
+	Attribute("id", WorkingCopyUpdateID, "The saved update to check.")
+	OneOf("role", "The assignment whose working copy is held.", func() {
+		TypeName("WorkingCopyAssignment")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("builder", BuilderCopyAssignment, "The Builder assigned to a service.")
+		Attribute("test_writer", TesterCopyAssignment, "The Tester assigned to the build.")
+	})
+	Attribute("folder", String, "Repository-relative folder holding the working copy.")
+	Attribute("branch", String, "The branch checked out when the update was admitted.")
+	Attribute("busy", Boolean, "The working copy is in use. The owner can check when the operation ends.")
+	Required("id", "role", "folder", "branch", "busy")
+})
+
+// WorkingCopyUpdateID identifies one admitted checkout update.
+var WorkingCopyUpdateID = Type("WorkingCopyUpdateID", String, func() {
+	Description("Identity of one recorded Builder or Tester branch update.")
+	Pattern("^[0-9a-f]{32}$")
+})
+
+// WorkingCopyPreparationID identifies a preserved attempt awaiting owner review.
+var WorkingCopyPreparationID = Type("WorkingCopyPreparationID", String, func() {
+	Description("Identifies the attempt that stopped when Highbay could not verify its files.")
+	Pattern("^[0-9a-f]{32}$")
+})
+
+// WorkingCopyPreparation identifies the material the owner preserves on retry.
+var WorkingCopyPreparation = Type("WorkingCopyPreparation", func() {
+	Description("The stopped attempt the owner reviews before trying again with a new copy.")
+	Attribute("id", WorkingCopyPreparationID, "The attempt to name when the owner decides to try again.")
+	Attribute("folder", String, "The local folder where files from the attempt stay, when Highbay still finds that folder.", func() { MinLength(1) })
+	Required("id")
+})
+
+// WorkingCopyUpdateReview reports what the owner can safely do with a copy.
+var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
+	Description("Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.")
+	Attribute("status", String, "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.", func() {
+		Enum(
+			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted",
+			"restore_blocked", "mixed", "paused", "copy_replaced", "busy",
+			"git_index_locked", "evidence_missing", "registration_gone", "registration_changed",
+			"registration_locked", "staged_state_unusable", "recreation_unsupported",
+		)
+	})
+	Attribute("previous_preparation", WorkingCopyPreparation, "The attempt that stopped, shown to the project owner before they try again with a new copy.")
+	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The next page of files changed between the recorded commits.")
+	Attribute("comparison_available", Boolean, "Whether the project repository still holds both recorded commits for inspection.")
+	Attribute("total_paths", Int, "Number of known affected tracked paths across all pages.", func() { Minimum(0) })
+	Attribute("next_offset", Int, "The next offset into this update's immutable list of affected paths.", func() {
+		Minimum(1)
+	})
+	Required("status", "files", "comparison_available", "total_paths")
+})
+
+// WorkingCopyUpdateFile addresses a changed path in a recorded update.
+var WorkingCopyUpdateFile = Type("WorkingCopyUpdateFile", func() {
+	Description("A path that changed between the two recorded commits. The key opens its committed file versions.")
+	Attribute("key", GitPathKey, "The exact Git path in the recorded comparison.")
+	Attribute("name", String, "The repository-relative path escaped for display.")
+	Required("key", "name")
+})
+
 // WorkspaceOverview is the project state the browser reads together.
 var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
@@ -187,7 +265,9 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Attribute("tester_check_recovery", TesterCheckRecovery, "The acceptance-test check awaiting the owner's confirmation. It can outlive the Build that started it.")
+	Attribute("working_copy_updates", ArrayOf(WorkingCopyUpdate), "Updates holding their Builder or Tester copy. An empty list means no update holds a copy.")
 	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
 	Required("version", "team", "activity", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
-		"waiting_agreement_details", "set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable")
+		"waiting_agreement_details", "set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable",
+		"working_copy_updates")
 })

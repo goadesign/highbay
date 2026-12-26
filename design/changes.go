@@ -81,6 +81,91 @@ func changeListMethods() {
 		})
 	})
 
+	Method("get_working_copy_update", func() {
+		Description("Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The result names which action the owner can take. Reading never changes the copy.")
+		Payload(func() {
+			Attribute("update_id", WorkingCopyUpdateID, "The update shown in Project or Build.")
+			Attribute("offset", Int, "Offset from the last page. Omit it to read from the first path.", func() { Minimum(0) })
+			Required("update_id")
+		})
+		Result(WorkingCopyUpdateReview)
+		Error("forbidden")
+		Error("not_found", ErrorResult, "The working copy update no longer holds the copy.")
+		Error("unavailable", ErrorResult, "Highbay could not read the working copy update.")
+		HTTP(func() {
+			GET("/workspace/working-copy-updates/{update_id}")
+			Param("offset")
+			Response(StatusOK)
+			Response("forbidden", StatusForbidden)
+			Response("not_found", StatusNotFound)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("get_working_copy_update_file", func() {
+		Description("Show the owner a listed file's committed versions and diff from an interrupted update. Both commits come from the saved update, which can be inspected after Drop while it still holds the copy. Does not read staged, working, or ignored files.")
+		Payload(func() {
+			Attribute("update_id", WorkingCopyUpdateID, "The update that listed the file.")
+			Attribute("file", GitPathKey, "The exact file key from that update's listing.")
+			Required("update_id", "file")
+		})
+		Result(FileChangeDetail)
+		Error("forbidden")
+		Error("not_found", ErrorResult, "The update has closed or does not change the selected path.")
+		Error("unprocessable", ErrorResult, "The supplied key does not address a safe file path.")
+		Error("commit_unavailable", ErrorResult, "The repository no longer holds one of the two commits in the recorded update.")
+		Error("unavailable", ErrorResult, "Highbay could not read the committed file versions.")
+		HTTP(func() {
+			GET("/workspace/working-copy-updates/{update_id}/files/{file}")
+			Response(StatusOK)
+			Response("forbidden", StatusForbidden)
+			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("commit_unavailable", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("resolve_working_copy_update", func() {
+		Description("Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Release deleted clears the hold after the owner confirms that Highbay may proceed without the old copy's uncommitted files. Both the folder and its Git registration must be absent, and an active build must stop using that copy first. Release deleted only saves the decision. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.")
+		Payload(func() {
+			Attribute("update_id", WorkingCopyUpdateID, "The update the owner inspected.")
+			Attribute("resolution", String, "Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Release deleted confirms proceeding without a folder and Git registration that are both gone. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.", func() {
+				Enum("finish", "restore", "release", "recreate", "release_deleted")
+			})
+			Required("update_id", "resolution")
+		})
+		Error("forbidden")
+		Error("conflict", ErrorResult, "The update changed, the copy is in use, or the selected action no longer applies.")
+		Error("unavailable", ErrorResult, "Highbay could not read the copy or save the result.")
+		HTTP(func() {
+			POST("/workspace/working-copy-updates/{update_id}/resolve")
+			Response(StatusNoContent)
+			Response("forbidden", StatusForbidden)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("retry_working_copy_recreation", func() {
+		Description("Make a new copy from Git's staged files after the owner reviews the attempt that stopped. Files from that attempt stay in their folder. The owner confirms the original was deleted and edits have stopped. The update stays held for review.")
+		Payload(func() {
+			Attribute("update_id", WorkingCopyUpdateID, "The held update whose working copy is still missing.")
+			Attribute("preparation_id", WorkingCopyPreparationID, "The stopped attempt the owner reviewed. Read its ID from get_working_copy_update.")
+			Required("update_id", "preparation_id")
+		})
+		Error("forbidden")
+		Error("conflict", ErrorResult, "The owner's retry refers to an earlier attempt, or Highbay cannot make a working copy in the current state.")
+		Error("unavailable", ErrorResult, "Highbay could not read the copy or save the result.")
+		HTTP(func() {
+			POST("/workspace/working-copy-updates/{update_id}/retry-recreation")
+			Response(StatusNoContent)
+			Response("forbidden", StatusForbidden)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
 	Method("list_changes", func() {
 		Description("List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.")
 		Result(ChangeList)

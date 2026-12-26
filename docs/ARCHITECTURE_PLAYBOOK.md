@@ -1082,7 +1082,7 @@ agreement revisions and the build state shown on the page.
 3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
 4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes generated contracts and clients and pins each service's implementation, command and composition owner in the import inventory. Highbay generates a command and initial service code for the services it composes. An adopted service keeps its existing command, constructors and interceptors. Highbay reads the pinned project's package imports to find the implementation used by its command. The base commit keeps the project's existing `eval/` module. When an adopted project lacks one, `makeDraft` renders the test module from the scaffold before the Architect edits the design. Story refresh resolves the new test module's Go dependencies in private compiler files against the captured project design. Highbay saves those files with the evaluated revision, and the first Build copies the exact files into its base. The Tester's preparation and report check read that published base to select the module, then regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
 5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;
-6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), makes any missing working copy, registers the roles, releases the turns and asks the server to start the missing workers.
+6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), then prepares the working copies. A missing copy with an interrupted update stops setup until the owner resolves the hold. Once the copies are available, Highbay registers the roles, releases the turns and asks the server to start the missing workers.
 
 | Affected services | Builders | Working copies |
 | --- | --- | --- |
@@ -1307,6 +1307,69 @@ control plane saves a working copy review for the project owner when ignored
 files block the update. It holds an already submitted Tester report until the
 owner rechecks the copy, then resumes that report through the report checker.
 
+For an admitted same-branch update, the control plane saves the working copy's
+directory identity, branch, old and proposed commits, and the exact
+assignment or report in the project build record before the copy changes.
+When the branch command ran but its result is unknown, Highbay rereads the
+branch, affected files and staging area outside the card lock. It can
+finish the automatic update if all three agree with the proposed commit.
+If Git exits with its fatal status and the branch has moved, the owner
+must review the copy. A failed update that cannot safely put the files
+back leaves the copy held. The reverse checks for ignored files in its own
+direction and uses Git's two-tree merge, which leaves unrelated edits and
+index entries alone. This record belongs to the copy and survives restart, target
+replacement and Drop. Assignment reads and report handling check it before
+they use the copy. The owner can open any affected path's committed versions
+and diff from that exact pair in the project's Git object store while the
+hold exists. The comparison reads only committed objects, independent of
+the checkout's files and index. The owner can explicitly finish an already
+installed, current update. If Drop or a replacement refuses the branch
+write while the same operation owns the copy, Highbay restores the
+previous files only when the affected files and index still match its
+installation and inspection finds no ignored path the reverse would
+overwrite. After a restart, the owner can choose to restore an installed
+update that is no longer current. Highbay rechecks those same conditions before putting
+back the previous files and clearing the hold. A checkout that coherently
+agrees with its branch can be released without a Git write.
+
+The record also identifies the original Git registration. When the checkout
+folder is missing and the owner confirms deletion, testwriter verifies the
+registration, branch and index before it claims a private preparation folder in
+the Git administration area. The control plane saves the claimed folder's identity
+before testwriter fills it from the staging area. Testwriter rechecks the
+index and prepared files, then uses one no-replace rename to publish the
+complete folder. A returning original or unrelated folder wins the path and
+is left alone. Testwriter prepares and publishes the folder outside the card
+lock. Git locks and unverifiable staged data stop recreation. If both the
+role path and the recorded Git registration are absent, the owner can
+confirm release of the deleted copy. The control plane checks the current
+build and its use of the role before applying this decision. A build with
+work that still depends on the lost copy must end first, so a report from
+that build cannot be checked against new files. Release removes only the
+saved update. Build setup creates the next checkout from committed work.
+
+The same identity lets a restart recognize a private preparation or a
+published folder. When the owner chooses Recreate again, testwriter compares
+each surviving entry with the verified index. If the entries match, it
+writes only the missing names and verifies the completed folder before
+publishing it. A preparation with changed or unknown files stays where it
+is. The control plane records the ambiguous attempt with an opaque ID and
+shows its location in the owner's review. A fresh retry names that attempt.
+It claims and records a new folder before writing, keeping the earlier folder.
+When the folder was already published, Highbay only records its identity
+and checks its current condition. It never repeats file writes in the
+published folder. The hold continues to block assignment and report work
+until the owner chooses an available resolution. A subsequent file edit is
+handled by that resolution's fresh inspection.
+
+Dependency updates publish the new shared base and mark editing copies as
+waiting to adopt it before attempting the requesting Builder's copy update.
+A copy refusal leaves that shared base available. The Builder's copy turn
+protects the update while Git reads and changes the files outside the card
+lock, including during restoration. The short conditional branch write
+shares the card lock with Drop and target replacement, so it cannot adopt
+a target after the owner replaces it.
+
 The evaluation module's generated code belongs to the Tester's preparation and
 report check, not to the build start. When the Tester first reads its
 assignment, and again at each report, `Checker.Prepare` and `Checker.Check` in
@@ -1329,9 +1392,27 @@ working copy cannot authorize deletion. Verification and live starts use
 the same ownership checks on the common ancestor and accepted test commit
 [when checking a candidate](REFERENCE.md#verify_change).
 
-The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. The Builders' copy turns (one per slot) and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`) guard the working copies. With the workspace lock as the outer gate, in-process locks are always taken in this order: the Builder copy turns, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the Architect's draft and its made-from list), the card lock. A build start takes the Builder copy turns and then the working-copy turn and releases them after registering the roles, without writing tests; the Tester's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the Tester's code never run under the card lock. When a Tester-only build's tests are accepted, the control plane starts its verification itself, after releasing these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
+The control plane runs one report checker per project. It starts when the
+server binds the team and drains before the stores close. The Builders' copy
+turns and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`)
+guard the working copies. The workspace lock is the outer gate. The Builder
+copy turns come before the Tester's turn, followed by the report lock, the
+draft lock, and the card lock. The
+draft lock (`ControlPlane.draftMu`) serializes the Architect's draft and the
+list of agreements it was made from. A build start takes the Builder copy
+turns and then the working-copy turn and releases them after registering the
+roles. The Tester's assignment read and each report check hold its copy turn
+while writing the required tests. The report lock (`ControlPlane.reportMu`)
+makes a newly arriving report wait while the checker confirms the checked
+build, records the accepted tests and saves the verdict. Running and building
+the Tester's code happens outside the card lock. When a Tester-only build's
+tests are accepted, the control plane starts verification after releasing
+these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md)
+describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and
+[the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
-Before a report check prepares the tests, the control plane saves the admitted
+After a report check carries the working copy onto the current base, and
+before it prepares the tests, the control plane saves the admitted
 operation in the project build record and marks that operation active in
 check work. The report identity determines which report can receive the
 verdict. The active evidence protects the project's Tester copy even if the

@@ -508,7 +508,8 @@ export function BuildView({
     activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle;
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
     : recoverTests ? "tests" : undefined;
-  const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === undefined ? undefined : "tests");
+  const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ??
+    (testerRecovery !== undefined && testerStatus?.attention === true ? "tests" : undefined);
   const heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : undefined;
   const activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ??
     defaultSelectedBuildRow(rows, phase, paused);
@@ -928,7 +929,7 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
         <p>You can resume this request from Set aside in Work.</p>
         {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}
       </> : selection.endsBuild ? <p>
-        This build will end. Its working copies and commits will be kept.
+        This ends the build. Existing project files and Git commits stay in place.
         {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}
       </p>
         : <p>The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again.</p>}
