@@ -25918,3 +25918,211 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     Object.assign(globalThis, previous);
   }
 });
+
+test("working copy recovery uses tagged roles, names the first exit request when readable, and confirms deleted-copy release", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>");
+  // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
+  dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+  dom.window.HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+    this.dispatchEvent(new dom.window.Event("close"));
+  };
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-copy-updates.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder, queueMicrotask,
+    window: dom.window, document: dom.window.document, require: uiRequire,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+    HTMLDialogElement: dom.window.HTMLDialogElement,
+  });
+  const globals = {
+    window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+    HTMLDialogElement: dom.window.HTMLDialogElement,
+    getComputedStyle: dom.window.getComputedStyle, MutationObserver: dom.window.MutationObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const document = dom.window.document;
+  const root = createRoot(document.getElementById("root"));
+
+  const file = { key: "services/shipping/service.go", name: "services/shipping/service.go" };
+  const testUpdate = {
+    id: "upd-tests", role: { kind: "test_writer" }, folder: ".highbay-tests", branch: "highbay/tests-1", busy: false,
+  };
+  const builderUpdate = {
+    id: "upd-shop", role: { kind: "builder", service_key: "shop" }, folder: ".highbay-build-shop", branch: "highbay/build-1/shop", busy: false,
+  };
+  const baseTeam = {
+    team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
+    dismissed_notices: [], recent_messages: [], roles: [],
+  };
+  const makeWorkspace = ({ openBuild, summaries = [], updates = [testUpdate] }) => ({
+    version: "v1", open_build: openBuild, team: baseTeam,
+    designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: summaries,
+    checkable_merges: [], working_copy_updates: updates,
+  });
+  const firstAgreement = { change_id: "chg-1", request_revision: 1 };
+  const secondAgreement = { change_id: "chg-2", request_revision: 1 };
+  const openBuild = (agreements, phase = "building") => ({
+    ...agreements[0], started_at: "2026-12-26T01:00:00Z", total_slices: 1, checked_slices: 0,
+    target_progress: {
+      target: { id: "tgt-1", agreements }, paused: false, phase,
+      setup: { progress: { state: "ready" } }, worker_blockers: [],
+    },
+  });
+
+  let nextReview = { status: "registration_gone", comparison_available: true, total_paths: 1, files: [file] };
+  let resolveAnswer = { ok: true, result: undefined };
+  const calls = [];
+  const request = async (op, payload) => {
+    calls.push({ op, payload });
+    if (op === "get_working_copy_update") return { ok: true, result: nextReview };
+    if (op === "get_working_copy_update_file") {
+      return { ok: true, result: {
+        before: { content: { type: "absent", value: {} } },
+        after: { content: { type: "text", value: "package shipping\n" } },
+        patch: { content: { type: "patch", value: "@@ -0,0 +1 @@\n+package shipping\n" } },
+      } };
+    }
+    if (op === "resolve_working_copy_update") return resolveAnswer;
+    throw new Error(`unexpected op ${op}`);
+  };
+  let refreshed = 0;
+  const render = (workspace) => React.act(async () => root.render(
+    React.createElement(mod.exports.WorkspaceCopyUpdates, {
+      workspace, disabled: false, request, onRefresh: () => { refreshed += 1; },
+    }),
+  ));
+  const findBtn = (label, scope = document) => Array.from(scope.querySelectorAll("button"))
+    .find((node) => (scope.tagName === "DIALOG" || !node.closest("dialog")) && node.textContent.trim() === label);
+  const conditionText = () => document.querySelector(".dp section[aria-labelledby^='copy-update-condition-']")?.textContent ?? "";
+
+  try {
+    // 1. Tagged role labels render Builder and Tester cleanly, and single-request open build names exact title.
+    const singleSummary = [{ ...firstAgreement, summary: "Refunds up to $50 are instant." }];
+    await render(makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [testUpdate, builderUpdate] }));
+    const notices = Array.from(document.querySelectorAll("section.adoption-card"));
+    assert.equal(notices.length, 2);
+    assert.ok(notices[0].textContent.includes("Tester") && notices[0].textContent.includes(".highbay-tests"));
+    assert.ok(notices[1].textContent.includes("Builder") && notices[1].textContent.includes(".highbay-build-shop"));
+
+    await React.act(async () => findBtn("Review working copy", notices[0]).click());
+    assert.ok(conditionText().includes("“Refunds up to $50 are instant.”"), "single-request registration_gone names first request");
+    assert.ok(conditionText().includes("Set aside") && !conditionText().includes("dependent requests"), "single-request copy omits dependent warning");
+    assert.ok(!conditionText().includes("Git registration"), "copy avoids raw Git registration jargon");
+    assert.equal(findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true, "blocked review offers no deleted-copy release");
+    assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "blocked review offers Check again");
+
+    // 2. Multi-request open build names ONLY the first included request and discloses dependent review.
+    const multiSummaries = [
+      { ...firstAgreement, summary: "First base request" },
+      { ...secondAgreement, summary: "Second dependent request" },
+    ];
+    await render(makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: multiSummaries }));
+    assert.ok(conditionText().includes("first included request “First base request”"));
+    assert.ok(!conditionText().includes("Second dependent request"));
+    assert.ok(conditionText().includes("dependent requests will return for review"));
+
+    // 3. Unreadable titles or verification_unreadable suppress blind Set aside instructions.
+    await render(makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: singleSummary }));
+    assert.ok(!conditionText().includes("Set aside"), "missing title suppresses blind Set aside guidance");
+    await render(makeWorkspace({ openBuild: openBuild([firstAgreement], "verification_unreadable"), summaries: singleSummary }));
+    assert.ok(!conditionText().includes("Set aside"), "verification_unreadable suppresses blind Set aside guidance");
+
+    // 4. Non-recreate status with previous_preparation keeps status copy intact and shows preserved path cleanly.
+    nextReview = {
+      status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file],
+      previous_preparation: { id: "prep-1", folder: "/var/tmp/highbay-recreate-123" },
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+    assert.ok(conditionText().includes("Committed changes stay on highbay/tests-1"), "ready_to_release_deleted keeps status text");
+    assert.equal(document.querySelector(".dp code.change-file-text")?.textContent, "/var/tmp/highbay-recreate-123");
+    assert.equal(findBtn("Try again with a new copy", document.querySelector(".dp")) === undefined, true, "non-recreate state does not show recreate retry");
+    const releaseBtn = findBtn("Stop waiting for missing copy", document.querySelector(".dp"));
+    assert.equal(releaseBtn !== undefined && findBtn("Release working copy", document.querySelector(".dp")) === undefined, true,
+      "ready_to_release_deleted offers its distinct action");
+
+    // 5. Cancel-first confirmation sends 0 resolves and returns focus to opener.
+    releaseBtn.focus();
+    await React.act(async () => releaseBtn.click());
+    const dialog = () => document.querySelector("dialog[id^='copy-release-deleted-'][open]");
+    assert.equal(dialog() !== null, true, "release_deleted opens confirmation dialog");
+    const cancelBtn = findBtn("Cancel", dialog());
+    assert.equal(document.activeElement === cancelBtn, true, "Cancel receives initial focus");
+    assert.ok(dialog().textContent.includes("highbay/tests-1") && dialog().textContent.includes("can’t be recovered by Highbay"));
+    assert.ok(dialog().textContent.includes("next build setup creates a fresh copy"));
+    assert.ok(dialog().textContent.includes("Files from the last unverified attempt stay in the folder shown in the review."));
+    assert.ok(!dialog().textContent.includes("highbay-recreate-123"), "modal does not repeat absolute path");
+    const beforeCancel = calls.filter(({ op }) => op === "resolve_working_copy_update").length;
+    await React.act(async () => cancelBtn.click());
+    assert.equal(dialog() === null, true, "Cancel closes confirmation dialog");
+    assert.equal(calls.filter(({ op }) => op === "resolve_working_copy_update").length, beforeCancel);
+    assert.equal(document.activeElement === releaseBtn, true, "Cancel returns focus to opener");
+
+    // 6. Wrong-state 409 denial closes modal, shows alert, and reloads into copy_replaced without release button.
+    await React.act(async () => releaseBtn.click());
+    nextReview = { status: "copy_replaced", comparison_available: true, total_paths: 1, files: [file] };
+    resolveAnswer = { ok: false, status: 409, message: "A folder appeared at .highbay-tests." };
+    await React.act(async () => findBtn("Stop waiting", dialog()).click());
+    assert.equal(dialog() === null, true, "409 refusal closes confirmation dialog");
+    assert.equal(document.querySelector(".dp [role='alert']")?.textContent, "A folder appeared at .highbay-tests.");
+    assert.ok(conditionText().includes("This path is occupied by another file or folder."));
+    assert.equal(findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true, "copy_replaced hides release button");
+    assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "copy_replaced shows Check again");
+
+    // 7. Check again recovers ready_to_release_deleted, and confirmed release sends release_deleted and refreshes.
+    nextReview = { status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file] };
+    resolveAnswer = { ok: true, result: undefined };
+    await React.act(async () => findBtn("Check again", document.querySelector(".dp")).click());
+    assert.equal(document.querySelector(".dp [role='alert']") === null, true, "Check again clears refusal alert");
+    await React.act(async () => findBtn("Stop waiting for missing copy", document.querySelector(".dp")).click());
+    await React.act(async () => findBtn("Stop waiting", dialog()).click());
+    const lastResolve = calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1);
+    assert.deepEqual(JSON.parse(JSON.stringify(lastResolve.payload)), { update_id: "upd-tests", resolution: "release_deleted" });
+    assert.equal(refreshed, 1);
+
+    // 7b. Ordinary ready_to_release stays distinct from release_deleted and submits without the deleted-copy modal.
+    nextReview = { status: "ready_to_release", comparison_available: true, total_paths: 1, files: [file] };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    const ordinaryRelease = findBtn("Release working copy", document.querySelector(".dp"));
+    assert.equal(ordinaryRelease !== undefined && findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true,
+      "ready_to_release keeps its distinct Release working copy action");
+    await React.act(async () => ordinaryRelease.click());
+    assert.equal(dialog() === null, true, "ordinary ready_to_release does not open deleted-copy dialog");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),
+      { update_id: "upd-tests", resolution: "release" });
+    assert.equal(refreshed, 2);
+
+    // 8. git_index_locked, staged_state_unusable, registration_changed stay jargon-free without blind delete advice.
+    for (const [status, expected, forbidden] of [
+      ["git_index_locked", "inspect the checkout’s lock", "rm "],
+      ["staged_state_unusable", "still match the interrupted update or its branch", "Git registration"],
+      ["registration_changed", "moved the original folder with its Git setup", "Git registration"],
+      ["registration_locked", "locked this working copy’s setup", "Git registration"],
+    ]) {
+      nextReview = { status, comparison_available: true, total_paths: 1, files: [file] };
+      await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+      await React.act(async () => findBtn("Review working copy").click());
+      assert.ok(conditionText().includes(expected), `${status} includes expected guidance`);
+      assert.ok(!conditionText().includes(forbidden) && !conditionText().includes("ask the person who manages"), `${status} avoids forbidden phrasing`);
+      await React.act(async () => document.querySelector(".dp .dp-close").click());
+    }
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});

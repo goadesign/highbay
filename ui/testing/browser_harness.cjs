@@ -2276,6 +2276,7 @@ async function main() {
     else if (input.service_placement) await runServicePlacementScenario(dt, input);
     else if (input.working_copy_review) await runWorkingCopyReviewScenario(dt, input);
     else if (input.interrupted_copy_update) await runInterruptedCopyUpdateScenario(dt, input);
+    else if (input.release_deleted_copy) await runDeletedCopyReleaseScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.migration_plan_action) await runMigrationPlanActionScenario(dt, input);
@@ -3092,6 +3093,163 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await navigate(tab, project);
   await wait(`Boolean(document.querySelector("main")) && !(${review})`, "The resolved update returned after reload");
   await capture("project-copy-update-restored", 'document.getElementById("highbay-workspace-view")');
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// runDeletedCopyReleaseScenario verifies the blocked-by-open-build review,
+// ending that build through the first included request's Set aside dialog,
+// Cancel-first confirmation, wrong-state denial when the folder returns, and
+// confirmed deleted-copy release across reload.
+async function runDeletedCopyReleaseScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(input.change) + "#link=" + input.link);
+  const button = (name, scope = "main") => `Array.from(document.querySelectorAll(${JSON.stringify(scope + " button")}))
+    .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  const paneButton = (name) => `Array.from(document.querySelectorAll(".dp button"))
+    .find(button => !button.closest("dialog") && button.textContent.trim() === ${JSON.stringify(name)})`;
+  const paneCondition = 'document.querySelector(".dp section[aria-labelledby^=\'copy-update-condition-\']")';
+  const review = button("Review working copy");
+  const reviewInDetail = button("Review working copy", "#build-stage-detail");
+  const checkAgain = paneButton("Check again");
+  const release = paneButton("Release working copy");
+  const releaseDeleted = paneButton("Stop waiting for missing copy");
+  const finish = paneButton("Finish update");
+  const restore = paneButton("Restore previous files");
+  const recreate = paneButton("Recreate from staged changes");
+  const closePane = 'document.querySelector(".dp .dp-close")';
+  const dialogSelector = "dialog[id^=copy-release-deleted-][open]";
+  const releaseDialog = `document.querySelector(${JSON.stringify(dialogSelector)})`;
+  const dismissRelease = button("Cancel", dialogSelector);
+  const confirmRelease = button("Stop waiting", dialogSelector);
+  const firstActions = 'document.querySelector(\'section[aria-label="In this build"] button[aria-label^="Actions for "]\')';
+  const setAsideDialog = 'document.querySelector("#build-set-aside[open]")';
+  const confirmSetAside = button("Set aside", "#build-set-aside[open]");
+  const openProject = 'Array.from(document.querySelectorAll("main a")).find(link => link.textContent.trim() === "Open project")';
+  const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
+  const backToFiles = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
+  const resolutions = () => tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve"));
+  const wait = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
+  };
+  const act = async (key) => {
+    const response = await fetch(input.origin + "/__test/act", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+    });
+    assert.equal(response.status, 204, key);
+  };
+  const tapKey = async (key, windowsVirtualKeyCode) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode }, tab.sessionId);
+    }
+  };
+  const viewports = BRIEF_VIEWPORTS.filter(([, , label]) => label !== "tablet" && label !== "small-phone");
+  const capture = async (name, node) => {
+    await captureBriefScreens(tab, input.capture_directory, name, async () => {
+      await evaluate(tab, `(${node})?.scrollIntoView({ block: "nearest" }), true`);
+    }, viewports);
+    await setViewport(tab, 1440, 900);
+  };
+
+  // Step 1: On the open Ready build, Acceptance tests shows the blocked review
+  // naming the first included request's title and keeps committed file diffs openable.
+  const testsTab = '[role="tab"][aria-label="Acceptance tests"]';
+  await wait(`Boolean(document.querySelector(${JSON.stringify(testsTab)})) && Boolean(${firstActions})`,
+    "Build did not show Acceptance tests and the first included request's actions");
+  const firstTitle = await evaluate(tab,
+    `(${firstActions})?.getAttribute("aria-label")?.replace(/^Actions for /, "") || ""`);
+  assert.ok(firstTitle.length > 0, "First included request title was missing");
+  await evaluate(tab, `document.querySelector(${JSON.stringify(testsTab)}).click()`);
+  await wait(`document.querySelector(${JSON.stringify(testsTab)})?.getAttribute("aria-selected") === "true" && Boolean(${reviewInDetail})`,
+    "Acceptance tests did not show Review working copy");
+  await evaluate(tab, `(${reviewInDetail}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${checkAgain}) && Boolean(${openFile}) && !(${releaseDeleted}) && !(${release})
+    && (${paneCondition})?.textContent.includes(${JSON.stringify(firstTitle)})
+    && (${paneCondition})?.textContent.includes("Set aside")`,
+  "Blocked deleted-copy review did not name the first request and Set aside without offering release");
+  await capture("deleted-copy-blocked-in-build", checkAgain);
+  await evaluate(tab, `(${openFile}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(document.querySelector(".dp [role='tabpanel']")) && document.activeElement?.textContent === ${JSON.stringify(input.affected)}`,
+    "Committed file diff could not be opened while blocked by the open build");
+  await evaluate(tab, `(${backToFiles}).focus()`);
+  await pressEnter(tab);
+  await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the affected file row");
+
+  // Step 2: Close the review and end the build via the first included request's Set aside.
+  await evaluate(tab, `(${closePane}).focus()`);
+  await pressEnter(tab);
+  await wait(`!document.querySelector(".dp") && document.activeElement === (${reviewInDetail})`,
+    "Closing the blocked review did not return focus to Review working copy");
+  await evaluate(tab, `(${firstActions}).focus()`);
+  await tapKey("ArrowDown", 40);
+  await wait(`document.activeElement?.getAttribute("role") === "menuitem" && document.activeElement.textContent.trim() === "Set aside"`,
+    "First request actions did not offer Set aside");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && !document.querySelector("#build-set-aside").inert`,
+    "Set aside did not open its confirmation dialog");
+  await evaluate(tab, `(${confirmSetAside}).click()`);
+  await wait(`!(${setAsideDialog}) && (Boolean(${review}) || Boolean(${openProject}))`,
+    "Ending the build via Set aside did not return to Work or show Open project");
+  if (await evaluate(tab, `!(${review}) && Boolean(${openProject})`)) {
+    await evaluate(tab, `(${openProject}).click()`);
+  }
+  await wait(`Boolean(${review})`, "Work did not keep the interrupted working copy notice after Set aside");
+  await capture("deleted-copy-after-set-aside", review);
+
+  // Step 3: After the build ends, Review working copy offers the distinct deleted-copy release.
+  await evaluate(tab, `(${review}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${releaseDeleted}) && Boolean(${openFile}) && !(${release}) && !(${finish}) && !(${restore}) && !(${recreate})`,
+    "Ended build did not offer Stop waiting for missing copy while keeping committed files");
+  await capture("deleted-copy-ready-to-release", releaseDeleted);
+
+  // Step 4: Confirmation focuses Cancel first and Cancel leaves the update untouched.
+  const openReleaseConfirm = async () => {
+    await evaluate(tab, `(${releaseDeleted}).focus()`);
+    await pressEnter(tab);
+    await wait(`Boolean(${releaseDialog}) && document.activeElement === (${dismissRelease})
+      && (${releaseDialog}).textContent.includes("Committed changes on")
+      && (${releaseDialog}).textContent.includes("can’t be recovered by Highbay")`,
+    "Deleted-copy release did not open a Cancel-first informed confirmation");
+  };
+  await openReleaseConfirm();
+  await capture("deleted-copy-release-confirmation", dismissRelease);
+  await pressEnter(tab);
+  await wait(`!(${releaseDialog}) && document.activeElement === (${releaseDeleted})`,
+    "Cancel did not close confirmation and return focus to Stop waiting for missing copy");
+  assert.equal(resolutions().length, 0);
+
+  // Step 5: Returning the folder before submitting a captured confirmation must refuse and reload.
+  await openReleaseConfirm();
+  await act("return-deleted-copy-folder");
+  await evaluate(tab, `(${confirmRelease}).focus()`);
+  await pressEnter(tab);
+  await wait(`!(${releaseDialog}) && Boolean(${checkAgain}) && !(${releaseDeleted})
+    && Boolean(document.querySelector(".dp [role='alert']"))
+    && (${paneCondition})?.textContent.includes("This path is occupied")`,
+  "Returned folder did not refuse stale release confirmation and reload into occupied-path guidance");
+  assert.deepEqual(resolutions().map(({ status }) => status), [409]);
+  await capture("deleted-copy-returned-refusal", checkAgain);
+
+  // Step 6: Removing the returned folder lets Check again recover, confirm release, and survive reload.
+  await act("remove-returned-copy-folder");
+  await evaluate(tab, `(${checkAgain}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${releaseDeleted}) && !document.querySelector(".dp [role='alert']")`,
+    "Check again did not restore Stop waiting for missing copy after removing the returned folder");
+  await openReleaseConfirm();
+  await evaluate(tab, `(${confirmRelease}).focus()`);
+  await pressEnter(tab);
+  await wait(`!document.querySelector(".dp") && !(${review}) && document.activeElement?.id === "highbay-workspace-view"`,
+    "Confirmed release_deleted did not clear the review and return focus to Work");
+  assert.deepEqual(resolutions().map(({ status }) => status), [409, 204]);
+  const project = input.origin + "/views";
+  await navigate(tab, project);
+  await wait(`Boolean(document.querySelector("main")) && !(${review})`,
+    "Cleared deleted-copy update returned after reload");
+  await capture("deleted-copy-released", 'document.getElementById("highbay-workspace-view")');
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
