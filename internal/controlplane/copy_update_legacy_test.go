@@ -443,10 +443,10 @@ func TestBuildSetupKeepsStagedWorkInAMissingCopy(t *testing.T) {
 }
 
 // TestBuildSetupNamesWhyAMissingCopyHasNoReview verifies that when Highbay
-// cannot inspect the Git registration a missing copy left, the first setup
-// and a later target's setup both tell the owner why no review is offered
-// and how to continue, keep the inspection's error on its span only, and
-// keep MakeCopy's refusal for their callers.
+// cannot check a missing copy's Git registration, the first setup and a
+// later target's setup both give the owner one step without the check's
+// error, offer no review, keep that error on the check's span only, and keep
+// MakeCopy's refusal for their callers.
 func TestBuildSetupNamesWhyAMissingCopyHasNoReview(t *testing.T) {
 	spans := tracetest.NewSpanRecorder()
 	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
@@ -470,10 +470,8 @@ func TestBuildSetupNamesWhyAMissingCopyHasNoReview(t *testing.T) {
 	require.NoError(t, os.Remove(index))
 	require.NoError(t, os.Mkdir(index, 0o700))
 	require.NoError(t, os.Rename(copy.Dir(), filepath.Join(t.TempDir(), "moved-tester")))
-	const reason = "Highbay can't find the Tester's working copy at .highbay-tests, and it couldn't read the " +
-		"registration Git still keeps for it, so it can't offer Review working copy. Put the original folder back " +
-		"at .highbay-tests, or fix what this build setup's server trace says Highbay couldn't read, then choose " +
-		"Retry build setup."
+	const reason = "Highbay couldn't check the Tester's working copy at .highbay-tests. " +
+		"Check that Highbay can read the project and its Git files, then choose Retry build setup."
 	// assertInspections checks that each inspection so far kept its error.
 	assertInspections := func(count int) {
 		t.Helper()

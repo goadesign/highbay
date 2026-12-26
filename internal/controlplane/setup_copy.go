@@ -1,5 +1,5 @@
 // This file owns build-setup missing-copy offers, the refusal when Highbay
-// cannot inspect a missing copy to offer one, accepted setup holds, and the
+// cannot check the copy's path to offer one, accepted setup holds, and the
 // single active-build dependency predicate shared across review, release,
 // and restoration.
 package controlplane
@@ -27,9 +27,11 @@ type (
 		id string
 	}
 
-	// setupCopyUninspected reports a missing copy whose surviving Git
-	// registration Highbay could not inspect, so build setup has no review to
-	// offer. The inspection's span keeps the error; Error is the owner's step.
+	// setupCopyUninspected reports a copy's path that MakeCopy refused and
+	// Highbay then could not check, so build setup has no review to offer.
+	// The check can fail before it knows whether the folder is missing or Git
+	// still registers it, so Error claims neither. The inspection's span
+	// keeps the error; Error is the owner's step.
 	setupCopyUninspected struct {
 		// refusal is MakeCopy's ErrFolderInUse refusal for the empty path.
 		refusal error
@@ -102,12 +104,11 @@ func (held *setupCopyHeld) Error() string {
 	return "Release the working copy from review before retrying build setup."
 }
 
-// Error says why build setup offers no review and how the owner continues.
+// Error is the owner's step when Highbay could not check the copy.
 func (uninspected *setupCopyUninspected) Error() string {
-	return fmt.Sprintf("Highbay can't find the %s's working copy at %s, and it couldn't read the registration "+
-		"Git still keeps for it, so it can't offer Review working copy. Put the original folder back at %s, "+
-		"or fix what this build setup's server trace says Highbay couldn't read, then choose Retry build setup.",
-		uninspected.worker, uninspected.folder, uninspected.folder)
+	return fmt.Sprintf("Highbay couldn't check the %s's working copy at %s. "+
+		"Check that Highbay can read the project and its Git files, then choose Retry build setup.",
+		uninspected.worker, uninspected.folder)
 }
 
 // Unwrap keeps MakeCopy's refusal available to the setup caller.

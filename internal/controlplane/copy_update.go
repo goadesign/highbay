@@ -272,9 +272,9 @@ func (c *ControlPlane) requireWorkingCopyAvailable(slot int) error {
 // prepareWorkingCopy prepares a worker checkout. When the slot has no hold and
 // MakeCopy refuses because the folder is missing while a Git registration
 // survives, it wraps the registration in setupCopyFailure so build setup saves
-// a reviewable offer instead of trapping the owner. When Highbay cannot
-// inspect that registration, the inspection's span keeps the error and
-// setupCopyUninspected tells the owner why setup offers no review.
+// a reviewable offer instead of trapping the owner. When that check of the
+// path fails, the check's span keeps the error and setupCopyUninspected
+// gives the owner's step.
 func (c *ControlPlane) prepareWorkingCopy(
 	ctx context.Context, workspace, branch, base string, role testwriter.Role, slot int, serviceKey string,
 ) (testwriter.WorkingCopy, error) {
