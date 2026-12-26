@@ -6,6 +6,7 @@ package designeval
 import (
 	"go/token"
 	"path"
+	"strings"
 )
 
 const (
@@ -33,10 +34,15 @@ func ValidServiceName(name string) bool {
 	return true
 }
 
-// TestModulePath returns the Go module declared by the adjacent test module.
-// For example, the tests for example.com/shop use example.com/shop/eval.
+// TestModulePath returns the importable Go module path declared in eval/go.mod.
+// Go requires a .vN suffix on gopkg.in modules. The test module uses its own
+// major version, so gopkg.in/shop.v2 has gopkg.in/shop.v2/eval.v0 beside it.
 func TestModulePath(parentModule string) string {
-	return parentModule + "/" + TestModuleDir
+	adjacent := parentModule + "/" + TestModuleDir
+	if strings.HasPrefix(parentModule, "gopkg.in/") {
+		return adjacent + ".v0"
+	}
+	return adjacent
 }
 
 // SuiteCommandPackage returns the package, relative to the test module, of
