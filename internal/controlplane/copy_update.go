@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"slices"
 
+	"go.opentelemetry.io/otel/trace"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -68,8 +70,11 @@ func (j *workingCopyJournal) Save(ctx context.Context, advance testwriter.CopyAd
 	}
 	j.update.Advance = advance
 	current, err := c.copyUpdateCurrent(state, j.update)
-	if err != nil || !current || state.Current.Paused || !state.Current.targetSetupAcceptsWork() {
-		return errors.Join(testwriter.ErrCopyAdvanceObsolete, err)
+	if err != nil {
+		return err
+	}
+	if !current || state.Current.Paused || !state.Current.targetSetupAcceptsWork() {
+		return testwriter.ErrCopyAdvanceObsolete
 	}
 	state.CopyUpdates = append(state.CopyUpdates, j.update)
 	if err := c.cards.commitProjectBuilds(ctx, state); err != nil {
@@ -92,13 +97,21 @@ func (j *workingCopyJournal) SetBranch(ctx context.Context, set func() error) er
 	}
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return errors.Join(testwriter.ErrCopyAdvanceObsolete, err)
+		recordBuildError(trace.SpanFromContext(ctx), err, "read the saved working copy update")
+		return errors.Join(testwriter.ErrCopyAdvanceInterrupted, err)
 	}
 	saved := state.copyUpdate(j.update.Slot)
+	if saved == nil || *saved != j.update {
+		err := fmt.Errorf("working copy update %s changed", j.update.ID)
+		recordBuildError(trace.SpanFromContext(ctx), err, "verify ownership of the working copy update")
+		return errors.Join(testwriter.ErrCopyAdvanceInterrupted, err)
+	}
 	current, err := c.copyUpdateCurrent(state, j.update)
-	if saved == nil || *saved != j.update || !current || err != nil ||
-		state.Current.Paused || !state.Current.targetSetupAcceptsWork() {
-		return errors.Join(testwriter.ErrCopyAdvanceObsolete, err)
+	if err != nil {
+		return err
+	}
+	if !current || state.Current.Paused || !state.Current.targetSetupAcceptsWork() {
+		return testwriter.ErrCopyAdvanceObsolete
 	}
 	return set()
 }

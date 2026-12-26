@@ -12165,7 +12165,7 @@ paths:
             tags:
                 - highbay
             summary: resolve_working_copy_update highbay
-            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a still-current assignment only when its exact index and files are already installed. Release clears the hold after the affected paths agree with the branch. Neither action rewrites files. Read get_workspace for the current state.
+            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Read get_workspace for the current state.
             operationId: highbay#resolve_working_copy_update
             parameters:
                 - name: update_id
@@ -44971,13 +44971,14 @@ definitions:
         properties:
             resolution:
                 type: string
-                description: Finish moves the current branch. Release clears the saved hold without moving a branch.
-                example: release
+                description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy.
+                example: restore
                 enum:
                     - finish
+                    - restore
                     - release
         example:
-            resolution: release
+            resolution: restore
         required:
             - resolution
     HighbayResolveWorkingCopyUpdateUnavailableResponseBody:
@@ -87622,17 +87623,19 @@ definitions:
                 minimum: 1
             status:
                 type: string
-                description: Whether the current update can finish, the copy can be released, or which condition still keeps it held.
-                example: obsolete
+                description: Whether the update can finish, the previous files can be restored, the copy can be released, or what keeps the copy held.
+                example: mixed
                 enum:
                     - ready_to_finish
+                    - ready_to_restore
                     - ready_to_release
+                    - restore_blocked
                     - mixed
-                    - obsolete
                     - paused
                     - copy_missing
                     - copy_replaced
                     - busy
+                    - git_index_locked
                     - evidence_missing
             total_paths:
                 type: integer
@@ -87651,7 +87654,7 @@ definitions:
                 - key: 8tm
                   name: Est beatae.
             next_offset: 6924446391195589580
-            status: obsolete
+            status: mixed
             total_paths: 7561649418136011433
         required:
             - status

@@ -182,6 +182,9 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 		if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
 			return genhighbay.MakeWorkingCopyBusy(fmt.Errorf("%w. %s", testwriter.ErrCopyAdvanceInterrupted, nextAfterReview))
 		}
+		if errors.Is(err, testwriter.ErrCopyAdvanceObsolete) {
+			return builderAssignmentChanged()
+		}
 		var collision *testwriter.IgnoredAdvanceCollision
 		if errors.As(err, &collision) {
 			review := ignoredAdvanceReview(role, sliceBranch, targetBase, collision)
@@ -208,8 +211,10 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 			"Changes on %s prevent moving the Builder's copy to %s (%s). Highbay kept the copy. Commit your allowed handwritten changes under %s/ and keep other changes separate, then call %s when the copy is clean.",
 			sliceBranch, baseBranch, targetBase, location.Implementation, operation,
 		)
-		if facts.Operation != "none" || facts.IndexLock != "" {
+		if facts.Operation != "none" {
 			msg = fmt.Sprintf("Git is using the Builder's copy on %s. Highbay kept the copy. When the Git operation ends, call %s again.", sliceBranch, operation)
+		} else if facts.IndexLock != "" {
+			msg = fmt.Sprintf("The Builder's copy on %s has a Git index lock. Highbay kept the copy. Ask the project owner to check the lock, then call %s again.", sliceBranch, operation)
 		}
 		return &genhighbay.CopyOffBranch{
 			Name:             "copy_off_branch",

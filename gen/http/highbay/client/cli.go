@@ -2223,10 +2223,10 @@ func BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBody *s
 		}
 		err = json.Unmarshal([]byte(*highbayResolveWorkingCopyUpdateBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"release\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"restore\"\n   }'")
 		}
-		if !(body.Resolution == "finish" || body.Resolution == "release") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "release"}))
+		if !(body.Resolution == "finish" || body.Resolution == "restore" || body.Resolution == "release") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "restore", "release"}))
 		}
 		if err != nil {
 			return nil, err

@@ -855,7 +855,8 @@ func (w WorkingCopy) advanceCleanSliceToCommit(
 		)
 	}
 	if err := w.installCopyAdvance(writeCtx, update, journal, nil); err != nil {
-		return false, CopyFacts{}, err
+		facts, refusal := w.copyAdvanceRefusal(writeCtx, role, err)
+		return false, facts, refusal
 	}
 	updatedFacts, err := w.Facts(writeCtx)
 	if err != nil {

@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -54,6 +56,9 @@ const (
 	// CopyAdvanceInstalled means the affected entries and files are installed
 	// but the branch still points to the original commit.
 	CopyAdvanceInstalled
+	// CopyAdvanceRestoreBlocked means the update is installed, but restoring
+	// the previous files would collide with an ignored path.
+	CopyAdvanceRestoreBlocked
 	// CopyAdvanceFinished means the branch and its affected paths match the
 	// proposed commit. Only the project owner rechecks this after interruption.
 	CopyAdvanceFinished
@@ -63,6 +68,9 @@ const (
 	CopyAdvanceMissingFolder
 	// CopyAdvanceBusy means Git is still using the recorded checkout.
 	CopyAdvanceBusy
+	// CopyAdvanceIndexLocked means the checkout has an index lock. The lock
+	// alone does not establish whether any command is running.
+	CopyAdvanceIndexLocked
 	// CopyAdvanceEvidenceMissing means one of the commits is unavailable.
 	CopyAdvanceEvidenceMissing
 )
@@ -71,9 +79,12 @@ var (
 	// ErrCopyAdvanceInterrupted directs the worker to the owner without
 	// printing paths that may contain another person's work.
 	ErrCopyAdvanceInterrupted = errors.New("The working copy update stopped. Ask the project owner to review the working copy in Project")
-	// ErrCopyAdvanceObsolete means the saved update no longer belongs to the
-	// current work. The caller leaves any installed files for inspection.
+	// ErrCopyAdvanceObsolete means the assignment changed. A live update
+	// can reverse its own installed files before returning this refusal.
 	ErrCopyAdvanceObsolete = errors.New("the working copy update is no longer for the current assignment")
+	// ErrCopyAdvanceChanged means the affected files could not safely be
+	// restored or the copy changed before restoration could be confirmed.
+	ErrCopyAdvanceChanged = errors.New("the working copy changed while restoring the previous files")
 	// errCopyAdvanceDirty marks Git's refusal to install over a concurrent edit.
 	errCopyAdvanceDirty = errors.New("the working copy changed before Git installed the update")
 )
@@ -110,8 +121,11 @@ func (w WorkingCopy) InspectCopyAdvance(
 	if err != nil {
 		return CopyAdvanceObservation{}, err
 	}
-	if facts.Operation != "none" || facts.IndexLock != "" {
+	if facts.Operation != "none" {
 		return CopyAdvanceObservation{State: CopyAdvanceBusy}, nil
+	}
+	if facts.IndexLock != "" {
+		return CopyAdvanceObservation{State: CopyAdvanceIndexLocked}, nil
 	}
 	head, err := w.Head(ctx)
 	if err != nil {
@@ -151,6 +165,14 @@ func (w WorkingCopy) InspectCopyAdvance(
 		observation.State = CopyAdvanceInstalled
 		if head == update.To {
 			observation.State = CopyAdvanceFinished
+			return observation, nil
+		}
+		if err := w.refuseIgnoredAdvance(ctx, update.To, update.From); err != nil {
+			var collision *IgnoredAdvanceCollision
+			if !errors.As(err, &collision) {
+				return observation, err
+			}
+			observation.State = CopyAdvanceRestoreBlocked
 		}
 		return observation, nil
 	}
@@ -204,6 +226,40 @@ func (w WorkingCopy) FinishCopyAdvance(ctx context.Context, update CopyAdvance) 
 	return nil
 }
 
+// RestoreCopyAdvance puts back the affected files and staged entries while
+// leaving the branch and unrelated edits in place. The caller holds the copy
+// turn and passes the state it just inspected for this exact update. It
+// authorizes restoration for its own failed write or an explicit owner request.
+func (w WorkingCopy) RestoreCopyAdvance(
+	ctx context.Context, update CopyAdvance, observed CopyAdvanceState,
+) error {
+	if observed != CopyAdvanceInstalled {
+		return ErrCopyAdvanceChanged
+	}
+	// The affected files can match their staged contents after an editor
+	// rewrites them. Refresh cached file metadata before the two-tree merge.
+	if _, err := w.git(ctx, w.dir, nil, "update-index", "-q", "--refresh"); err != nil {
+		if ctx.Err() == nil && w.gitIndexAlreadyLocked(err) {
+			return errors.Join(ErrCopyAdvanceChanged, err)
+		}
+		return fmt.Errorf("refresh index metadata before restoring files: %w", err)
+	}
+	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", update.To, update.From); err != nil {
+		if ctx.Err() == nil && (w.gitIndexAlreadyLocked(err) || isReadTreeDirtyError(err)) {
+			return errors.Join(ErrCopyAdvanceChanged, err)
+		}
+		return fmt.Errorf("restore the previous index and files: %w", err)
+	}
+	observation, err := w.InspectCopyAdvance(ctx, update)
+	if err != nil {
+		return err
+	}
+	if observation.State != CopyAdvanceOriginal {
+		return ErrCopyAdvanceChanged
+	}
+	return nil
+}
+
 // copyAdvanceFileChanges reports unstaged and untracked changes. Entries with
 // an index hint that can hide changes also require manual inspection.
 func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context) ([]string, error) {
@@ -251,7 +307,7 @@ func (w WorkingCopy) installCopyAdvance(
 		return errors.Join(err, clearCopyAdvance(ctx, journal))
 	}
 	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", update.From, update.To); err != nil {
-		if ctx.Err() == nil && isReadTreeDirtyError(err) {
+		if ctx.Err() == nil && (w.gitIndexAlreadyLocked(err) || isReadTreeDirtyError(err)) {
 			return errors.Join(errCopyAdvanceDirty, err, clearCopyAdvance(ctx, journal))
 		}
 		return errors.Join(ErrCopyAdvanceInterrupted, fmt.Errorf("install the proposed index and files: %w", err))
@@ -263,24 +319,45 @@ func (w WorkingCopy) installCopyAdvance(
 	if refErr == nil {
 		return clearCopyAdvance(ctx, journal)
 	}
-	if errors.Is(refErr, ErrCopyAdvanceObsolete) {
-		return errors.Join(ErrCopyAdvanceInterrupted, refErr)
+	if errors.Is(refErr, ErrCopyAdvanceInterrupted) {
+		return refErr
 	}
-	observation, err := w.InspectCopyAdvance(ctx, update)
-	if err != nil || observation.State != CopyAdvanceInstalled {
+	observed, err := w.InspectCopyAdvance(ctx, update)
+	if err != nil {
 		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
 	}
-	if err := w.refuseIgnoredAdvance(ctx, update.To, update.From); err != nil {
-		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
-	}
-	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", update.To, update.From); err != nil {
-		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
-	}
-	observation, err = w.InspectCopyAdvance(ctx, update)
-	if err != nil || observation.State != CopyAdvanceOriginal {
+	if err := w.RestoreCopyAdvance(ctx, update, observed.State); err != nil {
 		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
 	}
 	return errors.Join(refErr, clearCopyAdvance(ctx, journal))
+}
+
+// copyAdvanceRefusal records the current facts after a known Git refusal
+// before the two-tree write. Uncertain outcomes retain the saved hold.
+func (w WorkingCopy) copyAdvanceRefusal(ctx context.Context, role Role, err error) (CopyFacts, error) {
+	if !errors.Is(err, errCopyAdvanceDirty) || errors.Is(err, ErrCopyAdvanceInterrupted) {
+		return CopyFacts{}, err
+	}
+	facts, readErr := w.Facts(ctx)
+	if readErr != nil {
+		return CopyFacts{}, errors.Join(err, readErr)
+	}
+	if facts.IndexLock != "" {
+		facts.Step = indexLockStep(role, facts.IndexLock)
+	}
+	return facts, nil
+}
+
+// gitIndexAlreadyLocked recognizes Git's fatal failure to create this
+// copy's index lock. read-tree takes that lock before installing files.
+// A lock that merely exists after a failed write proves nothing.
+func (w WorkingCopy) gitIndexAlreadyLocked(err error) bool {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 128 {
+		return false
+	}
+	lock := filepath.Join(w.gitDir, "index.lock")
+	return strings.HasPrefix(string(exit.Stderr), fmt.Sprintf("fatal: Unable to create '%s': File exists.\n", lock))
 }
 
 // clearCopyAdvance preserves the owner hold if saving the result fails.

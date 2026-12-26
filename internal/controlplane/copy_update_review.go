@@ -99,8 +99,8 @@ func (c *ControlPlane) GetWorkingCopyUpdateFile(
 }
 
 // ResolveWorkingCopyUpdate applies only the owner-selected effect. Finishing
-// an update moves its branch if it is still current and already installed.
-// Releasing a coherent copy clears the hold without changing Git.
+// a current update moves its branch. Restoring an obsolete update puts back
+// the affected paths. Releasing a coherent copy clears the hold.
 func (c *ControlPlane) ResolveWorkingCopyUpdate(
 	ctx context.Context, p *genhighbay.ResolveWorkingCopyUpdatePayload,
 ) error {
@@ -108,26 +108,7 @@ func (c *ControlPlane) ResolveWorkingCopyUpdate(
 	defer span.End()
 	err := c.inspectWorkingCopyUpdate(ctx, string(p.UpdateID),
 		func(ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed testwriter.CopyAdvanceObservation) error {
-			c.mu.Lock()
-			defer c.mu.Unlock()
-			state, err := c.cards.loadProjectBuilds()
-			if err != nil {
-				return err
-			}
-			status, err := c.copyUpdateReviewStatus(state, update, observed.State)
-			if err != nil {
-				return err
-			}
-			switch {
-			case p.Resolution == "finish" && status == "ready_to_finish":
-				if err := copy.FinishCopyAdvance(ctx, update.Advance); err != nil {
-					return err
-				}
-			case p.Resolution == "release" && status == "ready_to_release":
-			default:
-				return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before choosing an action."))
-			}
-			if err := c.clearCopyUpdate(ctx, state, update); err != nil {
+			if err := c.resolveCopyUpdate(ctx, copy, update, observed.State, p.Resolution); err != nil {
 				return err
 			}
 			if update.Slot == testerCopySlot {
@@ -142,6 +123,56 @@ func (c *ControlPlane) ResolveWorkingCopyUpdate(
 		return genhighbay.MakeConflict(errors.New("This working copy update is no longer open. Read the current project."))
 	}
 	return copyUpdateReviewError(span, err)
+}
+
+// resolveCopyUpdate checks availability under the card lock. Restore releases
+// that lock before writing files. The copy turn still protects the saved hold.
+func (c *ControlPlane) resolveCopyUpdate(
+	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate,
+	observed testwriter.CopyAdvanceState, resolution string,
+) error {
+	c.mu.Lock()
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		c.mu.Unlock()
+		return err
+	}
+	status, err := c.copyUpdateReviewStatus(state, update, observed)
+	if err != nil {
+		c.mu.Unlock()
+		return err
+	}
+	if resolution == "restore" && status == "ready_to_restore" {
+		c.mu.Unlock()
+		return c.restoreCopyUpdate(ctx, copy, update, observed)
+	}
+	defer c.mu.Unlock()
+	switch {
+	case resolution == "finish" && status == "ready_to_finish":
+		if err := copy.FinishCopyAdvance(ctx, update.Advance); err != nil {
+			return err
+		}
+	case resolution == "release" && status == "ready_to_release":
+	default:
+		return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before choosing an action."))
+	}
+	return c.clearCopyUpdate(ctx, state, update)
+}
+
+// restoreCopyUpdate completes the admitted restoration even if the browser
+// disconnects. It clears only the exact record after Git confirms the result.
+func (c *ControlPlane) restoreCopyUpdate(
+	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed testwriter.CopyAdvanceState,
+) error {
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), layoutReadTimeout)
+	defer cancel()
+	if err := copy.RestoreCopyAdvance(work, update.Advance, observed); err != nil {
+		if errors.Is(err, testwriter.ErrCopyAdvanceChanged) {
+			return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before restoring files."))
+		}
+		return err
+	}
+	return (&workingCopyJournal{control: c, update: update}).Clear(work)
 }
 
 // inspectWorkingCopyUpdate authorizes the owner and binds the copy turn to
@@ -273,7 +304,7 @@ func (c *ControlPlane) readCopyUpdateFiles(
 }
 
 // copyUpdateReviewStatus derives the same readiness in the inspection and
-// both mutations. The caller holds the card lock.
+// each resolution. The caller holds the card lock.
 func (c *ControlPlane) copyUpdateReviewStatus(
 	state projectBuilds, update workingCopyUpdate, observed testwriter.CopyAdvanceState,
 ) (string, error) {
@@ -284,13 +315,16 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 	switch observed {
 	case testwriter.CopyAdvanceOriginal, testwriter.CopyAdvanceFinished:
 		return "ready_to_release", nil
-	case testwriter.CopyAdvanceInstalled:
+	case testwriter.CopyAdvanceInstalled, testwriter.CopyAdvanceRestoreBlocked:
 		current, err := c.copyUpdateCurrent(state, update)
 		if err != nil {
 			return "", err
 		}
 		if !current {
-			return "obsolete", nil
+			if observed == testwriter.CopyAdvanceRestoreBlocked {
+				return "restore_blocked", nil
+			}
+			return "ready_to_restore", nil
 		}
 		if state.Current.Paused || !state.Current.targetSetupAcceptsWork() {
 			return "paused", nil
@@ -302,6 +336,8 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 		return "copy_replaced", nil
 	case testwriter.CopyAdvanceBusy:
 		return "busy", nil
+	case testwriter.CopyAdvanceIndexLocked:
+		return "git_index_locked", nil
 	case testwriter.CopyAdvanceEvidenceMissing:
 		return "evidence_missing", nil
 	default:

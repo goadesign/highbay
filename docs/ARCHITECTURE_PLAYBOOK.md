@@ -1319,15 +1319,22 @@ they use the copy. The owner can open any affected path's committed versions
 and diff from that exact pair in the project's Git object store while the
 hold exists. The comparison reads only committed objects, independent of
 the checkout's files and index. The owner can explicitly finish an already
-installed, current update. A checkout that coherently agrees with its
-branch can be released without a Git write.
+installed, current update. If Drop or a replacement refuses the branch
+write while the same operation owns the copy, Highbay restores the
+previous files only when the affected files and index still match its
+installation and inspection finds no ignored path the reverse would
+overwrite. After a restart, the owner can choose to restore an installed
+update that is no longer current. Highbay rechecks those same conditions before putting
+back the previous files and clearing the hold. A checkout that coherently
+agrees with its branch can be released without a Git write.
 
 Dependency updates publish the new shared base and mark editing copies as
 waiting to adopt it before attempting the requesting Builder's copy update.
 A copy refusal leaves that shared base available. The Builder's copy turn
-protects the update while Git reads and changes the files. The short
-conditional branch write shares the card lock with Drop and target
-replacement, so it cannot adopt a target after the owner replaces it.
+protects the update while Git reads and changes the files outside the card
+lock, including during restoration. The short conditional branch write
+shares the card lock with Drop and target replacement, so it cannot adopt
+a target after the owner replaces it.
 
 The evaluation module's generated code belongs to the Tester's preparation and
 report check, not to the build start. When the Tester first reads its

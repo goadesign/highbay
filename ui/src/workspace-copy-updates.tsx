@@ -2,7 +2,8 @@
 // earlier Build has already closed.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
-  FileChangeDetail, WorkingCopyUpdate, WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
+  FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyUpdate, WorkingCopyUpdateFile,
+  WorkingCopyUpdateReview, WorkspaceOverview,
 } from "./types";
 import { Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, useFocusOnRemoval } from "./ui";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -12,6 +13,15 @@ interface CopyUpdateActions {
   request: WorkspaceRequest;
   onRefresh: () => void;
 }
+
+const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
+  resolution: ResolveWorkingCopyUpdateRequest["resolution"];
+  label: string;
+}>> = {
+  ready_to_finish: { resolution: "finish", label: "Finish update" },
+  ready_to_restore: { resolution: "restore", label: "Restore previous files" },
+  ready_to_release: { resolution: "release", label: "Release working copy" },
+};
 
 export function WorkspaceCopyUpdates({ workspace, updates = workspace.working_copy_updates, withinDetail, ...actions }: CopyUpdateActions & {
   workspace: WorkspaceOverview;
@@ -87,9 +97,7 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
   const offset = offsets.at(-1) ?? 0;
   const loading = loaded?.offset !== offset || loaded.read !== reload || loaded.buildState !== buildState;
   const review = loaded?.buildState === buildState ? loaded.result : undefined;
-  const resolution = review?.status === "ready_to_finish" ? "finish"
-    : review?.status === "ready_to_release" ? "release" : undefined;
-  const label = resolution === "finish" ? "Finish update" : "Release working copy";
+  const action = review === undefined ? undefined : copyUpdateActions[review.status];
   const effectID = `copy-update-effect-${update.id}`;
   const busy = (loading && error === undefined) || resolving;
 
@@ -135,10 +143,10 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
   }
 
   async function resolve() {
-    if (resolution === undefined) return;
+    if (action === undefined) return;
     setResolving(true);
     setError(undefined);
-    const answer = await request("resolve_working_copy_update", { update_id: update.id, resolution });
+    const answer = await request("resolve_working_copy_update", { update_id: update.id, resolution: action.resolution });
     setResolving(false);
     if (answer.ok) {
       onResolved();
@@ -166,12 +174,12 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
             : <p id={effectID}>{copyUpdateEffect(review.status)}</p>}
           {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
           <div className="adoption-actions">
-            {resolution === undefined || error !== undefined ? (
+            {action === undefined || error !== undefined ? (
               <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
             ) : (
               <Button variant="primary" disabled={disabled} busy={busy || error !== undefined}
                 aria-describedby={effectID} onClick={() => void resolve()}>
-                {label}
+                {action.label}
               </Button>
             )}
           </div>
@@ -243,8 +251,10 @@ function copyUpdateEffect(status: WorkingCopyUpdateReview["status"]): string {
       return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
     case "mixed":
       return "Some affected files or staged changes differ from the recorded update. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
-    case "obsolete":
-      return "These files were installed for an earlier assignment. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
+    case "ready_to_restore":
+      return "These files were installed for an earlier assignment. Stop editing this copy and let Git commands finish. Restore previous files puts the affected files and staged changes back to the checked-out commit and releases the copy.";
+    case "restore_blocked":
+      return "An ignored path would be overwritten by restoring the previous files. Move the ignored work that overlaps the listed paths somewhere safe, then check again.";
     case "paused":
       return "The updated files are in place. Resume the build or finish its setup to make Finish update available.";
     case "copy_missing":
@@ -253,6 +263,8 @@ function copyUpdateEffect(status: WorkingCopyUpdateReview["status"]): string {
       return "This folder now holds a different copy. Save that copy elsewhere before returning the original.";
     case "busy":
       return "Git or Highbay is using this copy. Check again after that operation ends.";
+    case "git_index_locked":
+      return "The copy has a Git index lock. If a Git operation is running, let it finish. If the lock remains, ask the person who manages this checkout to check it.";
     case "evidence_missing":
       return "Save any files and staged changes you want to keep outside this working copy. The entire copy must agree with its recorded branch before Highbay can use it again.";
   }

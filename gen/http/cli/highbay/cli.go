@@ -2376,7 +2376,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 	fmt.Fprintln(os.Stderr, `    get-working-copy-update: Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The result names which action the owner can take. Reading never changes the copy.`)
 	fmt.Fprintln(os.Stderr, `    get-working-copy-update-file: Show the owner a listed file's committed versions and diff from an interrupted update. Both commits come from the saved update, which can be inspected after Drop while it still holds the copy. Does not read staged, working, or ignored files.`)
-	fmt.Fprintln(os.Stderr, `    resolve-working-copy-update: Use the action the owner selected after reading the saved update. Finish moves the branch of a still-current assignment only when its exact index and files are already installed. Release clears the hold after the affected paths agree with the branch. Neither action rewrites files. Read get_workspace for the current state.`)
+	fmt.Fprintln(os.Stderr, `    resolve-working-copy-update: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Read get_workspace for the current state.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, the live target, and the served workspace script. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
@@ -3750,7 +3750,7 @@ func highbayResolveWorkingCopyUpdateUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Use the action the owner selected after reading the saved update. Finish moves the branch of a still-current assignment only when its exact index and files are already installed. Release clears the hold after the affected paths agree with the branch. Neither action rewrites files. Read get_workspace for the current state.`)
+	fmt.Fprintln(os.Stderr, `Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Read get_workspace for the current state.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -3758,7 +3758,7 @@ func highbayResolveWorkingCopyUpdateUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay resolve-working-copy-update --body '{\n      \"resolution\": \"release\"\n   }' --update-id \"14906b5e2b2e873af0259ea0e72445d8\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay resolve-working-copy-update --body '{\n      \"resolution\": \"restore\"\n   }' --update-id \"14906b5e2b2e873af0259ea0e72445d8\"")
 }
 
 func highbayListChangesUsage() {

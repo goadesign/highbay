@@ -5041,6 +5041,11 @@ the current assignment.
 - **Finish update** moves the branch for the current assignment when the
   affected files and staged changes already match the proposed commit.
   The files and staged changes stay in place.
+- **Restore previous files** puts the affected files and staged changes
+  back to the checked-out commit when an earlier assignment's exact update
+  is still installed. Highbay checks for ignored paths in the way before
+  writing and releases the copy once it verifies the restored files. Let
+  file saves and Git operations finish before restoring.
 - **Release working copy** clears the hold when the affected files and staged
   changes agree with the branch. All Git refs and files stay in place. This
   action is also available after dropping or replacing the build.
@@ -5060,7 +5065,7 @@ its comparison. It returns `commit_unavailable` (`409`) if Git no longer
 has one of the two commits. Both reads leave the checkout unchanged.
 
 The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
-`resolution` set to `finish` or `release`. Highbay rechecks the exact
+`resolution` set to `finish`, `restore`, or `release`. Highbay rechecks the exact
 operation and the selected action before applying it. A changed copy or an
 action that no longer applies returns `conflict` (`409`).
 

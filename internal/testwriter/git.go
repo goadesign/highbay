@@ -118,6 +118,9 @@ func git(ctx context.Context, dir string, env []string, args ...string) (string,
 	stderr := &capBuffer{limit: maxGitStderr}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
+		if exit, ok := err.(*exec.ExitError); ok {
+			exit.Stderr = stderr.buf.Bytes()
+		}
 		failed := fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.buf.String()))
 		if stdout.dropped > 0 {
 			return "", failed

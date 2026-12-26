@@ -1,7 +1,7 @@
 //go:build browser && (darwin || linux)
 
 // This file drives the owner from a saved interrupted Git update on Build
-// to its inspection and release in Project after dropping the build.
+// to its inspection and restoration in Project after dropping the build.
 package controlplane
 
 import (
@@ -27,6 +27,7 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
 	}
 	const affected = "services/shipping/service.go"
+	const draft = "eval/local_test.go"
 	cp := newBuildControlPlane(t, Options{})
 	workspace := cp.currentWorkspaceDir()
 	card := buildableChange(t, cp, "chg")
@@ -63,6 +64,9 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 		Folder: testwriter.WorkingCopyFolder{Device: uint64(stat.Dev), Inode: stat.Ino},
 	}))
 	productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
+	writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// staged\n"})
+	productionBuildGit(t, copy.Dir(), "add", "--", draft)
+	writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// editor draft\n"})
 	<-cp.workingCopyTurn
 	info, err = os.Stat(builderCopy.Dir())
 	require.NoError(t, err)
@@ -81,9 +85,6 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 		})
 		require.NoError(t, err)
 	})
-	ps.act("reconcile-copy-update", func() {
-		productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", next, old)
-	})
 	devtools, stop := startMilestoneBrowser(t)
 	defer stop()
 	input, err := json.Marshal(map[string]any{
@@ -100,4 +101,11 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 	require.NoError(t, err, "%s", output)
 	require.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 	require.Equal(t, next, productionBuildGit(t, builderCopy.Dir(), "rev-parse", "HEAD"))
+	require.NoFileExists(t, filepath.Join(copy.Dir(), affected))
+	require.Empty(t, productionBuildGit(t, copy.Dir(), "ls-files", "--", affected))
+	require.Equal(t, "package eval\n// staged", productionBuildGit(t, copy.Dir(), "show", ":"+draft))
+	assertFileContent(t, filepath.Join(copy.Dir(), draft), "package eval\n// editor draft\n")
+	overview, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
+	require.NoError(t, err)
+	require.Empty(t, overview.WorkingCopyUpdates)
 }

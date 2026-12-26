@@ -599,10 +599,12 @@ type Service interface {
 	// working, or ignored files.
 	GetWorkingCopyUpdateFile(context.Context, *GetWorkingCopyUpdateFilePayload) (res *FileChangeDetail, err error)
 	// Use the action the owner selected after reading the saved update. Finish
-	// moves the branch of a still-current assignment only when its exact index and
-	// files are already installed. Release clears the hold after the affected
-	// paths agree with the branch. Neither action rewrites files. Read
-	// get_workspace for the current state.
+	// moves the branch of a current assignment when its exact files and staged
+	// entries are already installed. Restore puts the affected files and staged
+	// entries of an obsolete update back to the checked-out commit when the
+	// installed versions still match and nothing blocks the write. Release clears
+	// the hold after the affected paths agree with the branch. Read get_workspace
+	// for the current state.
 	ResolveWorkingCopyUpdate(context.Context, *ResolveWorkingCopyUpdatePayload) (err error)
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
@@ -6336,8 +6338,8 @@ type ResolveDesignUpdatePayload struct {
 type ResolveWorkingCopyUpdatePayload struct {
 	// The update the owner inspected.
 	UpdateID WorkingCopyUpdateID
-	// Finish moves the current branch. Release clears the saved hold without
-	// moving a branch.
+	// Finish moves the current branch. Restore puts the previous files back and
+	// clears the hold. Release clears the hold on a coherent copy.
 	Resolution string
 }
 
@@ -10096,8 +10098,8 @@ type WorkingCopyUpdateID string
 // WorkingCopyUpdateReview is the result type of the highbay service
 // get_working_copy_update method.
 type WorkingCopyUpdateReview struct {
-	// Whether the current update can finish, the copy can be released, or which
-	// condition still keeps it held.
+	// Whether the update can finish, the previous files can be restored, the copy
+	// can be released, or what keeps the copy held.
 	Status string
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFile
@@ -36178,8 +36180,8 @@ func validatejsonWorkingCopyUpdateIDTransport(value jsonWorkingCopyUpdateIDTrans
 
 // jsonWorkingCopyUpdateReviewTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyUpdateReviewTransport struct {
-	// Whether the current update can finish, the copy can be released, or which
-	// condition still keeps it held.
+	// Whether the update can finish, the previous files can be restored, the copy
+	// can be released, or what keeps the copy held.
 	Status *string `json:"status"`
 	// The next page of files changed between the recorded commits.
 	Files []*jsonWorkingCopyUpdateFileTransport `json:"files"`
@@ -36210,8 +36212,8 @@ func validatejsonWorkingCopyUpdateReviewTransport(value *jsonWorkingCopyUpdateRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_release" || *value.Status == "mixed" || *value.Status == "obsolete" || *value.Status == "paused" || *value.Status == "copy_missing" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "evidence_missing") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_release", "mixed", "obsolete", "paused", "copy_missing", "copy_replaced", "busy", "evidence_missing"}))
+		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_restore" || *value.Status == "ready_to_release" || *value.Status == "restore_blocked" || *value.Status == "mixed" || *value.Status == "paused" || *value.Status == "copy_missing" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "git_index_locked" || *value.Status == "evidence_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing"}))
 		}
 	}
 	for _, e := range value.Files {
@@ -48501,8 +48503,8 @@ func validateWorkingCopyUpdateReviewOriginal(value *WorkingCopyUpdateReview) (er
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
-	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_release" || value.Status == "mixed" || value.Status == "obsolete" || value.Status == "paused" || value.Status == "copy_missing" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "evidence_missing") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_release", "mixed", "obsolete", "paused", "copy_missing", "copy_replaced", "busy", "evidence_missing"}))
+	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_restore" || value.Status == "ready_to_release" || value.Status == "restore_blocked" || value.Status == "mixed" || value.Status == "paused" || value.Status == "copy_missing" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "git_index_locked" || value.Status == "evidence_missing") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing"}))
 	}
 	for _, e := range value.Files {
 		if e != nil {
@@ -193626,7 +193628,7 @@ func validateWorkingCopyUpdateReviewJSONValue(path string, value any, descriptio
 		case "status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the current update can finish, the copy can be released, or which condition still keeps it held.",
+				typed[key], "Whether the update can finish, the previous files can be restored, the copy can be released, or what keeps the copy held.",
 			); err != nil {
 				return err
 			}

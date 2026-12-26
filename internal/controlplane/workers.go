@@ -219,6 +219,11 @@ func (c *ControlPlane) readTestWriterAssignment(
 				return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(testwriter.ErrCopyAdvanceInterrupted),
 					"carry tests to the build target")
 			}
+			if errors.Is(carryErr, testwriter.ErrCopyAdvanceObsolete) {
+				return nil, genhighbay.MakeWorkingCopyBusy(errors.New(
+					"Your test assignment changed. Call get_test_writer_assignment again.",
+				))
+			}
 			var collision *testwriter.IgnoredAdvanceCollision
 			if errors.As(carryErr, &collision) {
 				recorded, err := c.startTesterAdvanceReview(work, owned.file, collision)

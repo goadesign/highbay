@@ -2919,7 +2919,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
 // runServicePlacementScenario reads saved placements and opens Design checks
 // for unresolved paths.
 // runInterruptedCopyUpdateScenario keeps an open owner review across a
-// dropped Build and releases the copy only after its owner reconciles it.
+// dropped Build and restores the previous files through the owner action.
 async function runInterruptedCopyUpdateScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -2930,7 +2930,7 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   const reviewInDetail = button("Review working copy", "#build-stage-detail");
   const finish = button("Finish update", ".dp");
   const release = button("Release working copy", ".dp");
-  const read = button("Check again", ".dp");
+  const restore = button("Restore previous files", ".dp");
   const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
   const backToFiles = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
   const wait = async (condition, message) => {
@@ -2983,9 +2983,10 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await captureCopyUpdateReference(dt, input, "project", viewports);
   await evaluate(tab, `(${review}).focus()`);
   await pressEnter(tab);
-  await wait(`document.querySelector(".dp")?.textContent.includes("earlier assignment") && !(${finish}) && !(${release})`,
-    "A dropped update offered the branch move or release");
-  await capture("project-copy-update-obsolete", read);
+  await wait(`Boolean(${restore}) && document.querySelector(".dp")?.textContent.includes("earlier assignment")
+    && document.querySelector(".dp")?.textContent.includes("Stop editing this copy")
+    && !(${finish}) && !(${release})`, "The dropped update did not explain and offer restoration alone");
+  await capture("project-copy-update-can-restore", restore);
   await evaluate(tab, `(${openFile}).focus()`);
   await pressEnter(tab);
   await wait(`document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")
@@ -3006,16 +3007,15 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await evaluate(tab, `(${backToFiles}).focus()`);
   await pressEnter(tab);
   await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the opened file row");
-  await act("reconcile-copy-update");
-  await evaluate(tab, `(${read}).click()`);
-  await wait(`Boolean(${release}) && !(${finish})`, "The reconciled copy cannot be released");
-  await capture("project-copy-update-can-release", release);
-  await evaluate(tab, `(${release}).focus()`);
+  await evaluate(tab, `(${restore}).focus()`);
   await pressEnter(tab);
   await wait(`!document.querySelector(".dp") && !(${review}) && document.activeElement.id === "highbay-workspace-view"`,
-    "Releasing the copy did not return focus to the project");
+    "Restoring the copy did not return focus to the project");
   const writes = tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve"));
   assert.deepEqual(writes.map(({ status }) => status), [204, 204]);
+  await navigate(tab, project);
+  await wait(`Boolean(document.querySelector("main")) && !(${review})`, "The resolved update returned after reload");
+  await capture("project-copy-update-restored", 'document.getElementById("highbay-workspace-view")');
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

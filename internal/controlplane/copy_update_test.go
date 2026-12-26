@@ -21,14 +21,22 @@ import (
 // testCopyJournal lets the lower-level carry test supply a Git-only journal.
 type testCopyJournal struct{}
 
-// TestInterruptedTesterCopyUpdateKeepsItsReport simulates a process dying
-// after Git installed the new tree but before advancing the branch.
+// dropDuringCopyAdvance drops the real Build after Git installs the files,
+// before the real journal gets permission to move the branch.
+type dropDuringCopyAdvance struct {
+	*workingCopyJournal
+	drop func()
+}
+
+func (j dropDuringCopyAdvance) SetBranch(ctx context.Context, set func() error) error {
+	j.drop()
+	return j.workingCopyJournal.SetBranch(ctx, set)
+}
+
+// TestInterruptedTesterCopyUpdateKeepsItsReport exercises a crash and a real
+// Drop after Git installs the new tree but before the ref can move.
 func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
-	for _, dropped := range []bool{false, true} {
-		name := "finish current report"
-		if dropped {
-			name = "inspect dropped update"
-		}
+	for _, name := range []string{"finish current report", "restore dropped update", "drop during live update", "release coherent copy"} {
 		t.Run(name, func(t *testing.T) {
 			const shipping = "services/shipping/service.go"
 			const draft = "eval/handwritten_test.go"
@@ -53,8 +61,10 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			branch := testwriter.TestsRole.Branch(saved.Number)
 			workspace := cp.currentWorkspaceDir()
 			productionBuildGit(t, workspace, "switch", "-c", "before-update", old)
-			writeWorkspaceFiles(t, workspace, map[string]string{retired: "old tracked file\n", ".gitignore": "/" + ignored + "\n"})
-			productionBuildGit(t, workspace, "add", "--", retired, ".gitignore")
+			writeWorkspaceFiles(t, workspace, map[string]string{
+				retired: "old tracked file\n", ".gitignore": "/" + ignored + "\n/" + retired + "\n",
+			})
+			productionBuildGit(t, workspace, "add", "-f", "--", retired, ".gitignore")
 			productionBuildGit(t, workspace, "commit", "-m", "Prepare paths for comparison")
 			old = productionBuildGit(t, workspace, "rev-parse", "HEAD")
 			saved.BaseCommits[0], saved.Targets[0].BaseCommit = old, old
@@ -82,6 +92,35 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			})
 			productionBuildGit(t, copy.Dir(), "add", "--", draft)
 			writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// editor draft\n"})
+			drop := func() {
+				_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
+					ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
+				})
+				require.NoError(t, err)
+			}
+			if name == "drop during live update" {
+				journal := dropDuringCopyAdvance{cp.copyJournal(saved, testerCopySlot), func() {
+					assertFileContent(t, filepath.Join(copy.Dir(), shipping), "package shipping\n")
+					drop()
+				}}
+				_, err := carryTesterWork(t.Context(), copy, workspace, saved, journal)
+				<-cp.workingCopyTurn
+				require.ErrorIs(t, err, testwriter.ErrCopyAdvanceObsolete)
+				assert.NotErrorIs(t, err, testwriter.ErrCopyAdvanceInterrupted)
+				overview, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				assert.Empty(t, overview.WorkingCopyUpdates)
+				assert.Nil(t, overview.OpenBuild)
+				assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+				assert.NoFileExists(t, filepath.Join(copy.Dir(), shipping))
+				assert.Empty(t, productionBuildGit(t, copy.Dir(), "ls-files", "--", shipping))
+				assertFileContent(t, filepath.Join(copy.Dir(), retired), "old tracked file\n")
+				assertFileContent(t, filepath.Join(copy.Dir(), draft), "package eval\n// editor draft\n")
+				assert.Contains(t, productionBuildGit(t, copy.Dir(), "show", ":"+draft), "// staged")
+				assert.Zero(t, tests.checked())
+				return
+			}
+
 			info, err := os.Stat(copy.Dir())
 			require.NoError(t, err)
 			stat := info.Sys().(*syscall.Stat_t)
@@ -90,7 +129,9 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				Branch: branch, From: old, To: next,
 				Folder: testwriter.WorkingCopyFolder{Device: uint64(stat.Dev), Inode: stat.Ino},
 			}))
-			productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
+			if name != "release coherent copy" {
+				productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
+			}
 			<-cp.workingCopyTurn
 			require.NoError(t, cp.Close())
 
@@ -108,9 +149,23 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			read := &genhighbay.GetWorkingCopyUpdatePayload{UpdateID: update.ID}
 			finish := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "finish"}
 			release := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "release"}
+			restore := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "restore"}
 			assertRefused(t, cp.ResolveWorkingCopyUpdate(asCaller(owner, CallerTestWriter), finish), "forbidden")
 			inspection, err := cp.GetWorkingCopyUpdate(user, read)
 			require.NoError(t, err)
+			if name == "release coherent copy" {
+				drop()
+				assert.Equal(t, "ready_to_release", inspection.Status)
+				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, release))
+				assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+				assert.NoFileExists(t, filepath.Join(copy.Dir(), shipping))
+				assertFileContent(t, filepath.Join(copy.Dir(), draft), "package eval\n// editor draft\n")
+				overview, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				assert.Empty(t, overview.WorkingCopyUpdates)
+				assert.Zero(t, tests.checked())
+				return
+			}
 			assert.Equal(t, "ready_to_finish", inspection.Status)
 			assert.True(t, inspection.ComparisonAvailable)
 			require.Len(t, inspection.Files, 3)
@@ -121,16 +176,31 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			_, err = cp.GetWorkingCopyUpdateFile(asCaller(owner, CallerTestWriter), open)
 			assertRefused(t, err, "forbidden")
 			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, release), "conflict")
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
 			assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 
-			if dropped {
-				_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
-					ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
-				})
-				require.NoError(t, err)
+			if name == "restore dropped update" {
+				drop()
 				inspection, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
-				assert.Equal(t, "obsolete", inspection.Status)
+				assert.Equal(t, "ready_to_restore", inspection.Status)
+				indexLock := productionBuildGit(t, copy.Dir(), "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+				require.NoError(t, os.WriteFile(indexLock, []byte("owner lock\n"), 0o600))
+				inspection, err = cp.GetWorkingCopyUpdate(user, read)
+				require.NoError(t, err)
+				assert.Equal(t, "git_index_locked", inspection.Status)
+				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				assertFileContent(t, indexLock, "owner lock\n")
+				require.NoError(t, os.Remove(indexLock))
+
+				writeWorkspaceFiles(t, copy.Dir(), map[string]string{retired: "owner's ignored draft\n"})
+				inspection, err = cp.GetWorkingCopyUpdate(user, read)
+				require.NoError(t, err)
+				assert.Equal(t, "restore_blocked", inspection.Status)
+				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				ignoredBackup := filepath.Join(t.TempDir(), retired)
+				require.NoError(t, os.Rename(filepath.Join(copy.Dir(), retired), ignoredBackup))
+				assertFileContent(t, ignoredBackup, "owner's ignored draft\n")
 				for _, name := range []string{".gitignore", ignored, draft, "services/shipping"} {
 					_, err := cp.GetWorkingCopyUpdateFile(user, &genhighbay.GetWorkingCopyUpdateFilePayload{
 						UpdateID: update.ID, File: gitPathKey(name),
@@ -186,12 +256,16 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				assert.Equal(t, "mixed", inspection.Status)
 				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, release), "conflict")
 				assertFileContent(t, filepath.Join(copy.Dir(), shipping), "package shipping\n// owner draft\n")
-				// A person who has reconciled the checkout can explicitly
-				// release it. Git changes these fixture files, not Highbay.
+				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
 				backup := filepath.Join(t.TempDir(), "shipping.go")
 				require.NoError(t, os.Rename(filepath.Join(copy.Dir(), shipping), backup))
-				productionBuildGit(t, copy.Dir(), "restore", "--source", old, "--staged", "--worktree", "--", shipping, retired, link)
-				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, release))
+				writeWorkspaceFiles(t, copy.Dir(), map[string]string{shipping: "package shipping\n"})
+				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, restore))
+				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+				assert.NoFileExists(t, filepath.Join(copy.Dir(), shipping))
+				assert.Empty(t, productionBuildGit(t, copy.Dir(), "ls-files", "--", shipping))
+				assertFileContent(t, filepath.Join(copy.Dir(), retired), "old tracked file\n")
 				assertFileContent(t, backup, "package shipping\n// owner draft\n")
 				assert.Zero(t, tests.checked())
 			} else {

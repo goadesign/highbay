@@ -259,12 +259,11 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 	// every disjoint Tester-authored file and index entry untouched and aborting
 	// cleanly without writes if any changedBase path became dirty concurrently.
 	if err := w.installCopyAdvance(writeCtx, update, journal, beforeTesterCarryUpdateRef); err != nil {
-		if errors.Is(err, errCopyAdvanceDirty) && !errors.Is(err, ErrCopyAdvanceInterrupted) {
-			if afterFacts, fErr := w.Facts(writeCtx); fErr == nil {
-				return SliceRebaseDirty, "", afterFacts, nil
-			}
+		facts, refusal := w.copyAdvanceRefusal(writeCtx, TestsRole, err)
+		if refusal != nil {
+			return 0, "", CopyFacts{}, refusal
 		}
-		return 0, "", CopyFacts{}, err
+		return SliceRebaseDirty, "", facts, nil
 	}
 	updatedFacts, err := w.Facts(writeCtx)
 	if err != nil {

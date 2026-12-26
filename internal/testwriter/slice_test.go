@@ -1220,6 +1220,57 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		assert.Equal(t, "package eval\n\nconst Existing = 42\n", string(keptAuthored))
 	})
 
+	t.Run("distinguishes_index_lock_refusal_from_an_uncertain_write", func(t *testing.T) {
+		for _, failure := range []string{"index already locked", "write outcome unknown"} {
+			t.Run(failure, func(t *testing.T) {
+				_, base0, base1, wc, branch := makeHarness(t)
+				writeFiles(t, wc.Project(), map[string]string{"eval/existing_test.go": "package eval\n// saved draft\n"})
+				realGit, err := exec.LookPath("git")
+				require.NoError(t, err)
+				lock := filepath.Join(wc.gitDir, "index.lock")
+				shim := t.TempDir()
+				require.NoError(t, os.WriteFile(filepath.Join(shim, "git"), []byte(`#!/bin/sh
+case " $* " in
+    *" read-tree -m -u "*)
+        printf '%s\n' 'held by another command' > "$HIGHBAY_TEST_CARRY_INDEX_LOCK" || exit 1
+        if [ "$HIGHBAY_TEST_CARRY_FAILURE" = "write outcome unknown" ]; then
+            printf '%s\n' 'fatal: unable to write new index file' >&2
+            exit 128
+        fi
+        ;;
+esac
+exec "$HIGHBAY_TEST_CARRY_GIT" "$@"
+`), 0o700))
+				t.Setenv("HIGHBAY_TEST_CARRY_GIT", realGit)
+				t.Setenv("HIGHBAY_TEST_CARRY_INDEX_LOCK", lock)
+				t.Setenv("HIGHBAY_TEST_CARRY_FAILURE", failure)
+				t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+				journal := &testAdvanceJournal{}
+				outcome, _, facts, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, branch, base1, "", []string{base0}, journal)
+				if failure == "index already locked" {
+					require.NoError(t, err)
+					assert.Equal(t, SliceRebaseDirty, outcome)
+					assert.Equal(t, lock, facts.IndexLock)
+					assert.Contains(t, facts.Step, "get_test_writer_assignment")
+					assert.Nil(t, journal.active)
+				} else {
+					require.ErrorIs(t, err, ErrCopyAdvanceInterrupted)
+					require.NotNil(t, journal.active)
+				}
+				locked, err := os.ReadFile(lock)
+				require.NoError(t, err)
+				assert.Equal(t, "held by another command\n", string(locked))
+				assert.Equal(t, base0, runGit(t, wc.Project(), "rev-parse", "HEAD"))
+				assert.Empty(t, runGit(t, wc.Project(), "ls-files", "--", "services/orders/extra.go"))
+				assert.NoFileExists(t, filepath.Join(wc.Project(), "services", "orders", "extra.go"))
+				authored, err := os.ReadFile(filepath.Join(wc.Project(), "eval", "existing_test.go"))
+				require.NoError(t, err)
+				assert.Equal(t, "package eval\n// saved draft\n", string(authored))
+			})
+		}
+	})
+
 	t.Run("rolls_back_base_files_without_touching_authored_eval_when_update_ref_fails", func(t *testing.T) {
 		repo, base0, base1, wc, testsBranch := makeHarness(t)
 		authoredPath := filepath.Join(wc.Project(), "eval", "existing_test.go")

@@ -357,6 +357,9 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 		recordJudgeFailure(span, err, "finish working copy update before checking the report")
 		return false
 	}
+	if errors.Is(err, testwriter.ErrCopyAdvanceObsolete) {
+		return false
+	}
 	var collision *testwriter.IgnoredAdvanceCollision
 	if errors.As(err, &collision) {
 		if recorded, saveErr := r.cp.startTesterAdvanceReview(ctx, saved, collision); saveErr != nil {

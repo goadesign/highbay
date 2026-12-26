@@ -407,8 +407,8 @@ type RerunBaselineCheckRequestBody struct {
 // ResolveWorkingCopyUpdateRequestBody is the type of the "highbay" service
 // "resolve_working_copy_update" endpoint HTTP request body.
 type ResolveWorkingCopyUpdateRequestBody struct {
-	// Finish moves the current branch. Release clears the saved hold without
-	// moving a branch.
+	// Finish moves the current branch. Restore puts the previous files back and
+	// clears the hold. Release clears the hold on a coherent copy.
 	Resolution *string `form:"resolution,omitempty" json:"resolution,omitempty" xml:"resolution,omitempty"`
 }
 
@@ -2484,8 +2484,8 @@ type GetWorkspaceResponseBody struct {
 // GetWorkingCopyUpdateResponseBody is the type of the "highbay" service
 // "get_working_copy_update" endpoint HTTP response body.
 type GetWorkingCopyUpdateResponseBody struct {
-	// Whether the current update can finish, the copy can be released, or which
-	// condition still keeps it held.
+	// Whether the update can finish, the previous files can be restored, the copy
+	// can be released, or what keeps the copy held.
 	Status string `form:"status" json:"status" xml:"status"`
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFileResponseBody `form:"files" json:"files" xml:"files"`
@@ -63006,8 +63006,8 @@ func ValidateResolveWorkingCopyUpdateRequestBody(body *ResolveWorkingCopyUpdateR
 		err = goa.MergeErrors(err, goa.MissingFieldError("resolution", "body"))
 	}
 	if body.Resolution != nil {
-		if !(*body.Resolution == "finish" || *body.Resolution == "release") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"finish", "release"}))
+		if !(*body.Resolution == "finish" || *body.Resolution == "restore" || *body.Resolution == "release") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"finish", "restore", "release"}))
 		}
 	}
 	return

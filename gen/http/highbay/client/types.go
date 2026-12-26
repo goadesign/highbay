@@ -407,8 +407,8 @@ type RerunBaselineCheckRequestBody struct {
 // ResolveWorkingCopyUpdateRequestBody is the type of the "highbay" service
 // "resolve_working_copy_update" endpoint HTTP request body.
 type ResolveWorkingCopyUpdateRequestBody struct {
-	// Finish moves the current branch. Release clears the saved hold without
-	// moving a branch.
+	// Finish moves the current branch. Restore puts the previous files back and
+	// clears the hold. Release clears the hold on a coherent copy.
 	Resolution string `form:"resolution" json:"resolution" xml:"resolution"`
 }
 
@@ -2484,8 +2484,8 @@ type GetWorkspaceResponseBody struct {
 // GetWorkingCopyUpdateResponseBody is the type of the "highbay" service
 // "get_working_copy_update" endpoint HTTP response body.
 type GetWorkingCopyUpdateResponseBody struct {
-	// Whether the current update can finish, the copy can be released, or which
-	// condition still keeps it held.
+	// Whether the update can finish, the previous files can be restored, the copy
+	// can be released, or what keeps the copy held.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
@@ -63962,8 +63962,8 @@ func ValidateGetWorkingCopyUpdateResponseBody(body *GetWorkingCopyUpdateResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "ready_to_finish" || *body.Status == "ready_to_release" || *body.Status == "mixed" || *body.Status == "obsolete" || *body.Status == "paused" || *body.Status == "copy_missing" || *body.Status == "copy_replaced" || *body.Status == "busy" || *body.Status == "evidence_missing") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ready_to_finish", "ready_to_release", "mixed", "obsolete", "paused", "copy_missing", "copy_replaced", "busy", "evidence_missing"}))
+		if !(*body.Status == "ready_to_finish" || *body.Status == "ready_to_restore" || *body.Status == "ready_to_release" || *body.Status == "restore_blocked" || *body.Status == "mixed" || *body.Status == "paused" || *body.Status == "copy_missing" || *body.Status == "copy_replaced" || *body.Status == "busy" || *body.Status == "git_index_locked" || *body.Status == "evidence_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing"}))
 		}
 	}
 	for _, e := range body.Files {

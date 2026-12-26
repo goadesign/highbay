@@ -180,8 +180,8 @@ var WorkingCopyUpdateID = Type("WorkingCopyUpdateID", String, func() {
 // WorkingCopyUpdateReview reports what the owner can safely do with a copy.
 var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
 	Description("Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.")
-	Attribute("status", String, "Whether the current update can finish, the copy can be released, or which condition still keeps it held.", func() {
-		Enum("ready_to_finish", "ready_to_release", "mixed", "obsolete", "paused", "copy_missing", "copy_replaced", "busy", "evidence_missing")
+	Attribute("status", String, "Whether the update can finish, the previous files can be restored, the copy can be released, or what keeps the copy held.", func() {
+		Enum("ready_to_finish", "ready_to_restore", "ready_to_release", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing")
 	})
 	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The next page of files changed between the recorded commits.")
 	Attribute("comparison_available", Boolean, "Whether the project repository still holds both recorded commits for inspection.")

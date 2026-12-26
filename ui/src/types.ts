@@ -1224,7 +1224,7 @@ export interface ResolveDesignUpdateRequestBody {
 }
 
 export interface ResolveWorkingCopyUpdateRequestBody {
-  resolution: "finish" | "release";
+  resolution: "finish" | "restore" | "release";
 }
 
 export interface ResolvedWorkingCopyIndex {
@@ -2508,7 +2508,7 @@ export interface WorkingCopyUpdateReview {
   comparison_available: boolean;
   files: WorkingCopyUpdateFile[];
   next_offset?: number;
-  status: "ready_to_finish" | "ready_to_release" | "mixed" | "obsolete" | "paused" | "copy_missing" | "copy_replaced" | "busy" | "evidence_missing";
+  status: "ready_to_finish" | "ready_to_restore" | "ready_to_release" | "restore_blocked" | "mixed" | "paused" | "copy_missing" | "copy_replaced" | "busy" | "git_index_locked" | "evidence_missing";
   total_paths: number;
 }
 
@@ -12182,6 +12182,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "finish",
+          "restore",
           "release"
         ]
       }
@@ -19332,13 +19333,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "ready_to_finish",
+          "ready_to_restore",
           "ready_to_release",
+          "restore_blocked",
           "mixed",
-          "obsolete",
           "paused",
           "copy_missing",
           "copy_replaced",
           "busy",
+          "git_index_locked",
           "evidence_missing"
         ]
       },

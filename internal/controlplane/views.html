@@ -112794,6 +112794,7 @@ resolution: {
 type: "string",
 enum: [
 "finish",
+"restore",
 "release"
 ]
 }
@@ -119944,13 +119945,15 @@ status: {
 type: "string",
 enum: [
 "ready_to_finish",
+"ready_to_restore",
 "ready_to_release",
+"restore_blocked",
 "mixed",
-"obsolete",
 "paused",
 "copy_missing",
 "copy_replaced",
 "busy",
+"git_index_locked",
 "evidence_missing"
 ]
 },
@@ -137211,7 +137214,11 @@ onConfirm: (opID) => void adoption.confirmCheckStopped(opID)
 }
 
 var import_react72 = __toESM(require_react());
-var import_jsx_runtime102 = __toESM(require_jsx_runtime());
+var import_jsx_runtime102 = __toESM(require_jsx_runtime()), copyUpdateActions = {
+ready_to_finish: { resolution: "finish", label: "Finish update" },
+ready_to_restore: { resolution: "restore", label: "Restore previous files" },
+ready_to_release: { resolution: "release", label: "Release working copy" }
+};
 function WorkspaceCopyUpdates({ workspace, updates = workspace.working_copy_updates, withinDetail, ...actions }) {
 let target = workspace.open_build?.target_progress, buildState = "".concat(workspace.open_build?.started_at ?? "", " ").concat(target?.target.id ?? "", " ").concat(target?.paused ?? !1, " ").concat(target?.setup.progress.state ?? "");
 return updates.map((update) => /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(CopyUpdateNotice, { update, buildState, withinDetail, ...actions }, update.id));
@@ -137257,7 +137264,7 @@ setOpened(!1), onRefresh();
 );
 }
 function CopyUpdateReview({ update, buildState, roleName, disabled, request, returnFocusTo, onClose, onResolved }) {
-let [offsets, setOffsets] = (0, import_react72.useState)([0]), [reload, setReload] = (0, import_react72.useState)(0), [loaded, setLoaded] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [resolving, setResolving] = (0, import_react72.useState)(!1), [selected, setSelected] = (0, import_react72.useState)(), heading = (0, import_react72.useRef)(null), paneBody = (0, import_react72.useRef)(null), fileBack = (0, import_react72.useRef)(null), fileReturn = (0, import_react72.useRef)(void 0), offset4 = offsets.at(-1) ?? 0, loading = loaded?.offset !== offset4 || loaded.read !== reload || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, resolution = review?.status === "ready_to_finish" ? "finish" : review?.status === "ready_to_release" ? "release" : void 0, label = resolution === "finish" ? "Finish update" : "Release working copy", effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving;
+let [offsets, setOffsets] = (0, import_react72.useState)([0]), [reload, setReload] = (0, import_react72.useState)(0), [loaded, setLoaded] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [resolving, setResolving] = (0, import_react72.useState)(!1), [selected, setSelected] = (0, import_react72.useState)(), heading = (0, import_react72.useRef)(null), paneBody = (0, import_react72.useRef)(null), fileBack = (0, import_react72.useRef)(null), fileReturn = (0, import_react72.useRef)(void 0), offset4 = offsets.at(-1) ?? 0, loading = loaded?.offset !== offset4 || loaded.read !== reload || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, action = review === void 0 ? void 0 : copyUpdateActions[review.status], effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving;
 (0, import_react72.useEffect)(() => {
 let controller = new AbortController();
 return request("get_working_copy_update", { update_id: update.id, offset: offset4 }, controller.signal).then((answer) => {
@@ -137282,9 +137289,9 @@ function checkAgain() {
 setError(void 0), setReload((n2) => n2 + 1);
 }
 async function resolve() {
-if (resolution === void 0) return;
+if (action === void 0) return;
 setResolving(!0), setError(void 0);
-let answer = await request("resolve_working_copy_update", { update_id: update.id, resolution });
+let answer = await request("resolve_working_copy_update", { update_id: update.id, resolution: action.resolution });
 setResolving(!1), answer.ok ? onResolved() : (setError(answer.message), setReload((n2) => n2 + 1));
 }
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(
@@ -137315,7 +137322,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.folder }) }),
 review === void 0 ? error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Checking the working copy\u2026" }) : null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { id: effectID, children: copyUpdateEffect(review.status) }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "adoption-actions", children: resolution === void 0 || error62 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { variant: "secondary", disabled, busy, onClick: checkAgain, children: "Check again" }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "adoption-actions", children: action === void 0 || error62 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { variant: "secondary", disabled, busy, onClick: checkAgain, children: "Check again" }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 Button,
 {
 variant: "primary",
@@ -137323,7 +137330,7 @@ disabled,
 busy: busy || error62 !== void 0,
 "aria-describedby": effectID,
 onClick: () => void resolve(),
-children: label
+children: action.label
 }
 ) })
 ] }),
@@ -137394,8 +137401,10 @@ case "ready_to_release":
 return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
 case "mixed":
 return "Some affected files or staged changes differ from the recorded update. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
-case "obsolete":
-return "These files were installed for an earlier assignment. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
+case "ready_to_restore":
+return "These files were installed for an earlier assignment. Stop editing this copy and let Git commands finish. Restore previous files puts the affected files and staged changes back to the checked-out commit and releases the copy.";
+case "restore_blocked":
+return "An ignored path would be overwritten by restoring the previous files. Move the ignored work that overlaps the listed paths somewhere safe, then check again.";
 case "paused":
 return "The updated files are in place. Resume the build or finish its setup to make Finish update available.";
 case "copy_missing":
@@ -137404,6 +137413,8 @@ case "copy_replaced":
 return "This folder now holds a different copy. Save that copy elsewhere before returning the original.";
 case "busy":
 return "Git or Highbay is using this copy. Check again after that operation ends.";
+case "git_index_locked":
+return "The copy has a Git index lock. If a Git operation is running, let it finish. If the lock remains, ask the person who manages this checkout to check it.";
 case "evidence_missing":
 return "Save any files and staged changes you want to keep outside this working copy. The entire copy must agree with its recorded branch before Highbay can use it again.";
 }

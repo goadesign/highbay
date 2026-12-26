@@ -127,11 +127,11 @@ func changeListMethods() {
 	})
 
 	Method("resolve_working_copy_update", func() {
-		Description("Use the action the owner selected after reading the saved update. Finish moves the branch of a still-current assignment only when its exact index and files are already installed. Release clears the hold after the affected paths agree with the branch. Neither action rewrites files. Read get_workspace for the current state.")
+		Description("Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Read get_workspace for the current state.")
 		Payload(func() {
 			Attribute("update_id", WorkingCopyUpdateID, "The update the owner inspected.")
-			Attribute("resolution", String, "Finish moves the current branch. Release clears the saved hold without moving a branch.", func() {
-				Enum("finish", "release")
+			Attribute("resolution", String, "Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy.", func() {
+				Enum("finish", "restore", "release")
 			})
 			Required("update_id", "resolution")
 		})
