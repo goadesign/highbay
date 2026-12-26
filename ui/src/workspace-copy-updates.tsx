@@ -26,6 +26,8 @@ const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
   ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" },
 };
 
+const retryCopyLabel = "Try again with a new copy";
+
 export function WorkspaceCopyUpdates({ workspace, updates = workspace.working_copy_updates, withinDetail, ...actions }: CopyUpdateActions & {
   workspace: WorkspaceOverview;
   updates?: WorkingCopyUpdate[];
@@ -185,8 +187,8 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
             : <p id={effectID}>
               {previousPreparation === undefined ? copyUpdateEffect(review.status)
                 : previousFolder === undefined
-                  ? "Highbay could not find the previous preparation. Return the original if you moved it, or start a fresh recreation if you deleted it."
-                  : <>Return the original if you moved it. A fresh recreation leaves the previous preparation at <code className="change-file-text">{previousFolder}</code>.</>}
+                  ? "Highbay could not find the folder from the last attempt. If you deleted the original, try again to make a new copy from Git’s staged files."
+                  : <>Files from the last attempt stay at <code className="change-file-text">{previousFolder}</code>. If you deleted the original, try again to make a new copy from Git’s staged files.</>}
             </p>}
           {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
           <div className="adoption-actions">
@@ -198,7 +200,7 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
                   if (action.resolution === "recreate") setConfirmRecreation({ previous: previousPreparation });
                   else void resolve(action.resolution);
                 }}>
-                {action.label}
+                {previousPreparation === undefined ? action.label : retryCopyLabel}
               </Button>
             )}
           </div>
@@ -227,21 +229,22 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
       {selected === undefined ? null : <CopyUpdateFile key={selected.key} updateID={update.id} file={selected}
         disabled={disabled} request={request} />}
       <ModalDialog id={`copy-recreate-${update.id}`} open={recreationOpen}
-        title="Recreate the deleted working copy?" initialFocus={cancelRecreation} dismissible={!resolving}
+        title={confirmRecreation?.previous === undefined ? "Recreate the deleted working copy?" : "Make a new copy from staged files?"}
+        initialFocus={cancelRecreation} dismissible={!resolving}
         onClose={() => setConfirmRecreation(undefined)}
         footer={<>
           <Button ref={cancelRecreation} variant="secondary" disabled={resolving}
             onClick={() => setConfirmRecreation(undefined)}>Cancel</Button>
           <Button variant="primary" disabled={disabled} busy={resolving}
             onClick={() => void resolve("recreate", confirmRecreation?.previous)}>
-            {confirmRecreation?.previous === undefined ? "Recreate deleted copy" : "Start a fresh recreation"}
+            {confirmRecreation?.previous === undefined ? "Recreate deleted copy" : retryCopyLabel}
           </Button>
         </>}>
         <p>Recreate only if you deleted the original. Stop editing the copy and let Git commands finish.</p>
         <p>Highbay can recreate the files Git had staged. Unstaged edits, untracked files and ignored files can only come from the original folder.</p>
         <p>If you moved the original, return it to this folder. A recreated folder would share its Git staging area with the moved copy.</p>
         {confirmRecreation?.previous?.folder === undefined ? null :
-          <p>The previous preparation stays at <code className="change-file-text">{confirmRecreation.previous.folder}</code>.</p>}
+          <p>Files from the last attempt stay in the folder shown in the review.</p>}
       </ModalDialog>
     </DetailPane>
   );

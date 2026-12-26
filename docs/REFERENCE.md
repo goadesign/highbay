@@ -5062,10 +5062,10 @@ the current assignment.
   when the original was moved would leave the two copies sharing one Git
   staging area. After recreation, review the copy and choose the action
   Highbay offers. The hold stays in place until that action succeeds.
-- If Highbay could not verify an earlier preparation, the review shows where
-  it kept those files when the folder is still there. Confirm a fresh
-  recreation to leave that folder in place and prepare the staged files again.
-  Return the original folder instead if you moved it.
+- If Highbay stopped because it could not verify files from an attempt, the
+  review shows their folder if it is still there. **Try again with a new copy**
+  makes a new copy from Git's staged files and leaves the earlier files where
+  they are. If you moved the original, return that folder.
 - If the affected paths disagree, compare the two recorded versions with
   the files and the staged changes in the checkout. Save any versions you
   intend to keep outside the checkout. Restore only the affected files and
@@ -5090,8 +5090,9 @@ it. A changed copy or an action that no longer applies returns `conflict`
 
 When the review includes `previous_preparation`, the owner can
 `POST /workspace/working-copy-updates/{update_id}/retry-recreation` with its
-`id` as `preparation_id`. Highbay preserves that preparation and starts a
-fresh one. A stale ID returns `conflict` (`409`).
+`id` as `preparation_id`. Highbay makes a new copy from Git's staged files
+and leaves files from the named attempt in their folder. A stale ID returns
+`conflict` (`409`).
 
 #### `verify_build_target`
 

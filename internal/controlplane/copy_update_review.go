@@ -196,7 +196,7 @@ func (c *ControlPlane) resolveCopyUpdate(
 				return c.recreateCopyUpdate(ctx, update, observed.recreation.State)
 			}
 		}
-		return genhighbay.MakeConflict(errors.New("Read the current working copy review before recreating it."))
+		return genhighbay.MakeConflict(errors.New("Open the current working copy review before trying to make a copy."))
 	}
 	if resolution == "restore" && status == "ready_to_restore" {
 		c.mu.Unlock()

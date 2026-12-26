@@ -609,8 +609,8 @@ type Service interface {
 	// the missing path and keeps the hold for review. Read get_working_copy_update
 	// for the current state.
 	ResolveWorkingCopyUpdate(context.Context, *ResolveWorkingCopyUpdatePayload) (err error)
-	// Start a fresh preparation after the project owner reviews and confirms the
-	// previous ambiguous preparation. The previous folder is preserved. The owner
+	// Make a new copy from Git's staged files after the owner reviews the attempt
+	// that stopped. Files from that attempt stay in their folder. The owner
 	// confirms the original was deleted and edits have stopped. The update stays
 	// held for review.
 	RetryWorkingCopyRecreation(context.Context, *RetryWorkingCopyRecreationPayload) (err error)
@@ -6444,7 +6444,7 @@ type RetryRepositoryCheckPayload struct {
 type RetryWorkingCopyRecreationPayload struct {
 	// The held update whose working copy is still missing.
 	UpdateID WorkingCopyUpdateID
-	// The previous preparation the owner chose to preserve. Read it from
+	// The stopped attempt the owner reviewed. Read its ID from
 	// get_working_copy_update.
 	PreparationID WorkingCopyPreparationID
 }
@@ -10047,18 +10047,16 @@ type WorkingCopyPathMatch struct {
 	Key GitPathKey
 }
 
-// The previous preparation that the project owner can preserve while starting
-// a fresh recreation.
+// The stopped attempt the owner reviews before trying again with a new copy.
 type WorkingCopyPreparation struct {
-	// The preparation to name when choosing a fresh retry.
+	// The attempt to name when the owner decides to try again.
 	ID WorkingCopyPreparationID
-	// The local path of the preserved preparation when Highbay can still verify
-	// that exact folder.
+	// The local folder where files from the attempt stay, when Highbay still finds
+	// that folder.
 	Folder *string
 }
 
-// The opaque identity of one reconstruction attempt that Highbay could not
-// verify.
+// Identifies the attempt that stopped when Highbay could not verify its files.
 type WorkingCopyPreparationID string
 
 // Whether the listed paths need preservation of a separate staged version or
@@ -10135,8 +10133,8 @@ type WorkingCopyUpdateReview struct {
 	// Whether the update can finish, the previous files can be restored, a deleted
 	// copy can be recreated, the copy can be released, or what keeps the copy held.
 	Status string
-	// The ambiguous preparation to preserve when recreating a still-missing
-	// folder. Only the project owner can read it.
+	// The attempt that stopped, shown to the project owner before they try again
+	// with a new copy.
 	PreviousPreparation *WorkingCopyPreparation
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFile
@@ -36048,10 +36046,10 @@ func validatejsonWorkingCopyPreparationIDTransport(value jsonWorkingCopyPreparat
 
 // jsonWorkingCopyPreparationTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyPreparationTransport struct {
-	// The preparation to name when choosing a fresh retry.
+	// The attempt to name when the owner decides to try again.
 	ID *jsonWorkingCopyPreparationIDTransport `json:"id"`
-	// The local path of the preserved preparation when Highbay can still verify
-	// that exact folder.
+	// The local folder where files from the attempt stay, when Highbay still finds
+	// that folder.
 	Folder *string `json:"folder,omitempty"`
 }
 
@@ -36257,8 +36255,8 @@ type jsonWorkingCopyUpdateReviewTransport struct {
 	// Whether the update can finish, the previous files can be restored, a deleted
 	// copy can be recreated, the copy can be released, or what keeps the copy held.
 	Status *string `json:"status"`
-	// The ambiguous preparation to preserve when recreating a still-missing
-	// folder. Only the project owner can read it.
+	// The attempt that stopped, shown to the project owner before they try again
+	// with a new copy.
 	PreviousPreparation *jsonWorkingCopyPreparationTransport `json:"previous_preparation,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*jsonWorkingCopyUpdateFileTransport `json:"files"`
@@ -193780,14 +193778,14 @@ func validateWorkingCopyPreparationJSONValue(path string, value any, description
 		case "folder":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The local path of the preserved preparation when Highbay can still verify that exact folder.",
+				typed[key], "The local folder where files from the attempt stay, when Highbay still finds that folder.",
 			); err != nil {
 				return err
 			}
 		case "id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The preparation to name when choosing a fresh retry.",
+				typed[key], "The attempt to name when the owner decides to try again.",
 			); err != nil {
 				return err
 			}
@@ -193965,7 +193963,7 @@ func validateWorkingCopyUpdateReviewJSONValue(path string, value any, descriptio
 		case "previous_preparation":
 			if err := validateWorkingCopyPreparationJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The ambiguous preparation to preserve when recreating a still-missing folder. Only the project owner can read it.",
+				typed[key], "The attempt that stopped, shown to the project owner before they try again with a new copy.",
 			); err != nil {
 				return err
 			}

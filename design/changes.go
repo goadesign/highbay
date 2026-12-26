@@ -148,14 +148,14 @@ func changeListMethods() {
 	})
 
 	Method("retry_working_copy_recreation", func() {
-		Description("Start a fresh preparation after the project owner reviews and confirms the previous ambiguous preparation. The previous folder is preserved. The owner confirms the original was deleted and edits have stopped. The update stays held for review.")
+		Description("Make a new copy from Git's staged files after the owner reviews the attempt that stopped. Files from that attempt stay in their folder. The owner confirms the original was deleted and edits have stopped. The update stays held for review.")
 		Payload(func() {
 			Attribute("update_id", WorkingCopyUpdateID, "The held update whose working copy is still missing.")
-			Attribute("preparation_id", WorkingCopyPreparationID, "The previous preparation the owner chose to preserve. Read it from get_working_copy_update.")
+			Attribute("preparation_id", WorkingCopyPreparationID, "The stopped attempt the owner reviewed. Read its ID from get_working_copy_update.")
 			Required("update_id", "preparation_id")
 		})
 		Error("forbidden")
-		Error("conflict", ErrorResult, "The named preparation is no longer the one awaiting the owner's retry, or the copy cannot currently be recreated.")
+		Error("conflict", ErrorResult, "The owner's retry refers to an earlier attempt, or Highbay cannot make a working copy in the current state.")
 		Error("unavailable", ErrorResult, "Highbay could not read the copy or save the result.")
 		HTTP(func() {
 			POST("/workspace/working-copy-updates/{update_id}/retry-recreation")

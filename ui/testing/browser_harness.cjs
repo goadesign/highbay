@@ -2969,7 +2969,8 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   const recreationDialog = 'document.querySelector("dialog[id^=copy-recreate-][open]")';
   const dismissRecreation = button("Cancel", "dialog[id^=copy-recreate-][open]");
   const confirmRecreation = button("Recreate deleted copy", "dialog[id^=copy-recreate-][open]");
-  const confirmRetry = button("Start a fresh recreation", "dialog[id^=copy-recreate-][open]");
+  const retryCopy = button("Try again with a new copy", ".dp");
+  const confirmRetry = button("Try again with a new copy", "dialog[id^=copy-recreate-][open]");
   const resolutions = () => tab.requests.filter(({ method, url }) => method === "POST" &&
     (url.endsWith("/resolve") || url.endsWith("/retry-recreation")));
   const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
@@ -3048,8 +3049,8 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await evaluate(tab, `(${backToFiles}).focus()`);
   await pressEnter(tab);
   await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the opened file row");
-  const openRecreation = async () => {
-    await evaluate(tab, `(${recreate}).focus()`);
+  const openRecreation = async (trigger = recreate) => {
+    await evaluate(tab, `(${trigger}).focus()`);
     await pressEnter(tab);
     await wait(`(${recreationDialog})?.textContent.includes("share its Git staging area")
       && (${recreationDialog})?.textContent.includes("Unstaged edits")
@@ -3064,13 +3065,14 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await openRecreation();
   await evaluate(tab, `(${confirmRecreation}).focus()`);
   await pressEnter(tab);
-  await wait(`!(${recreationDialog}) && Boolean(${recreate}) && document.querySelector(".dp")?.textContent.includes("highbay-recreate-")`,
+  await wait(`!(${recreationDialog}) && Boolean(${retryCopy}) && document.querySelector(".dp")?.textContent.includes("highbay-recreate-")`,
     "Refusal did not identify the preserved preparation or offer a fresh attempt");
   assert.deepEqual(resolutions().map(({ status }) => status), [204, 409]);
-  await capture("project-copy-update-can-retry-recreation", recreate);
-  await openRecreation();
-  await wait(`Boolean(${confirmRetry}) && (${recreationDialog})?.textContent.includes("The previous preparation stays at")`,
-    "The fresh recreation did not confirm which folder stays in place");
+  await capture("project-copy-update-can-retry-recreation", retryCopy);
+  await openRecreation(retryCopy);
+  await wait(`Boolean(${confirmRetry}) && (${recreationDialog})?.textContent.includes("Files from the last attempt stay")
+    && !(${recreationDialog})?.textContent.includes("highbay-recreate-")`,
+    "The retry did not explain that the earlier files stay in the folder shown in the review");
   await capture("project-copy-update-confirm-retry", dismissRecreation);
   await evaluate(tab, `(${confirmRetry}).focus()`);
   await pressEnter(tab);

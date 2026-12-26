@@ -37862,7 +37862,7 @@ paths:
             tags:
                 - highbay
             summary: retry_working_copy_recreation highbay
-            description: Start a fresh preparation after the project owner reviews and confirms the previous ambiguous preparation. The previous folder is preserved. The owner confirms the original was deleted and edits have stopped. The update stays held for review.
+            description: Make a new copy from Git's staged files after the owner reviews the attempt that stopped. Files from that attempt stay in their folder. The owner confirms the original was deleted and edits have stopped. The update stays held for review.
             operationId: highbay#retry_working_copy_recreation
             parameters:
                 - name: update_id
@@ -37901,7 +37901,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The named preparation is no longer the one awaiting the owner''s retry, or the copy cannot currently be recreated.'
+                    description: 'conflict: The owner''s retry refers to an earlier attempt, or Highbay cannot make a working copy in the current state.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -59285,7 +59285,7 @@ components:
             properties:
                 preparation_id:
                     type: string
-                    description: The previous preparation the owner chose to preserve. Read it from get_working_copy_update.
+                    description: The stopped attempt the owner reviewed. Read its ID from get_working_copy_update.
                     example: e12e58a0d8fcacc254aeff0225574d48
                     pattern: ^[0-9a-f]{32}$
             description: Request body for retry_working_copy_recreation.
@@ -87697,15 +87697,15 @@ components:
             properties:
                 folder:
                     type: string
-                    description: The local path of the preserved preparation when Highbay can still verify that exact folder.
+                    description: The local folder where files from the attempt stay, when Highbay still finds that folder.
                     example: "0"
                     minLength: 1
                 id:
                     type: string
-                    description: The preparation to name when choosing a fresh retry.
+                    description: The attempt to name when the owner decides to try again.
                     example: e12e58a0d8fcacc254aeff0225574d48
                     pattern: ^[0-9a-f]{32}$
-            description: The previous preparation that the project owner can preserve while starting a fresh recreation.
+            description: The stopped attempt the owner reviews before trying again with a new copy.
             example:
                 folder: "0"
                 id: e12e58a0d8fcacc254aeff0225574d48

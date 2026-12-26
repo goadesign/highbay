@@ -66,7 +66,7 @@ func (c *ControlPlane) recreateCopyUpdate(
 			if err := c.saveCopyRecreation(work, update, blocked); err != nil {
 				return err
 			}
-			return genhighbay.MakeConflict(errors.New("Highbay could not verify the prepared copy. Review it before starting a fresh attempt."))
+			return genhighbay.MakeConflict(errors.New("Highbay stopped because it could not verify the files from this attempt. Open the working copy review before trying again."))
 		}
 		if err != nil {
 			return copyRecreationError(err)
@@ -145,7 +145,7 @@ func copyRecreationError(err error) error {
 	}
 	switch changed.State {
 	case testwriter.MissingCopyUnsupportedLocation:
-		return genhighbay.MakeConflict(errors.New("This filesystem could not safely publish the recreated copy. Return the original folder if you have it."))
+		return genhighbay.MakeConflict(errors.New("Highbay cannot safely put a new working copy at this location. Return the original folder if you have it."))
 	case testwriter.MissingCopyStagedStateUnavailable:
 		return genhighbay.MakeConflict(errors.New("Highbay could not verify the staged files. Return the original folder if you have it, then check again."))
 	default:

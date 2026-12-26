@@ -137281,7 +137281,7 @@ ready_to_finish: { resolution: "finish", label: "Finish update" },
 ready_to_restore: { resolution: "restore", label: "Restore previous files" },
 ready_to_release: { resolution: "release", label: "Release working copy" },
 ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" }
-};
+}, retryCopyLabel = "Try again with a new copy";
 function WorkspaceCopyUpdates({ workspace, updates = workspace.working_copy_updates, withinDetail, ...actions }) {
 let target = workspace.open_build?.target_progress, buildState = "".concat(workspace.open_build?.started_at ?? "", " ").concat(target?.target.id ?? "", " ").concat(target?.paused ?? !1, " ").concat(target?.setup.progress.state ?? "");
 return updates.map((update) => /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(CopyUpdateNotice, { update, buildState, withinDetail, ...actions }, update.id));
@@ -137382,10 +137382,10 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "file-review-list", "aria-labelledby": "copy-update-condition-".concat(update.id), children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h3", { id: "copy-update-condition-".concat(update.id), children: "Working copy" }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.folder }) }),
-review === void 0 ? error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Checking the working copy\u2026" }) : null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { id: effectID, children: previousPreparation === void 0 ? copyUpdateEffect(review.status) : previousFolder === void 0 ? "Highbay could not find the previous preparation. Return the original if you moved it, or start a fresh recreation if you deleted it." : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
-"Return the original if you moved it. A fresh recreation leaves the previous preparation at ",
+review === void 0 ? error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Checking the working copy\u2026" }) : null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { id: effectID, children: previousPreparation === void 0 ? copyUpdateEffect(review.status) : previousFolder === void 0 ? "Highbay could not find the folder from the last attempt. If you deleted the original, try again to make a new copy from Git\u2019s staged files." : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+"Files from the last attempt stay at ",
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: previousFolder }),
-"."
+". If you deleted the original, try again to make a new copy from Git\u2019s staged files."
 ] }) }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "adoption-actions", children: action === void 0 || error62 !== void 0 && (loading || previousPreparation === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { variant: "secondary", disabled, busy, onClick: checkAgain, children: "Check again" }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
@@ -137398,7 +137398,7 @@ busy,
 onClick: () => {
 action.resolution === "recreate" ? setConfirmRecreation({ previous: previousPreparation }) : resolve(action.resolution);
 },
-children: action.label
+children: previousPreparation === void 0 ? action.label : retryCopyLabel
 }
 ) })
 ] }),
@@ -137448,7 +137448,7 @@ ModalDialog,
 {
 id: "copy-recreate-".concat(update.id),
 open: recreationOpen,
-title: "Recreate the deleted working copy?",
+title: confirmRecreation?.previous === void 0 ? "Recreate the deleted working copy?" : "Make a new copy from staged files?",
 initialFocus: cancelRecreation,
 dismissible: !resolving,
 onClose: () => setConfirmRecreation(void 0),
@@ -137470,7 +137470,7 @@ variant: "primary",
 disabled,
 busy: resolving,
 onClick: () => void resolve("recreate", confirmRecreation?.previous),
-children: confirmRecreation?.previous === void 0 ? "Recreate deleted copy" : "Start a fresh recreation"
+children: confirmRecreation?.previous === void 0 ? "Recreate deleted copy" : retryCopyLabel
 }
 )
 ] }),
@@ -137478,11 +137478,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Recreate only if you deleted the original. Stop editing the copy and let Git commands finish." }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay can recreate the files Git had staged. Unstaged edits, untracked files and ignored files can only come from the original folder." }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "If you moved the original, return it to this folder. A recreated folder would share its Git staging area with the moved copy." }),
-confirmRecreation?.previous?.folder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
-"The previous preparation stays at ",
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: confirmRecreation.previous.folder }),
-"."
-] })
+confirmRecreation?.previous?.folder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Files from the last attempt stay in the folder shown in the review." })
 ]
 }
 )

@@ -179,15 +179,15 @@ var WorkingCopyUpdateID = Type("WorkingCopyUpdateID", String, func() {
 
 // WorkingCopyPreparationID identifies a preserved attempt awaiting owner review.
 var WorkingCopyPreparationID = Type("WorkingCopyPreparationID", String, func() {
-	Description("The opaque identity of one reconstruction attempt that Highbay could not verify.")
+	Description("Identifies the attempt that stopped when Highbay could not verify its files.")
 	Pattern("^[0-9a-f]{32}$")
 })
 
 // WorkingCopyPreparation identifies the material the owner preserves on retry.
 var WorkingCopyPreparation = Type("WorkingCopyPreparation", func() {
-	Description("The previous preparation that the project owner can preserve while starting a fresh recreation.")
-	Attribute("id", WorkingCopyPreparationID, "The preparation to name when choosing a fresh retry.")
-	Attribute("folder", String, "The local path of the preserved preparation when Highbay can still verify that exact folder.", func() { MinLength(1) })
+	Description("The stopped attempt the owner reviews before trying again with a new copy.")
+	Attribute("id", WorkingCopyPreparationID, "The attempt to name when the owner decides to try again.")
+	Attribute("folder", String, "The local folder where files from the attempt stay, when Highbay still finds that folder.", func() { MinLength(1) })
 	Required("id")
 })
 
@@ -202,7 +202,7 @@ var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
 			"registration_locked", "branch_changed", "staged_state_unusable", "recreation_unsupported",
 		)
 	})
-	Attribute("previous_preparation", WorkingCopyPreparation, "The ambiguous preparation to preserve when recreating a still-missing folder. Only the project owner can read it.")
+	Attribute("previous_preparation", WorkingCopyPreparation, "The attempt that stopped, shown to the project owner before they try again with a new copy.")
 	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The next page of files changed between the recorded commits.")
 	Attribute("comparison_available", Boolean, "Whether the project repository still holds both recorded commits for inspection.")
 	Attribute("total_paths", Int, "Number of known affected tracked paths across all pages.", func() { Minimum(0) })

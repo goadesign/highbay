@@ -1472,7 +1472,7 @@ func (c *Client) ResolveWorkingCopyUpdate(ctx context.Context, p *ResolveWorking
 // endpoint of the "highbay" service.
 // RetryWorkingCopyRecreation may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
-//   - "conflict" (type *goa.ServiceError): The named preparation is no longer the one awaiting the owner's retry, or the copy cannot currently be recreated.
+//   - "conflict" (type *goa.ServiceError): The owner's retry refers to an earlier attempt, or Highbay cannot make a working copy in the current state.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the copy or save the result.
 //   - error: internal error
 func (c *Client) RetryWorkingCopyRecreation(ctx context.Context, p *RetryWorkingCopyRecreationPayload) (err error) {

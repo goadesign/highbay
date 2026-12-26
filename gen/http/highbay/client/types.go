@@ -417,7 +417,7 @@ type ResolveWorkingCopyUpdateRequestBody struct {
 // RetryWorkingCopyRecreationRequestBody is the type of the "highbay" service
 // "retry_working_copy_recreation" endpoint HTTP request body.
 type RetryWorkingCopyRecreationRequestBody struct {
-	// The previous preparation the owner chose to preserve. Read it from
+	// The stopped attempt the owner reviewed. Read its ID from
 	// get_working_copy_update.
 	PreparationID string `form:"preparation_id" json:"preparation_id" xml:"preparation_id"`
 }
@@ -2497,8 +2497,8 @@ type GetWorkingCopyUpdateResponseBody struct {
 	// Whether the update can finish, the previous files can be restored, a deleted
 	// copy can be recreated, the copy can be released, or what keeps the copy held.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// The ambiguous preparation to preserve when recreating a still-missing
-	// folder. Only the project owner can read it.
+	// The attempt that stopped, shown to the project owner before they try again
+	// with a new copy.
 	PreviousPreparation *WorkingCopyPreparationResponseBody `form:"previous_preparation,omitempty" json:"previous_preparation,omitempty" xml:"previous_preparation,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
@@ -19973,10 +19973,10 @@ type LegacyCleanupCandidateResponseBody struct {
 // WorkingCopyPreparationResponseBody is used to define fields on response body
 // types.
 type WorkingCopyPreparationResponseBody struct {
-	// The preparation to name when choosing a fresh retry.
+	// The attempt to name when the owner decides to try again.
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// The local path of the preserved preparation when Highbay can still verify
-	// that exact folder.
+	// The local folder where files from the attempt stay, when Highbay still finds
+	// that folder.
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
 }
 
