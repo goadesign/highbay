@@ -151,10 +151,11 @@ var RoleAvailability = Type("RoleAvailability", String, func() {
 	Enum("running", "connected", "stopped", "unknown")
 })
 
-// ReviewDelivery is the current proof that the Skeptic can receive notices.
+// ReviewDelivery is what Highbay currently observes of the Skeptic's ability
+// to receive review notices in Project channel.
 var ReviewDelivery = Type("ReviewDelivery", String, func() {
-	Description("Subscribed means Chorus lists the Skeptic in Project channel and any managed terminal is verified. Unconfirmed means Highbay lacks that evidence.")
-	Enum("subscribed", "unconfirmed")
+	Description("Subscribed means Chorus lists the Skeptic in Project channel and any managed terminal is verified. Joining means Highbay positively observes this managed Skeptic launch starting in its first turn with no competing live connection in Project channel. Unknown means Highbay's terminal or Chorus observation is unavailable, so delivery cannot be checked. Unconfirmed means both observations are healthy and the Skeptic is not subscribed or joining.")
+	Enum("subscribed", "joining", "unknown", "unconfirmed")
 })
 
 // TeamRoleState adds the role's availability to its observed activity.

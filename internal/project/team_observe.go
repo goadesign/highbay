@@ -7,8 +7,6 @@ package project
 import (
 	"maps"
 	"slices"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -405,10 +403,12 @@ func (o *teamObservation) observeRole(
 	var unreported bool
 	managedLaunch := o.launches[role.Handle]
 	var awaitingSkepticTerminal bool
-	if role.Role == "skeptic" && role.ManagedTerminal != "" && managedLaunch != nil {
+	if role.Role == "skeptic" && o.terminalsKnown && role.ManagedTerminal != "" &&
+		managedLaunch != nil && managedLaunch.address == role.ManagedTerminal {
 		_, seen := o.terminals[managedLaunch.address]
 		awaitingSkepticTerminal = !seen
 	}
+	var skepticLaunching bool
 	switch {
 	case state.Availability != "running" && state.Availability != "connected" &&
 		managedLaunch != nil && (managedLaunch.address == "" || awaitingSkepticTerminal):
@@ -416,6 +416,7 @@ func (o *teamObservation) observeRole(
 		// before treating an earlier end as the state of the launched role.
 		state.Availability = "unknown"
 		state.State = "starting"
+		skepticLaunching = role.Role == "skeptic"
 	case len(live) > 1:
 		// Two live terminals claim the role: neither can be called its state.
 		state.HasTerminal = true
@@ -507,38 +508,10 @@ func (o *teamObservation) observeRole(
 		}
 	}
 	if role.Role == "skeptic" {
-		delivery := genhighbay.ReviewDelivery("unconfirmed")
-		if o.reviewerSubscribed(role, state.Availability, live) {
-			delivery = "subscribed"
-		}
+		delivery := o.reviewerDelivery(role, state.Availability, state.State, live, skepticLaunching)
 		state.ReviewDelivery = &delivery
 	}
 	return state, step != nil && step.pending && state.Activity != nil, recovery, work
-}
-
-// reviewerSubscribed checks that Chorus sees the Skeptic in Project channel.
-// For a managed launch the visible Chorus terminal must also match the only
-// live reviewer terminal the project currently owns. The observation is locked.
-func (o *teamObservation) reviewerSubscribed(
-	role teamRole, availability genhighbay.RoleAvailability, live []observedTerminal,
-) bool {
-	if !o.chorusConnected || o.view == nil {
-		return false
-	}
-	agent := reviewerAgent(o.view, role.Handle)
-	if agent == nil || !slices.Contains(agent.Channels, "#"+o.view.Swarm) {
-		return false
-	}
-	if availability == "connected" {
-		return agent.WatchingOnThisServer || agent.TerminalAvailable
-	}
-	if availability != "running" || !agent.TerminalAvailable || len(live) != 1 || live[0].Address != role.ManagedTerminal {
-		return false
-	}
-	// Chorus must have claimed this process. Its swarm view can report
-	// another terminal for the handle if a claimant reached Chorus first.
-	pid, start, _ := strings.Cut(live[0].Labels["chorus.process-start"], ":")
-	return start != "" && pid == strconv.FormatUint(uint64(live[0].PID), 10)
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal

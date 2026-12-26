@@ -117595,6 +117595,8 @@ review_delivery: {
 type: "string",
 enum: [
 "subscribed",
+"joining",
+"unknown",
 "unconfirmed"
 ]
 },
@@ -143536,16 +143538,18 @@ var import_jsx_runtime120 = __toESM(require_jsx_runtime());
 function agreementUnfinishedFlows({ state, blocker, coverage }) {
 return blocker === void 0 && (state === "ready" || state === "skeptic_running") ? coverage.flows.filter((flow) => coverage.affectedFlowKeys.has(flow.key) && !flow.complete) : [];
 }
-function pendingReviewText(status, connecting) {
+function pendingReviewText(status, delivery) {
+if (status === "did_not_run" && delivery === "unknown")
+return "Highbay cannot check the Skeptic\u2019s status right now.";
 if (!(status !== "running" && status !== "pending"))
-return connecting ? "Waiting for the Skeptic to join Project channel." : "Waiting for the Skeptic.";
+return delivery === "joining" ? "Waiting for the Skeptic to join Project channel." : delivery === "unknown" ? "Highbay cannot check the Skeptic\u2019s status right now." : "Waiting for the Skeptic.";
 }
 function ProposalAgreement(props) {
 let {
 state,
 reviewID,
 reviewStatus,
-reviewConnecting,
+reviewDelivery,
 prominent,
 availability,
 pending,
@@ -143567,7 +143571,7 @@ walkAction,
 moreActions,
 reassurance,
 request
-} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, reviewNote = reviewing ? pendingReviewText(reviewStatus, reviewConnecting) : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : void 0, [controls, setControls] = (0, import_react89.useState)({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, reviewNote = reviewing ? pendingReviewText(reviewStatus, reviewDelivery) : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : void 0, [controls, setControls] = (0, import_react89.useState)({ revision, reviewID, reviewing, early: !1, expanded: !1 });
 (controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) && setControls({ revision, reviewID, reviewing, early: !1, expanded: !1 });
 let earlyOpen = reviewing && reviewID !== void 0 && controls.reviewID === reviewID && controls.early, [filesPane, setFilesPane] = (0, import_react89.useState)(), blockerID = (0, import_react89.useId)(), coverageID = (0, import_react89.useId)(), flowListID = (0, import_react89.useId)(), earlierIDs = {
 consequence: (0, import_react89.useId)(),
@@ -144242,7 +144246,7 @@ setStarting(!1);
 }
 return action.kind === "reconnect" ? /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-recovery": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "Highbay cannot confirm that the Skeptic can receive this review." }),
-/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { children: "Open the Skeptic\u2019s terminal from Agents, or reopen their original session, and reconnect it to Project channel." })
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { children: "Open the Skeptic\u2019s terminal from Agents, or check the current Skeptic session, and connect it to Project channel." })
 ] }) : requested ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { className: "overview-status", role: "status", children: "Review retry requested." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-recovery": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "The independent review is incomplete." }),
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "alert", children: failure2 }),
@@ -146443,7 +146447,7 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewConnecting = workspace.team.roles.some((role) => role.role === "skeptic" && role.state === "starting" && role.review_delivery === "unconfirmed"), navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewConnecting) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
@@ -146451,7 +146455,7 @@ title: design.snapshot.service_contracts.find((service) => service.service_key =
 state: currentDesign ? readiness?.state : void 0,
 reviewID: currentDesign ? readiness?.review_id : void 0,
 reviewStatus: currentDesign ? reviewStatus : void 0,
-reviewConnecting,
+reviewDelivery,
 availability: Object.values(waiting2).some((requests) => requests.length > 0) ? "unavailable" : proposalAvailability,
 pending: agreementPhase,
 admission: buildRecovery === void 0 ? void 0 : {

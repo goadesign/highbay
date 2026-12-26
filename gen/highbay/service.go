@@ -6518,7 +6518,11 @@ type RetryRepositoryCheckPayload struct {
 }
 
 // Subscribed means Chorus lists the Skeptic in Project channel and any managed
-// terminal is verified. Unconfirmed means Highbay lacks that evidence.
+// terminal is verified. Joining means Highbay positively observes this managed
+// Skeptic launch starting in its first turn with no competing live connection
+// in Project channel. Unknown means Highbay's terminal or Chorus observation
+// is unavailable, so delivery cannot be checked. Unconfirmed means both
+// observations are healthy and the Skeptic is not subscribed or joining.
 type ReviewDelivery string
 
 // Server-issued identity of the independent review assigned for one
@@ -6527,7 +6531,8 @@ type ReviewDelivery string
 type ReviewID string
 
 // The project owner can retry the exact review when the Skeptic stopped, or
-// check the existing reviewer's connection when Highbay cannot confirm it.
+// check the current reviewer's connection when Highbay observes it is not
+// connected to Project channel.
 type ReviewRecovery struct {
 	// The currently available recovery for this review.
 	Action ReviewRecoveryAction
@@ -6540,8 +6545,9 @@ type ReviewVerificationPayload struct {
 	RunID string
 }
 
-// Highbay could not confirm that the existing reviewer can receive work. Check
-// the Skeptic's session and reconnect it to Project channel if available.
+// Highbay observed that the current Skeptic session is not connected to
+// Project channel. Check the Skeptic's terminal in Agents or the current
+// Skeptic session, and connect it to Project channel.
 type ReviewerConnection struct {
 }
 
@@ -25686,8 +25692,8 @@ type jsonReviewDeliveryTransport string
 
 // validatejsonReviewDeliveryTransport checks decoded JSON before it becomes a service value.
 func validatejsonReviewDeliveryTransport(value jsonReviewDeliveryTransport) (err error) {
-	if !(string(value) == "subscribed" || string(value) == "unconfirmed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"subscribed", "unconfirmed"}))
+	if !(string(value) == "subscribed" || string(value) == "joining" || string(value) == "unknown" || string(value) == "unconfirmed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"subscribed", "joining", "unknown", "unconfirmed"}))
 	}
 	return err
 }
@@ -32269,8 +32275,8 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 		}
 	}
 	if value.ReviewDelivery != nil {
-		if !(string(*value.ReviewDelivery) == "subscribed" || string(*value.ReviewDelivery) == "unconfirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_delivery", string(*value.ReviewDelivery), []any{"subscribed", "unconfirmed"}))
+		if !(string(*value.ReviewDelivery) == "subscribed" || string(*value.ReviewDelivery) == "joining" || string(*value.ReviewDelivery) == "unknown" || string(*value.ReviewDelivery) == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_delivery", string(*value.ReviewDelivery), []any{"subscribed", "joining", "unknown", "unconfirmed"}))
 		}
 	}
 	if value.Role != nil {
@@ -45888,8 +45894,8 @@ func validateResolvedWorkingCopyIndexOriginal(value *ResolvedWorkingCopyIndex) (
 
 // validateReviewDeliveryOriginal checks the original typed value before JSON conversion.
 func validateReviewDeliveryOriginal(value ReviewDelivery) (err error) {
-	if !(string(value) == "subscribed" || string(value) == "unconfirmed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"subscribed", "unconfirmed"}))
+	if !(string(value) == "subscribed" || string(value) == "joining" || string(value) == "unknown" || string(value) == "unconfirmed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"subscribed", "joining", "unknown", "unconfirmed"}))
 	}
 	return err
 }
@@ -48107,8 +48113,8 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.availability", string(value.Availability), []any{"running", "connected", "stopped", "unknown"}))
 	}
 	if value.ReviewDelivery != nil {
-		if !(string(*value.ReviewDelivery) == "subscribed" || string(*value.ReviewDelivery) == "unconfirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.review_delivery", string(*value.ReviewDelivery), []any{"subscribed", "unconfirmed"}))
+		if !(string(*value.ReviewDelivery) == "subscribed" || string(*value.ReviewDelivery) == "joining" || string(*value.ReviewDelivery) == "unknown" || string(*value.ReviewDelivery) == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.review_delivery", string(*value.ReviewDelivery), []any{"subscribed", "joining", "unknown", "unconfirmed"}))
 		}
 	}
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {

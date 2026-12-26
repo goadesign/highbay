@@ -91903,8 +91903,8 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 		}
 	}
 	if body.ReviewDelivery != nil {
-		if !(*body.ReviewDelivery == "subscribed" || *body.ReviewDelivery == "unconfirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_delivery", *body.ReviewDelivery, []any{"subscribed", "unconfirmed"}))
+		if !(*body.ReviewDelivery == "subscribed" || *body.ReviewDelivery == "joining" || *body.ReviewDelivery == "unknown" || *body.ReviewDelivery == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_delivery", *body.ReviewDelivery, []any{"subscribed", "joining", "unknown", "unconfirmed"}))
 		}
 	}
 	if body.Role != nil {
@@ -92018,8 +92018,8 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 		}
 	}
 	if body.ReviewDelivery != nil {
-		if !(*body.ReviewDelivery == "subscribed" || *body.ReviewDelivery == "unconfirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".review_delivery", *body.ReviewDelivery, []any{"subscribed", "unconfirmed"}))
+		if !(*body.ReviewDelivery == "subscribed" || *body.ReviewDelivery == "joining" || *body.ReviewDelivery == "unknown" || *body.ReviewDelivery == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".review_delivery", *body.ReviewDelivery, []any{"subscribed", "joining", "unknown", "unconfirmed"}))
 		}
 	}
 	if body.Role != nil {

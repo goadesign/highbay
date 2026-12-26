@@ -141,18 +141,18 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 // after a reviewer starts, then ends without submitting the current report.
 func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	team := &teamServiceFixture{}
-	setSkeptic := func(availability genhighbay.RoleAvailability, state string, delivery genhighbay.ReviewDelivery) {
+	setSkeptic := func(availability genhighbay.RoleAvailability, state, attention string, delivery genhighbay.ReviewDelivery) {
 		team.mu.Lock()
 		defer team.mu.Unlock()
 		team.snapshot.Roles = []*genhighbay.TeamRoleState{{
 			Role: "skeptic", Handle: "skeptic-1", Availability: availability,
-			State: state, Attention: "none", Assignment: "unread", ReviewDelivery: &delivery,
+			State: state, Attention: attention, Assignment: "unread", ReviewDelivery: &delivery,
 		}}
 	}
 	attempts := 0
 	team.ensureSkeptic = func(context.Context) error {
 		attempts++
-		setSkeptic("running", "working", "subscribed")
+		setSkeptic("running", "working", "none", "subscribed")
 		return nil
 	}
 	traces := tracetest.NewSpanRecorder()
@@ -179,8 +179,65 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	}
 	request := &genhighbay.GetStudioSnapshotPayload{ChangeID: &proposal.ChangeID}
 
-	// A lost observation is insufficient evidence to make another Skeptic.
-	setSkeptic("unknown", "unknown", "unconfirmed")
+	// Missing Core or Chorus observation shows truthful uncertainty without
+	// asking the owner to reconnect or offering a duplicate launch.
+	for _, tc := range []struct {
+		name         string
+		availability genhighbay.RoleAvailability
+		state        string
+	}{
+		{name: "Core observation lost", availability: "unknown", state: "unknown"},
+		{name: "Chorus observation unavailable", availability: "running", state: "working"},
+	} {
+		setSkeptic(tc.availability, tc.state, "none", "unknown")
+		workspace, err := cp.GetWorkspace(owner)
+		require.NoError(t, err, tc.name)
+		require.Len(t, workspace.Designing, 1)
+		require.Nil(t, workspace.Designing[0].ReviewRecovery, tc.name)
+		require.Empty(t, workspace.Waiting, tc.name)
+		status, err := cp.ProjectStatus(owner)
+		require.NoError(t, err, tc.name)
+		require.Empty(t, status.Attention, tc.name)
+		snap, err := cp.GetStudioSnapshot(owner, request)
+		require.NoError(t, err, tc.name)
+		require.Nil(t, snap.ReviewRecovery, tc.name)
+		require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, retry)), tc.name)
+		require.Equal(t, 1, attempts, tc.name)
+	}
+
+	// A managed first turn reporting working before joining Project channel
+	// stays quiet across Overview, Work, Needs you, and ProjectStatus.
+	setSkeptic("running", "working", "none", "joining")
+	joiningWorkspace, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.Nil(t, joiningWorkspace.Designing[0].ReviewRecovery)
+	require.Empty(t, joiningWorkspace.Waiting)
+	joiningStatus, err := cp.ProjectStatus(owner)
+	require.NoError(t, err)
+	require.Empty(t, joiningStatus.Attention)
+	joiningSnap, err := cp.GetStudioSnapshot(owner, request)
+	require.NoError(t, err)
+	require.Nil(t, joiningSnap.ReviewRecovery)
+	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, retry)))
+	require.Equal(t, 1, attempts)
+
+	// A real needs_you prompt on the first turn is never hidden behind a
+	// connection warning in Needs you or ProjectStatus.
+	setSkeptic("running", "needs_you", "permission", "joining")
+	promptWorkspace, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.Nil(t, promptWorkspace.Designing[0].ReviewRecovery)
+	require.Len(t, promptWorkspace.Waiting, 1)
+	agentReq, ok := promptWorkspace.Waiting[0].Request.AsAgent()
+	require.True(t, ok)
+	require.Equal(t, "permission", agentReq.Kind)
+	promptStatus, err := cp.ProjectStatus(owner)
+	require.NoError(t, err)
+	require.Equal(t, "The Skeptic needs your attention.", promptStatus.Attention)
+
+	// A terminal-less registered reviewer observed absent from Chorus asks to
+	// check the current session, without offering a duplicate launch.
+	setSkeptic("unknown", "unknown", "none", "unconfirmed")
 	workspace, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.Len(t, workspace.Designing, 1)
@@ -190,21 +247,31 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	unresolved, ok := workspace.Waiting[0].Request.AsReviewRecovery()
 	require.True(t, ok)
 	require.Equal(t, proposal.RequestRevision, unresolved.RequestRevision)
+	status, err := cp.ProjectStatus(owner)
+	require.NoError(t, err)
+	require.Equal(t, "Check the Skeptic’s connection from the proposal’s Overview.", status.Attention)
 	require.Error(t, cp.RetryDesignReview(owner, retry))
 	require.Equal(t, 1, attempts)
 
 	// Core can start a process whose Chorus registration is still owned by
-	// another session. The same exact proposal needs connection help.
-	setSkeptic("running", "working", "unconfirmed")
+	// another session (or a later turn that never joined). The same exact
+	// proposal needs connection help.
+	setSkeptic("running", "working", "none", "unconfirmed")
 	running, err := cp.GetStudioSnapshot(owner, request)
 	require.NoError(t, err)
 	require.NotNil(t, running.ReviewRecovery)
 	require.Equal(t, genhighbay.ReviewRecoveryActionKindReconnect, running.ReviewRecovery.Action.Kind())
 	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, retry)))
 	require.Equal(t, 1, attempts)
-	setSkeptic("running", "starting", "unconfirmed")
+
+	// Delayed startup transitions cleanly from starting -> working (joining) ->
+	// subscribed -> missing observation -> established unconfirmed connection.
+	setSkeptic("running", "starting", "none", "joining")
 	page := startPageServer(t, cp)
-	page.act("connection unconfirmed", func() { setSkeptic("running", "unknown", "unconfirmed") })
+	page.act("working before join", func() { setSkeptic("running", "working", "none", "joining") })
+	page.act("joined channel", func() { setSkeptic("running", "working", "none", "subscribed") })
+	page.act("observation lost", func() { setSkeptic("unknown", "unknown", "none", "unknown") })
+	page.act("connection unconfirmed", func() { setSkeptic("running", "unknown", "none", "unconfirmed") })
 	const openRecovery = `
 const search = "?change=" + input.change + "&revision=" + input.revision + "&focus=review-recovery";
 const page = await openPage(origin, { link: input.link + "-" + input.fixture, search });
@@ -214,10 +281,26 @@ const page = await openPage(origin, { link: input.link + "-" + input.fixture, se
 await until(() => page.text("main").includes("Waiting for the Skeptic to join Project channel."),
   "process creation should show that the Skeptic still needs to join");
 expect(!page.$("[data-review-recovery]"), "a Skeptic that is starting still has time to join");
+await control(origin, "act", { key: "working before join" });
+await until(() => page.text("main").includes("Waiting for the Skeptic to join Project channel."),
+  "a managed first turn working before joining should keep showing the joining status");
+expect(!page.$("[data-review-recovery]"), "delayed startup working before join must not trigger reconnect");
+await control(origin, "act", { key: "joined channel" });
+await until(() => page.text("main").includes("Waiting for the Skeptic.") &&
+  !page.text("main").includes("Waiting for the Skeptic to join Project channel."),
+  "subscribing to Project channel should transition to normal review waiting");
+expect(!page.$("[data-review-recovery]"), "a subscribed reviewer must not offer recovery");
+await control(origin, "act", { key: "observation lost" });
+await until(() => page.text("main").includes("Highbay cannot check the Skeptic’s status right now."),
+  "missing observation should show truthful uncertainty");
+expect(!page.$("[data-review-recovery]"), "missing observation must not ask to reconnect or retry");
 await control(origin, "act", { key: "connection unconfirmed" });
 await until(() => page.$("[data-review-recovery]"), "the proposal did not offer connection help");
-expect(page.text("[data-review-recovery]").includes("reconnect it to Project channel"),
-  "the owner did not get an action for the existing reviewer");
+const reconnectText = page.text("[data-review-recovery]");
+expect(reconnectText.includes("check the current Skeptic session, and connect it to Project channel"),
+  "the owner did not get an accurate current-session action");
+expect(!reconnectText.includes("reopen their original session"),
+  "the owner must not be told to reopen a stopped original session");
 expect(!page.$("[data-review-recovery] button"), "an unresolved reviewer offered Retry");
 page.close();
 `)
@@ -231,7 +314,7 @@ page.close();
 	require.Equal(t, work.ReviewID, recoveryReviewID(t, reopened.ReviewRecovery))
 
 	// A confirmed clean end offers recovery for this exact, still owed pass.
-	setSkeptic("stopped", "ended", "unconfirmed")
+	setSkeptic("stopped", "ended", "none", "unconfirmed")
 	workspace, err = cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.Equal(t, work.ReviewID, recoveryReviewID(t, workspace.Designing[0].ReviewRecovery))
@@ -239,7 +322,7 @@ page.close();
 	attention, ok := workspace.Waiting[0].Request.AsReviewRecovery()
 	require.True(t, ok)
 	require.Equal(t, proposal.RequestRevision, attention.RequestRevision)
-	status, err := cp.ProjectStatus(owner)
+	status, err = cp.ProjectStatus(owner)
 	require.NoError(t, err)
 	require.Equal(t, "Retry the design review from the proposal’s Overview.", status.Attention)
 	snapshot, err := cp.GetStudioSnapshot(owner, request)
@@ -258,10 +341,10 @@ page.close();
 `)
 
 	// An independent attachment can become available before the person clicks.
-	setSkeptic("connected", "waiting", "subscribed")
+	setSkeptic("connected", "waiting", "none", "subscribed")
 	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, retry)))
 	require.Equal(t, 1, attempts)
-	setSkeptic("stopped", "ended", "unconfirmed")
+	setSkeptic("stopped", "ended", "none", "unconfirmed")
 	stale := *retry
 	stale.RequestRevision = "superseded"
 	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, &stale)))

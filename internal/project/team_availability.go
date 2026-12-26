@@ -6,6 +6,8 @@ import (
 	"errors"
 	"iter"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
@@ -101,6 +103,94 @@ func (o *teamObservation) roleAvailability(
 		return "unknown"
 	}
 	return "stopped"
+}
+
+// reviewerDelivery classifies what Highbay currently observes of the Skeptic's
+// ability to receive review notices in Project channel. The observation is locked.
+func (o *teamObservation) reviewerDelivery(
+	role teamRole, availability genhighbay.RoleAvailability, roleState string,
+	live []observedTerminal, launching bool,
+) genhighbay.ReviewDelivery {
+	if o.reviewerSubscribed(role, availability, live) {
+		return "subscribed"
+	}
+	if launching {
+		return "joining"
+	}
+	if !o.terminalsKnown || !o.chorusConnected || o.view == nil {
+		return "unknown"
+	}
+	if o.reviewerManagedStartup(role, availability, roleState, live) {
+		return "joining"
+	}
+	return "unconfirmed"
+}
+
+// reviewerManagedStartup reports positive evidence that this project's sole
+// live managed Skeptic terminal is still in its initial startup turn before
+// joining Project channel, with no competing non-terminal watch or foreign
+// process claim. While chorus.process-start has not yet reached Core, Chorus's
+// TerminalAvailable flag can reflect this same terminal's join arriving before
+// the matching Core label update, so it stays joining on turn 0 rather than
+// briefly telling the person to reconnect. The caller holds o.mu and has
+// verified o.terminalsKnown, o.chorusConnected, and o.view != nil.
+func (o *teamObservation) reviewerManagedStartup(
+	role teamRole, availability genhighbay.RoleAvailability, roleState string,
+	live []observedTerminal,
+) bool {
+	if availability != "running" || role.ManagedTerminal == "" || len(live) != 1 {
+		return false
+	}
+	terminal := live[0]
+	if terminal.Address != role.ManagedTerminal || terminal.Labels[labelManaged] != "true" {
+		return false
+	}
+	if terminal.Turn != 0 || terminal.completedTurn != 0 {
+		return false
+	}
+	if roleState != "starting" && roleState != "working" && roleState != "needs_you" {
+		return false
+	}
+	if terminal.Labels["chorus.process-start"] != "" {
+		// reviewerSubscribed already rejected this process-start label for terminal.PID.
+		return false
+	}
+	return !o.competingReviewerWatch(role.Handle)
+}
+
+// competingReviewerWatch reports whether Chorus shows an active watch for
+// handle in Project channel without a live terminal, which proves another
+// non-terminal session holds the handle. The caller holds o.mu and has verified
+// o.chorusConnected and o.view != nil.
+func (o *teamObservation) competingReviewerWatch(handle string) bool {
+	agent := reviewerAgent(o.view, handle)
+	return agent != nil && slices.Contains(agent.Channels, "#"+o.view.Swarm) &&
+		agent.WatchingOnThisServer && !agent.TerminalAvailable
+}
+
+// reviewerSubscribed checks that Chorus sees the Skeptic in Project channel.
+// For a managed launch the visible Chorus terminal must also match the only
+// live reviewer terminal the project currently owns. The observation is locked.
+func (o *teamObservation) reviewerSubscribed(
+	role teamRole, availability genhighbay.RoleAvailability, live []observedTerminal,
+) bool {
+	if !o.chorusConnected || o.view == nil {
+		return false
+	}
+	agent := reviewerAgent(o.view, role.Handle)
+	if agent == nil || !slices.Contains(agent.Channels, "#"+o.view.Swarm) {
+		return false
+	}
+	if availability == "connected" {
+		return agent.WatchingOnThisServer || agent.TerminalAvailable
+	}
+	if availability != "running" || !agent.TerminalAvailable || len(live) != 1 || live[0].Address != role.ManagedTerminal {
+		return false
+	}
+	// Chorus must have claimed this process. Its swarm view can report
+	// another terminal for the handle if a claimant reached Chorus first.
+	pid, start, _ := strings.Cut(live[0].Labels["chorus.process-start"], ":")
+	return start != "" && pid == strconv.FormatUint(uint64(live[0].PID), 10)
 }
 
 // roleTerminalAvailability reports what the listed terminals establish. Only

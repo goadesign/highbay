@@ -2120,7 +2120,7 @@ export interface TeamRoleState {
   milestones?: ProgressMilestone[];
   observed_activity?: string;
   progress?: TeamRoleProgress;
-  review_delivery?: "subscribed" | "unconfirmed";
+  review_delivery?: "subscribed" | "joining" | "unknown" | "unconfirmed";
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
@@ -16884,6 +16884,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "subscribed",
+          "joining",
+          "unknown",
           "unconfirmed"
         ]
       },

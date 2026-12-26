@@ -59354,10 +59354,12 @@ components:
                 - request_revision
         ReviewDelivery:
             type: string
-            description: Subscribed means Chorus lists the Skeptic in Project channel and any managed terminal is verified. Unconfirmed means Highbay lacks that evidence.
+            description: Subscribed means Chorus lists the Skeptic in Project channel and any managed terminal is verified. Joining means Highbay positively observes this managed Skeptic launch starting in its first turn with no competing live connection in Project channel. Unknown means Highbay's terminal or Chorus observation is unavailable, so delivery cannot be checked. Unconfirmed means both observations are healthy and the Skeptic is not subscribed or joining.
             example: unconfirmed
             enum:
                 - subscribed
+                - joining
+                - unknown
                 - unconfirmed
         ReviewID:
             type: string
@@ -59395,7 +59397,7 @@ components:
                           example: {}
                           required:
                             - kind
-            description: The project owner can retry the exact review when the Skeptic stopped, or check the existing reviewer's connection when Highbay cannot confirm it.
+            description: The project owner can retry the exact review when the Skeptic stopped, or check the current reviewer's connection when Highbay observes it is not connected to Project channel.
             example:
                 action:
                     kind: reconnect

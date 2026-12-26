@@ -509,9 +509,11 @@ finds a defect, the Architect repairs it and the Skeptic checks the repair on
 the current proposal. Open an incomplete review from Work or the design
 reading tabs. When Highbay can confirm that the Skeptic stopped or never started,
 choose **Retry review** in **Overview**. You can retry even while a question
-or a repair prevents Agreement. When Highbay cannot confirm that the existing
-Skeptic can receive the review, open the Skeptic’s terminal from **Agents** or
-reopen their original session, then reconnect it to Project channel.
+or a repair prevents Agreement. When Highbay observes that the current
+Skeptic session is not connected to Project channel, open the Skeptic’s
+terminal from **Agents** or check the current Skeptic session, then connect it
+to Project channel. While Highbay cannot check the Skeptic’s status, **Overview**
+reports that status without asking you to reconnect or retry.
 If the Architect changes what the design does, Highbay starts a review of the
 updated proposal before Agreement. The Skeptic may need to recheck a repair
 that passed on an earlier proposal to verify it still works in the updated
@@ -558,8 +560,8 @@ opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
 If Highbay marks the review **Review incomplete**, open the proposal
-from **Needs you** or **Work**. **Overview** shows how to reconnect the
-existing Skeptic or offers **Retry review** for that revision. While the
+from **Needs you** or **Work**. **Overview** shows how to connect the
+current Skeptic or offers **Retry review** for that revision. While the
 Skeptic reviews, **Needs you** shows the questions and other actions that
 still need you. If **Agree without review** is available, you can choose it
 on the proposal. Repairs that need a Skeptic recheck still block Agreement.

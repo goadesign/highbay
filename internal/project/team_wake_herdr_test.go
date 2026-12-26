@@ -422,7 +422,10 @@ func testSkepticWake(
 	state := roleOf(t, server, "skeptic")
 	require.Equal(t, genhighbay.RoleAvailability("running"), state.Availability)
 	require.NotNil(t, state.ReviewDelivery)
-	require.Equal(t, genhighbay.ReviewDelivery("unconfirmed"), *state.ReviewDelivery)
+	// The refused terminal never received chorus.process-start, so it is not
+	// subscribed; while the fresh process stays in its first turn, delivery
+	// remains joining until the turn finishes without a claim.
+	require.Equal(t, genhighbay.ReviewDelivery("joining"), *state.ReviewDelivery)
 	require.False(t, claim(hc.Terminal{}, claimant), "the original claimant can still use its registration")
 }
 

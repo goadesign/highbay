@@ -1078,7 +1078,10 @@ func TestEnsureSkepticChecksTerminalLessReviewer(t *testing.T) {
 	observeCore(t, server, fakes)
 	fakes.chorus.fail(context.DeadlineExceeded)
 	server.team.observed.chorusRead(nil, false)
-	require.Equal(t, genhighbay.RoleAvailability("unknown"), roleOf(t, server, "skeptic").Availability)
+	unavailable := roleOf(t, server, "skeptic")
+	require.Equal(t, genhighbay.RoleAvailability("unknown"), unavailable.Availability)
+	require.NotNil(t, unavailable.ReviewDelivery)
+	require.Equal(t, genhighbay.ReviewDelivery("unknown"), *unavailable.ReviewDelivery)
 	require.Equal(t, "team_unavailable", errorName(ensureSkepticForTest(server, t.Context())))
 	require.Empty(t, fakes.core.runs)
 
@@ -1444,6 +1447,17 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		observeCore(t, server, fakes)
 		state := roleOf(t, server, "skeptic")
 		require.Equal(t, genhighbay.RoleAvailability("running"), state.Availability)
+		require.NotNil(t, state.ReviewDelivery)
+		assert.Equal(t, genhighbay.ReviewDelivery("joining"), *state.ReviewDelivery,
+			"a Chorus update arriving before Core's process-start label stays joining on turn 0 rather than flashing reconnect or claiming subscribed")
+		fakes.core.mu.Lock()
+		updated := fakes.core.terminals[terminal.Address]
+		updated.Status = &hc.Status{State: "idle"}
+		updated.Reported = true
+		fakes.core.terminals[terminal.Address] = updated
+		fakes.core.mu.Unlock()
+		observeCore(t, server, fakes)
+		state = roleOf(t, server, "skeptic")
 		require.NotNil(t, state.ReviewDelivery)
 		assert.Equal(t, genhighbay.ReviewDelivery("unconfirmed"), *state.ReviewDelivery)
 		_, err := fakes.core.Label(t.Context(), terminal.Address, map[string]string{

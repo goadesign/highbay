@@ -40,7 +40,7 @@ import {
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
-import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
@@ -723,10 +723,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
     const recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : undefined;
     const reviewStatus = design.snapshot.review_recovery === undefined ? design.snapshot.skeptic_status : undefined;
-    const reviewConnecting = workspace.team.roles.some((role) => role.role === "skeptic" && role.state === "starting" && role.review_delivery === "unconfirmed");
+    const reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery;
     const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
     const reviewRecovery = recovery === undefined
-      ? editableFeedback ? pendingReviewText(reviewStatus, reviewConnecting) : undefined
+      ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : undefined
       : <ProposalReviewRecoveryLink action={recovery} changeID={changeID} revision={requestRevision} onNavigate={navigateWithinProposal} />;
     const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_recovery" || request.type === "question" ||
       request.type === "proposal") && request.value.change_id === changeID && request.value.request_revision === requestRevision);
@@ -739,7 +739,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       state: currentDesign ? readiness?.state : undefined,
       reviewID: currentDesign ? readiness?.review_id : undefined,
       reviewStatus: currentDesign ? reviewStatus : undefined,
-      reviewConnecting,
+      reviewDelivery,
       availability: Object.values(waiting).some((requests) => requests.length > 0) ? "unavailable" : proposalAvailability,
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {

@@ -11,7 +11,7 @@ import {
   EarlierRequestBlockers, earlierRequestConsequence, earlierRequestKinds, type EarlierRequestBlockerIDs,
 } from "./earlier-request-blockers";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import type { ServicePlacement, StudioAgreementBlocker, StudioAgreementReadiness, StudioFlow, StudioSnapshot } from "../../types";
+import type { ServicePlacement, StudioAgreementBlocker, StudioAgreementReadiness, StudioFlow, StudioSnapshot, TeamRoleState } from "../../types";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { ProgramAdoptionReview } from "./program-adoption-review";
 
@@ -19,7 +19,7 @@ import { ProgramAdoptionReview } from "./program-adoption-review";
 export interface ProposalAgreementProps {
   reviewID?: StudioAgreementReadiness["review_id"];
   reviewStatus?: StudioSnapshot["skeptic_status"];
-  reviewConnecting?: boolean;
+  reviewDelivery?: TeamRoleState["review_delivery"];
   state: StudioAgreementReadiness["state"] | undefined;
   // availability says whether agreement actions can run now; a lasting reason,
   // such as an earlier request Agree waits for, makes them unavailable.
@@ -70,23 +70,31 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
     ? coverage.flows.filter((flow) => coverage.affectedFlowKeys.has(flow.key) && !flow.complete) : [];
 }
 
-// pendingReviewText distinguishes a terminal still joining Project channel
-// from a reviewer the proposal can wait on.
-export function pendingReviewText(status: StudioSnapshot["skeptic_status"] | undefined, connecting?: boolean) {
+// pendingReviewText distinguishes a terminal still joining Project channel,
+// an unavailable status check, and a reviewer the proposal can wait on.
+export function pendingReviewText(
+  status: StudioSnapshot["skeptic_status"] | undefined,
+  delivery?: TeamRoleState["review_delivery"],
+) {
+  if (status === "did_not_run" && delivery === "unknown") {
+    return "Highbay cannot check the Skeptic’s status right now.";
+  }
   if (status !== "running" && status !== "pending") return undefined;
-  return connecting ? "Waiting for the Skeptic to join Project channel." : "Waiting for the Skeptic.";
+  if (delivery === "joining") return "Waiting for the Skeptic to join Project channel.";
+  if (delivery === "unknown") return "Highbay cannot check the Skeptic’s status right now.";
+  return "Waiting for the Skeptic.";
 }
 
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, reviewID, reviewStatus, reviewConnecting, prominent, availability, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
+    state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
     holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance, request,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
   const ready = state === "ready" && blocker === undefined;
   const reviewing = state === "skeptic_running" && blocker === undefined;
-  const reviewNote = reviewing ? pendingReviewText(reviewStatus, reviewConnecting)
+  const reviewNote = reviewing ? pendingReviewText(reviewStatus, reviewDelivery)
     : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : undefined;
   const [controls, setControls] = useState({ revision, reviewID, reviewing, early: false, expanded: false });
   // A replacement proposal can begin review before the page sees the earlier review end.

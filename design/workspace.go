@@ -58,7 +58,7 @@ var WorkspaceOpenBuild = Type("WorkspaceOpenBuild", func() {
 
 // ReviewRecovery identifies the next available action for an incomplete review.
 var ReviewRecovery = Type("ReviewRecovery", func() {
-	Description("The project owner can retry the exact review when the Skeptic stopped, or check the existing reviewer's connection when Highbay cannot confirm it.")
+	Description("The project owner can retry the exact review when the Skeptic stopped, or check the current reviewer's connection when Highbay observes it is not connected to Project channel.")
 	OneOf("action", "The currently available recovery for this review.", func() {
 		TypeName("ReviewRecoveryAction")
 		Meta("oneof:json:flatten")
@@ -76,9 +76,9 @@ var OwedProposalReview = Type("OwedProposalReview", func() {
 	Required("review_id")
 })
 
-// ReviewerConnection asks the owner to check the existing reviewer's session.
+// ReviewerConnection asks the owner to check the current reviewer's session.
 var ReviewerConnection = Type("ReviewerConnection", func() {
-	Description("Highbay could not confirm that the existing reviewer can receive work. Check the Skeptic's session and reconnect it to Project channel if available.")
+	Description("Highbay observed that the current Skeptic session is not connected to Project channel. Check the Skeptic's terminal in Agents or the current Skeptic session, and connect it to Project channel.")
 })
 
 // WorkspaceProposal identifies a saved proposal by change and revision.

@@ -3290,7 +3290,7 @@ If evaluation of the checked-out commit times out, the method returns
 | `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the overview shows the last design that evaluated. |
 | `skeptic_status` | The saved review status for this revision. `running` records that the Skeptic started. The status is `did_not_run` for `repository_head`. |
-| `review_recovery` | The current proposal’s recovery action. `action.kind: retry` includes its exact `review_id`. `action.kind: reconnect` means the owner should check the Skeptic’s existing session and reconnect it to Project channel. |
+| `review_recovery` | The current proposal’s recovery action. `action.kind: retry` includes its exact `review_id`. `action.kind: reconnect` means Highbay observed that the current Skeptic session is not connected to Project channel; check the Skeptic’s terminal in Agents or the current Skeptic session and connect it to Project channel. |
 | `agreement_state` | The [agreement gate](#agreement-gate)'s verdict for the current proposal. Values are `ready`, `skeptic_running`, or `blocked`. |
 | `compared_with` | The baseline for the change list. Values are `none`, `base_commit`, or `confirmed_revision`. |
 | `head_verified` | `true` when the latest verification run of one of the owner's changes passed at `head_commit` or an approval names it. |
@@ -3675,16 +3675,18 @@ once instead of waiting for a new notice.
 
 The project owner sends `POST /studio/changes/{change_id}/reviews/{review_id}/retry`
 using the proposal’s `change_id` and retry action’s `review_id`, with the
-same proposal’s `request_revision` in the JSON body. Highbay checks that the
-exact review is still current and that the Skeptic can be started. A `204`
-means Highbay handled the retry. The review remains owed until Highbay
-accepts a report.
+same proposal’s `request_revision` in the JSON body. Highbay verifies that the
+exact review is still current and that the latest team observation allows a
+retry, then runs a live check under the Skeptic launch lock. A `204` means
+Highbay either started a Skeptic for the review or reused a live Skeptic that
+became available before launch, leaving the review owed until Highbay accepts a
+report.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | The review finished, was superseded, has a Skeptic, or cannot yet be confirmed to need a retry. Reopen the current proposal. |
+| `conflict` (`409`) | The review finished or was superseded, the latest team observation already shows a Skeptic or cannot confirm a stop, or the live check before launch still cannot confirm the Skeptic stopped. Reopen the current proposal. |
 | `unprocessable` (`422`) | A coding-agent setting must be corrected. The message names the next step. |
-| `team_unavailable` (`503`) | Highbay could not read the review, start the Skeptic or save the launch result. |
+| `team_unavailable` (`503`) | Highbay could not read the review, check or start the Skeptic, or save the launch result. |
 
 #### `submit_design_review`
 

@@ -68,7 +68,7 @@ export function ProposalReviewRecovery({ action, changeID, revision, request, on
   if (action.kind === "reconnect") {
     return <Alert variant="warning" data-review-recovery="">
       <p role="status">Highbay cannot confirm that the Skeptic can receive this review.</p>
-      <p>Open the Skeptic’s terminal from Agents, or reopen their original session, and reconnect it to Project channel.</p>
+      <p>Open the Skeptic’s terminal from Agents, or check the current Skeptic session, and connect it to Project channel.</p>
     </Alert>;
   }
   if (requested) return <p className="overview-status" role="status">Review retry requested.</p>;

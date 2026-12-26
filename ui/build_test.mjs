@@ -16502,8 +16502,8 @@ test("early agreement closes when the review finishes or its assignment changes"
     { key: "notify", title: "Notify the responder", complete: false, examples: [] },
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
-  const render = ({ state, revision, reviewID, reviewStatus, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, reviewID, reviewStatus, prominent: true, availability: "available", launchUnavailable: false, updating,
+  const render = ({ state, revision, reviewID, reviewStatus, reviewDelivery, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state, reviewID, reviewStatus, reviewDelivery, prominent: true, availability: "available", launchUnavailable: false, updating,
     includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
@@ -16528,9 +16528,15 @@ test("early agreement closes when the review finishes or its assignment changes"
 
   try {
     render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "pending" });
-    assert.match(host.textContent, /Waiting for the Skeptic/);
-    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running" });
-    assert.match(host.textContent, /Waiting for the Skeptic/);
+    assert.match(host.textContent, /Waiting for the Skeptic\./);
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running", reviewDelivery: "joining" });
+    assert.match(host.textContent, /Waiting for the Skeptic to join Project channel\./);
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running", reviewDelivery: "unknown" });
+    assert.match(host.textContent, /Highbay cannot check the Skeptic’s status right now\./);
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "did_not_run", reviewDelivery: "unknown" });
+    assert.match(host.textContent, /Highbay cannot check the Skeptic’s status right now\./);
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running", reviewDelivery: "subscribed" });
+    assert.match(host.textContent, /Waiting for the Skeptic\./);
     openEarly("Start");
     render({ state: "ready", revision: "revision-one", reviewStatus: "reviewed" });
     assertClosed();

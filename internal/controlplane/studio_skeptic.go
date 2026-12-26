@@ -706,8 +706,9 @@ func (rev storedRevision) attemptedReviewID() *genhighbay.ReviewID {
 }
 
 // reviewRecovery offers a retry after a confirmed stop or before a reviewer
-// has registered. A registered but unconfirmed reviewer needs a connection
-// check, while a reviewer starting up can finish joining without intervention.
+// has registered. A registered reviewer observed to be unconfirmed needs a
+// connection check; a subscribed, joining, or unobservable reviewer asks for
+// no intervention.
 func reviewRecovery(reviewID *genhighbay.ReviewID, team *genhighbay.TeamSnapshot) *genhighbay.ReviewRecovery {
 	if reviewID == nil || team == nil {
 		return nil
@@ -719,9 +720,7 @@ func reviewRecovery(reviewID *genhighbay.ReviewID, team *genhighbay.TeamSnapshot
 		if role.Availability == "stopped" {
 			break
 		}
-		unconfirmed := role.Availability == "unknown" ||
-			role.ReviewDelivery != nil && *role.ReviewDelivery == "unconfirmed"
-		if unconfirmed && role.State != "starting" {
+		if role.ReviewDelivery != nil && *role.ReviewDelivery == "unconfirmed" {
 			return &genhighbay.ReviewRecovery{
 				Action: genhighbay.NewReviewRecoveryActionReconnect(&genhighbay.ReviewerConnection{}),
 			}

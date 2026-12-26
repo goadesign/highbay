@@ -62433,7 +62433,7 @@ definitions:
                                 - reconnect
                       required:
                         - kind
-        description: The project owner can retry the exact review when the Skeptic stopped, or check the existing reviewer's connection when Highbay cannot confirm it.
+        description: The project owner can retry the exact review when the Skeptic stopped, or check the current reviewer's connection when Highbay observes it is not connected to Project channel.
         example:
             action:
                 kind: reconnect
@@ -79994,6 +79994,8 @@ definitions:
                 example: unconfirmed
                 enum:
                     - subscribed
+                    - joining
+                    - unknown
                     - unconfirmed
             role:
                 type: string
