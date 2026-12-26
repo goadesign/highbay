@@ -37,7 +37,7 @@ import { createReviewOpenState } from "./workspace-review";
 import { clearProposalAnswer, editProposalAnswer, hasUnsentProposalDraft, proposalAnswerEditTarget, readAddressedProposalAnswer,
   type StoredProposalAnswer, type SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import {
-  addressForBuildTarget, browserLink, browserPause, buildVerdictAddress,
+  addressForBuildTarget, browserLink, browserPause, buildRunActionState, buildVerdictAddress,
   completedProposalArrival, readBookmarkedVerdict, readOpenBuild, readSelectedChange,
   selectedDesignRevisionFor, sessionKey, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
@@ -713,9 +713,7 @@ function openWorkspace(
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
     const buildBusy = disabled || pendingBuild !== undefined || proposalPending;
-    // The Build's Pause or Resume control stays focusable while its own request
-    // is outstanding; any other pending work disables it.
-    const buildRunPending = pendingBuild?.operation === "pause_build" || pendingBuild?.operation === "resume_build";
+    const buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending);
     const agreementPhase = agreementAction?.visit === visit ? agreementAction.phase : undefined;
     const buildRecovery = agreementPhase === undefined && !showBuild && address.kind === "change" && !address.discover &&
       address.proposal?.saved !== true && address.proposal?.design === undefined && selected?.brief.change_id === address.id &&
@@ -797,9 +795,7 @@ function openWorkspace(
           buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
           buildStatusPulse={!showBuild ? barBuild?.pulse : undefined}
           buildAddress={!showBuild ? buildAddress : undefined}
-          onPauseBuild={!showBuild ? pauseBuildHandler : undefined}
-          pauseBuildDisabled={buildBusy || missingAgreementTitle}
-          pauseBuildPending={actionAvailability !== "unavailable" && !missingAgreementTitle && pendingBuild?.operation === "pause_build"}
+          pauseBuild={!showBuild && pauseBuildHandler !== undefined ? { state: buildRunAction, run: pauseBuildHandler } : undefined}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           disconnected={disconnected}
           onNavigate={navigate}
@@ -850,7 +846,7 @@ function openWorkspace(
           disconnected={disconnected}
           actionAvailability={actionAvailability}
           buildBusy={buildBusy}
-          buildRunPending={buildRunPending}
+          buildRunAction={buildRunAction}
           showBuild={showBuild}
           onPauseBuild={pauseBuildHandler}
           heading={heading}

@@ -11,7 +11,7 @@ import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorker, BuildWorkerBlocker,
   TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
-import type { WorkspaceRequest } from "../../workspace-route";
+import type { BuildRunActionState, WorkspaceRequest } from "../../workspace-route";
 import {
   BuildDetailPane, BuildCopyReview, BuildStatusMark,
   type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions, type WorkingCopyReview,
@@ -61,9 +61,7 @@ interface BuildRecovery {
 interface BuildRunControls {
   pause?: () => void;
   resume?: () => void;
-  // pending is true while this build's Pause or Resume request is outstanding:
-  // the one control keeps focus as it turns into the other, and ignores presses.
-  pending: boolean;
+  state: BuildRunActionState;
 }
 
 // PausableBuild ties the confirmation to the build named in the workspace bar.
@@ -579,6 +577,10 @@ export function BuildView({
     loadingSlices, rowKeys: rows.map(({ key }) => key), selectedKey: selectedRow?.key,
     filesService: files?.serviceKey, onSelect: (key) => { setFocusPinned(undefined); setManualSelection(key); },
   });
+  const resume = controls?.resume;
+  const runAction = resume ?? controls?.pause;
+  const runState = controls?.state;
+  const runPending = runState === "pausing" || runState === "resuming";
 
   return <>
     <WorkspaceStage layout="wide" view="build" motionKey={manualSelection}>
@@ -594,15 +596,12 @@ export function BuildView({
               Review result <Icon name="arrow" />
             </WorkspaceLink>
           ) : null}
-          {controls?.resume !== undefined ? (
-            <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy && !controls.pending}
-              busy={controls.pending} onClick={controls.resume}>
-              Resume build
-            </Button>
-          ) : controls?.pause === undefined ? null : (
-            <Button variant="secondary" aria-label="Pause build" disabled={busy && !controls.pending}
-              busy={controls.pending} onClick={controls.pause}>
-              <Icon name="pause" /> Pause
+          {runAction === undefined ? null : (
+            <Button variant={resume !== undefined && recovery === undefined ? "primary" : "secondary"}
+              aria-label={resume === undefined ? "Pause build" : undefined}
+              disabled={runState === "unavailable"} aria-disabled={runPending || runState === "reconnecting" || undefined}
+              busy={runPending} onClick={runState === "available" ? runAction : undefined}>
+              {resume === undefined ? <><Icon name="pause" /> Pause</> : "Resume build"}
             </Button>
           )}
         </div>

@@ -55,6 +55,21 @@ export type BuildOperation = {
   [K in BuildAction]: { operation: K; payload: Operations[K]["request"] };
 }[BuildAction];
 
+// BuildRunActionState tells the Pause and Resume controls whether they can act,
+// need to wait for the active session to reconnect, or await their own request.
+export type BuildRunActionState = WorkspaceActionAvailability | "pausing" | "resuming";
+
+// buildRunActionState only attributes an outstanding action to the target it names.
+export function buildRunActionState(
+  availability: WorkspaceActionAvailability, targetID: string | undefined, pending: BuildOperation | undefined,
+  missingAgreementTitle: boolean, proposalPending: boolean,
+): BuildRunActionState {
+  if (availability === "unavailable" || targetID === undefined || missingAgreementTitle) return "unavailable";
+  if (pending?.operation === "pause_build" && pending.payload.target_id === targetID) return "pausing";
+  if (pending?.operation === "resume_build" && pending.payload.target_id === targetID) return "resuming";
+  return pending !== undefined || proposalPending ? "unavailable" : availability;
+}
+
 export type AddAgreements = Operations["add_to_build"]["request"];
 
 // VerdictRead holds the verdict run anchored by the URL's verdict= parameter,

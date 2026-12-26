@@ -9862,6 +9862,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s2);
     flex: none;
   }
+  .build-stage-actions > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]) {
+    background-color: var(--surface-2);
+    border-color: var(--border-strong);
+    color: var(--muted);
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 1;
+    transform: none;
+  }
   .build-alerts {
     display: grid;
     gap: var(--s2);
@@ -48698,16 +48707,14 @@ buildStatus,
 buildStatusAttention,
 buildStatusPulse = !1,
 buildAddress,
-onPauseBuild,
-pauseBuildDisabled,
-pauseBuildPending = !1,
+pauseBuild,
 pausedBuild,
 onNavigate,
 onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
+let pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
@@ -48751,17 +48758,17 @@ className: "workspace-run-pip",
 ),
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "workspace-run-label", children: buildStatus })
 ] }),
-onPauseBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
+pauseBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
 "button",
 {
 ref: recoverPauseFocus,
 className: "workspace-run-stop",
 type: "button",
 "aria-label": "Pause build",
-disabled: pauseBuildDisabled && !pauseBuildPending,
-"aria-disabled": pauseBuildPending || void 0,
-"aria-busy": pauseBuildPending || void 0,
-onClick: pauseBuildPending ? (event) => event.preventDefault() : onPauseBuild,
+disabled: pauseBuild.state === "unavailable" || pauseBuild.state === "resuming",
+"aria-disabled": pausing || pauseBuild.state === "reconnecting" || void 0,
+"aria-busy": pausing || void 0,
+onClick: pauseBuild.state === "available" ? pauseBuild.run : void 0,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Icon, { name: "pause" }),
 "Pause"
@@ -125243,6 +125250,9 @@ setParallelBuilderLimit
 }
 
 var sessionKey = "highbay.session", activityPreferenceKey = "highbay.activity-panel", decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
+function buildRunActionState(availability, targetID, pending, missingAgreementTitle, proposalPending) {
+return availability === "unavailable" || targetID === void 0 || missingAgreementTitle ? "unavailable" : pending?.operation === "pause_build" && pending.payload.target_id === targetID ? "pausing" : pending?.operation === "resume_build" && pending.payload.target_id === targetID ? "resuming" : pending !== void 0 || proposalPending ? "unavailable" : availability;
+}
 function verdictRunKey(address) {
 let selectedRun = address.tab === "evidence" && address.evidenceRunID !== void 0 ? address.evidenceRunID : address.runID;
 return JSON.stringify([address.id, address.runID, selectedRun, address.checkLink]);
@@ -130117,7 +130127,7 @@ filesService: files?.serviceKey,
 onSelect: (key) => {
 setFocusPinned(void 0), setManualSelection(key);
 }
-});
+}), resume = controls?.resume, runAction = resume ?? controls?.pause, runState = controls?.state, runPending = runState === "pausing" || runState === "resuming";
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(WorkspaceStage, { layout: "wide", view: "build", motionKey: manualSelection, children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("header", { className: "build-stage-header", children: [
@@ -130131,27 +130141,19 @@ phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== void 0
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Icon, { name: "arrow" })
 ] }) : null,
-controls?.resume !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
+runAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
 Button,
 {
-variant: recovery === void 0 ? "primary" : "secondary",
-disabled: busy && !controls.pending,
-busy: controls.pending,
-onClick: controls.resume,
-children: "Resume build"
-}
-) : controls?.pause === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(
-Button,
-{
-variant: "secondary",
-"aria-label": "Pause build",
-disabled: busy && !controls.pending,
-busy: controls.pending,
-onClick: controls.pause,
-children: [
+variant: resume !== void 0 && recovery === void 0 ? "primary" : "secondary",
+"aria-label": resume === void 0 ? "Pause build" : void 0,
+disabled: runState === "unavailable",
+"aria-disabled": runPending || runState === "reconnecting" || void 0,
+busy: runPending,
+onClick: runState === "available" ? runAction : void 0,
+children: resume === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Icon, { name: "pause" }),
 " Pause"
-]
+] }) : "Resume build"
 }
 )
 ] })
@@ -137100,7 +137102,7 @@ testFindingsError,
 buildError,
 subjectError,
 buildBusy,
-buildRunPending,
+buildRunAction,
 disconnected,
 agents,
 serviceTitles,
@@ -137372,7 +137374,7 @@ testerRole !== void 0 ? agents.focusAgentInChannel(testerRole, void 0, team.rece
 controls: {
 pause: onPauseBuild !== void 0 && !missingAgreementTitle && !verificationUnreadable ? onPauseBuild : void 0,
 resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0,
-pending: buildRunPending
+state: buildRunAction
 },
 recovery,
 addWaiting
@@ -144518,7 +144520,7 @@ workspace,
 disconnected,
 actionAvailability,
 buildBusy,
-buildRunPending,
+buildRunAction,
 showBuild,
 onPauseBuild,
 heading,
@@ -144721,7 +144723,7 @@ testFindingsError,
 buildError,
 subjectError: subjectError?.message ?? null,
 buildBusy,
-buildRunPending,
+buildRunAction,
 disconnected,
 agents,
 serviceTitles,
@@ -145720,7 +145722,7 @@ agreementTitles,
 missingAgreementTitle,
 (payload) => void updateBuild({ operation: "set_aside_change", payload }),
 (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement })
-), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, buildRunPending = pendingBuild?.operation === "pause_build" || pendingBuild?.operation === "resume_build", agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
+), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending), agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
 }, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? buildAdmission.message : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
@@ -145778,9 +145780,7 @@ buildStatus: showBuild ? void 0 : barBuild?.label,
 buildStatusAttention: showBuild ? void 0 : barBuild?.attention,
 buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
 buildAddress: showBuild ? void 0 : buildAddress,
-onPauseBuild: showBuild ? void 0 : pauseBuildHandler,
-pauseBuildDisabled: buildBusy || missingAgreementTitle,
-pauseBuildPending: actionAvailability !== "unavailable" && !missingAgreementTitle && pendingBuild?.operation === "pause_build",
+pauseBuild: !showBuild && pauseBuildHandler !== void 0 ? { state: buildRunAction, run: pauseBuildHandler } : void 0,
 pausedBuild: targetProgress?.paused && !showBuild ? buildAddress : void 0,
 disconnected,
 onNavigate: navigate,
@@ -145836,7 +145836,7 @@ workspace,
 disconnected,
 actionAvailability,
 buildBusy,
-buildRunPending,
+buildRunAction,
 showBuild,
 onPauseBuild: pauseBuildHandler,
 heading,

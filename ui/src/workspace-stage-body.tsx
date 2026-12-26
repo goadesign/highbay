@@ -55,7 +55,7 @@ import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
-  type AddAgreements, type BuildOperation,
+  type AddAgreements, type BuildOperation, type BuildRunActionState,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead, type WorkspaceActionAvailability,
 } from "./workspace-route";
 
@@ -71,8 +71,7 @@ export interface WorkspaceStageBodyProps {
   disconnected: boolean;
   actionAvailability: WorkspaceActionAvailability;
   buildBusy: boolean;
-  // buildRunPending is true while this build's Pause or Resume request is outstanding.
-  buildRunPending: boolean;
+  buildRunAction: BuildRunActionState;
   showBuild: boolean;
   onPauseBuild?: () => void;
   heading: string | undefined;
@@ -160,7 +159,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildBusy, buildRunPending, showBuild, onPauseBuild,
+    mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildBusy, buildRunAction, showBuild, onPauseBuild,
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
@@ -302,7 +301,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         buildError={buildError}
         subjectError={subjectError?.message ?? null}
         buildBusy={buildBusy}
-        buildRunPending={buildRunPending}
+        buildRunAction={buildRunAction}
         disconnected={disconnected}
         agents={agents}
         serviceTitles={serviceTitles}

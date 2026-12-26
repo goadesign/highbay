@@ -10444,7 +10444,7 @@ test("build preparation steps stream live progress across initial and successor 
     included: [],
     waiting: [],
     proposals: [],
-    controls: { title: "Build", resume: () => {} },
+    controls: { state: "available", resume: () => {} },
     busy: false,
     onNavigate: () => {},
   }));
@@ -21302,54 +21302,74 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "All services are checked and acceptance tests are accepted. Verification runs automatically after you resume.",
     ], "a paused Verify says what resuming starts");
 
-    // 10c. Pause and Resume are one control. While its own request is out it
-    //      keeps focus and ignores presses; after a refusal or the reply it is
-    //      the same focused control. Other pending work disables it.
+    // 10c. Pause and Resume share a control. Its own request and a temporary
+    //      reconnect keep focus through a refusal. A replacement target or
+    //      other pending work cannot claim its request.
+    const { buildRunActionState } = bundleModule("src/workspace-route.ts");
+    const pendingPause = { operation: "pause_build", payload: { target_id: "tgt-pause" } };
+    const pendingResume = { ...pendingPause, operation: "resume_build" };
+    assert.deepEqual([
+      buildRunActionState("reconnecting", "tgt-pause", pendingPause, false, false),
+      buildRunActionState("reconnecting", "tgt-pause", pendingResume, false, false),
+      buildRunActionState("reconnecting", "tgt-pause", undefined, false, false),
+      buildRunActionState("available", "tgt-older", pendingPause, false, false),
+      buildRunActionState("available", "tgt-pause", { operation: "finish_build_setup", payload: {} }, false, false),
+      buildRunActionState("available", "tgt-pause", undefined, false, true),
+      buildRunActionState("unavailable", "tgt-pause", pendingPause, false, false),
+      buildRunActionState("available", "tgt-pause", pendingPause, true, false),
+    ], ["pausing", "resuming", "reconnecting", "unavailable", "unavailable", "unavailable", "unavailable", "unavailable"],
+    "only an outstanding Pause or Resume for the current eligible target is pending");
     const presses = [];
     const runControl = () => host.querySelector(".build-stage-actions button");
-    const renderRun = (paused, pending, busy) => React.act(() => {
+    const renderRun = (paused, state) => React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...pauseProps, key: "run", paused, busy,
-        controls: paused ? { resume: () => presses.push("resume"), pending } : { pause: () => presses.push("pause"), pending },
+        ...pauseProps, key: "run", paused, busy: state !== "available",
+        controls: paused ? { resume: () => presses.push("resume"), state } : { pause: () => presses.push("pause"), state },
       }));
     });
     const runState = (control) => [runControl() === control, dom.window.document.activeElement === control,
-      control.textContent.trim(), control.disabled, control.getAttribute("aria-busy")];
-    renderRun(false, false, false);
+      control.textContent.trim(), control.disabled, control.getAttribute("aria-disabled"), control.getAttribute("aria-busy")];
+    renderRun(false, "available");
     const control = runControl();
     control.focus();
-    renderRun(false, true, true);
+    renderRun(false, "pausing");
     React.act(() => { control.click(); });
-    const pending = runState(control);
-    renderRun(false, false, false);
-    const refused = runState(control);
-    renderRun(true, false, false);
+    const pausing = runState(control);
+    renderRun(false, "reconnecting");
+    React.act(() => { control.click(); });
+    const pauseRefused = runState(control);
+    renderRun(true, "available");
     const resumable = runState(control);
-    renderRun(true, false, true);
-    assert.deepEqual([pending, refused, resumable, control.disabled, presses], [
-      [true, true, "Pause", false, "true"],
-      [true, true, "Pause", false, null],
-      [true, true, "Resume build", false, null],
-      true, [],
-    ], "a pending Pause keeps focus and ignores presses until the same control offers Resume");
+    renderRun(true, "resuming");
+    const resuming = runState(control);
+    renderRun(true, "reconnecting");
+    React.act(() => { control.click(); });
+    const resumeRefused = runState(control);
+    renderRun(true, "available");
+    React.act(() => { control.click(); });
+    renderRun(true, "unavailable");
+    assert.deepEqual([pausing, pauseRefused, resumable, resuming, resumeRefused, control.disabled, presses], [
+      [true, true, "Pause", false, "true", "true"],
+      [true, true, "Pause", false, "true", null],
+      [true, true, "Resume build", false, null, null],
+      [true, true, "Resume build", false, "true", "true"],
+      [true, true, "Resume build", false, "true", null],
+      true, ["resume"],
+    ], "the same focused control stays inert through refused Pause and Resume requests until reconnect completes");
 
-    // 10d. Top-bar Pause in WorkspaceBar stays focusable and inert only while
-    //      its own pause request is pending, stays focused on refusal, moves
-    //      focus to the Build paused link on success, uses native disabled for
-    //      other unavailable states, and never steals moved focus.
+    // 10d. Top-bar Pause keeps focus through pending and a refused request
+    //      during reconnect, then passes focus to Build paused on success.
     const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
     const topBarPresses = [];
     const buildAddr = { kind: "build" };
-    const renderTopBar = ({ paused = false, pauseDisabled = false, pausePending = false } = {}) => React.act(() => {
+    const renderTopBar = ({ paused = false, state = "available" } = {}) => React.act(() => {
       root.render(React.createElement(WorkspaceBar, {
         project: "Orders",
         disconnected: false,
         address: { kind: "project" },
         buildStatus: paused ? undefined : "Building",
         buildAddress: paused ? undefined : buildAddr,
-        onPauseBuild: paused ? undefined : () => topBarPresses.push("pause"),
-        pauseBuildDisabled: pauseDisabled,
-        pauseBuildPending: pausePending,
+        pauseBuild: paused ? undefined : { state, run: () => topBarPresses.push("pause") },
         pausedBuild: paused ? buildAddr : undefined,
         onNavigate: () => {},
         onNewChange: () => {},
@@ -21360,31 +21380,31 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     renderTopBar();
     const topPause = host.querySelector("button.workspace-run-stop");
     topPause.focus();
-    renderTopBar({ pauseDisabled: true, pausePending: true });
+    renderTopBar({ state: "pausing" });
     React.act(() => { topPause.click(); });
-    const topPending = [
+    const readTopPause = () => [
+      host.querySelector("button.workspace-run-stop") === topPause,
       dom.window.document.activeElement === topPause,
       topPause.disabled,
       topPause.getAttribute("aria-disabled"),
       topPause.getAttribute("aria-busy"),
       topBarPresses.length,
     ];
-    // Refusal clears pending and keeps focus on the interactive Pause button.
-    renderTopBar({ pauseDisabled: false, pausePending: false });
-    const topRefused = [
-      dom.window.document.activeElement === topPause,
-      topPause.disabled,
-      topPause.getAttribute("aria-disabled"),
-      topPause.getAttribute("aria-busy"),
-    ];
-    // Unrelated disabled state still uses native disabled.
-    renderTopBar({ pauseDisabled: true, pausePending: false });
-    const topOtherDisabled = [topPause.disabled, topPause.getAttribute("aria-busy")];
+    const topPending = readTopPause();
+    renderTopBar({ state: "reconnecting" });
+    React.act(() => { topPause.click(); });
+    const topRefused = readTopPause();
+    renderTopBar();
+    const topRecovered = readTopPause();
+    const topOtherDisabled = ["unavailable", "resuming"].map((state) => {
+      renderTopBar({ state });
+      return [topPause.disabled, topPause.getAttribute("aria-busy")];
+    });
     // Success removes Pause and hands focus to the mounted Build paused link.
-    renderTopBar({ pauseDisabled: false, pausePending: false });
+    renderTopBar();
     const topPauseBeforeSuccess = host.querySelector("button.workspace-run-stop");
     topPauseBeforeSuccess.focus();
-    renderTopBar({ pauseDisabled: true, pausePending: true });
+    renderTopBar({ state: "pausing" });
     await React.act(async () => {
       renderTopBar({ paused: true });
       await nextTurn();
@@ -21392,20 +21412,21 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const pausedLink = [...host.querySelectorAll("a.workspace-link")].find((a) => a.textContent.trim() === "Build paused");
     const topSucceeded = [pausedLink !== undefined, dom.window.document.activeElement === pausedLink];
     // Moving focus elsewhere before success preserves the user's focus.
-    renderTopBar({ pauseDisabled: false, pausePending: false });
+    renderTopBar();
     const refButton = host.querySelector('button[aria-label="Reference"]');
     refButton.focus();
     await React.act(async () => {
       renderTopBar({ paused: true });
       await nextTurn();
     });
-    assert.deepEqual([topPending, topRefused, topOtherDisabled, topSucceeded, dom.window.document.activeElement === refButton], [
-      [true, false, "true", "true", 0],
-      [true, false, null, null],
-      [true, null],
+    assert.deepEqual([topPending, topRefused, topRecovered, topOtherDisabled, topSucceeded, dom.window.document.activeElement === refButton], [
+      [true, true, false, "true", "true", 0],
+      [true, true, false, "true", null, 0],
+      [true, true, false, null, null, 0],
+      [[true, null], [true, null]],
       [true, true],
       true,
-    ], "top-bar Pause keeps focus only while its own pause is pending, reaches Build paused on success, and preserves moved focus");
+    ], "top-bar Pause keeps focus through a refusal during reconnect, reaches Build paused on success, and preserves moved focus");
 
     // 6d. One Builder checked catalog and now repairs loans, while the Tester
     //     that already submitted its tests waits on a permission prompt. Both
@@ -21463,7 +21484,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           service_contracts: [{ service_key: "catalog", title: "Catalog" }, { service_key: "loans", title: "Loans" }],
           flows: [], areas: [], services_views: [], proposal_flow_keys: [],
         } },
-        testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+        testFindings: null, subjectError: null, buildBusy: false, buildRunAction: "available", disconnected: false,
         workspace: {
           version: "v1",
           open_build: { change_id: "chg-lib", request_revision: "r1", total_slices: 2, checked_slices: 1, target_progress: target },
