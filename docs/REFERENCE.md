@@ -642,15 +642,16 @@ could not confirm. The reset leaves those files in place and never removes a
 folder it could not verify as a check's own.
 
 When a project has open working-copy reviews, `Removes:` counts the saved
-reviews that reset deletes, and a separate `Warning:` block notes that
-Highbay's recovery actions for them will no longer be available afterward.
-`Leaves:` lists separately any working-copy files on disk, any staged edits Git
-holds inside the repository's Git directory, and any located earlier
-restoration attempt folders or unlocated attempts. Reset leaves all of those
-files, folders, Git worktree records, and staged edits untouched. Save any
-uncommitted or staged edits and check any listed restoration attempt folders
-before confirming: if a working-copy folder is missing, later Git cleanup such
-as `git worktree prune` can discard its worktree record and staged edits.
+reviews that reset deletes, and a separate `Warning:` block notes that reset
+removes access to Highbay recovery actions for open reviews. `Leaves:` names
+the affected working-copy folders, notes that Git may still hold staged edits
+inside the repository's Git directory, and lists any located earlier
+restoration attempt folder paths or unlocated attempts. Reset leaves all of
+those files, folders, Git worktree records, and staged edits untouched. Save
+any uncommitted or staged edits and check any listed or unlocated restoration
+attempt folders before confirming: if a working-copy folder is missing, later
+Git cleanup such as `git worktree prune` can discard its worktree record and
+staged edits.
 
 If saved build state cannot be read, `Removes:` notes that reset still deletes
 the unreadable record; it never appears under `Leaves:`. A separate `Warning:`

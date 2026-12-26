@@ -297,20 +297,11 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 			fmt.Fprintf(&b, "  - %s\n", item)
 		}
 		if len(roleFolders) > 0 {
-			folderPronoun := "them"
-			if len(roleFolders) == 1 {
-				folderPronoun = "it"
-			}
 			fmt.Fprintf(&b, "  - working-copy files on disk (if present) for: %s\n", quotedPaths(roleFolders))
-			fmt.Fprintf(&b, "  - any staged edits Git holds for %s inside the repository's Git directory\n", folderPronoun)
 		} else {
-			refPhrase, refPronoun := "these open reviews", "them"
-			if n == 1 {
-				refPhrase, refPronoun = "this open review", "it"
-			}
-			fmt.Fprintf(&b, "  - working-copy files on disk (if present) for %s\n", refPhrase)
-			fmt.Fprintf(&b, "  - any staged edits Git holds for %s inside the repository's Git directory\n", refPronoun)
+			b.WriteString("  - any working-copy files on disk referenced by open reviews\n")
 		}
+		b.WriteString("  - any staged edits Git holds inside the repository's Git directory\n")
 		if len(prepFolders) > 0 {
 			fmt.Fprintf(&b, "  - %s on disk:\n", countNoun(len(prepFolders), "earlier restoration attempt folder"))
 			for _, folder := range prepFolders {
@@ -327,33 +318,18 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	b.WriteString("Keeps:   the project's files, every Git branch and commit, your other projects and their agents, " +
 		"and agent sessions you started yourself (they lose access to this project).\n")
 	var warnings []string
-	if n := len(scope.WorkingCopyReviews.Reviews); n > 0 {
-		reviewRef := "these reviews"
-		if n == 1 {
-			reviewRef = "this review"
-		}
+	if len(scope.WorkingCopyReviews.Reviews) > 0 {
 		warnings = append(warnings,
-			"Highbay recovery actions for "+reviewRef+" won't be available after reset.",
+			"Reset removes access to Highbay recovery actions for open reviews.",
 			"Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, "+
 				"later Git cleanup such as git worktree prune can discard its worktree record and staged edits.")
-		switch {
-		case len(prepFolders) > 0 && unlocated > 0:
-			folderNoun := "restoration attempt folders"
-			if len(prepFolders) == 1 {
-				folderNoun = "restoration attempt folder"
-			}
+		if len(prepFolders) > 0 {
 			warnings = append(warnings,
-				"Check the "+folderNoun+" listed above and any unlocated attempt files for work to keep before confirming.")
-		case len(prepFolders) > 0:
-			folderNoun := "restoration attempt folders"
-			if len(prepFolders) == 1 {
-				folderNoun = "restoration attempt folder"
-			}
+				"Check the restoration attempt paths listed above for files to keep before confirming.")
+		}
+		if unlocated > 0 {
 			warnings = append(warnings,
-				"Check the "+folderNoun+" listed above for files to keep before confirming.")
-		case unlocated > 0:
-			warnings = append(warnings,
-				"Check the repository's Git directory for any unlocated restoration attempt files to keep before confirming.")
+				"Check the repository's Git directory for any unlocated restoration attempt folders with files to keep.")
 		}
 	}
 	if scope.WorkingCopyReviews.Unreadable {
