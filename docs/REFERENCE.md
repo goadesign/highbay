@@ -5250,11 +5250,13 @@ its flow and the services they depend on through the C4 model and Pulse; a
 failure whose checks name only `services/<svc>/` paths reopens those
 services; and any failure that cannot be attributed, a scenario that did
 not run or a harness error, or a failure of hidden scenarios only reopens
-every slice. A reopened slice becomes `active` again at the current base
-(`queued` when its Builder already holds another), keeps its branch's
-commits, and is marked unread so its Builder is told to repair it; the
-Builder reads the failure with [`get_verification`](#get_verification). The
-assembled commit is cleared until every slice is checked again.
+every slice. A reopened slice keeps its branch's commits and waits in the
+queue if its Builder already holds another service. If a newer base arrives
+first, Build shows that the repair is waiting to update. Highbay carries the
+branch onto that base when the Builder reads the assignment and the branch
+can be moved. The Builder reads the failure with
+[`get_verification`](#get_verification). The assembled commit is cleared until
+every slice is checked again.
 
 **The build working copies.** Highbay creates linked Git working copies
 inside the project folder: `.highbay-build` (one Builder) or

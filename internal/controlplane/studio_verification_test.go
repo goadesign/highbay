@@ -786,7 +786,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	applyCommittedBaseGeneration(&withDependencies, generation, g0, 2,
 		map[string]transplantedSliceOutcome{"intake": {
 			finding: intakeCarry,
-		}})
+		}}, nil)
 	withDependencies.Targets = append(withDependencies.Targets, publishedBuildTarget{buildTarget: dependency, BaseCommit: g0})
 	withDependencies.TargetSetup = buildTargetSetup{State: "ready"}
 	withDependencies.TestWriter, withDependencies.ReportNumber = testWriterAssignment{State: testsAssigned}, 0

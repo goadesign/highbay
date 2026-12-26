@@ -18,6 +18,81 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
+// queuedEditingBaseGenerations finds the saved base of each queued service
+// that has an editing branch but no recorded pending base. The caller
+// reserves publication so Highbay cannot assign or move those branches
+// between this read and the saved transition.
+func queuedEditingBaseGenerations(
+	ctx context.Context, repo string, saved buildFile, targetSlices []sliceAssignment,
+) (map[string]int, error) {
+	refs := make(map[string]string)
+	var patterns strings.Builder
+	for _, slice := range targetSlices {
+		if slice.State != "queued" || slice.PendingBaseGen != nil {
+			continue
+		}
+		ref := "refs/heads/" + testwriter.SliceBranch(saved.Number, slice.ServiceKey)
+		refs[ref] = slice.ServiceKey
+		patterns.WriteString(ref)
+		patterns.WriteByte('\n')
+	}
+	if len(refs) == 0 {
+		return nil, nil
+	}
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	out, diagnostics, err := runGitReadWithDiagnostics(work, repo, strings.NewReader(patterns.String()),
+		"for-each-ref", "--stdin", "--format=%(refname) %(objectname) %(objecttype)")
+	if err != nil {
+		return nil, fmt.Errorf("read queued Builder branches: %w", err)
+	}
+	if diagnostics != "" {
+		return nil, fmt.Errorf("read queued Builder branches: %s", diagnostics)
+	}
+	known := make(map[string]int, len(saved.Slices))
+	for _, slice := range saved.Slices {
+		known[slice.ServiceKey] = slice.BaseGeneration
+	}
+	generations := make(map[string]int)
+	for line := range strings.SplitSeq(string(out), "\n") {
+		ref, details, _ := strings.Cut(line, " ")
+		service, requested := refs[ref]
+		if !requested {
+			continue
+		}
+		tip, kind, _ := strings.Cut(details, " ")
+		if kind != "commit" || !commitIDPattern.MatchString(tip) {
+			return nil, fmt.Errorf("queued Builder branch %s does not point to a commit", ref)
+		}
+		generation, recorded := known[service]
+		if !recorded {
+			generation, err = reintroducedStudioBranchBase(work, repo, ref, tip, saved.BaseCommits)
+			if err != nil {
+				return nil, err
+			}
+		}
+		generations[service] = generation
+	}
+	return generations, nil
+}
+
+// reintroducedStudioBranchBase finds the newest saved base the editing branch
+// contains when a later agreement restores a service with a retained branch.
+func reintroducedStudioBranchBase(
+	ctx context.Context, repo, ref, tip string, bases map[int]string,
+) (int, error) {
+	for _, generation := range slices.Backward(slices.Sorted(maps.Keys(bases))) {
+		contains, err := buildCommitInHistory(ctx, repo, bases[generation], tip)
+		if err != nil {
+			return 0, fmt.Errorf("read the editing base for %s: %w", ref, err)
+		}
+		if contains {
+			return generation, nil
+		}
+	}
+	return 0, fmt.Errorf("queued Builder branch %s does not contain a saved build base", ref)
+}
+
 // verifyPreservedGoModRequirements ensures an additive Studio slice
 // update_dependencies transition preserves the module path, go version (no
 // downgrades), toolchain, godebug, exclude, retract, tool, ignore, and exact

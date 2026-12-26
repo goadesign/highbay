@@ -444,7 +444,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		reassigned := pending
 		reassigned.Slices = slices.Clone(pending.Slices)
 		reassigned.BaseCommits = maps.Clone(pending.BaseCommits)
-		applyCommittedBaseGeneration(&reassigned, nextGen, strings.Repeat("b", 40), -1, nil)
+		applyCommittedBaseGeneration(&reassigned, nextGen, strings.Repeat("b", 40), -1, nil, nil)
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &reassigned})
 		published, err := studioSliceNotice(reassigned, reassigned.Slices[0], builder.Handle)
 		require.NoError(t, err)
@@ -480,7 +480,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		advanced.Slices = slices.Clone(baseSaved.Slices)
 		applyCommittedBaseGeneration(&advanced, 2, g2, -1, map[string]transplantedSliceOutcome{
 			"intake": {finding: "Intake needs a repair on the second dependency base."},
-		})
+		}, nil)
 		latest := baseSaved.Targets[1]
 		id, err := newStudioAttemptID()
 		require.NoError(t, err)
@@ -507,7 +507,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			},
 			"triage": g2Proof,
 			"audit":  g2Proof,
-		})
+		}, nil)
 		require.NotNil(t, advanced.Slices[0].SourceBranch)
 		assert.Equal(t, checkedSliceSource{Commit: source, BaseGeneration: 0}, *advanced.Slices[0].SourceBranch)
 		second := baseSaved.Targets[1]
@@ -525,7 +525,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			"intake": {finding: "Intake needs a repair on the third dependency base."},
 			"triage": g3Proof,
 			"audit":  g3Proof,
-		})
+		}, nil)
 		latest := baseSaved.Targets[1]
 		id, err := newStudioAttemptID()
 		require.NoError(t, err)

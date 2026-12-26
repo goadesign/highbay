@@ -60,6 +60,7 @@ func applyCommittedBaseGeneration(
 	nextBaseCommit string,
 	rebasedCallerSlot int,
 	transplanted map[string]transplantedSliceOutcome,
+	queuedEditingBases map[string]int,
 ) {
 	if saved.BaseCommits == nil {
 		saved.BaseCommits = make(map[int]string)
@@ -76,11 +77,14 @@ func applyCommittedBaseGeneration(
 		sl.ConflictPaths = nil
 		switch sl.State {
 		case "queued":
-			if sl.PendingBaseGen != nil {
+			editingBase, hasBranch := queuedEditingBases[sl.ServiceKey]
+			if hasBranch {
+				sl.BaseGeneration = editingBase
+			}
+			if hasBranch || sl.PendingBaseGen != nil {
 				sl.awaitNewBase(nextGen)
 			} else {
 				sl.BaseGeneration = nextGen
-				sl.PendingBaseGen = nil
 			}
 		case "active", "needs_changes":
 			if rebasedCallerSlot >= 0 && sl.WorkerSlot == rebasedCallerSlot {
@@ -459,6 +463,10 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	if err := work.Err(); err != nil {
 		return "", false, err
 	}
+	queuedBases, err := queuedEditingBaseGenerations(work, repo, latest, latest.Slices)
+	if err != nil {
+		return "", false, err
+	}
 
 	rebasedCallerSlot := -1
 	if callerSlot >= 0 && callerSliceServiceKey != "" {
@@ -500,7 +508,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	if err := work.Err(); err != nil {
 		return "", false, err
 	}
-	applyCommittedBaseGeneration(&latest, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted)
+	applyCommittedBaseGeneration(&latest, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted, queuedBases)
 	if pending.Target != nil {
 		published := publishedBuildTarget{
 			buildTarget: *pending.Target, BaseCommit: nextBaseCommit,

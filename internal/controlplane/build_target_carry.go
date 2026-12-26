@@ -262,9 +262,17 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		carry[slice.ServiceKey] = outcome
 	}
 
+	nextSlices := studioSlicesForTarget(saved.Slices, next.Services)
+	var queuedBases map[string]int
+	if !isInitial {
+		queuedBases, err = queuedEditingBaseGenerations(ctx, repo, saved, nextSlices)
+		if err != nil {
+			return err
+		}
+	}
 	step = "prepare_workers"
 	c.saveBuildTargetPreparingStep(ctx, next.ID, "prepare_workers")
-	updated := transitionBuild(saved, next, revision, generation, carry)
+	updated := transitionBuild(saved, next, revision, generation, nextSlices, carry, queuedBases)
 	updated.Roles = roles
 	if isInitial {
 		for _, slice := range updated.Slices {
@@ -477,27 +485,35 @@ func checkedSliceCanCarry(ctx context.Context, repo string, number int, slice sl
 	return strings.TrimSpace(string(tip)) == slice.checkedBranchSource().Commit, err
 }
 
+// studioSlicesForTarget keeps the assignments for retained services and queues
+// services introduced by the next agreement. The new target owns this slice list.
+func studioSlicesForTarget(previous []sliceAssignment, services []string) []sliceAssignment {
+	retained := slices.DeleteFunc(slices.Clone(previous), func(slice sliceAssignment) bool {
+		return !slices.Contains(services, slice.ServiceKey)
+	})
+	oldServices := make(map[string]bool, len(retained))
+	for _, slice := range retained {
+		oldServices[slice.ServiceKey] = true
+	}
+	for _, service := range services {
+		if !oldServices[service] {
+			retained = append(retained, sliceAssignment{ServiceKey: service, State: "queued", WorkerSlot: -1})
+		}
+	}
+	return retained
+}
+
 // transitionBuild prepares the next assignments from the new base and the
 // old slices' work. Only rechecked slices carry a positive proof forward.
 func transitionBuild(
 	saved buildFile, next buildTargetTransition, revision storedRevision, generation int,
-	carry map[string]transplantedSliceOutcome,
+	nextSlices []sliceAssignment, carry map[string]transplantedSliceOutcome,
+	queuedEditingBases map[string]int,
 ) buildFile {
 	updated := saved
 	updated.BaseCommits = maps.Clone(saved.BaseCommits)
-	updated.Slices = slices.DeleteFunc(slices.Clone(saved.Slices), func(slice sliceAssignment) bool {
-		return !slices.Contains(next.Services, slice.ServiceKey)
-	})
-	oldServices := make(map[string]bool, len(updated.Slices))
-	for _, slice := range updated.Slices {
-		oldServices[slice.ServiceKey] = true
-	}
-	for _, service := range next.Services {
-		if !oldServices[service] {
-			updated.Slices = append(updated.Slices, sliceAssignment{ServiceKey: service, State: "queued", WorkerSlot: -1})
-		}
-	}
-	applyCommittedBaseGeneration(&updated, generation, next.BaseCommit, -1, carry)
+	updated.Slices = nextSlices
+	applyCommittedBaseGeneration(&updated, generation, next.BaseCommit, -1, carry, queuedEditingBases)
 	for i := range updated.Slices {
 		slice := &updated.Slices[i]
 		if slice.State != "checked" {

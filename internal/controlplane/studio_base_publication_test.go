@@ -1,5 +1,4 @@
-// This file tests the ownership recheck when a checked Studio slice is
-// carried onto a new base generation.
+// This file tests the Git facts used to carry service work to a new Studio base.
 package controlplane
 
 import (
@@ -13,6 +12,49 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
+
+// TestQueuedStudioBranchesSupplyEditingBases keeps existing branches on their
+// bases, recovers the base of a reintroduced service, and distinguishes a
+// never-started service from a branch whose commit Git could not read.
+func TestQueuedStudioBranchesSupplyEditingBases(t *testing.T) {
+	repo := t.TempDir()
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/shop\n"})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	g0 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	g1 := commitStudioMutation(t, repo, g0, testwriter.BaseBranch(1, 1), map[string]string{"first": "g1\n"})
+	g2 := commitStudioMutation(t, repo, g1, testwriter.BaseBranch(1, 2), map[string]string{"second": "g2\n"})
+	productionBuildGit(t, repo, "branch", testwriter.SliceBranch(1, "stock"), g0)
+	productionBuildGit(t, repo, "branch", testwriter.SliceBranch(1, "orders"), g1)
+	productionBuildGit(t, repo, "branch", testwriter.SliceBranch(2, "never_started"), g1)
+	saved := buildFile{
+		Number: 1, BaseGeneration: 2, BaseCommits: map[int]string{0: g0, 1: g1, 2: g2},
+		Slices: []sliceAssignment{
+			{ServiceKey: "stock", State: "queued"},
+			{ServiceKey: "packing", State: "queued", PendingBaseGen: new(2)},
+		},
+	}
+	next := studioSlicesForTarget(saved.Slices, []string{"stock", "packing", "orders", "never_started"})
+	bases, err := queuedEditingBaseGenerations(t.Context(), repo, saved, next)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"stock": 0, "orders": 1}, bases)
+
+	t.Run("unrelated_history", func(t *testing.T) {
+		outside := productionBuildGit(t, repo, "commit-tree", "-m", "Unrelated history", "HEAD^{tree}")
+		productionBuildGit(t, repo, "branch", testwriter.SliceBranch(1, "outside"), outside)
+		_, err := queuedEditingBaseGenerations(t.Context(), repo, saved, []sliceAssignment{
+			{ServiceKey: "outside", State: "queued"},
+		})
+		require.ErrorContains(t, err, "does not contain a saved build base")
+	})
+	t.Run("malformed_ref", func(t *testing.T) {
+		branch := testwriter.SliceBranch(1, "broken")
+		writeWorkspaceFiles(t, repo, map[string]string{".git/refs/heads/" + branch: "broken\n"})
+		_, err := queuedEditingBaseGenerations(t.Context(), repo, saved, []sliceAssignment{
+			{ServiceKey: "broken", State: "queued"},
+		})
+		require.ErrorContains(t, err, branch)
+	})
+}
 
 // TestAgreedTargetCarriesOnlyTheCheckedBranchTip checks the original editing
 // commit before carrying a separately retained result to an agreed target.

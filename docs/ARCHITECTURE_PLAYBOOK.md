@@ -1164,7 +1164,11 @@ Builder's copy advances.
 A later agreement reuses that work only while the editing branch has no
 checkout and still points to the saved source. A Builder taking work carries
 its actual branch from the newest recorded base it includes, so a separate
-later commit survives the transition.
+later commit survives the transition. When a base advances, the control plane
+reads the numbered branches of queued services. It records the new base as
+pending for each existing editing branch and keeps that branch's base for
+Build progress and file review. A new service without a branch starts on the
+new base.
 If Git's outcome is uncertain, startup or the next dependency update replays
 the saved transition and validates any retained result before using it.
 Dropping a build preserves its branches and retained checked commits. Git
