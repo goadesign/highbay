@@ -36,7 +36,8 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
         {file.status === undefined ? null : <span className="file-review-kind">{file.status}</span>}
         {file.detail === undefined ? null : <span className="file-review-kind" data-file-detail>{file.detail}</span>}
       </>;
-      return <li className="file-review-row" key={file.key}>
+      return <li className="file-review-row" key={file.key}
+        data-grouped-file={grouped ? (sameAsPrevious ? "sibling" : "head") : undefined}>
         {!sameAsPrevious && sameAsNext
           ? <code className="file-review-parent file-review-folder" aria-hidden="true">{parent}</code> : null}
         {file.nonRegular || onOpen === undefined ? (
@@ -61,12 +62,13 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
 
 // FileReviewPager keeps navigation buttons mounted for any multi-page list,
 // even while a read leaves neither direction available.
-export function FileReviewPager({ offset, shown, total, matching = false, unit = "file", navigation }: {
+export function FileReviewPager({ offset, shown, total, matching = false, unit = "file", rangeRef, navigation }: {
   offset: number;
   shown: number;
   total: number;
   matching?: boolean;
   unit?: "file" | "path";
+  rangeRef?: React.RefObject<HTMLParagraphElement | null>;
   navigation?: {
     busy: boolean;
     onPrevious?: () => void;
@@ -100,7 +102,10 @@ export function FileReviewPager({ offset, shown, total, matching = false, unit =
   }, [navigation, nextDisabled, previousDisabled]);
 
   return <div className="file-review-pager">
-    <p ref={pageRange} role="status" tabIndex={-1}>{range}</p>
+    <p ref={(node) => {
+      pageRange.current = node;
+      if (rangeRef !== undefined) rangeRef.current = node;
+    }} role="status" tabIndex={-1}>{range}</p>
     {navigation === undefined ? null : <div className="workspace-actions">
       <Button ref={previous} variant="secondary" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : undefined}
         onClick={() => { if (!previousDisabled) navigation.onPrevious?.(); }}>Previous {unit}s</Button>

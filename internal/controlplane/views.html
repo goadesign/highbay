@@ -10202,6 +10202,60 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   main:has([data-copy-review-disclosure]:focus-within) {
     overflow-anchor: none;
   }
+  .build-copy-ignored-paths [tabindex="-1"],
+  .build-copy-ignored-paths > .ui-link-button {
+    scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+  }
+  .build-copy-ignored-paths .file-review-rows {
+    gap: 0;
+  }
+  .build-copy-ignored-paths .file-review-row {
+    gap: var(--s1);
+    padding-block: 5px;
+    border-block-end: 0;
+  }
+  .build-copy-ignored-paths .file-review-row[data-grouped-file=head] {
+    padding-block-end: 0;
+  }
+  .build-copy-ignored-paths .file-review-row[data-grouped-file=sibling] {
+    padding-block: 0;
+  }
+  .build-copy-ignored-paths .file-review-row:not([data-grouped-file=sibling]):not(:first-child) {
+    margin-block-start: var(--s2);
+    padding-block-start: var(--s2);
+    border-block-start: 1px solid var(--border);
+  }
+  .build-copy-ignored-paths .file-review-row[data-grouped-file] > .file-review-name {
+    padding-block: 4px;
+    padding-inline-start: var(--s3);
+    border-inline-start: 2px solid var(--border);
+    border-radius: 0;
+  }
+  .build-copy-ignored-paths .file-review-folder {
+    user-select: none;
+    font-weight: 400;
+    overflow-wrap: break-word;
+  }
+  .build-copy-ignored-paths .file-review-name {
+    justify-self: start;
+    font-weight: 600;
+    user-select: all;
+  }
+  .build-copy-paths-tail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding-block-start: var(--s2);
+    border-block-start: 1px solid var(--border);
+  }
+  .build-copy-paths-tail .ui-button[aria-disabled=true] {
+    background-color: var(--surface-2);
+    border-color: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+  }
   .build-copy-evidence h4 {
     margin: 0;
     font-size: .9rem;
@@ -95131,7 +95185,12 @@ let parent = parentPath(file2.name), sameAsPrevious = parent !== "" && parentPat
 file2.status === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "file-review-kind", children: file2.status }),
 file2.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "file-review-kind", "data-file-detail": !0, children: file2.detail })
 ] });
-return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("li", { className: "file-review-row", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(
+"li",
+{
+className: "file-review-row",
+"data-grouped-file": grouped ? sameAsPrevious ? "sibling" : "head" : void 0,
+children: [
 !sameAsPrevious && sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-parent file-review-folder", "aria-hidden": "true", children: parent }) : null,
 file2.nonRegular || onOpen === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(import_jsx_runtime48.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-name", "data-non-regular": file2.nonRegular || void 0, children: grouped ? /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(import_jsx_runtime48.Fragment, { children: [
@@ -95154,10 +95213,13 @@ withDetails ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className:
 ]
 }
 )
-] }, file2.key);
+]
+},
+file2.key
+);
 }) });
 }
-function FileReviewPager({ offset: offset4, shown: shown2, total, matching = !1, unit = "file", navigation }) {
+function FileReviewPager({ offset: offset4, shown: shown2, total, matching = !1, unit = "file", rangeRef, navigation }) {
 let first = (offset4 + 1).toLocaleString(), last = (offset4 + shown2).toLocaleString(), count3 = total.toLocaleString(), singular = matching ? "matching " + unit : unit, plural2 = singular + "s", range = "".concat(count3, " ").concat(total === 1 ? singular : plural2);
 if (shown2 > 0 && shown2 < total) {
 let label = shown2 === 1 ? singular : plural2, position = shown2 === 1 ? first : "".concat(first, "\u2013").concat(last);
@@ -95169,7 +95231,9 @@ if (navigation?.busy || navigation === void 0) return;
 let focused = document.activeElement;
 (previousDisabled && focused === previous.current || nextDisabled && focused === next.current) && pageRange.current?.focus({ preventScroll: !0 });
 }, [navigation, nextDisabled, previousDisabled]), /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "file-review-pager", children: [
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { ref: pageRange, role: "status", tabIndex: -1, children: range }),
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { ref: (node2) => {
+pageRange.current = node2, rangeRef !== void 0 && (rangeRef.current = node2);
+}, role: "status", tabIndex: -1, children: range }),
 navigation === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(
 Button,
@@ -128298,14 +128362,15 @@ children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathDisclosure, {
 function IgnoredPathDisclosure({
 targetID,
 reviewID,
+savedCount,
 observation,
 request,
 busy,
 paused,
 checking
 }) {
-let disclosureID = (0, import_react44.useId)(), [expanded, setExpanded] = (0, import_react44.useState)(!1), [selection, select] = (0, import_react44.useState)({ observation, position: firstPathPage }), [read, setRead] = (0, import_react44.useState)(), content = (0, import_react44.useRef)(null), retry = (0, import_react44.useRef)(null), status = (0, import_react44.useRef)(null), focusInList = (0, import_react44.useRef)(!1), restoreReadFocus = (0, import_react44.useRef)(!1), position = selection.observation === observation ? selection.position : firstPathPage, loaded = read?.position === position && read.observation === observation, current = read?.observation === observation ? read.outcome : void 0, previous = read?.position.previous, fetching = expanded && !loaded;
-return (0, import_react44.useEffect)(() => {
+let disclosureID = (0, import_react44.useId)(), [expanded, setExpanded] = (0, import_react44.useState)(!1), [selection, select] = (0, import_react44.useState)({ observation, position: firstPathPage }), [read, setRead] = (0, import_react44.useState)(), content = (0, import_react44.useRef)(null), retry = (0, import_react44.useRef)(null), status = (0, import_react44.useRef)(null), topRange = (0, import_react44.useRef)(null), focusInList = (0, import_react44.useRef)(!1), restoreReadFocus = (0, import_react44.useRef)(!1), returnToTop = (0, import_react44.useRef)(!1), returnOrigin = (0, import_react44.useRef)(null), position = selection.observation === observation ? selection.position : firstPathPage, loaded = read?.position === position && read.observation === observation, current = read?.observation === observation ? read.outcome : void 0, displayedPosition = read?.observation === observation ? read.position : firstPathPage, previous = displayedPosition.previous, fetching = expanded && !loaded;
+(0, import_react44.useEffect)(() => {
 if (!expanded || checking) return;
 let controller = new AbortController();
 return request("list_build_ignored_collision_paths", {
@@ -128319,8 +128384,26 @@ restoreReadFocus.current = element?.contains(element.ownerDocument.activeElement
 }), () => controller.abort();
 }, [expanded, checking, observation, position, request, reviewID, targetID]), (0, import_react44.useLayoutEffect)(() => {
 let owner = content.current?.ownerDocument;
-(restoreReadFocus.current || focusInList.current) && owner?.activeElement === owner?.body && (retry.current ?? status.current)?.focus({ preventScroll: !0 }), restoreReadFocus.current = !1;
-}, [read, observation]), /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
+if (owner == null) return;
+let active = owner.activeElement, lostFocus = (restoreReadFocus.current || focusInList.current) && active === owner.body, movedOutside = active !== null && active !== owner.body && active !== returnOrigin.current && !(content.current?.contains(active) ?? !1);
+if (loaded && returnToTop.current && !movedOutside) {
+let target = retry.current ?? topRange.current ?? status.current;
+target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 }), returnToTop.current = !1, returnOrigin.current = null;
+} else if (lostFocus) {
+let target = retry.current ?? status.current ?? topRange.current;
+retry.current !== null && target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 });
+}
+loaded && (returnToTop.current = !1, returnOrigin.current = null), restoreReadFocus.current = !1;
+}, [loaded, read, observation]);
+function turnPage(nextPosition2, fromTail) {
+returnToTop.current = fromTail, returnOrigin.current = fromTail ? content.current?.ownerDocument.activeElement ?? null : null, select({ observation, position: nextPosition2 });
+}
+let nextCursor = current?.ok ? current.result.next_cursor : void 0, nextPosition = current?.ok && nextCursor !== void 0 ? {
+offset: displayedPosition.offset + current.result.paths.length,
+cursor: nextCursor,
+previous: displayedPosition
+} : void 0, multiPage = previous !== void 0 || nextPosition !== void 0, pagerBusy = busy || fetching;
+return /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
 LinkButton,
 {
@@ -128329,7 +128412,7 @@ variant: "text",
 "aria-expanded": expanded,
 disabled: busy,
 onClick: () => {
-expanded || (setRead(void 0), select({ observation, position: firstPathPage })), setExpanded(!expanded);
+expanded || (returnToTop.current = !1, returnOrigin.current = null, setRead(void 0), select({ observation, position: firstPathPage })), setExpanded(!expanded);
 },
 children: expanded ? "Hide current ignored paths" : "Show current ignored paths"
 }
@@ -128339,7 +128422,7 @@ children: expanded ? "Hide current ignored paths" : "Show current ignored paths"
 {
 ref: content,
 id: disclosureID,
-className: "build-copy-evidence-group",
+className: "build-copy-evidence-group build-copy-ignored-paths",
 hidden: !expanded,
 "aria-busy": fetching || void 0,
 onFocus: () => {
@@ -128349,29 +128432,39 @@ onBlur: (event) => {
 focusInList.current = event.currentTarget.contains(event.relatedTarget);
 },
 children: current === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, role: "status", tabIndex: -1, children: "Loading current ignored paths\u2026" }) : current.ok ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("p", { ref: status, role: "status", tabIndex: -1, children: [
-blockingPaths(current.result.total),
-paused ? "" : " Check again to update the saved review."
-] }),
-current.result.paths.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathRows, { paths: current.result.paths }),
-current.result.total > 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
+current.result.total > 0 && current.result.total === savedCount ? multiPage ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, className: "highbay-visually-hidden", role: "status", tabIndex: -1, children: current.result.total === 1 ? "1 current ignored path shown." : "".concat(current.result.total, " current ignored paths shown.") }) : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, role: "status", tabIndex: -1, children: changedIgnoredStatus(current.result.total, paused) }),
+multiPage ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
 FileReviewPager,
 {
-offset: read?.position.offset ?? 0,
+rangeRef: topRange,
+offset: displayedPosition.offset,
 shown: current.result.paths.length,
 total: current.result.total,
 unit: "path",
-navigation: previous === void 0 && current.result.next_cursor === void 0 ? void 0 : {
-busy: busy || fetching,
-onPrevious: previous === void 0 ? void 0 : () => select({ observation, position: previous }),
-onNext: current.result.next_cursor === void 0 ? void 0 : () => select({ observation, position: {
-offset: position.offset + current.result.paths.length,
-cursor: current.result.next_cursor,
-previous: position
-} })
+navigation: {
+busy: pagerBusy,
+onPrevious: previous === void 0 ? void 0 : () => turnPage(previous, !1),
+onNext: nextPosition === void 0 ? void 0 : () => turnPage(nextPosition, !1)
 }
 }
-) : null
+) : null,
+current.result.paths.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
+FileReviewRows,
+{
+label: "Ignored paths",
+files: current.result.paths.map((path) => ({ key: path, name: path })),
+disabled: busy
+}
+),
+nextPosition === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div", { className: "build-copy-paths-tail", children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
+Button,
+{
+variant: "secondary",
+"aria-disabled": pagerBusy || void 0,
+onClick: pagerBusy ? void 0 : () => turnPage(nextPosition, !0),
+children: "Next paths"
+}
+) })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { role: "status", children: fetching ? "Loading current ignored paths\u2026" : current.message }),
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
@@ -128379,8 +128472,10 @@ LinkButton,
 {
 ref: retry,
 variant: "text",
-"aria-disabled": busy || fetching || void 0,
-onClick: busy || fetching ? void 0 : () => select({ observation, position: { offset: 0 } }),
+"aria-disabled": pagerBusy || void 0,
+onClick: pagerBusy ? void 0 : () => {
+returnToTop.current = !1, returnOrigin.current = null, select({ observation, position: { offset: 0 } });
+},
 children: "Reopen current paths"
 }
 )
@@ -128389,11 +128484,9 @@ children: "Reopen current paths"
 )
 ] });
 }
-function blockingPaths(total) {
-return total === 0 ? "No ignored files block the branch switch now." : total === 1 ? "1 ignored file now blocks the branch switch." : "".concat(total, " ignored files now block the branch switch.");
-}
-function IgnoredPathRows({ paths: paths2 }) {
-return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("ul", { className: "file-review-rows", "aria-label": "Ignored paths", children: paths2.map((path) => /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("li", { className: "file-review-row", children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("code", { className: "file-review-name", children: path }) }, path)) });
+function changedIgnoredStatus(total, paused) {
+let update = paused ? "" : " Check again to update the saved review.";
+return total === 0 ? "No ignored files block the branch switch now.".concat(update) : (total === 1 ? "1 ignored file now blocks the branch switch." : "".concat(total, " ignored files now block the branch switch.")) + update;
 }
 
 var import_react45 = __toESM(require_react());
@@ -129060,13 +129153,14 @@ pathCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("h4", { children: 
 ignoredCount,
 " ignored ",
 ignoredCount === 1 ? "file" : "files",
-" from the last check. Other files in the copy can stay."
+" from the last check. Other ignored files can stay."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 IgnoredCollisionPaths,
 {
 targetID,
 reviewID: review.id,
+savedCount: ignoredCount,
 observation: review.observed_at + "/" + checkAttempt,
 request,
 busy: offline || checking,
