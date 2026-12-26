@@ -21,6 +21,9 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// projectRetirement records the completed portion of retiring saved state.
+type projectRetirement int
+
 const (
 	// MissingProjectTTL is the time an absent workspace's private state is kept
 	// after a sweep first confirms it is missing.
@@ -31,6 +34,18 @@ const (
 	// retiredProjectPrefix names state moved out of project discovery after its
 	// expiration checks. A later sweep can finish a removal interrupted there.
 	retiredProjectPrefix = ".removed-project-"
+)
+
+const (
+	// savedProjectKept means the owner never moved the project.
+	savedProjectKept projectRetirement = iota
+	// savedProjectMoveUnconfirmed means the move did not return confirmation.
+	savedProjectMoveUnconfirmed
+	// savedProjectRetired means the move succeeded and file removal has not
+	// been confirmed complete.
+	savedProjectRetired
+	// savedProjectRemoved means the retired files were removed.
+	savedProjectRemoved
 )
 
 // SweepRemovedProjects observes workspace absence and removes expired private
@@ -191,7 +206,8 @@ func checkProjectAbsence(
 	if !missing {
 		return false, nil
 	}
-	return retireProjectState(root, state, lock)
+	outcome, err := retireProjectState(root, state, lock)
+	return outcome == savedProjectRemoved, err
 }
 
 // clearProjectAbsence resets the waiting period when the workspace reappears.
@@ -271,31 +287,38 @@ func mountDevice(path string) (uint64, error) {
 
 // retireProjectState moves the checked state as a unit before removing it.
 // The start lock protects the old inode until this operation returns.
-func retireProjectState(root *os.Root, state *State, lock *Lock) (removed bool, err error) {
+func retireProjectState(root *os.Root, state *State, lock *Lock) (outcome projectRetirement, err error) {
 	name := filepath.Base(state.Dir)
 	held, err := lock.file.Stat()
 	if err != nil {
-		return false, err
+		return savedProjectKept, err
 	}
 	current, err := root.Lstat(filepath.Join(name, "start.lock"))
 	if err != nil {
-		return false, err
+		return savedProjectKept, err
 	}
 	if !os.SameFile(held, current) {
-		return false, fmt.Errorf("project start lock changed before removing state")
+		return savedProjectKept, fmt.Errorf("project start lock changed before removing state")
 	}
 
 	parent, err := root.Open(".")
 	if err != nil {
-		return false, err
+		return savedProjectKept, err
 	}
 	defer func() { err = errors.Join(err, parent.Close()) }()
 	retired := retiredProjectPrefix + state.Record.ID
 	fd := int(parent.Fd())
 	if err := renameat.NoReplace(fd, name, fd, retired); err != nil {
-		return false, fmt.Errorf("retire project state: %w", err)
+		if errors.Is(err, fs.ErrExist) || errors.Is(err, renameat.ErrUnsupported) {
+			return savedProjectKept, fmt.Errorf("retire project state: %w", err)
+		}
+		return savedProjectMoveUnconfirmed, fmt.Errorf("retire project state: %w", err)
 	}
-	return removeRetiredProject(root, retired)
+	removed, err := removeRetiredProject(root, retired)
+	if removed {
+		return savedProjectRemoved, err
+	}
+	return savedProjectRetired, err
 }
 
 // finishRetiredRemovals retries deletion only for directories already moved
