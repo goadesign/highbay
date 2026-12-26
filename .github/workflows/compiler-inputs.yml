@@ -9,6 +9,7 @@ on:
       - '**/go.sum'
       - 'go.test.modules'
       - 'internal/scaffold/templates/**'
+      - 'internal/gomod/test_module.go'
       - 'internal/testmodule/testmodule.go'
       - 'internal/testmodule/prime.go'
       - 'internal/testmodule/testdata/legacy-model-plugin/**/*.go'
