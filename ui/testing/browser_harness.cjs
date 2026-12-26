@@ -2951,13 +2951,17 @@ async function runWorkingCopyReviewScenario(dt, input) {
     await pressEnter(tab);
     await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
   };
-  const verifySetAsideFocus = async (result) => {
-    const heading = `document.querySelector('main h1')`;
-    await wait(`document.activeElement === (${heading})`, `${result} Set aside did not return focus to the Build heading`);
+  // verifySetAsideFocus checks where focus went once a Set aside removed its
+  // request's row, and where the next Tab lands: target is the element that
+  // takes focus, named for the failure, and next is the accessible name of
+  // the control Tab reaches from there.
+  const verifySetAsideFocus = async (result, target, targetName, next) => {
+    const named = `(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent.trim())`;
+    await wait(`document.activeElement === (${target})`, `${result} Set aside did not move focus to ${targetName}`);
     await tapKey("Tab", 9);
-    await wait(`document.activeElement?.getAttribute('aria-label') === 'Pause build'`,
-      `Tab after ${result} Set aside did not reach the next Build action`);
+    await wait(`${named} === ${JSON.stringify(next)}`, `Tab after ${result} Set aside did not reach ${next}`);
   };
+  const buildHeading = `document.querySelector('main h1')`;
   await openSetAside();
   await tapKey("Escape", 27);
   await wait(`!(${dialogOpen}) && document.activeElement === (${actions}) && ${shipmentsSelected} && ${earlierFiles}`,
@@ -3141,7 +3145,72 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected} &&
     document.querySelector('[aria-label="Pause build"]:not(:disabled)') !== null`,
     "Setting the added change aside closed the service's files or its selected row");
-  await verifySetAsideFocus("a late");
+  // The request's row left while its confirmation was open, so closing it
+  // hands focus to the request now in that place, the build's remaining one,
+  // and Tab goes on to that card's agreed design.
+  await verifySetAsideFocus("a late",
+    `document.querySelector('section[aria-label="In this build"] [data-request-row] a')`,
+    "the build's remaining request", "Read design doc");
+
+  // A person who moves on while a Set aside is pending keeps that place. With
+  // the change added again, the person closes its pending confirmation and
+  // moves to the service's row; when the press then lands, the build's next
+  // target mounts the rows again, and focus returns to that row rather than
+  // to the request in the removed one's place.
+  await fixtureControl("act", { key: "offer-addition" }, "offer the change that was set aside again");
+  await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "addition-offered-again" } },
+    "publish the change offered again");
+  await wait(`(${add})?.checkVisibility({ visibilityProperty: true }) === true && !(${add}).hasAttribute('aria-disabled')`,
+    "Build did not offer the change that was set aside again");
+  await evaluate(tab, `(${add}).focus(), true`);
+  await pressEnter(tab);
+  await wait(`(${actions})?.checkVisibility({ visibilityProperty: true }) === true`,
+    "Adding the change again did not list it in the build with its actions");
+  {
+    await devtools("Fetch.enable", { patterns: [{ urlPattern: input.origin + "/build/set-aside", requestStage: "Request" }] });
+    try {
+      const paused = tab.dt.waitForEvent((event) => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+        "The page did not send Set aside");
+      await openSetAside();
+      await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+      await pressEnter(tab);
+      const { params } = await paused;
+      await tapKey("Escape", 27);
+      await wait(`!(${dialogOpen})`, "Escape did not close the pending Set aside");
+      await evaluate(tab, `(${service}).focus(), true`);
+      await devtools("Fetch.continueRequest", { requestId: params.requestId });
+    } finally {
+      await devtools("Fetch.disable");
+    }
+    await wait(`!(${included("Hold refunds for returns")}) && document.querySelector('.set-aside-notice[role="status"]') !== null`,
+      "A Set aside that landed after Close did not leave the build and say so");
+    await wait(`document.activeElement === (${service})`,
+      "A Set aside that landed after the person moved to the service's row took focus from that row");
+    await evaluate(tab, `Array.from(document.querySelectorAll('.set-aside-notice button'))
+      .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
+  }
+
+  // Setting aside the only waiting request empties Waiting, so no request
+  // takes its place: the Build heading takes focus, and Tab reaches the next
+  // Build action, Pause build.
+  await fixtureControl("act", { key: "offer-addition" }, "resume the change that was set aside");
+  await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "addition-resumed" } },
+    "publish the resumed change");
+  const waitingActions = `document.querySelector('[aria-label="Actions for waiting request Hold refunds for returns"]')`;
+  // The arriving row fades in, and its actions take focus once shown.
+  await wait(`(${waitingActions})?.checkVisibility({ visibilityProperty: true }) === true`,
+    "Build did not show the resumed change under Waiting requests");
+  await evaluate(tab, `(${waitingActions}).focus()`);
+  await tapKey("ArrowDown", 40);
+  await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+    "The waiting change's actions did not offer Set aside");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+  await pressEnter(tab);
+  await wait(`!(${dialogOpen}) && !document.querySelector('section[aria-label="Waiting requests"]') && ${earlierFiles}`,
+    "Setting aside the only waiting request did not close its confirmation and empty Waiting");
+  await verifySetAsideFocus("the last waiting request's", buildHeading, "the Build heading", "Pause build");
 
   // Pending secondary Pause must keep full opacity over its opaque muted fill
   // so its keyboard focus ring stays at full contrast while unavailable.

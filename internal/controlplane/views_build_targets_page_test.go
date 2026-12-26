@@ -477,10 +477,12 @@ await until(() => page.text(waiting).includes('Waiting behind “' + input.older
   "Build did not pick up the restored blocker through the workspace wait");
 // Closing a pending Set aside stops waiting and cancels nothing. Its outcome
 // then shows once in the page's notice, naming the request as confirmed,
-// with a link to Work and with focus and the view where the person left
-// them, and nothing is sent again.
+// with a link to Work and with the view where the person left it, and
+// nothing is sent again. Focus stays on the request's Set aside while the
+// request stays; when the request leaves, the request in its place takes it.
 const notice = ".set-aside-notice";
-const closedWhilePending = async (reply, role, text, problem) => {
+const requestLink = (title) => page.$$(waiting + " li a").find((link) => link.textContent.trim() === title);
+const closedWhilePending = async (reply, role, text, problem, focusAfter = (focused) => focused) => {
   const posted = page.sent("POST", route).length;
   await openConfirmation(page, input.olderTitle);
   await control(origin, "hold", {key: "POST " + route});
@@ -496,8 +498,10 @@ const closedWhilePending = async (reply, role, text, problem) => {
   expect(page.$$(notice).length === 1 && page.$(notice + " a")?.textContent.trim() === "Open " + home,
     "the notice did not show once with its link to " + home);
   expect(page.sent("POST", route).length === posted + 1, "a closed Set aside was sent again");
-  expect(page.win.document.activeElement === focused && page.win.location.search === view && !page.$(dialog),
-    "the page notice moved focus, changed the view or reopened the confirmation");
+  const now = page.win.document.activeElement;
+  expect(now === focusAfter(focused) && page.win.location.search === view && !page.$(dialog),
+    "the page notice moved focus, changed the view or reopened the confirmation: focus on " + now?.tagName + " " +
+    (now?.getAttribute("aria-label") ?? now?.textContent?.trim().slice(0, 60)) + ", view " + page.win.location.search);
 };
 await closedWhilePending({
   status: 500, body: {name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true},
@@ -513,7 +517,7 @@ expect(setAsideButton(page, input.olderTitle) !== undefined, "the request left W
 // sets it aside after the person closed the confirmation.
 const posted = page.sent("POST", route).length;
 await closedWhilePending(undefined, "status", "“" + input.olderTitle + "” was set aside.",
-  "a Set aside that succeeded after Close did not say so on the page");
+  "a Set aside that succeeded after Close did not say so on the page", () => requestLink(input.fixTitle));
 const action = page.sent("POST", route).slice(posted).find(item => item.status !== undefined);
 expect(action !== undefined, "the Set aside request did not finish");
 expect(action.body.agreement.change_id === input.older.ChangeID &&

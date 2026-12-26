@@ -826,6 +826,9 @@ export function BuildView({
 }
 
 // BuildAgreementList keeps each entry on its saved agreement address and omits empty lists.
+// The list is named by its label (data-request-list) and each row by its
+// request (data-request-row), so a Set aside that removes one can hand focus
+// to the request in its place, even after a later target mounts the list again.
 function BuildAgreementList({ label, agreements, onNavigate, onSetAside, disabled, focusArrival }: {
   label: string;
   agreements: readonly BuildAgreementRow[];
@@ -836,10 +839,10 @@ function BuildAgreementList({ label, agreements, onNavigate, onSetAside, disable
   focusArrival?: boolean;
 }) {
   const listID = useId();
-  return agreements.length === 0 ? null : <ul className="workspace-rows" aria-label={label}>
+  return agreements.length === 0 ? null : <ul className="workspace-rows" aria-label={label} data-request-list={label}>
     {agreements.map((item, index) => {
       const noteID = item.detail === undefined ? undefined : `${listID}-${index}`;
-      return <li key={item.id} className="project-build-agreement"
+      return <li key={item.id} className="project-build-agreement" data-request-row={item.id}
         tabIndex={focusArrival ? -1 : undefined} data-proposal-arrival={focusArrival ? `agreed:${item.id}` : undefined}>
         <WorkspaceLink address={item.address} onNavigate={onNavigate}>
           <strong>{item.title}</strong>

@@ -122119,7 +122119,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("section", { className: "b
 headerAction
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "build-membership", children: [
-requests.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("ul", { children: requests.map(({ id, title, address, detail, action }) => /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("li", { children: [
+requests.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("ul", { "data-request-list": "In this build", children: requests.map(({ id, title, address, detail, action }) => /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("li", { "data-request-row": id, children: [
 /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(WorkspaceLink, { address, onNavigate, children: title }),
 detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("small", { children: detail })
@@ -130409,6 +130409,19 @@ select
 function focusLeftPage() {
 return document.activeElement === null || document.activeElement === document.body;
 }
+function setAsideOrigin() {
+let row = document.activeElement?.closest("[data-request-row]") ?? null, list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
+if (!(row === null || list2 === null || name === void 0 || request === void 0))
+return { list: name, request, index: requestRows(list2).indexOf(row), address: window.location.href };
+}
+function setAsideRowLeft(origin) {
+let list2 = requestList(origin.list);
+return list2 === void 0 || !requestRows(list2).some((row) => row.dataset.requestRow === origin.request);
+}
+function setAsideRowFocus(origin) {
+let list2 = origin === void 0 ? void 0 : requestList(origin.list), rows = list2 === void 0 ? [] : requestRows(list2);
+return origin === void 0 || rows.some((row2) => row2.dataset.requestRow === origin.request) ? setAsideFocusTarget() : rows[Math.min(origin.index, rows.length - 1)]?.querySelector("a[href]") ?? setAsideFocusTarget();
+}
 function setAsideFocusTarget() {
 let view = document.getElementById("highbay-workspace-view");
 return view === null ? null : [
@@ -130423,6 +130436,12 @@ bounds.left + Math.min(bounds.width / 2, 8),
 bounds.top + bounds.height / 2
 ) ?? null);
 }) ?? null;
+}
+function requestList(name) {
+return Array.from(document.querySelectorAll("[data-request-list]")).find((list2) => list2.dataset.requestList === name);
+}
+function requestRows(list2) {
+return Array.from(list2.children).filter((child) => child instanceof HTMLElement && child.hasAttribute("data-request-row"));
 }
 
 var import_jsx_runtime72 = __toESM(require_jsx_runtime());
@@ -131013,12 +131032,13 @@ files?.pane
 }
 function BuildAgreementList({ label, agreements, onNavigate, onSetAside, disabled, focusArrival }) {
 let listID = (0, import_react49.useId)();
-return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("ul", { className: "workspace-rows", "aria-label": label, children: agreements.map((item, index2) => {
+return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("ul", { className: "workspace-rows", "aria-label": label, "data-request-list": label, children: agreements.map((item, index2) => {
 let noteID = item.detail === void 0 ? void 0 : "".concat(listID, "-").concat(index2);
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(
 "li",
 {
 className: "project-build-agreement",
+"data-request-row": item.id,
 tabIndex: focusArrival ? -1 : void 0,
 "data-proposal-arrival": focusArrival ? "agreed:".concat(item.id) : void 0,
 children: [
@@ -131098,7 +131118,14 @@ shown2.current = selection;
 let waitingOn = (0, import_react50.useRef)(void 0), own2 = attempt !== void 0 && attempt.selection === selection ? attempt : void 0, pending = own2 !== void 0 && own2.outcome === void 0, problem = own2?.outcome?.kind === "refused" || own2?.outcome?.kind === "unconfirmed" ? own2.outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "The change may still go through. Before trying again, check in ".concat(home, " whether this request is ") + "".concat(selection?.kind === "waiting" ? "under Waiting requests" : "in the build", " or under Set aside."), title = closeOnly ? unconfirmed ? "No confirmation received" : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available" : "Set this request aside?";
 (0, import_react50.useLayoutEffect)(() => {
 closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
-}, [closeOnly]), (0, import_react50.useEffect)(() => {
+}, [closeOnly]);
+let origin = (0, import_react50.useRef)(void 0), held = (0, import_react50.useRef)(void 0);
+(0, import_react50.useLayoutEffect)(() => {
+selection !== void 0 ? (origin.current = setAsideOrigin(), held.current = void 0) : held.current = origin.current !== void 0 && !setAsideRowLeft(origin.current) ? origin.current : void 0;
+}, [selection]), (0, import_react50.useLayoutEffect)(() => {
+let row = held.current;
+row === void 0 || !setAsideRowLeft(row) || (held.current = void 0, focusLeftPage() && window.location.href === row.address && setAsideRowFocus(row)?.focus({ preventScroll: !0 }));
+}), (0, import_react50.useEffect)(() => {
 selection === void 0 && setAttempt(void 0);
 }, [selection]);
 let close = () => {
@@ -131121,7 +131148,7 @@ open: selection !== void 0,
 title,
 description: selection?.title,
 onClose: close,
-returnFocusTo: setAsideFocusTarget,
+returnFocusTo: () => setAsideRowFocus(origin.current),
 footer: closeOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "build-confirm-actions", children: [
 keep === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "primary", onClick: close, children: keep }),
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(

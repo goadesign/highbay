@@ -73,13 +73,17 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	})
 	// offer-addition makes the second change ready, so Build offers Add to
 	// this build now; AddToBuild then makes it the build's design source.
+	// Offering it again after it was set aside resumes it.
 	ps.act("offer-addition", func() {
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
 		journey.addition = &genhighbay.BuildAgreement{ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision}
-		fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
-			ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision, Summary: additionTitle,
-		})
+		if !slices.ContainsFunc(fixture.summaries,
+			func(summary *genhighbay.AgreedChangeSummary) bool { return summary.ChangeID == addition.ChangeID }) {
+			fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
+				ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision, Summary: additionTitle,
+			})
+		}
 	})
 	// new-build replaces the open build with a new numbered build: its start
 	// time and target change, and the new build starts active.
@@ -186,12 +190,23 @@ func (fixture checkedWorkingCopyPageFixture) AddToBuild(
 	return fixture.progress, nil
 }
 
-// SetAsideChange accepts the build's next target without the added change,
-// the last of two or more on the target the page showed.
+// SetAsideChange sets the waiting change aside, or accepts the build's next
+// target without the added change, the last of two or more on the target the
+// page showed.
 func (fixture checkedWorkingCopyPageFixture) SetAsideChange(
 	ctx context.Context, p *genhighbay.SetAsideChangePayload,
 ) (*genhighbay.WorkspaceOverview, error) {
 	fixture.mu.Lock()
+	if _, waiting := p.From.AsWaiting(); waiting {
+		addition := fixture.journey.addition
+		if addition == nil || *p.Agreement != *addition {
+			fixture.mu.Unlock()
+			return nil, genhighbay.MakeConflict(errors.New("the page did not set aside the waiting change"))
+		}
+		fixture.journey.addition = nil
+		fixture.mu.Unlock()
+		return fixture.GetWorkspace(ctx)
+	}
 	agreements := fixture.progress.Target.Agreements
 	base, current := p.From.AsCurrentTarget()
 	if !current || base.TargetID != fixture.progress.Target.ID || len(agreements) < 2 ||
