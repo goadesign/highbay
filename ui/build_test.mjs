@@ -11754,17 +11754,113 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(agentsMarkup.includes(">Models</button>"), "the shared Agents panel keeps the labeled Models action");
   assert.ok(agentsMarkup.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
 
-  // A terminal role that disappeared from GetWorkspace must render the stopped
-  // empty state instead of clinging to a stale has_terminal snapshot.
-  const staleOverlayProps = {
+  // True disappearance (a handle absent from GetWorkspace) renders no terminal
+  // pane and never fabricates a stopped/ended role or Start button;
+  // reconcileRoles returns the dock to Activity. Confirmed stopped/ended,
+  // unknown, and errored roles render their truthful empty states instead.
+  const vanishedOverlayProps = {
     ...overlayProps,
     workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [] } },
   };
-  const staleTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, staleOverlayProps));
-  assert.ok(staleTerminalMarkup.includes('class="highbay-terminal-empty"'),
-    "a vanished terminal handle renders the stopped empty state rather than stale has_terminal");
-  assert.equal(staleTerminalMarkup.includes('class="highbay-terminal-pane"'), false,
+  const vanishedTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, vanishedOverlayProps));
+  assert.equal(vanishedTerminalMarkup.includes('class="highbay-terminal-pane"'), false,
     "a vanished terminal handle must not mount a live terminal pane");
+  assert.equal(vanishedTerminalMarkup.includes('class="highbay-terminal-empty"'), false,
+    "a vanished terminal handle must not fabricate a stopped empty state");
+  assert.equal(vanishedTerminalMarkup.includes(">Start Builder<"), false,
+    "a vanished terminal handle must not offer a fabricated Start button");
+
+  const stoppedBuilderRole = {
+    ...overlayProps.workspace.team.roles[0],
+    has_terminal: false, terminal_managed: false, availability: "stopped", state: "ended", assignment: "unread",
+  };
+  const stoppedTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
+    ...overlayProps,
+    workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [stoppedBuilderRole] } },
+  }));
+  assert.ok(stoppedTerminalMarkup.includes('class="highbay-terminal-empty"'),
+    "a confirmed stopped role keeps its terminal empty state");
+  assert.ok(stoppedTerminalMarkup.includes("Builder stopped before finishing its current assignment."),
+    "a confirmed stopped role explains why it is stopped");
+  assert.ok(stoppedTerminalMarkup.includes(">Start Builder<"),
+    "a confirmed stopped role offers Start Builder");
+  assert.equal(stoppedTerminalMarkup.includes(">Restart Builder<"), false,
+    "a non-error stopped role must not offer Restart");
+
+  const unknownBuilderRole = {
+    ...stoppedBuilderRole, availability: "unknown", state: "unknown",
+  };
+  const unknownTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
+    ...overlayProps,
+    workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [unknownBuilderRole] } },
+  }));
+  assert.ok(unknownTerminalMarkup.includes("Status is currently unavailable for Builder."),
+    "an unknown role shows truthful uncertainty");
+  assert.equal(unknownTerminalMarkup.includes(">Start Builder<"), false,
+    "an unknown role must not offer Start");
+  assert.equal(unknownTerminalMarkup.includes(">Restart Builder<"), false,
+    "an unknown role must not offer Restart");
+
+  const erroredBuilderRole = {
+    ...stoppedBuilderRole, state: "error",
+  };
+  const erroredTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
+    ...overlayProps,
+    workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [erroredBuilderRole] } },
+  }));
+  assert.ok(erroredTerminalMarkup.includes("Builder stopped with error."),
+    "an errored stopped role names the error");
+  assert.ok(erroredTerminalMarkup.includes(">Restart Builder<"),
+    "an errored role preserves intentional Restart");
+  assert.equal(erroredTerminalMarkup.includes(">Start Builder<"), false,
+    "an errored role uses Restart rather than Start");
+
+  // Errored Architect names the error beside Restart rather than "no terminal yet".
+  const erroredGuideRole = {
+    role: "guide", handle: "guide-1", state: "error", attention: "error", assignment: "nothing_owed",
+    has_terminal: false, terminal_managed: false, availability: "stopped",
+  };
+  agents.state.terminal = erroredGuideRole;
+  const erroredGuideMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
+    ...overlayProps,
+    workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [erroredGuideRole] } },
+  }));
+  assert.ok(erroredGuideMarkup.includes("Architect stopped with error."),
+    "an errored Architect states that it stopped with error");
+  assert.equal(erroredGuideMarkup.includes("no terminal yet"), false,
+    "an errored Architect must not say it has no terminal yet beside Restart");
+  assert.ok(erroredGuideMarkup.includes(">Restart Architect<"),
+    "an errored Architect offers Restart Architect");
+
+  // A stopped role with nothing owed states its terminal stopped without claiming an unfinished assignment.
+  const nothingOwedBuilder = { ...stoppedBuilderRole, assignment: "nothing_owed" };
+  agents.state.terminal = nothingOwedBuilder;
+  const nothingOwedMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
+    ...overlayProps,
+    workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [nothingOwedBuilder] } },
+  }));
+  assert.ok(nothingOwedMarkup.includes("Builder’s terminal stopped."),
+    "a stopped role with nothing owed states that its terminal stopped");
+  assert.equal(nothingOwedMarkup.includes("before finishing its current assignment"), false,
+    "a role with nothing owed must not claim an unfinished assignment");
+  assert.ok(nothingOwedMarkup.includes(">Start Builder<"),
+    "a stopped role with nothing owed can still start on demand");
+
+  // An unassigned Skeptic explains that it starts for proposal review, not a build.
+  const idleSkepticRole = {
+    role: "skeptic", handle: "skeptic-1", state: "ended", attention: "none", assignment: "no_work",
+    has_terminal: false, terminal_managed: false, availability: "stopped",
+  };
+  agents.state.terminal = idleSkepticRole;
+  const idleSkepticMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
+    ...overlayProps,
+    workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [idleSkepticRole] } },
+  }));
+  assert.ok(idleSkepticMarkup.includes("Skeptic starts automatically when a proposal is ready for review."),
+    "an unassigned Skeptic describes independent proposal review, not builds");
+  assert.equal(idleSkepticMarkup.includes("when a build needs it"), false,
+    "the Skeptic must not claim to depend on a build");
+  agents.state.terminal = overlayProps.workspace.team.roles[0];
 
   // The reference opens as a side detail pane beside the work, never a modal:
   // nothing covers the stage, and the term list renders inside the pane.
@@ -18791,6 +18887,180 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
 
+  // 3b. start_team_role 409 reconciliation across all four owners:
+  // - Sibling service running never clears this service's Start refusal.
+  // - Exact role+service confirmed live on 409 clears modelActionFailure (no
+  //   stale alert or later zombie alert) without faking success on modelDraft.
+  // - Non-live 409 (unknown observation or failed refresh) preserves the
+  //   conflict explanation across TerminalPane, Models, Activity, and message
+  //   recovery alongside each surface's actual refreshed state.
+  let nextStartResult = { ok: true, result: {} };
+  let refreshedRoles = [];
+  let failRefresh = false;
+  const conflictRequests = [];
+  const conflictCtrl = agentsCtrlMod.createAgentsController({
+    request: async (op, payload) => {
+      conflictRequests.push({ op, payload });
+      if (op === "start_team_role") return nextStartResult;
+      if (op === "set_team_agent_choice") return { ok: true, result: {} };
+      return { ok: true, result: {} };
+    },
+    refresh: async () => {
+      if (failRefresh) return false;
+      conflictCtrl.reconcileRoles(refreshedRoles, []);
+      return true;
+    },
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  const stoppedOrdersRole = {
+    ...stoppedBuilder, handle: "builder-orders", service_key: "orders", state: "ended", assignment: "unread",
+  };
+  const runningBillingRole = {
+    ...healthyBuilder, handle: "builder-billing", service_key: "billing", availability: "running",
+  };
+  const runningOrdersRole = {
+    ...healthyBuilder, handle: "builder-orders", service_key: "orders", availability: "running",
+  };
+  nextStartResult = { ok: false, kind: "server", status: 503, message: "Herdr Core is unreachable" };
+  await conflictCtrl.startModelRole("builder", "orders");
+  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Herdr Core is unreachable");
+  conflictCtrl.reconcileRoles([runningBillingRole, stoppedOrdersRole], []);
+  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Herdr Core is unreachable",
+    "a sibling service running must never clear Builder · Orders's Start refusal");
+
+  // 409 where the exact role+service is already live clears the refusal while
+  // keeping an unsaved draft intact (not faking a successful launch).
+  const draftChoice = { client: "codex", program: "/bin/codex", model: "gpt-5.4" };
+  conflictCtrl.setModelDraftChoice("builder", draftChoice);
+  nextStartResult = { ok: false, kind: "server", status: 409, message: "this agent is already running" };
+  refreshedRoles = [runningOrdersRole];
+  await conflictCtrl.startModelRole("builder", "orders");
+  assert.equal(conflictCtrl.state.modelActionFailure, null,
+    "409 already-running cleared once refresh confirms the exact role and service are live");
+  assert.deepEqual(conflictCtrl.state.modelDraft.builder, draftChoice,
+    "409 must not be treated as a successful start that discards an unsaved draft");
+
+  // 409 where host.refresh() fails preserves the conflict message.
+  failRefresh = true;
+  await conflictCtrl.startModelRole("builder", "orders");
+  assert.equal(conflictCtrl.state.modelActionFailure?.message, "this agent is already running",
+    "a failed refresh after 409 must keep the refusal visible");
+  failRefresh = false;
+
+  // 409 unconfirmed stop (unknown/unknown): all four owners explain the conflict
+  // alongside the actual unknown state (and offer no Start button).
+  const unknownSkeptic = {
+    role: "skeptic", handle: "skeptic-1", state: "unknown", attention: "none", assignment: "unread",
+    has_terminal: false, terminal_managed: false, availability: "unknown",
+  };
+  const unconfirmedMsg = "Highbay cannot confirm that the Skeptic stopped. Reconnect the existing session to Project channel if it is available.";
+  nextStartResult = { ok: false, kind: "server", status: 409, message: unconfirmedMsg };
+  refreshedRoles = [unknownSkeptic];
+  await conflictCtrl.startModelRole("skeptic");
+  assert.equal(conflictCtrl.state.modelActionFailure?.message, unconfirmedMsg,
+    "409 unconfirmed stop must preserve modelActionFailure when refreshed state is unknown");
+
+  // Owner 1: Models shows Status unavailable + the conflict explanation (no Start).
+  const modelsConflictHtml = renderToStaticMarkup(React.createElement(models.ModelsView, {
+    team: { roles: [unknownSkeptic], saved_choices: {}, max_parallel_builders: 1 },
+    options: {
+      agents: [{ client: "codex", program: "/bin/codex", title: "Codex", models: [], launch_options_status: "reported", yolo_supported: false }],
+      build_roles: ["builder", "test_writer"], suggested_choices: {},
+    },
+    draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
+    actionFailure: conflictCtrl.state.modelActionFailure, pendingAction: null,
+    restartFailure: null, refreshing: false, working: false,
+  }));
+  assert.match(modelsConflictHtml, /Status unavailable/, "Models shows the actual unknown state");
+  assert.doesNotMatch(modelsConflictHtml, />Start Skeptic</, "Models removes Start when availability is unknown");
+  assert.match(modelsConflictHtml, /role="alert" class="model-error">Couldn&#x27;t start Skeptic\. Highbay cannot confirm that the Skeptic stopped/,
+    "Models keeps the 409 conflict explanation visible");
+
+  // Owner 2: Activity shows the conflict explanation on Skeptic's row.
+  const activityMod = bundleModule("src/workspace-activity.tsx");
+  conflictCtrl.state.open = true;
+  conflictCtrl.state.tab = "activity";
+  conflictCtrl.state.terminal = null;
+  const activityConflictHtml = renderToStaticMarkup(React.createElement(activityMod.WorkspaceActivity, {
+    address: { kind: "project" }, stage: "project",
+    observed: [{
+      subject: { type: "project", value: {} },
+      work: [{
+        actor: {
+          type: "agent",
+          value: { role: "skeptic", handle: "skeptic-1", state: { type: "stopped", value: { reason: "stopped", last_report: { type: "none", value: {} } } } },
+        },
+      }],
+    }],
+    stageAgents: [], showAgents: true, agentsAttention: false, agentsWorking: false, working: new Set(),
+    workspace: {
+      version: "v1",
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
+      designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+    },
+    changes: [], serviceTitles, singleServiceKey: undefined, agents: conflictCtrl, disabled: false, disconnected: false,
+    onNavigate: () => {}, channel: null, terminals: null,
+  }));
+  assert.match(activityConflictHtml, /Couldn&#x27;t start Skeptic\. Highbay cannot confirm that the Skeptic stopped/,
+    "Activity keeps the 409 conflict explanation visible on the unknown role");
+
+  // Owner 3: TerminalPane (via WorkspaceOverlays) shows Status unavailable + conflict alert (no Start).
+  const overlaysMod = bundleModule("src/workspace-overlays.tsx");
+  const adoptionStub = bundleModule("src/workspace-adoption-controller.ts").createAdoptionController({});
+  const companionStub = bundleModule("src/workspace-companion-controller.ts").createCompanionController({});
+  conflictCtrl.state.terminal = unknownSkeptic;
+  const terminalConflictHtml = renderToStaticMarkup(React.createElement(overlaysMod.WorkspaceOverlays, {
+    address: { kind: "project" }, backgroundWork: [], stageAgents: [], working: new Set(), disabled: false,
+    buildAvailability: "available", buildToPause: undefined, onClosePauseBuild: () => {},
+    setAside: undefined, includedSetAside: [], onCloseSetAside: () => {},
+    card: undefined, selected: null, mergedDesign: null,
+    session: { project_name: "Shop", authenticated: true, workspace_dir: "/tmp/shop", draft_scope: "s1", mode: "ready" },
+    workspace: {
+      version: "v1",
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
+      designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+    },
+    changes: [], buildStatus: undefined, serviceTitles, singleServiceKey: undefined,
+    adoption: adoptionStub, agents: conflictCtrl, companion: companionStub,
+    onNavigate: () => {}, onRender: () => {},
+  }));
+  assert.doesNotMatch(terminalConflictHtml, /Status is currently unavailable for Skeptic\./,
+    "TerminalPane avoids repeating the generic unavailable label when showing the actual Start failure");
+  assert.doesNotMatch(terminalConflictHtml, />Start Skeptic</);
+  assert.match(terminalConflictHtml, /role="alert">Couldn&#x27;t start Skeptic\. Highbay cannot confirm that the Skeptic stopped/,
+    "TerminalPane keeps the 409 conflict explanation visible");
+
+  // Owner 4: DeliveryStatusLine keeps explaining a 409 unconfirmed stop on an offline receipt.
+  const skepticMsg = {
+    id: "#shop:42", seq: 42, target: "#shop", sender: "you", sender_role: "you",
+    recipient: { type: "one", value: "skeptic-1" }, text: "@skeptic-1 check?",
+    mentions: [{ handle: "skeptic-1", role: "skeptic" }], sent_at_ms: Date.now(),
+  };
+  const skepticMsgKey = conv.teamMessageRefKey(conv.teamMessageToRef(skepticMsg));
+  await conflictCtrl.startModelRole("skeptic", undefined, undefined, skepticMsgKey);
+  const unknownTracker = conv.messageDeliveryStatus([skepticMsg], [unknownSkeptic], "#shop");
+  assert.equal(unknownTracker?.phase, "offline");
+  const deliveryConflictHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
+    tracker: unknownTracker, serviceTitles,
+    startRole: { onStart: () => {}, pending: null, failure: conflictCtrl.state.modelActionFailure },
+  }));
+  assert.match(deliveryConflictHtml, /Skeptic status unavailable/);
+  assert.doesNotMatch(deliveryConflictHtml, />Start Skeptic</);
+  assert.match(deliveryConflictHtml, /role="alert">Couldn&#x27;t start Skeptic\. Highbay cannot confirm that the Skeptic stopped/,
+    "DeliveryStatusLine keeps the 409 conflict explanation visible on an unknown role");
+
+  // Intentional Restart clears any earlier Start refusal for that same role/service.
+  nextStartResult = { ok: false, kind: "server", status: 503, message: "temporary outage" };
+  await conflictCtrl.startModelRole("builder", "billing");
+  assert.equal(conflictCtrl.state.modelActionFailure?.message, "temporary outage");
+  await conflictCtrl.restartTerminal(crashedManagedBuilder);
+  assert.equal(conflictCtrl.state.modelActionFailure, null,
+    "restarting the same role and service clears its prior Start refusal");
+
   // The Architect's toggle shows its saved permission for the executable on
   // screen. Unattended saved for A stays off after a switch to B, even when a
   // suggestion read earlier says B would skip prompts, and shows on again
@@ -23836,6 +24106,184 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     flushRAF();
     assert.equal(dom.window.document.activeElement === openerBtn, true,
       "closing a terminal opened from a stage button while the dock was open returns focus to that stage button");
+
+    // 2b. reconcileRoles owns true terminal disappearance: returns cleanly to
+    // Activity and focuses the Activity tab when focus was inside the terminal,
+    // never steals moved focus, keeps state.opener for close(), and leaves
+    // confirmed stopped/ended or unknown roles open in the terminal pane.
+    const dockEl = dom.window.document.createElement("aside");
+    dockEl.id = "highbay-agents";
+    const activityTabBtn = dom.window.document.createElement("button");
+    activityTabBtn.setAttribute("role", "tab");
+    activityTabBtn.setAttribute("aria-selected", "true");
+    const terminalSection = dom.window.document.createElement("section");
+    terminalSection.className = "workspace-terminal";
+    const insideTermBtn = dom.window.document.createElement("button");
+    terminalSection.appendChild(insideTermBtn);
+    dockEl.appendChild(activityTabBtn);
+    dockEl.appendChild(terminalSection);
+    dom.window.document.body.appendChild(dockEl);
+
+    ctrl.openTerminal(guideRole, openerBtn);
+    assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle);
+    // Confirmed stopped/ended keeps the terminal pane open.
+    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, availability: "stopped", state: "ended" }]);
+    assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
+      "confirmed stopped/ended keeps the terminal open in place");
+    // Unknown observation keeps the terminal pane open.
+    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, availability: "unknown", state: "unknown" }]);
+    assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
+      "unknown observation keeps the terminal open in place");
+    // True disappearance returns to Activity and moves focus from the vanished terminal.
+    insideTermBtn.focus();
+    ctrl.reconcileRoles([]);
+    assert.equal(ctrl.state.visibleTerminalHandle, undefined,
+      "true disappearance closes the vanished terminal and returns to Activity");
+    assert.equal(ctrl.state.terminal, null);
+    flushRAF();
+    assert.equal(dom.window.document.activeElement === activityTabBtn, true,
+      "true disappearance returns focus to the Activity tab when focus was inside the terminal");
+
+    // When focus already moved outside .workspace-terminal, disappearance never steals it,
+    // and closing the dock still restores focus to state.opener.
+    ctrl.openTerminal(guideRole, openerBtn);
+    otherBtn.focus();
+    ctrl.reconcileRoles([]);
+    flushRAF();
+    assert.equal(dom.window.document.activeElement === otherBtn, true,
+      "true disappearance must not steal focus the user already moved outside the terminal");
+    dom.window.document.body.focus();
+    ctrl.close();
+    flushRAF();
+    assert.equal(dom.window.document.activeElement === openerBtn, true,
+      "true disappearance preserves state.opener so closing the dock still restores focus");
+    dockEl.remove();
+
+    // 2c. TerminalPane read-only autoFocus consumption + Start vs Restart clicks.
+    let termFocusCalls = 0;
+    const xtermBuilt = buildSync({
+      entryPoints: [path.join(dirname, "src/ui/terminal.tsx")],
+      bundle: true, format: "cjs", platform: "node", write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@xterm/*"],
+    });
+    const terminalModObj = { exports: {} };
+    const terminalCtx = {
+      module: terminalModObj, exports: terminalModObj.exports,
+      AbortController, URL, URLSearchParams, Intl, Date, TextEncoder, TextDecoder, setTimeout, clearTimeout,
+      HTMLInputElement: dom.window.HTMLInputElement,
+      HTMLSelectElement: dom.window.HTMLSelectElement,
+      navigator: { platform: "MacIntel" }, ...domGlobals,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@xterm/xterm") {
+          return {
+            Terminal: class {
+              constructor() {
+                this.cols = 80;
+                this.rows = 24;
+                this.parser = { registerOscHandler() {} };
+                this.buffer = { active: { baseY: 0, viewportY: 0 } };
+              }
+              loadAddon() {}
+              open() {}
+              focus() { termFocusCalls++; }
+              dispose() {}
+              write(_b, cb) { cb?.(); }
+              resize() {}
+              scrollToBottom() {}
+              onData() {}
+              onResize() {}
+              onScroll() {}
+              attachCustomKeyEventHandler() {}
+              registerLinkProvider() {}
+              getSelection() { return ""; }
+            },
+          };
+        }
+        if (name === "@xterm/addon-fit") {
+          return { FitAddon: class { fit() {} } };
+        }
+        return uiRequire(name);
+      },
+    };
+    terminalCtx.globalThis = terminalCtx;
+    vm.runInNewContext(xtermBuilt.outputFiles[0].text, terminalCtx);
+    const terminalMod = terminalModObj.exports;
+    const termHost = dom.window.document.createElement("div");
+    dom.window.document.body.appendChild(termHost);
+    const termRoot = createRoot(termHost);
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    let consumedAutoFocus = 0;
+    let escapedFocus = 0;
+    const readOnlyRole = {
+      role: "skeptic", handle: "skeptic-attached", state: "waiting", attention: "none", assignment: "unread",
+      has_terminal: true, terminal_managed: false, availability: "connected",
+    };
+    const renderTerminalPane = (props) => {
+      ReactDOM.flushSync(() => {
+        termRoot.render(React.createElement(terminalMod.TerminalPane, {
+          role: "skeptic",
+          roleState: readOnlyRole,
+          autoFocus: true,
+          onConsumeAutoFocus: () => { consumedAutoFocus++; },
+          onCreateTicket: async () => ({ ok: false, message: "fixture" }),
+          onFocusEscape: () => { escapedFocus++; },
+          ...props,
+        }));
+      });
+    };
+    renderTerminalPane({ autoFocus: true, roleState: readOnlyRole });
+    assert.equal(consumedAutoFocus, 1,
+      "read-only TerminalPane consumes pending autoFocus immediately on mount");
+    assert.equal(escapedFocus, 1,
+      "read-only TerminalPane routes pending autoFocus to onFocusEscape");
+    assert.equal(termFocusCalls, 0,
+      "read-only TerminalPane must never focus the xterm input");
+    otherBtn.focus();
+    renderTerminalPane({
+      autoFocus: false,
+      roleState: { ...readOnlyRole, terminal_managed: true, availability: "running" },
+    });
+    assert.equal(termFocusCalls, 0,
+      "a later flip from read-only to writable must not focus xterm after autoFocus was consumed");
+    assert.equal(dom.window.document.activeElement === otherBtn, true,
+      "a later flip from read-only to writable must not steal focus after autoFocus was consumed");
+
+    // Clicking Start Builder calls start_team_role (never restart_team_role) with
+    // scoped service_key; clicking Restart Builder on an errored role calls restart_team_role.
+    const termClicks = [];
+    const stoppedOrdersTerm = {
+      role: "builder", handle: "builder-orders", service_key: "orders", state: "ended", attention: "none",
+      assignment: "unread", has_terminal: false, terminal_managed: false, availability: "stopped",
+    };
+    const erroredBillingTerm = {
+      role: "builder", handle: "builder-billing", service_key: "billing", state: "error", attention: "error",
+      assignment: "unread", has_terminal: false, terminal_managed: false, availability: "stopped",
+    };
+    renderTerminalPane({
+      role: "builder", roleState: stoppedOrdersTerm, autoFocus: false,
+      onStart: () => { termClicks.push("start:orders"); },
+      onRestart: () => { termClicks.push("restart:orders"); },
+    });
+    const startBtn = Array.from(termHost.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Start Builder");
+    assert.ok(startBtn, "stopped non-error Builder renders Start Builder");
+    ReactDOM.flushSync(() => { startBtn.click(); });
+    assert.deepEqual(termClicks, ["start:orders"],
+      "clicking Start Builder calls onStart (start_team_role), never onRestart");
+
+    renderTerminalPane({
+      role: "builder", roleState: erroredBillingTerm, autoFocus: false,
+      onStart: () => { termClicks.push("start:billing"); },
+      onRestart: () => { termClicks.push("restart:billing"); },
+    });
+    const restartBtn = Array.from(termHost.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Restart Builder");
+    assert.ok(restartBtn, "errored Builder renders Restart Builder");
+    ReactDOM.flushSync(() => { restartBtn.click(); });
+    assert.deepEqual(termClicks, ["start:orders", "restart:billing"],
+      "clicking Restart Builder on an errored role preserves intentional onRestart");
+    ReactDOM.flushSync(() => { termRoot.unmount(); });
+    termHost.remove();
 
     // 3. Mounted ArrivalToast: 7s auto-tuck timer pauses on pointerenter / focus and resumes on leave / blur.
     const host = dom.window.document.getElementById("root");

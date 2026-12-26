@@ -586,6 +586,14 @@ summary:focus-visible {
   gap: 0.5rem;
   padding: 1rem 1.25rem;
 }
+.highbay-terminal-empty > .highbay-terminal-pane-label {
+  align-self: stretch;
+}
+.highbay-terminal-empty > [role="alert"] {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
 
 /* Native Modal <dialog> and Right-Hand Side Sheet */
 .highbay-modal {

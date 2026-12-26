@@ -88,6 +88,8 @@ type teamServiceFixture struct {
 	typed int
 	// restartErr is what RestartRole returns.
 	restartErr error
+	// startRole, when set, handles StartRole after recording the call.
+	startRole func(context.Context, *genhighbay.StartTeamRolePayload) error
 	// ticketErr, when set, makes CreateTerminalTicket refuse with that error.
 	ticketErr error
 	// wakeErr is returned when a saved brief cannot reach the Architect.
@@ -318,10 +320,14 @@ func (f *teamServiceFixture) StopLegacyCleanupWorker(_ context.Context, handle s
 }
 
 // StartRole records the selected role without emulating process ownership.
-func (f *teamServiceFixture) StartRole(_ context.Context, p *genhighbay.StartTeamRolePayload) error {
+func (f *teamServiceFixture) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePayload) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.calls = append(f.calls, "start-role:"+p.Role)
+	hook := f.startRole
+	f.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, p)
+	}
 	return nil
 }
 

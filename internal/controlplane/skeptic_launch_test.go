@@ -294,8 +294,32 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	page.act("terminal ended stale", func() {
 		team.mu.Lock()
 		team.ticketErr = genhighbay.MakeTerminalUnavailable(errors.New("The Skeptic has no live terminal."))
+		team.startRole = func(context.Context, *genhighbay.StartTeamRolePayload) error {
+			// Simulate another tab launching the Skeptic right before this click:
+			// start_team_role refuses with 409 without killing the live reviewer.
+			team.mu.Lock()
+			team.ticketErr = nil
+			team.mu.Unlock()
+			setSkepticWithTerminal("running", "working", "none", "subscribed", true, true)
+			return genhighbay.MakeConflict(errors.New("this agent is already running"))
+		}
 		team.mu.Unlock()
 		setSkeptic("stopped", "ended", "none", "unconfirmed")
+	})
+	page.act("terminal ended conflict unknown", func() {
+		team.mu.Lock()
+		team.ticketErr = genhighbay.MakeTerminalUnavailable(errors.New("The Skeptic has no live terminal."))
+		team.startRole = func(context.Context, *genhighbay.StartTeamRolePayload) error {
+			setSkeptic("unknown", "unknown", "none", "unconfirmed")
+			return genhighbay.MakeConflict(errors.New("Highbay cannot confirm that the Skeptic stopped. Reconnect the existing session to Project channel if it is available."))
+		}
+		team.mu.Unlock()
+		setSkeptic("stopped", "ended", "none", "unconfirmed")
+	})
+	page.act("terminal vanished", func() {
+		team.mu.Lock()
+		team.snapshot.Roles = nil
+		team.mu.Unlock()
 	})
 	const openRecovery = `
 const search = "?change=" + input.change + "&revision=" + input.revision + "&focus=review-recovery";
@@ -358,7 +382,9 @@ expect(!page.$("[data-review-recovery] button"), "terminal-less reconnect must n
 expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
   "terminal-less reconnect must preserve Agree without review");
 
-// Stale terminal: open the managed terminal, then end it on the server.
+// Stale terminal: open the managed terminal, end it on the server, then prove
+// Start Skeptic calls start_team_role (never restart_team_role) and recovers
+// cleanly on both a 409 concurrent launch and a 409 unconfirmed stop.
 await control(origin, "act", { key: "connection unconfirmed managed" });
 const staleTrigger = await until(() => page.$("[data-review-recovery] button"),
   "managed reconnect button should return before stale-terminal transition");
@@ -371,6 +397,45 @@ await until(() => page.$('#highbay-agents .highbay-terminal-empty[data-role="ske
   "ending a live terminal should switch the terminal pane to its stopped empty state");
 await until(() => page.$("[data-review-recovery] button")?.textContent.trim() === "Retry review",
   "ending the Skeptic terminal should replace Open Skeptic terminal with Retry review");
+const startBtn = await until(() => page.$$('#highbay-agents .highbay-terminal-empty button')
+  .find((button) => button.textContent.trim() === "Start Skeptic"),
+  "confirmed stopped Skeptic should offer Start Skeptic");
+startBtn.click();
+await until(() => page.$('#highbay-agents .highbay-terminal-pane[data-role="skeptic"]'),
+  "409 already-running on Start Skeptic should refresh and reveal the live Skeptic terminal");
+expect(!page.$('#highbay-agents .workspace-terminal-toolbar [role="alert"]'),
+  "409 already-running must not leave a stale error banner on the live terminal");
+
+// A 409 unconfirmed stop transitions to unknown status, removes Start Skeptic,
+// and shows the actual failure without repeating the generic unavailable label.
+await control(origin, "act", { key: "terminal ended conflict unknown" });
+const startBtnUnknown = await until(() => page.$$('#highbay-agents .highbay-terminal-empty button')
+  .find((button) => button.textContent.trim() === "Start Skeptic"),
+  "confirmed stopped Skeptic should offer Start Skeptic before unconfirmed-stop test");
+startBtnUnknown.click();
+await until(() => (page.$('#highbay-agents .highbay-terminal-empty [role="alert"]')?.textContent ?? "")
+  .includes("Highbay cannot confirm that the Skeptic stopped"),
+  "409 unconfirmed stop must explain the conflict in the empty terminal body");
+expect(!page.$$('#highbay-agents .highbay-terminal-empty button').some((b) => b.textContent.trim() === "Start Skeptic"),
+  "unknown status after 409 must not offer Start Skeptic");
+expect(!page.text('#highbay-agents .highbay-terminal-empty').includes("Status is currently unavailable for Skeptic."),
+  "409 unconfirmed stop should not repeat the generic unavailable label above the concrete failure");
+
+// True disappearance (role absent from GetWorkspace) returns the dock cleanly
+// to Agents -> Activity with no fabricated stopped state or Start button.
+await control(origin, "act", { key: "connection unconfirmed managed" });
+await until(() => page.$('#highbay-agents .highbay-terminal-pane[data-role="skeptic"]'),
+  "managed terminal should reopen before true-disappearance test");
+const backLink = await until(() => page.$("#highbay-terminal-back"), "terminal back link missing");
+backLink.focus();
+await control(origin, "act", { key: "terminal vanished" });
+await until(() => {
+  const tab = page.$('#highbay-agents [role="tab"][aria-selected="true"]');
+  return !page.$('#highbay-agents .workspace-terminal') &&
+    !page.$('#highbay-agents .highbay-terminal-empty') &&
+    tab !== null && page.doc.activeElement === tab;
+}, "true disappearance should return cleanly to Agents -> Activity and focus the Activity tab");
+
 const staleClose = page.$("#highbay-dock-close");
 staleClose.focus();
 staleClose.click();
@@ -381,9 +446,14 @@ page.close();
 `)
 	team.mu.Lock()
 	sawSkepticTicket := slices.Contains(team.calls, "ticket:skeptic")
+	sawStartSkeptic := slices.Contains(team.calls, "start-role:skeptic")
+	sawRestartSkeptic := slices.Contains(team.calls, "restart:skeptic")
 	team.ticketErr = nil
+	team.startRole = nil
 	team.mu.Unlock()
 	require.True(t, sawSkepticTicket, "Open Skeptic terminal should request a skeptic terminal ticket")
+	require.True(t, sawStartSkeptic, "TerminalPane Start Skeptic should call start_team_role")
+	require.False(t, sawRestartSkeptic, "TerminalPane Start Skeptic must never call restart_team_role")
 
 	// A saved launch result cannot stand in for a registered reviewer on reopen.
 	team.mu.Lock()

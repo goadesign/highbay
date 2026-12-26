@@ -15,7 +15,10 @@ import {
   AgentRole,
   type ChangeTitle,
   type RoleAttentionMap,
+  canRestartErroredRole,
+  canStartRoleSession,
   describeRoleChip,
+  describeRoleError,
   roleNeedsUserInput,
 } from "../domain/roles";
 import { Button } from "./primitives";
@@ -127,6 +130,8 @@ interface TerminalPaneProps {
   restartSeq: number;
   disabled: boolean;
   restarting: boolean;
+  starting?: boolean;
+  startPending?: boolean;
   showPaneLabel: boolean;
   labelledByTab: boolean;
   toolbarError?: string | null;
@@ -134,6 +139,7 @@ interface TerminalPaneProps {
   dockControls?: { navigation: React.ReactNode; resize: React.ReactNode };
   onConsumeAutoFocus: () => void;
   onCreateTicket: (role: AgentRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
+  onStart?: () => void;
   onRestart?: (role: AgentRole) => void;
   onFocusEscape: () => void;
 }
@@ -150,6 +156,8 @@ export function TerminalPane({
   restartSeq,
   disabled,
   restarting,
+  starting = false,
+  startPending = false,
   showPaneLabel,
   labelledByTab,
   toolbarError,
@@ -157,6 +165,7 @@ export function TerminalPane({
   dockControls,
   onConsumeAutoFocus,
   onCreateTicket,
+  onStart,
   onRestart,
   onFocusEscape,
 }: TerminalPaneProps) {
@@ -518,7 +527,7 @@ export function TerminalPane({
   }, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]);
 
   useEffect(() => {
-    if (!autoFocus || !hasTerminal || isReadOnly || termRef.current === null) return;
+    if (!autoFocus || !hasTerminal) return;
     onConsumeAutoFocusRef.current();
     const activeEl = document.activeElement;
     const userTypingOutside =
@@ -528,7 +537,11 @@ export function TerminalPane({
         activeEl instanceof HTMLTextAreaElement ||
         activeEl instanceof HTMLSelectElement ||
         activeEl.isContentEditable);
-    if (!userTypingOutside) {
+    if (isReadOnly) {
+      if (!userTypingOutside) onFocusEscapeRef.current();
+      return;
+    }
+    if (termRef.current !== null && !userTypingOutside) {
       termRef.current.focus();
     }
   }, [autoFocus, hasTerminal, isReadOnly]);
@@ -559,7 +572,7 @@ export function TerminalPane({
         ) : null}
       </div>
       <div className="highbay-terminal-pane-end">
-        {toolbarError !== undefined && toolbarError !== null ? <span role="alert">{toolbarError}</span> : null}
+        {hasTerminal && toolbarError !== undefined && toolbarError !== null ? <span role="alert">{toolbarError}</span> : null}
         {hasTerminal && showEscapeHint ? (
           <span className="terminal-escape-hint" aria-hidden="true">
             <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd> page focus
@@ -571,21 +584,37 @@ export function TerminalPane({
   );
 
   if (!hasTerminal) {
-    const isUnknown = roleState?.state === "unknown";
-    const canStart =
-      roleState === undefined ||
-      roleState.state === "not_started" ||
-      roleState.state === "ended" ||
-      roleState.state === "error";
-    const shouldOfferManualStart =
-      canStart &&
-      onRestart !== undefined &&
-      (role === "guide" ||
-        roleState?.state === "error" ||
-        roleState?.assignment === "unread" ||
-        roleState?.assignment === "nothing_owed");
+    const isStarting = roleState?.state === "starting";
+    const isUnknown = !isStarting && (roleState?.state === "unknown" || roleState?.availability === "unknown");
+    const isConnected = !isStarting && roleState?.availability === "connected";
+    const canRestartError = roleState !== undefined && canRestartErroredRole(roleState) && onRestart !== undefined;
+    const canStartStopped = !canRestartError && roleState !== undefined && canStartRoleSession(roleState) && onStart !== undefined;
+    const hasEmptyError = toolbarError !== undefined && toolbarError !== null;
     const architectTerminalMessage = roleState?.state === "ended"
       ? "The Architect’s terminal stopped." : "Architect has no terminal yet.";
+    const emptyMessage = isStarting
+      ? `${ROLE_TITLES[role]} is starting…`
+      : isUnknown
+      ? hasEmptyError ? null : `Status is currently unavailable for ${ROLE_TITLES[role]}.`
+      : isConnected
+      ? `${ROLE_TITLES[role]} is connected from your editor session.`
+      : role === "test_repair"
+      ? "Test repair starts from Discover when baseline tests fail."
+      : role === "legacy_cleanup"
+      ? "Legacy cleanup starts from Discover after a migration lands."
+      : canRestartError
+      ? `${ROLE_TITLES[role]} ${describeRoleError(roleState.availability).toLowerCase()}.`
+      : role === "guide"
+      ? architectTerminalMessage
+      : canStartStopped && roleState.assignment === "nothing_owed"
+      ? `${ROLE_TITLES[role]}’s terminal stopped.`
+      : canStartStopped && roleState.state === "not_started"
+      ? `${ROLE_TITLES[role]} is assigned and ready to start.`
+      : canStartStopped
+      ? `${ROLE_TITLES[role]} stopped before finishing its current assignment.`
+      : role === "skeptic"
+      ? "Skeptic starts automatically when a proposal is ready for review."
+      : `${ROLE_TITLES[role]} starts automatically when a build needs it.`;
     return (
       <div
         {...panelSemantics}
@@ -594,31 +623,23 @@ export function TerminalPane({
         data-status="unavailable"
       >
         {header}
-        {!showPaneLabel && toolbarError !== undefined && toolbarError !== null ? <p role="alert">{toolbarError}</p> : null}
-        <p className="highbay-muted">
-          {isUnknown
-            ? `Status is currently unavailable for ${ROLE_TITLES[role]}.`
-            : !canStart
-            ? `${ROLE_TITLES[role]} is connected from your editor session.`
-            : role === "test_repair"
-            ? "Test repair starts from Discover when baseline tests fail."
-            : role === "legacy_cleanup"
-            ? "Legacy cleanup starts from Discover after a migration lands."
-            : role === "guide"
-            ? architectTerminalMessage
-            : shouldOfferManualStart && roleState?.state === "not_started"
-            ? `${ROLE_TITLES[role]} is assigned and ready to start.`
-            : shouldOfferManualStart
-            ? `${ROLE_TITLES[role]} stopped before finishing its current assignment.`
-            : `${ROLE_TITLES[role]} starts automatically when a build needs it.`}
-        </p>
-        {shouldOfferManualStart && onRestart !== undefined ? (
+        {emptyMessage === null ? null : <p className="highbay-muted">{emptyMessage}</p>}
+        {hasEmptyError ? <p role="alert">{toolbarError}</p> : null}
+        {canRestartError ? (
           <Button
             variant="secondary"
             disabled={disabled || restarting}
             onClick={() => onRestart(role)}
           >
-            {restarting ? "Starting…" : "Start " + ROLE_TITLES[role]}
+            {restarting ? "Restarting…" : "Restart " + ROLE_TITLES[role]}
+          </Button>
+        ) : canStartStopped ? (
+          <Button
+            variant="secondary"
+            disabled={disabled || startPending}
+            onClick={onStart}
+          >
+            {starting ? "Starting…" : "Start " + ROLE_TITLES[role]}
           </Button>
         ) : null}
       </div>

@@ -1414,6 +1414,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: .5rem;
     padding: 1rem 1.25rem;
   }
+  .highbay-terminal-empty > .highbay-terminal-pane-label {
+    align-self: stretch;
+  }
+  .highbay-terminal-empty > [role=alert] {
+    margin: 0;
+    color: var(--danger);
+    font-size: .875rem;
+  }
   .highbay-modal {
     padding: 0;
     border: 1px solid var(--border);
@@ -47488,6 +47496,9 @@ return KNOWN_CLIENTS.filter((client) => !installed.has(client)).map((client) => 
 }
 function agentIsRunning(role) {
 return role?.availability === "running" || role?.availability === "connected";
+}
+function agentStartResolved(role) {
+return agentIsRunning(role) || role?.state === "starting";
 }
 
 var import_react13 = __toESM(require_react());
@@ -121793,6 +121804,8 @@ autoFocus,
 restartSeq,
 disabled,
 restarting,
+starting = !1,
+startPending: startPending2 = !1,
 showPaneLabel,
 labelledByTab,
 toolbarError,
@@ -121800,6 +121813,7 @@ showEscapeHint = !1,
 dockControls,
 onConsumeAutoFocus,
 onCreateTicket,
+onStart,
 onRestart,
 onFocusEscape
 }) {
@@ -121965,10 +121979,14 @@ disposed || setStatus((prev) => prev === "error" ? prev : "closed");
 disposed = !0, termRef.current = null, abortController.abort(), host.removeEventListener("focusin", handleFocusIn), host.removeEventListener("focusout", handleFocusOut), resizeObserver?.disconnect(), socket !== null && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) && socket.close(), term?.dispose();
 };
 }, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]), (0, import_react32.useEffect)(() => {
-if (!autoFocus || !hasTerminal || isReadOnly || termRef.current === null) return;
+if (!autoFocus || !hasTerminal) return;
 onConsumeAutoFocusRef.current();
-let activeEl = document.activeElement;
-activeEl instanceof HTMLElement && activeEl.closest(".workspace-terminal") === null && (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLSelectElement || activeEl.isContentEditable) || termRef.current.focus();
+let activeEl = document.activeElement, userTypingOutside = activeEl instanceof HTMLElement && activeEl.closest(".workspace-terminal") === null && (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLSelectElement || activeEl.isContentEditable);
+if (isReadOnly) {
+userTypingOutside || onFocusEscapeRef.current();
+return;
+}
+termRef.current !== null && !userTypingOutside && termRef.current.focus();
 }, [autoFocus, hasTerminal, isReadOnly]);
 let panelSemantics = labelledByTab ? {
 id: "highbay-terminal-panel-" + role,
@@ -121987,7 +122005,7 @@ hasTerminal && (chip.isActive || chip.needsAttention) ? /* @__PURE__ */ (0, impo
 hasTerminal && status === "connecting" ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("span", { className: "highbay-terminal-pane-status", children: "Connecting\u2026" }) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "highbay-terminal-pane-end", children: [
-toolbarError != null ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("span", { role: "alert", children: toolbarError }) : null,
+hasTerminal && toolbarError !== void 0 && toolbarError !== null ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("span", { role: "alert", children: toolbarError }) : null,
 hasTerminal && showEscapeHint ? /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("span", { className: "terminal-escape-hint", "aria-hidden": "true", children: [
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("kbd", { children: "Ctrl" }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("kbd", { children: "Shift" }),
@@ -121998,7 +122016,7 @@ hasTerminal && showEscapeHint ? /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("
 dockControls?.resize
 ] }) : null;
 if (!hasTerminal) {
-let isUnknown = roleState?.state === "unknown", canStart = roleState === void 0 || roleState.state === "not_started" || roleState.state === "ended" || roleState.state === "error", shouldOfferManualStart = canStart && onRestart !== void 0 && (role === "guide" || roleState?.state === "error" || roleState?.assignment === "unread" || roleState?.assignment === "nothing_owed"), architectTerminalMessage = roleState?.state === "ended" ? "The Architect\u2019s terminal stopped." : "Architect has no terminal yet.";
+let isStarting = roleState?.state === "starting", isUnknown = !isStarting && (roleState?.state === "unknown" || roleState?.availability === "unknown"), isConnected = !isStarting && roleState?.availability === "connected", canRestartError = roleState !== void 0 && canRestartErroredRole(roleState) && onRestart !== void 0, canStartStopped = !canRestartError && roleState !== void 0 && canStartRoleSession(roleState) && onStart !== void 0, hasEmptyError = toolbarError != null, architectTerminalMessage = roleState?.state === "ended" ? "The Architect\u2019s terminal stopped." : "Architect has no terminal yet.", emptyMessage = isStarting ? "".concat(ROLE_TITLES[role], " is starting\u2026") : isUnknown ? hasEmptyError ? null : "Status is currently unavailable for ".concat(ROLE_TITLES[role], ".") : isConnected ? "".concat(ROLE_TITLES[role], " is connected from your editor session.") : role === "test_repair" ? "Test repair starts from Discover when baseline tests fail." : role === "legacy_cleanup" ? "Legacy cleanup starts from Discover after a migration lands." : canRestartError ? "".concat(ROLE_TITLES[role], " ").concat(describeRoleError(roleState.availability).toLowerCase(), ".") : role === "guide" ? architectTerminalMessage : canStartStopped && roleState.assignment === "nothing_owed" ? "".concat(ROLE_TITLES[role], "\u2019s terminal stopped.") : canStartStopped && roleState.state === "not_started" ? "".concat(ROLE_TITLES[role], " is assigned and ready to start.") : canStartStopped ? "".concat(ROLE_TITLES[role], " stopped before finishing its current assignment.") : role === "skeptic" ? "Skeptic starts automatically when a proposal is ready for review." : "".concat(ROLE_TITLES[role], " starts automatically when a build needs it.");
 return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(
 "div",
 {
@@ -122008,15 +122026,23 @@ className: "highbay-terminal-empty",
 "data-status": "unavailable",
 children: [
 header,
-!showPaneLabel && toolbarError !== void 0 && toolbarError !== null ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { role: "alert", children: toolbarError }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "highbay-muted", children: isUnknown ? "Status is currently unavailable for ".concat(ROLE_TITLES[role], ".") : canStart ? role === "test_repair" ? "Test repair starts from Discover when baseline tests fail." : role === "legacy_cleanup" ? "Legacy cleanup starts from Discover after a migration lands." : role === "guide" ? architectTerminalMessage : shouldOfferManualStart && roleState?.state === "not_started" ? "".concat(ROLE_TITLES[role], " is assigned and ready to start.") : shouldOfferManualStart ? "".concat(ROLE_TITLES[role], " stopped before finishing its current assignment.") : "".concat(ROLE_TITLES[role], " starts automatically when a build needs it.") : "".concat(ROLE_TITLES[role], " is connected from your editor session.") }),
-shouldOfferManualStart && onRestart !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
+emptyMessage === null ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "highbay-muted", children: emptyMessage }),
+hasEmptyError ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { role: "alert", children: toolbarError }) : null,
+canRestartError ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
 Button,
 {
 variant: "secondary",
 disabled: disabled || restarting,
 onClick: () => onRestart(role),
-children: restarting ? "Starting\u2026" : "Start " + ROLE_TITLES[role]
+children: restarting ? "Restarting\u2026" : "Restart " + ROLE_TITLES[role]
+}
+) : canStartStopped ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: disabled || startPending2,
+onClick: onStart,
+children: starting ? "Starting\u2026" : "Start " + ROLE_TITLES[role]
 }
 ) : null
 ]
@@ -125851,11 +125877,27 @@ state.optionsChecked = !0, state.refreshingOptions = !0, state.optionsError = nu
 let result = await host.request("list_team_agent_options", {});
 state.refreshingOptions = !1, result.ok ? state.options = result.result : state.optionsError = result.message, host.render();
 }
+let onReconcileRoles = null;
 async function applyAgentChange(operation, payload, target) {
 if (state.pendingModelAction !== null || !host.canAct()) return !1;
 state.pendingModelAction = target, state.modelActionFailure = null, target.kind === "start" && state.restartFailure?.role === target.role && state.restartFailure.serviceKey === target.serviceKey && (state.restartFailure = null), host.render();
-let result = await host.request(operation, payload);
-return (result.ok || result.status === 409) && await host.refresh(), result.ok || (state.modelActionFailure = { target, message: result.message }), state.pendingModelAction = null, host.render(), result.ok;
+let result = await host.request(operation, payload), reconciledLive = !1;
+if (result.ok || result.status === 409) {
+onReconcileRoles = target.kind === "start" && !result.ok ? (roles) => {
+reconciledLive = matchesResolvedRole(roles, target.role, target.serviceKey);
+} : null;
+try {
+await host.refresh();
+} finally {
+onReconcileRoles = null;
+}
+}
+return state.pendingModelAction = null, !result.ok && !reconciledLive && (state.modelActionFailure = { target, message: result.message }), host.render(), result.ok;
+}
+function reconcileStartFailure(roles) {
+onReconcileRoles?.(roles);
+let failure2 = state.modelActionFailure;
+failure2 !== null && failure2.target.kind === "start" && matchesResolvedRole(roles, failure2.target.role, failure2.target.serviceKey) && (state.modelActionFailure = null);
 }
 function setModelDraftChoice(role, choice) {
 state.modelDraft = { ...state.modelDraft, [role]: choice }, state.restartFailure?.source === "models" && state.restartFailure.role === role && (state.restartFailure = null), host.render();
@@ -125876,6 +125918,14 @@ await applyAgentChange(
 { kind: "start", role, serviceKey, deliveryMessageKey }
 ) && choice !== void 0 && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render());
 }
+async function restartTerminal(role, choice) {
+if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
+let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace";
+if (choice !== void 0 && !await saveModelChoice(roleKind, choice)) return;
+state.restartRole = !0, state.restartingHandle = role.handle, state.restartFailure?.handle === role.handle && (state.restartFailure = null), state.modelActionFailure !== null && matchesStart(state.modelActionFailure.target, roleKind, role.service_key) && (state.modelActionFailure = null), host.render();
+let out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
+state.restartRole = !1, state.restartingHandle = null, out.ok ? (state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1), state.modelDraft[roleKind] === choice && delete state.modelDraft[roleKind]) : state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message }, host.render(), host.refresh();
+}
 function setParallelBuilderLimit(limit) {
 applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
 }
@@ -125887,8 +125937,13 @@ setModelDraftChoice,
 saveModelChoice,
 saveModelPermissions,
 startModelRole,
-setParallelBuilderLimit
+restartTerminal,
+setParallelBuilderLimit,
+reconcileStartFailure
 };
+}
+function matchesResolvedRole(roles, role, serviceKey) {
+return roles.some((item) => item.role === role && item.service_key === serviceKey && agentStartResolved(item));
 }
 
 var sessionKey = "highbay.session", activityPreferenceKey = "highbay.activity-panel", decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
@@ -126373,6 +126428,11 @@ function cancelQuickMessageRestore() {
 quickMessageRestoreFrame !== null && typeof window < "u" && window.cancelAnimationFrame(quickMessageRestoreFrame), quickMessageRestoreFrame = null, quickMessageRestoreOpener = null;
 }
 function reconcileRoles(roles, waiting = []) {
+if (state.terminal !== null && !roles.some((item) => item.handle === state.terminal?.handle)) {
+let previousFocus = typeof document > "u" ? null : document.activeElement, trigger = terminalOpener;
+state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, terminalOpener = void 0, previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity" && focusActivityReturn(previousFocus, trigger);
+}
+modelActions.reconcileStartFailure(roles);
 let failure2 = state.restartFailure;
 if (failure2 !== null) {
 let matching = roles.find((item) => item.handle === failure2.handle);
@@ -126673,15 +126733,16 @@ state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus) && 
 function toggleTerminalSize() {
 state.terminalExpanded = !state.terminalExpanded, host.render();
 }
-function returnToAgents() {
-let previousFocus = document.activeElement;
-openActivity();
-let trigger = terminalOpener;
-terminalOpener = void 0, window.requestAnimationFrame(() => {
+function focusActivityReturn(previousFocus, trigger) {
+typeof window > "u" || window.requestAnimationFrame(() => {
 if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
 let dock = document.getElementById("highbay-agents");
-(trigger !== void 0 && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null ? trigger : dock?.querySelector('[role="tab"][aria-selected="true"]'))?.focus();
+(trigger !== void 0 && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null ? trigger : dock?.querySelector('[role="tab"][aria-selected="true"]'))?.focus({ preventScroll: !0 });
 });
+}
+function returnToAgents() {
+let previousFocus = document.activeElement, trigger = terminalOpener;
+terminalOpener = void 0, openActivity(), focusActivityReturn(previousFocus, trigger);
 }
 function toggleTerminal(role, trigger) {
 state.visibleTerminalHandle === role.handle ? close(trigger) : openTerminal(role, trigger);
@@ -126706,15 +126767,7 @@ signal
 );
 return out.ok ? { ok: !0, ticket: out.result.ticket } : { ok: !1, message: out.message };
 }
-async function restartTerminal(role, choice) {
-if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
-let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace";
-if (choice !== void 0 && !await saveModelChoice(roleKind, choice)) return;
-state.restartRole = !0, state.restartingHandle = role.handle, state.restartFailure?.handle === role.handle && (state.restartFailure = null), host.render();
-let out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
-state.restartRole = !1, state.restartingHandle = null, out.ok ? (state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1), state.modelDraft[roleKind] === choice && delete state.modelDraft[roleKind]) : state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message }, host.render(), host.refresh();
-}
-let modelActions = createModelActions(state, host), { loadPickerOptions, saveModelChoice } = modelActions, activityDrafts = createActivityDraftActions(state, {
+let modelActions = createModelActions(state, host), { loadPickerOptions } = modelActions, activityDrafts = createActivityDraftActions(state, {
 ...host,
 acceptPosted(key, message, error62) {
 rememberAcceptedMessage(message);
@@ -126785,7 +126838,6 @@ focusWorkingCopyReview,
 consumeActivityFocus,
 consumeTerminalAutoFocus,
 createTerminalTicket,
-restartTerminal,
 ...modelActions
 };
 }
@@ -132851,7 +132903,7 @@ recovery,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount, sent, terminalActivity } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react58.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && phase === "waking", countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.state === "waiting" && agent.has_terminal, summary;
+let { phase, agent, queuedCount, sent, terminalActivity } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react58.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = phase === "offline" ? startRole?.failure : void 0, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && phase === "waking", countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.state === "waiting" && agent.has_terminal, summary;
 switch (phase) {
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");
@@ -133743,7 +133795,10 @@ group.roles.map((role) => {
 let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => {
 let guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
 return canStartRoleSession(item) && !guideNeedsRestart;
-}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
+}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
+label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
+message: actionFailure.message
+} : void 0, hasPending = startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
 AgentChoiceFields,
 {
@@ -133786,6 +133841,12 @@ children: matchesStart(pendingAction, role, service_key) ? "Starting ".concat(la
 error62 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { role: "alert", className: "model-error", children: error62 }) : null
 ] }, handle ?? role);
 }),
+unmatchedStartFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("p", { role: "alert", className: "model-error", children: [
+"Couldn't start ",
+unmatchedStartFailure.label,
+". ",
+unmatchedStartFailure.message
+] }),
 mismatchedRunning.map((item) => {
 let label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey), currentDesc = item.launched === void 0 ? "an earlier choice" : describeChoice(item.launched, agents);
 return /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("div", { className: "model-pending-line", children: [
@@ -134866,7 +134927,7 @@ id: "recovery",
 label: "Start",
 disabled: disabled || agents.state.pendingModelAction !== null,
 onClick: () => void agents.startModelRole(roleKind, role.service_key)
-} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError;
+} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = !agents.state.modelsOpen && !agentStartResolved(role) && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError;
 restartFailure?.handle === role.handle && (restartFailure.source === "workspace" ? restartError = restartFailure.message : showStart && (restartError = "Couldn't restart ".concat(name, ". ").concat(restartFailure.message)));
 let firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools", restartLabel = agentActivityRestartLabel(role, state, name), restart = restartLabel !== void 0 ? {
 id: "recovery",
@@ -135735,16 +135796,11 @@ disabled,
 serviceTitles,
 singleServiceKey
 }) {
-let switcher = import_react66.default.useRef(null), agentsState = agents.state, terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? (agentsState.terminal === null ? null : {
-...agentsState.terminal,
-has_terminal: !1,
-availability: "stopped",
-state: "ended"
-});
-if (terminalRole === null) return null;
+let switcher = import_react66.default.useRef(null), agentsState = agents.state, terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle);
+if (terminalRole === void 0) return null;
 let eligibleTerminals = roles.filter((item) => item.handle === terminalRole.handle || canInspectTerminal(item));
 eligibleTerminals.some((item) => item.handle === terminalRole.handle) || eligibleTerminals.push(terminalRole);
-let name = formatSenderName(terminalRole.role, terminalRole.service_key, serviceTitles, singleServiceKey);
+let name = formatSenderName(terminalRole.role, terminalRole.service_key, serviceTitles, singleServiceKey), configurableRole = isConfigurableAgentRole(terminalRole.role) ? terminalRole.role : void 0, startFailure = agentsState.modelActionFailure, startError2 = !terminalRole.has_terminal && !agentStartResolved(terminalRole) && !agentsState.modelsOpen && startFailure !== null && matchesStart(startFailure.target, terminalRole.role, terminalRole.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartError = agentsState.restartFailure?.source === "workspace" && agentsState.restartFailure.handle === terminalRole.handle ? agentsState.restartFailure.message : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("section", { className: "workspace-terminal", "aria-label": name + " terminal", children: /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(
 TerminalPane,
 {
@@ -135757,9 +135813,11 @@ autoFocus: agentsState.focusTerminalHandle === terminalRole.handle,
 restartSeq: agentsState.terminalRevisions.get(terminalRole.handle) ?? 0,
 disabled,
 restarting: agentsState.restartingHandle === terminalRole.handle,
+starting: matchesStart(agentsState.pendingModelAction, terminalRole.role, terminalRole.service_key),
+startPending: agentsState.pendingModelAction !== null,
 showPaneLabel: !0,
 labelledByTab: !1,
-toolbarError: agentsState.restartFailure?.source === "workspace" && agentsState.restartFailure.handle === terminalRole.handle ? agentsState.restartFailure.message : void 0,
+toolbarError: startError2 ?? restartError,
 showEscapeHint: !0,
 dockControls: {
 navigation: /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
@@ -135799,7 +135857,8 @@ children: [
 },
 onConsumeAutoFocus: () => agents.consumeTerminalAutoFocus(terminalRole.handle),
 onCreateTicket: (_3, signal) => agents.createTerminalTicket(terminalRole, signal),
-onRestart: isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : void 0,
+onStart: configurableRole === void 0 ? void 0 : () => void agents.startModelRole(configurableRole, terminalRole.service_key),
+onRestart: configurableRole === void 0 ? void 0 : () => void agents.restartTerminal(terminalRole),
 onFocusEscape: () => document.getElementById("highbay-terminal-back")?.focus()
 },
 terminalRole.handle

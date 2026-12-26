@@ -16,12 +16,12 @@ import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions } from "./features/agents/model-actions";
 import {
-  formatMessageSender, isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
+  formatMessageSender, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
   ConversationActivity, ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations,
-  PersonQuestionRequest, RoleAgentModel,
+  PersonQuestionRequest,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
   WorkspaceActivity, WorkspaceAttention,
 } from "./types";
@@ -158,6 +158,18 @@ export function createAgentsController(host: AgentsControllerHost) {
     roles: readonly TeamRoleState[],
     waiting: readonly WorkspaceAttention[] = [],
   ) {
+    if (state.terminal !== null && !roles.some((item) => item.handle === state.terminal?.handle)) {
+      const previousFocus = typeof document === "undefined" ? null : document.activeElement;
+      const trigger = terminalOpener;
+      state.terminal = null;
+      state.terminalExpanded = false;
+      state.focusTerminalHandle = null;
+      terminalOpener = undefined;
+      if (previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity") {
+        focusActivityReturn(previousFocus, trigger);
+      }
+    }
+    modelActions.reconcileStartFailure(roles);
     const failure = state.restartFailure;
     if (failure !== null) {
       const matching = roles.find((item) => item.handle === failure.handle);
@@ -814,18 +826,23 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  function returnToAgents() {
-    const previousFocus = document.activeElement;
-    openActivity();
-    const trigger = terminalOpener;
-    terminalOpener = undefined;
+  function focusActivityReturn(previousFocus: Element | null, trigger?: HTMLElement) {
+    if (typeof window === "undefined") return;
     window.requestAnimationFrame(() => {
       if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
       const dock = document.getElementById("highbay-agents");
       const back = trigger !== undefined && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null
         ? trigger : dock?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-      back?.focus();
+      back?.focus({ preventScroll: true });
     });
+  }
+
+  function returnToAgents() {
+    const previousFocus = document.activeElement;
+    const trigger = terminalOpener;
+    terminalOpener = undefined;
+    openActivity();
+    focusActivityReturn(previousFocus, trigger);
   }
 
   // A shortcut on the page closes only the terminal it shows and returns focus to that shortcut.
@@ -867,30 +884,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     return out.ok ? { ok: true as const, ticket: out.result.ticket } : { ok: false as const, message: out.message };
   }
 
-  async function restartTerminal(role: TeamRoleState, choice?: RoleAgentModel) {
-    if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
-    const roleKind = role.role;
-    const source = state.modelsOpen ? "models" : "workspace";
-    if (choice !== undefined && !await saveModelChoice(roleKind, choice)) return;
-    state.restartRole = true;
-    state.restartingHandle = role.handle;
-    if (state.restartFailure?.handle === role.handle) state.restartFailure = null;
-    host.render();
-    const out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
-    state.restartRole = false;
-    state.restartingHandle = null;
-    if (out.ok) {
-      state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1);
-      if (state.modelDraft[roleKind] === choice) delete state.modelDraft[roleKind];
-    } else {
-      state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message };
-    }
-    host.render();
-    void host.refresh();
-  }
-
   const modelActions = createModelActions(state, host);
-  const { loadPickerOptions, saveModelChoice } = modelActions;
+  const { loadPickerOptions } = modelActions;
 
   const activityDrafts = createActivityDraftActions(state, {
     ...host,
@@ -969,7 +964,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     consumeActivityFocus,
     consumeTerminalAutoFocus,
     createTerminalTicket,
-    restartTerminal,
     ...modelActions,
   };
 }
