@@ -635,12 +635,32 @@ their Git branches and commits. The reset stops this project's server and the
 local Herdr agents Highbay started for it. Other projects and agent sessions you
 started yourself keep running. Those sessions lose access to the reset project.
 
-When a finished check left temporary files that Highbay could not remove, the
-preview adds a `Leaves:` line. It counts the checks whose files Highbay found
-but could not remove, and separately the checks whose removal Highbay could
-not confirm. The reset leaves those files, and it never removes a folder it
-could not verify as the check's own. If that list changes before the reset
-starts, Highbay removes nothing; run the command again to review it.
+When a finished check left temporary files outside Highbay's private folders,
+the preview adds a `Leaves:` section. It counts the checks whose files Highbay
+found but could not remove, and separately the checks whose removal Highbay
+could not confirm. The reset leaves those files in place and never removes a
+folder it could not verify as a check's own.
+
+When a project has open working-copy reviews, `Removes:` counts the saved
+reviews that reset deletes, and a separate `Warning:` block notes that reset
+removes access to Highbay recovery actions for open reviews. `Leaves:` names
+the affected working-copy folders, notes that Git may still hold staged edits
+inside the repository's Git directory, and lists any located earlier
+restoration attempt folder paths or unlocated attempts. Reset leaves all of
+those files, folders, Git worktree records, and staged edits untouched. Save
+any uncommitted or staged edits and check any listed or unlocated restoration
+attempt folders before confirming: if a working-copy folder is missing, later
+Git cleanup such as `git worktree prune` can discard its worktree record and
+staged edits.
+
+If saved build state cannot be read, `Removes:` notes that reset still deletes
+the unreadable record; it never appears under `Leaves:`. A separate `Warning:`
+block states that Highbay could not check for open working-copy reviews or
+earlier restoration attempt folders, that any saved reviews in that record will
+be lost permanently, and to check working copies, `git worktree list`, and the
+repository's Git directory for work to keep before confirming. If the previewed
+reviews, attempt folders, or check lists change before the reset starts,
+Highbay removes nothing; run the command again to review them.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
@@ -663,10 +683,11 @@ and keeps the saved state; run the command again to review that agent. It can
 also refuse after it has stopped the server and managed agents. Wait for any
 verification run or project check to finish. If Highbay names a leftover live
 target folder, confirm its service has stopped before removing that folder and
-retrying. Highbay checks each private working tree again just before removing
-it. If one gains work while Highbay removes another, Highbay stops there, names
-the working trees it already removed, and keeps the project for another run.
-If Highbay reports that the project was reset but file removal was interrupted,
+retrying. Highbay checks each private working tree again before removing it. If
+Highbay finds new work, a replacement at the same path, or a new private
+working tree, it stops, lists any working trees already removed, and keeps the
+project so you can review the changes before trying again. If Highbay reports
+that the project was reset but file removal was interrupted,
 [`highbay down`](#highbay-down) finishes the removal when you are ready to stop
 all local projects.
 

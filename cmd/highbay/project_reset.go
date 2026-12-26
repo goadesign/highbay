@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -74,7 +75,10 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	// Show the exact project, what the reset removes, stops and keeps, then
 	// ask for the folder name. Nothing changes before the answer matches.
 	inspect, cancel := context.WithTimeout(context.Background(), projectStopTimeout)
-	scope, err := state.InspectReset(inspect)
+	plan, err := state.InspectReset(inspect)
+	if err == nil {
+		defer func() { err = errors.Join(err, plan.Close()) }()
+	}
 	var running stoppedScope
 	if err == nil {
 		running, err = runtime.inspectRunning(inspect, state)
@@ -84,7 +88,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 		return err
 	}
 	name := filepath.Base(state.Record.Directory)
-	if _, err := fmt.Fprint(stdout, resetPreview(state.Record.Directory, scope, running)); err != nil {
+	if _, err := fmt.Fprint(stdout, resetPreview(state.Record.Directory, plan.Scope, running)); err != nil {
 		return err
 	}
 	in, interactive := runtime.consoleInput()
@@ -149,7 +153,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	if err != nil {
 		return fmt.Errorf("stop the project's managed agents before the reset; nothing was removed: %w", err)
 	}
-	if err := state.Reset(ctx, lock, scope); err != nil {
+	if err := state.Reset(ctx, lock, plan); err != nil {
 		return err
 	}
 	report := "Highbay's saved state for " + state.Record.Directory + " is removed."
@@ -229,7 +233,7 @@ func (s stoppedScope) shows(term hc.Terminal) bool {
 }
 
 // resetPreview states the project folder and what the reset removes, stops,
-// leaves and keeps, before the person confirms.
+// leaves and keeps, plus any separate warning before the person confirms.
 func resetPreview(directory string, scope project.ResetScope, running stoppedScope) string {
 	removes := []string{"every change Highbay saved for this project, with its design, builds, " +
 		"verification results and questions", "the credentials its agents use"}
@@ -245,6 +249,12 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	if len(scope.Checkouts) > 0 {
 		removes = append(removes, countNoun(len(scope.Checkouts), "checkout")+" Highbay made (the commits stay in Git)")
 	}
+	if n := len(scope.WorkingCopyReviews.Reviews); n > 0 {
+		removes = append(removes, countNoun(n, "saved working-copy review"))
+	}
+	if scope.WorkingCopyReviews.Unreadable {
+		removes = append(removes, "the unreadable saved build state")
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Reset Highbay for the project in %s. This cannot be undone.\n\n", directory)
 	fmt.Fprintf(&b, "Removes: %s.\n", strings.Join(removes, "; "))
@@ -253,20 +263,87 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	}
 	// Files a finished check left outside the project's private folders stay:
 	// those Highbay verified but could not remove, and any that remain where
-	// Highbay could not confirm the removal.
-	var leaves []string
+	// Highbay could not confirm the removal. Saved working-copy reviews leave
+	// any referenced working-copy files on disk, Git staging state inside the
+	// repository's Git directory, and earlier restoration-attempt folders
+	// untouched. Unreadable build.json is deleted with the project state, so
+	// it never appears under Leaves.
+	var checkLeaves []string
 	if n := len(scope.KeptCheckFiles); n > 0 {
-		leaves = append(leaves, "temporary files from "+countNoun(n, "check")+" that Highbay couldn't remove")
+		checkLeaves = append(checkLeaves, "temporary files from "+countNoun(n, "check")+" that Highbay couldn't remove")
 	}
 	if n := len(scope.UnconfirmedCheckFiles); n > 0 {
-		leaves = append(leaves, "any temporary files that remain from "+countNoun(n, "check")+
+		checkLeaves = append(checkLeaves, "any temporary files that remain from "+countNoun(n, "check")+
 			" whose removal Highbay couldn't confirm")
 	}
-	if len(leaves) > 0 {
-		fmt.Fprintf(&b, "Leaves:  %s.\n", strings.Join(leaves, "; "))
+	var roleFolders, prepFolders []string
+	unlocated := 0
+	for _, review := range scope.WorkingCopyReviews.Reviews {
+		if !slices.Contains(roleFolders, review.Folder) {
+			roleFolders = append(roleFolders, review.Folder)
+		}
+		if review.PreparationFolder != "" && !slices.Contains(prepFolders, review.PreparationFolder) {
+			prepFolders = append(prepFolders, review.PreparationFolder)
+		}
+		if review.PreparationUnlocated {
+			unlocated++
+		}
+	}
+	slices.Sort(roleFolders)
+	slices.Sort(prepFolders)
+	if n := len(scope.WorkingCopyReviews.Reviews); n > 0 {
+		b.WriteString("Leaves:\n")
+		for _, item := range checkLeaves {
+			fmt.Fprintf(&b, "  - %s\n", item)
+		}
+		fmt.Fprintf(&b, "  - working-copy files on disk (if present) for: %s\n", quotedPaths(roleFolders))
+		b.WriteString("  - any staged edits Git holds inside the repository's Git directory\n")
+		if len(prepFolders) > 0 {
+			fmt.Fprintf(&b, "  - %s on disk:\n", countNoun(len(prepFolders), "earlier restoration attempt folder"))
+			for _, folder := range prepFolders {
+				fmt.Fprintf(&b, "      %s\n", strconv.Quote(folder))
+			}
+		}
+		if unlocated > 0 {
+			fmt.Fprintf(&b, "  - any files remaining from %s whose folder Highbay couldn't locate\n",
+				countNoun(unlocated, "earlier restoration attempt"))
+		}
+	} else if len(checkLeaves) > 0 {
+		fmt.Fprintf(&b, "Leaves:  %s.\n", strings.Join(checkLeaves, "; "))
 	}
 	b.WriteString("Keeps:   the project's files, every Git branch and commit, your other projects and their agents, " +
-		"and agent sessions you started yourself (they lose access to this project).\n\n")
+		"and agent sessions you started yourself (they lose access to this project).\n")
+	var warnings []string
+	if len(scope.WorkingCopyReviews.Reviews) > 0 {
+		warnings = append(warnings,
+			"Reset removes access to Highbay recovery actions for open reviews.",
+			"Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, "+
+				"later Git cleanup such as git worktree prune can discard its worktree record and staged edits.")
+		if len(prepFolders) > 0 {
+			warnings = append(warnings,
+				"Check the restoration attempt paths listed above for files to keep before confirming.")
+		}
+		if unlocated > 0 {
+			warnings = append(warnings,
+				"Check the repository's Git directory for any unlocated restoration attempt folders with files to keep.")
+		}
+	}
+	if scope.WorkingCopyReviews.Unreadable {
+		warnings = append(warnings,
+			"Highbay couldn't read this project's saved build state, so it couldn't check for "+
+				"open working-copy reviews or earlier restoration attempt folders.",
+			"Reset still deletes that record, and any saved working-copy reviews in it will be lost permanently.",
+			"Before confirming, save any uncommitted or staged edits from Builder or Tester working copies, "+
+				"and check git worktree list for missing folders whose staged edits later Git cleanup can discard.",
+			"Also check the repository's Git directory for any earlier restoration attempt folders with files to keep.")
+	}
+	if len(warnings) > 0 {
+		b.WriteString("\nWarning:\n")
+		for _, line := range warnings {
+			fmt.Fprintf(&b, "  %s\n", line)
+		}
+	}
+	b.WriteString("\n")
 	return b.String()
 }
 
@@ -312,6 +389,16 @@ func countNoun(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// quotedPaths formats filesystem paths with strconv.Quote so spaces, quotes,
+// newlines, and terminal control characters cannot spoof prompt lines.
+func quotedPaths(paths []string) string {
+	quoted := make([]string, len(paths))
+	for i, p := range paths {
+		quoted[i] = strconv.Quote(p)
+	}
+	return strings.Join(quoted, ", ")
 }
 
 // terminalConsoleInput opens a foreground question only on a real terminal.
