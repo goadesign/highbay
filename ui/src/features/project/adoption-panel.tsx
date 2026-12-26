@@ -457,7 +457,7 @@ export function AdoptionPanel({
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           {repairHelp === undefined ? null : <p className="adoption-baseline-copy">{repairHelp}</p>}
           {failedRerunCommit === undefined ? null : <p id={rerunNoticeID} className="adoption-baseline-copy">
-            Rerun tests checks commit <code>{failedRerunCommit}</code> locally. Commit your fix to test it.
+            Runs tests locally on commit <code>{failedRerunCommit}</code>. Commit your fix to test it.
           </p>}
           <div className="adoption-actions">
             {recovery ? openOutput : null}

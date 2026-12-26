@@ -102,10 +102,10 @@ observed repository class, module path, commit, and any readiness findings:
   and **Rerun tests** on a failed commit) runs `GOWORK=off go test ./...` with
   your installed Go toolchain on a copy of the selected commit to find test
   failures before you change the repository. You can run this check before
-  writing a request. It runs only the repository's baseline tests—never the
-  project's committed Go design code—and a passing result advances only a
-  request you already started on that commit (never one limited to **Save
-  request** or **Plan change**).
+  writing a request. It runs only that `go test` check—it does not authorize
+  Highbay to evaluate the project's Goa design separately or start design—and a
+  passing result advances only a request you already started on that commit
+  (never one limited to **Save request** or **Plan change**).
   If a required command is missing, Highbay reports which command to install.
   [Commands required by Go tests](REFERENCE.md#test-commands)
   While the tests run, Discover shows how many packages have finished their
@@ -133,12 +133,13 @@ observed repository class, module path, commit, and any readiness findings:
   for cleanup or confirmation, or blocked behind an earlier repository check,
   the request form offers **Save request** instead of **Start designing**.
   **Save request** keeps your words, files, and choices without running tests,
-  running committed design code, or notifying an agent—even across server
+  evaluating the project's design, or notifying an agent—even across server
   restarts or after tests pass. From a saved request's page, **Plan change**
   sends your words to the Architect to outline scope and outcomes only; it
-  authorizes neither repository tests nor running the project's committed Go
-  design code. Only **Start designing** (or **Start migration**) authorizes
-  repository checks and, when needed, running the commit's Go design code. If Discover names a line in the
+  authorizes neither baseline tests nor Highbay's separate design evaluation.
+  Only **Start designing** (or **Start migration**) authorizes Highbay to
+  evaluate the commit's Goa design separately (such as checking dependencies or
+  generating a missing service inventory) and start design work. If Discover names a line in the
   committed `go.mod`, open the file from the finding. Fix the line, commit the
   change, and select **Check again** in Discover. Continue with your saved
   request on the corrected commit. For a standalone migration, see
@@ -168,7 +169,7 @@ observed repository class, module path, commit, and any readiness findings:
   already-started request, check out the checked commit again and select
   **Ask for a design**, or **Request migration plan** for a migration, to tell
   the Architect. A request saved with **Save request** or limited to **Plan
-  change** never runs the project's committed design code or starts design
+  change** never triggers Highbay's separate design evaluation or starts design
   automatically when tests pass; open its page and select **Start designing**
   (or **Start migration**) when you are ready to authorize that commit.
 - When you start designing in a project that has no test module or configured

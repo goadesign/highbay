@@ -2419,7 +2419,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /These tests already fail on this commit\. Design waits until they pass\./);
     const olderRerunID = failedHtml.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
     assert.ok(olderRerunID, "older-commit Rerun tests carries an accessible description");
-    assert.match(failedHtml, new RegExp(`<p id="${olderRerunID}"[^>]*>Rerun tests checks commit <code>bbbbbbb</code> locally\\. Commit your fix to test it\\.</p>`));
+    assert.match(failedHtml, new RegExp(`<p id="${olderRerunID}"[^>]*>Runs tests locally on commit <code>bbbbbbb</code>\\. Commit your fix to test it\\.</p>`));
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Prepare a fix/);
     assert.match(failedHtml, /Add refund webhooks\.[\s\S]*requirements\.txt/);
     assert.doesNotMatch(failedHtml, /Check for repository changes/);
@@ -2458,7 +2458,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(readOnFailed, /These tests already fail on main\. You can plan now\. Design waits until they pass\./);
   const currentRerunID = readOnFailed.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
   assert.ok(currentRerunID, "same-commit Rerun tests carries an accessible description");
-  assert.match(readOnFailed, new RegExp(`<p id="${currentRerunID}"[^>]*>Rerun tests checks commit <code>aaaaaaa</code> locally\\. Commit your fix to test it\\.</p>`));
+  assert.match(readOnFailed, new RegExp(`<p id="${currentRerunID}"[^>]*>Runs tests locally on commit <code>aaaaaaa</code>\\. Commit your fix to test it\\.</p>`));
   assert.match(readOnFailed, /The Architect read this request\./);
   const retryOnFailed = sameCommitFailed({
     action: "retry",
@@ -3006,7 +3006,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       assert.match(heldMarkup, new RegExp(`>${evidence}<`));
       assert.match(heldMarkup, new RegExp(`data-variant="primary"[^>]*>${primary}<`));
       assert.match(heldMarkup, />Run a fresh check</);
-      assert.doesNotMatch(heldMarkup, /Rerun tests checks commit/, "cleanup fresh check keeps its cleanup notice");
+      assert.doesNotMatch(heldMarkup, /Runs tests locally on commit/, "cleanup fresh check keeps its cleanup notice");
       assert.doesNotMatch(heldMarkup, />Passed<|>Running<|private temporary path|Prepare a fix/);
       if (state === "cleanup_unverified") assert.doesNotMatch(heldMarkup, />Retry cleanup</);
 
@@ -3388,7 +3388,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*data-variant="secondary"[^>]*>Prepare a fix<\/button>[\s\S]*Rerun tests/);
   const openingRerunID = canStartHtml.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
   assert.ok(openingRerunID, "Discover opening Rerun tests carries an accessible description");
-  assert.match(canStartHtml, new RegExp(`<p id="${openingRerunID}"[^>]*>Rerun tests checks commit <code>aaaaaaa</code> locally\\. Commit your fix to test it\\.</p>`));
+  assert.match(canStartHtml, new RegExp(`<p id="${openingRerunID}"[^>]*>Runs tests locally on commit <code>aaaaaaa</code>\\. Commit your fix to test it\\.</p>`));
   assert.doesNotMatch(canStartHtml, /Check for repository changes/);
   const composerReadyHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
