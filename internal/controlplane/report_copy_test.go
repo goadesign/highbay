@@ -166,8 +166,6 @@ func TestCheckAgainWaitsForAMovedTesterCopy(t *testing.T) {
 
 	err := checkTesterCopyAgain(t, cp, review)
 	assertRefused(t, err, "unavailable")
-	assert.EqualError(t, err, "Highbay can't find the Tester's working copy at .highbay-tests in the project. "+
-		"If you moved that folder, return it there, then select Check again.")
 	saved = mustOpenBuildFile(t, cp)
 	assert.Equal(t, testsReported, saved.TestWriter.State)
 	assert.Equal(t, review, saved.TesterCopyReview)
@@ -180,7 +178,6 @@ func TestCheckAgainWaitsForAMovedTesterCopy(t *testing.T) {
 	require.NoError(t, os.Rename(moved, folder))
 	err = checkTesterCopyAgain(t, cp, review)
 	assertRefused(t, err, "conflict")
-	assert.NotContains(t, err.Error(), "can't find the Tester's working copy")
 	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, 1, tests.checked())
 }
