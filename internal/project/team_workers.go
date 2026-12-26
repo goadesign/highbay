@@ -127,10 +127,12 @@ func (s *Server) startAgents(
 	return s.teamResult(record, roles, "The agents are starting. Follow them on the Highbay page."), nil
 }
 
-// EnsureSkeptic starts the project's read-only Skeptic role when missing,
-// resolving its saved or distinct-family default coding agent, and prompts
-// immediate Chorus notification when a Skeptic session is already listening.
-func (s *Server) EnsureSkeptic(ctx context.Context) error {
+// EnsureSkeptic serializes checking a saved review, making a Skeptic available,
+// and recording the outcome. The control plane can decline to call start if
+// the report arrived or the proposal changed while the request was waiting.
+func (s *Server) EnsureSkeptic(
+	ctx context.Context, review func(ctx context.Context, start func() error) error,
+) error {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.ensure_skeptic")
@@ -140,19 +142,17 @@ func (s *Server) EnsureSkeptic(ctx context.Context) error {
 	if s.team.closed || ctx.Err() != nil {
 		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
 	}
-	record, roles := s.currentTeam()
-	target := s.skeptic(record, roles)
-	choices, err := s.resolveChoices(ctx, []teamRole{target}, nil)
-	if err != nil {
-		return err
-	}
-	if err := s.startRoles(ctx, record, roles, []teamRole{target}, choices, nil, false); err != nil {
-		return err
-	}
-	if s.team.wakeAssignments != nil {
-		signalChange(s.team.wakeAssignments)
-	}
-	return nil
+	return review(ctx, func() error {
+		record, roles := s.currentTeam()
+		target := s.skeptic(record, roles)
+		if _, _, err := s.startDesignRole(ctx, record, roles, target, nil, nil); err != nil {
+			return err
+		}
+		if s.team.wakeAssignments != nil {
+			signalChange(s.team.wakeAssignments)
+		}
+		return nil
+	})
 }
 
 // StopWorkers ends managed terminals for the exact paused, merged, or dropped
@@ -224,7 +224,11 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	switch s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) {
+	availability, err := s.liveRoleAvailability(ctx, client, target, terminals)
+	if err != nil {
+		return err
+	}
+	switch availability {
 	case "running":
 		return genhighbay.MakeConflict(errors.New("this agent is already running"))
 	case "connected":
@@ -321,14 +325,14 @@ func (s *Server) Close() error {
 	return s.team.terminals.close()
 }
 
-// matchesWorkerTerminal reports whether terminal belongs to role, requiring an
-// exact chorus.handle match for labeled Builder terminals so sibling or stale
-// Builder slots never alias onto a single-slot Builder.
+// matchesWorkerTerminal identifies the role's terminal. A Skeptic requires its
+// exact Chorus handle, and a labeled Builder must match its service slot.
 func matchesWorkerTerminal(terminal hc.Terminal, role teamRole) bool {
 	if terminal.Labels[labelRole] != role.Role {
 		return false
 	}
-	if role.Role == string(controlplane.CallerTestRepair) || role.Role == string(controlplane.CallerLegacyCleanup) {
+	if role.Role == "skeptic" && role.Handle != "" ||
+		role.Role == string(controlplane.CallerTestRepair) || role.Role == string(controlplane.CallerLegacyCleanup) {
 		return terminal.Labels["chorus.handle"] == role.Handle
 	}
 	if role.Role == "builder" && role.Handle != "" {
@@ -426,7 +430,11 @@ func (s *Server) restartTargetLocked(
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	if s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) == "connected" {
+	availability, err := s.liveRoleAvailability(ctx, client, target, terminals)
+	if err != nil {
+		return err
+	}
+	if availability == "connected" {
 		return genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
@@ -451,8 +459,10 @@ func (s *Server) restartTargetLocked(
 	if err != nil {
 		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
 	}
-	if err := s.removeManagedWorkerTerminals(ctx, client, target); err != nil {
-		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
+	if target.Role != "skeptic" || availability == "running" {
+		if err := s.removeManagedWorkerTerminals(ctx, client, target); err != nil {
+			return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
+		}
 	}
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
@@ -482,7 +492,11 @@ func (s *Server) startRoles(
 		if err != nil {
 			return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 		}
-		available := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals) != "stopped"
+		availability, err := s.liveRoleAvailability(ctx, client, role, terminals)
+		if err != nil {
+			return err
+		}
+		available := availability != "stopped"
 		switch {
 		case available && role.Role == "guide" && refuseRunningGuide:
 			return guideAlreadyRunning()
@@ -515,7 +529,7 @@ func (s *Server) launchRoles(
 	}
 	saved := make(map[string]*genhighbay.RoleAgentChoice)
 	for _, role := range missing {
-		if role.Role == "guide" || role.Role == "skeptic" {
+		if role.Role == "guide" {
 			if _, err := s.registerAgent(role.Handle, agentRecord{Role: role.Role, Folder: role.Folder}); err != nil {
 				return userTeamError(stateUnavailable(ctx, "register_"+role.Role, err))
 			}
@@ -586,6 +600,10 @@ func (s *Server) startRole(
 	}
 	launch.firstTask = &task
 	if err := s.replaceWorkerTerminals(ctx, client, record, role, ""); err != nil {
+		var unconfirmed *unconfirmedReviewer
+		if errors.As(err, &unconfirmed) {
+			return err
+		}
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
 	return s.runRole(ctx, client, record, role, launch, env)
@@ -618,12 +636,37 @@ func (s *Server) forgetPreviousProgram(role teamRole, choice *genhighbay.RoleAge
 	if choice.Yolo {
 		unattendedProgram = choice.Program
 	}
-	start, err := s.state.startProgram(role.Handle, choice.Client, unattendedProgram)
+	var start programStart
+	var err error
+	if role.Role == "skeptic" {
+		start, err = s.reserveSkepticProgram(role, choice.Client, unattendedProgram)
+	} else {
+		start, err = s.state.startProgram(role.Handle, choice.Client, unattendedProgram)
+	}
 	if err != nil {
 		return programStart{}, err
 	}
 	s.team.observed.clearWorkerActivity(role)
 	return start, nil
+}
+
+// reserveSkepticProgram saves the role only after launch preparation. The
+// credential and exact program become available to tool calls together under
+// the state lock, including a call the new program makes before Core replies.
+func (s *Server) reserveSkepticProgram(role teamRole, client, unattendedProgram string) (programStart, error) {
+	agent := agentRecord{Role: role.Role, Folder: role.Folder}
+	if err := validateAgent(role.Handle, agent); err != nil {
+		return programStart{}, err
+	}
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	_, registered := s.state.Record.Agents[role.Handle]
+	if _, err := s.registerSlotAgentLocked(role.Handle, true, agent); err != nil {
+		return programStart{}, err
+	}
+	start, err := s.state.startProgramLocked(role.Handle, client, unattendedProgram)
+	start.firstSkeptic = !registered
+	return start, err
 }
 
 // runRole starts a verified role in a new terminal. Callers own the previous
@@ -796,6 +839,19 @@ func (s *Server) replaceWorkerTerminals(
 		return err
 	}
 	for _, terminal := range terminals {
+		if role.Role == "skeptic" {
+			if !terminalProgramEnded(terminal) {
+				return reviewerConnectionConflict()
+			}
+			// Core removes only finished records. A terminal restarted by the
+			// owner during the retry is never sent a kill.
+			if terminal.State == hc.StateFinished && terminal.Labels[labelManaged] == "true" {
+				if err := client.Remove(ctx, terminal.Address); err != nil && !errors.Is(err, hc.ErrNotFound) {
+					return err
+				}
+			}
+			continue
+		}
 		switch {
 		case terminal.Address == keep:
 		case terminal.Labels[labelManaged] == "true":
@@ -829,7 +885,8 @@ func (s *Server) removeManagedWorkerTerminals(
 		return err
 	}
 	for _, terminal := range terminals {
-		if terminal.Labels[labelManaged] != "true" {
+		if terminal.Labels[labelManaged] != "true" ||
+			(role.Role == "skeptic" && terminal.Address != role.ManagedTerminal) {
 			continue
 		}
 		if err := s.removeTerminal(ctx, client, terminal); err != nil {
@@ -847,11 +904,10 @@ func (s *Server) removeTerminal(ctx context.Context, client TeamTerminals, termi
 			return err
 		}
 	}
-	err := client.Remove(ctx, terminal.Address)
-	if errors.Is(err, hc.ErrNotFound) {
-		err = nil
+	if err := client.Remove(ctx, terminal.Address); err != nil && !errors.Is(err, hc.ErrNotFound) {
+		return err
 	}
-	return errors.Join(err, s.state.confirmManagedTerminalEnded(terminal.Address))
+	return s.state.confirmManagedTerminalEnded(terminal.Address)
 }
 
 // prepareWorkerTrust checks explicit client restrictions and pre-populates

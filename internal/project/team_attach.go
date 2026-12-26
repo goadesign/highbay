@@ -118,7 +118,7 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 func (s *Server) admitGuideWithoutTerminal(ctx context.Context, guide teamRole) error {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
-		if guide.HasManagedBinding {
+		if guide.ManagedTerminal != "" {
 			return teamUnavailable(ctx, "check_guide_terminal", "hc")
 		}
 		return nil

@@ -543,6 +543,12 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 	}
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
+	return s.registerSlotAgentLocked(handle, matchSingleRole, agent)
+}
+
+// registerSlotAgentLocked saves a validated registration while the caller
+// holds the state lock. A managed Skeptic also reserves its Program there.
+func (s *Server) registerSlotAgentLocked(handle string, matchSingleRole bool, agent agentRecord) (string, error) {
 	if matchSingleRole {
 		for existing, registered := range s.state.Record.Agents {
 			if registered.Role != agent.Role {

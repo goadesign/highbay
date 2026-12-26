@@ -162,6 +162,7 @@ type Server struct {
 	ChangeDesignAnswer             http.Handler
 	ExportAgreedDesignView         http.Handler
 	GetSkepticAssignment           http.Handler
+	RetryDesignReview              http.Handler
 	SubmitDesignReview             http.Handler
 	RecordDissentResponse          http.Handler
 	SaveDiagramLayout              http.Handler
@@ -352,6 +353,7 @@ func New(
 			{"ChangeDesignAnswer", "POST", "/changes/{change_id}/design-updates/{update_id}/answer"},
 			{"ExportAgreedDesignView", "POST", "/studio/diagram/export"},
 			{"GetSkepticAssignment", "GET", "/assignments/skeptic"},
+			{"RetryDesignReview", "POST", "/studio/changes/{change_id}/reviews/{review_id}/retry"},
 			{"SubmitDesignReview", "POST", "/changes/{change_id}/design-review"},
 			{"RecordDissentResponse", "POST", "/changes/{change_id}/design-review/{finding_id}/response"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
@@ -509,6 +511,7 @@ func New(
 		ChangeDesignAnswer:             NewChangeDesignAnswerHandler(e.ChangeDesignAnswer, mux, decoder, encoder, errhandler, formatter),
 		ExportAgreedDesignView:         NewExportAgreedDesignViewHandler(e.ExportAgreedDesignView, mux, decoder, encoder, errhandler, formatter),
 		GetSkepticAssignment:           NewGetSkepticAssignmentHandler(e.GetSkepticAssignment, mux, decoder, encoder, errhandler, formatter),
+		RetryDesignReview:              NewRetryDesignReviewHandler(e.RetryDesignReview, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignReview:             NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
 		RecordDissentResponse:          NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:              NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
@@ -673,6 +676,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ChangeDesignAnswer = m(s.ChangeDesignAnswer)
 	s.ExportAgreedDesignView = m(s.ExportAgreedDesignView)
 	s.GetSkepticAssignment = m(s.GetSkepticAssignment)
+	s.RetryDesignReview = m(s.RetryDesignReview)
 	s.SubmitDesignReview = m(s.SubmitDesignReview)
 	s.RecordDissentResponse = m(s.RecordDissentResponse)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
@@ -836,6 +840,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountChangeDesignAnswerHandler(mux, h.ChangeDesignAnswer)
 	MountExportAgreedDesignViewHandler(mux, h.ExportAgreedDesignView)
 	MountGetSkepticAssignmentHandler(mux, h.GetSkepticAssignment)
+	MountRetryDesignReviewHandler(mux, h.RetryDesignReview)
 	MountSubmitDesignReviewHandler(mux, h.SubmitDesignReview)
 	MountRecordDissentResponseHandler(mux, h.RecordDissentResponse)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
@@ -8306,6 +8311,59 @@ func NewGetSkepticAssignmentHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		var err error
 		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRetryDesignReviewHandler configures the mux to serve the "highbay"
+// service "retry_design_review" endpoint.
+func MountRetryDesignReviewHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/studio/changes/{change_id}/reviews/{review_id}/retry", f)
+}
+
+// NewRetryDesignReviewHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "retry_design_review" endpoint.
+func NewRetryDesignReviewHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRetryDesignReviewRequest(mux, decoder)
+		encodeResponse = EncodeRetryDesignReviewResponse(encoder)
+		encodeError    = EncodeRetryDesignReviewError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "retry_design_review")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

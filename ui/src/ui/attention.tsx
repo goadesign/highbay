@@ -347,12 +347,14 @@ export function NeedsYouTray({
                       : {
                           kind: "change",
                           id: request.value.change_id,
-                          proposal: {
+                          proposal: request.type === "review_recovery" ? {
+                            revision: request.value.request_revision, focus: "review-recovery",
+                          } : {
                             revision: request.value.request_revision,
                             decision: request.type === "question" ? request.value.decision_key : undefined,
                           },
                         };
-                  const badgeVariant = request.type === "design_update"
+                  const badgeVariant = request.type === "design_update" || request.type === "review_recovery"
                     ? "warning"
                     : request.type === "question"
                       ? "accent"
@@ -370,7 +372,7 @@ export function NeedsYouTray({
                       ? request.value.prompt
                       : request.type === "verdict"
                         ? "Verification passed. Review result"
-                        : "Review proposal";
+                        : request.type === "review_recovery" ? "Review incomplete" : "Review proposal";
                   return (
                     <li key={itemKey} className="needs-you-tray-row">
                       <WorkspaceLink
@@ -600,5 +602,6 @@ function waitingRequestKey({ request }: WorkspaceAttention): string {
   if (request.type === "design_update") return `${key}/${request.value.update_id}`;
   if (request.type === "question") return `${key}/${request.value.decision_key}`;
   if (request.type === "verdict") return `${key}/${request.value.run_id}`;
+  if (request.type === "review_recovery") return `${key}/${request.value.request_revision}`;
   return key;
 }

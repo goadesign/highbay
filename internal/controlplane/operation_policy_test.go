@@ -433,6 +433,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"answer_decisions":               {CallerUser},
 		"change_design_answer":           {CallerUser},
 		"export_agreed_design_view":      {CallerUser},
+		"retry_design_review":            {CallerUser},
 		"submit_design_review":           {CallerSkeptic},
 		"get_skeptic_assignment":         {CallerSkeptic},
 		"record_dissent_response":        {CallerGuide},

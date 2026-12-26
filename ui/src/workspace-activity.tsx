@@ -7,7 +7,7 @@ import {
 import { checkObservation, observedCheckOperationIDs, slotCheckOperation, type CheckContactState } from "./domain/check-progress";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
-import { matchesStart } from "./domain/launch-choices";
+import { agentStartResolved, matchesStart } from "./domain/launch-choices";
 import {
   canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
@@ -725,7 +725,8 @@ function describeAgent(
   } : undefined;
   const startFailure = agents.state.modelActionFailure;
   const showStart = start !== undefined && !agents.state.modelsOpen;
-  const startError = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key)
+  const startError = !agents.state.modelsOpen && !agentStartResolved(role) &&
+    startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key)
     ? `Couldn't start ${name}. ${startFailure.message}` : undefined;
   const restartFailure = agents.state.restartFailure;
   let restartError: string | undefined;

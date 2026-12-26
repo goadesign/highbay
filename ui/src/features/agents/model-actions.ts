@@ -3,10 +3,13 @@
 // start a role or set the parallel Builder limit, one pending action at a
 // time. The Agents controller owns the state; these actions update its
 // model fields and render through its host.
-import type { AgentModels, AgentRestartFailure, ModelAction, ModelActionFailure } from "../../domain/launch-choices";
-import type { ConfigurableAgentRole } from "../../domain/roles";
+import {
+  agentStartResolved, matchesStart,
+  type AgentModels, type AgentRestartFailure, type ModelAction, type ModelActionFailure,
+} from "../../domain/launch-choices";
+import { isConfigurableAgentRole, type ConfigurableAgentRole } from "../../domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, RoleAgentModel,
+  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, RoleAgentModel, TeamRoleState,
 } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
 
@@ -22,7 +25,11 @@ interface ModelActionState {
   modelDraft: AgentModels;
   pendingModelAction: ModelAction | null;
   modelActionFailure: ModelActionFailure | null;
+  modelsOpen: boolean;
+  restartRole: boolean;
+  restartingHandle: string | null;
   restartFailure: AgentRestartFailure | null;
+  terminalRevisions: Map<string, number>;
 }
 
 // ModelActionHost is the workspace page's part of the Agents controller host.
@@ -72,6 +79,8 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     host.render();
   }
 
+  let onReconcileRoles: ((roles: readonly TeamRoleState[]) => void) | null = null;
+
   async function applyAgentChange<K extends "start_team_role" | "set_team_agent_choice" | "set_parallel_builder_limit">(
     operation: K,
     payload: Operations[K]["request"],
@@ -86,11 +95,31 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     }
     host.render();
     const result = await host.request(operation, payload);
-    if (result.ok || result.status === 409) await host.refresh();
-    if (!result.ok) state.modelActionFailure = { target, message: result.message };
+    let reconciledLive = false;
+    if (result.ok || result.status === 409) {
+      onReconcileRoles = target.kind === "start" && !result.ok
+        ? (roles) => { reconciledLive = matchesResolvedRole(roles, target.role, target.serviceKey); }
+        : null;
+      try {
+        await host.refresh();
+      } finally {
+        onReconcileRoles = null;
+      }
+    }
     state.pendingModelAction = null;
+    if (!result.ok && !reconciledLive) state.modelActionFailure = { target, message: result.message };
     host.render();
     return result.ok;
+  }
+
+  // Clear a start refusal once GetWorkspace confirms that exact role and service are live.
+  function reconcileStartFailure(roles: readonly TeamRoleState[]) {
+    onReconcileRoles?.(roles);
+    const failure = state.modelActionFailure;
+    if (failure !== null && failure.target.kind === "start" &&
+      matchesResolvedRole(roles, failure.target.role, failure.target.serviceKey)) {
+      state.modelActionFailure = null;
+    }
   }
 
   function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentModel) {
@@ -133,6 +162,31 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     }
   }
 
+  async function restartTerminal(role: TeamRoleState, choice?: RoleAgentModel) {
+    if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
+    const roleKind = role.role;
+    const source = state.modelsOpen ? "models" : "workspace";
+    if (choice !== undefined && !await saveModelChoice(roleKind, choice)) return;
+    state.restartRole = true;
+    state.restartingHandle = role.handle;
+    if (state.restartFailure?.handle === role.handle) state.restartFailure = null;
+    if (state.modelActionFailure !== null && matchesStart(state.modelActionFailure.target, roleKind, role.service_key)) {
+      state.modelActionFailure = null;
+    }
+    host.render();
+    const out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
+    state.restartRole = false;
+    state.restartingHandle = null;
+    if (out.ok) {
+      state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1);
+      if (state.modelDraft[roleKind] === choice) delete state.modelDraft[roleKind];
+    } else {
+      state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message };
+    }
+    host.render();
+    void host.refresh();
+  }
+
   function setParallelBuilderLimit(limit: number) {
     void applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
   }
@@ -145,6 +199,16 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     saveModelChoice,
     saveModelPermissions,
     startModelRole,
+    restartTerminal,
     setParallelBuilderLimit,
+    reconcileStartFailure,
   };
+}
+
+// matchesResolvedRole requires an exact role and service_key match so a sibling
+// Builder running for another service never clears this service's Start refusal.
+function matchesResolvedRole(
+  roles: readonly TeamRoleState[], role: ConfigurableAgentRole, serviceKey: string | undefined,
+): boolean {
+  return roles.some((item) => item.role === role && item.service_key === serviceKey && agentStartResolved(item));
 }

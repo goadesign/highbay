@@ -65,7 +65,7 @@ type (
 const (
 	// skepticStatusPending indicates a 4-layer draft revision awaiting Skeptic review.
 	skepticStatusPending = "pending"
-	// skepticStatusRunning indicates the Skeptic is actively reviewing the revision.
+	// skepticStatusRunning records that a Skeptic became available for this review.
 	skepticStatusRunning = "running"
 	// skepticStatusReviewed indicates an independent model family completed review.
 	skepticStatusReviewed = "reviewed"
@@ -135,13 +135,11 @@ func (c *ControlPlane) saveDecisionChoices(
 	if len(submissions) == 0 {
 		return nil, genhighbay.MakeUnprocessable(errors.New("at least one decision answer is required"))
 	}
-	var launchReview bool
+	var launchReview skepticLaunch
 	c.mu.Lock()
 	defer func() {
 		c.mu.Unlock()
-		if launchReview {
-			c.triggerSkepticIfReady(ctx, principal.ID, changeID)
-		}
+		c.startSkepticReview(ctx, principal.ID, launchReview)
 	}()
 	record, err := c.ownedCard(principal, changeID)
 	if err != nil {
@@ -227,7 +225,9 @@ func (c *ControlPlane) saveDecisionChoices(
 	if anyQueued || newReview {
 		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	}
-	launchReview = newReview
+	if newReview {
+		launchReview = record.latest().pendingSkepticLaunch()
+	}
 	return receipts, nil
 }
 

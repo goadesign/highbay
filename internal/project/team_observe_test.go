@@ -11,6 +11,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestRoleActivity follows the active terminal and exact observed build.
@@ -737,6 +738,166 @@ func TestSilentAgentTerminal(t *testing.T) {
 				test.change(&term)
 			}
 			assert.Equal(t, test.want, silentAgentTerminal(term, "/bin/zsh", now))
+		})
+	}
+}
+
+// TestSkepticReviewDelivery checks the four ReviewDelivery outcomes, the
+// Chorus-before-Core startup gap, the end-of-turn transition, and the
+// observation-only Core-outage gate using one shared observation setup.
+func TestSkepticReviewDelivery(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	const (
+		projectID = "proj-1"
+		swarm     = "team-1"
+		channel   = "#" + swarm
+		handle    = "skeptic-1"
+		termAddr  = "t1"
+	)
+	managed := teamRole{Role: "skeptic", Handle: handle, Registered: true, ManagedTerminal: termAddr}
+	unmanaged := teamRole{Role: "skeptic", Handle: handle, Registered: true}
+	working := &hc.Status{State: "working"}
+
+	for _, test := range []struct {
+		name             string
+		role             teamRole
+		noTerminal       bool
+		attached         bool
+		status           *hc.Status
+		turnEnded        uint64
+		age              time.Duration
+		processStart     string
+		agent            *genchorus.Agent
+		chorusDown       bool
+		terminalsLost    bool
+		launchMode       string // "in_flight" or "awaiting_snapshot"
+		wantAvailability genhighbay.RoleAvailability
+		wantState        string
+		wantAttention    string
+		wantDelivery     genhighbay.ReviewDelivery
+	}{
+		{
+			name: "subscribed managed reviewer", role: managed, status: working, processStart: "42:start-id",
+			agent:            &genchorus.Agent{Handle: handle, Channels: []string{channel}, TerminalAvailable: true},
+			wantAvailability: "running", wantState: "working", wantDelivery: "subscribed",
+		},
+		{
+			name: "managed first turn starting", role: managed,
+			wantAvailability: "running", wantState: "starting", wantDelivery: "joining",
+		},
+		{
+			name: "managed first turn working before join (delayed startup)", role: managed, status: working,
+			agent:            &genchorus.Agent{Handle: handle, Channels: []string{channel}, LastSeenUnix: now.Unix()},
+			wantAvailability: "running", wantState: "working", wantDelivery: "joining",
+		},
+		{
+			name: "Chorus join arrives before matching Core label update", role: managed, status: working,
+			agent:            &genchorus.Agent{Handle: handle, Channels: []string{channel}, TerminalAvailable: true},
+			wantAvailability: "running", wantState: "working", wantDelivery: "joining",
+		},
+		{
+			name: "managed first turn needs_you keeps prompt without reconnect", role: managed,
+			status:           &hc.Status{State: "blocked", Kind: "permission"},
+			wantAvailability: "running", wantState: "needs_you", wantAttention: "permission", wantDelivery: "joining",
+		},
+		{
+			name: "mismatched process-start PID stays unconfirmed", role: managed, status: working, processStart: "99:other",
+			agent:            &genchorus.Agent{Handle: handle, Channels: []string{channel}, TerminalAvailable: true},
+			wantAvailability: "running", wantState: "working", wantDelivery: "unconfirmed",
+		},
+		{
+			name: "competing non-terminal Chorus watcher stays unconfirmed", role: managed, status: working,
+			agent:            &genchorus.Agent{Handle: handle, Channels: []string{channel}, WatchingOnThisServer: true},
+			wantAvailability: "running", wantState: "working", wantDelivery: "unconfirmed",
+		},
+		{
+			name: "after TurnEnded working without join becomes unconfirmed", role: managed, status: working, turnEnded: 1,
+			wantAvailability: "running", wantState: "working", wantDelivery: "unconfirmed",
+		},
+		{
+			name: "turn zero waiting without join is unconfirmed", role: managed, status: &hc.Status{State: "idle"},
+			wantAvailability: "running", wantState: "waiting", wantDelivery: "unconfirmed",
+		},
+		{
+			name: "turn zero silent past startup bound is unconfirmed", role: managed, age: teamSilentBound + time.Second,
+			wantAvailability: "running", wantState: "unknown", wantDelivery: "unconfirmed",
+		},
+		{
+			name: "user-attached terminal working without join stays unconfirmed", role: unmanaged, attached: true, status: working,
+			wantAvailability: "connected", wantState: "working", wantDelivery: "unconfirmed",
+		},
+		{
+			name: "terminal-less registered reviewer with healthy observations is unconfirmed", role: unmanaged, noTerminal: true,
+			wantAvailability: "unknown", wantState: "unknown", wantDelivery: "unconfirmed",
+		},
+		{
+			name: "Core outage after managed launch reports unknown (N1)", role: managed, launchMode: "awaiting_snapshot", terminalsLost: true,
+			wantAvailability: "unknown", wantState: "unknown", wantDelivery: "unknown",
+		},
+		{
+			name: "Chorus outage while managed reviewer runs reports unknown", role: managed, status: working, chorusDown: true,
+			wantAvailability: "running", wantState: "working", wantDelivery: "unknown",
+		},
+		{
+			name: "pre-snapshot managed launch awaits new terminal as joining", role: managed, noTerminal: true, launchMode: "awaiting_snapshot",
+			wantAvailability: "unknown", wantState: "starting", wantDelivery: "joining",
+		},
+		{
+			name: "in-flight Run before Core address reports joining", role: managed, noTerminal: true, launchMode: "in_flight",
+			wantAvailability: "unknown", wantState: "starting", wantDelivery: "joining",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var observed teamObservation
+			if test.launchMode != "" {
+				finish := observed.beginManagedLaunch(test.role, true)
+				if test.launchMode == "awaiting_snapshot" {
+					finish(termAddr)
+				}
+			}
+			var terminals []hc.Terminal
+			if !test.noTerminal {
+				labels := map[string]string{labelProject: projectID, labelRole: "skeptic", "chorus.handle": handle}
+				if !test.attached {
+					labels[labelManaged] = "true"
+				}
+				if test.processStart != "" {
+					labels["chorus.process-start"] = test.processStart
+				}
+				age := test.age
+				if age == 0 {
+					age = 5 * time.Second
+				}
+				term := hc.Terminal{
+					Address: termAddr, State: hc.StateLive, PID: 42,
+					CreatedMS: uint64(now.Add(-age).UnixMilli()), Labels: labels,
+					Foreground: &hc.Foreground{Argv: []string{"codex"}},
+					Status:     test.status, Reported: test.status != nil,
+				}
+				terminals = []hc.Terminal{term}
+			}
+			observed.applyTerminals(hc.Snapshot{Terminals: terminals}, projectID)
+			if test.turnEnded > 0 {
+				observed.applyTerminals(hc.Event{Terminal: termAddr, Change: hc.TurnEnded{Turn: test.turnEnded, State: "done"}}, projectID)
+			}
+			if test.terminalsLost {
+				observed.terminalsLost()
+			}
+			view := &genchorus.SwarmView{Swarm: swarm}
+			if test.agent != nil {
+				view.Agents = []*genchorus.Agent{test.agent}
+			}
+			observed.chorusRead(view, !test.chorusDown)
+			got := observed.roleState(now, test.role, "/bin/zsh")
+			wantAttention := test.wantAttention
+			if wantAttention == "" {
+				wantAttention = "none"
+			}
+			assert.Equal(t, test.wantAvailability, got.Availability)
+			assert.Equal(t, test.wantState, got.State)
+			assert.Equal(t, wantAttention, got.Attention)
+			require.NotNil(t, got.ReviewDelivery)
+			assert.Equal(t, test.wantDelivery, *got.ReviewDelivery)
 		})
 	}
 }

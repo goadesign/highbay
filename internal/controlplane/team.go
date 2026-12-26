@@ -135,9 +135,10 @@ type (
 		// BeginSkepticQueueRead captures delivery state before sampling work.
 		// Record only the selected result when it reaches a live caller.
 		BeginSkepticQueueRead() SkepticQueueRead
-		// EnsureSkeptic starts the project's read-only Skeptic role when missing
-		// so a pending 4-layer Studio revision can be reviewed independently.
-		EnsureSkeptic(context.Context) error
+		// EnsureSkeptic holds the project's role launch lock while the Change Card
+		// owner checks its review, calls start, and records the outcome. Start
+		// makes one read-only Skeptic available to receive the project's queue.
+		EnsureSkeptic(ctx context.Context, review func(ctx context.Context, start func() error) error) error
 		// RestartRole ends the terminal Highbay started for role, if any,
 		// and starts the role again with choice, else its saved choice, else
 		// an installed default. It refuses a role that runs in a session
@@ -678,11 +679,11 @@ func (c *ControlPlane) prepareAgentModels(
 // startTeamSupervisor binds the assignment reader synchronously before New
 // returns (and before the server listens) and admits the one lifetime worker
 // only after all stores and fields are ready.
-func (c *ControlPlane) startTeamSupervisor(resumeReview bool) {
+func (c *ControlPlane) startTeamSupervisor(savedReviews []skepticOwedWork) {
 	c.team.Service.BindAssignments(c.assignmentGenerations)
 	c.teamWorker.Go(func() {
-		if resumeReview {
-			c.resumeSkepticReview()
+		if len(savedReviews) > 0 {
+			c.resumeSkepticReview(savedReviews)
 		}
 		c.superviseTeam()
 	})
