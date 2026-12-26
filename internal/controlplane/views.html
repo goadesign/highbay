@@ -1261,6 +1261,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: var(--surface);
     font-size: 14px;
     box-shadow: var(--shadow-card);
+  }
+  .ui-alert > p {
     overflow-wrap: anywhere;
   }
   .ui-alert[data-variant=warning] {
@@ -2573,10 +2575,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: var(--s3);
     min-inline-size: 0;
-    overflow-wrap: anywhere;
   }
   .file-review-list > * {
     min-inline-size: 0;
+  }
+  .file-review-list > p {
+    overflow-wrap: anywhere;
   }
   .file-review-list > .ui-button {
     justify-self: start;
@@ -3150,7 +3154,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s5);
     min-inline-size: 0;
   }
-  .stage-lead > [role=alert] {
+  .stage-lead > p[role=alert] {
     overflow-wrap: anywhere;
   }
   .workspace-main[data-view=verdict] > .stage-lead:empty {
@@ -9476,6 +9480,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: var(--s3) var(--s4);
     background: var(--warning-soft);
     color: var(--warning);
+  }
+  .recovery-notice > p,
+  .recovery-banner > p {
     overflow-wrap: anywhere;
   }
   .recovery-notice {
@@ -137932,7 +137939,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "f
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: update.folder })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Recreate only if you deleted the original. Tracked files include staged edits and deletions; unstaged, untracked, and ignored files won\u2019t come back. Stop editing this copy and let Git commands finish first." }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Recreate only if you deleted the original. Tracked files include staged edits and deletions; unstaged, untracked, and ignored files won\u2019t come back. Close any editor still using that path and let Git commands finish first." }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "If you moved the original folder, return it to that destination instead so two folders don\u2019t share the same Git state." }),
 confirmRestoration?.previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(PreviousPreparationWarning, { previous: confirmRestoration.previous })
 ] })
@@ -138044,8 +138051,8 @@ return previous.folder !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.js
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: previous.folder })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay leaves this folder untouched. Save any files you need from that earlier attempt before continuing." })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay couldn\u2019t locate a folder for the earlier stopped attempt. Save any files you kept from that earlier attempt before continuing." });
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay leaves this folder untouched. Copy any files you need out of this earlier attempt folder before continuing (the diffs in this review do not preview its contents)." })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay couldn\u2019t locate a folder for the earlier stopped attempt. Copy any files you kept from that earlier attempt somewhere safe before continuing." });
 }
 function CopyUpdateFile({ updateID, file: file2, diffLabel, disabled, request }) {
 let [detail, setDetail] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [attempt, setAttempt] = (0, import_react72.useState)(0);
@@ -138075,7 +138082,13 @@ return branch !== void 0 ? "This path is empty and Git has no working copy regis
 case "ready_to_release_moved":
 return "No working copy is registered at this path. Another working copy exists elsewhere, and Highbay can\u2019t confirm whether it is the original. Release working copy clears this review without moving or deleting files so you can retry build setup.";
 case "ready_to_recreate":
-return previousPreparation !== void 0 ? "An earlier attempt stopped and may have left files behind. Save any files you need from the folder below before trying again. Creating a new copy leaves that earlier folder untouched and restores tracked files, including staged edits and deletions." : setupSource?.staged_edits ? "If you moved the original folder, return it here instead. If you deleted it, review the staged changes below, then recreate the copy. Tracked files include staged edits and deletions; unstaged, untracked, and ignored files won\u2019t come back. After recreating, review and save or commit your changes so the folder is clean before releasing the copy." : setupSource?.branch !== void 0 ? "If you moved the original folder, return it here instead. If you deleted it, recreating puts a clean copy of this branch back here. Unstaged, untracked, and ignored files won\u2019t come back." : "If you moved the original folder, return it here instead. If you deleted it, recreating restores this commit without a branch. Save or branch your work before releasing the copy. Unstaged, untracked, and ignored files won\u2019t come back.";
+if (previousPreparation !== void 0)
+return "The folder is missing, and an earlier attempt stopped and may have left files behind. Copy any files you need out of that folder before trying again. Creating a new copy leaves that earlier folder untouched and restores tracked files with staged edits and deletions only.";
+if (setupSource?.staged_edits) {
+let after = update.subject.kind === "missing_setup_copy" ? "Build setup stays stopped for review." : "This review stays open afterward.";
+return "The folder is missing. If you moved it, put it back and choose Check again. If you deleted it, review the staged changes below. Highbay can restore tracked files with staged edits and deletions only; unstaged, untracked, and ignored files won\u2019t come back. ".concat(after);
+}
+return setupSource?.branch !== void 0 ? "The folder is missing. If you moved it, put it back and choose Check again. If you deleted it, recreating restores a clean copy of this branch; unstaged, untracked, and ignored files won\u2019t come back." : "The folder is missing. If you moved it, put it back and choose Check again. If you deleted it, recreating restores this commit without a branch; unstaged, untracked, and ignored files won\u2019t come back. Save or branch your work before releasing it.";
 case "mixed":
 return "Some affected files or staged changes differ from the recorded update. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
 case "ready_to_restore":
@@ -138085,7 +138098,7 @@ return "An ignored path would be overwritten by restoring the previous files. Mo
 case "paused":
 return "The updated files are in place. Resume the build or finish its setup to make Finish update available.";
 case "copy_replaced":
-return "Another file, folder, or working copy is now at this path. Save any files you want to keep, move it aside\u2014using Git if it is a linked working copy you own\u2014then check again.";
+return "Another file, folder, or working copy is now at this path. Copy any files you want to keep somewhere safe, move it aside\u2014using Git if it is a linked working copy you own\u2014then check again.";
 case "registration_gone":
 return "This folder and its Git staging state are gone while an open build needs it. ".concat(openBuildExitStep(exitRequest));
 case "registration_changed":
@@ -138099,7 +138112,7 @@ return "Highbay can\u2019t verify that the staged files still match a clean Git 
 case "recreation_unsupported":
 return "Highbay can\u2019t safely place a recreated copy on this filesystem. Return the original folder if you have it.";
 case "needs_reconciliation":
-return reconciliationEffect(review.reconciliation, exitRequest, setupSource);
+return reconciliationEffect(review.reconciliation, exitRequest, setupSource, update.subject.kind);
 case "inspection_incomplete":
 return "Git could not finish inspecting this working copy. Resolve any Git error or filesystem issue in the folder, then check again.";
 case "waiting_for_tester_check":
@@ -138118,10 +138131,11 @@ return alternative === void 0 ? "End the open build first, then choose Check aga
 let dependents = exitRequest.hasDependentChanges ? " Dependent requests return for review." : "";
 return alternative === void 0 ? "Set \u201C".concat(exitRequest.title, "\u201D aside to end the build.").concat(dependents, " When the build ends, reopen Review working copy.") : "".concat(alternative, ", or set \u201C").concat(exitRequest.title, "\u201D aside to end the build.").concat(dependents, " When the build ends, reopen Review working copy.");
 }
-function reconciliationEffect(reconciliation, exitRequest, setupSource) {
+function reconciliationEffect(reconciliation, exitRequest, setupSource, subjectKind) {
+let stopReason = subjectKind === "missing_setup_copy" ? "build setup stays stopped" : "this review stays open";
 switch (reconciliation?.reason) {
 case "changed_files":
-return setupSource?.staged_edits ? "Review the staged changes below. Unstaged or untracked changes aren\u2019t shown here\u2014open the destination folder to inspect them, save or commit your changes so the folder is clean, then check again." : setupSource !== void 0 ? "Git has no staged changes. Open the destination folder to inspect unstaged or untracked files, save or commit your changes so the folder is clean, then check again." : "Highbay couldn\u2019t read staged changes safely from Git. Open the destination folder to inspect your changes, save or commit them so the folder is clean, then check again.";
+return setupSource?.staged_edits ? "The folder has uncommitted changes, so ".concat(stopReason, ". Review the staged changes below and check the folder for other edits (staged and on-disk versions can differ, including staged deletions). Back up both outside this folder before restoring a clean checkout on the build branch. Then choose Check again.") : setupSource !== void 0 ? "The folder has unstaged or untracked changes (Git has no staged changes), so ".concat(stopReason, ". Check the folder, back up anything you want to keep outside it before restoring a clean checkout on the build branch, then choose Check again.") : "The folder has uncommitted changes, and Highbay couldn\u2019t read staged changes safely from Git, so ".concat(stopReason, ". Resolve the Git error or access issue and inspect staged, unstaged, and untracked edits before changing or cleaning this folder. Then choose Check again.");
 case "ignored_files":
 return "This working copy contains ignored files that a later build could expose or disturb. Move them out of this folder, then check again.";
 case "unchecked_files":

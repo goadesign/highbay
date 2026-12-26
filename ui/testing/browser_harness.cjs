@@ -3217,15 +3217,20 @@ async function runSetupCopyRestoreScenario(dt, input) {
     `WorkspaceBar did not shrink --topbar-h back on desktop resize: ${JSON.stringify(desktopShrinkCheck)}`);
   await capture("setup-copy-confirm-restore", cancelRestore);
   await activate(confirmRestore);
-  await wait(`!(${confirmDialog}) && Boolean(${checkAgain}) && !(${recreateStaged})
-    && Boolean(${openStaged})
-    && document.querySelector(".dp")?.textContent.includes("Review the staged changes below")
-    && document.querySelector(".dp")?.textContent.includes("save or commit your changes so the folder is clean")
-    && !document.querySelector(".dp")?.textContent.includes("clear your work")
-    && document.querySelector(".dp")?.textContent.includes("Staged changes in Git now")
-    && document.querySelector("section.adoption-card")?.textContent.includes("Build setup needs a working copy review")
-    && !document.querySelector("section.adoption-card")?.textContent.includes("Working copy missing during build setup")`,
-  "Restored staged setup copy did not stay held with truthful card title and inspectable staged changes");
+  await wait(`!(${confirmDialog}) && Boolean(${checkAgain}) && !(${recreateStaged}) && Boolean(${openStaged})`,
+    "Restored staged setup copy did not stay open with Check again and inspectable staged file");
+  const heldText = await evaluate(tab, '({ pane: document.querySelector(".dp")?.textContent ?? "", card: document.querySelector("section.adoption-card")?.textContent ?? "" })');
+  assert(heldText.pane.includes("The folder has uncommitted changes, so build setup stays stopped."),
+    `Restored setup pane did not lead with observable state: ${heldText.pane}`);
+  assert(heldText.pane.includes("Review the staged changes below and check the folder for other edits")
+    && heldText.pane.includes("Back up both outside this folder before restoring a clean checkout on the build branch")
+    && heldText.pane.includes("Staged changes in Git now")
+    && !heldText.pane.includes("clear your work")
+    && !heldText.pane.includes("save or commit"),
+  `Restored setup pane guidance mismatch: ${heldText.pane}`);
+  assert(heldText.card.includes("Build setup needs a working copy review")
+    && !heldText.card.includes("Working copy missing during build setup"),
+  `Setup card title contradicted restored copy: ${heldText.card}`);
   // Close and reopen Review working copy to confirm the card title and staged
   // list remain consistent across reopen too.
   await activate('document.querySelector(".dp .dp-close")');
@@ -3363,8 +3368,13 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await captureCopyUpdateReference(dt, input, "project", viewports);
   await evaluate(tab, `(${review}).focus()`);
   await pressEnter(tab);
-  await wait(`Boolean(${recreate}) && Boolean(${openFile}) && document.querySelector(".dp")?.textContent.includes("return it here instead")
-    && !(${finish}) && !(${release}) && !(${restore})`, "The missing copy did not explain the owner’s choices");
+  await wait(`Boolean(${recreate}) && Boolean(${openFile}) && !(${finish}) && !(${release}) && !(${restore})`,
+    "The missing copy did not show Recreate copy and the affected file list");
+  const missingText = await evaluate(tab, 'document.querySelector(".dp")?.textContent ?? ""');
+  assert(missingText.includes("The folder is missing.")
+    && missingText.includes("If you moved it, put it back and choose Check again.")
+    && missingText.includes("If you deleted it, review the staged changes below."),
+  `The missing copy did not explain moved and deleted choices: ${missingText}`);
   await capture("project-copy-update-can-recreate", recreate);
   await evaluate(tab, `(${openFile}).focus()`);
   await pressEnter(tab);

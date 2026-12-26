@@ -5084,16 +5084,16 @@ remove files inside a missing working copy's registration during cleanup.
   destination and choose **Check again**. Move any unrelated file or folder at
   that path to safety first. If you deleted the original, review **Staged
   changes in Git now** and choose **Recreate copy** (or **Create new copy**
-  when an earlier stopped attempt is listed). Stop editing the copy and let Git
-  commands finish before confirming. Highbay restores tracked files from Git's
-  current index, including staged edits and deletions; unstaged edits,
-  untracked files, and ignored files can only come from the original folder.
-  Recreating a folder when the original was moved would leave both copies
-  sharing one Git state. Restoring a clean missing setup copy onto the active
-  build's expected local branch with no staged edits or waiting Tester work
-  clears the review while leaving build setup stopped for explicit retry;
-  restored staged edits, detached commits, wrong branches, and all branch
-  updates stay open for review.
+  when an earlier stopped attempt is listed). Close any editor still using that
+  path and let Git commands finish before confirming. Highbay restores tracked
+  files from Git's current index, including staged edits and deletions;
+  unstaged edits, untracked files, and ignored files can only come from the
+  original folder. Recreating a folder when the original was moved would leave
+  both copies sharing one Git state. Restoring a clean missing setup copy onto
+  the active build's expected local branch with no staged edits or waiting
+  Tester work clears the review while leaving build setup stopped for explicit
+  retry; restored staged edits, detached commits, wrong branches, and all
+  branch updates stay open for review.
 - When a present copy cannot yet be released, the review names the specific
   reason—uncommitted or staged changes, ignored files, skipped index entries, a
   detached commit, another local branch, newer or unrelated commits on the
@@ -5102,8 +5102,12 @@ remove files inside a missing working copy's registration during cleanup.
   in Git's index, **Staged changes in Git now** lets you inspect each staged
   file's Diff, Before, and After versions through
   `get_working_copy_update_file` without reading working-tree, ignored, or
-  untracked files; unstaged, untracked, and ignored files must be inspected
-  directly in the destination folder.
+  untracked files; staged and on-disk versions can differ (including staged
+  deletions), so check the destination folder too and back up both outside the
+  folder before restoring a clean checkout on the build branch and choosing
+  **Check again**. When Git's index cannot be read safely, resolve the Git
+  error or access issue and inspect staged, unstaged, and untracked edits
+  before changing or cleaning the folder.
 - When the slot path is empty and another working copy outside `.highbay-build*`
   or `.highbay-tests` holds the reserved branch, the review reports
   `branch_in_use` with `branch_in_use_reason` (the same live observation build

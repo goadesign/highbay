@@ -26388,7 +26388,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
     assert.ok(dialog().textContent.includes("No files are deleted and no build starts."));
     assert.ok(dialog().textContent.includes("Earlier stopped attempt (left untouched):"));
     assert.ok(dialog().textContent.includes("/var/tmp/highbay-recreate-123"));
-    assert.ok(dialog().textContent.includes("Highbay leaves this folder untouched. Save any files you need from that earlier attempt before continuing."));
+    assert.ok(dialog().textContent.includes("Highbay leaves this folder untouched. Copy any files you need out of this earlier attempt folder before continuing (the diffs in this review do not preview its contents)."));
     assert.ok(!dialog().textContent.includes("the folder shown"), "modal names the actual matching path instead of 'the folder shown'");
     const beforeCancel = calls.filter(({ op }) => op === "resolve_working_copy_update").length;
     await React.act(async () => cancelBtn.click());
@@ -26486,7 +26486,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
     assert.equal(document.activeElement === findBtn("Cancel", confirmResolveDialog), true, "Cancel receives initial focus");
     assert.ok(confirmResolveDialog.textContent.includes("Earlier stopped attempt (left untouched):"));
     assert.ok(confirmResolveDialog.textContent.includes(previousPreparation.folder));
-    assert.ok(confirmResolveDialog.textContent.includes("Highbay leaves this folder untouched. Save any files you need from that earlier attempt before continuing."));
+    assert.ok(confirmResolveDialog.textContent.includes("Highbay leaves this folder untouched. Copy any files you need out of this earlier attempt folder before continuing (the diffs in this review do not preview its contents)."));
     assert.ok(confirmResolveDialog.textContent.includes("‘Could not run’"));
     assert.ok(!confirmResolveDialog.textContent.includes("the folder shown"), "modal names actual matching path");
     // Stale review acceptance check (resolve): if review_version changes while confirmation is open, dialog closes immediately and never submits stale version.
@@ -26712,10 +26712,12 @@ test("working copy recovery uses tagged roles, names the first exit request when
     };
     await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [setupUpdate] }));
     await React.act(async () => findBtn("Review working copy").click());
-    assert.ok(conditionText().includes("Review the staged changes below. Unstaged or untracked changes aren’t shown here") &&
-      conditionText().includes("save or commit your changes so the folder is clean"),
-      "present staged changes distinguish staged list from unstaged folder work with safe next step");
-    assert.ok(!conditionText().includes("clear your work"), "present staged guidance never tells the owner to clear work");
+    assert.ok(conditionText().includes("The folder has uncommitted changes, so build setup stays stopped.") &&
+      conditionText().includes("Review the staged changes below and check the folder for other edits (staged and on-disk versions can differ, including staged deletions)") &&
+      conditionText().includes("Back up both outside this folder before restoring a clean checkout on the build branch. Then choose Check again."),
+      "present staged changes state observable condition, distinguish staged vs on-disk versions, and give safe backup-outside step");
+    assert.ok(!conditionText().includes("clear your work") && !conditionText().includes("save or commit") && !conditionText().includes("held"),
+      "present staged guidance avoids held jargon and never tells the owner to clear or commit on the active build branch");
     assert.ok(!conditionText().includes("Changed path (inspect in the folder)"),
       "present staged list hides redundant dead path when already listed in staged rows");
     assert.equal(document.querySelector('.dp button[aria-label="Open eval/draft.go"]') !== null, true,
@@ -26732,9 +26734,9 @@ test("working copy recovery uses tagged roles, names the first exit request when
     };
     await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [setupUpdate] }));
     await React.act(async () => findBtn("Review working copy").click());
-    assert.ok(conditionText().includes("Git has no staged changes. Open the destination folder to inspect unstaged or untracked files") &&
-      conditionText().includes("save or commit your changes so the folder is clean"),
-      "verified unstaged-only copy says Git has no staged changes and gives safe next step");
+    assert.ok(conditionText().includes("The folder has unstaged or untracked changes (Git has no staged changes), so build setup stays stopped.") &&
+      conditionText().includes("back up anything you want to keep outside it before restoring a clean checkout on the build branch"),
+      "verified unstaged-only copy states observable condition and gives safe backup-outside step");
     assert.ok(conditionText().includes("Changed path (inspect in the folder):") && conditionText().includes("eval/unstaged.go"));
     assert.equal(document.querySelector(".dp section[aria-labelledby^='copy-update-staged-']") === null, true,
       "unstaged-only present copy omits empty staged section");
@@ -26747,9 +26749,9 @@ test("working copy recovery uses tagged roles, names the first exit request when
     };
     await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [setupUpdate] }));
     await React.act(async () => findBtn("Review working copy").click());
-    assert.ok(conditionText().includes("Highbay couldn’t read staged changes safely from Git.") &&
-      conditionText().includes("save or commit them so the folder is clean"),
-      "unreadable staged state never falsely claims no staged changes and gives safe next step");
+    assert.ok(conditionText().includes("The folder has uncommitted changes, and Highbay couldn’t read staged changes safely from Git, so build setup stays stopped.") &&
+      conditionText().includes("Resolve the Git error or access issue and inspect staged, unstaged, and untracked edits before changing or cleaning this folder."),
+      "unreadable staged state names observable condition and tells owner to resolve Git access and inspect before any cleanup");
     assert.ok(!conditionText().includes("no staged changes"), "unreadable staged state avoids false 'no staged changes'");
     await React.act(async () => document.querySelector(".dp .dp-close").click());
   } finally {
