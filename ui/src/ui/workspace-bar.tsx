@@ -5,6 +5,7 @@
 // horizontally across live updates.
 import React, { useLayoutEffect, useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
+import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 
@@ -27,6 +28,10 @@ export interface WorkspaceBarProps {
   buildAddress?: WorkspaceAddress;
   onPauseBuild?: () => void;
   pauseBuildDisabled?: boolean;
+  // pauseBuildPending is true only while this build's own pause request is
+  // in flight, keeping the top-bar Pause button focusable and inert until
+  // Build paused replaces it or a refusal restores it.
+  pauseBuildPending?: boolean;
   pausedBuild?: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onNewChange: () => void;
@@ -40,10 +45,12 @@ export interface WorkspaceBarProps {
 export function WorkspaceBar({
   project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
-  onPauseBuild, pauseBuildDisabled, pausedBuild,
+  onPauseBuild, pauseBuildDisabled, pauseBuildPending = false, pausedBuild,
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
+  const pausedBuildLink = useRef<HTMLAnchorElement>(null);
+  const recoverPauseFocus = useFocusOnRemoval(pausedBuildLink);
   const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
   return (
     <header className="workspace-bar">
@@ -86,14 +93,22 @@ export function WorkspaceBar({
             <span className="workspace-run-label">{buildStatus}</span>
           </WorkspaceLink>
           {onPauseBuild === undefined ? null : (
-            <button className="workspace-run-stop" type="button" aria-label="Pause build"
-              disabled={pauseBuildDisabled} onClick={onPauseBuild}><Icon name="pause" />Pause</button>
+            <button
+              ref={recoverPauseFocus}
+              className="workspace-run-stop"
+              type="button"
+              aria-label="Pause build"
+              disabled={pauseBuildDisabled && !pauseBuildPending}
+              aria-disabled={pauseBuildPending || undefined}
+              aria-busy={pauseBuildPending || undefined}
+              onClick={pauseBuildPending ? (event) => event.preventDefault() : onPauseBuild}
+            ><Icon name="pause" />Pause</button>
           )}
         </span>
       ) : null}
       {pausedBuild === undefined ? null : (
         <span className="workspace-run">
-          <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>
+          <WorkspaceLink ref={pausedBuildLink} address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>
         </span>
       )}
       <nav className="workspace-nav" aria-label="Workspace">
