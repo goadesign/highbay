@@ -11,7 +11,7 @@ import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorker, BuildWorkerBlocker,
   TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
-import type { BuildRunActionState, WorkspaceRequest } from "../../workspace-route";
+import type { BuildRunActionState, WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import {
   BuildDetailPane, BuildCopyReview, BuildStatusMark,
   type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions, type WorkingCopyReview,
@@ -139,7 +139,7 @@ interface BuildViewProps {
   onRetryRead?: () => void;
   recovery?: BuildRecovery;
   controls?: BuildRunControls;
-  busy: boolean;
+  availability: WorkspaceActionAvailability;
 }
 
 // BuildTestFindings presents the problems Highbay found in the build's submitted tests.
@@ -236,14 +236,15 @@ interface ProjectBuildBandProps {
   preparing: readonly BuildAgreementRow[];
   onNavigate: (address: WorkspaceAddress) => void;
   readyToAdd?: Pick<BuildWaitingAction, "count" | "key">;
-  busy?: boolean;
+  availability: WorkspaceActionAvailability;
   onStart?: () => void;
 }
 
 // ProjectBuildBand groups the active build and agreements by their observed relation to it.
 export function ProjectBuildBand({
-  current, waiting, preparing, onNavigate, readyToAdd, busy = false, onStart,
+  current, waiting, preparing, onNavigate, readyToAdd, availability, onStart,
 }: ProjectBuildBandProps) {
+  const busy = availability !== "available";
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const groups = [
     { title: "Waiting requests", agreements: waiting, start: onStart, readyToAdd, restoresReadingPlace: true },
@@ -283,19 +284,20 @@ export function ProjectBuildBand({
       </section>
     ))}
     <SetAsideDialog selection={changeToSetAside} waiting={[...waiting, ...preparing]}
-      busy={busy} onClose={() => setChangeToSetAside(undefined)} />
+      availability={availability} onClose={() => setChangeToSetAside(undefined)} />
   </>;
 }
 
 // BuildRequestsView opens the full current build membership with the saved
 // actions for each request.
-export function BuildRequestsView({ build, included, setAside, busy, onNavigate }: {
+export function BuildRequestsView({ build, included, setAside, availability, onNavigate }: {
   build: WorkspaceAddress | undefined;
   included: readonly BuildAgreementRow[];
   setAside: readonly BuildAgreementRow[];
-  busy: boolean;
+  availability: WorkspaceActionAvailability;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
+  const busy = availability !== "available";
   const [selection, select] = useState<SetAsideSelection>();
   return <>
     <WorkspaceStage>
@@ -313,7 +315,7 @@ export function BuildRequestsView({ build, included, setAside, busy, onNavigate 
         <ProjectSetAside agreements={setAside} onNavigate={onNavigate} busy={busy} />
       </StageLead>
     </WorkspaceStage>
-    <SetAsideDialog selection={selection} busy={busy} onClose={() => select(undefined)} />
+    <SetAsideDialog selection={selection} availability={availability} onClose={() => select(undefined)} />
   </>;
 }
 
@@ -340,18 +342,18 @@ export function ProjectSetAside({ agreements, onNavigate, busy }: {
 }
 
 // PauseBuildDialog keeps the same confirmation available from every workspace view.
-export function PauseBuildDialog({ build, busy, onClose }: {
+export function PauseBuildDialog({ build, availability, onClose }: {
   build: PausableBuild | undefined;
-  busy: boolean;
+  availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
   return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>Keep building</Button>
-      <Button variant="secondary" disabled={busy} onClick={() => {
+      <BuildConfirmationButton availability={availability} onConfirm={() => {
         onClose();
         build?.pause();
-      }}>Pause build</Button>
+      }}>Pause build</BuildConfirmationButton>
     </div>}>
     {build === undefined ? null : <>
       <strong>{build.title}</strong>
@@ -369,8 +371,9 @@ export function BuildView({
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, onApproveStartup, onMessageTester, copyReviews, files, onReviewFiles, verdict, addWaiting, agreedDesign,
-  testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, busy,
+  testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, availability,
 }: BuildViewProps) {
+  const busy = availability !== "available";
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   // manualSelection is the row the person chose; focusPinned is the row
@@ -828,7 +831,7 @@ export function BuildView({
     </WorkspaceStage>
     {files?.pane}
     <SetAsideDialog selection={changeToSetAside} waiting={waiting}
-      busy={busy} onClose={() => setChangeToSetAside(undefined)} />
+      availability={availability} onClose={() => setChangeToSetAside(undefined)} />
   </>;
 }
 
@@ -891,10 +894,10 @@ function SetAsideMenu({ label, disabled, onSelect }: {
 }
 
 // SetAsideDialog explains whether the build continues and invokes the exact action shown.
-export function SetAsideDialog({ selection, waiting, busy, onClose }: {
+export function SetAsideDialog({ selection, waiting, availability, onClose }: {
   selection: SetAsideSelection | undefined;
   waiting?: readonly BuildAgreementRow[];
-  busy: boolean;
+  availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
   const stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside }) =>
@@ -906,10 +909,10 @@ export function SetAsideDialog({ selection, waiting, busy, onClose }: {
     onClose={onClose} returnFocusTo={setAsideFocusTarget}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>{keep}</Button>
-      {stale ? null : <Button variant="secondary" disabled={busy} onClick={() => {
+      {stale ? null : <BuildConfirmationButton availability={availability} onConfirm={() => {
         onClose();
         selection?.confirm();
-      }}>Set aside</Button>}
+      }}>Set aside</BuildConfirmationButton>}
     </div>}>
     {selection === undefined ? null : <>
       {selection.kind === "included" ? <strong>{selection.title}</strong> : null}
@@ -924,6 +927,17 @@ export function SetAsideDialog({ selection, waiting, busy, onClose }: {
     </>}
   </ModalDialog>;
   return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
+}
+
+// BuildConfirmationButton keeps keyboard focus while the active session reconnects.
+function BuildConfirmationButton({ availability, onConfirm, children }: {
+  availability: WorkspaceActionAvailability;
+  onConfirm: () => void;
+  children: string;
+}) {
+  return <Button variant="secondary" disabled={availability === "unavailable"}
+    aria-disabled={availability === "reconnecting" || undefined}
+    onClick={availability === "available" ? onConfirm : undefined}>{children}</Button>;
 }
 
 // detailStacked reports whether the Build detail sits below the list, as

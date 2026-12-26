@@ -712,7 +712,7 @@ function openWorkspace(
       (payload) => void updateBuild({ operation: "set_aside_change", payload }),
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
-    const buildBusy = disabled || pendingBuild !== undefined || proposalPending;
+    const buildAvailability = pendingBuild !== undefined || proposalPending ? "unavailable" : actionAvailability;
     const buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending);
     const agreementPhase = agreementAction?.visit === visit ? agreementAction.phase : undefined;
     const buildRecovery = agreementPhase === undefined && !showBuild && address.kind === "change" && !address.discover &&
@@ -845,7 +845,7 @@ function openWorkspace(
           workspace={workspace}
           disconnected={disconnected}
           actionAvailability={actionAvailability}
-          buildBusy={buildBusy}
+          buildAvailability={buildAvailability}
           buildRunAction={buildRunAction}
           showBuild={showBuild}
           onPauseBuild={pauseBuildHandler}
@@ -935,7 +935,7 @@ function openWorkspace(
           stage={stage}
           disconnected={disconnected}
           actionAvailability={actionAvailability}
-          buildBusy={buildBusy}
+          buildAvailability={buildAvailability}
           buildToPause={buildToPause}
           onClosePauseBuild={() => {
             if (buildToPause === undefined) return;

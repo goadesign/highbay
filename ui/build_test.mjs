@@ -2759,7 +2759,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -6685,7 +6685,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "project" },
@@ -6874,7 +6874,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "project" },
@@ -10256,7 +10256,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ],
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -10443,7 +10443,7 @@ test("build preparation steps stream live progress across initial and successor 
     included: [],
     waiting: [],
     proposals: [],
-    busy: false,
+    availability: "available",
     onNavigate: () => {},
   }));
   assert.ok(html.includes('class="build-list"') && html.includes('class="build-detail"'),
@@ -10462,7 +10462,7 @@ test("build preparation steps stream live progress across initial and successor 
     waiting: [],
     proposals: [],
     controls: { state: "available", resume: () => {} },
-    busy: false,
+    availability: "available",
     onNavigate: () => {},
   }));
   assert.ok(pausedHtml.includes("Build paused") && !pausedHtml.includes("preparing working copies and build agents automatically"),
@@ -10479,7 +10479,7 @@ test("build preparation steps stream live progress across initial and successor 
     waiting: [],
     proposals: [],
     recovery: { reason: "git error", action: "Retry setup", recover: () => {} },
-    busy: false,
+    availability: "available",
     onNavigate: () => {},
   }));
   assert.ok(stoppedHtml.includes("Setup stopped") && stoppedHtml.includes("git error") && stoppedHtml.includes("Retry setup") &&
@@ -11184,7 +11184,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     stageAgents: [],
     working: new Set(["builder-1"]),
     disabled: false,
-    buildBusy: false,
+    buildAvailability: "available",
     buildToPause: undefined,
     onClosePauseBuild: () => {},
     verdictSetAside: undefined,
@@ -11361,7 +11361,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -14239,7 +14239,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -15189,7 +15189,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.equal(staleBuildHtml.includes("Stale previous target work"), false,
     "Build detail pane suppresses progress scoped outside the active build target");
@@ -15210,7 +15210,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.equal(validMemberHtml.includes("Valid second agreement work"), false,
     "Build detail keeps live assignments in the activity panel");
@@ -15235,7 +15235,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onNavigate: () => {},
     onFocusAgent: () => {},
     onOpenTerminal: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(activeServiceHtml.includes('role="tablist"') && activeServiceHtml.includes('role="tabpanel"'),
     "BuildView renders accessible List-Detail tablist and tabpanel");
@@ -15262,7 +15262,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(waitingForTestsHtml.includes('data-build-row="tests"') && waitingForTestsHtml.includes(">Tester</button>"),
     "auto-follow selects active Acceptance tests row once services are checked");
@@ -15285,7 +15285,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(blockedHtml.includes("Needs permission"), "the stage reports the blocked slice");
   assert.equal(blockedHtml.includes("Open terminal"), false, "the stage leaves the terminal action with Activity and Needs you");
@@ -15299,7 +15299,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.doesNotMatch(settledHtml, /Stopped with error|Reported an error|Agent error/,
     "checked service row suppresses stale worker error indicator");
@@ -15325,7 +15325,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Run #2"),
     "running verification auto-selects Verify and displays current attempt number");
@@ -15350,7 +15350,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Run #2") &&
     passedHtml.includes("Review result") && !passedHtml.includes("Try it live"),
@@ -15386,7 +15386,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     offline: true,
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.equal(offlineHtml.includes('data-animated="true"'), false,
     "offline BuildView disables pulsing pipeline animation");
@@ -17101,7 +17101,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     testFindingsError: undefined,
     buildError: undefined,
     subjectError: null,
-    buildBusy: false,
+    buildAvailability: "available",
     disconnected: false,
     workspace: {
       version: "v1",
@@ -17762,7 +17762,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
     buildError: "Docker daemon is still starting",
     subjectError: null,
-    buildBusy: false,
+    buildAvailability: "available",
     disconnected: false,
     agents: {
       state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
@@ -17946,7 +17946,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     proposals: [],
     serviceTitles,
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   const ordersTerminalRow = errorDetailHtml.split('<div class="workspace-actions">').slice(1)
     .map((row) => row.split("</div>")[0]).find((row) => row.includes(">Open terminal<"));
@@ -18442,7 +18442,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
         work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
         buildError: "Docker daemon is still starting",
         subjectError: null,
-        buildBusy: false,
+        buildAvailability: "available",
         disconnected: false,
         agents: {
           state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
@@ -18734,7 +18734,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   };
   assert.ok(
     renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: false }))
@@ -19042,7 +19042,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       id: "catalog", title: "Catalog", detail: "Being built", checked: false,
       active: true, conflicts: [], builder: externalRole,
     }],
-    included: [], waiting: [], proposals: [], onNavigate: () => {}, busy: false,
+    included: [], waiting: [], proposals: [], onNavigate: () => {}, availability: "available",
   }));
   assert.match(buildCardHtml, /class="build-detail-model">in your session</,
     "Build identifies a worker attached from the user's own session");
@@ -20849,7 +20849,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       waiting: [],
       proposals: [],
       onNavigate: () => {},
-      busy: false,
+      availability: "available",
     };
 
     // 1. Initial auto-follow picks blocked Loans row, retaining its checklist motionless.
@@ -21364,7 +21364,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const runControl = () => host.querySelector(".build-stage-actions button");
     const renderRun = (paused, state) => React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...pauseProps, key: "run", paused, busy: state !== "available",
+        ...pauseProps, key: "run", paused,
+        availability: state === "pausing" || state === "resuming" ? "unavailable" : state,
         controls: paused ? { resume: () => presses.push("resume"), state } : { pause: () => presses.push("pause"), state },
       }));
     });
@@ -21525,7 +21526,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           service_contracts: [{ service_key: "catalog", title: "Catalog" }, { service_key: "loans", title: "Loans" }],
           flows: [], areas: [], services_views: [], proposal_flow_keys: [],
         } },
-        testFindings: null, subjectError: null, buildBusy: false, buildRunAction: "available", disconnected: false,
+        testFindings: null, subjectError: null, buildAvailability: "available", buildRunAction: "available", disconnected: false,
         workspace: {
           version: "v1",
           open_build: { change_id: "chg-lib", request_revision: "r1", total_slices: 2, checked_slices: 1, target_progress: target },
@@ -22655,7 +22656,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       test_writer: { tests: { state: "accepted" } },
     },
     subjectError: null,
-    buildBusy: false,
+    buildAvailability: "available",
     disconnected: false,
     agents: { state: { open: false, tab: "channel" }, openTerminal: () => {}, focusAgentInChannel: () => {} },
     serviceTitles: new Map([["catalog", "Catalog"]]),
@@ -25169,7 +25170,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     heading: "Building", phase: "implementing", preparationSteps: [],
     services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
     included: [], waiting: [],
-    proposals: [], busy, onNavigate: () => {},
+    proposals: [], availability: busy ? "unavailable" : "available", onNavigate: () => {},
     copyReviews: {
       requests: [{ review: saved, worker: { role: "builder", handle: "orders", service_key: "orders" } }, ...additional],
       recheck: () => {},
@@ -25716,7 +25717,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     agreementRow: () => ({ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }),
     included: [{ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }],
     waitingAgreements: [], work: buildStageWork(progress(targetID), saved, roles, []),
-    buildDesign: null, testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+    buildDesign: null, testFindings: null, subjectError: null, buildAvailability: "available", disconnected: false,
     workspace: workspace(targetID, startedAt), serviceTitles: new Map([["orders", "Orders"], ["shipments", "Shipments"]]),
     agents, onNavigate() {}, onRefresh() {}, onUpdateBuild() {},
   });

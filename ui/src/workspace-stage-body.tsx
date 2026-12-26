@@ -70,7 +70,7 @@ export interface WorkspaceStageBodyProps {
   workspace: WorkspaceOverview;
   disconnected: boolean;
   actionAvailability: WorkspaceActionAvailability;
-  buildBusy: boolean;
+  buildAvailability: WorkspaceActionAvailability;
   buildRunAction: BuildRunActionState;
   showBuild: boolean;
   onPauseBuild?: () => void;
@@ -159,7 +159,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildBusy, buildRunAction, showBuild, onPauseBuild,
+    mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildAvailability, buildRunAction, showBuild, onPauseBuild,
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
@@ -174,6 +174,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
   const disabled = actionAvailability !== "available";
+  const buildBusy = buildAvailability !== "available";
   const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError);
 
   const { team, waiting } = workspace;
@@ -220,9 +221,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
 
+  const agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability;
   if (address.kind === "build-requests") {
     return <BuildRequestsView build={openBuild === undefined ? undefined : buildAddress}
-      included={included} setAside={setAsideAgreements} busy={buildBusy || missingAgreementTitle}
+      included={included} setAside={setAsideAgreements} availability={agreementAvailability}
       onNavigate={onNavigate} />;
   }
 
@@ -244,7 +246,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           preparing={preparingAgreements}
           readyToAdd={addWaiting}
           onNavigate={onNavigate}
-          busy={buildBusy || missingAgreementTitle}
+          availability={agreementAvailability}
           onStart={start}
         />
       </>
@@ -300,7 +302,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testFindingsError={testFindingsError}
         buildError={buildError}
         subjectError={subjectError?.message ?? null}
-        buildBusy={buildBusy}
+        buildAvailability={buildAvailability}
         buildRunAction={buildRunAction}
         disconnected={disconnected}
         agents={agents}
