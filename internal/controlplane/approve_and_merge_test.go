@@ -531,16 +531,13 @@ func TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible(t *testing.T) {
 	owner := cp.team.Owner
 	user, guide, skeptic := asCaller(owner, CallerUser), asCaller(owner, CallerGuide), asCaller(owner, CallerSkeptic)
 	first := confirmTwoServiceBuild(t, cp, repo, "chg")
-	actualFirst := &genhighbay.BuildAgreement{ChangeID: first.ChangeID, RequestRevision: first.RequestRevision}
 	assignment, err := cp.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
 	firstReview, ok := assignment.Work.AsEarlyAgreementOwed()
 	require.True(t, ok)
 	require.Equal(t, first.ChangeID, firstReview.ChangeID)
 
-	started, err := addSingleAgreement(cp, user, actualFirst)
-	require.NoError(t, err)
-	require.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind())
+	started := startTwoServicePredecessor(t, cp, user, first)
 	initialTarget := started.Progress.Target.ID
 	savePass := func(content string) verifyrun.Request {
 		t.Helper()
