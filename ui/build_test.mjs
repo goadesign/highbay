@@ -2029,7 +2029,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     adoption: passingAdoption,
     team: idleTeam,
     messages: [],
-    disabled: false,
+    actionAvailability: "available",
     sending: false,
     actionError: null,
     start: "ready",
@@ -2758,7 +2758,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       checkable_merges: [],
     },
     disconnected: false,
-    disabled: false,
+    actionAvailability: "available",
     buildBusy: false,
     showBuild: false,
     heading: undefined,
@@ -4947,7 +4947,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       canAct: () => true,
       announceStatus: () => {},
     }),
-    disabled: false,
+    actionAvailability: "available",
     requestActions: new Map(),
     savedServiceChoices: { "chg-feature": { type: "existing", value: { package_dir: "cmd/legacy" } } },
     savedStrategyChoices: { "chg-feature": "migrate_first" },
@@ -6574,7 +6574,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       migration: cleanupMigration,
     },
     disconnected: false,
-    disabled: false,
+    actionAvailability: "available",
     buildBusy: false,
     showBuild: false,
     heading: undefined,
@@ -6763,7 +6763,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       },
     },
     disconnected: false,
-    disabled: false,
+    actionAvailability: "available",
     buildBusy: false,
     showBuild: false,
     heading: undefined,
@@ -7248,7 +7248,7 @@ test("a migration ready to plan offers Request migration plan once on Discover a
   assert.deepEqual(continued, [["change-migration", startCommit], ["change-feature", startCommit]]);
 });
 
-test("a Continue another tab already sent shows only the sent request and moves focus from the removed action to the request heading", async () => {
+test("saved request actions keep focus during reconnect and recover after a reread removes an action", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
   const { createRoot } = require("react-dom/client");
@@ -7266,9 +7266,11 @@ test("a Continue another tab already sent shows only the sent request and moves 
   };
   const team = { team: "orders", channel: "#orders", roles: [], recent_messages: [], saved_choices: {}, max_parallel_builders: 4,
     chorus_status: "connected", dismissed_notices: [] };
+  const actions = [];
   const props = (overrides) => ({
-    adoption, team, messages: [], disabled: false, sending: false, actionError: null, start: "ready", activeNote: null,
-    sendingNote: false, onSend() {}, onStartSaved() {}, onOpenStartingOutput() {}, onStartArchitect() {}, onCorrect() {},
+    adoption, team, messages: [], actionAvailability: "available", sending: false, actionError: null, start: "ready", activeNote: null,
+    sendingNote: false, onSend: () => actions.push("continue"), onStartSaved: () => actions.push("start"),
+    onOpenStartingOutput() {}, onStartArchitect() {}, onCorrect() {},
     onDraftNote() {}, onCancelNote() {}, onSendNote() {}, onToggleChannel() {}, brief, ...overrides,
   });
   const answered = { ...brief, action: "none", delivery: { ...brief.delivery, state: "sent" } };
@@ -7285,6 +7287,41 @@ test("a Continue another tab already sent shows only the sent request and moves 
       .find((item) => item.textContent.trim() === label);
     const texts = (selector) => Array.from(window.document.querySelectorAll(selector)).map((node) => node.textContent);
     const heading = () => window.document.querySelector("h1");
+    for (const [label, pendingLabel, suppliedBrief, pending] of [
+      ["Ask for a design", "Sending…", brief, { sending: true }],
+      ["Start designing", "Starting…", { ...brief, action: "start" }, { start: "starting" }],
+    ]) {
+      await React.act(() => root.render(React.createElement(BriefView, props({ brief: suppliedBrief }))));
+      const action = buttonNamed(label);
+      action.focus();
+      const reconnecting = { brief: suppliedBrief, actionAvailability: "reconnecting" };
+      await React.act(() => root.render(React.createElement(BriefView, props(reconnecting))));
+      assert.equal(window.document.activeElement === action && buttonNamed(label) === action, true, label);
+      assert.deepEqual([action.disabled, action.getAttribute("aria-disabled"), action.getAttribute("aria-busy")],
+        [false, "true", null], "the reconnecting action is focusable and unavailable");
+      await React.act(() => action.click());
+      assert.deepEqual(actions, [], "a reconnecting action does not send");
+
+      await React.act(() => root.render(React.createElement(BriefView, props({ ...reconnecting, ...pending }))));
+      assert.equal(window.document.activeElement === action && buttonNamed(pendingLabel) === action, true, pendingLabel);
+      assert.deepEqual([action.disabled, action.getAttribute("aria-disabled"), action.getAttribute("aria-busy")],
+        [false, "true", "true"], "an outstanding action keeps its busy status while reconnecting");
+      await React.act(() => action.click());
+      assert.deepEqual(actions, [], "an outstanding action does not send again");
+
+      await React.act(() => root.render(React.createElement(BriefView, props({
+        brief: suppliedBrief, actionAvailability: "unavailable",
+      }))));
+      assert.equal(buttonNamed(label).disabled, true, "other unavailable actions use native disable");
+    }
+
+    for (const blockedStart of [{ start: "held" }, { startChoiceRequired: true }]) {
+      await React.act(() => root.render(React.createElement(BriefView, props({
+        brief: { ...brief, action: "start" }, actionAvailability: "reconnecting", ...blockedStart,
+      }))));
+      assert.equal(buttonNamed("Start designing").disabled, true, "reconnect preserves a separate Start restriction");
+    }
+
     for (const [name, moveOn, focusedAfter] of [
       ["the pressed action", () => {}, heading],
       ["a control the owner moved to", (elsewhere) => elsewhere.focus(), (elsewhere) => elsewhere],
@@ -7292,6 +7329,9 @@ test("a Continue another tab already sent shows only the sent request and moves 
       const elsewhere = window.document.body.appendChild(window.document.createElement("button"));
       await React.act(() => root.render(React.createElement(BriefView, props({ sending: true }))));
       buttonNamed("Sending…").focus();
+      await React.act(() => root.render(React.createElement(BriefView, props({
+        sending: true, actionAvailability: "reconnecting",
+      }))));
       moveOn(elsewhere);
       await React.act(() => root.render(React.createElement(BriefView, props({ brief: answered }))));
       await React.act(async () => {});
@@ -10103,7 +10143,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       { id: "w2", kind: "question", request: { type: "question", value: { change_id: "chg-1", request_revision: "rev-1", decision_key: "q2" } } },
     ],
     disconnected: false,
-    disabled: false,
+    actionAvailability: "available",
     buildBusy: false,
     showBuild: false,
     heading: undefined,
@@ -11208,7 +11248,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       agreement_summaries: [], checkable_merges: [],
     },
     disconnected: false,
-    disabled: false,
+    actionAvailability: "available",
     buildBusy: false,
     showBuild: false,
     heading: undefined,
@@ -13791,7 +13831,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     brief: briefRecord,
     team: briefTeamReading,
     messages: [],
-    disabled: false,
+    actionAvailability: "available",
     sending: false,
     actionError: null,
     start: "ready",
@@ -13815,7 +13855,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
       roles: [{ ...briefTeamReading.roles[0], activity: "Defining outcomes" }],
     },
     messages: [],
-    disabled: false,
+    actionAvailability: "available",
     sending: false,
     actionError: null,
     start: "ready",
@@ -14086,7 +14126,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
       checkable_merges: [],
     },
     disconnected: false,
-    disabled: false,
+    actionAvailability: "available",
     buildBusy: false,
     showBuild: false,
     heading: undefined,

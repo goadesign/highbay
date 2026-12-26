@@ -614,11 +614,11 @@ function openWorkspace(
   function render(preserveScroll = false) {
     const mergedDesign = currentDesign.state.snapshot;
     const sessionState = sessionCtrl.state;
-    const sessionStatus = sessionState.status;
-    const session = sessionState.session;
+    const { status: sessionStatus, session } = sessionState;
     const briefState = brief.state;
     root.dataset.session = sessionStatus;
-    const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
+    const actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === true);
+    const disabled = actionAvailability !== "available";
     const { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft);
     const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
     const unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n");
@@ -848,7 +848,7 @@ function openWorkspace(
           onReplaceNavigate={replaceAddress}
           workspace={workspace}
           disconnected={disconnected}
-          disabled={disabled}
+          actionAvailability={actionAvailability}
           buildBusy={buildBusy}
           buildRunPending={buildRunPending}
           showBuild={showBuild}
