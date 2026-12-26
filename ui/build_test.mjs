@@ -339,7 +339,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().startNotice, baselinePurpose);
   assert.equal(composer().submitHint, undefined);
   host.getAdoption = () => ({ repository: { ...adoption.repository, class: "go" }, next_action: "run_baseline" });
-  assert.equal(composer().submitLabel, "Plan Goa design, then design");
+  assert.equal(composer().submitLabel, "Start Goa design");
   assert.equal(composer().strategySelector.props.children[0].props.children[1], "Review a Goa design first");
   // A running migration takes the place of the choice to migrate first: the
   // form hides the choice and names only the migration beside the action,
@@ -355,7 +355,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(besideRunning.submitLabel, "Start designing", "the action names no second migration");
   assert.equal(besideRunning.submitHint, "You can send this draft once the migration finishes.");
   assert.equal(besideRunning.startNotice, undefined, "the hint beside the action is the form's only note");
-  assert.equal(composer().submitLabel, "Plan Goa design, then design", "the draft keeps the choice once the migration ends");
+  assert.equal(composer().submitLabel, "Start Goa design", "the draft keeps the choice once the migration ends");
   assert.equal(composer().submitVariant, "primary", "with no check to recover, the form's action leads");
 
   // Saving on a failed commit keeps migrate_first as Save request (secondary),
@@ -375,7 +375,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     adoption: { ...host.getAdoption(), repository: { ...adoption.repository, class: "go" } },
     designing: [],
   }, false).props;
-  assert.equal(plainGoFailed.submitHint, "Saves your request only. Plan the Goa design once tests pass.");
+  assert.equal(plainGoFailed.submitHint, "Saves your request only. Start the Goa design once tests pass.");
   const repairComposer = controller.renderComposer({ migration: undefined, adoption: host.getAdoption(), test_repair: {
     state: "working", base_commit: adoption.repository.commit, worker_action: "none",
     reason: { type: "failed_baseline", value: { ...adoption.baseline, state: "tests_failed" } },
@@ -636,7 +636,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     [{ commit: "c".repeat(40), state: "sending", planning: true }, "Notifying the Architect."],
     [{ commit: "c".repeat(40), state: "sending", planning: false }, "Notifying the Architect."],
     [{ commit: "c".repeat(40), state: "retry", planning: true }, "Highbay couldn’t confirm the Architect notice."],
-    [{ commit: "c".repeat(40), state: "queued", planning: false }, "Request saved. Design waits for the checks on this commit."],
+    [{ commit: "c".repeat(40), state: "queued", planning: false }, "Design waits for the checks on this commit."],
     [{ commit: "c".repeat(40), state: "saved", planning: false }, "Request saved."],
     [undefined, "Request saved."],
   ]) {
@@ -752,7 +752,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   replies.get("chg-b")({ ok: true, result: { change_id: "chg-b", delivery: { state: "queued", commit: commitA } } });
   await startedB;
   assert.equal(actions.size, 0, "a successful reply leaves nothing behind");
-  assert.deepEqual(notified, [`Request saved for commit ${commitA.slice(0, 7)}.`]);
+  assert.deepEqual(notified, [`Design waits for the checks on commit ${commitA.slice(0, 7)}.`]);
   assert.deepEqual(opened, [], "no reply opens another request's page");
 
   // A Start or notice stays pending until the page has reread what its reply
@@ -795,7 +795,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       serverReply(503, "team_unavailable", wakeFailure), true, wakeFailure, []],
     ["accepted Start", "s-accepted", start,
       { ok: true, result: { change_id: "s-accepted", delivery: { state: "queued", commit: commitA } } }, true, undefined,
-      [`Request saved for commit ${commitA.slice(0, 7)}.`]],
+      [`Design waits for the checks on commit ${commitA.slice(0, 7)}.`]],
+    ["accepted Start whose notice could not be confirmed", "s-retry", start,
+      { ok: true, result: { change_id: "s-retry", delivery: { state: "retry", commit: commitA } } }, true, undefined,
+      ["Highbay couldn’t confirm the Architect notice."]],
     ["Start after the checkout moved", "s-moved", start,
       serverReply(409, "conflict", "the checkout moved"), true, "the checkout moved", []],
     ["refused Start", "s-refused", start,
@@ -5608,7 +5611,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       baseline: undefined, next_action: "run_baseline",
     },
   }));
-  assert.match(staleGoDesignMarkup, /Review a Goa design first[\s\S]*>Plan Goa design, then design</);
+  assert.match(staleGoDesignMarkup, /Review a Goa design first[\s\S]*>Start Goa design</);
   assert.doesNotMatch(staleGoDesignMarkup, /Include the layout move|>Start migration</);
 
   const failedDependencies = {
@@ -7020,7 +7023,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       next_action: "send_request",
     },
   });
-  assert.equal(reopenSavedMigrate.props.startSavedLabel, "Plan Goa design, then design");
+  assert.equal(reopenSavedMigrate.props.startSavedLabel, "Start Goa design");
   reopenSavedMigrate.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), [
     "chg-feature", startCommit, { type: "existing", value: { package_dir: "cmd/legacy" } }, "migrate_first", "start",
