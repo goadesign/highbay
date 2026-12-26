@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
 // TestGenerateSystemSuiteRequiresTheAdjacentEvaluator checks held directory
@@ -15,7 +17,7 @@ func TestGenerateSystemSuiteRequiresTheAdjacentEvaluator(t *testing.T) {
 	for _, name := range []string{"unrelated evaluator", "replaced evaluator", "symlink"} {
 		t.Run(name, func(t *testing.T) {
 			project := t.TempDir()
-			evalPath := filepath.Join(project, TestModuleDir)
+			evalPath := filepath.Join(project, gomod.TestModuleDir)
 			other := filepath.Join(project, "other")
 			require.NoError(t, os.Mkdir(other, 0o700))
 			if name == "symlink" {

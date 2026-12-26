@@ -959,7 +959,7 @@ requirements so you can run `go mod tidy`.
 | --- | --- |
 | Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. For a system with service designs under `services/<svc>/design/`, generation places the typed clients declared by C4 relationships under each implementation's `clients/<package>/` directory. `gen/highbay_imports.json` records each service's location and the generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
-| Is a Highbay test module generated from its own design: its path is `<module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`, for one binary named `acceptance.Name`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. A system's test module is generated from the system instead; see [the system's test module](#system-test-module). |
+| Declares evaluation suites in its own design | Typed packages under `gen/evals/` declare the scenario hooks and inputs. The application's evaluator command supplies the hooks and runs the suites. For a runnable evaluator that Highbay generates from a system's design, see [the system's test module](#system-test-module). |
 
 Each kind of C4 relationship gives the caller one client package:
 
@@ -1026,8 +1026,11 @@ only refreshes the mocks of external clients.
 
 <a id="system-test-module"></a>
 
-**The system's test module.** `eval/` is a separate Go module whose path ends
-in `/eval`. Highbay's Tester preparation and report check (see
+**The system's test module.** `eval/` is a separate Go module. Its `go.mod`
+declares `<system>/eval`, or `<system>/eval.v0` for a system whose module path
+starts with `gopkg.in/`. For example, `gopkg.in/shop.v2` uses
+`gopkg.in/shop.v2/eval.v0` for its tests and keeps its `v2` parent requirement.
+Highbay's Tester preparation and report check (see
 [builds and assignments](#builds-and-assignments)) generate it against the
 build's base commit. They write the Story table `eval/design/story_tests.go`,
 the topology in `eval/gen/topology/cluster_gen.go`, and the evaluator program
@@ -1043,21 +1046,29 @@ The evaluator declares the `scripted-model` profile when the system runs
 a Goa-AI agent with scripted replies. Systems with no such agent declare
 `service-test`. The result records the declared profile for promotion checks.
 
-`highbay gen -dir eval` generates the same files from a shell. It takes this
-path when `eval/go.mod` names the module `<system>/eval` and replaces
-`<system>` with `..`. It reads the system's authored design at `..`, writes
-the Story table from the system's finished flows, and generates `eval/gen/`;
-it reads none of the system's generated files, so they need not be current.
-It refuses, changing nothing, when:
+`highbay gen -dir eval` generates the same files from a shell when `eval/go.mod`
+declares the test module and replaces `<system>` with `..`. It reads the
+system's authored design at `..`, writes the Story table from the system's
+finished flows, and generates `eval/gen/`. The system's generated files can
+be out of date. Highbay leaves the test module's files untouched when it
+refuses for either of these reasons:
 
 - the module at `..` is another one: `the module at .. is "<module>", but
   eval/go.mod names "<system>"`;
-- the system's module path does not end in a valid service name;
 - the system's design reports any diagnostic: `the Studio system design has
   a diagnostic (<code>): <message>`.
 
 It then prints `The evaluator was generated. Run GOWORK=off go test ./... in
 <dir> to check the acceptance package against it.`
+
+If your existing `gopkg.in` test module declares `<system>/eval`, keep its files
+in `eval/` and change the declaration in `eval/go.mod` to `<system>/eval.v0`.
+Keep the replacement for `<system>` at `..`. Update suite-local imports in
+the Go files you wrote to use the new path. With the design's dependencies
+recorded in `go.mod` and `go.sum`, run `highbay gen -dir eval` from the project
+folder to replace the old generated imports. Then run `GOWORK=off go mod tidy`
+and `GOWORK=off go test ./...` inside `eval/`. Commit the test module updates
+before retrying the draft.
 
 The generated `gen/topology` package starts an isolated copy of the services
 for each scenario. The Tester supplies fake handlers for outbound external
@@ -4849,7 +4860,7 @@ Which tests run depends on the project:
 
 | The project has | Tests that run |
 | --- | --- |
-| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated evaluator command. |
+| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod`. The tests commit must also include the generated evaluator command. |
 | Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
 
 For an explicit call, read `assembled_commit` in the
