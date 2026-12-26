@@ -146044,6 +146044,32 @@ onAsk: subjectNotice === null ? void 0 : () => agents.askArchitect(subjectNotice
 );
 }
 
+function createVerdictActions(host) {
+let { request, refresh, render, canAct, getAddress, navigate } = host, state = { pending: !1, error: void 0 };
+async function merge2(operation, payload, before) {
+if (state.pending || !canAct()) return "settled";
+state.pending = !0, state.error = void 0, render();
+let merged = await request(operation, payload), stale = !merged.ok && merged.body?.name === "stale_merge_review";
+if (getAddress() === before && merged.ok) {
+let agreements = merged.result.merged_agreements, summary = new Intl.ListFormat("en").format(agreements.map((item) => item.summary));
+host.showMerged({
+summary,
+branch: merged.result.branch,
+commit: merged.result.head_commit,
+designDocPath: merged.result.design_doc_path
+}), navigate({ kind: "project" });
+} else getAddress() === before && !merged.ok && merged.kind !== "session" && (await refresh(), getAddress() === before && !stale && (state.error = merged.message));
+return state.pending = !1, render(), stale ? "stale" : "settled";
+}
+async function checkTargetAgain(targetID, before) {
+if (state.pending || !canAct()) return;
+state.pending = !0, state.error = void 0, render();
+let accepted = await request("verify_build_target", { target_id: targetID });
+getAddress() === before && accepted.ok ? navigate({ kind: "verdict", id: accepted.result.change_id, runID: accepted.result.run_id }) : getAddress() === before && !accepted.ok && accepted.kind !== "session" && (state.error = accepted.message), state.pending = !1, render();
+}
+return { state, merge: merge2, checkTargetAgain };
+}
+
 var import_jsx_runtime128 = __toESM(require_jsx_runtime()), waitRetryMS = 4e3;
 function bootstrapViewsPage() {
 let rootElement = document.getElementById("highbay-workspace-root"), viewElement = document.getElementById("highbay-workspace-view"), statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
@@ -146066,7 +146092,7 @@ link !== null && sessionCtrl.signIn(link);
 }), viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" })), sessionCtrl.signIn(readLink());
 }
 function openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, notices) {
-let address = addressFromReadingEntry(), visit2 = 0, review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, pendingBuild, buildError, buildAdmission, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, setAside2, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, agreementAction, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), reconnect = (error62) => {
+let address = addressFromReadingEntry(), visit2 = 0, review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, pendingBuild, buildError, buildAdmission, buildOutcome, buildToPause, verdictRead = null, verdictError = null, setAside2, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, agreementAction, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), reconnect = (error62) => {
 reconnecting = !0, readError = error62, loseServerContact();
 }, canAct = () => sessionCtrl.isActive() && !reconnecting, workspaceActions = {
 request,
@@ -146153,7 +146179,7 @@ clearMergeNotice: () => {
 mergeNotice = void 0;
 },
 clearNavigationErrors: () => {
-verdictError = null, verdictActionError = void 0, subjectError = null, proposalError = null, buildError = void 0;
+verdictError = null, verdictActions.state.error = void 0, subjectError = null, proposalError = null, buildError = void 0;
 },
 clearRequestErrors: () => brief.clearRequestErrors(),
 resetCompanionSession: (returnToUpdate) => companion.resetSession(returnToUpdate),
@@ -146161,6 +146187,16 @@ focusStage: () => view.focus(),
 render: () => render(),
 refresh: () => {
 refresh();
+}
+}), verdictActions = createVerdictActions({
+request,
+refresh: () => refresh(),
+render,
+canAct,
+getAddress: () => address,
+navigate,
+showMerged: (notice) => {
+mergeNotice = notice;
 }
 });
 async function refresh(preserveStage = !1, scope = "address") {
@@ -146227,27 +146263,6 @@ if (controller.signal.aborted) return !1;
 workspace = latest, buildAdmission !== void 0 && pendingBuild?.payload !== buildAdmission.request && visibleAddition(buildAdmission.request, latest.open_build, void 0) && (buildAdmission = void 0), adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery), adoption.reconcileOpenBuild(latest.open_build), agents.reconcileRoles(latest.team.roles, latest.waiting), reconnecting = !1, confirmServerContact(latest), readError = null, documentDrafts.resume(), render(preserveStage || address !== current);
 let agreement = selected?.design?.snapshot.agreement?.state;
 return agents.state.waitingForInstalledChoices && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running") && agents.refreshInstalledChoices(), !0;
-}
-async function mergeVerdict(operation, payload, before) {
-if (verdictPending || !canAct()) return "settled";
-verdictPending = !0, verdictActionError = void 0, render();
-let merged = await request(operation, payload), stale = !merged.ok && merged.body?.name === "stale_merge_review";
-if (address === before && merged.ok) {
-let agreements = merged.result.merged_agreements;
-mergeNotice = {
-summary: new Intl.ListFormat("en").format(agreements.map((item) => item.summary)),
-branch: merged.result.branch,
-commit: merged.result.head_commit,
-designDocPath: merged.result.design_doc_path
-}, navigate({ kind: "project" });
-} else address === before && !merged.ok && merged.kind !== "session" && (await refresh(), address === before && !stale && (verdictActionError = merged.message));
-return verdictPending = !1, render(), stale ? "stale" : "settled";
-}
-async function checkTargetAgain(targetID, before) {
-if (verdictPending || !canAct()) return;
-verdictPending = !0, verdictActionError = void 0, render();
-let accepted = await request("verify_build_target", { target_id: targetID });
-address === before && accepted.ok ? navigate({ kind: "verdict", id: accepted.result.change_id, runID: accepted.result.run_id }) : address === before && !accepted.ok && accepted.kind !== "session" && (verdictActionError = accepted.message), verdictPending = !1, render();
 }
 async function updateBuild(action, startedAt = visit2) {
 if (pendingBuild !== void 0 || !sessionCtrl.isActive() || reconnecting && agreementAction === void 0) return;
@@ -146578,13 +146593,13 @@ agreementPhase,
 mergedDesign,
 verdict,
 verdictError,
-verdictActionError,
-verdictPending,
+verdictActionError: verdictActions.state.error,
+verdictPending: verdictActions.state.pending,
 onSelectSetAside: (selection) => {
 setAside2 = selection, render();
 },
-onMergeVerdict: mergeVerdict,
-onCheckTargetAgain: (targetID, before) => void checkTargetAgain(targetID, before),
+onMergeVerdict: verdictActions.merge,
+onCheckTargetAgain: (targetID, before) => void verdictActions.checkTargetAgain(targetID, before),
 selected,
 changeTitle: subject,
 subjectError: address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error },

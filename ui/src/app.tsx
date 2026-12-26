@@ -19,7 +19,7 @@ import type { AgentModels } from "./domain/launch-choices";
 import type { SubjectReadError } from "./domain/subject-read";
 import {
   changeRevisionKey, workspaceURL,
-  type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
+  type AnswerReceiptAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
@@ -49,6 +49,7 @@ import { createSessionController, type SessionController, type SessionController
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { listenForPageEvents } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
+import { createVerdictActions, type MergeNotice } from "./workspace-verdict-actions";
 import { confirmServerContact, loseServerContact } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
 
@@ -113,10 +114,8 @@ function openWorkspace(
   let buildToPause: PausableBuild | undefined;
   let verdictRead: VerdictRead | null = null;
   let verdictError: string | null = null;
-  let verdictActionError: string | undefined;
-  let verdictPending = false;
   let setAside: SetAsideSelection | undefined;
-  let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
+  let mergeNotice: MergeNotice | undefined;
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
   let subjectError: SubjectReadError | null = null;
@@ -220,7 +219,7 @@ function openWorkspace(
     clearMergeNotice: () => { mergeNotice = undefined; },
     clearNavigationErrors: () => {
       verdictError = null;
-      verdictActionError = undefined;
+      verdictActions.state.error = undefined;
       subjectError = null;
       proposalError = null;
       buildError = undefined;
@@ -230,6 +229,10 @@ function openWorkspace(
     focusStage: () => view.focus(),
     render: () => render(),
     refresh: () => { void refresh(); },
+  });
+  const verdictActions = createVerdictActions({
+    request, refresh: () => refresh(), render, canAct, getAddress: () => address, navigate,
+    showMerged: (notice) => { mergeNotice = notice; },
   });
   // refresh answers whether the page now shows a new read (readPage).
   async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
@@ -361,50 +364,6 @@ function openWorkspace(
       void agents.refreshInstalledChoices();
     }
     return true;
-  }
-
-  async function mergeVerdict(
-    operation: "approve_and_merge" | "merge_change",
-    payload: Operations["merge_change"]["request"],
-    before: VerdictAddress,
-  ): Promise<"stale" | "settled"> {
-    if (verdictPending || !canAct()) return "settled";
-    verdictPending = true;
-    verdictActionError = undefined;
-    render();
-    const merged = await request(operation, payload);
-    const stale = !merged.ok && merged.body?.name === "stale_merge_review";
-    if (address === before && merged.ok) {
-      const agreements = merged.result.merged_agreements;
-      const summary = new Intl.ListFormat("en").format(agreements.map((item) => item.summary));
-      mergeNotice = {
-        summary,
-        branch: merged.result.branch,
-        commit: merged.result.head_commit,
-        designDocPath: merged.result.design_doc_path,
-      };
-      navigate({ kind: "project" });
-    } else if (address === before && !merged.ok && merged.kind !== "session") {
-      await refresh();
-      if (address === before && !stale) verdictActionError = merged.message;
-    }
-    verdictPending = false;
-    render();
-    return stale ? "stale" : "settled";
-  }
-
-  async function checkTargetAgain(targetID: string, before: VerdictAddress) {
-    if (verdictPending || !canAct()) return;
-    verdictPending = true;
-    verdictActionError = undefined;
-    render();
-    const accepted = await request("verify_build_target", { target_id: targetID });
-    if (address === before && accepted.ok) navigate({ kind: "verdict", id: accepted.result.change_id, runID: accepted.result.run_id });
-    else if (address === before && !accepted.ok && accepted.kind !== "session") {
-      verdictActionError = accepted.message;
-    }
-    verdictPending = false;
-    render();
   }
 
   // updateBuild records the result and follows it only for the visit that submitted the action.
@@ -871,11 +830,11 @@ function openWorkspace(
           mergedDesign={mergedDesign}
           verdict={verdict}
           verdictError={verdictError}
-          verdictActionError={verdictActionError}
-          verdictPending={verdictPending}
+          verdictActionError={verdictActions.state.error}
+          verdictPending={verdictActions.state.pending}
           onSelectSetAside={(selection) => { setAside = selection; render(); }}
-          onMergeVerdict={mergeVerdict}
-          onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
+          onMergeVerdict={verdictActions.merge}
+          onCheckTargetAgain={(targetID, before) => void verdictActions.checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
           subjectError={address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error }}
           proposalError={proposalError}
