@@ -68,7 +68,9 @@ const (
 	// the previous files would collide with an ignored path.
 	CopyAdvanceRestoreBlocked
 	// CopyAdvanceFinished means the branch and its affected paths match the
-	// proposed commit. Only the project owner rechecks this after interruption.
+	// proposed commit. Right after a ref command whose result Git did not
+	// give, the install reads it to finish; after any other interruption
+	// only the project owner rechecks it.
 	CopyAdvanceFinished
 	// CopyAdvanceDifferentFolder means the recorded checkout was replaced.
 	CopyAdvanceDifferentFolder
@@ -95,6 +97,10 @@ var (
 	ErrCopyAdvanceChanged = errors.New("the working copy changed while restoring the previous files")
 	// errCopyAdvanceDirty marks Git's refusal to install over a concurrent edit.
 	errCopyAdvanceDirty = errors.New("the working copy changed before Git installed the update")
+	// errBranchWriteUnknown marks a ref command that Git ran but whose result
+	// it did not give: it ended with a status other than Git's fatal 128, or
+	// a signal stopped it, so the branch may name either commit.
+	errBranchWriteUnknown = errors.New("Git did not report whether it moved the branch")
 )
 
 // NewCopyAdvance binds an update of branch from one commit to another to the
@@ -243,6 +249,9 @@ func (w WorkingCopy) FinishCopyAdvance(ctx context.Context, update CopyAdvance) 
 		return errors.Join(errHeadMoved, err)
 	}
 	if _, err := w.git(ctx, w.dir, nil, "update-ref", "--no-deref", ref, update.To, update.From); err != nil {
+		if branchWriteUnknown(err) {
+			err = errors.Join(errBranchWriteUnknown, err)
+		}
 		return fmt.Errorf("advance %s: %w", update.Branch, err)
 	}
 	branch, err = w.git(ctx, w.dir, nil, "symbolic-ref", "--quiet", "HEAD")
@@ -313,6 +322,9 @@ func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context, changes []CopyP
 // installCopyAdvance installs files before moving the branch. If the ref
 // fails while this operation owns the copy, a proven reverse can restore
 // the affected paths without touching unrelated edits or ignored files.
+// When Git ran the admitted ref command but did not give its result, and
+// the copy then reads CopyAdvanceFinished, the update is done whoever moved
+// the branch; any other state after a failed ref keeps the copy held.
 func (w WorkingCopy) installCopyAdvance(
 	ctx context.Context, update CopyAdvance, journal CopyAdvanceJournal, afterFiles func(),
 ) error {
@@ -342,6 +354,9 @@ func (w WorkingCopy) installCopyAdvance(
 	observed, err := w.InspectCopyAdvance(ctx, update)
 	if err != nil {
 		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
+	}
+	if errors.Is(refErr, errBranchWriteUnknown) && observed.State == CopyAdvanceFinished {
+		return clearCopyAdvance(ctx, journal)
 	}
 	if err := w.RestoreCopyAdvance(ctx, update, observed.State); err != nil {
 		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
@@ -375,6 +390,16 @@ func (w WorkingCopy) gitIndexAlreadyLocked(err error) bool {
 	}
 	lock := filepath.Join(w.gitDir, "index.lock")
 	return strings.HasPrefix(string(exit.Stderr), fmt.Sprintf("fatal: Unable to create '%s': File exists.\n", lock))
+}
+
+// branchWriteUnknown reports whether err, the ref command's failure, leaves
+// its result unknown: Git ran and ended with a status other than its fatal
+// 128, or a signal stopped it. Git's fatal exit usually means it refused
+// before writing, but it can also follow a write, so the copy is held
+// conservatively. A command that never started has no result to lose.
+func branchWriteUnknown(err error) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && exit.ExitCode() != 128
 }
 
 // clearCopyAdvance preserves the owner hold if saving the result fails.

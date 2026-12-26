@@ -5,6 +5,7 @@ package testwriter
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -20,10 +21,20 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
-// testAdvanceJournal tracks whether a real Git update left its copy held.
-type testAdvanceJournal struct {
-	active *CopyAdvance
-}
+type (
+	// testAdvanceJournal tracks whether a real Git update left its copy held.
+	testAdvanceJournal struct {
+		active *CopyAdvance
+	}
+
+	// refusingAdvanceJournal lets someone else move the branch, then refuses
+	// the ref write before Git runs it, as the control plane refuses one for
+	// an obsolete assignment.
+	refusingAdvanceJournal struct {
+		*testAdvanceJournal
+		move func()
+	}
+)
 
 // TestSliceAdvanceProtectsIgnoredDrafts exercises the Builder and both Tester
 // paths. Only the exact replay can obstruct the advance, and the refusal must
@@ -127,8 +138,10 @@ func TestSliceAdvanceProtectsIgnoredDrafts(t *testing.T) {
 }
 
 // TestSliceAdvanceRecoversOnlyItsOwnChanges exercises real Git when the ref
-// command fails after the worktree update, including a late editor or index
-// change and a ref write that completed before the command returned an error.
+// command fails after the worktree update. A ref write Git completed before
+// it failed without giving its result finishes the update. A late editor or
+// index change, a branch someone else moved first, which Git then refuses,
+// and a write the journal refused before Git ran keep the copy held.
 func TestSliceAdvanceRecoversOnlyItsOwnChanges(t *testing.T) {
 	const manifest = "module example.test/slices\n\ngo 1.27.3\n"
 	const nextManifest = manifest + "// next base\n"
@@ -137,13 +150,23 @@ func TestSliceAdvanceRecoversOnlyItsOwnChanges(t *testing.T) {
 	for _, tc := range []struct {
 		name, edit, wantMod         string
 		staged, refWritten, ignored bool
+		// movedFirst lets someone else move the branch just before Git's
+		// conditional write, which Git then refuses.
+		movedFirst bool
+		// journalRefuses moves the branch and refuses the write before Git
+		// runs it.
+		journalRefuses bool
 	}{
 		{name: "clean rollback", wantMod: manifest},
 		{name: "unrelated edit survives rollback", edit: service, wantMod: manifest},
 		{name: "manifest edit refuses rollback", edit: "go.mod", wantMod: nextManifest + savedEdit},
 		{name: "staged edit refuses rollback", edit: "go.mod", staged: true, wantMod: nextManifest + savedEdit},
 		{name: "ignored draft refuses rollback", ignored: true, wantMod: nextManifest},
-		{name: "lost ref response holds the copy", refWritten: true, wantMod: nextManifest},
+		{name: "a lost ref response finishes the update", refWritten: true, wantMod: nextManifest},
+		{name: "a lost ref response after a manifest edit holds the copy", edit: "go.mod", refWritten: true,
+			wantMod: nextManifest + savedEdit},
+		{name: "a branch someone else moved first holds the copy", movedFirst: true, wantMod: nextManifest},
+		{name: "a write the journal refused holds the copy", journalRefuses: true, wantMod: nextManifest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			realGit, err := exec.LookPath("git")
@@ -176,6 +199,10 @@ for arg in "$@"; do
         if [ "$HIGHBAY_TEST_SLICE_IGNORED" = true ]; then
             printf '%s\n' 'owner draft' > "$HIGHBAY_TEST_SLICE_COPY/retired.txt" || exit 1
         fi
+        if [ "$HIGHBAY_TEST_SLICE_MOVED_FIRST" = true ]; then
+            "$HIGHBAY_TEST_SLICE_GIT" "$@" || exit 1
+            exec "$HIGHBAY_TEST_SLICE_GIT" "$@"
+        fi
         if [ "$HIGHBAY_TEST_SLICE_COMMIT_REF" = true ]; then
             "$HIGHBAY_TEST_SLICE_GIT" "$@" || exit 1
         fi
@@ -202,24 +229,53 @@ exec "$HIGHBAY_TEST_SLICE_GIT" "$@"
 			if tc.ignored {
 				t.Setenv("HIGHBAY_TEST_SLICE_IGNORED", "true")
 			}
+			t.Setenv("HIGHBAY_TEST_SLICE_MOVED_FIRST", "false")
+			if tc.movedFirst {
+				t.Setenv("HIGHBAY_TEST_SLICE_MOVED_FIRST", "true")
+			}
 			t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 			journal := &testAdvanceJournal{}
-			update, err := copy.beginCopyAdvance(t.Context(), branch, oldHead, newTip, journal)
+			var admitted CopyAdvanceJournal = journal
+			if tc.journalRefuses {
+				admitted = refusingAdvanceJournal{testAdvanceJournal: journal, move: func() {
+					// Real Git: the shim fails every ref command.
+					out, err := exec.Command(realGit, "-C", copy.Project(), "-c", "core.hooksPath=/dev/null",
+						"update-ref", "refs/heads/"+branch, newTip).CombinedOutput()
+					require.NoError(t, err, "%s", out)
+				}}
+			}
+			update, err := copy.beginCopyAdvance(t.Context(), branch, oldHead, newTip, admitted)
 			require.NoError(t, err)
-			advanced, _, err := copy.advanceCleanSliceToCommit(t.Context(), role, update, journal)
+			advanced, _, err := copy.advanceCleanSliceToCommit(t.Context(), role, update, admitted)
 			wantHead := oldHead
-			if tc.refWritten {
+			if tc.refWritten || tc.movedFirst || tc.journalRefuses {
 				wantHead = newTip
 			}
-			require.Error(t, err)
-			assert.Equal(t, 71, exitCode(err), "the fixture reached its simulated ref error")
-			assert.False(t, advanced)
-			if tc.refWritten || tc.ignored || tc.edit == "go.mod" {
-				assert.ErrorIs(t, err, ErrCopyAdvanceInterrupted)
-				assert.Equal(t, &update, journal.active)
+			if tc.refWritten && tc.edit == "" {
+				require.NoError(t, err)
+				assert.True(t, advanced)
+				assert.Nil(t, journal.active, "the copy is released")
 			} else {
-				assert.Nil(t, journal.active)
+				require.Error(t, err)
+				wantExit := 71
+				switch {
+				case tc.movedFirst:
+					wantExit = 128
+				case tc.journalRefuses:
+					wantExit = -1
+				}
+				assert.Equal(t, wantExit, exitCode(err), "the fixture reached its simulated ref error")
+				if tc.journalRefuses {
+					assert.ErrorIs(t, err, ErrCopyAdvanceObsolete, "Git never ran the ref command")
+				}
+				assert.False(t, advanced)
+				if tc.refWritten || tc.ignored || tc.edit == "go.mod" || tc.movedFirst || tc.journalRefuses {
+					assert.ErrorIs(t, err, ErrCopyAdvanceInterrupted)
+					assert.Equal(t, &update, journal.active)
+				} else {
+					assert.Nil(t, journal.active)
+				}
 			}
 			assert.Equal(t, wantHead, runGit(t, copy.Project(), "rev-parse", "HEAD"))
 			raw, err := os.ReadFile(filepath.Join(copy.Project(), "go.mod"))
@@ -240,6 +296,22 @@ exec "$HIGHBAY_TEST_SLICE_GIT" "$@"
 			}
 		})
 	}
+}
+
+// TestBranchWriteUnknownNeedsACommandThatRan checks which failures of the
+// ref command leave its result unknown: only a command that ran and ended
+// without Git's fatal exit, or that a signal stopped.
+func TestBranchWriteUnknownNeedsACommandThatRan(t *testing.T) {
+	t.Parallel()
+	run := func(script string) error {
+		return fmt.Errorf("advance: %w", exec.Command("sh", "-c", script).Run())
+	}
+	assert.True(t, branchWriteUnknown(run("exit 71")), "another exit status")
+	assert.True(t, branchWriteUnknown(run("kill -KILL $$")), "a signal")
+	assert.False(t, branchWriteUnknown(run("exit 128")), "Git's fatal exit")
+	unstarted := exec.Command(filepath.Join(t.TempDir(), "git")).Run()
+	require.Error(t, unstarted)
+	assert.False(t, branchWriteUnknown(unstarted), "a command that never started")
 }
 
 // TestCopyAdvanceWithMissingCommitRequiresACoherentCheckout checks that a
@@ -1397,4 +1469,10 @@ func (j *testAdvanceJournal) SetBranch(_ context.Context, set func() error) erro
 func (j *testAdvanceJournal) Clear(context.Context) error {
 	j.active = nil
 	return nil
+}
+
+// SetBranch lets someone else move the branch, then refuses the write.
+func (j refusingAdvanceJournal) SetBranch(context.Context, func() error) error {
+	j.move()
+	return ErrCopyAdvanceObsolete
 }
