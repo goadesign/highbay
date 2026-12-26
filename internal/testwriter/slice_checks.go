@@ -49,11 +49,11 @@ func RetainCheckedSlice(ctx context.Context, project string, result CheckedSlice
 		}
 		return result.Commit, nil
 	}
-	fields := strings.Fields(raw)
-	if len(fields) != 2 || fields[0] != ref {
+	name, fields, named := strings.Cut(raw, " ")
+	retained, symbolic, separated := strings.Cut(fields, " ")
+	if !named || !separated || name != ref || retained == "" || symbolic != "" {
 		return "", fmt.Errorf("expected one direct checked slice reference at %s", ref)
 	}
-	retained := fields[1]
 	if retained == result.Commit {
 		return retained, nil
 	}

@@ -288,8 +288,8 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			assert.Equal(t, actual, productionBuildGit(t, repo, "for-each-ref", "--format=%(objectname)", "refs/highbay/checked"))
 			assert.Equal(t, "checked", recovered.Slices[0].State)
 			assert.Equal(t, 1, recovered.Slices[0].BaseGeneration)
-			require.NotNil(t, recovered.Slices[0].SourceBranchCommit)
-			assert.Equal(t, tip, *recovered.Slices[0].SourceBranchCommit)
+			require.NotNil(t, recovered.Slices[0].SourceBranch)
+			assert.Equal(t, checkedSliceSource{Commit: tip, BaseGeneration: 0}, *recovered.Slices[0].SourceBranch)
 			assert.Equal(t, computeSliceProofDigest(
 				saved.AttemptID, 1, "one", actual, recovered.Slices[0].TreeDigest, "transplant",
 			), recovered.Slices[0].ProofDigest)

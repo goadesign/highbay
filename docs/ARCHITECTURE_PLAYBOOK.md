@@ -1057,7 +1057,7 @@ The current build keeps these inputs and progress fields:
 | `studio_build`, `attempt_id` | Marks a Studio build, and identifies this start across base advances |
 | `base_generation`, `base_commits`, `pending_base_gen` | The current base generation `k`, the commit of each `highbay/base-<n>-g<k>`, and an advance saved before its commit was published |
 | `design_deps` | The agreed archive versions and checksums, and content digests for imported repository packages outside the authored design |
-| `worker_slots`, `slices` | Each Builder slot's handle and each service slice's state, slot, base generation and checked commit. A carried check also records its source branch commit when the checked commit differs. |
+| `worker_slots`, `slices` | Each Builder slot's handle and each service slice's state, slot, base generation and checked commit. A carried check also records the editing commit and its base generation. |
 | `assembled_commit` | The candidate commit on `highbay/build-<n>` once every slice is checked; the first base commit on a Tester-only build |
 | `last_repaired_run_id` | The failed run that last reopened slices, so one run reopens them once |
 | `test_writer_only` | Marks a build with no Builder |
@@ -1158,10 +1158,13 @@ new base. It replays the other checked commits and tests their contents in
 private operation files. A Git reference keeps each passing recheck reachable
 before the build record names its commit as checked. Build file review and
 candidate assembly read that saved commit. When the editing branch differs,
-the record also keeps the exact branch commit that supplied the checked work.
+the build record keeps the source commit and its base. If Highbay reopens the
+service, Build reviews its working files against that earlier base until the
+Builder's copy advances.
 A later agreement reuses that work only while the editing branch has no
-checkout and still points to the saved source. A Builder taking work carries its actual branch from the newest
-recorded base it includes, so a separate later commit survives the transition.
+checkout and still points to the saved source. A Builder taking work carries
+its actual branch from the newest recorded base it includes, so a separate
+later commit survives the transition.
 If Git's outcome is uncertain, startup or the next dependency update replays
 the saved transition and validates any retained result before using it.
 Dropping a build preserves its branches and retained checked commits. Git

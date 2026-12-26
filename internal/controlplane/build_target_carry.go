@@ -474,7 +474,7 @@ func checkedSliceCanCarry(ctx context.Context, repo string, number int, slice sl
 	if errors.As(err, &exit) && exit.ExitCode() == 1 {
 		return false, nil
 	}
-	return strings.TrimSpace(string(tip)) == slice.checkedBranchCommit(), err
+	return strings.TrimSpace(string(tip)) == slice.checkedBranchSource().Commit, err
 }
 
 // transitionBuild prepares the next assignments from the new base and the
@@ -497,7 +497,7 @@ func transitionBuild(
 			updated.Slices = append(updated.Slices, sliceAssignment{ServiceKey: service, State: "queued", WorkerSlot: -1})
 		}
 	}
-	applyCommittedBaseGeneration(&updated, saved.BaseGeneration, generation, next.BaseCommit, -1, carry)
+	applyCommittedBaseGeneration(&updated, generation, next.BaseCommit, -1, carry)
 	for i := range updated.Slices {
 		slice := &updated.Slices[i]
 		if slice.State != "checked" {

@@ -490,7 +490,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 		sl.BaseGeneration = baseGen
 		sl.PendingBaseGen = nil
 		sl.SliceCommit = checkedCommit
-		sl.SourceBranchCommit = nil
+		sl.SourceBranch = nil
 		sl.TreeDigest = treeDigest
 		sl.ProofDigest = proof
 		sl.FindingCount = 0
@@ -722,6 +722,7 @@ func (c *ControlPlane) advanceSlicePendingBaseGenLocked(
 	}
 	if idx := activeSliceIndexForSlot(*target, slot); idx >= 0 && target.Slices[idx].ServiceKey == svc {
 		target.Slices[idx].PendingBaseGen = &nextGen
+		target.Slices[idx].RepairNoticeKind = ""
 		target.Slices[idx].Read = false
 		if err := c.cards.saveOpenBuild(*target); err != nil {
 			return err

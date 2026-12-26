@@ -24,7 +24,10 @@ func TestAgreedTargetCarriesOnlyTheCheckedBranchTip(t *testing.T) {
 	branch := testwriter.SliceBranch(1, "orders")
 	productionBuildGit(t, repo, "branch", branch, source)
 	rechecked := commitStudioMutation(t, repo, source, "result", map[string]string{"go.mod": "module example.com/shop\n// g1\n"})
-	slice := sliceAssignment{ServiceKey: "orders", SliceCommit: rechecked, SourceBranchCommit: new(source)}
+	slice := sliceAssignment{
+		ServiceKey: "orders", SliceCommit: rechecked,
+		SourceBranch: &checkedSliceSource{Commit: source, BaseGeneration: 0},
+	}
 
 	available, err := checkedSliceCanCarry(t.Context(), repo, 1, slice)
 	require.NoError(t, err)

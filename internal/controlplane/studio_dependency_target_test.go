@@ -108,7 +108,7 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	assert.Contains(t, productionBuildGit(t, repo, "show", designBase+":go.sum"), strings.TrimSpace(checksums))
 	require.Equal(t, *earlier.ServiceKey, current.Slices[0].ServiceKey)
 	assert.Equal(t, "checked", current.Slices[0].State)
-	require.NotNil(t, current.Slices[0].SourceBranchCommit)
-	assert.Equal(t, source, *current.Slices[0].SourceBranchCommit)
+	require.NotNil(t, current.Slices[0].SourceBranch)
+	assert.Equal(t, checkedSliceSource{Commit: source, BaseGeneration: 0}, *current.Slices[0].SourceBranch)
 	assert.Equal(t, source, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+branch))
 }

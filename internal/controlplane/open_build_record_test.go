@@ -35,11 +35,15 @@ func codecOpenBuild() buildFile {
 func TestOpenBuildRecordDecode(t *testing.T) {
 	t.Parallel()
 	commit := strings.Repeat("b", 40)
-	checkedSlice := func(source *string) func(*buildFile) {
+	source := strings.Repeat("e", 40)
+	checkedSlice := func(source *checkedSliceSource) func(*buildFile) {
 		return func(build *buildFile) {
+			build.BaseGeneration = 2
+			build.BaseCommits[2] = strings.Repeat("f", 40)
 			slice := &build.Slices[0]
 			slice.State, slice.SliceCommit, slice.TreeDigest, slice.ProofDigest = "checked", commit, commit, "proof"
-			slice.SourceBranchCommit = source
+			slice.BaseGeneration = build.BaseGeneration
+			slice.SourceBranch = source
 		}
 	}
 	cases := []struct {
@@ -71,11 +75,21 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 		{name: "no provenance", edit: func(b *buildFile) { b.MadeFrom = madeFromSnapshot{} }},
 		{name: "builder without a slice", edit: func(b *buildFile) { b.Slices, b.WorkerSlots = nil, nil }},
 		{name: "checked slice without separate branch tip", valid: true, edit: checkedSlice(nil)},
-		{name: "rechecked slice with separate branch tip", valid: true, edit: checkedSlice(new(strings.Repeat("e", 40)))},
-		{name: "unchecked slice with branch tip", edit: func(b *buildFile) { b.Slices[0].SourceBranchCommit = new(commit) }},
-		{name: "rechecked slice with malformed branch tip", edit: checkedSlice(new("HEAD"))},
-		{name: "rechecked slice with empty branch tip", edit: checkedSlice(new(""))},
-		{name: "rechecked slice with redundant branch tip", edit: checkedSlice(new(commit))},
+		{name: "rechecked slice with an earlier source",
+			valid: true, edit: checkedSlice(&checkedSliceSource{Commit: source, BaseGeneration: 0})},
+		{name: "unchecked slice with a source", edit: func(b *buildFile) {
+			b.Slices[0].SourceBranch = &checkedSliceSource{Commit: source, BaseGeneration: 0}
+		}},
+		{name: "rechecked slice with malformed source commit",
+			edit: checkedSlice(&checkedSliceSource{Commit: "HEAD", BaseGeneration: 0})},
+		{name: "rechecked slice with empty source commit",
+			edit: checkedSlice(&checkedSliceSource{BaseGeneration: 0})},
+		{name: "rechecked slice with redundant source commit",
+			edit: checkedSlice(&checkedSliceSource{Commit: commit, BaseGeneration: 0})},
+		{name: "rechecked slice with missing source base",
+			edit: checkedSlice(&checkedSliceSource{Commit: source, BaseGeneration: 1})},
+		{name: "rechecked slice with its checked base as source",
+			edit: checkedSlice(&checkedSliceSource{Commit: source, BaseGeneration: 2})},
 		{name: "unknown role", edit: func(b *buildFile) { b.Roles = "automatic" }},
 		{name: "negative report", edit: func(b *buildFile) { b.ReportNumber = -1 }},
 		{name: "assigned report", edit: func(b *buildFile) { b.ReportNumber = 1 }},
@@ -121,6 +135,16 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 			}
 		})
 	}
+	t.Run("source must explicitly name a base even at generation zero", func(t *testing.T) {
+		saved := codecOpenBuild()
+		checkedSlice(&checkedSliceSource{Commit: source, BaseGeneration: 0})(&saved)
+		raw, err := json.Marshal(saved)
+		require.NoError(t, err)
+		withoutBase := strings.Replace(string(raw), `,"base_generation":0}`, "}", 1)
+		require.NotEqual(t, string(raw), withoutBase)
+		_, err = decodeOpenBuild([]byte(withoutBase))
+		assert.ErrorContains(t, err, "a checked slice source_branch requires base_generation")
+	})
 	valid, err := json.Marshal(codecOpenBuild())
 	require.NoError(t, err)
 	for _, raw := range [][]byte{

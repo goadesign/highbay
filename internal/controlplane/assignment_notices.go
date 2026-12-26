@@ -78,9 +78,6 @@ func studioSliceNotice(saved buildFile, slice sliceAssignment, handle string) (A
 	delivery := AssignmentUnreadWork
 	if slice.PendingBaseGen != nil {
 		baseGen = *slice.PendingBaseGen
-		if baseGen != slice.BaseGeneration {
-			noticeKind = ""
-		}
 	} else if slice.Read {
 		delivery = AssignmentOpenedWork
 	}

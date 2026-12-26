@@ -56,7 +56,7 @@ type (
 // working tree, rebase conflict, or startup recovery).
 func applyCommittedBaseGeneration(
 	saved *buildFile,
-	prevGen, nextGen int,
+	nextGen int,
 	nextBaseCommit string,
 	rebasedCallerSlot int,
 	transplanted map[string]transplantedSliceOutcome,
@@ -74,6 +74,7 @@ func applyCommittedBaseGeneration(
 	for i := range saved.Slices {
 		sl := &saved.Slices[i]
 		sl.ConflictPaths = nil
+		sl.RepairNoticeKind = ""
 		switch sl.State {
 		case "queued":
 			if sl.PendingBaseGen != nil {
@@ -94,13 +95,13 @@ func applyCommittedBaseGeneration(
 		case "checked":
 			outcome, ok := transplanted[sl.ServiceKey]
 			if ok && outcome.passed {
+				source := sl.checkedBranchSource()
 				sl.BaseGeneration = nextGen
 				sl.PendingBaseGen = nil
-				source := sl.checkedBranchCommit()
 				sl.SliceCommit = outcome.sliceCommit
-				sl.SourceBranchCommit = nil
-				if source != sl.SliceCommit {
-					sl.SourceBranchCommit = new(source)
+				sl.SourceBranch = nil
+				if source.Commit != sl.SliceCommit {
+					sl.SourceBranch = &source
 				}
 				sl.TreeDigest = outcome.treeDigest
 				sl.ProofDigest = outcome.proofDigest
@@ -111,11 +112,11 @@ func applyCommittedBaseGeneration(
 				sl.State = "queued"
 				sl.WorkerSlot = -1
 				sl.WorkerHandle = ""
-				sl.BaseGeneration = prevGen
+				sl.BaseGeneration = sl.checkedBranchSource().BaseGeneration
 				target := nextGen
 				sl.PendingBaseGen = &target
 				sl.SliceCommit = ""
-				sl.SourceBranchCommit = nil
+				sl.SourceBranch = nil
 				sl.TreeDigest = ""
 				sl.ProofDigest = ""
 				sl.Read = false
@@ -503,7 +504,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	if err := work.Err(); err != nil {
 		return "", false, err
 	}
-	applyCommittedBaseGeneration(&latest, prevGen, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted)
+	applyCommittedBaseGeneration(&latest, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted)
 	if pending.Target != nil {
 		published := publishedBuildTarget{
 			buildTarget: *pending.Target, BaseCommit: nextBaseCommit,

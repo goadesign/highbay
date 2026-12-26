@@ -120,13 +120,13 @@ func builderDisplaySlice(build buildFile, slot int) *sliceAssignment {
 	return &build.Slices[index]
 }
 
-// checkedBranchCommit returns the editing-branch commit that supplied the
-// checked work. A direct check already records that commit as SliceCommit.
-func (sl sliceAssignment) checkedBranchCommit() string {
-	if sl.SourceBranchCommit != nil {
-		return *sl.SourceBranchCommit
+// checkedBranchSource identifies where a checked slice's editing work came from.
+// A direct check already records that commit and base with its verdict.
+func (sl sliceAssignment) checkedBranchSource() checkedSliceSource {
+	if sl.SourceBranch != nil {
+		return *sl.SourceBranch
 	}
-	return sl.SliceCommit
+	return checkedSliceSource{Commit: sl.SliceCommit, BaseGeneration: sl.BaseGeneration}
 }
 
 // builderSlotCopyFolder resolves repo, module folder, and copy root for a
@@ -278,7 +278,7 @@ func (c *ControlPlane) saveSliceBase(
 		return buildFile{}, builderAssignmentChanged()
 	}
 	slice := &current.Slices[index]
-	if slice.PendingBaseGen != nil || slice.BaseGeneration < generation {
+	if slice.BaseGeneration < generation {
 		slice.BaseGeneration = generation
 		slice.PendingBaseGen = nil
 		slice.ConflictPaths = nil
@@ -346,8 +346,7 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 			LastCheckPassed: sl.LastCheckPassed,
 			ConflictPaths:   append([]string{}, sl.ConflictPaths...),
 		}
-		if target, exists := published[saved.BaseCommits[sl.BaseGeneration]]; exists &&
-			(sl.PendingBaseGen == nil || *sl.PendingBaseGen != sl.BaseGeneration) {
+		if target, exists := published[saved.BaseCommits[sl.BaseGeneration]]; exists {
 			item.AdoptedTargetID = &target
 		}
 		switch {
@@ -622,7 +621,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		}
 	}
 
-	if hasCopy && sl.PendingBaseGen != nil {
+	if rebasedGen > sl.BaseGeneration {
 		if _, err := c.saveSliceBase(owned.file, slot, sl.ServiceKey, rebasedGen); err != nil {
 			return builderAssignmentRead{}, recordBuildError(span, err, "save slice base")
 		}
