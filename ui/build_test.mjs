@@ -7796,6 +7796,8 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     await React.act(async () => button("Merge last verified result").click());
     const dialog = window.document.getElementById("verification-merge-earlier");
     const confirm = button("Merge verified result", dialog);
+    assert.equal(dialog.querySelector("p").textContent, "Merges the verified result into main at 11111111. " +
+      "Highbay refreshes the newer requests against the merged project before building them.");
     confirm.focus();
     await render("reconnecting", { previous: {
       agreements: [agreement], runID: "run-2", merge: async () => { sent.push("merge earlier"); return "settled"; },

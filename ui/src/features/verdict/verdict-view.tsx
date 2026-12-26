@@ -709,7 +709,7 @@ export function VerdictView({
             <p>
               {review === undefined ? "Review the new destination before merging."
                 : <>Merges the verified result into <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.</>}
-              Highbay refreshes the newer requests against the merged project before building them.
+              {" "}Highbay refreshes the newer requests against the merged project before building them.
             </p>
             <ul>
               {confirmPrevious.agreements.map((agreement) => (
