@@ -14,6 +14,7 @@ import (
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/stretchr/testify/assert"
@@ -193,6 +194,9 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 		removes string
 		stops   string
 		leaves  string
+		warning string
+		// absent strings must never appear in the rendered preview.
+		absent []string
 	}{
 		{name: "nothing running",
 			scope:   project.ResetScope{Settings: []string{"verification", "promotion"}, Attachments: 2, Checkouts: []string{"a"}},
@@ -213,6 +217,93 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 		{name: "only unconfirmed check files", scope: project.ResetScope{UnconfirmedCheckFiles: []string{"b"}},
 			removes: "the credentials its agents use.\n",
 			leaves:  "Leaves:  any temporary files that remain from 1 check whose removal Highbay couldn't confirm.\n"},
+		{name: "one working-copy review with escaped preparation path",
+			scope: project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{
+				Reviews: []controlplane.WorkingCopyResetReview{{
+					ID:                "rev-1",
+					Kind:              "setup_hold",
+					Folder:            ".highbay-tests",
+					PreparationStage:  "highbay-preparation-1",
+					PreparationFolder: "/work/my \"shop\"\nrepo/.git/highbay-preparation-1",
+				}},
+			}},
+			removes: "the credentials its agents use; 1 saved working-copy review.\n",
+			leaves: "Leaves:\n" +
+				"  - working-copy files on disk (if present) for: \".highbay-tests\"\n" +
+				"  - any staged edits Git holds inside the repository's Git directory\n" +
+				"  - 1 earlier restoration attempt folder on disk:\n" +
+				`      "/work/my \"shop\"\nrepo/.git/highbay-preparation-1"` + "\n",
+			warning: "\nWarning:\n" +
+				"  Reset removes access to Highbay recovery actions for open reviews.\n" +
+				"  Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n" +
+				"  Check the restoration attempt paths listed above for files to keep before confirming.\n\n",
+			absent: []string{"remove them manually", "unlocated restoration attempt"}},
+		{name: "multiple working-copy reviews with long paths, unlocated attempt, and kept check files",
+			scope: project.ResetScope{
+				KeptCheckFiles: []string{"check-1"},
+				WorkingCopyReviews: controlplane.WorkingCopyResetSummary{
+					Reviews: []controlplane.WorkingCopyResetReview{
+						{
+							ID:                "rev-1",
+							Kind:              "setup_hold",
+							Folder:            ".highbay-tests",
+							PreparationStage:  "highbay-preparation-1",
+							PreparationFolder: "/work/very-long-organization-name/payments-service-monorepo/.git/highbay-preparation-0123456789abcdef",
+						},
+						{
+							ID:                   "rev-2",
+							Kind:                 "branch_update",
+							Folder:               ".highbay-build",
+							PreparationStage:     "highbay-recreate-2",
+							PreparationUnlocated: true,
+						},
+						{
+							ID:                "rev-3",
+							Kind:              "branch_update",
+							Folder:            ".highbay-build-2",
+							PreparationStage:  "highbay-recreate-3",
+							PreparationFolder: "/work/very-long-organization-name/payments-service-monorepo/.git/worktrees/.highbay-build-2/highbay-recreate-3",
+						},
+					},
+				},
+			},
+			removes: "the credentials its agents use; 3 saved working-copy reviews.\n",
+			leaves: "Leaves:\n" +
+				"  - temporary files from 1 check that Highbay couldn't remove\n" +
+				"  - working-copy files on disk (if present) for: \".highbay-build\", \".highbay-build-2\", \".highbay-tests\"\n" +
+				"  - any staged edits Git holds inside the repository's Git directory\n" +
+				"  - 2 earlier restoration attempt folders on disk:\n" +
+				"      \"/work/very-long-organization-name/payments-service-monorepo/.git/highbay-preparation-0123456789abcdef\"\n" +
+				"      \"/work/very-long-organization-name/payments-service-monorepo/.git/worktrees/.highbay-build-2/highbay-recreate-3\"\n" +
+				"  - any files remaining from 1 earlier restoration attempt whose folder Highbay couldn't locate\n",
+			warning: "\nWarning:\n" +
+				"  Reset removes access to Highbay recovery actions for open reviews.\n" +
+				"  Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n" +
+				"  Check the restoration attempt paths listed above for files to keep before confirming.\n" +
+				"  Check the repository's Git directory for any unlocated restoration attempt folders with files to keep.\n\n",
+			absent: []string{"remove them manually"}},
+		{name: "unreadable build state warns separately and never claims build state is left behind",
+			scope:   project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{Unreadable: true}},
+			removes: "the credentials its agents use; the unreadable saved build state.\n",
+			warning: "\nWarning:\n" +
+				"  Highbay couldn't read this project's saved build state, so it couldn't check for open working-copy reviews or earlier restoration attempt folders.\n" +
+				"  Reset still deletes that record, and any saved working-copy reviews in it will be lost permanently.\n" +
+				"  Before confirming, save any uncommitted or staged edits from Builder or Tester working copies, and check git worktree list for missing folders whose staged edits later Git cleanup can discard.\n" +
+				"  Also check the repository's Git directory for any earlier restoration attempt folders with files to keep.\n\n",
+			absent: []string{"Leaves:", "Leaves:  saved build state", "removing them manually"}},
+		{name: "unreadable build state alongside kept check files leaves only check files",
+			scope: project.ResetScope{
+				KeptCheckFiles:     []string{"check-1"},
+				WorkingCopyReviews: controlplane.WorkingCopyResetSummary{Unreadable: true},
+			},
+			removes: "the credentials its agents use; the unreadable saved build state.\n",
+			leaves:  "Leaves:  temporary files from 1 check that Highbay couldn't remove.\n",
+			warning: "\nWarning:\n" +
+				"  Highbay couldn't read this project's saved build state, so it couldn't check for open working-copy reviews or earlier restoration attempt folders.\n" +
+				"  Reset still deletes that record, and any saved working-copy reviews in it will be lost permanently.\n" +
+				"  Before confirming, save any uncommitted or staged edits from Builder or Tester working copies, and check git worktree list for missing folders whose staged edits later Git cleanup can discard.\n" +
+				"  Also check the repository's Git directory for any earlier restoration attempt folders with files to keep.\n\n",
+			absent: []string{"saved build state that Highbay couldn't read", "removing them manually"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -228,6 +319,14 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 				assert.NotContains(t, preview, "Leaves:")
 			} else {
 				assert.Contains(t, preview, tc.leaves)
+			}
+			if tc.warning == "" {
+				assert.NotContains(t, preview, "Warning:")
+			} else {
+				assert.Contains(t, preview, tc.warning)
+			}
+			for _, forbidden := range tc.absent {
+				assert.NotContains(t, preview, forbidden)
 			}
 		})
 	}

@@ -548,7 +548,22 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	if s.lock == nil {
 		return projectBuilds{}, errCardsClosed
 	}
-	f, err := os.OpenFile(filepath.Join(s.dir, openBuildRecordFile), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	state, err := readProjectBuildsFile(s.dir)
+	if err != nil {
+		return projectBuilds{}, err
+	}
+	if state.Current != nil {
+		state.Current.startup = state.Startup
+		state.Current.deriveTesterCleanupAssignment(state.TesterCheck)
+	}
+	return state, nil
+}
+
+// readProjectBuildsFile reads, decodes, and validates build.json inside
+// cardsDir without creating directories, acquiring locks, or mutating disk
+// state. A missing record returns an empty projectBuilds and nil error.
+func readProjectBuildsFile(cardsDir string) (projectBuilds, error) {
+	f, err := os.OpenFile(filepath.Join(cardsDir, openBuildRecordFile), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return projectBuilds{}, nil
 	}
@@ -573,10 +588,6 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	}
 	if err := validateProjectBuilds(state); err != nil {
 		return projectBuilds{}, err
-	}
-	if state.Current != nil {
-		state.Current.startup = state.Startup
-		state.Current.deriveTesterCleanupAssignment(state.TesterCheck)
 	}
 	return state, nil
 }
