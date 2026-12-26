@@ -111,12 +111,6 @@ var (
 	// step to take, which touches only that registration; branchInUse states
 	// the step for each case.
 	ErrBranchInUse = errors.New("the build branch is held by another working copy")
-	// ErrEntryNotFolder is the ErrFolderInUse refusal for a role entry that is
-	// a file or a symbolic link rather than a folder.
-	ErrEntryNotFolder = fmt.Errorf("%w: the entry is not a folder", ErrFolderInUse)
-	// ErrFolderNotRegistered is the ErrFolderInUse refusal for a role folder
-	// that the project's repository does not register as a linked working copy.
-	ErrFolderNotRegistered = fmt.Errorf("%w: the repository registers no working copy there", ErrFolderInUse)
 )
 
 // CheckIdentity reads the author and committer identity exactly as Git
@@ -160,7 +154,7 @@ func OpenCopy(ctx context.Context, projectDir string, role Role) (WorkingCopy, b
 	case err != nil:
 		return WorkingCopy{}, false, fmt.Errorf("inspect %s: %w", dir, err)
 	case !info.IsDir():
-		return WorkingCopy{}, false, folderInUse(role, ErrEntryNotFolder, shquote.Quote(dir)+" is not a folder")
+		return WorkingCopy{}, false, folderInUse(role, shquote.Quote(dir)+" is not a folder")
 	}
 	if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
 		return WorkingCopy{}, false, err
@@ -187,7 +181,7 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 	info, err := os.Lstat(dir)
 	switch {
 	case err == nil && !info.IsDir():
-		return WorkingCopy{}, false, folderInUse(role, ErrEntryNotFolder, shquote.Quote(dir)+" is not a folder")
+		return WorkingCopy{}, false, folderInUse(role, shquote.Quote(dir)+" is not a folder")
 	case err == nil:
 		if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
 			return WorkingCopy{}, false, err
@@ -233,7 +227,7 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 	info, err := os.Lstat(dir)
 	switch {
 	case err == nil && !info.IsDir():
-		return WorkingCopy{}, folderInUse(role, ErrEntryNotFolder, shquote.Quote(dir)+" is not a folder")
+		return WorkingCopy{}, folderInUse(role, shquote.Quote(dir)+" is not a folder")
 	case err == nil:
 		if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
 			return WorkingCopy{}, err
@@ -335,12 +329,11 @@ func resolveProject(ctx context.Context, projectDir string) (string, string, err
 	return project, rel, nil
 }
 
-// folderInUse returns an error matching found, ErrEntryNotFolder or
-// ErrFolderNotRegistered and through it ErrFolderInUse, that names role.Folder
+// folderInUse returns an error matching ErrFolderInUse that names role.Folder
 // and detail.
-func folderInUse(role Role, found error, detail string) error {
+func folderInUse(role Role, detail string) error {
 	return roleError{
-		sentinel: found,
+		sentinel: ErrFolderInUse,
 		msg: fmt.Sprintf("the project's %s entry is not Highbay's working copy (%s): move it out of the project, then try again",
 			role.Folder, detail),
 	}
@@ -429,7 +422,7 @@ func registeredCopy(ctx context.Context, project, dir string, role Role) (string
 	}
 	switch len(found) {
 	case 0:
-		return "", folderInUse(role, ErrFolderNotRegistered, shquote.Quote(dir)+" is not a linked working copy of the project's repository")
+		return "", folderInUse(role, shquote.Quote(dir)+" is not a linked working copy of the project's repository")
 	case 1:
 		return found[0], nil
 	default:

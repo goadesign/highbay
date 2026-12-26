@@ -111,7 +111,7 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 				writeFiles(t, repo, map[string]string{Folder + "/notes.txt": "mine\n"})
 				return repo, []string{"move it out of the project, then try again"}
 			},
-			wantErr:     ErrFolderNotRegistered,
+			wantErr:     ErrFolderInUse,
 			inspectAlso: true,
 		},
 		{
@@ -121,7 +121,7 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 				writeFiles(t, repo, map[string]string{Folder: "mine\n"})
 				return repo, []string{"move it out of the project, then try again"}
 			},
-			wantErr:     ErrEntryNotFolder,
+			wantErr:     ErrFolderInUse,
 			inspectAlso: true,
 		},
 		{

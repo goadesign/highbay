@@ -144,27 +144,39 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 		}
 	}
 	// Highbay cannot verify a file, or a folder Git no longer lists, as the
-	// copy. Each refusal says what is there and asks the owner to keep it.
+	// copy. Each refusal asks the owner to keep what is there, and the read's
+	// span keeps what testwriter found.
 	for _, occupant := range []struct {
-		found string
-		place func() error
+		reason string
+		place  func() error
 	}{{
-		found: ": it is a file or link, not a folder",
-		place: func() error { return os.WriteFile(dir, []byte("a file\n"), 0o600) },
+		reason: "is not a folder",
+		place:  func() error { return os.WriteFile(dir, []byte("a file\n"), 0o600) },
 	}, {
-		found: ": Git doesn't list it as one of this project's working copies",
-		place: func() error { return os.Mkdir(dir, 0o700) },
+		reason: "is not a linked working copy of the project's repository",
+		place:  func() error { return os.Mkdir(dir, 0o700) },
 	}} {
 		require.NoError(t, occupant.place())
 		for _, occupied := range reads {
 			seen := len(spans.Ended())
 			err := occupied.read()
 			assertRefused(t, err, "unavailable")
-			assert.EqualError(t, err, "Highbay can't verify that .highbay-build in the project is the Builder's working copy"+
-				occupant.found+". Check what it holds and keep anything you need. "+
+			assert.EqualError(t, err, "Highbay can't verify that .highbay-build in the project is the Builder's working copy. "+
+				"Check what it holds and keep anything you need. "+
 				"If you have the original folder, return it there, then select "+occupied.control+".", occupied.span)
 			if ended := endedSpans(spans.Ended()[seen:], occupied.span); assert.Len(t, ended, 1, occupied.span) {
 				assert.NotEqual(t, codes.Error, ended[0].Status().Code, occupied.span)
+				var reasons []string
+				for _, event := range ended[0].Events() {
+					for _, attr := range event.Attributes {
+						if event.Name == "working_copy_unverified" && attr.Key == "highbay.working_copy.reason" {
+							reasons = append(reasons, attr.Value.AsString())
+						}
+					}
+				}
+				if assert.Len(t, reasons, 1, occupied.span) {
+					assert.Contains(t, reasons[0], occupant.reason, occupied.span)
+				}
 			}
 		}
 		require.NoError(t, os.Remove(dir))

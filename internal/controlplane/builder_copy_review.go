@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -562,8 +563,9 @@ func missingWorkingCopy(worker, folder, next string) error {
 // again, the ignored-path list or the Builder's file list. retry names the
 // control that repeats the read. A declared refusal returns unchanged. When
 // folder holds something Highbay cannot verify as the copy
-// (testwriter.ErrFolderInUse), the answer states what testwriter found there
-// and asks the owner to keep its contents and return any original folder. Any
+// (testwriter.ErrFolderInUse), the owner's step is the same whatever is
+// there: keep its contents and return any original folder. span keeps what
+// testwriter found there as an event, without marking the read failed. Any
 // other error is Git's or the file system's own text, with absolute paths and
 // Git arguments: span records it as the failure, and the owner reads that
 // Highbay could not read the copy.
@@ -572,18 +574,14 @@ func workingCopyReadFailure(span trace.Span, worker, folder, retry string, err e
 		return err
 	}
 	if errors.Is(err, testwriter.ErrFolderInUse) {
-		found := ""
-		switch {
-		case errors.Is(err, testwriter.ErrEntryNotFolder):
-			found = ": it is a file or link, not a folder"
-		case errors.Is(err, testwriter.ErrFolderNotRegistered):
-			found = ": Git doesn't list it as one of this project's working copies"
-		}
+		span.AddEvent("working_copy_unverified", trace.WithAttributes(
+			attribute.String("highbay.working_copy.reason", err.Error()),
+		))
 		return genhighbay.MakeUnavailable(fmt.Errorf(
-			"Highbay can't verify that %s in the project is the %s's working copy%s. "+
+			"Highbay can't verify that %s in the project is the %s's working copy. "+
 				"Check what it holds and keep anything you need. "+
 				"If you have the original folder, return it there, then select %s.",
-			folder, worker, found, retry,
+			folder, worker, retry,
 		))
 	}
 	recordBuildError(span, err, "read the working copy")
