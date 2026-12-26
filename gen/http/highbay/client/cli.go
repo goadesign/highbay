@@ -2225,8 +2225,8 @@ func BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBody *s
 		if err != nil {
 			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"recreate\"\n   }'")
 		}
-		if !(body.Resolution == "finish" || body.Resolution == "restore" || body.Resolution == "release" || body.Resolution == "recreate") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "restore", "release", "recreate"}))
+		if !(body.Resolution == "finish" || body.Resolution == "restore" || body.Resolution == "release" || body.Resolution == "recreate" || body.Resolution == "release_deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "restore", "release", "recreate", "release_deleted"}))
 		}
 		if err != nil {
 			return nil, err

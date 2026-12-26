@@ -1082,7 +1082,7 @@ agreement revisions and the build state shown on the page.
 3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
 4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes generated contracts and clients and pins each service's implementation, command and composition owner in the import inventory. Highbay generates a command and initial service code for the services it composes. An adopted service keeps its existing command, constructors and interceptors. Highbay reads the pinned project's package imports to find the implementation used by its command. The base commit keeps the project's existing `eval/` module. When an adopted project lacks one, `makeDraft` renders the test module from the scaffold before the Architect edits the design. Story refresh resolves the new test module's Go dependencies in private compiler files against the captured project design. Highbay saves those files with the evaluated revision, and the first Build copies the exact files into its base. The Tester's preparation and report check read that published base to select the module, then regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
 5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;
-6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), makes any missing working copy, registers the roles, releases the turns and asks the server to start the missing workers.
+6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), then prepares the working copies. A missing copy with an interrupted update stops setup until the owner resolves the hold. Once the copies are available, Highbay registers the roles, releases the turns and asks the server to start the missing workers.
 
 | Affected services | Builders | Working copies |
 | --- | --- | --- |
@@ -1336,13 +1336,22 @@ before testwriter fills it from the staging area. Testwriter rechecks the
 index and prepared files, then uses one no-replace rename to publish the
 complete folder. A returning original or unrelated folder wins the path and
 is left alone. Testwriter prepares and publishes the folder outside the card
-lock. Git locks and unverifiable staged data stop recreation.
+lock. Git locks and unverifiable staged data stop recreation. If both the
+role path and the recorded Git registration are absent, the owner can
+confirm release of the deleted copy. The control plane checks the current
+build and its use of the role before applying this decision. A build with
+work that still depends on the lost copy must end first, so a report from
+that build cannot be checked against new files. Release removes only the
+saved update. Build setup creates the next checkout from committed work.
 
-The same identity lets a restart recognize a complete private preparation or
-a published folder. A partial or changed preparation stays where it is. The
-control plane records the ambiguous attempt with an opaque ID and shows its
-location in the owner's review. A fresh retry must name that attempt. It
-claims and records a new folder before writing, keeping the earlier folder.
+The same identity lets a restart recognize a private preparation or a
+published folder. When the owner chooses Recreate again, testwriter compares
+each surviving entry with the verified index. If the entries match, it
+writes only the missing names and verifies the completed folder before
+publishing it. A preparation with changed or unknown files stays where it
+is. The control plane records the ambiguous attempt with an opaque ID and
+shows its location in the owner's review. A fresh retry names that attempt.
+It claims and records a new folder before writing, keeping the earlier folder.
 When the folder was already published, Highbay only records its identity
 and checks its current condition. It never repeats file writes in the
 published folder. The hold continues to block assignment and report work

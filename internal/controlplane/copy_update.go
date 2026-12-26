@@ -155,16 +155,15 @@ func (c *ControlPlane) copyUpdateTurn(slot int) chan struct{} {
 func (c *ControlPlane) workingCopyUpdates(state projectBuilds) []*genhighbay.WorkingCopyUpdate {
 	updates := make([]*genhighbay.WorkingCopyUpdate, 0, len(state.CopyUpdates))
 	for _, update := range state.CopyUpdates {
-		role := "builder"
-		var service *string
+		var role genhighbay.WorkingCopyAssignment
 		if update.Slot == testerCopySlot {
-			role = "test_writer"
+			role = genhighbay.NewWorkingCopyAssignmentTestWriter(&genhighbay.TesterCopyAssignment{})
 		} else {
 			_, key, _ := testwriter.ParseSliceBranch(update.Advance.Branch)
-			service = &key
+			role = genhighbay.NewWorkingCopyAssignmentBuilder(&genhighbay.BuilderCopyAssignment{ServiceKey: key})
 		}
 		updates = append(updates, &genhighbay.WorkingCopyUpdate{
-			ID: genhighbay.WorkingCopyUpdateID(update.ID), Role: role, ServiceKey: service, Folder: update.role().Folder,
+			ID: genhighbay.WorkingCopyUpdateID(update.ID), Role: role, Folder: update.role().Folder,
 			Branch: update.Advance.Branch, Busy: len(c.copyUpdateTurn(update.Slot)) != 0,
 		})
 	}

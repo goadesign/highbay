@@ -1224,7 +1224,7 @@ export interface ResolveDesignUpdateRequestBody {
 }
 
 export interface ResolveWorkingCopyUpdateRequestBody {
-  resolution: "finish" | "restore" | "release" | "recreate";
+  resolution: "finish" | "restore" | "release" | "recreate" | "release_deleted";
 }
 
 export interface ResolvedWorkingCopyIndex {
@@ -2504,8 +2504,7 @@ export interface WorkingCopyUpdate {
   busy: boolean;
   folder: string;
   id: string;
-  role: "builder" | "test_writer";
-  service_key?: string;
+  role: ({ "kind": "builder"; "service_key": string } | { "kind": "test_writer" });
 }
 
 export interface WorkingCopyUpdateFile {
@@ -2518,7 +2517,7 @@ export interface WorkingCopyUpdateReview {
   files: WorkingCopyUpdateFile[];
   next_offset?: number;
   previous_preparation?: WorkingCopyPreparation;
-  status: "ready_to_finish" | "ready_to_restore" | "ready_to_release" | "ready_to_recreate" | "restore_blocked" | "mixed" | "paused" | "copy_missing" | "copy_replaced" | "busy" | "git_index_locked" | "evidence_missing" | "registration_gone" | "registration_changed" | "registration_locked" | "branch_changed" | "staged_state_unusable" | "recreation_unsupported";
+  status: "ready_to_finish" | "ready_to_restore" | "ready_to_release" | "ready_to_recreate" | "ready_to_release_deleted" | "restore_blocked" | "mixed" | "paused" | "copy_replaced" | "busy" | "git_index_locked" | "evidence_missing" | "registration_gone" | "registration_changed" | "registration_locked" | "staged_state_unusable" | "recreation_unsupported";
   total_paths: number;
 }
 
@@ -12207,7 +12206,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "finish",
           "restore",
           "release",
-          "recreate"
+          "recreate",
+          "release_deleted"
         ]
       }
     },
@@ -19330,14 +19330,43 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "role": {
-        "type": "string",
-        "enum": [
-          "builder",
-          "test_writer"
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "service_key",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "builder"
+                ]
+              },
+              "service_key": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "test_writer"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
         ]
-      },
-      "service_key": {
-        "type": "string"
       }
     },
     "additionalProperties": false
@@ -19390,10 +19419,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "ready_to_restore",
           "ready_to_release",
           "ready_to_recreate",
+          "ready_to_release_deleted",
           "restore_blocked",
           "mixed",
           "paused",
-          "copy_missing",
           "copy_replaced",
           "busy",
           "git_index_locked",
@@ -19401,7 +19430,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "registration_gone",
           "registration_changed",
           "registration_locked",
-          "branch_changed",
           "staged_state_unusable",
           "recreation_unsupported"
         ]

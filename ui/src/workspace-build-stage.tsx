@@ -82,7 +82,7 @@ export function WorkspaceBuildStage({
   });
   const targetProgress = openBuild?.target_progress;
   const testerCheck = workspace.tester_check_recovery;
-  const testerCopyUpdate = workspace.working_copy_updates.find((update) => update.role === "test_writer");
+  const testerCopyUpdate = workspace.working_copy_updates.find((update) => update.role.kind === "test_writer");
   const testerCheckNotice = testerCheck === undefined ? undefined : (
     <WorkspaceTesterCheck check={testerCheck} adoption={adoption} disabled={disconnected} />
   );
@@ -266,7 +266,9 @@ export function WorkspaceBuildStage({
   const services = stageServices.map((row) => {
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
-    const held = workspace.working_copy_updates.filter((update) => update.service_key === row.id);
+    const held = workspace.working_copy_updates.filter(
+      (update) => update.role.kind === "builder" && update.role.service_key === row.id,
+    );
     const needsOwner = !row.checked && held.some((update) => !update.busy);
     return {
       ...row,
@@ -278,8 +280,11 @@ export function WorkspaceBuildStage({
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
     };
   });
-  const unmatchedUpdates = workspace.working_copy_updates.filter((update) =>
-    update.role === "builder" && !services.some(({ id }) => id === update.service_key));
+  const unmatchedUpdates = workspace.working_copy_updates.filter((update) => {
+    if (update.role.kind !== "builder") return false;
+    const { service_key: serviceKey } = update.role;
+    return !services.some(({ id }) => id === serviceKey);
+  });
 
   const agreedFlowKeys = new Set(evaluation?.proposal_flow_keys);
   const agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({

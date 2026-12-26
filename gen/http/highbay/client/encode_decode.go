@@ -29923,13 +29923,51 @@ func unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(v *Tes
 // *WorkingCopyUpdateResponseBody.
 func unmarshalWorkingCopyUpdateResponseBodyToHighbayWorkingCopyUpdate(v *WorkingCopyUpdateResponseBody) *highbay.WorkingCopyUpdate {
 	res := &highbay.WorkingCopyUpdate{
-		ID:         highbay.WorkingCopyUpdateID(*v.ID),
-		Role:       *v.Role,
-		ServiceKey: v.ServiceKey,
-		Folder:     *v.Folder,
-		Branch:     *v.Branch,
-		Busy:       *v.Busy,
+		ID:     highbay.WorkingCopyUpdateID(*v.ID),
+		Folder: *v.Folder,
+		Branch: *v.Branch,
+		Busy:   *v.Busy,
 	}
+	switch string(v.Role.Kind()) {
+	case "builder":
+		actual, _ := v.Role.AsBuilder()
+		var obj *highbay.BuilderCopyAssignment
+		if actual != nil {
+			obj = unmarshalBuilderCopyAssignmentResponseBodyToHighbayBuilderCopyAssignment(actual)
+		}
+		u := res.Role
+		u.SetBuilder((*highbay.BuilderCopyAssignment)(obj))
+		res.Role = u
+	case "test_writer":
+		actual, _ := v.Role.AsTestWriter()
+		var obj *highbay.TesterCopyAssignment
+		if actual != nil {
+			obj = unmarshalTesterCopyAssignmentResponseBodyToHighbayTesterCopyAssignment(actual)
+		}
+		u := res.Role
+		u.SetTestWriter((*highbay.TesterCopyAssignment)(obj))
+		res.Role = u
+	}
+
+	return res
+}
+
+// unmarshalBuilderCopyAssignmentResponseBodyToHighbayBuilderCopyAssignment
+// builds a value of type *highbay.BuilderCopyAssignment from a value of type
+// *BuilderCopyAssignmentResponseBody.
+func unmarshalBuilderCopyAssignmentResponseBodyToHighbayBuilderCopyAssignment(v *BuilderCopyAssignmentResponseBody) *highbay.BuilderCopyAssignment {
+	res := &highbay.BuilderCopyAssignment{
+		ServiceKey: *v.ServiceKey,
+	}
+
+	return res
+}
+
+// unmarshalTesterCopyAssignmentResponseBodyToHighbayTesterCopyAssignment
+// builds a value of type *highbay.TesterCopyAssignment from a value of type
+// *TesterCopyAssignmentResponseBody.
+func unmarshalTesterCopyAssignmentResponseBodyToHighbayTesterCopyAssignment(v *TesterCopyAssignmentResponseBody) *highbay.TesterCopyAssignment {
+	res := &highbay.TesterCopyAssignment{}
 
 	return res
 }

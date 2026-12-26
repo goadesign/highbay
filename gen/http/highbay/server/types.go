@@ -408,9 +408,10 @@ type RerunBaselineCheckRequestBody struct {
 // "resolve_working_copy_update" endpoint HTTP request body.
 type ResolveWorkingCopyUpdateRequestBody struct {
 	// Finish moves the current branch. Restore puts the previous files back and
-	// clears the hold. Release clears the hold on a coherent copy. Recreate
-	// confirms deletion and puts the staged files in a missing folder, keeping the
-	// hold.
+	// clears the hold. Release clears the hold on a coherent copy. Release deleted
+	// confirms proceeding without a folder and Git registration that are both
+	// gone. Recreate confirms deletion and puts the staged files in a missing
+	// folder, keeping the hold.
 	Resolution *string `form:"resolution,omitempty" json:"resolution,omitempty" xml:"resolution,omitempty"`
 }
 
@@ -19878,17 +19879,26 @@ type TesterCheckRecoveryResponseBody struct {
 type WorkingCopyUpdateResponseBody struct {
 	// The saved update to check.
 	ID string `form:"id" json:"id" xml:"id"`
-	// The worker whose copy is held.
-	Role string `form:"role" json:"role" xml:"role"`
-	// The service named by the recorded Builder branch. The Tester works across
-	// services.
-	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// The assignment whose working copy is held.
+	Role WorkingCopyAssignmentResponseBody `form:"role" json:"role" xml:"role"`
 	// Repository-relative folder holding the working copy.
 	Folder string `form:"folder" json:"folder" xml:"folder"`
 	// The branch checked out when the update was admitted.
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// The working copy is in use. The owner can check when the operation ends.
 	Busy bool `form:"busy" json:"busy" xml:"busy"`
+}
+
+// BuilderCopyAssignmentResponseBody is used to define fields on response body
+// types.
+type BuilderCopyAssignmentResponseBody struct {
+	// The service named by the recorded Builder branch.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+}
+
+// TesterCopyAssignmentResponseBody is used to define fields on response body
+// types.
+type TesterCopyAssignmentResponseBody struct {
 }
 
 // RepositoryMigrationResponseBody is used to define fields on response body
@@ -41697,6 +41707,188 @@ func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyAssignmentResponseBody holds exactly one of its branch values.
+type WorkingCopyAssignmentResponseBody struct {
+	kind       WorkingCopyAssignmentResponseBodyKind
+	builder    *BuilderCopyAssignmentResponseBody
+	testWriter *TesterCopyAssignmentResponseBody
+}
+
+// WorkingCopyAssignmentResponseBodyKind records which WorkingCopyAssignmentResponseBody branch is selected.
+type WorkingCopyAssignmentResponseBodyKind string
+
+const (
+	// WorkingCopyAssignmentResponseBodyKindBuilder identifies the builder branch.
+	WorkingCopyAssignmentResponseBodyKindBuilder WorkingCopyAssignmentResponseBodyKind = "builder"
+	// WorkingCopyAssignmentResponseBodyKindTestWriter identifies the test_writer branch.
+	WorkingCopyAssignmentResponseBodyKindTestWriter WorkingCopyAssignmentResponseBodyKind = "test_writer"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyAssignmentResponseBody) Kind() WorkingCopyAssignmentResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkingCopyAssignmentResponseBodyBuilder constructs WorkingCopyAssignmentResponseBody with the builder branch set.
+func NewWorkingCopyAssignmentResponseBodyBuilder(v *BuilderCopyAssignmentResponseBody) WorkingCopyAssignmentResponseBody {
+	return WorkingCopyAssignmentResponseBody{
+		kind:    WorkingCopyAssignmentResponseBodyKindBuilder,
+		builder: v,
+	}
+}
+
+// AsBuilder returns the value when the builder branch is selected.
+func (u WorkingCopyAssignmentResponseBody) AsBuilder() (_ *BuilderCopyAssignmentResponseBody, ok bool) {
+	if u.kind != WorkingCopyAssignmentResponseBodyKindBuilder {
+		return
+	}
+	return u.builder, true
+}
+
+// SetBuilder selects the builder branch and stores v.
+func (u *WorkingCopyAssignmentResponseBody) SetBuilder(v *BuilderCopyAssignmentResponseBody) {
+	*u = WorkingCopyAssignmentResponseBody{
+		kind:    WorkingCopyAssignmentResponseBodyKindBuilder,
+		builder: v,
+	}
+}
+
+// NewWorkingCopyAssignmentResponseBodyTestWriter constructs WorkingCopyAssignmentResponseBody with the test_writer branch set.
+func NewWorkingCopyAssignmentResponseBodyTestWriter(v *TesterCopyAssignmentResponseBody) WorkingCopyAssignmentResponseBody {
+	return WorkingCopyAssignmentResponseBody{
+		kind:       WorkingCopyAssignmentResponseBodyKindTestWriter,
+		testWriter: v,
+	}
+}
+
+// AsTestWriter returns the value when the test_writer branch is selected.
+func (u WorkingCopyAssignmentResponseBody) AsTestWriter() (_ *TesterCopyAssignmentResponseBody, ok bool) {
+	if u.kind != WorkingCopyAssignmentResponseBodyKindTestWriter {
+		return
+	}
+	return u.testWriter, true
+}
+
+// SetTestWriter selects the test_writer branch and stores v.
+func (u *WorkingCopyAssignmentResponseBody) SetTestWriter(v *TesterCopyAssignmentResponseBody) {
+	*u = WorkingCopyAssignmentResponseBody{
+		kind:       WorkingCopyAssignmentResponseBodyKindTestWriter,
+		testWriter: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyAssignmentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyAssignmentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(WorkingCopyAssignmentResponseBodyKindBuilder),
+			string(WorkingCopyAssignmentResponseBodyKindTestWriter),
+		})
+	case WorkingCopyAssignmentResponseBodyKindBuilder:
+		if u.builder == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyAssignmentResponseBody")
+		}
+		return u.builder, nil
+	case WorkingCopyAssignmentResponseBodyKindTestWriter:
+		if u.testWriter == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyAssignmentResponseBody")
+		}
+		return u.testWriter, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(WorkingCopyAssignmentResponseBodyKindBuilder),
+			string(WorkingCopyAssignmentResponseBodyKindTestWriter),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u WorkingCopyAssignmentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("WorkingCopyAssignmentResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *WorkingCopyAssignmentResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "WorkingCopyAssignmentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(WorkingCopyAssignmentResponseBodyKindBuilder):
+		var v *BuilderCopyAssignmentResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuilder(v)
+	case string(WorkingCopyAssignmentResponseBodyKindTestWriter):
+		var v *TesterCopyAssignmentResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTestWriter(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "WorkingCopyAssignmentResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(WorkingCopyAssignmentResponseBodyKindBuilder),
+			string(WorkingCopyAssignmentResponseBodyKindTestWriter),
+		})
+	}
+	return nil
+}
+
 // WorkingCopyCheckoutResponseBody holds exactly one of its branch values.
 type WorkingCopyCheckoutResponseBody struct {
 	kind     WorkingCopyCheckoutResponseBodyKind
@@ -63145,8 +63337,8 @@ func ValidateResolveWorkingCopyUpdateRequestBody(body *ResolveWorkingCopyUpdateR
 		err = goa.MergeErrors(err, goa.MissingFieldError("resolution", "body"))
 	}
 	if body.Resolution != nil {
-		if !(*body.Resolution == "finish" || *body.Resolution == "restore" || *body.Resolution == "release" || *body.Resolution == "recreate") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"finish", "restore", "release", "recreate"}))
+		if !(*body.Resolution == "finish" || *body.Resolution == "restore" || *body.Resolution == "release" || *body.Resolution == "recreate" || *body.Resolution == "release_deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"finish", "restore", "release", "recreate", "release_deleted"}))
 		}
 	}
 	return

@@ -159,12 +159,29 @@ var TesterCheckRecovery = Type("TesterCheckRecovery", func() {
 	Required("op_id", "build_number", "report_number", "started_at")
 })
 
+// BuilderCopyAssignment identifies the service of a held Builder copy.
+var BuilderCopyAssignment = Type("BuilderCopyAssignment", func() {
+	Description("The service whose Builder working copy is held.")
+	Attribute("service_key", String, "The service named by the recorded Builder branch.", func() { MinLength(1) })
+	Required("service_key")
+})
+
+// TesterCopyAssignment identifies a held acceptance-test copy.
+var TesterCopyAssignment = Type("TesterCopyAssignment", func() {
+	Description("The held Tester working copy serves the build's acceptance tests.")
+})
+
 // WorkingCopyUpdate identifies an assigned branch update the owner can check.
 var WorkingCopyUpdate = Type("WorkingCopyUpdate", func() {
 	Description("The recorded update of a Builder or Tester working copy. It stays available after the build that started it closes.")
 	Attribute("id", WorkingCopyUpdateID, "The saved update to check.")
-	Attribute("role", String, "The worker whose copy is held.", func() { Enum("builder", "test_writer") })
-	Attribute("service_key", String, "The service named by the recorded Builder branch. The Tester works across services.")
+	OneOf("role", "The assignment whose working copy is held.", func() {
+		TypeName("WorkingCopyAssignment")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("builder", BuilderCopyAssignment, "The Builder assigned to a service.")
+		Attribute("test_writer", TesterCopyAssignment, "The Tester assigned to the build.")
+	})
 	Attribute("folder", String, "Repository-relative folder holding the working copy.")
 	Attribute("branch", String, "The branch checked out when the update was admitted.")
 	Attribute("busy", Boolean, "The working copy is in use. The owner can check when the operation ends.")
@@ -196,10 +213,10 @@ var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
 	Description("Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.")
 	Attribute("status", String, "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.", func() {
 		Enum(
-			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate",
-			"restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy",
+			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted",
+			"restore_blocked", "mixed", "paused", "copy_replaced", "busy",
 			"git_index_locked", "evidence_missing", "registration_gone", "registration_changed",
-			"registration_locked", "branch_changed", "staged_state_unusable", "recreation_unsupported",
+			"registration_locked", "staged_state_unusable", "recreation_unsupported",
 		)
 	})
 	Attribute("previous_preparation", WorkingCopyPreparation, "The attempt that stopped, shown to the project owner before they try again with a new copy.")

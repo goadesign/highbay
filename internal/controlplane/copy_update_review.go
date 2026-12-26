@@ -49,7 +49,7 @@ func (c *ControlPlane) GetWorkingCopyUpdate(
 			if err != nil {
 				return err
 			}
-			status, err := c.copyUpdateReviewStatus(state, update, observed)
+			status, err := c.copyUpdateReviewStatus(work, state, update, observed)
 			if err != nil {
 				return err
 			}
@@ -116,8 +116,9 @@ func (c *ControlPlane) GetWorkingCopyUpdateFile(
 
 // ResolveWorkingCopyUpdate applies only the owner-selected effect. Finishing
 // a current update moves its branch. Restoring an obsolete update puts back
-// the affected paths. Releasing a coherent copy clears the hold. Recreating a
-// deleted folder installs its staged files and keeps the hold for review.
+// the affected paths. Releasing a coherent copy or confirming that a deleted
+// copy is gone clears its hold. Recreating a deleted folder installs its
+// staged files and keeps the hold for review.
 func (c *ControlPlane) ResolveWorkingCopyUpdate(
 	ctx context.Context, p *genhighbay.ResolveWorkingCopyUpdatePayload,
 ) error {
@@ -144,7 +145,7 @@ func (c *ControlPlane) resolveWorkingCopyUpdate(
 			if err := c.resolveCopyUpdate(ctx, copy, update, observed, resolution, retry); err != nil {
 				return err
 			}
-			if resolution == "recreate" {
+			if resolution == "recreate" || resolution == "release_deleted" {
 				return nil
 			}
 			if update.Recreation.Stage != "" && update.PreparationToPreserve == "" &&
@@ -177,7 +178,7 @@ func (c *ControlPlane) resolveCopyUpdate(
 		c.mu.Unlock()
 		return err
 	}
-	status, err := c.copyUpdateReviewStatus(state, update, observed)
+	status, err := c.copyUpdateReviewStatus(ctx, state, update, observed)
 	if err != nil {
 		c.mu.Unlock()
 		return err
@@ -209,6 +210,9 @@ func (c *ControlPlane) resolveCopyUpdate(
 			return err
 		}
 	case resolution == "release" && status == "ready_to_release":
+	case resolution == "release_deleted" && status == "ready_to_release_deleted":
+	case resolution == "release_deleted":
+		return genhighbay.MakeConflict(errors.New("Highbay kept this working copy update open."))
 	default:
 		return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before choosing an action."))
 	}
@@ -266,6 +270,14 @@ func (c *ControlPlane) inspectWorkingCopyUpdate(
 		if errors.As(err, &changed) {
 			observed.State = testwriter.CopyAdvanceMissingFolder
 			observed.missing = changed.State
+			// A preparation can be back at the role path even when its
+			// registration is gone. Inspect the path before admitting release.
+			if observed.missing == testwriter.MissingCopyRegistrationGone {
+				observed.missing, err = testwriter.InspectMissingCopy(ctx, c.activeWorkspaceDir, update.role(), update.Advance)
+				if err != nil {
+					return err
+				}
+			}
 			return visit(ctx, testwriter.WorkingCopy{}, update, observed)
 		}
 		if err != nil {
@@ -385,7 +397,7 @@ func (c *ControlPlane) readCopyUpdateFiles(
 // copyUpdateReviewStatus derives the same readiness in the inspection and
 // each resolution. The caller holds the card lock.
 func (c *ControlPlane) copyUpdateReviewStatus(
-	state projectBuilds, update workingCopyUpdate, observed copyUpdateObservation,
+	ctx context.Context, state projectBuilds, update workingCopyUpdate, observed copyUpdateObservation,
 ) (string, error) {
 	saved := state.copyUpdate(update.Slot)
 	if saved == nil || *saved != update {
@@ -410,7 +422,10 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 		}
 		return "ready_to_finish", nil
 	case testwriter.CopyAdvanceMissingFolder:
-		return missingCopyReviewStatus(observed.missing), nil
+		if observed.missing == testwriter.MissingCopyRegistrationGone {
+			return c.deletedCopyReviewStatus(ctx, state, update.Slot)
+		}
+		return missingCopyReviewStatus(observed.missing)
 	case testwriter.CopyAdvanceDifferentFolder:
 		return "copy_replaced", nil
 	case testwriter.CopyAdvanceBusy:
@@ -422,6 +437,36 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 	default:
 		return "mixed", nil
 	}
+}
+
+// deletedCopyReviewStatus allows release once Git and the filesystem have
+// confirmed the loss and no active assignment still depends on this folder.
+// The owner can also release a copy during a stopped worker setup that will
+// actually prepare it on retry. An old Tester report must stay held until its
+// build ends so the checker cannot judge that report against a fresh copy.
+// The caller holds the card lock.
+func (c *ControlPlane) deletedCopyReviewStatus(ctx context.Context, state projectBuilds, slot int) (string, error) {
+	build := state.Current
+	if build == nil {
+		return "ready_to_release_deleted", nil
+	}
+	assigned := build.Roles != buildRolesBuilderOnly && build.TestWriter.State != testsAccepted
+	if slot != testerCopySlot {
+		_, assigned = build.builderCopyDestination(slot)
+	}
+	if !assigned {
+		return "ready_to_release_deleted", nil
+	}
+	open, _, _, err := c.observeTargetsInProject(ctx, c.activeWorkspaceDir, *build)
+	if err != nil {
+		return "", err
+	}
+	retryingSetup := build.TargetSetup.State == "stopped" && build.TargetSetup.Step == "prepare_workers" &&
+		build.PendingBaseGen == nil && len(build.PendingTargets) == 0
+	if open == nil || retryingSetup && (slot != testerCopySlot || build.ReportNumber == 0) {
+		return "ready_to_release_deleted", nil
+	}
+	return "registration_gone", nil
 }
 
 // copyUpdateReviewError preserves business refusals and traces actual failures.

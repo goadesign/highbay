@@ -116,3 +116,50 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, overview.WorkingCopyUpdates)
 }
+
+// TestDeletedWorkingCopyReleaseInARealBrowser lets the owner end a build and
+// explicitly release a lost checkout. A folder that returns while the
+// confirmation is open must be preserved.
+func TestDeletedWorkingCopyReleaseInARealBrowser(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	cp := newBuildControlPlane(t, Options{})
+	workspace := cp.currentWorkspaceDir()
+	card := buildableChange(t, cp, "chg")
+	_, saved, aside, before := holdDeletedTesterCopy(t, cp, card, true)
+	dir := filepath.Join(workspace, testwriter.TestsRole.Folder)
+	ps := startPageServer(t, cp)
+	ps.act("return-deleted-copy-folder", func() {
+		require.NoError(t, os.Rename(aside, dir))
+	})
+	ps.act("remove-returned-copy-folder", func() {
+		require.NoError(t, os.Rename(dir, aside))
+	})
+
+	devtools, stop := startMilestoneBrowser(t)
+	defer stop()
+	input, err := json.Marshal(map[string]any{
+		"devtools": devtools, "origin": ps.server.URL, "link": pageLink,
+		"change": card.ChangeID, "affected": deletedCopyAffected, "release_deleted_copy": true,
+		"capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NoError(t, err)
+	fixture := filepath.Join(t.TempDir(), "release-deleted-copy.json")
+	require.NoError(t, os.WriteFile(fixture, input, 0o600))
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, node, "../../ui/testing/browser_harness.cjs", fixture).CombinedOutput()
+	require.NoError(t, err, "%s", output)
+
+	branch := testwriter.TestsRole.Branch(saved.Number)
+	require.Equal(t, before, productionBuildGit(t, workspace, "rev-parse", "refs/heads/"+branch))
+	require.NoDirExists(t, dir)
+	assertFileContent(t, filepath.Join(aside, deletedCopyDraft), "package eval\n// staged draft\n")
+	overview, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
+	require.NoError(t, err)
+	require.Nil(t, overview.OpenBuild)
+	require.Empty(t, overview.WorkingCopyUpdates)
+	require.Empty(t, newReportChecker(cp).reported(t.Context()))
+}

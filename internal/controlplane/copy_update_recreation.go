@@ -6,6 +6,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"go.opentelemetry.io/otel/trace"
 
@@ -66,7 +67,7 @@ func (c *ControlPlane) recreateCopyUpdate(
 			if err := c.saveCopyRecreation(work, update, blocked); err != nil {
 				return err
 			}
-			return genhighbay.MakeConflict(errors.New("Highbay stopped because it could not verify the files from this attempt. Open the working copy review before trying again."))
+			return genhighbay.MakeConflict(errors.New("Highbay stopped because it could not verify the files from this attempt. Review the last attempt before trying again."))
 		}
 		if err != nil {
 			return copyRecreationError(err)
@@ -113,26 +114,24 @@ func (c *ControlPlane) cleanupUnusedCopyRecreation(ctx context.Context, span tra
 
 // missingCopyReviewStatus explains which condition enables the owner's next
 // action after the registered checkout folder could not be opened.
-func missingCopyReviewStatus(state testwriter.MissingCopyState) string {
+func missingCopyReviewStatus(state testwriter.MissingCopyState) (string, error) {
 	switch state {
 	case testwriter.MissingCopyRecreatable:
-		return "ready_to_recreate"
-	case testwriter.MissingCopyRegistrationGone:
-		return "registration_gone"
+		return "ready_to_recreate", nil
+	case testwriter.MissingCopyPresent:
+		return "copy_replaced", nil
 	case testwriter.MissingCopyRegistrationChanged:
-		return "registration_changed"
+		return "registration_changed", nil
 	case testwriter.MissingCopyRegistrationLocked:
-		return "registration_locked"
+		return "registration_locked", nil
 	case testwriter.MissingCopyIndexLocked:
-		return "git_index_locked"
-	case testwriter.MissingCopyBranchChanged:
-		return "branch_changed"
-	case testwriter.MissingCopyStagedStateUnavailable:
-		return "staged_state_unusable"
+		return "git_index_locked", nil
+	case testwriter.MissingCopyBranchChanged, testwriter.MissingCopyStagedStateUnavailable:
+		return "staged_state_unusable", nil
 	case testwriter.MissingCopyUnsupportedLocation:
-		return "recreation_unsupported"
+		return "recreation_unsupported", nil
 	default:
-		return "copy_missing"
+		return "", fmt.Errorf("no working copy review status for missing copy state %d", state)
 	}
 }
 

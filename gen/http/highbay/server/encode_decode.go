@@ -23557,13 +23557,53 @@ func marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(v *highb
 // *highbay.WorkingCopyUpdate.
 func marshalHighbayWorkingCopyUpdateToWorkingCopyUpdateResponseBody(v *highbay.WorkingCopyUpdate) *WorkingCopyUpdateResponseBody {
 	res := &WorkingCopyUpdateResponseBody{
-		ID:         string(v.ID),
-		Role:       v.Role,
-		ServiceKey: v.ServiceKey,
-		Folder:     v.Folder,
-		Branch:     v.Branch,
-		Busy:       v.Busy,
+		ID:     string(v.ID),
+		Folder: v.Folder,
+		Branch: v.Branch,
+		Busy:   v.Busy,
 	}
+	if v.Role.Kind() != "" {
+		switch string(v.Role.Kind()) {
+		case "builder":
+			actual, _ := v.Role.AsBuilder()
+			var obj *BuilderCopyAssignmentResponseBody
+			if actual != nil {
+				obj = marshalHighbayBuilderCopyAssignmentToBuilderCopyAssignmentResponseBody(actual)
+			}
+			u := res.Role
+			u.SetBuilder((*BuilderCopyAssignmentResponseBody)(obj))
+			res.Role = u
+		case "test_writer":
+			actual, _ := v.Role.AsTestWriter()
+			var obj *TesterCopyAssignmentResponseBody
+			if actual != nil {
+				obj = marshalHighbayTesterCopyAssignmentToTesterCopyAssignmentResponseBody(actual)
+			}
+			u := res.Role
+			u.SetTestWriter((*TesterCopyAssignmentResponseBody)(obj))
+			res.Role = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayBuilderCopyAssignmentToBuilderCopyAssignmentResponseBody
+// builds a value of type *BuilderCopyAssignmentResponseBody from a value of
+// type *highbay.BuilderCopyAssignment.
+func marshalHighbayBuilderCopyAssignmentToBuilderCopyAssignmentResponseBody(v *highbay.BuilderCopyAssignment) *BuilderCopyAssignmentResponseBody {
+	res := &BuilderCopyAssignmentResponseBody{
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// marshalHighbayTesterCopyAssignmentToTesterCopyAssignmentResponseBody builds
+// a value of type *TesterCopyAssignmentResponseBody from a value of type
+// *highbay.TesterCopyAssignment.
+func marshalHighbayTesterCopyAssignmentToTesterCopyAssignmentResponseBody(v *highbay.TesterCopyAssignment) *TesterCopyAssignmentResponseBody {
+	res := &TesterCopyAssignmentResponseBody{}
 
 	return res
 }

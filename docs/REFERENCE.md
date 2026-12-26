@@ -5036,9 +5036,9 @@ holds the Builder or Tester copy. Open **Review working copy** in Project,
 the affected service in Build, or Build's **Acceptance tests**. Select an
 affected file to see its committed versions and diff. Highbay keeps this
 review after a restart, a replacement assignment,
-or **Drop build**. A submitted report waits while its copy is held. Once
-released, the report checker resumes that report if it still belongs to
-the current assignment.
+or **Drop build**. A submitted report waits while its copy is held. After
+releasing a coherent copy, the report checker resumes the report if it
+still belongs to the current assignment.
 
 - **Finish update** moves the branch for the current assignment when the
   affected files and staged changes already match the proposed commit.
@@ -5062,10 +5062,26 @@ the current assignment.
   when the original was moved would leave the two copies sharing one Git
   staging area. After recreation, review the copy and choose the action
   Highbay offers. The hold stays in place until that action succeeds.
+  If recreation stops partway, choosing it again can finish the folder
+  when every file already written matches what Git has staged.
 - If Highbay stopped because it could not verify files from an attempt, the
   review shows their folder if it is still there. **Try again with a new copy**
   makes a new copy from Git's staged files and leaves the earlier files where
   they are. If you moved the original, return that folder.
+- When both the folder and Git's staging record are gone, the owner can
+  confirm release of the deleted copy. Committed work stays in the project.
+  Highbay can create a fresh copy from committed work during build setup.
+  It cannot recover uncommitted files from the missing copy. If you moved
+  the folder, save the files you want to keep before clearing the hold.
+  If a folder is at the path and Highbay cannot open it, review its
+  contents and save the files you want to keep before moving it somewhere
+  safe. Then choose **Check again**.
+  If the review says the current build still needs the copy, open the
+  first included request's actions in Build and choose **Set aside** when
+  it is available. This ends the build, keeps its commits and can send
+  dependent requests back for review. Return to the working copy review
+  to release it. Restore the request from **Set aside** in Work to build it
+  again when its design is ready.
 - If the affected paths disagree, compare the two recorded versions with
   the files and the staged changes in the checkout. Save any versions you
   intend to keep outside the checkout. Restore only the affected files and
@@ -5082,8 +5098,11 @@ its comparison. It returns `commit_unavailable` (`409`) if Git no longer
 has one of the two commits. Both reads leave the checkout unchanged.
 
 The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
-`resolution` set to `finish`, `restore`, `release`, or `recreate`. Send `recreate`
-only after confirming the original is deleted and edits have stopped.
+`resolution` set to `finish`, `restore`, `release`, `recreate`, or
+`release_deleted`. Send `recreate` only after confirming the original is
+deleted and edits have stopped. Send `release_deleted` only after the review
+returns `ready_to_release_deleted` and the owner confirms proceeding without
+the missing copy. That action clears only the hold.
 Highbay rechecks the exact operation and the selected action before applying
 it. A changed copy or an action that no longer applies returns `conflict`
 (`409`). After a successful recreate, read the update again for the next action.

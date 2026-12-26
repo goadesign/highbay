@@ -28,6 +28,10 @@ type dropDuringCopyAdvance struct {
 }
 
 const (
+	// deletedCopyDraft is staged only in the disposable Tester copy.
+	deletedCopyDraft = "eval/deleted_copy_draft_test.go"
+	// deletedCopyAffected exists only in the interrupted update's new tree.
+	deletedCopyAffected = "services/shipping/service.go"
 	// unverifiedTestCopyFile represents material whose origin Highbay cannot
 	// establish after an interrupted preparation in a disposable fixture.
 	unverifiedTestCopyFile = "unexpected-editor-file"
@@ -414,6 +418,212 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			assert.Contains(t, productionBuildGit(t, copy.Dir(), "show", ":"+draft), "// staged")
 		})
 	}
+}
+
+// TestReleaseDeletedWorkingCopy keeps an old report held until its build
+// ends, then lets the next build's worker setup create the missing copy.
+func TestReleaseDeletedWorkingCopy(t *testing.T) {
+	for _, method := range []string{"remove", "prune after preparation"} {
+		t.Run(method, func(t *testing.T) {
+			const owner = "alice@example.com"
+			opts := Options{
+				WorkspaceDir: t.TempDir(),
+				CardsDir:     t.TempDir(),
+				Team:         &TeamBinding{Owner: owner, Service: &teamServiceFixture{}},
+			}
+			cp := newBuildControlPlane(t, opts)
+			user := asCaller(owner, CallerUser)
+			card := buildableChange(t, cp, "chg")
+			update, oldBuild, aside, before := holdDeletedTesterCopy(t, cp, card, method == "prune after preparation")
+			workspace := cp.currentWorkspaceDir()
+			dir := filepath.Join(workspace, testwriter.TestsRole.Folder)
+			read := &genhighbay.GetWorkingCopyUpdatePayload{UpdateID: update}
+			resolve := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update, Resolution: "release_deleted"}
+			ordinary := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update, Resolution: "release"}
+
+			if method == "remove" {
+				// Git can remove both parts of the copy in one command.
+				// A hold with no saved preparation clears after Drop.
+				_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
+					ChangeID: oldBuild.ChangeID, StartedAt: oldBuild.StartedAt.UTC().Format(time.RFC3339Nano),
+				})
+				require.NoError(t, err)
+				review, err := cp.GetWorkingCopyUpdate(user, read)
+				require.NoError(t, err)
+				require.Equal(t, "ready_to_release_deleted", review.Status)
+				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, resolve))
+				overview, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				assert.Empty(t, overview.WorkingCopyUpdates)
+				assert.NoDirExists(t, dir)
+				return
+			}
+
+			require.NoError(t, cp.Close())
+			cp = newBuildControlPlane(t, opts)
+			review, err := cp.GetWorkingCopyUpdate(user, read)
+			require.NoError(t, err)
+			assert.Equal(t, "registration_gone", review.Status)
+			assert.True(t, review.ComparisonAvailable)
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, ordinary), "conflict")
+			assert.Empty(t, newReportChecker(cp).reported(t.Context()))
+
+			target := oldBuild.newestAcceptedTarget()
+			agreement := target.Agreements[0].reference()
+			overview, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+				Agreement: agreement,
+				From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
+					TargetID: genhighbay.BuildTargetID(target.ID),
+				}),
+			})
+			require.NoError(t, err)
+			require.Nil(t, overview.OpenBuild)
+			require.Len(t, overview.WorkingCopyUpdates, 1)
+			review, err = cp.GetWorkingCopyUpdate(user, read)
+			require.NoError(t, err)
+			assert.Equal(t, "ready_to_release_deleted", review.Status)
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(asCaller(owner, CallerTestWriter), resolve), "forbidden")
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, ordinary), "conflict")
+
+			// The original folder wins even after the owner opened a
+			// confirmation and Git has forgotten its staging area.
+			require.NoError(t, os.Rename(aside, dir))
+			review, err = cp.GetWorkingCopyUpdate(user, read)
+			require.NoError(t, err)
+			assert.Equal(t, "copy_replaced", review.Status)
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
+			assertFileContent(t, filepath.Join(dir, deletedCopyDraft), "package eval\n// staged draft\n")
+			require.NoError(t, os.Rename(dir, aside))
+
+			const unrelated = "owner's unrelated file\n"
+			require.NoError(t, os.WriteFile(dir, []byte(unrelated), 0o600))
+			review, err = cp.GetWorkingCopyUpdate(user, read)
+			require.NoError(t, err)
+			assert.Equal(t, "copy_replaced", review.Status)
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
+			assertFileContent(t, dir, unrelated)
+			require.NoError(t, os.Rename(dir, filepath.Join(t.TempDir(), "unrelated")))
+
+			// The next build's actual setup cannot get past this hold.
+			next := numberedTargetFixture(t, cp, card, oldBuild.Number+1)
+			next.BaseCommits[0], next.Targets[0].BaseCommit = before, before
+			next.TargetSetup = buildTargetSetup{
+				State: "stopped", Step: "prepare_workers", Reason: "The Tester's copy was held.",
+			}
+			cp.mu.RLock()
+			state, err := cp.cards.loadProjectBuilds()
+			cp.mu.RUnlock()
+			require.NoError(t, err)
+			require.Len(t, state.Finished, 1)
+			assert.Equal(t, testsReported, state.Finished[0].TestWriterState)
+			assert.Equal(t, oldBuild.ReportNumber, state.Finished[0].TestWriterReport)
+			state.Current = &next
+			saveProjectTargetFixture(t, cp, state)
+			retrySetup := &genhighbay.FinishBuildSetupPayload{TargetID: genhighbay.BuildTargetID(next.newestAcceptedTarget().ID)}
+			stopped, err := cp.FinishBuildSetup(user, retrySetup)
+			require.NoError(t, err)
+			assert.Equal(t, genhighbay.BuildSetupStateKindStopped, stopped.Setup.Progress.Kind())
+			assert.NoDirExists(t, dir)
+			review, err = cp.GetWorkingCopyUpdate(user, read)
+			require.NoError(t, err)
+			assert.Equal(t, "ready_to_release_deleted", review.Status)
+
+			require.NoError(t, cp.ResolveWorkingCopyUpdate(user, resolve))
+			assert.NoDirExists(t, dir)
+			oldBranch := testwriter.TestsRole.Branch(oldBuild.Number)
+			assert.Equal(t, before, productionBuildGit(t, workspace, "rev-parse", "refs/heads/"+oldBranch))
+			require.NoError(t, cp.Close())
+			cp = newBuildControlPlane(t, opts)
+			overview, err = cp.GetWorkspace(user)
+			require.NoError(t, err)
+			assert.Empty(t, overview.WorkingCopyUpdates)
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
+			assert.Empty(t, newReportChecker(cp).reported(t.Context()))
+
+			finished, err := cp.FinishBuildSetup(user, retrySetup)
+			require.NoError(t, err)
+			assert.Equal(t, genhighbay.BuildSetupStateKindReady, finished.Setup.Progress.Kind())
+			assert.Equal(t, before, productionBuildGit(t, dir, "rev-parse", "HEAD"))
+			assert.Equal(t, testwriter.TestsRole.Branch(next.Number), productionBuildGit(t, dir, "branch", "--show-current"))
+			assert.NoFileExists(t, filepath.Join(dir, deletedCopyDraft))
+			assert.Empty(t, newReportChecker(cp).reported(t.Context()))
+			outcome, err := cp.GetTestWriterAssignment(asCaller(owner, CallerTestWriter))
+			require.NoError(t, err)
+			assigned, ok := outcome.Work.AsAssigned()
+			require.True(t, ok, "new setup returned %s", outcome.Work.Kind())
+			assert.Equal(t, dir, assigned.Assignment.WorkingFolder)
+		})
+	}
+}
+
+// holdDeletedTesterCopy installs an update without moving the Tester's branch,
+// then simulates Git forgetting the copy and its staging area. With a saved
+// preparation, it keeps the original folder aside so a test can return it.
+func holdDeletedTesterCopy(
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, savePreparation bool,
+) (genhighbay.WorkingCopyUpdateID, buildFile, string, string) {
+	t.Helper()
+	workspace := cp.currentWorkspaceDir()
+	saved := numberedTargetFixture(t, cp, card, 1)
+	before := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = before, before
+	branch := testwriter.TestsRole.Branch(saved.Number)
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.TestsRole, branch, before)
+	require.NoError(t, err)
+	productionBuildGit(t, workspace, "switch", "-c", "copy-update-target", before)
+	writeWorkspaceFiles(t, workspace, map[string]string{deletedCopyAffected: "package shipping\n"})
+	productionBuildGit(t, workspace, "add", "--", deletedCopyAffected)
+	productionBuildGit(t, workspace, "commit", "-m", "Add Shipping")
+	after := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	productionBuildGit(t, workspace, "switch", saved.Targets[0].ProjectBranch)
+	target := saved.Targets[0]
+	target.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	target.BaseCommit = after
+	saved.Targets = append(saved.Targets, target)
+	saved.TestWriter.State, saved.TestWriter.Read, saved.ReportNumber = testsReported, true, 1
+	writeWorkspaceFiles(t, copy.Dir(), map[string]string{deletedCopyDraft: "package eval\n// staged draft\n"})
+	productionBuildGit(t, copy.Dir(), "add", "--", deletedCopyDraft)
+
+	advance, err := copy.NewCopyAdvance(branch, before, after)
+	require.NoError(t, err)
+	journal := cp.copyJournal(saved, testerCopySlot)
+	func() {
+		cp.workingCopyTurn <- struct{}{}
+		defer func() { <-cp.workingCopyTurn }()
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+		require.NoError(t, journal.Save(t.Context(), advance))
+		productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", before, after)
+	}()
+	id := genhighbay.WorkingCopyUpdateID(journal.update.ID)
+	if !savePreparation {
+		// Git can move a copy and keep its staged files. Missing the
+		// customary folder is insufficient to release the hold.
+		moved := filepath.Join(t.TempDir(), "moved-tester")
+		productionBuildGit(t, workspace, "worktree", "move", copy.Dir(), moved)
+		user := asCaller(cp.team.Owner, CallerUser)
+		review, err := cp.GetWorkingCopyUpdate(user, &genhighbay.GetWorkingCopyUpdatePayload{UpdateID: id})
+		require.NoError(t, err)
+		assert.Equal(t, "registration_changed", review.Status)
+		assertRefused(t, cp.ResolveWorkingCopyUpdate(user, &genhighbay.ResolveWorkingCopyUpdatePayload{
+			UpdateID: id, Resolution: "release_deleted",
+		}), "conflict")
+		assert.Contains(t, productionBuildGit(t, moved, "show", ":"+deletedCopyDraft), "// staged draft")
+		productionBuildGit(t, workspace, "worktree", "move", moved, copy.Dir())
+		productionBuildGit(t, workspace, "worktree", "remove", "--force", copy.Dir())
+		return id, saved, "", before
+	}
+
+	aside := filepath.Join(t.TempDir(), "original-tester")
+	require.NoError(t, os.Rename(copy.Dir(), aside))
+	stage, err := testwriter.ClaimCopyRecreation(t.Context(), workspace, testwriter.TestsRole, advance)
+	require.NoError(t, err)
+	prepared := journal.update
+	prepared.Recreation = stage
+	require.NoError(t, cp.saveCopyRecreation(t.Context(), journal.update, prepared))
+	productionBuildGit(t, workspace, "worktree", "prune")
+	return id, saved, aside, before
 }
 
 // TestPublishedDependencyBaseKeepsAnIgnoredDraft proves that a refusal in

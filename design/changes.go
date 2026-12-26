@@ -127,11 +127,11 @@ func changeListMethods() {
 	})
 
 	Method("resolve_working_copy_update", func() {
-		Description("Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.")
+		Description("Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Release deleted clears the hold after the owner confirms that Highbay may proceed without the old copy's uncommitted files. Both the folder and its Git registration must be absent, and an active build must stop using that copy first. Release deleted only saves the decision. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.")
 		Payload(func() {
 			Attribute("update_id", WorkingCopyUpdateID, "The update the owner inspected.")
-			Attribute("resolution", String, "Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.", func() {
-				Enum("finish", "restore", "release", "recreate")
+			Attribute("resolution", String, "Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Release deleted confirms proceeding without a folder and Git registration that are both gone. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.", func() {
+				Enum("finish", "restore", "release", "recreate", "release_deleted")
 			})
 			Required("update_id", "resolution")
 		})

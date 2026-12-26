@@ -603,11 +603,15 @@ type Service interface {
 	// entries are already installed. Restore puts the affected files and staged
 	// entries of an obsolete update back to the checked-out commit when the
 	// installed versions still match and nothing blocks the write. Release clears
-	// the hold after the affected paths agree with the branch. The owner chooses
-	// Recreate only after confirming the original folder was deleted and edits
-	// have stopped. It recreates the files from the original Git staging area at
-	// the missing path and keeps the hold for review. Read get_working_copy_update
-	// for the current state.
+	// the hold after the affected paths agree with the branch. Release deleted
+	// clears the hold after the owner confirms that Highbay may proceed without
+	// the old copy's uncommitted files. Both the folder and its Git registration
+	// must be absent, and an active build must stop using that copy first. Release
+	// deleted only saves the decision. The owner chooses Recreate only after
+	// confirming the original folder was deleted and edits have stopped. It
+	// recreates the files from the original Git staging area at the missing path
+	// and keeps the hold for review. Read get_working_copy_update for the current
+	// state.
 	ResolveWorkingCopyUpdate(context.Context, *ResolveWorkingCopyUpdatePayload) (err error)
 	// Make a new copy from Git's staged files after the owner reviews the attempt
 	// that stopped. Files from that attempt stay in their folder. The owner
@@ -2256,6 +2260,12 @@ type BuilderCommitment struct {
 	Option string
 	// Exact promise that implementing the option must preserve.
 	Commitment string
+}
+
+// The service whose Builder working copy is held.
+type BuilderCopyAssignment struct {
+	// The service named by the recorded Builder branch.
+	ServiceKey string
 }
 
 // The user dropped a build assigned to this Builder. Stop editing its working
@@ -6347,9 +6357,10 @@ type ResolveWorkingCopyUpdatePayload struct {
 	// The update the owner inspected.
 	UpdateID WorkingCopyUpdateID
 	// Finish moves the current branch. Restore puts the previous files back and
-	// clears the hold. Release clears the hold on a coherent copy. Recreate
-	// confirms deletion and puts the staged files in a missing folder, keeping the
-	// hold.
+	// clears the hold. Release clears the hold on a coherent copy. Release deleted
+	// confirms proceeding without a folder and Git registration that are both
+	// gone. Recreate confirms deletion and puts the staged files in a missing
+	// folder, keeping the hold.
 	Resolution string
 }
 
@@ -9209,6 +9220,10 @@ type TesterCheckRecovery struct {
 	StartedAt string
 }
 
+// The held Tester working copy serves the build's acceptance tests.
+type TesterCopyAssignment struct {
+}
+
 // Highbay checked the reported tests and recorded them as a commit.
 type TestsAccepted struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -10102,11 +10117,8 @@ type WorkingCopyReviewID string
 type WorkingCopyUpdate struct {
 	// The saved update to check.
 	ID WorkingCopyUpdateID
-	// The worker whose copy is held.
-	Role string
-	// The service named by the recorded Builder branch. The Tester works across
-	// services.
-	ServiceKey *string
+	// The assignment whose working copy is held.
+	Role WorkingCopyAssignment
 	// Repository-relative folder holding the working copy.
 	Folder string
 	// The branch checked out when the update was admitted.
@@ -14710,6 +14722,28 @@ func validatejsonBuilderCommitmentTransport(value *jsonBuilderCommitmentTranspor
 	}
 	if value.Commitment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	return err
+}
+
+// jsonBuilderCopyAssignmentTransport stores JSON fields until they have been validated.
+type jsonBuilderCopyAssignmentTransport struct {
+	// The service named by the recorded Builder branch.
+	ServiceKey *string `json:"service_key"`
+}
+
+// validatejsonBuilderCopyAssignmentTransport checks decoded JSON before it becomes a service value.
+func validatejsonBuilderCopyAssignmentTransport(value *jsonBuilderCopyAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
 	}
 	return err
 }
@@ -33553,6 +33587,19 @@ func validatejsonTesterCheckRecoveryTransport(value *jsonTesterCheckRecoveryTran
 	return err
 }
 
+// jsonTesterCopyAssignmentTransport stores JSON fields until they have been validated.
+type jsonTesterCopyAssignmentTransport struct {
+}
+
+// validatejsonTesterCopyAssignmentTransport checks decoded JSON before it becomes a service value.
+func validatejsonTesterCopyAssignmentTransport(value *jsonTesterCopyAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonTestsAcceptedTransport stores JSON fields until they have been validated.
 type jsonTestsAcceptedTransport struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -36287,8 +36334,8 @@ func validatejsonWorkingCopyUpdateReviewTransport(value *jsonWorkingCopyUpdateRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_restore" || *value.Status == "ready_to_release" || *value.Status == "ready_to_recreate" || *value.Status == "restore_blocked" || *value.Status == "mixed" || *value.Status == "paused" || *value.Status == "copy_missing" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "git_index_locked" || *value.Status == "evidence_missing" || *value.Status == "registration_gone" || *value.Status == "registration_changed" || *value.Status == "registration_locked" || *value.Status == "branch_changed" || *value.Status == "staged_state_unusable" || *value.Status == "recreation_unsupported") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "branch_changed", "staged_state_unusable", "recreation_unsupported"}))
+		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_restore" || *value.Status == "ready_to_release" || *value.Status == "ready_to_recreate" || *value.Status == "ready_to_release_deleted" || *value.Status == "restore_blocked" || *value.Status == "mixed" || *value.Status == "paused" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "git_index_locked" || *value.Status == "evidence_missing" || *value.Status == "registration_gone" || *value.Status == "registration_changed" || *value.Status == "registration_locked" || *value.Status == "staged_state_unusable" || *value.Status == "recreation_unsupported") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
 		}
 	}
 	if value.PreviousPreparation != nil {
@@ -36320,11 +36367,8 @@ func validatejsonWorkingCopyUpdateReviewTransport(value *jsonWorkingCopyUpdateRe
 type jsonWorkingCopyUpdateTransport struct {
 	// The saved update to check.
 	ID *jsonWorkingCopyUpdateIDTransport `json:"id"`
-	// The worker whose copy is held.
-	Role *string `json:"role"`
-	// The service named by the recorded Builder branch. The Tester works across
-	// services.
-	ServiceKey *string `json:"service_key,omitempty"`
+	// The assignment whose working copy is held.
+	Role *jsonWorkingCopyAssignmentTransport `json:"role"`
 	// Repository-relative folder holding the working copy.
 	Folder *string `json:"folder"`
 	// The branch checked out when the update was admitted.
@@ -36357,9 +36401,21 @@ func validatejsonWorkingCopyUpdateTransport(value *jsonWorkingCopyUpdateTranspor
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", string(*value.ID), "^[0-9a-f]{32}$"))
 	}
 	if value.Role != nil {
-		if !(*value.Role == "builder" || *value.Role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"builder", "test_writer"}))
+
+		if err2 := value.Role.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Role.Kind()) {
+			case "builder":
+				actual, _ := value.Role.AsBuilder()
+				if actual != nil {
+					if err2 := validatejsonBuilderCopyAssignmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
+
 	}
 	return err
 }
@@ -41161,6 +41217,14 @@ func validateBuilderRepairOriginal(value *BuilderRepair) (err error) {
 func validateBuilderWaitingOriginal(value *BuilderWaiting) (err error) {
 	if !(value.Reason == "target_setup" || value.Reason == "owner" || value.Reason == "sibling_slices" || value.Reason == "accepted_tests" || value.Reason == "verification" || value.Reason == "review") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"target_setup", "owner", "sibling_slices", "accepted_tests", "verification", "review"}))
+	}
+	return err
+}
+
+// validateBuilderCopyAssignmentOriginal checks the original typed value before JSON conversion.
+func validateBuilderCopyAssignmentOriginal(value *BuilderCopyAssignment) (err error) {
+	if utf8.RuneCountInString(value.ServiceKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", value.ServiceKey, utf8.RuneCountInString(value.ServiceKey), 1, true))
 	}
 	return err
 }
@@ -48573,10 +48637,25 @@ func validateWorkingCopyReviewIDOriginal(value WorkingCopyReviewID) (err error) 
 
 // validateWorkingCopyUpdateOriginal checks the original typed value before JSON conversion.
 func validateWorkingCopyUpdateOriginal(value *WorkingCopyUpdate) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.id", string(value.ID), "^[0-9a-f]{32}$"))
-	if !(value.Role == "builder" || value.Role == "test_writer") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"builder", "test_writer"}))
+	if value.Role.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", "value"))
 	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.id", string(value.ID), "^[0-9a-f]{32}$"))
+
+	if err2 := value.Role.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Role.Kind()) {
+		case "builder":
+			actual, _ := value.Role.AsBuilder()
+			if actual != nil {
+				if err2 := validateBuilderCopyAssignmentOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	return err
 }
 
@@ -48600,8 +48679,8 @@ func validateWorkingCopyUpdateReviewOriginal(value *WorkingCopyUpdateReview) (er
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
-	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_restore" || value.Status == "ready_to_release" || value.Status == "ready_to_recreate" || value.Status == "restore_blocked" || value.Status == "mixed" || value.Status == "paused" || value.Status == "copy_missing" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "git_index_locked" || value.Status == "evidence_missing" || value.Status == "registration_gone" || value.Status == "registration_changed" || value.Status == "registration_locked" || value.Status == "branch_changed" || value.Status == "staged_state_unusable" || value.Status == "recreation_unsupported") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "branch_changed", "staged_state_unusable", "recreation_unsupported"}))
+	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_restore" || value.Status == "ready_to_release" || value.Status == "ready_to_recreate" || value.Status == "ready_to_release_deleted" || value.Status == "restore_blocked" || value.Status == "mixed" || value.Status == "paused" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "git_index_locked" || value.Status == "evidence_missing" || value.Status == "registration_gone" || value.Status == "registration_changed" || value.Status == "registration_locked" || value.Status == "staged_state_unusable" || value.Status == "recreation_unsupported") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
 	}
 	if value.PreviousPreparation != nil {
 		if err2 := validateWorkingCopyPreparationOriginal(value.PreviousPreparation); err2 != nil {
@@ -64146,6 +64225,171 @@ func (u *jsonVerificationTestSourceTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonWorkingCopyAssignmentTransport stores exactly one selected Goa OneOf branch.
+type jsonWorkingCopyAssignmentTransport struct {
+	kind       jsonWorkingCopyAssignmentTransportKind
+	Builder    *jsonBuilderCopyAssignmentTransport
+	TestWriter *jsonTesterCopyAssignmentTransport
+}
+
+// jsonWorkingCopyAssignmentTransportKind identifies the selected branch of jsonWorkingCopyAssignmentTransport.
+type jsonWorkingCopyAssignmentTransportKind string
+
+const (
+	jsonWorkingCopyAssignmentTransportKindBuilder    jsonWorkingCopyAssignmentTransportKind = "builder"
+	jsonWorkingCopyAssignmentTransportKindTestWriter jsonWorkingCopyAssignmentTransportKind = "test_writer"
+)
+
+// Kind returns the selected branch.
+func (u jsonWorkingCopyAssignmentTransport) Kind() jsonWorkingCopyAssignmentTransportKind {
+	return u.kind
+}
+
+// newjsonWorkingCopyAssignmentTransportBuilder creates jsonWorkingCopyAssignmentTransport with its builder branch selected.
+func newjsonWorkingCopyAssignmentTransportBuilder(value *jsonBuilderCopyAssignmentTransport) jsonWorkingCopyAssignmentTransport {
+	return jsonWorkingCopyAssignmentTransport{kind: jsonWorkingCopyAssignmentTransportKindBuilder, Builder: value}
+}
+
+// AsBuilder returns the builder branch when it is selected.
+func (u jsonWorkingCopyAssignmentTransport) AsBuilder() (_ *jsonBuilderCopyAssignmentTransport, ok bool) {
+	if u.kind != jsonWorkingCopyAssignmentTransportKindBuilder {
+		return
+	}
+	return u.Builder, true
+}
+
+// SetBuilder selects the builder branch.
+func (u *jsonWorkingCopyAssignmentTransport) SetBuilder(value *jsonBuilderCopyAssignmentTransport) {
+	u.kind = jsonWorkingCopyAssignmentTransportKindBuilder
+	u.Builder = value
+}
+
+// newjsonWorkingCopyAssignmentTransportTestWriter creates jsonWorkingCopyAssignmentTransport with its test_writer branch selected.
+func newjsonWorkingCopyAssignmentTransportTestWriter(value *jsonTesterCopyAssignmentTransport) jsonWorkingCopyAssignmentTransport {
+	return jsonWorkingCopyAssignmentTransport{kind: jsonWorkingCopyAssignmentTransportKindTestWriter, TestWriter: value}
+}
+
+// AsTestWriter returns the test_writer branch when it is selected.
+func (u jsonWorkingCopyAssignmentTransport) AsTestWriter() (_ *jsonTesterCopyAssignmentTransport, ok bool) {
+	if u.kind != jsonWorkingCopyAssignmentTransportKindTestWriter {
+		return
+	}
+	return u.TestWriter, true
+}
+
+// SetTestWriter selects the test_writer branch.
+func (u *jsonWorkingCopyAssignmentTransport) SetTestWriter(value *jsonTesterCopyAssignmentTransport) {
+	u.kind = jsonWorkingCopyAssignmentTransportKindTestWriter
+	u.TestWriter = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonWorkingCopyAssignmentTransport) Validate() error {
+	switch u.kind {
+	case jsonWorkingCopyAssignmentTransportKindBuilder:
+		if u.Builder == nil {
+			return goa.MissingFieldError("value", "jsonWorkingCopyAssignmentTransport")
+		}
+		return nil
+	case jsonWorkingCopyAssignmentTransportKindTestWriter:
+		if u.TestWriter == nil {
+			return goa.MissingFieldError("value", "jsonWorkingCopyAssignmentTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "jsonWorkingCopyAssignmentTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonWorkingCopyAssignmentTransportKindBuilder), string(jsonWorkingCopyAssignmentTransportKindTestWriter)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonWorkingCopyAssignmentTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonWorkingCopyAssignmentTransportKindBuilder:
+		value = u.Builder
+	case jsonWorkingCopyAssignmentTransportKindTestWriter:
+		value = u.TestWriter
+	default:
+		return nil, fmt.Errorf("unexpected jsonWorkingCopyAssignmentTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("jsonWorkingCopyAssignmentTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonWorkingCopyAssignmentTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "jsonWorkingCopyAssignmentTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonWorkingCopyAssignmentTransportKindBuilder):
+		var value *jsonBuilderCopyAssignmentTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkingCopyAssignmentTransportKindBuilder
+		u.Builder = value
+	case string(jsonWorkingCopyAssignmentTransportKindTestWriter):
+		var value *jsonTesterCopyAssignmentTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkingCopyAssignmentTransportKindTestWriter
+		u.TestWriter = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonWorkingCopyAssignmentTransportKindBuilder), string(jsonWorkingCopyAssignmentTransportKindTestWriter)})
+	}
+	return u.Validate()
+}
+
 // jsonWorkingCopyCheckoutTransport stores exactly one selected Goa OneOf branch.
 type jsonWorkingCopyCheckoutTransport struct {
 	kind     jsonWorkingCopyCheckoutTransportKind
@@ -74863,6 +75107,89 @@ func DecodeBuilderCommitment(data []byte) (out *BuilderCommitment, err error) {
 			FlowKey:     *body.FlowKey,
 			Option:      *body.Option,
 			Commitment:  *body.Commitment,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBuilderCopyAssignment turns a service value into JSON using the field names in the Goa design.
+func EncodeBuilderCopyAssignment(in *BuilderCopyAssignment) ([]byte, error) {
+	if err := checkBuilderCopyAssignmentValue(in); err != nil {
+		return nil, fmt.Errorf("encode BuilderCopyAssignment JSON: %w", err)
+	}
+	if err := validateBuilderCopyAssignmentOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BuilderCopyAssignment value: %w", err)
+	}
+	var body *jsonBuilderCopyAssignmentTransport
+	{
+		body = &jsonBuilderCopyAssignmentTransport{
+			ServiceKey: &in.ServiceKey,
+		}
+	}
+	if err := validatejsonBuilderCopyAssignmentTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BuilderCopyAssignment JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BuilderCopyAssignment JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBuilderCopyAssignmentValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBuilderCopyAssignmentValue(in *BuilderCopyAssignment) error {
+	if err := checkBuilderCopyAssignmentValue(in); err != nil {
+		return fmt.Errorf("validate BuilderCopyAssignment value: %w", err)
+	}
+	if err := validateBuilderCopyAssignmentOriginal(in); err != nil {
+		return fmt.Errorf("validate BuilderCopyAssignment value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BuilderCopyAssignment")
+	}
+
+	var body *jsonBuilderCopyAssignmentTransport
+	{
+		body = &jsonBuilderCopyAssignmentTransport{
+			ServiceKey: &in.ServiceKey,
+		}
+	}
+	if err := validatejsonBuilderCopyAssignmentTransport(body); err != nil {
+		return fmt.Errorf("validate BuilderCopyAssignment value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBuilderCopyAssignment checks JSON field names from the Goa design and returns a service value.
+func DecodeBuilderCopyAssignment(data []byte) (out *BuilderCopyAssignment, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BuilderCopyAssignment JSON: %w", err)
+	}
+	if err := validateBuilderCopyAssignmentJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BuilderCopyAssignment JSON: %w", err)
+	}
+	var body *jsonBuilderCopyAssignmentTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BuilderCopyAssignment JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BuilderCopyAssignment JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BuilderCopyAssignment JSON after first value: %w", err)
+	}
+	if err := validatejsonBuilderCopyAssignmentTransport(body); err != nil {
+		return out, fmt.Errorf("validate BuilderCopyAssignment JSON: %w", err)
+	}
+	{
+		out = &BuilderCopyAssignment{
+			ServiceKey: *body.ServiceKey,
 		}
 	}
 	return out, nil
@@ -122731,6 +123058,77 @@ func DecodeTesterCheckRecovery(data []byte) (out *TesterCheckRecovery, err error
 	return out, nil
 }
 
+// EncodeTesterCopyAssignment turns a service value into JSON using the field names in the Goa design.
+func EncodeTesterCopyAssignment(in *TesterCopyAssignment) ([]byte, error) {
+	if err := checkTesterCopyAssignmentValue(in); err != nil {
+		return nil, fmt.Errorf("encode TesterCopyAssignment JSON: %w", err)
+	}
+	var body *jsonTesterCopyAssignmentTransport
+	{
+		body = &jsonTesterCopyAssignmentTransport{}
+	}
+	if err := validatejsonTesterCopyAssignmentTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TesterCopyAssignment JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TesterCopyAssignment JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTesterCopyAssignmentValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTesterCopyAssignmentValue(in *TesterCopyAssignment) error {
+	if err := checkTesterCopyAssignmentValue(in); err != nil {
+		return fmt.Errorf("validate TesterCopyAssignment value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TesterCopyAssignment")
+	}
+
+	var body *jsonTesterCopyAssignmentTransport
+	{
+		body = &jsonTesterCopyAssignmentTransport{}
+	}
+	if err := validatejsonTesterCopyAssignmentTransport(body); err != nil {
+		return fmt.Errorf("validate TesterCopyAssignment value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTesterCopyAssignment checks JSON field names from the Goa design and returns a service value.
+func DecodeTesterCopyAssignment(data []byte) (out *TesterCopyAssignment, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TesterCopyAssignment JSON: %w", err)
+	}
+	if err := validateTesterCopyAssignmentJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TesterCopyAssignment JSON: %w", err)
+	}
+	var body *jsonTesterCopyAssignmentTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TesterCopyAssignment JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TesterCopyAssignment JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TesterCopyAssignment JSON after first value: %w", err)
+	}
+	if err := validatejsonTesterCopyAssignmentTransport(body); err != nil {
+		return out, fmt.Errorf("validate TesterCopyAssignment JSON: %w", err)
+	}
+	{
+		out = &TesterCopyAssignment{}
+	}
+	return out, nil
+}
+
 // EncodeTestsAccepted turns a service value into JSON using the field names in the Goa design.
 func EncodeTestsAccepted(in *TestsAccepted) ([]byte, error) {
 	if err := checkTestsAcceptedValue(in); err != nil {
@@ -129597,14 +129995,34 @@ func EncodeWorkingCopyUpdate(in *WorkingCopyUpdate) ([]byte, error) {
 	var body *jsonWorkingCopyUpdateTransport
 	{
 		body = &jsonWorkingCopyUpdateTransport{
-			Role:       &in.Role,
-			ServiceKey: in.ServiceKey,
-			Folder:     &in.Folder,
-			Branch:     &in.Branch,
-			Busy:       &in.Busy,
+			Folder: &in.Folder,
+			Branch: &in.Branch,
+			Busy:   &in.Busy,
 		}
 		id := jsonWorkingCopyUpdateIDTransport(in.ID)
 		body.ID = &id
+		var roleValue jsonWorkingCopyAssignmentTransport
+		switch string(in.Role.Kind()) {
+		case "builder":
+			actual, _ := in.Role.AsBuilder()
+			var obj *jsonBuilderCopyAssignmentTransport
+			if actual != nil {
+				obj = encodeBuilderCopyAssignmentToBuilderCopyAssignmentTransport(actual)
+			}
+			u := roleValue
+			u.SetBuilder((*jsonBuilderCopyAssignmentTransport)(obj))
+			roleValue = u
+		case "test_writer":
+			actual, _ := in.Role.AsTestWriter()
+			var obj *jsonTesterCopyAssignmentTransport
+			if actual != nil {
+				obj = encodeTesterCopyAssignmentToTesterCopyAssignmentTransport(actual)
+			}
+			u := roleValue
+			u.SetTestWriter((*jsonTesterCopyAssignmentTransport)(obj))
+			roleValue = u
+		}
+		body.Role = &roleValue
 	}
 	if err := validatejsonWorkingCopyUpdateTransport(body); err != nil {
 		return nil, fmt.Errorf("validate WorkingCopyUpdate JSON: %w", err)
@@ -129634,14 +130052,34 @@ func ValidateWorkingCopyUpdateValue(in *WorkingCopyUpdate) error {
 	var body *jsonWorkingCopyUpdateTransport
 	{
 		body = &jsonWorkingCopyUpdateTransport{
-			Role:       &in.Role,
-			ServiceKey: in.ServiceKey,
-			Folder:     &in.Folder,
-			Branch:     &in.Branch,
-			Busy:       &in.Busy,
+			Folder: &in.Folder,
+			Branch: &in.Branch,
+			Busy:   &in.Busy,
 		}
 		id := jsonWorkingCopyUpdateIDTransport(in.ID)
 		body.ID = &id
+		var roleValue jsonWorkingCopyAssignmentTransport
+		switch string(in.Role.Kind()) {
+		case "builder":
+			actual, _ := in.Role.AsBuilder()
+			var obj *jsonBuilderCopyAssignmentTransport
+			if actual != nil {
+				obj = encodeBuilderCopyAssignmentToBuilderCopyAssignmentTransport(actual)
+			}
+			u := roleValue
+			u.SetBuilder((*jsonBuilderCopyAssignmentTransport)(obj))
+			roleValue = u
+		case "test_writer":
+			actual, _ := in.Role.AsTestWriter()
+			var obj *jsonTesterCopyAssignmentTransport
+			if actual != nil {
+				obj = encodeTesterCopyAssignmentToTesterCopyAssignmentTransport(actual)
+			}
+			u := roleValue
+			u.SetTestWriter((*jsonTesterCopyAssignmentTransport)(obj))
+			roleValue = u
+		}
+		body.Role = &roleValue
 	}
 	if err := validatejsonWorkingCopyUpdateTransport(body); err != nil {
 		return fmt.Errorf("validate WorkingCopyUpdate value: %w", err)
@@ -129675,12 +130113,30 @@ func DecodeWorkingCopyUpdate(data []byte) (out *WorkingCopyUpdate, err error) {
 	}
 	{
 		out = &WorkingCopyUpdate{
-			ID:         WorkingCopyUpdateID(*body.ID),
-			Role:       *body.Role,
-			ServiceKey: body.ServiceKey,
-			Folder:     *body.Folder,
-			Branch:     *body.Branch,
-			Busy:       *body.Busy,
+			ID:     WorkingCopyUpdateID(*body.ID),
+			Folder: *body.Folder,
+			Branch: *body.Branch,
+			Busy:   *body.Busy,
+		}
+		switch string(body.Role.Kind()) {
+		case "builder":
+			actual, _ := body.Role.AsBuilder()
+			var obj *BuilderCopyAssignment
+			if actual != nil {
+				obj = decodeBuilderCopyAssignmentTransportToBuilderCopyAssignment(actual)
+			}
+			u := out.Role
+			u.SetBuilder((*BuilderCopyAssignment)(obj))
+			out.Role = u
+		case "test_writer":
+			actual, _ := body.Role.AsTestWriter()
+			var obj *TesterCopyAssignment
+			if actual != nil {
+				obj = decodeTesterCopyAssignmentTransportToTesterCopyAssignment(actual)
+			}
+			u := out.Role
+			u.SetTestWriter((*TesterCopyAssignment)(obj))
+			out.Role = u
 		}
 	}
 	return out, nil
@@ -133751,6 +134207,14 @@ func decodeBuilderCommitmentTransportToBuilderCommitment(v *jsonBuilderCommitmen
 		FlowKey:     *v.FlowKey,
 		Option:      *v.Option,
 		Commitment:  *v.Commitment,
+	}
+
+	return res
+}
+
+func decodeBuilderCopyAssignmentTransportToBuilderCopyAssignment(v *jsonBuilderCopyAssignmentTransport) *BuilderCopyAssignment {
+	res := &BuilderCopyAssignment{
+		ServiceKey: *v.ServiceKey,
 	}
 
 	return res
@@ -139406,6 +139870,12 @@ func decodeTesterCheckRecoveryTransportToTesterCheckRecovery(v *jsonTesterCheckR
 	return res
 }
 
+func decodeTesterCopyAssignmentTransportToTesterCopyAssignment(v *jsonTesterCopyAssignmentTransport) *TesterCopyAssignment {
+	res := &TesterCopyAssignment{}
+
+	return res
+}
+
 func decodeTestsAcceptedTransportToTestsAccepted(v *jsonTestsAcceptedTransport) *TestsAccepted {
 	res := &TestsAccepted{
 		Commit:    *v.Commit,
@@ -140180,12 +140650,30 @@ func decodeWorkingCopyUpdateFileTransportToWorkingCopyUpdateFile(v *jsonWorkingC
 
 func decodeWorkingCopyUpdateTransportToWorkingCopyUpdate(v *jsonWorkingCopyUpdateTransport) *WorkingCopyUpdate {
 	res := &WorkingCopyUpdate{
-		ID:         WorkingCopyUpdateID(*v.ID),
-		Role:       *v.Role,
-		ServiceKey: v.ServiceKey,
-		Folder:     *v.Folder,
-		Branch:     *v.Branch,
-		Busy:       *v.Busy,
+		ID:     WorkingCopyUpdateID(*v.ID),
+		Folder: *v.Folder,
+		Branch: *v.Branch,
+		Busy:   *v.Busy,
+	}
+	switch string(v.Role.Kind()) {
+	case "builder":
+		actual, _ := v.Role.AsBuilder()
+		var obj *BuilderCopyAssignment
+		if actual != nil {
+			obj = decodeBuilderCopyAssignmentTransportToBuilderCopyAssignment(actual)
+		}
+		u := res.Role
+		u.SetBuilder((*BuilderCopyAssignment)(obj))
+		res.Role = u
+	case "test_writer":
+		actual, _ := v.Role.AsTestWriter()
+		var obj *TesterCopyAssignment
+		if actual != nil {
+			obj = decodeTesterCopyAssignmentTransportToTesterCopyAssignment(actual)
+		}
+		u := res.Role
+		u.SetTestWriter((*TesterCopyAssignment)(obj))
+		res.Role = u
 	}
 
 	return res
@@ -142600,6 +143088,14 @@ func encodeBuilderCommitmentToBuilderCommitmentTransport(v *BuilderCommitment) *
 		FlowKey:     &v.FlowKey,
 		Option:      &v.Option,
 		Commitment:  &v.Commitment,
+	}
+
+	return res
+}
+
+func encodeBuilderCopyAssignmentToBuilderCopyAssignmentTransport(v *BuilderCopyAssignment) *jsonBuilderCopyAssignmentTransport {
+	res := &jsonBuilderCopyAssignmentTransport{
+		ServiceKey: &v.ServiceKey,
 	}
 
 	return res
@@ -150807,6 +151303,12 @@ func encodeTesterCheckRecoveryToTesterCheckRecoveryTransport(v *TesterCheckRecov
 	return res
 }
 
+func encodeTesterCopyAssignmentToTesterCopyAssignmentTransport(v *TesterCopyAssignment) *jsonTesterCopyAssignmentTransport {
+	res := &jsonTesterCopyAssignmentTransport{}
+
+	return res
+}
+
 func encodeTestsAcceptedToTestsAcceptedTransport(v *TestsAccepted) *jsonTestsAcceptedTransport {
 	res := &jsonTestsAcceptedTransport{
 		Commit:    &v.Commit,
@@ -151734,14 +152236,34 @@ func encodeWorkingCopyUpdateFileToWorkingCopyUpdateFileTransport(v *WorkingCopyU
 
 func encodeWorkingCopyUpdateToWorkingCopyUpdateTransport(v *WorkingCopyUpdate) *jsonWorkingCopyUpdateTransport {
 	res := &jsonWorkingCopyUpdateTransport{
-		Role:       &v.Role,
-		ServiceKey: v.ServiceKey,
-		Folder:     &v.Folder,
-		Branch:     &v.Branch,
-		Busy:       &v.Busy,
+		Folder: &v.Folder,
+		Branch: &v.Branch,
+		Busy:   &v.Busy,
 	}
 	id := jsonWorkingCopyUpdateIDTransport(v.ID)
 	res.ID = &id
+	var roleValue jsonWorkingCopyAssignmentTransport
+	switch string(v.Role.Kind()) {
+	case "builder":
+		actual, _ := v.Role.AsBuilder()
+		var obj *jsonBuilderCopyAssignmentTransport
+		if actual != nil {
+			obj = encodeBuilderCopyAssignmentToBuilderCopyAssignmentTransport(actual)
+		}
+		u := roleValue
+		u.SetBuilder((*jsonBuilderCopyAssignmentTransport)(obj))
+		roleValue = u
+	case "test_writer":
+		actual, _ := v.Role.AsTestWriter()
+		var obj *jsonTesterCopyAssignmentTransport
+		if actual != nil {
+			obj = encodeTesterCopyAssignmentToTesterCopyAssignmentTransport(actual)
+		}
+		u := roleValue
+		u.SetTestWriter((*jsonTesterCopyAssignmentTransport)(obj))
+		roleValue = u
+	}
+	res.Role = &roleValue
 
 	return res
 }
@@ -164615,6 +165137,42 @@ func validateBuilderAssignmentOutcomeJSONValue9(path string, value any, descript
 		switch key {
 		default:
 			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateBuilderCopyAssignmentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderCopyAssignmentJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The service named by the recorded Builder branch.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"service_key",
+			})
 		}
 	}
 	return nil
@@ -192287,6 +192845,33 @@ func validateTesterCheckRecoveryJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateTesterCopyAssignmentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTesterCopyAssignmentJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
 // validateTraceListJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateTraceListJSONValue(path string, value any, description string) error {
 	field := path
@@ -193848,16 +194433,9 @@ func validateWorkingCopyUpdateJSONValue(path string, value any, description stri
 				return err
 			}
 		case "role":
-			if err := validateAcceptanceExampleJSONValue2(
+			if err := validateWorkingCopyUpdateJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The worker whose copy is held.",
-			); err != nil {
-				return err
-			}
-		case "service_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The service named by the recorded Builder branch. The Tester works across services.",
+				typed[key], "The assignment whose working copy is held.",
 			); err != nil {
 				return err
 			}
@@ -193868,11 +194446,43 @@ func validateWorkingCopyUpdateJSONValue(path string, value any, description stri
 				"folder",
 				"id",
 				"role",
-				"service_key",
 			})
 		}
 	}
 	return nil
+}
+
+// validateWorkingCopyUpdateJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyUpdateJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "builder":
+		return validateBuilderCopyAssignmentJSONValue(path, branch, "The Builder assigned to a service.")
+	case "test_writer":
+		return validateTesterCopyAssignmentJSONValue(path, branch, "The Tester assigned to the build.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
 }
 
 // validateWorkingCopyUpdateFileJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -202232,6 +202842,36 @@ func checkBuilderCommitmentValue(in *BuilderCommitment) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkBuilderCopyAssignmentValue checks text and cycles before conversion.
+func checkBuilderCopyAssignmentValue(in *BuilderCopyAssignment) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBuilderCopyAssignmentBuilderCopyAssignmentValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBuilderCopyAssignmentBuilderCopyAssignmentValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBuilderCopyAssignmentBuilderCopyAssignmentValue(in *BuilderCopyAssignment, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ServiceKey)) {
+			return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
 }
 
 // checkBuilderDroppedValue checks text and cycles before conversion.
@@ -218565,6 +219205,33 @@ func checkTesterCheckRecoveryTesterCheckRecoveryValue(in *TesterCheckRecovery, a
 	return "", nil
 }
 
+// checkTesterCopyAssignmentValue checks text and cycles before conversion.
+func checkTesterCopyAssignmentValue(in *TesterCopyAssignment) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkTesterCopyAssignmentTesterCopyAssignmentValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkTesterCopyAssignmentTesterCopyAssignmentValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkTesterCopyAssignmentTesterCopyAssignmentValue(in *TesterCopyAssignment, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
 // checkTestsAcceptedValue checks text and cycles before conversion.
 func checkTestsAcceptedValue(in *TestsAccepted) error {
 	if in == nil {
@@ -219982,12 +220649,20 @@ func checkWorkingCopyUpdateWorkingCopyUpdateValue(in *WorkingCopyUpdate, active 
 		if suffix, err := checkWorkingCopyUpdateWorkingCopyUpdateIDValue(in.ID, active); err != nil {
 			return generatedJSONChildPath("", "id", false) + suffix, err
 		}
-		if !utf8.ValidString(string(in.Role)) {
-			return generatedJSONChildPath("", "role", false), fmt.Errorf("invalid UTF-8")
+		if branch1, ok := in.Role.AsBuilder(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkBuilderCopyAssignmentBuilderCopyAssignmentValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "role", false) + suffix, err
+			}
 		}
-		if in.ServiceKey != nil {
-			if !utf8.ValidString(string(*in.ServiceKey)) {
-				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+		if branch1, ok := in.Role.AsTestWriter(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkTesterCopyAssignmentTesterCopyAssignmentValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "role", false) + suffix, err
 			}
 		}
 		if !utf8.ValidString(string(in.Folder)) {

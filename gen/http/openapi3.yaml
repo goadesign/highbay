@@ -1495,26 +1495,30 @@ paths:
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -2555,20 +2559,23 @@ paths:
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -10385,20 +10392,23 @@ paths:
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -36705,14 +36715,16 @@ paths:
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                                     - branch: Harum perspiciatis iste voluptatem quis.
                                       busy: true
                                       folder: Cupiditate sint earum suscipit aut delectus.
                                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                                      role: builder
-                                      service_key: Qui magnam.
+                                      role:
+                                        kind: builder
+                                        service_key: b
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -37633,7 +37645,7 @@ paths:
                                 previous_preparation:
                                     folder: "0"
                                     id: e12e58a0d8fcacc254aeff0225574d48
-                                status: ready_to_recreate
+                                status: ready_to_release
                                 total_paths: 7561649418136011433
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -37793,7 +37805,7 @@ paths:
             tags:
                 - highbay
             summary: resolve_working_copy_update highbay
-            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.
+            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Release deleted clears the hold after the owner confirms that Highbay may proceed without the old copy's uncommitted files. Both the folder and its Git registration must be absent, and an active build must stop using that copy first. Release deleted only saves the decision. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.
             operationId: highbay#resolve_working_copy_update
             parameters:
                 - name: update_id
@@ -59200,13 +59212,14 @@ components:
             properties:
                 resolution:
                     type: string
-                    description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.
+                    description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Release deleted confirms proceeding without a folder and Git registration that are both gone. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.
                     example: recreate
                     enum:
                         - finish
                         - restore
                         - release
                         - recreate
+                        - release_deleted
             description: Request body for resolve_working_copy_update.
             example:
                 resolution: recreate
@@ -87732,24 +87745,48 @@ components:
                     example: 73c6c44ead6737a3449f71cf9d86d53d
                     pattern: ^[0-9a-f]{32}$
                 role:
-                    type: string
-                    description: The worker whose copy is held.
-                    example: builder
-                    enum:
-                        - builder
-                        - test_writer
-                service_key:
-                    type: string
-                    description: The service named by the recorded Builder branch. The Tester works across services.
-                    example: Qui magnam.
+                    type: object
+                    description: The assignment whose working copy is held.
+                    example:
+                        kind: builder
+                        service_key: b
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - builder
+                            service_key:
+                                type: string
+                                description: The service named by the recorded Builder branch.
+                                example: j
+                                minLength: 1
+                          description: The Builder assigned to a service.
+                          example:
+                            service_key: j
+                          required:
+                            - service_key
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - test_writer
+                          description: The Tester assigned to the build.
+                          example: {}
+                          required:
+                            - kind
             description: The recorded update of a Builder or Tester working copy. It stays available after the build that started it closes.
             example:
                 branch: Harum perspiciatis iste voluptatem quis.
                 busy: true
                 folder: Cupiditate sint earum suscipit aut delectus.
                 id: 73c6c44ead6737a3449f71cf9d86d53d
-                role: builder
-                service_key: Qui magnam.
+                role:
+                    kind: builder
+                    service_key: b
             required:
                 - id
                 - role
@@ -87806,16 +87843,16 @@ components:
                 status:
                     type: string
                     description: Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.
-                    example: ready_to_recreate
+                    example: ready_to_release
                     enum:
                         - ready_to_finish
                         - ready_to_restore
                         - ready_to_release
                         - ready_to_recreate
+                        - ready_to_release_deleted
                         - restore_blocked
                         - mixed
                         - paused
-                        - copy_missing
                         - copy_replaced
                         - busy
                         - git_index_locked
@@ -87823,7 +87860,6 @@ components:
                         - registration_gone
                         - registration_changed
                         - registration_locked
-                        - branch_changed
                         - staged_state_unusable
                         - recreation_unsupported
                 total_paths:
@@ -87846,7 +87882,7 @@ components:
                 previous_preparation:
                     folder: "0"
                     id: e12e58a0d8fcacc254aeff0225574d48
-                status: ready_to_recreate
+                status: ready_to_release
                 total_paths: 7561649418136011433
             required:
                 - status
@@ -89106,14 +89142,16 @@ components:
                           busy: true
                           folder: Cupiditate sint earum suscipit aut delectus.
                           id: 73c6c44ead6737a3449f71cf9d86d53d
-                          role: builder
-                          service_key: Qui magnam.
+                          role:
+                            kind: builder
+                            service_key: b
                         - branch: Harum perspiciatis iste voluptatem quis.
                           busy: true
                           folder: Cupiditate sint earum suscipit aut delectus.
                           id: 73c6c44ead6737a3449f71cf9d86d53d
-                          role: builder
-                          service_key: Qui magnam.
+                          role:
+                            kind: builder
+                            service_key: b
             description: The project owner's readable changes, team, open build, and requests for attention at one read.
             example:
                 activity:
@@ -90037,14 +90075,16 @@ components:
                       busy: true
                       folder: Cupiditate sint earum suscipit aut delectus.
                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                      role: builder
-                      service_key: Qui magnam.
+                      role:
+                        kind: builder
+                        service_key: b
                     - branch: Harum perspiciatis iste voluptatem quis.
                       busy: true
                       folder: Cupiditate sint earum suscipit aut delectus.
                       id: 73c6c44ead6737a3449f71cf9d86d53d
-                      role: builder
-                      service_key: Qui magnam.
+                      role:
+                        kind: builder
+                        service_key: b
             required:
                 - version
                 - team
