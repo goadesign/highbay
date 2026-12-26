@@ -30,6 +30,11 @@ const view = `
     attention: "none", has_terminal: false, terminal_managed: false, assignment: "unread",
   };
   const alternateRole = { ...role, handle: "skeptic", role: "skeptic" };
+  const replyMessage = {
+    id: "m-reply-7", seq: 7, sender: "skeptic", sender_role: "skeptic", target: "#orders",
+    text: "Keep the existing route?", sent_at_ms: 1766656800000, mentions: [],
+    recipient: { type: "none", value: {} },
+  };
   const idle = () => {};
   export let selectedDecision;
   export let quickSends = 0;
@@ -59,10 +64,14 @@ const view = `
         onOpenAgent={idle} onFocusAgent={idle} onOpenRecovery={idle}
         onOpenWorkingCopyReview={idle} onOpenChannel={idle}
         onReplyPersonQuestion={idle} onDismissQuestion={idle} onRetry={idle} />
-      <QuickMessagePopover open={state.quickMessageOpen} stage="project" roles={[role]}
-        working={new Set()} words={state.channelDraft.words} recipient={{ to: "team" }} busy={quickBusy}
-        actionAvailability={quickAvailability} error={null} onClose={agents.closeQuickMessage}
-        onWords={agents.setChannelWords} onRecipient={idle} onSend={() => quickSends++} onOpenChannel={agents.openChannel} />
+      <QuickMessagePopover open={state.quickMessageOpen} stage="project" roles={[role, alternateRole]}
+        working={new Set()} words={state.channelDraft.words} recipient={state.channelDraft.recipient}
+        reply={state.channelDraft.replyTo === undefined ? undefined : {
+          message: replyMessage, onRead: idle, cancel: agents.cancelChannelReply,
+        }}
+        busy={quickBusy} actionAvailability={quickAvailability} error={null} onClose={agents.closeQuickMessage}
+        onWords={agents.setChannelWords} onRecipient={agents.setChannelRecipient}
+        onSend={() => quickSends++} onOpenChannel={agents.openChannel} />
       <ModalDialog id="fixture-models" title="Models" variant="sheet"
         open={state.modelsOpen} onClose={agents.closeModels}
         returnFocusTo={() => document.querySelector(
@@ -115,6 +124,15 @@ const view = `
     quickAvailability = availability;
     quickBusy = busy;
     render();
+  }
+  export function startQuickReply() {
+    agents.replyToMessage(replyMessage, [role, alternateRole]);
+    agents.setChannelRecipient({ to: "skeptic" });
+    agents.close();
+    agents.openQuickMessage();
+  }
+  export function channelDraft() {
+    return agents.state.channelDraft;
   }
 `;
 
@@ -174,7 +192,11 @@ async function testAgentsFocus(t) {
       await fixture.act(() => activate(find("#quick-opener")));
       const input = find('textarea[aria-label="Quick message"]');
       const form = find(".quick-message-form");
+      const notifySelect = find('button[aria-label="Notify agent"]');
       const send = find('.quick-message-form button[type="submit"]');
+      const chips = () => Array.from(win.document.querySelectorAll(".quick-message-chips button"));
+      const cancelReply = () => Array.from(win.document.querySelectorAll(".channel-reply-draft button"))
+        .find((button) => button.textContent.trim() === "Cancel reply");
       const setValue = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set;
       const typeDraft = (words) => fixture.act(() => {
         setValue.call(input, words);
@@ -186,12 +208,37 @@ async function testAgentsFocus(t) {
         return key.defaultPrevented;
       };
 
+      // Empty draft during reconnect: suggestion chips stay usable while Notify agent and Send disable;
+      // busy and hard unavailable still disable the chips.
+      assert.ok(chips().length > 0, "empty quick message renders suggestion chips");
+      await fixture.act(() => fixture.setQuickAvailability("reconnecting"));
+      assert.deepEqual([chips().every((chip) => !chip.disabled), notifySelect.disabled, send.disabled],
+        [true, true, true], "suggestion chips stay enabled during reconnect while send controls disable");
+      await fixture.act(() => fixture.setQuickAvailability("reconnecting", true));
+      assert.equal(chips().every((chip) => chip.disabled), true, "suggestion chips disable while sending");
+      await fixture.act(() => fixture.setQuickAvailability("unavailable"));
+      assert.equal(chips().every((chip) => chip.disabled), true, "suggestion chips disable when unavailable");
+      await fixture.act(() => fixture.setQuickAvailability("reconnecting"));
+      const chipFrame = new Promise((resolve) => win.requestAnimationFrame(() => resolve()));
+      await fixture.act(async () => {
+        chips()[0].click();
+        await chipFrame;
+      });
+      assert.equal(input.value.trim() !== "" && win.document.activeElement === input && fixture.quickSends === 0, true,
+        "clicking a suggestion chip during reconnect fills the local draft and focuses the editor with zero sends");
+
+      // Reply cancellation during reconnect clears only replyTo while keeping the chosen recipient and draft words.
+      await typeDraft("");
+      await fixture.act(() => fixture.setQuickAvailability("available"));
+      await fixture.act(() => fixture.startQuickReply());
       await typeDraft("Plan the handoff");
+      assert.deepEqual([fixture.channelDraft().replyTo, fixture.channelDraft().recipient.to], [7, "skeptic"],
+        "starting a reply binds replyTo and the sender recipient in the real channel draft");
       input.setSelectionRange(5, 8);
       await fixture.act(() => fixture.setQuickAvailability("reconnecting"));
       assert.equal(win.document.activeElement === input, true, "the same editor keeps focus");
-      assert.deepEqual([input.disabled, input.readOnly, input.selectionStart, input.selectionEnd, send.disabled],
-        [false, false, 5, 8, true], "the draft remains editable while Send is disabled");
+      assert.deepEqual([input.disabled, input.readOnly, input.selectionStart, input.selectionEnd, notifySelect.disabled, send.disabled],
+        [false, false, 5, 8, true, true], "the draft remains editable while Notify agent and Send are disabled");
       await typeDraft("Plan the next handoff");
       assert.equal(await enter(), true, "Enter cannot insert a newline during reconnect");
       assert.equal(await enter({ shiftKey: true }), false, "Shift+Enter can insert a newline");
@@ -202,8 +249,23 @@ async function testAgentsFocus(t) {
       assert.equal(fixture.quickSends, 0, "the keyboard and form cannot submit during reconnect");
 
       await fixture.act(() => fixture.setQuickAvailability("reconnecting", true));
-      assert.deepEqual([input.disabled, input.readOnly, win.document.activeElement === input], [false, true, true],
-        "an in-flight message keeps the editor read-only and focused");
+      assert.deepEqual([input.disabled, input.readOnly, win.document.activeElement === input, cancelReply().disabled],
+        [false, true, true, true], "an in-flight message keeps the editor read-only/focused and disables Cancel reply");
+      await fixture.act(() => fixture.setQuickAvailability("unavailable"));
+      assert.deepEqual([input.disabled, cancelReply().disabled], [true, true],
+        "a hard-unavailable session disables both editing and Cancel reply");
+      await fixture.act(() => fixture.setQuickAvailability("reconnecting"));
+      assert.deepEqual([cancelReply().disabled, notifySelect.disabled, send.disabled], [false, true, true],
+        "Cancel reply stays enabled during reconnect while Notify agent and Send stay disabled");
+      await fixture.act(() => cancelReply().click());
+      assert.equal(cancelReply(), undefined, "clicking Cancel reply removes the reply banner");
+      assert.deepEqual(
+        [fixture.channelDraft().replyTo, fixture.channelDraft().recipient.to, fixture.channelDraft().words, input.value, fixture.quickSends],
+        [undefined, "skeptic", "Plan the next handoff", "Plan the next handoff", 0],
+        "Cancel reply clears replyTo while keeping the chosen recipient and unsent draft with zero sends",
+      );
+      assert.equal(win.document.activeElement === input, true, "Cancel reply returns focus to the editor");
+
       await fixture.act(() => fixture.setQuickAvailability("available"));
       assert.equal(input.value, "Plan the next handoff", "returning contact keeps the draft");
       assert.equal(fixture.quickSends, 0, "returning contact does not send anything");
