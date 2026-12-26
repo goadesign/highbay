@@ -23,10 +23,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goadesign/chorus/chorus"
+	genchorushttp "github.com/goadesign/chorus/gen/http/view/client"
+	genwatchhttp "github.com/goadesign/chorus/gen/http/watch/client"
+	genchorus "github.com/goadesign/chorus/gen/view"
+	genwatch "github.com/goadesign/chorus/gen/watch"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goahttp "goa.design/goa/v3/http"
 )
 
 // wakeCore adapts the project's real core client to TeamTerminals: the
@@ -112,16 +119,20 @@ func TestHCWake(t *testing.T) {
 	// Join and send exist only as MCP tools (the generated HTTP client has
 	// no join, and its post refuses an agent-kind sender), so the fixture
 	// speaks MCP directly.
-	mcpCall := func(name string, arguments map[string]any) string {
+	mcpFrom := func(name string, arguments map[string]any, terminal, thread string, refused bool) string {
+		meta := map[string]any{
+			"io.modelcontextprotocol/protocolVersion":    "2026-07-28",
+			"io.modelcontextprotocol/clientCapabilities": map[string]any{},
+		}
+		if thread != "" {
+			meta["threadId"] = thread
+		}
 		body, err := json.Marshal(map[string]any{
 			"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 			"params": map[string]any{
 				"name":      name,
 				"arguments": arguments,
-				"_meta": map[string]any{
-					"io.modelcontextprotocol/protocolVersion":    "2026-07-28",
-					"io.modelcontextprotocol/clientCapabilities": map[string]any{},
-				},
+				"_meta":     meta,
 			},
 		})
 		require.NoError(t, err)
@@ -132,6 +143,9 @@ func TestHCWake(t *testing.T) {
 		request.Header.Set("Mcp-Protocol-Version", "2026-07-28")
 		request.Header.Set("Mcp-Method", "tools/call")
 		request.Header.Set("Mcp-Name", name)
+		if terminal != "" {
+			request.Header.Set(chorus.TerminalHeader, terminal)
+		}
 		response, err := http.DefaultClient.Do(request)
 		require.NoError(t, err)
 		defer response.Body.Close()
@@ -151,8 +165,11 @@ func TestHCWake(t *testing.T) {
 		require.Nil(t, rpc.Error, "%s failed: %+v", name, rpc.Error)
 		require.Len(t, rpc.Result.Content, 1, "%s result", name)
 		message := rpc.Result.Content[0].Text
-		require.False(t, rpc.Result.IsError, "%s failed: %s", name, message)
+		require.Equal(t, refused, rpc.Result.IsError, "%s: %s", name, message)
 		return message
+	}
+	mcpCall := func(name string, arguments map[string]any) string {
+		return mcpFrom(name, arguments, "", "", false)
 	}
 	join := func(agent, title string) {
 		mcpCall("join", map[string]any{
@@ -238,6 +255,175 @@ done`
 	require.NoError(t, err)
 	assert.Equal(t, terminal.Address, result.Address)
 	assert.Equal(t, hc.StateLive, result.State, "the managed Architect stays live on watcher wake-ups alone")
+
+	t.Run("confirmed Skeptic stop permits a new native listener", func(t *testing.T) {
+		testSkepticWake(t, ctx, server, client, daemonAddr, mcpFrom)
+	})
+}
+
+// wakeTerminalClient sends one Chorus request from a known fixture terminal.
+// Chorus still checks the live Core process and that it owns the registration.
+type wakeTerminalClient struct {
+	address string
+}
+
+func (c wakeTerminalClient) Do(req *http.Request) (*http.Response, error) {
+	req.Header.Set(chorus.TerminalHeader, c.address)
+	return http.DefaultClient.Do(req)
+}
+
+// testSkepticWake opts the original managed Skeptic into native wake, stops
+// its exact Core process, and checks that the next managed Skeptic can claim
+// the next assignment and the person's reply on the same Chorus handle.
+func testSkepticWake(
+	t *testing.T, ctx context.Context, server *Server, client *hc.Client, daemonAddr string,
+	mcpFrom func(string, map[string]any, string, string, bool) string,
+) {
+	t.Helper()
+	record, roles := server.currentTeam()
+	skeptic := server.skeptic(record, roles)
+	channel := "#" + record.Team
+	viewClient := genchorushttp.NewClient("http", daemonAddr, http.DefaultClient,
+		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+	server.team.dependencies.ConnectChorus = func(context.Context) (TeamChorus, error) {
+		return &genchorus.Client{ViewEndpoint: viewClient.View(), PostMessageEndpoint: viewClient.PostMessage()}, nil
+	}
+	server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
+		return []string{"/bin/sleep", "115"}, nil
+	}
+	assignment := controlplane.TeamAssignments{SkepticHasWork: true}
+	start := func() hc.Terminal {
+		t.Helper()
+		require.NoError(t, ensureSkepticForTest(server, ctx))
+		terminals, err := client.List(ctx, hc.ListRequest{Labels: roleLabels(record, skeptic)})
+		require.NoError(t, err)
+		require.Len(t, terminals, 1)
+		terminal := terminals[0]
+		require.Equal(t, "true", terminal.Labels[labelAssignedChorusIdentity])
+		require.Equal(t, "true", terminal.Labels[labelManaged])
+		t.Cleanup(func() {
+			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			saved, err := client.Get(cleanup, terminal.Address)
+			if errors.Is(err, hc.ErrNotFound) {
+				return
+			}
+			if assert.NoError(t, err) {
+				assert.NoError(t, server.removeTerminal(cleanup, wakeCore{client}, saved))
+			}
+		})
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			live, err := client.Get(ctx, terminal.Address)
+			if assert.NoError(c, err) {
+				assert.Greater(c, live.PID, uint32(0))
+				assert.NotNil(c, live.Foreground)
+			}
+		}, 8*time.Second, 100*time.Millisecond)
+		return terminal
+	}
+
+	observe := func() {
+		t.Helper()
+		terminals, err := client.List(ctx, hc.ListRequest{Labels: map[string]string{labelProject: record.ID}})
+		require.NoError(t, err)
+		server.team.observed.applyTerminals(hc.Snapshot{Terminals: terminals}, record.ID)
+		view, err := server.readChorus(ctx, "")
+		require.NoError(t, err)
+		server.team.observed.chorusRead(view, true)
+	}
+	joinArgs := map[string]any{
+		"agent": skeptic.Handle, "swarm": record.Team, "channels": []string{channel},
+		"role": "Skeptic", "model": "herdr-wake-test",
+	}
+	join := func(terminal hc.Terminal, thread string) {
+		t.Helper()
+		mcpFrom("join", joinArgs, terminal.Address, thread, false)
+		observe()
+		state := roleOf(t, server, "skeptic")
+		require.Equal(t, genhighbay.RoleAvailability("running"), state.Availability)
+		require.NotNil(t, state.ReviewDelivery)
+		require.Equal(t, genhighbay.ReviewDelivery("subscribed"), *state.ReviewDelivery)
+	}
+	claim := func(terminal hc.Terminal, thread string) bool {
+		t.Helper()
+		watch := genwatchhttp.NewClient("http", daemonAddr, wakeTerminalClient{address: terminal.Address},
+			goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+		result, err := watch.ClaimWake()(ctx, &genwatch.ClaimWakePayload{
+			Agent: skeptic.Handle, ThreadID: thread, From: &channel, WaitSec: 2,
+		})
+		require.NoError(t, err)
+		return result.(*genwatch.ClaimWakeResult).Granted
+	}
+	read := func(terminal hc.Terminal, thread string) string {
+		return mcpFrom("read", map[string]any{"agent": skeptic.Handle, "from": channel}, terminal.Address, thread, false)
+	}
+
+	const earlierThread = "886c0488-882f-4563-b02e-7284be81d338"
+	original := start()
+	join(original, earlierThread)
+	require.False(t, claim(original, earlierThread), "the earlier reviewer was idle with native wake armed")
+	question, err := server.AskPersonQuestion(ctx, "skeptic", skeptic.Handle, "Which interval should the review use?", "", projectSubject())
+	require.NoError(t, err)
+	require.NoError(t, server.removeTerminal(ctx, wakeCore{client}, original))
+	observe()
+	require.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, server, "skeptic").Availability)
+
+	const currentThread = "f184484d-4b1b-4ced-9c52-908fdc9e1e0c"
+	replacement := start()
+	require.NotEqual(t, original.Address, replacement.Address)
+	join(replacement, currentThread)
+	require.False(t, claim(replacement, currentThread), "the replacement was idle after joining")
+
+	assignment.Unread = []controlplane.AssignmentGeneration{{
+		Role: "skeptic", Handle: skeptic.Handle, Generation: "next-review", Delivery: controlplane.AssignmentUnreadWork,
+	}}
+	server.notifyAssignments(ctx, assignment, server.team.observed.skepticQueueRevision())
+	require.True(t, claim(replacement, currentThread))
+	require.Contains(t, read(replacement, currentThread), "Call get_skeptic_assignment")
+	require.False(t, claim(replacement, currentThread), "the reviewer is idle after reading the assignment notice")
+
+	const answer = "Use seven calendar days."
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: answer, ReplyTo: &question.Message.Seq,
+	}, nil)
+	require.NoError(t, err)
+	require.True(t, claim(replacement, currentThread))
+	require.Contains(t, read(replacement, currentThread), answer)
+	answers, err := server.TakePersonAnswers(ctx, skeptic.Handle)
+	require.NoError(t, err)
+	require.Len(t, answers, 1)
+	require.Equal(t, question.QuestionID, answers[0].QuestionID)
+	require.Equal(t, answer, answers[0].Answer)
+	again, err := server.TakePersonAnswers(ctx, skeptic.Handle)
+	require.NoError(t, err)
+	require.Empty(t, again)
+
+	// A different thread joins after Highbay starts the next terminal, but
+	// before that terminal can join. Chorus keeps the first claimant.
+	require.NoError(t, server.removeTerminal(ctx, wakeCore{client}, replacement))
+	observe()
+	candidate := start()
+	const claimant = "0270d325-755a-44c3-89e8-92e3ffc93883"
+	mcpFrom("join", joinArgs, "", claimant, false)
+	require.False(t, claim(hc.Terminal{}, claimant))
+	before, err := server.readChorus(ctx, "")
+	require.NoError(t, err)
+	firstOwner := reviewerAgent(before, skeptic.Handle)
+	require.NotNil(t, firstOwner)
+	require.NotNil(t, firstOwner.RegistrationID)
+	const refusedThread = "d1111337-819e-47e6-85ca-f0617d1bb9ac"
+	require.Contains(t, mcpFrom("join", joinArgs, candidate.Address, refusedThread, true), "different thread or terminal")
+	observe()
+	after, err := server.readChorus(ctx, "")
+	require.NoError(t, err)
+	owner := reviewerAgent(after, skeptic.Handle)
+	require.NotNil(t, owner)
+	require.Equal(t, firstOwner.RegistrationID, owner.RegistrationID)
+	state := roleOf(t, server, "skeptic")
+	require.Equal(t, genhighbay.RoleAvailability("running"), state.Availability)
+	require.NotNil(t, state.ReviewDelivery)
+	require.Equal(t, genhighbay.ReviewDelivery("unconfirmed"), *state.ReviewDelivery)
+	require.False(t, claim(hc.Terminal{}, claimant), "the original claimant can still use its registration")
 }
 
 // wakeExecutable finds a local prerequisite. The hosted job checks the tools

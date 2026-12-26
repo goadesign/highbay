@@ -999,10 +999,10 @@ type Service interface {
 	// nothing read. Every owed outcome carries the change, exact revision, and how
 	// to reach the original request.
 	GetSkepticAssignment(context.Context) (res *SkepticAssignmentOutcome, err error)
-	// Make a Skeptic available for the current proposal's incomplete review.
-	// Highbay checks the exact owed review and whether the Skeptic stopped or
-	// could not start. A response confirms a listener is available. The review
-	// remains owed until the Skeptic submits its report.
+	// Start a Skeptic terminal for the current proposal's incomplete review.
+	// Highbay checks the exact owed review and starts a Skeptic terminal if a new
+	// session is still needed. The review remains owed until Highbay accepts the
+	// report.
 	RetryDesignReview(context.Context, *RetryDesignReviewPayload) (err error)
 	// Save the Skeptic's findings and assigned defect rechecks for the exact
 	// revision inspected. The server issues IDs for new findings and retains the
@@ -5223,6 +5223,13 @@ type OutsideServiceDesignPackages struct {
 	ExampleDir string
 }
 
+// The exact proposal review the owner can retry starting without changing the
+// proposal or its Agreement.
+type OwedProposalReview struct {
+	// Review waiting for the Skeptic's report.
+	ReviewID ReviewID
+}
+
 // The design dependency check passed. Its saved result keeps the slot until
 // the next step, such as the baseline tests, takes it or the slot is released.
 type PassedDependencyCheck struct {
@@ -6496,8 +6503,10 @@ type RetryCheckCleanupPayload struct {
 type RetryDesignReviewPayload struct {
 	// Change Card holding the current proposal whose review needs a Skeptic.
 	ChangeID string
-	// The retry_review_id returned on that proposal's Studio snapshot.
+	// The review ID in the retry offer on that proposal's Studio snapshot.
 	ReviewID ReviewID
+	// Exact proposal revision shown with the retry offer.
+	RequestRevision string
 }
 
 // RetryRepositoryCheckPayload is the payload type of the highbay service
@@ -6508,16 +6517,32 @@ type RetryRepositoryCheckPayload struct {
 	OpID string
 }
 
+// Subscribed means Chorus lists the Skeptic in Project channel and any managed
+// terminal is verified. Unconfirmed means Highbay lacks that evidence.
+type ReviewDelivery string
+
 // Server-issued identity of the independent review assigned for one
 // publication of a design. The same content can be offered for another review
 // later.
 type ReviewID string
+
+// The project owner can retry the exact review when the Skeptic stopped, or
+// check the existing reviewer's connection when Highbay cannot confirm it.
+type ReviewRecovery struct {
+	// The currently available recovery for this review.
+	Action ReviewRecoveryAction
+}
 
 // ReviewVerificationPayload is the payload type of the highbay service
 // review_verification method.
 type ReviewVerificationPayload struct {
 	// Verification run identifier returned by verify_change.
 	RunID string
+}
+
+// Highbay could not confirm that the existing reviewer can receive work. Check
+// the Skeptic's session and reconnect it to Project channel if available.
+type ReviewerConnection struct {
 }
 
 // ReviseChangePayload is the payload type of the highbay service revise_change
@@ -6639,11 +6664,10 @@ type RoleAgentModel struct {
 	Thinking *string
 }
 
-// Running means Highbay manages a live agent that can receive work or be
-// restarted. Connected means an attached session receives work and the user
-// controls it there. Stopped means the role can be started when eligible.
-// Unknown means terminal evidence is unavailable and the user can check Herdr
-// Core before trying again.
+// Running means Highbay manages a live agent. Connected means an attached
+// session is reachable and the user controls it there. Stopped means the role
+// can be started when eligible. Unknown means Highbay could not confirm the
+// role's availability.
 type RoleAvailability string
 
 // The owner checked this run against current approval requirements.
@@ -8417,10 +8441,9 @@ type StudioSnapshot struct {
 	// Skeptic started for this review. Team availability can change before the
 	// report arrives.
 	SkepticStatus string
-	// Exact current proposal review that the owner can retry because its launch
-	// resolved and no Skeptic is available. The owner can pass it to
-	// retry_design_review even while other conditions block Agreement.
-	RetryReviewID *ReviewID
+	// How the owner can recover the current proposal's incomplete review,
+	// including while other conditions block Agreement.
+	ReviewRecovery *ReviewRecovery
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFinding
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -8766,6 +8789,9 @@ type TeamRoleState struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability RoleAvailability
+	// Whether a registered Skeptic can receive review notices in Project channel.
+	// Absent for other roles.
+	ReviewDelivery *ReviewDelivery
 	// Whether a running managed role finished its first assigned turn before
 	// making an admitted Highbay tool call. A later tool call clears this
 	// observation.
@@ -10396,9 +10422,9 @@ type WorkspaceChange struct {
 	State string
 	// The proposed revision when state is proposal.
 	RequestRevision *string
-	// Exact incomplete review that the owner can retry because no Skeptic is
-	// available. Open the proposal at request_revision.
-	RetryReviewID *ReviewID
+	// How to recover the incomplete review for the exact proposal at
+	// request_revision.
+	ReviewRecovery *ReviewRecovery
 	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferral
 	// Notification state for a request saved during repository setup.
@@ -22423,6 +22449,26 @@ func validatejsonOutsideServiceDesignPackagesTransport(value *jsonOutsideService
 	return err
 }
 
+// jsonOwedProposalReviewTransport stores JSON fields until they have been validated.
+type jsonOwedProposalReviewTransport struct {
+	// Review waiting for the Skeptic's report.
+	ReviewID *jsonReviewIDTransport `json:"review_id"`
+}
+
+// validatejsonOwedProposalReviewTransport checks decoded JSON before it becomes a service value.
+func validatejsonOwedProposalReviewTransport(value *jsonOwedProposalReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
+	}
+	return err
+}
+
 // jsonPassedDependencyCheckTransport stores JSON fields until they have been validated.
 type jsonPassedDependencyCheckTransport struct {
 }
@@ -25635,12 +25681,70 @@ func validatejsonRetainQuestionAnswerTransport(value *jsonRetainQuestionAnswerTr
 	return err
 }
 
+// jsonReviewDeliveryTransport stores JSON fields until they have been validated.
+type jsonReviewDeliveryTransport string
+
+// validatejsonReviewDeliveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonReviewDeliveryTransport(value jsonReviewDeliveryTransport) (err error) {
+	if !(string(value) == "subscribed" || string(value) == "unconfirmed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"subscribed", "unconfirmed"}))
+	}
+	return err
+}
+
 // jsonReviewIDTransport stores JSON fields until they have been validated.
 type jsonReviewIDTransport string
 
 // validatejsonReviewIDTransport checks decoded JSON before it becomes a service value.
 func validatejsonReviewIDTransport(value jsonReviewIDTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^review_[a-z2-7]{26}$"))
+	return err
+}
+
+// jsonReviewRecoveryTransport stores JSON fields until they have been validated.
+type jsonReviewRecoveryTransport struct {
+	// The currently available recovery for this review.
+	Action *jsonReviewRecoveryActionTransport `json:"action"`
+}
+
+// validatejsonReviewRecoveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonReviewRecoveryTransport(value *jsonReviewRecoveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.Action != nil {
+
+		if err2 := value.Action.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Action.Kind()) {
+			case "retry":
+				actual, _ := value.Action.AsRetry()
+				if actual != nil {
+					if err2 := validatejsonOwedProposalReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonReviewerConnectionTransport stores JSON fields until they have been validated.
+type jsonReviewerConnectionTransport struct {
+}
+
+// validatejsonReviewerConnectionTransport checks decoded JSON before it becomes a service value.
+func validatejsonReviewerConnectionTransport(value *jsonReviewerConnectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -30936,10 +31040,9 @@ type jsonStudioSnapshotTransport struct {
 	// Skeptic started for this review. Team availability can change before the
 	// report arrives.
 	SkepticStatus *string `json:"skeptic_status"`
-	// Exact current proposal review that the owner can retry because its launch
-	// resolved and no Skeptic is available. The owner can pass it to
-	// retry_design_review even while other conditions block Agreement.
-	RetryReviewID *jsonReviewIDTransport `json:"retry_review_id,omitempty"`
+	// How the owner can recover the current proposal's incomplete review,
+	// including while other conditions block Agreement.
+	ReviewRecovery *jsonReviewRecoveryTransport `json:"review_recovery,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*jsonSkepticFindingTransport `json:"skeptic_findings"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -31173,8 +31276,10 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
 		}
 	}
-	if value.RetryReviewID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
+	if value.ReviewRecovery != nil {
+		if err2 := validatejsonReviewRecoveryTransport(value.ReviewRecovery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	for _, e := range value.SkepticFindings {
 		if e != nil {
@@ -32058,6 +32163,9 @@ type jsonTeamRoleStateTransport struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *jsonRoleAvailabilityTransport `json:"availability"`
+	// Whether a registered Skeptic can receive review notices in Project channel.
+	// Absent for other roles.
+	ReviewDelivery *jsonReviewDeliveryTransport `json:"review_delivery,omitempty"`
 	// Whether a running managed role finished its first assigned turn before
 	// making an admitted Highbay tool call. A later tool call clears this
 	// observation.
@@ -32158,6 +32266,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.Availability != nil {
 		if !(string(*value.Availability) == "running" || string(*value.Availability) == "connected" || string(*value.Availability) == "stopped" || string(*value.Availability) == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.availability", string(*value.Availability), []any{"running", "connected", "stopped", "unknown"}))
+		}
+	}
+	if value.ReviewDelivery != nil {
+		if !(string(*value.ReviewDelivery) == "subscribed" || string(*value.ReviewDelivery) == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_delivery", string(*value.ReviewDelivery), []any{"subscribed", "unconfirmed"}))
 		}
 	}
 	if value.Role != nil {
@@ -37271,8 +37384,8 @@ func validatejsonWorkspaceAttentionTransport(value *jsonWorkspaceAttentionTransp
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "review_retry":
-				actual, _ := value.Request.AsReviewRetry()
+			case "review_recovery":
+				actual, _ := value.Request.AsReviewRecovery()
 				if actual != nil {
 					if err2 := validatejsonWorkspaceProposalTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
@@ -37295,9 +37408,9 @@ type jsonWorkspaceChangeTransport struct {
 	State *string `json:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `json:"request_revision,omitempty"`
-	// Exact incomplete review that the owner can retry because no Skeptic is
-	// available. Open the proposal at request_revision.
-	RetryReviewID *jsonReviewIDTransport `json:"retry_review_id,omitempty"`
+	// How to recover the incomplete review for the exact proposal at
+	// request_revision.
+	ReviewRecovery *jsonReviewRecoveryTransport `json:"review_recovery,omitempty"`
 	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *jsonProposalDeferralTransport `json:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
@@ -37325,8 +37438,10 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
-	if value.RetryReviewID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
+	if value.ReviewRecovery != nil {
+		if err2 := validatejsonReviewRecoveryTransport(value.ReviewRecovery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.Deferral != nil {
 		if err2 := validatejsonProposalDeferralTransport(value.Deferral); err2 != nil {
@@ -45117,6 +45232,12 @@ func validateOriginalBriefOriginal(value *OriginalBrief) (err error) {
 	return err
 }
 
+// validateOwedProposalReviewOriginal checks the original typed value before JSON conversion.
+func validateOwedProposalReviewOriginal(value *OwedProposalReview) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^review_[a-z2-7]{26}$"))
+	return err
+}
+
 // validatePersonQuestionRequestOriginal checks the original typed value before JSON conversion.
 func validatePersonQuestionRequestOriginal(value *PersonQuestionRequest) (err error) {
 	if value.Subject == nil {
@@ -45765,9 +45886,40 @@ func validateResolvedWorkingCopyIndexOriginal(value *ResolvedWorkingCopyIndex) (
 	return err
 }
 
+// validateReviewDeliveryOriginal checks the original typed value before JSON conversion.
+func validateReviewDeliveryOriginal(value ReviewDelivery) (err error) {
+	if !(string(value) == "subscribed" || string(value) == "unconfirmed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"subscribed", "unconfirmed"}))
+	}
+	return err
+}
+
 // validateReviewIDOriginal checks the original typed value before JSON conversion.
 func validateReviewIDOriginal(value ReviewID) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^review_[a-z2-7]{26}$"))
+	return err
+}
+
+// validateReviewRecoveryOriginal checks the original typed value before JSON conversion.
+func validateReviewRecoveryOriginal(value *ReviewRecovery) (err error) {
+	if value.Action.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "value"))
+	}
+
+	if err2 := value.Action.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Action.Kind()) {
+		case "retry":
+			actual, _ := value.Action.AsRetry()
+			if actual != nil {
+				if err2 := validateOwedProposalReviewOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	return err
 }
 
@@ -47577,8 +47729,10 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	if !(value.SkepticStatus == "pending" || value.SkepticStatus == "running" || value.SkepticStatus == "reviewed" || value.SkepticStatus == "same_model_family" || value.SkepticStatus == "waived_while_running" || value.SkepticStatus == "did_not_run") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.skeptic_status", value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
 	}
-	if value.RetryReviewID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("value.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
+	if value.ReviewRecovery != nil {
+		if err2 := validateReviewRecoveryOriginal(value.ReviewRecovery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	for _, e := range value.SkepticFindings {
 		if e != nil {
@@ -47951,6 +48105,11 @@ func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if !(string(value.Availability) == "running" || string(value.Availability) == "connected" || string(value.Availability) == "stopped" || string(value.Availability) == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.availability", string(value.Availability), []any{"running", "connected", "stopped", "unknown"}))
+	}
+	if value.ReviewDelivery != nil {
+		if !(string(*value.ReviewDelivery) == "subscribed" || string(*value.ReviewDelivery) == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.review_delivery", string(*value.ReviewDelivery), []any{"subscribed", "unconfirmed"}))
+		}
 	}
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
@@ -49562,8 +49721,10 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 	if !(value.State == "brief_saved" || value.State == "reading" || value.State == "proposal") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"brief_saved", "reading", "proposal"}))
 	}
-	if value.RetryReviewID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("value.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
+	if value.ReviewRecovery != nil {
+		if err2 := validateReviewRecoveryOriginal(value.ReviewRecovery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.Deferral != nil {
 		if err2 := validateProposalDeferralOriginal(value.Deferral); err2 != nil {
@@ -61030,6 +61191,171 @@ func (u *jsonRepositoryFindingFilesTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonReviewRecoveryActionTransport stores exactly one selected Goa OneOf branch.
+type jsonReviewRecoveryActionTransport struct {
+	kind      jsonReviewRecoveryActionTransportKind
+	Retry     *jsonOwedProposalReviewTransport
+	Reconnect *jsonReviewerConnectionTransport
+}
+
+// jsonReviewRecoveryActionTransportKind identifies the selected branch of jsonReviewRecoveryActionTransport.
+type jsonReviewRecoveryActionTransportKind string
+
+const (
+	jsonReviewRecoveryActionTransportKindRetry     jsonReviewRecoveryActionTransportKind = "retry"
+	jsonReviewRecoveryActionTransportKindReconnect jsonReviewRecoveryActionTransportKind = "reconnect"
+)
+
+// Kind returns the selected branch.
+func (u jsonReviewRecoveryActionTransport) Kind() jsonReviewRecoveryActionTransportKind {
+	return u.kind
+}
+
+// newjsonReviewRecoveryActionTransportRetry creates jsonReviewRecoveryActionTransport with its retry branch selected.
+func newjsonReviewRecoveryActionTransportRetry(value *jsonOwedProposalReviewTransport) jsonReviewRecoveryActionTransport {
+	return jsonReviewRecoveryActionTransport{kind: jsonReviewRecoveryActionTransportKindRetry, Retry: value}
+}
+
+// AsRetry returns the retry branch when it is selected.
+func (u jsonReviewRecoveryActionTransport) AsRetry() (_ *jsonOwedProposalReviewTransport, ok bool) {
+	if u.kind != jsonReviewRecoveryActionTransportKindRetry {
+		return
+	}
+	return u.Retry, true
+}
+
+// SetRetry selects the retry branch.
+func (u *jsonReviewRecoveryActionTransport) SetRetry(value *jsonOwedProposalReviewTransport) {
+	u.kind = jsonReviewRecoveryActionTransportKindRetry
+	u.Retry = value
+}
+
+// newjsonReviewRecoveryActionTransportReconnect creates jsonReviewRecoveryActionTransport with its reconnect branch selected.
+func newjsonReviewRecoveryActionTransportReconnect(value *jsonReviewerConnectionTransport) jsonReviewRecoveryActionTransport {
+	return jsonReviewRecoveryActionTransport{kind: jsonReviewRecoveryActionTransportKindReconnect, Reconnect: value}
+}
+
+// AsReconnect returns the reconnect branch when it is selected.
+func (u jsonReviewRecoveryActionTransport) AsReconnect() (_ *jsonReviewerConnectionTransport, ok bool) {
+	if u.kind != jsonReviewRecoveryActionTransportKindReconnect {
+		return
+	}
+	return u.Reconnect, true
+}
+
+// SetReconnect selects the reconnect branch.
+func (u *jsonReviewRecoveryActionTransport) SetReconnect(value *jsonReviewerConnectionTransport) {
+	u.kind = jsonReviewRecoveryActionTransportKindReconnect
+	u.Reconnect = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonReviewRecoveryActionTransport) Validate() error {
+	switch u.kind {
+	case jsonReviewRecoveryActionTransportKindRetry:
+		if u.Retry == nil {
+			return goa.MissingFieldError("value", "jsonReviewRecoveryActionTransport")
+		}
+		return nil
+	case jsonReviewRecoveryActionTransportKindReconnect:
+		if u.Reconnect == nil {
+			return goa.MissingFieldError("value", "jsonReviewRecoveryActionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "jsonReviewRecoveryActionTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonReviewRecoveryActionTransportKindRetry), string(jsonReviewRecoveryActionTransportKindReconnect)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonReviewRecoveryActionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonReviewRecoveryActionTransportKindRetry:
+		value = u.Retry
+	case jsonReviewRecoveryActionTransportKindReconnect:
+		value = u.Reconnect
+	default:
+		return nil, fmt.Errorf("unexpected jsonReviewRecoveryActionTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("jsonReviewRecoveryActionTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonReviewRecoveryActionTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "jsonReviewRecoveryActionTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonReviewRecoveryActionTransportKindRetry):
+		var value *jsonOwedProposalReviewTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonReviewRecoveryActionTransportKindRetry
+		u.Retry = value
+	case string(jsonReviewRecoveryActionTransportKindReconnect):
+		var value *jsonReviewerConnectionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonReviewRecoveryActionTransportKindReconnect
+		u.Reconnect = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonReviewRecoveryActionTransportKindRetry), string(jsonReviewRecoveryActionTransportKindReconnect)})
+	}
+	return u.Validate()
+}
+
 // jsonRolePermissionTransport stores exactly one selected Goa OneOf branch.
 type jsonRolePermissionTransport struct {
 	kind           jsonRolePermissionTransportKind
@@ -65984,7 +66310,7 @@ type jsonWorkspaceRequestTransport struct {
 	WorkingCopyReview *jsonWorkspaceWorkingCopyReviewTransport
 	PersonQuestion    *jsonPersonQuestionRequestTransport
 	Verdict           *jsonWorkspaceVerdictTransport
-	ReviewRetry       *jsonWorkspaceProposalTransport
+	ReviewRecovery    *jsonWorkspaceProposalTransport
 }
 
 // jsonWorkspaceRequestTransportKind identifies the selected branch of jsonWorkspaceRequestTransport.
@@ -65998,7 +66324,7 @@ const (
 	jsonWorkspaceRequestTransportKindWorkingCopyReview jsonWorkspaceRequestTransportKind = "working_copy_review"
 	jsonWorkspaceRequestTransportKindPersonQuestion    jsonWorkspaceRequestTransportKind = "person_question"
 	jsonWorkspaceRequestTransportKindVerdict           jsonWorkspaceRequestTransportKind = "verdict"
-	jsonWorkspaceRequestTransportKindReviewRetry       jsonWorkspaceRequestTransportKind = "review_retry"
+	jsonWorkspaceRequestTransportKindReviewRecovery    jsonWorkspaceRequestTransportKind = "review_recovery"
 )
 
 // Kind returns the selected branch.
@@ -66139,23 +66465,23 @@ func (u *jsonWorkspaceRequestTransport) SetVerdict(value *jsonWorkspaceVerdictTr
 	u.Verdict = value
 }
 
-// newjsonWorkspaceRequestTransportReviewRetry creates jsonWorkspaceRequestTransport with its review_retry branch selected.
-func newjsonWorkspaceRequestTransportReviewRetry(value *jsonWorkspaceProposalTransport) jsonWorkspaceRequestTransport {
-	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindReviewRetry, ReviewRetry: value}
+// newjsonWorkspaceRequestTransportReviewRecovery creates jsonWorkspaceRequestTransport with its review_recovery branch selected.
+func newjsonWorkspaceRequestTransportReviewRecovery(value *jsonWorkspaceProposalTransport) jsonWorkspaceRequestTransport {
+	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindReviewRecovery, ReviewRecovery: value}
 }
 
-// AsReviewRetry returns the review_retry branch when it is selected.
-func (u jsonWorkspaceRequestTransport) AsReviewRetry() (_ *jsonWorkspaceProposalTransport, ok bool) {
-	if u.kind != jsonWorkspaceRequestTransportKindReviewRetry {
+// AsReviewRecovery returns the review_recovery branch when it is selected.
+func (u jsonWorkspaceRequestTransport) AsReviewRecovery() (_ *jsonWorkspaceProposalTransport, ok bool) {
+	if u.kind != jsonWorkspaceRequestTransportKindReviewRecovery {
 		return
 	}
-	return u.ReviewRetry, true
+	return u.ReviewRecovery, true
 }
 
-// SetReviewRetry selects the review_retry branch.
-func (u *jsonWorkspaceRequestTransport) SetReviewRetry(value *jsonWorkspaceProposalTransport) {
-	u.kind = jsonWorkspaceRequestTransportKindReviewRetry
-	u.ReviewRetry = value
+// SetReviewRecovery selects the review_recovery branch.
+func (u *jsonWorkspaceRequestTransport) SetReviewRecovery(value *jsonWorkspaceProposalTransport) {
+	u.kind = jsonWorkspaceRequestTransportKindReviewRecovery
+	u.ReviewRecovery = value
 }
 
 // Validate checks that one complete branch is selected.
@@ -66196,15 +66522,15 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
 		}
 		return nil
-	case jsonWorkspaceRequestTransportKindReviewRetry:
-		if u.ReviewRetry == nil {
+	case jsonWorkspaceRequestTransportKindReviewRecovery:
+		if u.ReviewRecovery == nil {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
 		}
 		return nil
 	case "":
 		return goa.MissingFieldError("type", "jsonWorkspaceRequestTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRetry)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRecovery)})
 	}
 }
 
@@ -66229,8 +66555,8 @@ func (u jsonWorkspaceRequestTransport) MarshalJSON() ([]byte, error) {
 		value = u.PersonQuestion
 	case jsonWorkspaceRequestTransportKindVerdict:
 		value = u.Verdict
-	case jsonWorkspaceRequestTransportKindReviewRetry:
-		value = u.ReviewRetry
+	case jsonWorkspaceRequestTransportKindReviewRecovery:
+		value = u.ReviewRecovery
 	default:
 		return nil, fmt.Errorf("unexpected jsonWorkspaceRequestTransport branch %q", u.kind)
 	}
@@ -66330,17 +66656,17 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonWorkspaceRequestTransportKindVerdict
 		u.Verdict = value
-	case string(jsonWorkspaceRequestTransportKindReviewRetry):
+	case string(jsonWorkspaceRequestTransportKindReviewRecovery):
 		var value *jsonWorkspaceProposalTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&value); err != nil {
 			return err
 		}
-		u.kind = jsonWorkspaceRequestTransportKindReviewRetry
-		u.ReviewRetry = value
+		u.kind = jsonWorkspaceRequestTransportKindReviewRecovery
+		u.ReviewRecovery = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRetry)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRecovery)})
 	}
 	return u.Validate()
 }
@@ -95474,6 +95800,89 @@ func DecodeOutsideServiceDesignPackages(data []byte) (out *OutsideServiceDesignP
 	return out, nil
 }
 
+// EncodeOwedProposalReview turns a service value into JSON using the field names in the Goa design.
+func EncodeOwedProposalReview(in *OwedProposalReview) ([]byte, error) {
+	if err := checkOwedProposalReviewValue(in); err != nil {
+		return nil, fmt.Errorf("encode OwedProposalReview JSON: %w", err)
+	}
+	if err := validateOwedProposalReviewOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate OwedProposalReview value: %w", err)
+	}
+	var body *jsonOwedProposalReviewTransport
+	{
+		body = &jsonOwedProposalReviewTransport{}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
+	}
+	if err := validatejsonOwedProposalReviewTransport(body); err != nil {
+		return nil, fmt.Errorf("validate OwedProposalReview JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode OwedProposalReview JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateOwedProposalReviewValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateOwedProposalReviewValue(in *OwedProposalReview) error {
+	if err := checkOwedProposalReviewValue(in); err != nil {
+		return fmt.Errorf("validate OwedProposalReview value: %w", err)
+	}
+	if err := validateOwedProposalReviewOriginal(in); err != nil {
+		return fmt.Errorf("validate OwedProposalReview value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "OwedProposalReview")
+	}
+
+	var body *jsonOwedProposalReviewTransport
+	{
+		body = &jsonOwedProposalReviewTransport{}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
+	}
+	if err := validatejsonOwedProposalReviewTransport(body); err != nil {
+		return fmt.Errorf("validate OwedProposalReview value: %w", err)
+	}
+	return nil
+}
+
+// DecodeOwedProposalReview checks JSON field names from the Goa design and returns a service value.
+func DecodeOwedProposalReview(data []byte) (out *OwedProposalReview, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode OwedProposalReview JSON: %w", err)
+	}
+	if err := validateOwedProposalReviewJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode OwedProposalReview JSON: %w", err)
+	}
+	var body *jsonOwedProposalReviewTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode OwedProposalReview JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode OwedProposalReview JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode OwedProposalReview JSON after first value: %w", err)
+	}
+	if err := validatejsonOwedProposalReviewTransport(body); err != nil {
+		return out, fmt.Errorf("validate OwedProposalReview JSON: %w", err)
+	}
+	{
+		out = &OwedProposalReview{
+			ReviewID: ReviewID(*body.ReviewID),
+		}
+	}
+	return out, nil
+}
+
 // EncodePassedDependencyCheck turns a service value into JSON using the field names in the Goa design.
 func EncodePassedDependencyCheck(in *PassedDependencyCheck) ([]byte, error) {
 	if err := checkPassedDependencyCheckValue(in); err != nil {
@@ -103718,6 +104127,79 @@ func DecodeRetainQuestionAnswer(data []byte) (out *RetainQuestionAnswer, err err
 	return out, nil
 }
 
+// EncodeReviewDelivery turns a service value into JSON using the field names in the Goa design.
+func EncodeReviewDelivery(in ReviewDelivery) ([]byte, error) {
+	if err := checkReviewDeliveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode ReviewDelivery JSON: %w", err)
+	}
+	if err := validateReviewDeliveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ReviewDelivery value: %w", err)
+	}
+	var body jsonReviewDeliveryTransport
+	{
+		body = jsonReviewDeliveryTransport(in)
+	}
+	if err := validatejsonReviewDeliveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReviewDelivery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReviewDelivery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateReviewDeliveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateReviewDeliveryValue(in ReviewDelivery) error {
+	if err := checkReviewDeliveryValue(in); err != nil {
+		return fmt.Errorf("validate ReviewDelivery value: %w", err)
+	}
+	if err := validateReviewDeliveryOriginal(in); err != nil {
+		return fmt.Errorf("validate ReviewDelivery value: %w", err)
+	}
+
+	var body jsonReviewDeliveryTransport
+	{
+		body = jsonReviewDeliveryTransport(in)
+	}
+	if err := validatejsonReviewDeliveryTransport(body); err != nil {
+		return fmt.Errorf("validate ReviewDelivery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeReviewDelivery checks JSON field names from the Goa design and returns a service value.
+func DecodeReviewDelivery(data []byte) (out ReviewDelivery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ReviewDelivery JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ReviewDelivery JSON: %w", err)
+	}
+	var body jsonReviewDeliveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReviewDelivery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReviewDelivery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReviewDelivery JSON after first value: %w", err)
+	}
+	if err := validatejsonReviewDeliveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReviewDelivery JSON: %w", err)
+	}
+	{
+		out = ReviewDelivery(body)
+	}
+	return out, nil
+}
+
 // EncodeReviewID turns a service value into JSON using the field names in the Goa design.
 func EncodeReviewID(in ReviewID) ([]byte, error) {
 	if err := checkReviewIDValue(in); err != nil {
@@ -103787,6 +104269,218 @@ func DecodeReviewID(data []byte) (out ReviewID, err error) {
 	}
 	{
 		out = ReviewID(body)
+	}
+	return out, nil
+}
+
+// EncodeReviewRecovery turns a service value into JSON using the field names in the Goa design.
+func EncodeReviewRecovery(in *ReviewRecovery) ([]byte, error) {
+	if err := checkReviewRecoveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode ReviewRecovery JSON: %w", err)
+	}
+	if err := validateReviewRecoveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ReviewRecovery value: %w", err)
+	}
+	var body *jsonReviewRecoveryTransport
+	{
+		body = &jsonReviewRecoveryTransport{}
+		var actionValue jsonReviewRecoveryActionTransport
+		switch string(in.Action.Kind()) {
+		case "retry":
+			actual, _ := in.Action.AsRetry()
+			var obj *jsonOwedProposalReviewTransport
+			if actual != nil {
+				obj = encodeOwedProposalReviewToOwedProposalReviewTransport(actual)
+			}
+			u := actionValue
+			u.SetRetry((*jsonOwedProposalReviewTransport)(obj))
+			actionValue = u
+		case "reconnect":
+			actual, _ := in.Action.AsReconnect()
+			var obj *jsonReviewerConnectionTransport
+			if actual != nil {
+				obj = encodeReviewerConnectionToReviewerConnectionTransport(actual)
+			}
+			u := actionValue
+			u.SetReconnect((*jsonReviewerConnectionTransport)(obj))
+			actionValue = u
+		}
+		body.Action = &actionValue
+	}
+	if err := validatejsonReviewRecoveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReviewRecovery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReviewRecovery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateReviewRecoveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateReviewRecoveryValue(in *ReviewRecovery) error {
+	if err := checkReviewRecoveryValue(in); err != nil {
+		return fmt.Errorf("validate ReviewRecovery value: %w", err)
+	}
+	if err := validateReviewRecoveryOriginal(in); err != nil {
+		return fmt.Errorf("validate ReviewRecovery value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ReviewRecovery")
+	}
+
+	var body *jsonReviewRecoveryTransport
+	{
+		body = &jsonReviewRecoveryTransport{}
+		var actionValue jsonReviewRecoveryActionTransport
+		switch string(in.Action.Kind()) {
+		case "retry":
+			actual, _ := in.Action.AsRetry()
+			var obj *jsonOwedProposalReviewTransport
+			if actual != nil {
+				obj = encodeOwedProposalReviewToOwedProposalReviewTransport(actual)
+			}
+			u := actionValue
+			u.SetRetry((*jsonOwedProposalReviewTransport)(obj))
+			actionValue = u
+		case "reconnect":
+			actual, _ := in.Action.AsReconnect()
+			var obj *jsonReviewerConnectionTransport
+			if actual != nil {
+				obj = encodeReviewerConnectionToReviewerConnectionTransport(actual)
+			}
+			u := actionValue
+			u.SetReconnect((*jsonReviewerConnectionTransport)(obj))
+			actionValue = u
+		}
+		body.Action = &actionValue
+	}
+	if err := validatejsonReviewRecoveryTransport(body); err != nil {
+		return fmt.Errorf("validate ReviewRecovery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeReviewRecovery checks JSON field names from the Goa design and returns a service value.
+func DecodeReviewRecovery(data []byte) (out *ReviewRecovery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ReviewRecovery JSON: %w", err)
+	}
+	if err := validateReviewRecoveryJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ReviewRecovery JSON: %w", err)
+	}
+	var body *jsonReviewRecoveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReviewRecovery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReviewRecovery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReviewRecovery JSON after first value: %w", err)
+	}
+	if err := validatejsonReviewRecoveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReviewRecovery JSON: %w", err)
+	}
+	{
+		out = &ReviewRecovery{}
+		switch string(body.Action.Kind()) {
+		case "retry":
+			actual, _ := body.Action.AsRetry()
+			var obj *OwedProposalReview
+			if actual != nil {
+				obj = decodeOwedProposalReviewTransportToOwedProposalReview(actual)
+			}
+			u := out.Action
+			u.SetRetry((*OwedProposalReview)(obj))
+			out.Action = u
+		case "reconnect":
+			actual, _ := body.Action.AsReconnect()
+			var obj *ReviewerConnection
+			if actual != nil {
+				obj = decodeReviewerConnectionTransportToReviewerConnection(actual)
+			}
+			u := out.Action
+			u.SetReconnect((*ReviewerConnection)(obj))
+			out.Action = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeReviewerConnection turns a service value into JSON using the field names in the Goa design.
+func EncodeReviewerConnection(in *ReviewerConnection) ([]byte, error) {
+	if err := checkReviewerConnectionValue(in); err != nil {
+		return nil, fmt.Errorf("encode ReviewerConnection JSON: %w", err)
+	}
+	var body *jsonReviewerConnectionTransport
+	{
+		body = &jsonReviewerConnectionTransport{}
+	}
+	if err := validatejsonReviewerConnectionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReviewerConnection JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReviewerConnection JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateReviewerConnectionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateReviewerConnectionValue(in *ReviewerConnection) error {
+	if err := checkReviewerConnectionValue(in); err != nil {
+		return fmt.Errorf("validate ReviewerConnection value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ReviewerConnection")
+	}
+
+	var body *jsonReviewerConnectionTransport
+	{
+		body = &jsonReviewerConnectionTransport{}
+	}
+	if err := validatejsonReviewerConnectionTransport(body); err != nil {
+		return fmt.Errorf("validate ReviewerConnection value: %w", err)
+	}
+	return nil
+}
+
+// DecodeReviewerConnection checks JSON field names from the Goa design and returns a service value.
+func DecodeReviewerConnection(data []byte) (out *ReviewerConnection, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ReviewerConnection JSON: %w", err)
+	}
+	if err := validateReviewRecoveryJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ReviewerConnection JSON: %w", err)
+	}
+	var body *jsonReviewerConnectionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReviewerConnection JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReviewerConnection JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReviewerConnection JSON after first value: %w", err)
+	}
+	if err := validatejsonReviewerConnectionTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReviewerConnection JSON: %w", err)
+	}
+	{
+		out = &ReviewerConnection{}
 	}
 	return out, nil
 }
@@ -117292,10 +117986,6 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		if in.RetryReviewID != nil {
-			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
-			body.RetryReviewID = &retryReviewID
-		}
 		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
@@ -117385,6 +118075,9 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 				continue
 			}
 			body.DecisionAnswers[i] = encodeDecisionAnswerStateToDecisionAnswerStateTransport(val)
+		}
+		if in.ReviewRecovery != nil {
+			body.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport(in.ReviewRecovery)
 		}
 		body.SkepticFindings = make([]*jsonSkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -117501,10 +118194,6 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		if in.RetryReviewID != nil {
-			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
-			body.RetryReviewID = &retryReviewID
-		}
 		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
@@ -117594,6 +118283,9 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 				continue
 			}
 			body.DecisionAnswers[i] = encodeDecisionAnswerStateToDecisionAnswerStateTransport(val)
+		}
+		if in.ReviewRecovery != nil {
+			body.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport(in.ReviewRecovery)
 		}
 		body.SkepticFindings = make([]*jsonSkepticFindingTransport, len(in.SkepticFindings))
 		for i, val := range in.SkepticFindings {
@@ -117714,10 +118406,6 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 			repositoryDocumentCommit := RepositoryCommit(*body.RepositoryDocumentCommit)
 			out.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		if body.RetryReviewID != nil {
-			retryReviewID := ReviewID(*body.RetryReviewID)
-			out.RetryReviewID = &retryReviewID
-		}
 		out.BasedOn = make([]*EarlierRequest, len(body.BasedOn))
 		for i, val := range body.BasedOn {
 			if val == nil {
@@ -117807,6 +118495,9 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 				continue
 			}
 			out.DecisionAnswers[i] = decodeDecisionAnswerStateTransportToDecisionAnswerState(val)
+		}
+		if body.ReviewRecovery != nil {
+			out.ReviewRecovery = decodeReviewRecoveryTransportToReviewRecovery(body.ReviewRecovery)
 		}
 		out.SkepticFindings = make([]*SkepticFinding, len(body.SkepticFindings))
 		for i, val := range body.SkepticFindings {
@@ -119665,6 +120356,10 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 		}
 		availability := jsonRoleAvailabilityTransport(in.Availability)
 		body.Availability = &availability
+		if in.ReviewDelivery != nil {
+			reviewDelivery := jsonReviewDeliveryTransport(*in.ReviewDelivery)
+			body.ReviewDelivery = &reviewDelivery
+		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
@@ -119735,6 +120430,10 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 		}
 		availability := jsonRoleAvailabilityTransport(in.Availability)
 		body.Availability = &availability
+		if in.ReviewDelivery != nil {
+			reviewDelivery := jsonReviewDeliveryTransport(*in.ReviewDelivery)
+			body.ReviewDelivery = &reviewDelivery
+		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
@@ -119807,6 +120506,10 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			Activity:              body.Activity,
 			ActivitySince:         body.ActivitySince,
 			ObservedActivity:      body.ObservedActivity,
+		}
+		if body.ReviewDelivery != nil {
+			reviewDelivery := ReviewDelivery(*body.ReviewDelivery)
+			out.ReviewDelivery = &reviewDelivery
 		}
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
@@ -132982,14 +133685,14 @@ func EncodeWorkspaceAttention(in *WorkspaceAttention) ([]byte, error) {
 			u := requestValue
 			u.SetVerdict((*jsonWorkspaceVerdictTransport)(obj))
 			requestValue = u
-		case "review_retry":
-			actual, _ := in.Request.AsReviewRetry()
+		case "review_recovery":
+			actual, _ := in.Request.AsReviewRecovery()
 			var obj *jsonWorkspaceProposalTransport
 			if actual != nil {
 				obj = encodeWorkspaceProposalToWorkspaceProposalTransport2(actual)
 			}
 			u := requestValue
-			u.SetReviewRetry((*jsonWorkspaceProposalTransport)(obj))
+			u.SetReviewRecovery((*jsonWorkspaceProposalTransport)(obj))
 			requestValue = u
 		}
 		body.Request = &requestValue
@@ -133087,14 +133790,14 @@ func ValidateWorkspaceAttentionValue(in *WorkspaceAttention) error {
 			u := requestValue
 			u.SetVerdict((*jsonWorkspaceVerdictTransport)(obj))
 			requestValue = u
-		case "review_retry":
-			actual, _ := in.Request.AsReviewRetry()
+		case "review_recovery":
+			actual, _ := in.Request.AsReviewRecovery()
 			var obj *jsonWorkspaceProposalTransport
 			if actual != nil {
 				obj = encodeWorkspaceProposalToWorkspaceProposalTransport2(actual)
 			}
 			u := requestValue
-			u.SetReviewRetry((*jsonWorkspaceProposalTransport)(obj))
+			u.SetReviewRecovery((*jsonWorkspaceProposalTransport)(obj))
 			requestValue = u
 		}
 		body.Request = &requestValue
@@ -133195,14 +133898,14 @@ func DecodeWorkspaceAttention(data []byte) (out *WorkspaceAttention, err error) 
 			u := out.Request
 			u.SetVerdict((*WorkspaceVerdict)(obj))
 			out.Request = u
-		case "review_retry":
-			actual, _ := body.Request.AsReviewRetry()
+		case "review_recovery":
+			actual, _ := body.Request.AsReviewRecovery()
 			var obj *WorkspaceProposal
 			if actual != nil {
 				obj = decodeWorkspaceProposalTransportToWorkspaceProposal(actual)
 			}
 			u := out.Request
-			u.SetReviewRetry((*WorkspaceProposal)(obj))
+			u.SetReviewRecovery((*WorkspaceProposal)(obj))
 			out.Request = u
 		}
 	}
@@ -133225,13 +133928,12 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 			State:           &in.State,
 			RequestRevision: in.RequestRevision,
 		}
-		if in.RetryReviewID != nil {
-			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
-			body.RetryReviewID = &retryReviewID
-		}
 		if in.Action != nil {
 			action := jsonBriefActionTransport(*in.Action)
 			body.Action = &action
+		}
+		if in.ReviewRecovery != nil {
+			body.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport2(in.ReviewRecovery)
 		}
 		if in.Deferral != nil {
 			body.Deferral = encodeProposalDeferralToProposalDeferralTransport(in.Deferral)
@@ -133273,13 +133975,12 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 			State:           &in.State,
 			RequestRevision: in.RequestRevision,
 		}
-		if in.RetryReviewID != nil {
-			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
-			body.RetryReviewID = &retryReviewID
-		}
 		if in.Action != nil {
 			action := jsonBriefActionTransport(*in.Action)
 			body.Action = &action
+		}
+		if in.ReviewRecovery != nil {
+			body.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport2(in.ReviewRecovery)
 		}
 		if in.Deferral != nil {
 			body.Deferral = encodeProposalDeferralToProposalDeferralTransport(in.Deferral)
@@ -133325,13 +134026,12 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 			State:           *body.State,
 			RequestRevision: body.RequestRevision,
 		}
-		if body.RetryReviewID != nil {
-			retryReviewID := ReviewID(*body.RetryReviewID)
-			out.RetryReviewID = &retryReviewID
-		}
 		if body.Action != nil {
 			action := BriefAction(*body.Action)
 			out.Action = &action
+		}
+		if body.ReviewRecovery != nil {
+			out.ReviewRecovery = decodeReviewRecoveryTransportToReviewRecovery(body.ReviewRecovery)
 		}
 		if body.Deferral != nil {
 			out.Deferral = decodeProposalDeferralTransportToProposalDeferral(body.Deferral)
@@ -137955,6 +138655,14 @@ func decodeOutsideServiceDesignPackagesTransportToOutsideServiceDesignPackages(v
 	return res
 }
 
+func decodeOwedProposalReviewTransportToOwedProposalReview(v *jsonOwedProposalReviewTransport) *OwedProposalReview {
+	res := &OwedProposalReview{
+		ReviewID: ReviewID(*v.ReviewID),
+	}
+
+	return res
+}
+
 func decodePassedDependencyCheckTransportToPassedDependencyCheck(v *jsonPassedDependencyCheckTransport) *PassedDependencyCheck {
 	res := &PassedDependencyCheck{}
 
@@ -138990,6 +139698,38 @@ func decodeRetainPreservedBehaviorTransportToRetainPreservedBehavior(v *jsonReta
 
 func decodeRetainQuestionAnswerTransportToRetainQuestionAnswer(v *jsonRetainQuestionAnswerTransport) *RetainQuestionAnswer {
 	res := &RetainQuestionAnswer{}
+
+	return res
+}
+
+func decodeReviewRecoveryTransportToReviewRecovery(v *jsonReviewRecoveryTransport) *ReviewRecovery {
+	res := &ReviewRecovery{}
+	switch string(v.Action.Kind()) {
+	case "retry":
+		actual, _ := v.Action.AsRetry()
+		var obj *OwedProposalReview
+		if actual != nil {
+			obj = decodeOwedProposalReviewTransportToOwedProposalReview(actual)
+		}
+		u := res.Action
+		u.SetRetry((*OwedProposalReview)(obj))
+		res.Action = u
+	case "reconnect":
+		actual, _ := v.Action.AsReconnect()
+		var obj *ReviewerConnection
+		if actual != nil {
+			obj = decodeReviewerConnectionTransportToReviewerConnection(actual)
+		}
+		u := res.Action
+		u.SetReconnect((*ReviewerConnection)(obj))
+		res.Action = u
+	}
+
+	return res
+}
+
+func decodeReviewerConnectionTransportToReviewerConnection(v *jsonReviewerConnectionTransport) *ReviewerConnection {
+	res := &ReviewerConnection{}
 
 	return res
 }
@@ -141048,6 +141788,10 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		ActivitySince:         v.ActivitySince,
 		ObservedActivity:      v.ObservedActivity,
 	}
+	if v.ReviewDelivery != nil {
+		reviewDelivery := ReviewDelivery(*v.ReviewDelivery)
+		res.ReviewDelivery = &reviewDelivery
+	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
@@ -142643,14 +143387,14 @@ func decodeWorkspaceAttentionTransportToWorkspaceAttention(v *jsonWorkspaceAtten
 		u := res.Request
 		u.SetVerdict((*WorkspaceVerdict)(obj))
 		res.Request = u
-	case "review_retry":
-		actual, _ := v.Request.AsReviewRetry()
+	case "review_recovery":
+		actual, _ := v.Request.AsReviewRecovery()
 		var obj *WorkspaceProposal
 		if actual != nil {
 			obj = decodeWorkspaceProposalTransportToWorkspaceProposal(actual)
 		}
 		u := res.Request
-		u.SetReviewRetry((*WorkspaceProposal)(obj))
+		u.SetReviewRecovery((*WorkspaceProposal)(obj))
 		res.Request = u
 	}
 
@@ -142664,13 +143408,12 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 		State:           *v.State,
 		RequestRevision: v.RequestRevision,
 	}
-	if v.RetryReviewID != nil {
-		retryReviewID := ReviewID(*v.RetryReviewID)
-		res.RetryReviewID = &retryReviewID
-	}
 	if v.Action != nil {
 		action := BriefAction(*v.Action)
 		res.Action = &action
+	}
+	if v.ReviewRecovery != nil {
+		res.ReviewRecovery = decodeReviewRecoveryTransportToReviewRecovery(v.ReviewRecovery)
 	}
 	if v.Deferral != nil {
 		res.Deferral = decodeProposalDeferralTransportToProposalDeferral(v.Deferral)
@@ -147598,6 +148341,14 @@ func encodeOutsideServiceDesignPackagesToOutsideServiceDesignPackagesTransport(v
 	return res
 }
 
+func encodeOwedProposalReviewToOwedProposalReviewTransport(v *OwedProposalReview) *jsonOwedProposalReviewTransport {
+	res := &jsonOwedProposalReviewTransport{}
+	reviewID := jsonReviewIDTransport(v.ReviewID)
+	res.ReviewID = &reviewID
+
+	return res
+}
+
 func encodePassedDependencyCheckToPassedDependencyCheckTransport(v *PassedDependencyCheck) *jsonPassedDependencyCheckTransport {
 	res := &jsonPassedDependencyCheckTransport{}
 
@@ -149049,6 +149800,68 @@ func encodeRetainPreservedBehaviorToRetainPreservedBehaviorTransport(v *RetainPr
 
 func encodeRetainQuestionAnswerToRetainQuestionAnswerTransport(v *RetainQuestionAnswer) *jsonRetainQuestionAnswerTransport {
 	res := &jsonRetainQuestionAnswerTransport{}
+
+	return res
+}
+
+func encodeReviewRecoveryToReviewRecoveryTransport(v *ReviewRecovery) *jsonReviewRecoveryTransport {
+	res := &jsonReviewRecoveryTransport{}
+	var actionValue jsonReviewRecoveryActionTransport
+	switch string(v.Action.Kind()) {
+	case "retry":
+		actual, _ := v.Action.AsRetry()
+		var obj *jsonOwedProposalReviewTransport
+		if actual != nil {
+			obj = encodeOwedProposalReviewToOwedProposalReviewTransport(actual)
+		}
+		u := actionValue
+		u.SetRetry((*jsonOwedProposalReviewTransport)(obj))
+		actionValue = u
+	case "reconnect":
+		actual, _ := v.Action.AsReconnect()
+		var obj *jsonReviewerConnectionTransport
+		if actual != nil {
+			obj = encodeReviewerConnectionToReviewerConnectionTransport(actual)
+		}
+		u := actionValue
+		u.SetReconnect((*jsonReviewerConnectionTransport)(obj))
+		actionValue = u
+	}
+	res.Action = &actionValue
+
+	return res
+}
+
+func encodeReviewRecoveryToReviewRecoveryTransport2(v *ReviewRecovery) *jsonReviewRecoveryTransport {
+	res := &jsonReviewRecoveryTransport{}
+	var actionValue jsonReviewRecoveryActionTransport
+	switch string(v.Action.Kind()) {
+	case "retry":
+		actual, _ := v.Action.AsRetry()
+		var obj *jsonOwedProposalReviewTransport
+		if actual != nil {
+			obj = encodeOwedProposalReviewToOwedProposalReviewTransport(actual)
+		}
+		u := actionValue
+		u.SetRetry((*jsonOwedProposalReviewTransport)(obj))
+		actionValue = u
+	case "reconnect":
+		actual, _ := v.Action.AsReconnect()
+		var obj *jsonReviewerConnectionTransport
+		if actual != nil {
+			obj = encodeReviewerConnectionToReviewerConnectionTransport(actual)
+		}
+		u := actionValue
+		u.SetReconnect((*jsonReviewerConnectionTransport)(obj))
+		actionValue = u
+	}
+	res.Action = &actionValue
+
+	return res
+}
+
+func encodeReviewerConnectionToReviewerConnectionTransport(v *ReviewerConnection) *jsonReviewerConnectionTransport {
+	res := &jsonReviewerConnectionTransport{}
 
 	return res
 }
@@ -152420,6 +153233,10 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 	}
 	availability := jsonRoleAvailabilityTransport(v.Availability)
 	res.Availability = &availability
+	if v.ReviewDelivery != nil {
+		reviewDelivery := jsonReviewDeliveryTransport(*v.ReviewDelivery)
+		res.ReviewDelivery = &reviewDelivery
+	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
@@ -154402,14 +155219,14 @@ func encodeWorkspaceAttentionToWorkspaceAttentionTransport(v *WorkspaceAttention
 		u := requestValue
 		u.SetVerdict((*jsonWorkspaceVerdictTransport)(obj))
 		requestValue = u
-	case "review_retry":
-		actual, _ := v.Request.AsReviewRetry()
+	case "review_recovery":
+		actual, _ := v.Request.AsReviewRecovery()
 		var obj *jsonWorkspaceProposalTransport
 		if actual != nil {
 			obj = encodeWorkspaceProposalToWorkspaceProposalTransport2(actual)
 		}
 		u := requestValue
-		u.SetReviewRetry((*jsonWorkspaceProposalTransport)(obj))
+		u.SetReviewRecovery((*jsonWorkspaceProposalTransport)(obj))
 		requestValue = u
 	}
 	res.Request = &requestValue
@@ -154424,13 +155241,12 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 		State:           &v.State,
 		RequestRevision: v.RequestRevision,
 	}
-	if v.RetryReviewID != nil {
-		retryReviewID := jsonReviewIDTransport(*v.RetryReviewID)
-		res.RetryReviewID = &retryReviewID
-	}
 	if v.Action != nil {
 		action := jsonBriefActionTransport(*v.Action)
 		res.Action = &action
+	}
+	if v.ReviewRecovery != nil {
+		res.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport2(v.ReviewRecovery)
 	}
 	if v.Deferral != nil {
 		res.Deferral = encodeProposalDeferralToProposalDeferralTransport(v.Deferral)
@@ -181143,6 +181959,42 @@ func validateOriginalBriefJSONValue3(path string, value any, description string)
 	return nil
 }
 
+// validateOwedProposalReviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateOwedProposalReviewJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Review waiting for the Skeptic's report.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"review_id",
+			})
+		}
+	}
+	return nil
+}
+
 // validatePassedDependencyCheckJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validatePassedDependencyCheckJSONValue(path string, value any, description string) error {
 	field := path
@@ -183615,6 +184467,102 @@ func validateResolvedWorkingCopyIndexJSONValue(path string, value any, descripti
 				"staged",
 				"unstaged",
 			})
+		}
+	}
+	return nil
+}
+
+// validateReviewRecoveryJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviewRecoveryJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "action":
+			if err := validateReviewRecoveryJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The currently available recovery for this review.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"action",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReviewRecoveryJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviewRecoveryJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "retry":
+		return validateOwedProposalReviewJSONValue(path, branch, "")
+	case "reconnect":
+		return validateReviewRecoveryJSONValue3(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateReviewRecoveryJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviewRecoveryJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -190852,10 +191800,10 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
-		case "retry_review_id":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "review_recovery":
+			if err := validateReviewRecoveryJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact current proposal review that the owner can retry because its launch resolved and no Skeptic is available. The owner can pass it to retry_design_review even while other conditions block Agreement.",
+				typed[key], "How the owner can recover the current proposal's incomplete review, including while other conditions block Agreement.",
 			); err != nil {
 				return err
 			}
@@ -190948,7 +191896,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"repository_document_commit",
 				"repository_documents",
 				"request_revision",
-				"retry_review_id",
+				"review_recovery",
 				"service_contracts",
 				"services_views",
 				"skeptic_findings",
@@ -192607,6 +193555,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "review_delivery":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether a registered Skeptic can receive review notices in Project channel. Absent for other roles.",
+			); err != nil {
+				return err
+			}
 		case "role":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -192660,6 +193615,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"milestones",
 				"observed_activity",
 				"progress",
+				"review_delivery",
 				"role",
 				"service_key",
 				"state",
@@ -197318,8 +198274,8 @@ func validateWorkspaceAttentionJSONValue2(path string, value any, description st
 		return validatePersonQuestionRequestJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "verdict":
 		return validateWorkspaceAttentionJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
-	case "review_retry":
-		return validateWorkspaceAttentionJSONValue3(generatedJSONChildPath(path, "value", false), branch, "Open this exact proposal's Overview to retry starting its Skeptic.")
+	case "review_recovery":
+		return validateWorkspaceAttentionJSONValue3(generatedJSONChildPath(path, "value", false), branch, "Open this exact proposal's Overview to recover its incomplete review.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -197704,10 +198660,10 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
-		case "retry_review_id":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "review_recovery":
+			if err := validateReviewRecoveryJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact incomplete review that the owner can retry because no Skeptic is available. Open the proposal at request_revision.",
+				typed[key], "How to recover the incomplete review for the exact proposal at request_revision.",
 			); err != nil {
 				return err
 			}
@@ -197732,7 +198688,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 				"deferral",
 				"delivery",
 				"request_revision",
-				"retry_review_id",
+				"review_recovery",
 				"state",
 				"summary",
 			})
@@ -213367,6 +214323,36 @@ func checkOutsideServiceDesignPackagesValue(in *OutsideServiceDesignPackages) er
 	return nil
 }
 
+// checkOwedProposalReviewValue checks text and cycles before conversion.
+func checkOwedProposalReviewValue(in *OwedProposalReview) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkOwedProposalReviewOwedProposalReviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkOwedProposalReviewOwedProposalReviewValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkOwedProposalReviewOwedProposalReviewValue(in *OwedProposalReview, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkAgreementIndependentReviewReviewIDValue(in.ReviewID, active); err != nil {
+			return generatedJSONChildPath("", "review_id", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
 // checkPassedDependencyCheckValue checks text and cycles before conversion.
 func checkPassedDependencyCheckValue(in *PassedDependencyCheck) error {
 	if in == nil {
@@ -215331,10 +216317,97 @@ func checkRetainQuestionAnswerValue(in *RetainQuestionAnswer) error {
 	return nil
 }
 
+// checkReviewDeliveryValue checks text and cycles before conversion.
+func checkReviewDeliveryValue(in ReviewDelivery) error {
+	active := make(map[any]bool)
+	if suffix, err := checkReviewDeliveryReviewDeliveryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkReviewDeliveryReviewDeliveryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkReviewDeliveryReviewDeliveryValue(in ReviewDelivery, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkReviewIDValue checks text and cycles before conversion.
 func checkReviewIDValue(in ReviewID) error {
 	active := make(map[any]bool)
 	if suffix, err := checkAgreementIndependentReviewReviewIDValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkReviewRecoveryValue checks text and cycles before conversion.
+func checkReviewRecoveryValue(in *ReviewRecovery) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkReviewRecoveryReviewRecoveryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkReviewRecoveryReviewRecoveryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkReviewRecoveryReviewRecoveryValue(in *ReviewRecovery, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Action.AsRetry(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkOwedProposalReviewOwedProposalReviewValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "action", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Action.AsReconnect(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkReviewRecoveryReviewerConnectionValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "action", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkReviewRecoveryReviewerConnectionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkReviewRecoveryReviewerConnectionValue(in *ReviewerConnection, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkReviewerConnectionValue checks text and cycles before conversion.
+func checkReviewerConnectionValue(in *ReviewerConnection) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkReviewRecoveryReviewerConnectionValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -219491,10 +220564,8 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		if !utf8.ValidString(string(in.SkepticStatus)) {
 			return generatedJSONChildPath("", "skeptic_status", false), fmt.Errorf("invalid UTF-8")
 		}
-		if in.RetryReviewID != nil {
-			if suffix, err := checkAgreementIndependentReviewReviewIDValue(*in.RetryReviewID, active); err != nil {
-				return generatedJSONChildPath("", "retry_review_id", false) + suffix, err
-			}
+		if suffix, err := checkReviewRecoveryReviewRecoveryValue(in.ReviewRecovery, active); err != nil {
+			return generatedJSONChildPath("", "review_recovery", false) + suffix, err
 		}
 		for index1, item1 := range in.SkepticFindings {
 			_ = index1
@@ -220135,6 +221206,11 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 	if in != nil {
 		if suffix, err := checkRoleAvailabilityRoleAvailabilityValue(in.Availability, active); err != nil {
 			return generatedJSONChildPath("", "availability", false) + suffix, err
+		}
+		if in.ReviewDelivery != nil {
+			if suffix, err := checkReviewDeliveryReviewDeliveryValue(*in.ReviewDelivery, active); err != nil {
+				return generatedJSONChildPath("", "review_delivery", false) + suffix, err
+			}
 		}
 		if !utf8.ValidString(string(in.Role)) {
 			return generatedJSONChildPath("", "role", false), fmt.Errorf("invalid UTF-8")
@@ -223558,7 +224634,7 @@ func checkWorkspaceAttentionWorkspaceAttentionValue(in *WorkspaceAttention, acti
 				return generatedJSONChildPath(generatedJSONChildPath("", "request", false), "value", false) + suffix, err
 			}
 		}
-		if branch1, ok := in.Request.AsReviewRetry(); ok {
+		if branch1, ok := in.Request.AsReviewRecovery(); ok {
 			_ = branch1
 			if suffix, err := checkWorkspaceAttentionWorkspaceProposalValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "request", false), "value", false) + suffix, err
@@ -223749,10 +224825,8 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, active map[an
 				return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
-		if in.RetryReviewID != nil {
-			if suffix, err := checkAgreementIndependentReviewReviewIDValue(*in.RetryReviewID, active); err != nil {
-				return generatedJSONChildPath("", "retry_review_id", false) + suffix, err
-			}
+		if suffix, err := checkReviewRecoveryReviewRecoveryValue(in.ReviewRecovery, active); err != nil {
+			return generatedJSONChildPath("", "review_recovery", false) + suffix, err
 		}
 		if suffix, err := checkProposalDeferralProposalDeferralValue(in.Deferral, active); err != nil {
 			return generatedJSONChildPath("", "deferral", false) + suffix, err

@@ -620,7 +620,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("decision_removals", ArrayOf(DecisionRemoval), "Previously accepted choices whose removal still needs a response.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerState), "Revision-bound Decision answer records.")
 	studioSkepticStatus()
-	Attribute("retry_review_id", ReviewID, "Exact current proposal review that the owner can retry because its launch resolved and no Skeptic is available. The owner can pass it to retry_design_review even while other conditions block Agreement.")
+	Attribute("review_recovery", ReviewRecovery, "How the owner can recover the current proposal's incomplete review, including while other conditions block Agreement.")
 	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Server-owned Skeptic findings.")
 	Attribute("defects_to_recheck", ArrayOf(String), "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.")
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
@@ -912,11 +912,12 @@ func studioMethods() {
 	})
 
 	Method("retry_design_review", func() {
-		Description("Make a Skeptic available for the current proposal's incomplete review. Highbay checks the exact owed review and whether the Skeptic stopped or could not start. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.")
+		Description("Start a Skeptic terminal for the current proposal's incomplete review. Highbay checks the exact owed review and starts a Skeptic terminal if a new session is still needed. The review remains owed until Highbay accepts the report.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card holding the current proposal whose review needs a Skeptic.")
-			Attribute("review_id", ReviewID, "The retry_review_id returned on that proposal's Studio snapshot.")
-			Required("change_id", "review_id")
+			Attribute("review_id", ReviewID, "The review ID in the retry offer on that proposal's Studio snapshot.")
+			Attribute("request_revision", String, "Exact proposal revision shown with the retry offer.")
+			Required("change_id", "review_id", "request_revision")
 		})
 		Error("conflict", ErrorResult, "The proposal changed, the review finished, or the team does not show that a Skeptic needs to start. Read the current proposal again.")
 		Error("unprocessable", ErrorResult, "A coding-agent setting must be corrected before the Skeptic can start.")

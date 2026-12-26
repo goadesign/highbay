@@ -721,6 +721,13 @@ type ExportAgreedDesignViewRequestBody struct {
 	Presentation string `form:"presentation" json:"presentation" xml:"presentation"`
 }
 
+// RetryDesignReviewRequestBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP request body.
+type RetryDesignReviewRequestBody struct {
+	// Exact proposal revision shown with the retry offer.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
 // SubmitDesignReviewRequestBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP request body.
 type SubmitDesignReviewRequestBody struct {
@@ -4216,10 +4223,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Skeptic started for this review. Team availability can change before the
 	// report arrives.
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Exact current proposal review that the owner can retry because its launch
-	// resolved and no Skeptic is available. The owner can pass it to
-	// retry_design_review even while other conditions block Agreement.
-	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
+	// How the owner can recover the current proposal's incomplete review,
+	// including while other conditions block Agreement.
+	ReviewRecovery *ReviewRecoveryResponseBody `form:"review_recovery,omitempty" json:"review_recovery,omitempty" xml:"review_recovery,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -18204,6 +18210,9 @@ type TeamRoleStateResponseBody struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *string `form:"availability,omitempty" json:"availability,omitempty" xml:"availability,omitempty"`
+	// Whether a registered Skeptic can receive review notices in Project channel.
+	// Absent for other roles.
+	ReviewDelivery *string `form:"review_delivery,omitempty" json:"review_delivery,omitempty" xml:"review_delivery,omitempty"`
 	// Whether a running managed role finished its first assigned turn before
 	// making an admitted Highbay tool call. A later tool call clears this
 	// observation.
@@ -18973,15 +18982,33 @@ type WorkspaceChangeResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Exact incomplete review that the owner can retry because no Skeptic is
-	// available. Open the proposal at request_revision.
-	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
+	// How to recover the incomplete review for the exact proposal at
+	// request_revision.
+	ReviewRecovery *ReviewRecoveryResponseBody `form:"review_recovery,omitempty" json:"review_recovery,omitempty" xml:"review_recovery,omitempty"`
 	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
+// ReviewRecoveryResponseBody is used to define fields on response body types.
+type ReviewRecoveryResponseBody struct {
+	// The currently available recovery for this review.
+	Action *ReviewRecoveryActionResponseBody `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
+// OwedProposalReviewResponseBody is used to define fields on response body
+// types.
+type OwedProposalReviewResponseBody struct {
+	// Review waiting for the Skeptic's report.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
+}
+
+// ReviewerConnectionResponseBody is used to define fields on response body
+// types.
+type ReviewerConnectionResponseBody struct {
 }
 
 // ProposalDeferralResponseBody is used to define fields on response body types.
@@ -37166,6 +37193,188 @@ func (u *RepositoryReviewRequestBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ReviewRecoveryActionResponseBody holds exactly one of its branch values.
+type ReviewRecoveryActionResponseBody struct {
+	kind      ReviewRecoveryActionResponseBodyKind
+	retry     *OwedProposalReviewResponseBody
+	reconnect *ReviewerConnectionResponseBody
+}
+
+// ReviewRecoveryActionResponseBodyKind records which ReviewRecoveryActionResponseBody branch is selected.
+type ReviewRecoveryActionResponseBodyKind string
+
+const (
+	// ReviewRecoveryActionResponseBodyKindRetry identifies the retry branch.
+	ReviewRecoveryActionResponseBodyKindRetry ReviewRecoveryActionResponseBodyKind = "retry"
+	// ReviewRecoveryActionResponseBodyKindReconnect identifies the reconnect branch.
+	ReviewRecoveryActionResponseBodyKindReconnect ReviewRecoveryActionResponseBodyKind = "reconnect"
+)
+
+// Kind returns the selected branch.
+func (u ReviewRecoveryActionResponseBody) Kind() ReviewRecoveryActionResponseBodyKind {
+	return u.kind
+}
+
+// NewReviewRecoveryActionResponseBodyRetry constructs ReviewRecoveryActionResponseBody with the retry branch set.
+func NewReviewRecoveryActionResponseBodyRetry(v *OwedProposalReviewResponseBody) ReviewRecoveryActionResponseBody {
+	return ReviewRecoveryActionResponseBody{
+		kind:  ReviewRecoveryActionResponseBodyKindRetry,
+		retry: v,
+	}
+}
+
+// AsRetry returns the value when the retry branch is selected.
+func (u ReviewRecoveryActionResponseBody) AsRetry() (_ *OwedProposalReviewResponseBody, ok bool) {
+	if u.kind != ReviewRecoveryActionResponseBodyKindRetry {
+		return
+	}
+	return u.retry, true
+}
+
+// SetRetry selects the retry branch and stores v.
+func (u *ReviewRecoveryActionResponseBody) SetRetry(v *OwedProposalReviewResponseBody) {
+	*u = ReviewRecoveryActionResponseBody{
+		kind:  ReviewRecoveryActionResponseBodyKindRetry,
+		retry: v,
+	}
+}
+
+// NewReviewRecoveryActionResponseBodyReconnect constructs ReviewRecoveryActionResponseBody with the reconnect branch set.
+func NewReviewRecoveryActionResponseBodyReconnect(v *ReviewerConnectionResponseBody) ReviewRecoveryActionResponseBody {
+	return ReviewRecoveryActionResponseBody{
+		kind:      ReviewRecoveryActionResponseBodyKindReconnect,
+		reconnect: v,
+	}
+}
+
+// AsReconnect returns the value when the reconnect branch is selected.
+func (u ReviewRecoveryActionResponseBody) AsReconnect() (_ *ReviewerConnectionResponseBody, ok bool) {
+	if u.kind != ReviewRecoveryActionResponseBodyKindReconnect {
+		return
+	}
+	return u.reconnect, true
+}
+
+// SetReconnect selects the reconnect branch and stores v.
+func (u *ReviewRecoveryActionResponseBody) SetReconnect(v *ReviewerConnectionResponseBody) {
+	*u = ReviewRecoveryActionResponseBody{
+		kind:      ReviewRecoveryActionResponseBodyKindReconnect,
+		reconnect: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ReviewRecoveryActionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ReviewRecoveryActionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ReviewRecoveryActionResponseBodyKindRetry),
+			string(ReviewRecoveryActionResponseBodyKindReconnect),
+		})
+	case ReviewRecoveryActionResponseBodyKindRetry:
+		if u.retry == nil {
+			return nil, goa.MissingFieldError("value", "ReviewRecoveryActionResponseBody")
+		}
+		return u.retry, nil
+	case ReviewRecoveryActionResponseBodyKindReconnect:
+		if u.reconnect == nil {
+			return nil, goa.MissingFieldError("value", "ReviewRecoveryActionResponseBody")
+		}
+		return u.reconnect, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ReviewRecoveryActionResponseBodyKindRetry),
+			string(ReviewRecoveryActionResponseBodyKindReconnect),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ReviewRecoveryActionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReviewRecoveryActionResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ReviewRecoveryActionResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ReviewRecoveryActionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ReviewRecoveryActionResponseBodyKindRetry):
+		var v *OwedProposalReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRetry(v)
+	case string(ReviewRecoveryActionResponseBodyKindReconnect):
+		var v *ReviewerConnectionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReconnect(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ReviewRecoveryActionResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ReviewRecoveryActionResponseBodyKindRetry),
+			string(ReviewRecoveryActionResponseBodyKindReconnect),
+		})
+	}
+	return nil
+}
+
 // RolePermissionResponseBody holds exactly one of its branch values.
 type RolePermissionResponseBody struct {
 	kind           RolePermissionResponseBodyKind
@@ -43150,7 +43359,7 @@ type WorkspaceRequestResponseBody struct {
 	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
 	personQuestion    *PersonQuestionRequestResponseBody
 	verdict           *WorkspaceVerdictResponseBody
-	reviewRetry       *WorkspaceProposalResponseBody
+	reviewRecovery    *WorkspaceProposalResponseBody
 }
 
 // WorkspaceRequestResponseBodyKind records which WorkspaceRequestResponseBody branch is selected.
@@ -43171,8 +43380,8 @@ const (
 	WorkspaceRequestResponseBodyKindPersonQuestion WorkspaceRequestResponseBodyKind = "person_question"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
 	WorkspaceRequestResponseBodyKindVerdict WorkspaceRequestResponseBodyKind = "verdict"
-	// WorkspaceRequestResponseBodyKindReviewRetry identifies the review_retry branch.
-	WorkspaceRequestResponseBodyKindReviewRetry WorkspaceRequestResponseBodyKind = "review_retry"
+	// WorkspaceRequestResponseBodyKindReviewRecovery identifies the review_recovery branch.
+	WorkspaceRequestResponseBodyKindReviewRecovery WorkspaceRequestResponseBodyKind = "review_recovery"
 )
 
 // Kind returns the selected branch.
@@ -43348,27 +43557,27 @@ func (u *WorkspaceRequestResponseBody) SetVerdict(v *WorkspaceVerdictResponseBod
 	}
 }
 
-// NewWorkspaceRequestResponseBodyReviewRetry constructs WorkspaceRequestResponseBody with the review_retry branch set.
-func NewWorkspaceRequestResponseBodyReviewRetry(v *WorkspaceProposalResponseBody) WorkspaceRequestResponseBody {
+// NewWorkspaceRequestResponseBodyReviewRecovery constructs WorkspaceRequestResponseBody with the review_recovery branch set.
+func NewWorkspaceRequestResponseBodyReviewRecovery(v *WorkspaceProposalResponseBody) WorkspaceRequestResponseBody {
 	return WorkspaceRequestResponseBody{
-		kind:        WorkspaceRequestResponseBodyKindReviewRetry,
-		reviewRetry: v,
+		kind:           WorkspaceRequestResponseBodyKindReviewRecovery,
+		reviewRecovery: v,
 	}
 }
 
-// AsReviewRetry returns the value when the review_retry branch is selected.
-func (u WorkspaceRequestResponseBody) AsReviewRetry() (_ *WorkspaceProposalResponseBody, ok bool) {
-	if u.kind != WorkspaceRequestResponseBodyKindReviewRetry {
+// AsReviewRecovery returns the value when the review_recovery branch is selected.
+func (u WorkspaceRequestResponseBody) AsReviewRecovery() (_ *WorkspaceProposalResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindReviewRecovery {
 		return
 	}
-	return u.reviewRetry, true
+	return u.reviewRecovery, true
 }
 
-// SetReviewRetry selects the review_retry branch and stores v.
-func (u *WorkspaceRequestResponseBody) SetReviewRetry(v *WorkspaceProposalResponseBody) {
+// SetReviewRecovery selects the review_recovery branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetReviewRecovery(v *WorkspaceProposalResponseBody) {
 	*u = WorkspaceRequestResponseBody{
-		kind:        WorkspaceRequestResponseBodyKindReviewRetry,
-		reviewRetry: v,
+		kind:           WorkspaceRequestResponseBodyKindReviewRecovery,
+		reviewRecovery: v,
 	}
 }
 
@@ -43391,7 +43600,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
-			string(WorkspaceRequestResponseBodyKindReviewRetry),
+			string(WorkspaceRequestResponseBodyKindReviewRecovery),
 		})
 	case WorkspaceRequestResponseBodyKindProposal:
 		if u.proposal == nil {
@@ -43428,11 +43637,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.verdict, nil
-	case WorkspaceRequestResponseBodyKindReviewRetry:
-		if u.reviewRetry == nil {
+	case WorkspaceRequestResponseBodyKindReviewRecovery:
+		if u.reviewRecovery == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
-		return u.reviewRetry, nil
+		return u.reviewRecovery, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceRequestResponseBodyKindProposal),
@@ -43442,7 +43651,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
-			string(WorkspaceRequestResponseBodyKindReviewRetry),
+			string(WorkspaceRequestResponseBodyKindReviewRecovery),
 		})
 	}
 }
@@ -43520,12 +43729,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetVerdict(v)
-	case string(WorkspaceRequestResponseBodyKindReviewRetry):
+	case string(WorkspaceRequestResponseBodyKindReviewRecovery):
 		var v *WorkspaceProposalResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetReviewRetry(v)
+		u.SetReviewRecovery(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceRequestResponseBody")
@@ -43538,7 +43747,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
-			string(WorkspaceRequestResponseBodyKindReviewRetry),
+			string(WorkspaceRequestResponseBodyKindReviewRecovery),
 		})
 	}
 	return nil
@@ -44996,6 +45205,15 @@ func NewExportAgreedDesignViewRequestBody(p *highbay.ExportAgreedDesignViewPaylo
 		RequestRevision: p.RequestRevision,
 		ViewKey:         p.ViewKey,
 		Presentation:    p.Presentation,
+	}
+	return body
+}
+
+// NewRetryDesignReviewRequestBody builds the HTTP request body from the
+// payload of the "retry_design_review" endpoint of the "highbay" service.
+func NewRetryDesignReviewRequestBody(p *highbay.RetryDesignReviewPayload) *RetryDesignReviewRequestBody {
+	body := &RetryDesignReviewRequestBody{
+		RequestRevision: p.RequestRevision,
 	}
 	return body
 }
@@ -59031,10 +59249,6 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		repositoryDocumentCommit := highbay.RepositoryCommit(*body.RepositoryDocumentCommit)
 		v.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
-	if body.RetryReviewID != nil {
-		retryReviewID := highbay.ReviewID(*body.RetryReviewID)
-		v.RetryReviewID = &retryReviewID
-	}
 	v.BasedOn = make([]*highbay.EarlierRequest, len(body.BasedOn))
 	for i, val := range body.BasedOn {
 		if val == nil {
@@ -59124,6 +59338,9 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 			continue
 		}
 		v.DecisionAnswers[i] = unmarshalDecisionAnswerStateResponseBodyToHighbayDecisionAnswerState(val)
+	}
+	if body.ReviewRecovery != nil {
+		v.ReviewRecovery = unmarshalReviewRecoveryResponseBodyToHighbayReviewRecovery(body.ReviewRecovery)
 	}
 	v.SkepticFindings = make([]*highbay.SkepticFinding, len(body.SkepticFindings))
 	for i, val := range body.SkepticFindings {
@@ -68921,8 +69138,10 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
 		}
 	}
-	if body.RetryReviewID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", *body.RetryReviewID, "^review_[a-z2-7]{26}$"))
+	if body.ReviewRecovery != nil {
+		if err2 := validateReviewRecoveryResponseBody(body.ReviewRecovery, "body.review_recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	for _, e := range body.SkepticFindings {
 		if e != nil {
@@ -91683,6 +91902,11 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.availability", *body.Availability, []any{"running", "connected", "stopped", "unknown"}))
 		}
 	}
+	if body.ReviewDelivery != nil {
+		if !(*body.ReviewDelivery == "subscribed" || *body.ReviewDelivery == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_delivery", *body.ReviewDelivery, []any{"subscribed", "unconfirmed"}))
+		}
+	}
 	if body.Role != nil {
 		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
@@ -91791,6 +92015,11 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	if body.Availability != nil {
 		if !(*body.Availability == "running" || *body.Availability == "connected" || *body.Availability == "stopped" || *body.Availability == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".availability", *body.Availability, []any{"running", "connected", "stopped", "unknown"}))
+		}
+	}
+	if body.ReviewDelivery != nil {
+		if !(*body.ReviewDelivery == "subscribed" || *body.ReviewDelivery == "unconfirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".review_delivery", *body.ReviewDelivery, []any{"subscribed", "unconfirmed"}))
 		}
 	}
 	if body.Role != nil {
@@ -95074,8 +95303,10 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
-	if body.RetryReviewID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", *body.RetryReviewID, "^review_[a-z2-7]{26}$"))
+	if body.ReviewRecovery != nil {
+		if err2 := validateReviewRecoveryResponseBody(body.ReviewRecovery, "body.review_recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.Deferral != nil {
 		if err2 := validateProposalDeferralResponseBody(body.Deferral, "body.deferral"); err2 != nil {
@@ -95112,8 +95343,10 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
-	if body.RetryReviewID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".retry_review_id", *body.RetryReviewID, "^review_[a-z2-7]{26}$"))
+	if body.ReviewRecovery != nil {
+		if err2 := validateReviewRecoveryResponseBody(body.ReviewRecovery, path+".review_recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.Deferral != nil {
 		if err2 := validateProposalDeferralResponseBody(body.Deferral, path+".deferral"); err2 != nil {
@@ -95129,6 +95362,82 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
+	}
+	return
+}
+
+// ValidateReviewRecoveryResponseBody runs the validations defined on
+// ReviewRecovery
+func ValidateReviewRecoveryResponseBody(body *ReviewRecoveryResponseBody) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Action != nil {
+
+		if err2 := body.Action.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Action.Kind()) {
+			case "retry":
+				actual, _ := body.Action.AsRetry()
+				if actual != nil {
+					if err2 := validateOwedProposalReviewResponseBody(actual, "body.action.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateReviewRecoveryResponseBody checks ReviewRecovery and reports errors
+// using the path supplied by its caller
+func validateReviewRecoveryResponseBody(body *ReviewRecoveryResponseBody, path string) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.Action != nil {
+
+		if err2 := body.Action.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Action.Kind()) {
+			case "retry":
+				actual, _ := body.Action.AsRetry()
+				if actual != nil {
+					if err2 := validateOwedProposalReviewResponseBody(actual, path+".action.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateOwedProposalReviewResponseBody runs the validations defined on
+// OwedProposalReview
+func ValidateOwedProposalReviewResponseBody(body *OwedProposalReviewResponseBody) (err error) {
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
+	}
+	return
+}
+
+// validateOwedProposalReviewResponseBody checks OwedProposalReview and reports
+// errors using the path supplied by its caller
+func validateOwedProposalReviewResponseBody(body *OwedProposalReviewResponseBody, path string) (err error) {
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", path))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	return
 }
@@ -95571,8 +95880,8 @@ func ValidateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "review_retry":
-				actual, _ := body.Request.AsReviewRetry()
+			case "review_recovery":
+				actual, _ := body.Request.AsReviewRecovery()
 				if actual != nil {
 					if err2 := validateWorkspaceProposalResponseBody(actual, "body.request.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
@@ -95646,8 +95955,8 @@ func validateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "review_retry":
-				actual, _ := body.Request.AsReviewRetry()
+			case "review_recovery":
+				actual, _ := body.Request.AsReviewRecovery()
 				if actual != nil {
 					if err2 := validateWorkspaceProposalResponseBody(actual, path+".request.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)

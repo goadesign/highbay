@@ -186,7 +186,7 @@ export function ProjectHome({
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Requests and designs">
         <h2>Requests and designs</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => {
-          const reviewNeedsRetry = change.retry_review_id !== undefined;
+          const reviewIncomplete = change.review_recovery !== undefined;
           const proposalRequest = workspace.waiting.find(({ request }) => (request.type === "proposal" || request.type === "question") &&
             request.value.change_id === change.change_id && request.value.request_revision === change.request_revision)?.request.type;
           const kept = change.deferral;
@@ -194,20 +194,19 @@ export function ProjectHome({
           const keptLabel = kept === undefined ? undefined : [
             "Kept for later",
             ...(count === 0 ? [] : [`${count} ${count === 1 ? "question" : "questions"}`]),
-            ...(reviewNeedsRetry ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []),
+            ...(reviewIncomplete ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []),
           ].join(" · ");
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
-          // When a review is available without a request in Needs you, its
-          // Work row opens the revision that offers it.
-          const review = change.state === "proposal" && kept === undefined && !reviewNeedsRetry &&
+          // A Work row can open a ready proposal even without a request in Needs you.
+          const review = change.state === "proposal" && kept === undefined && !reviewIncomplete &&
             !inOpenBuild && proposalRequest === undefined
             ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id &&
               proposal.request_revision === change.request_revision)
             : undefined;
           const rowState = change.state !== "proposal"
             ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
-            : reviewNeedsRetry ? "Review incomplete" : proposalRequest === "question" ? "Question open" :
+            : reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" :
               proposalRequest === "proposal" ? "Review design" : "Design";
           return (
             <ProjectChangeRow
@@ -215,7 +214,7 @@ export function ProjectHome({
               change={change}
               state={keptLabel ?? rowState}
               kept={kept !== undefined}
-              proposalRevision={reviewNeedsRetry || inOpenBuild || kept !== undefined ? change.request_revision : undefined}
+              proposalRevision={reviewIncomplete || inOpenBuild || kept !== undefined ? change.request_revision : undefined}
               review={review}
               onNavigate={onNavigate}
             />
@@ -242,7 +241,7 @@ export function ProjectHome({
 // ProjectChangeRow opens the current change, the proposal named by its Work
 // row, or the exact merged verdict. Opening a review records the return link.
 function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunID, kept, onNavigate }: {
-  change: Pick<WorkspaceChange, "change_id" | "summary" | "retry_review_id">;
+  change: Pick<WorkspaceChange, "change_id" | "summary" | "review_recovery">;
   state?: string;
   proposalRevision?: string;
   review?: WorkspaceProposal;
@@ -254,8 +253,8 @@ function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunI
   const address: WorkspaceAddress = verdictRunID !== undefined
     ? { kind: "verdict", id: change.change_id, runID: verdictRunID }
     : revision !== undefined
-      ? { kind: "change", id: change.change_id, proposal: change.retry_review_id === undefined
-        ? { revision } : { revision, focus: "review-retry" } }
+      ? { kind: "change", id: change.change_id, proposal: change.review_recovery === undefined
+        ? { revision } : { revision, focus: "review-recovery" } }
       : { kind: "change", id: change.change_id };
   return (
     <li tabIndex={kept ? -1 : undefined}

@@ -89,7 +89,7 @@ func (c *ControlPlane) GetStudioSnapshot(
 		if err != nil {
 			return nil, err
 		}
-		design.snapshot.RetryReviewID = retryableReviewID(design.attemptedReview, team)
+		design.snapshot.ReviewRecovery = reviewRecovery(design.attemptedReview, team)
 	}
 	if design.changeLayout != nil {
 		design.snapshot.LayoutJSON, err = design.changeLayout(ctx)

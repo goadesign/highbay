@@ -13163,6 +13163,188 @@ func (u *RepositoryReview) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ReviewRecoveryAction holds exactly one of its branch values.
+type ReviewRecoveryAction struct {
+	kind      ReviewRecoveryActionKind
+	retry     *OwedProposalReview
+	reconnect *ReviewerConnection
+}
+
+// ReviewRecoveryActionKind records which ReviewRecoveryAction branch is selected.
+type ReviewRecoveryActionKind string
+
+const (
+	// ReviewRecoveryActionKindRetry identifies the retry branch.
+	ReviewRecoveryActionKindRetry ReviewRecoveryActionKind = "retry"
+	// ReviewRecoveryActionKindReconnect identifies the reconnect branch.
+	ReviewRecoveryActionKindReconnect ReviewRecoveryActionKind = "reconnect"
+)
+
+// Kind returns the selected branch.
+func (u ReviewRecoveryAction) Kind() ReviewRecoveryActionKind {
+	return u.kind
+}
+
+// NewReviewRecoveryActionRetry constructs ReviewRecoveryAction with the retry branch set.
+func NewReviewRecoveryActionRetry(v *OwedProposalReview) ReviewRecoveryAction {
+	return ReviewRecoveryAction{
+		kind:  ReviewRecoveryActionKindRetry,
+		retry: v,
+	}
+}
+
+// AsRetry returns the value when the retry branch is selected.
+func (u ReviewRecoveryAction) AsRetry() (_ *OwedProposalReview, ok bool) {
+	if u.kind != ReviewRecoveryActionKindRetry {
+		return
+	}
+	return u.retry, true
+}
+
+// SetRetry selects the retry branch and stores v.
+func (u *ReviewRecoveryAction) SetRetry(v *OwedProposalReview) {
+	*u = ReviewRecoveryAction{
+		kind:  ReviewRecoveryActionKindRetry,
+		retry: v,
+	}
+}
+
+// NewReviewRecoveryActionReconnect constructs ReviewRecoveryAction with the reconnect branch set.
+func NewReviewRecoveryActionReconnect(v *ReviewerConnection) ReviewRecoveryAction {
+	return ReviewRecoveryAction{
+		kind:      ReviewRecoveryActionKindReconnect,
+		reconnect: v,
+	}
+}
+
+// AsReconnect returns the value when the reconnect branch is selected.
+func (u ReviewRecoveryAction) AsReconnect() (_ *ReviewerConnection, ok bool) {
+	if u.kind != ReviewRecoveryActionKindReconnect {
+		return
+	}
+	return u.reconnect, true
+}
+
+// SetReconnect selects the reconnect branch and stores v.
+func (u *ReviewRecoveryAction) SetReconnect(v *ReviewerConnection) {
+	*u = ReviewRecoveryAction{
+		kind:      ReviewRecoveryActionKindReconnect,
+		reconnect: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ReviewRecoveryAction) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ReviewRecoveryAction) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ReviewRecoveryActionKindRetry),
+			string(ReviewRecoveryActionKindReconnect),
+		})
+	case ReviewRecoveryActionKindRetry:
+		if u.retry == nil {
+			return nil, goa.MissingFieldError("value", "ReviewRecoveryAction")
+		}
+		return u.retry, nil
+	case ReviewRecoveryActionKindReconnect:
+		if u.reconnect == nil {
+			return nil, goa.MissingFieldError("value", "ReviewRecoveryAction")
+		}
+		return u.reconnect, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ReviewRecoveryActionKindRetry),
+			string(ReviewRecoveryActionKindReconnect),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ReviewRecoveryAction) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReviewRecoveryAction branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ReviewRecoveryAction) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ReviewRecoveryAction")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ReviewRecoveryActionKindRetry):
+		var v *OwedProposalReview
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRetry(v)
+	case string(ReviewRecoveryActionKindReconnect):
+		var v *ReviewerConnection
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReconnect(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ReviewRecoveryAction")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ReviewRecoveryActionKindRetry),
+			string(ReviewRecoveryActionKindReconnect),
+		})
+	}
+	return nil
+}
+
 // RolePermission holds exactly one of its branch values.
 type RolePermission struct {
 	kind           RolePermissionKind
@@ -18565,7 +18747,7 @@ type WorkspaceRequest struct {
 	workingCopyReview *WorkspaceWorkingCopyReview
 	personQuestion    *PersonQuestionRequest
 	verdict           *WorkspaceVerdict
-	reviewRetry       *WorkspaceProposal
+	reviewRecovery    *WorkspaceProposal
 }
 
 // WorkspaceRequestKind records which WorkspaceRequest branch is selected.
@@ -18586,8 +18768,8 @@ const (
 	WorkspaceRequestKindPersonQuestion WorkspaceRequestKind = "person_question"
 	// WorkspaceRequestKindVerdict identifies the verdict branch.
 	WorkspaceRequestKindVerdict WorkspaceRequestKind = "verdict"
-	// WorkspaceRequestKindReviewRetry identifies the review_retry branch.
-	WorkspaceRequestKindReviewRetry WorkspaceRequestKind = "review_retry"
+	// WorkspaceRequestKindReviewRecovery identifies the review_recovery branch.
+	WorkspaceRequestKindReviewRecovery WorkspaceRequestKind = "review_recovery"
 )
 
 // Kind returns the selected branch.
@@ -18763,27 +18945,27 @@ func (u *WorkspaceRequest) SetVerdict(v *WorkspaceVerdict) {
 	}
 }
 
-// NewWorkspaceRequestReviewRetry constructs WorkspaceRequest with the review_retry branch set.
-func NewWorkspaceRequestReviewRetry(v *WorkspaceProposal) WorkspaceRequest {
+// NewWorkspaceRequestReviewRecovery constructs WorkspaceRequest with the review_recovery branch set.
+func NewWorkspaceRequestReviewRecovery(v *WorkspaceProposal) WorkspaceRequest {
 	return WorkspaceRequest{
-		kind:        WorkspaceRequestKindReviewRetry,
-		reviewRetry: v,
+		kind:           WorkspaceRequestKindReviewRecovery,
+		reviewRecovery: v,
 	}
 }
 
-// AsReviewRetry returns the value when the review_retry branch is selected.
-func (u WorkspaceRequest) AsReviewRetry() (_ *WorkspaceProposal, ok bool) {
-	if u.kind != WorkspaceRequestKindReviewRetry {
+// AsReviewRecovery returns the value when the review_recovery branch is selected.
+func (u WorkspaceRequest) AsReviewRecovery() (_ *WorkspaceProposal, ok bool) {
+	if u.kind != WorkspaceRequestKindReviewRecovery {
 		return
 	}
-	return u.reviewRetry, true
+	return u.reviewRecovery, true
 }
 
-// SetReviewRetry selects the review_retry branch and stores v.
-func (u *WorkspaceRequest) SetReviewRetry(v *WorkspaceProposal) {
+// SetReviewRecovery selects the review_recovery branch and stores v.
+func (u *WorkspaceRequest) SetReviewRecovery(v *WorkspaceProposal) {
 	*u = WorkspaceRequest{
-		kind:        WorkspaceRequestKindReviewRetry,
-		reviewRetry: v,
+		kind:           WorkspaceRequestKindReviewRecovery,
+		reviewRecovery: v,
 	}
 }
 
@@ -18806,7 +18988,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
-			string(WorkspaceRequestKindReviewRetry),
+			string(WorkspaceRequestKindReviewRecovery),
 		})
 	case WorkspaceRequestKindProposal:
 		if u.proposal == nil {
@@ -18843,11 +19025,11 @@ func (u WorkspaceRequest) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
 		}
 		return u.verdict, nil
-	case WorkspaceRequestKindReviewRetry:
-		if u.reviewRetry == nil {
+	case WorkspaceRequestKindReviewRecovery:
+		if u.reviewRecovery == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
 		}
-		return u.reviewRetry, nil
+		return u.reviewRecovery, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceRequestKindProposal),
@@ -18857,7 +19039,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
-			string(WorkspaceRequestKindReviewRetry),
+			string(WorkspaceRequestKindReviewRecovery),
 		})
 	}
 }
@@ -18935,12 +19117,12 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetVerdict(v)
-	case string(WorkspaceRequestKindReviewRetry):
+	case string(WorkspaceRequestKindReviewRecovery):
 		var v *WorkspaceProposal
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetReviewRetry(v)
+		u.SetReviewRecovery(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceRequest")
@@ -18953,7 +19135,7 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
-			string(WorkspaceRequestKindReviewRetry),
+			string(WorkspaceRequestKindReviewRecovery),
 		})
 	}
 	return nil

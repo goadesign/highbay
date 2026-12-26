@@ -36,8 +36,9 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 		snapshot, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &proposal.ChangeID})
 		require.NoError(t, err)
 		require.Equal(t, skepticStatusDidNotRun, snapshot.SkepticStatus)
-		require.NotNil(t, snapshot.RetryReviewID)
-		return genhighbay.RetryDesignReviewPayload{ChangeID: changeID, ReviewID: *snapshot.RetryReviewID}
+		return genhighbay.RetryDesignReviewPayload{
+			ChangeID: changeID, RequestRevision: proposal.RequestRevision, ReviewID: recoveryReviewID(t, snapshot.ReviewRecovery),
+		}
 	}
 	first := publish("first-review", "a")
 	second := publish("second-review", "b")
@@ -52,7 +53,7 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Len(t, kept.Waiting, 1)
-	retry, ok := kept.Waiting[0].Request.AsReviewRetry()
+	retry, ok := kept.Waiting[0].Request.AsReviewRecovery()
 	require.True(t, ok)
 	require.Equal(t, second.ChangeID, retry.ChangeID)
 	require.Len(t, kept.Designing, 2)
@@ -60,7 +61,7 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 	require.Equal(t, first.ChangeID, firstRow.ChangeID)
 	require.NotNil(t, firstRow.Deferral)
 	require.False(t, firstRow.Deferral.AgreementReady, "the waiver does not make a kept proposal ready")
-	require.Equal(t, &first.ReviewID, firstRow.RetryReviewID)
+	require.Equal(t, first.ReviewID, recoveryReviewID(t, firstRow.ReviewRecovery))
 
 	entered, finish := make(chan struct{}), make(chan struct{})
 	attempts := 0
@@ -116,12 +117,12 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 	accepted, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &first.ChangeID})
 	require.NoError(t, err)
 	require.Equal(t, skepticStatusReviewed, accepted.SkepticStatus)
-	require.Nil(t, accepted.RetryReviewID)
+	require.Nil(t, accepted.ReviewRecovery)
 	require.Equal(t, "ready", accepted.Agreement.State)
 	waiting, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &second.ChangeID})
 	require.NoError(t, err)
 	require.Equal(t, skepticStatusRunning, waiting.SkepticStatus)
-	require.Nil(t, waiting.RetryReviewID)
+	require.Nil(t, waiting.ReviewRecovery)
 	require.Equal(t, &second.ReviewID, waiting.Agreement.ReviewID)
 	afterReport, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
@@ -136,18 +137,18 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 // after a reviewer starts, then ends without submitting the current report.
 func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	team := &teamServiceFixture{}
-	setSkeptic := func(availability genhighbay.RoleAvailability, state string) {
+	setSkeptic := func(availability genhighbay.RoleAvailability, state string, delivery genhighbay.ReviewDelivery) {
 		team.mu.Lock()
 		defer team.mu.Unlock()
 		team.snapshot.Roles = []*genhighbay.TeamRoleState{{
 			Role: "skeptic", Handle: "skeptic-1", Availability: availability,
-			State: state, Attention: "none", Assignment: "unread",
+			State: state, Attention: "none", Assignment: "unread", ReviewDelivery: &delivery,
 		}}
 	}
 	attempts := 0
 	team.ensureSkeptic = func(context.Context) error {
 		attempts++
-		setSkeptic("running", "working")
+		setSkeptic("running", "working", "subscribed")
 		return nil
 	}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
@@ -166,18 +167,53 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	require.NoError(t, err)
 	work, ok := assignment.Work.AsReviewOwed()
 	require.True(t, ok)
-	retry := &genhighbay.RetryDesignReviewPayload{ChangeID: changeID, ReviewID: work.ReviewID}
+	retry := &genhighbay.RetryDesignReviewPayload{
+		ChangeID: changeID, RequestRevision: proposal.RequestRevision, ReviewID: work.ReviewID,
+	}
 	request := &genhighbay.GetStudioSnapshotPayload{ChangeID: &proposal.ChangeID}
 
 	// A lost observation is insufficient evidence to make another Skeptic.
-	setSkeptic("unknown", "unknown")
+	setSkeptic("unknown", "unknown", "unconfirmed")
 	workspace, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.Len(t, workspace.Designing, 1)
-	require.Nil(t, workspace.Designing[0].RetryReviewID)
-	require.Empty(t, workspace.Waiting)
+	require.NotNil(t, workspace.Designing[0].ReviewRecovery)
+	require.Equal(t, genhighbay.ReviewRecoveryActionKindReconnect, workspace.Designing[0].ReviewRecovery.Action.Kind())
+	require.Len(t, workspace.Waiting, 1)
+	unresolved, ok := workspace.Waiting[0].Request.AsReviewRecovery()
+	require.True(t, ok)
+	require.Equal(t, proposal.RequestRevision, unresolved.RequestRevision)
 	require.Error(t, cp.RetryDesignReview(owner, retry))
 	require.Equal(t, 1, attempts)
+
+	// Core can start a process whose Chorus registration is still owned by
+	// another session. The same exact proposal needs connection help.
+	setSkeptic("running", "working", "unconfirmed")
+	running, err := cp.GetStudioSnapshot(owner, request)
+	require.NoError(t, err)
+	require.NotNil(t, running.ReviewRecovery)
+	require.Equal(t, genhighbay.ReviewRecoveryActionKindReconnect, running.ReviewRecovery.Action.Kind())
+	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, retry)))
+	require.Equal(t, 1, attempts)
+	setSkeptic("running", "starting", "unconfirmed")
+	page := startPageServer(t, cp)
+	page.act("connection unconfirmed", func() { setSkeptic("running", "unknown", "unconfirmed") })
+	const openRecovery = `
+const search = "?change=" + input.change + "&revision=" + input.revision + "&focus=review-recovery";
+const page = await openPage(origin, { link: input.link + "-" + input.fixture, search });
+`
+	input := map[string]any{"change": proposal.ChangeID, "revision": proposal.RequestRevision, "fixture": "reconnect"}
+	runPageScript(t, page, input, openRecovery+`
+await until(() => page.text("main").includes("Waiting for the Skeptic to join Project channel."),
+  "process creation should show that the Skeptic still needs to join");
+expect(!page.$("[data-review-recovery]"), "a Skeptic that is starting still has time to join");
+await control(origin, "act", { key: "connection unconfirmed" });
+await until(() => page.$("[data-review-recovery]"), "the proposal did not offer connection help");
+expect(page.text("[data-review-recovery]").includes("reconnect it to Project channel"),
+  "the owner did not get an action for the existing reviewer");
+expect(!page.$("[data-review-recovery] button"), "an unresolved reviewer offered Retry");
+page.close();
+`)
 
 	// A saved launch result cannot stand in for a registered reviewer on reopen.
 	team.mu.Lock()
@@ -185,15 +221,15 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	team.mu.Unlock()
 	reopened, err := cp.GetStudioSnapshot(owner, request)
 	require.NoError(t, err)
-	require.Equal(t, &work.ReviewID, reopened.RetryReviewID)
+	require.Equal(t, work.ReviewID, recoveryReviewID(t, reopened.ReviewRecovery))
 
 	// A confirmed clean end offers recovery for this exact, still owed pass.
-	setSkeptic("stopped", "ended")
+	setSkeptic("stopped", "ended", "unconfirmed")
 	workspace, err = cp.GetWorkspace(owner)
 	require.NoError(t, err)
-	require.Equal(t, &work.ReviewID, workspace.Designing[0].RetryReviewID)
+	require.Equal(t, work.ReviewID, recoveryReviewID(t, workspace.Designing[0].ReviewRecovery))
 	require.Len(t, workspace.Waiting, 1)
-	attention, ok := workspace.Waiting[0].Request.AsReviewRetry()
+	attention, ok := workspace.Waiting[0].Request.AsReviewRecovery()
 	require.True(t, ok)
 	require.Equal(t, proposal.RequestRevision, attention.RequestRevision)
 	status, err := cp.ProjectStatus(owner)
@@ -202,16 +238,12 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	snapshot, err := cp.GetStudioSnapshot(owner, request)
 	require.NoError(t, err)
 	require.Equal(t, skepticStatusRunning, snapshot.SkepticStatus, "the saved launch did start")
-	require.Equal(t, &work.ReviewID, snapshot.RetryReviewID)
+	require.Equal(t, work.ReviewID, recoveryReviewID(t, snapshot.ReviewRecovery))
 	require.Equal(t, "skeptic_running", snapshot.Agreement.State)
 	require.Equal(t, &work.ReviewID, snapshot.Agreement.ReviewID, "the same waiver remains available")
-	page := startPageServer(t, cp)
-	runPageScript(t, page, map[string]any{
-		"change": proposal.ChangeID, "revision": proposal.RequestRevision,
-	}, `
-const search = "?change=" + input.change + "&revision=" + input.revision;
-const page = await openPage(origin, { link: input.link, search });
-await until(() => page.$("[data-review-retry] button"), "the interrupted review did not offer Retry");
+	input["fixture"] = "retry"
+	runPageScript(t, page, input, openRecovery+`
+await until(() => page.$("[data-review-recovery] button"), "the interrupted review did not offer Retry");
 expect(!page.text("main").includes("Waiting for the Skeptic."), "the interrupted review still said it was waiting for the reviewer");
 expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
   "the interrupted review lost its waiver");
@@ -219,10 +251,14 @@ page.close();
 `)
 
 	// An independent attachment can become available before the person clicks.
-	setSkeptic("connected", "waiting")
+	setSkeptic("connected", "waiting", "subscribed")
 	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, retry)))
 	require.Equal(t, 1, attempts)
-	setSkeptic("stopped", "ended")
+	setSkeptic("stopped", "ended", "unconfirmed")
+	stale := *retry
+	stale.RequestRevision = "superseded"
+	require.Equal(t, "conflict", goaErrorName(cp.RetryDesignReview(owner, &stale)))
+	require.Equal(t, 1, attempts)
 	require.NoError(t, cp.RetryDesignReview(owner, retry))
 	require.Equal(t, 2, attempts)
 	assignment, err = cp.GetSkepticAssignment(skeptic)
@@ -232,5 +268,14 @@ page.close();
 	require.Equal(t, work, owed, "the retry serves the original pass and revision")
 	snapshot, err = cp.GetStudioSnapshot(owner, request)
 	require.NoError(t, err)
-	require.Nil(t, snapshot.RetryReviewID)
+	require.Nil(t, snapshot.ReviewRecovery)
+}
+
+// recoveryReviewID checks that an incomplete proposal offers an exact retry.
+func recoveryReviewID(t *testing.T, recovery *genhighbay.ReviewRecovery) genhighbay.ReviewID {
+	t.Helper()
+	require.NotNil(t, recovery)
+	retry, ok := recovery.Action.AsRetry()
+	require.True(t, ok)
+	return retry.ReviewID
 }

@@ -506,11 +506,12 @@ failure modes, trust boundaries, and choices that need an answer. The
 are recorded, select the count in the proposal header or focused question,
 such as **1 review finding**, to read them beside the proposal. If the Skeptic
 finds a defect, the Architect repairs it and the Skeptic checks the repair on
-the current proposal. If the Skeptic couldn't start or stopped before submitting
-the review, choose **Retry review** in the proposal’s **Overview**. Work and
-the design reading tabs link to the same proposal. You can retry while a question
-or an outstanding repair still prevents Agreement. If the Skeptic still cannot
-start, Highbay shows the reason and the recovery step when available.
+the current proposal. Open an incomplete review from Work or the design
+reading tabs. When Highbay can confirm that the Skeptic stopped or never started,
+choose **Retry review** in **Overview**. You can retry even while a question
+or a repair prevents Agreement. When Highbay cannot confirm that the existing
+Skeptic can receive the review, open the Skeptic’s terminal from **Agents** or
+reopen their original session, then reconnect it to Project channel.
 If the Architect changes what the design does, Highbay starts a review of the
 updated proposal before Agreement. The Skeptic may need to recheck a repair
 that passed on an earlier proposal to verify it still works in the updated
@@ -557,9 +558,9 @@ opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
 If Highbay marks the review **Review incomplete**, open the proposal
-from the retry request in **Needs you** or from **Work**. On **Overview**,
-choose **Retry review** to start the Skeptic for that revision. While the
-Skeptic reviews, **Needs you** shows any questions or other actions that
+from **Needs you** or **Work**. **Overview** shows how to reconnect the
+existing Skeptic or offers **Retry review** for that revision. While the
+Skeptic reviews, **Needs you** shows the questions and other actions that
 still need you. If **Agree without review** is available, you can choose it
 on the proposal. Repairs that need a Skeptic recheck still block Agreement.
 
@@ -598,7 +599,7 @@ the result and offers **Discard draft** again. Check Project channel before
 sending again if delivery was unconfirmed or the draft reappears after reopening.
 **Skip for now** leaves the question open. **Not now** keeps the whole
 proposal for later and removes its actions from **Needs you**. Open the
-**Kept for later** row in Work to retry the review or answer remaining questions.
+**Kept for later** row in Work to recover the review or answer remaining questions.
 When ordinary Agreement is available, the row says **Ready to review**.
 Answering a question or receiving a newer proposal ends the deferral. On a ready
 proposal, **Change** beside **Agree and build** shows who will start and their

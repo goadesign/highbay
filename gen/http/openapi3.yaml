@@ -738,7 +738,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -760,7 +762,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -782,7 +786,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -804,7 +810,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -1254,6 +1262,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -1326,6 +1335,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -1869,7 +1879,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -1891,7 +1903,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -2328,6 +2342,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -2400,6 +2415,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -9732,7 +9748,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -9754,7 +9772,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -10176,6 +10196,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -10248,6 +10269,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -23936,7 +23958,7 @@ paths:
             tags:
                 - highbay
             summary: retry_design_review highbay
-            description: Make a Skeptic available for the current proposal's incomplete review. Highbay checks the exact owed review and whether the Skeptic stopped or could not start. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.
+            description: Start a Skeptic terminal for the current proposal's incomplete review. Highbay checks the exact owed review and starts a Skeptic terminal if a new session is still needed. The review remains owed until Highbay accepts the report.
             operationId: highbay#retry_design_review
             parameters:
                 - name: change_id
@@ -23950,14 +23972,23 @@ paths:
                   example: Totam laborum eum eligendi doloribus nobis voluptatem.
                 - name: review_id
                   in: path
-                  description: The retry_review_id returned on that proposal's Studio snapshot.
+                  description: The review ID in the retry offer on that proposal's Studio snapshot.
                   required: true
                   schema:
                     type: string
-                    description: The retry_review_id returned on that proposal's Studio snapshot.
+                    description: The review ID in the retry offer on that proposal's Studio snapshot.
                     example: review_zzfyiqx5rzacotkkrchx27jrqz
                     pattern: ^review_[a-z2-7]{26}$
                   example: review_zzfyiqx5rzacotkkrchx27jrqz
+            requestBody:
+                description: Request body for retry_design_review.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RetryDesignReviewRequestBody'
+                        example:
+                            request_revision: Quia suscipit est quod quo modi.
             responses:
                 "204":
                     description: No Content response.
@@ -26480,7 +26511,9 @@ paths:
                                         - Facilis ea recusandae nihil ut consequatur quam.
                                     state: unavailable
                                 request_revision: Exercitationem modi iure qui.
-                                retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                review_recovery:
+                                    action:
+                                        kind: reconnect
                                 service_contracts:
                                     - agent_tools:
                                         - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -28073,6 +28106,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -28145,6 +28179,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -28217,6 +28252,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -28289,6 +28325,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -36129,7 +36166,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -36151,7 +36190,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
-                                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: true
@@ -36579,6 +36620,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -36651,6 +36693,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -59532,6 +59575,58 @@ components:
                 outcome: released
             required:
                 - outcome
+        RetryDesignReviewRequestBody:
+            type: object
+            properties:
+                request_revision:
+                    type: string
+                    description: Exact proposal revision shown with the retry offer.
+                    example: Quia suscipit est quod quo modi.
+            description: Request body for retry_design_review.
+            example:
+                request_revision: Quia suscipit est quod quo modi.
+            required:
+                - request_revision
+        ReviewRecovery:
+            type: object
+            properties:
+                action:
+                    type: object
+                    description: The currently available recovery for this review.
+                    example:
+                        kind: reconnect
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - retry
+                            review_id:
+                                type: string
+                                description: Review waiting for the Skeptic's report.
+                                example: review_zzfyiqx5rzacotkkrchx27jrqz
+                                pattern: ^review_[a-z2-7]{26}$
+                          example:
+                            review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                          required:
+                            - review_id
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - reconnect
+                          example: {}
+                          required:
+                            - kind
+            description: The project owner can retry the exact review when the Skeptic stopped, or check the existing reviewer's connection when Highbay cannot confirm it.
+            example:
+                action:
+                    kind: reconnect
+            required:
+                - action
         ReviseChangePayload:
             type: object
             properties:
@@ -71994,11 +72089,8 @@ components:
                     type: string
                     description: Bound request_revision when subject_kind is proposal or confirmed.
                     example: Exercitationem modi iure qui.
-                retry_review_id:
-                    type: string
-                    description: Exact current proposal review that the owner can retry because its launch resolved and no Skeptic is available. The owner can pass it to retry_design_review even while other conditions block Agreement.
-                    example: review_zzfyiqx5rzacotkkrchx27jrqz
-                    pattern: ^review_[a-z2-7]{26}$
+                review_recovery:
+                    $ref: '#/components/schemas/ReviewRecovery'
                 service_contracts:
                     type: array
                     items:
@@ -75344,7 +75436,9 @@ components:
                         - Facilis ea recusandae nihil ut consequatur quam.
                     state: unavailable
                 request_revision: Exercitationem modi iure qui.
-                retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                review_recovery:
+                    action:
+                        kind: reconnect
                 service_contracts:
                     - agent_tools:
                         - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -78084,6 +78178,13 @@ components:
                     maxLength: 120
                 progress:
                     $ref: '#/components/schemas/TeamRoleProgress'
+                review_delivery:
+                    type: string
+                    description: Whether a registered Skeptic can receive review notices in Project channel. Absent for other roles.
+                    example: unconfirmed
+                    enum:
+                        - subscribed
+                        - unconfirmed
                 role:
                     type: string
                     description: Registered role.
@@ -78191,6 +78292,7 @@ components:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                review_delivery: unconfirmed
                 role: test_writer
                 service_key: cd
                 state: ended
@@ -78401,6 +78503,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78473,6 +78576,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78545,6 +78649,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78617,6 +78722,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78804,6 +78910,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -78876,6 +78983,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -78948,6 +79056,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -79020,6 +79129,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -88945,7 +89055,7 @@ components:
                             type:
                                 type: string
                                 enum:
-                                    - review_retry
+                                    - review_recovery
                             value:
                                 $ref: '#/components/schemas/WorkspaceProposal'
                           required:
@@ -88986,11 +89096,8 @@ components:
                     type: string
                     description: The proposed revision when state is proposal.
                     example: Qui incidunt aperiam quasi modi.
-                retry_review_id:
-                    type: string
-                    description: Exact incomplete review that the owner can retry because no Skeptic is available. Open the proposal at request_revision.
-                    example: review_zzfyiqx5rzacotkkrchx27jrqz
-                    pattern: ^review_[a-z2-7]{26}$
+                review_recovery:
+                    $ref: '#/components/schemas/ReviewRecovery'
                 state:
                     type: string
                     description: Current stage of the saved change.
@@ -89024,7 +89131,9 @@ components:
                     state: retry
                     strategy: leave_as_is
                 request_revision: Qui incidunt aperiam quasi modi.
-                retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                review_recovery:
+                    action:
+                        kind: reconnect
                 state: reading
                 summary: Nesciunt odit rerum molestias quos temporibus.
             required:
@@ -89421,7 +89530,9 @@ components:
                             state: retry
                             strategy: leave_as_is
                           request_revision: Qui incidunt aperiam quasi modi.
-                          retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                          review_recovery:
+                            action:
+                                kind: reconnect
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                         - action: none
@@ -89443,7 +89554,9 @@ components:
                             state: retry
                             strategy: leave_as_is
                           request_revision: Qui incidunt aperiam quasi modi.
-                          retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                          review_recovery:
+                            action:
+                                kind: reconnect
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design:
@@ -89850,7 +89963,9 @@ components:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
-                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
@@ -89872,7 +89987,9 @@ components:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
-                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design: true
@@ -90300,6 +90417,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -90372,6 +90490,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended

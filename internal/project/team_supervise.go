@@ -198,9 +198,9 @@ func (s *Server) reconcileManagedTerminalEvent(ctx context.Context, event hc.Eve
 	case hc.Finished, hc.Removed, hc.Lost:
 		s.recordObservedTerminalEnd(ctx, event.Terminal)
 	case hc.LabelsChanged:
-		for _, binding := range s.state.managedTerminalBindings() {
-			if event.Terminal == binding.address && !binding.matches(change.Labels, project) {
-				s.recordObservedTerminalEnd(ctx, binding.address)
+		for _, binding := range s.state.trackedTerminalBindings() {
+			if event.Terminal == binding.address && !binding.detached && !binding.matches(change.Labels, project) {
+				s.recordObservedTerminalRelease(ctx, binding.address)
 			}
 		}
 	}
@@ -212,7 +212,7 @@ func (s *Server) reconcileManagedTerminalEvent(ctx context.Context, event hc.Eve
 // the team lock, since the snapshot can predate a completed replacement.
 func (s *Server) reconcileManagedTerminalInventory(ctx context.Context) {
 	project := s.state.Record.ID
-	bindings := slices.DeleteFunc(s.state.managedTerminalBindings(), func(binding managedTerminalBinding) bool {
+	bindings := slices.DeleteFunc(s.state.trackedTerminalBindings(), func(binding managedTerminalBinding) bool {
 		return !s.team.observed.managedTerminalNeedsCheck(binding, project)
 	})
 	if len(bindings) == 0 {
@@ -238,8 +238,10 @@ func (s *Server) reconcileManagedTerminalInventory(ctx context.Context) {
 			teamOutage(ctx, "highbay.team.check_managed_terminal", "hc", err)
 			continue
 		}
-		if err != nil || terminal.State != hc.StateLive || !binding.matches(terminal.Labels, project) {
+		if err != nil || terminalProgramEnded(terminal) {
 			s.recordObservedTerminalEnd(ctx, binding.address)
+		} else if !binding.detached && !binding.matches(terminal.Labels, project) {
+			s.recordObservedTerminalRelease(ctx, binding.address)
 		}
 	}
 }
@@ -248,6 +250,14 @@ func (s *Server) reconcileManagedTerminalInventory(ctx context.Context) {
 func (s *Server) recordObservedTerminalEnd(ctx context.Context, terminal string) {
 	if err := s.state.confirmManagedTerminalEnded(terminal); err != nil {
 		teamOutage(ctx, "highbay.team.record_terminal_end", "project_state", err)
+	}
+}
+
+// recordObservedTerminalRelease records the label change without treating it
+// as a process exit. A subsequent Core end can still resolve the address.
+func (s *Server) recordObservedTerminalRelease(ctx context.Context, terminal string) {
+	if err := s.state.releaseManagedTerminal(terminal); err != nil {
+		teamOutage(ctx, "highbay.team.release_terminal", "project_state", err)
 	}
 }
 

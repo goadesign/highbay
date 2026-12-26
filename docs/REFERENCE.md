@@ -2724,17 +2724,16 @@ project. It shows its ordinary reconnect state for a lost connection.
   `ready_proposals` includes proposals that allow Agreement with an explicit
   review waiver. The `proposal` entry in `waiting` asks the owner to act when
   the proposal is ready for ordinary Agreement.
-  A `review_retry` entry asks the owner to open the exact proposal's Overview
-  when its reviewer couldn't start or stopped before submitting the review. It carries
-  the proposal's `change_id`, `request_revision`, and `summary`. To retry,
-  the owner uses the current review ID on Overview. Independent questions
-  can still show in `waiting` while a Skeptic is available.
+  A `review_recovery` entry opens the exact proposal's Overview when its
+  review needs a retry or Highbay cannot confirm that the Skeptic can receive
+  it. It carries the proposal's `change_id`, `request_revision`, and
+  `summary`. Independent questions can still show in `waiting` during review.
 - Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
   and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or
   merged agreement — `request_revision` names that exact proposed revision.
-  `retry_review_id` appears when the owner can retry the incomplete review from Work.
-  It stays available on the Work row when the owner keeps the proposal for later.
+  `review_recovery` names the action for the incomplete review at that
+  revision. It stays on the Work row when the owner keeps the proposal for later.
   When the owner chose **Not now**, `deferral.question_keys` lists the
   questions they can still answer when they reopen that revision, and
   `deferral.agreement_ready` reports whether ordinary Agreement can proceed
@@ -3206,7 +3205,7 @@ After updating an existing project, Highbay starts a new review for a waiting
 proposal whose earlier records cannot establish coverage of its current design.
 An existing Agreement and its findings remain available.
 
-If its Skeptic could not start or stopped before submitting, the owner can [retry the proposal’s review](#retry_design_review).
+If Highbay knows the Skeptic could not start or stopped before submitting, the owner can [retry the proposal’s review](#retry_design_review).
 
 | Refusal | When |
 | --- | --- |
@@ -3262,8 +3261,8 @@ If evaluation of the checked-out commit times out, the method returns
 | Subject identity (`subject_kind`, `head_commit`, and the card's `change_id`/`request_revision`) | Which exact design this overview describes, as selected by the input table above. |
 | `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the overview shows the last design that evaluated. |
-| `skeptic_status` | The saved review status for this revision. `running` records that the Skeptic started. Use `retry_review_id` to see whether the owner can retry the incomplete review. The status is `did_not_run` for `repository_head`. |
-| `retry_review_id` | The exact incomplete review that the owner can retry on the latest proposal when no Skeptic is available. |
+| `skeptic_status` | The saved review status for this revision. `running` records that the Skeptic started. The status is `did_not_run` for `repository_head`. |
+| `review_recovery` | The current proposal’s recovery action. `action.kind: retry` includes its exact `review_id`. `action.kind: reconnect` means the owner should check the Skeptic’s existing session and reconnect it to Project channel. |
 | `agreement_state` | The [agreement gate](#agreement-gate)'s verdict for the current proposal. Values are `ready`, `skeptic_running`, or `blocked`. |
 | `compared_with` | The baseline for the change list. Values are `none`, `base_commit`, or `confirmed_revision`. |
 | `head_verified` | `true` when the latest verification run of one of the owner's changes passed at `head_commit` or an approval names it. |
@@ -3647,10 +3646,11 @@ once instead of waiting for a new notice.
 #### `retry_design_review`
 
 The project owner sends `POST /studio/changes/{change_id}/reviews/{review_id}/retry`
-using the proposal’s `change_id` and the snapshot’s `retry_review_id`. Highbay
-checks that this exact incomplete review remains current and needs a Skeptic.
-The `204` response confirms a Skeptic can receive the assignment.
-The review remains owed until Highbay accepts its report.
+using the proposal’s `change_id` and retry action’s `review_id`, with the
+same proposal’s `request_revision` in the JSON body. Highbay checks that the
+exact review is still current and that the Skeptic can be started. A `204`
+means Highbay handled the retry. The review remains owed until Highbay
+accepts a report.
 
 | Refusal | When |
 | --- | --- |

@@ -1248,6 +1248,14 @@ export interface RestoreMissingWorkingCopyResponseBody {
   outcome: "released" | "held";
 }
 
+export interface RetryDesignReviewRequestBody {
+  request_revision: string;
+}
+
+export interface ReviewRecovery {
+  action: ({ "kind": "retry"; "review_id": string } | { "kind": "reconnect" });
+}
+
 export interface RevisedBriefWording {
   wording: string;
 }
@@ -1954,7 +1962,7 @@ export interface StudioSnapshot {
   repository_document_commit?: string;
   repository_documents?: RepositoryDocumentCatalog;
   request_revision?: string;
-  retry_review_id?: string;
+  review_recovery?: ReviewRecovery;
   service_contracts: StudioServiceContract[];
   services_views: StudioModelView[];
   skeptic_findings: SkepticFinding[];
@@ -2112,6 +2120,7 @@ export interface TeamRoleState {
   milestones?: ProgressMilestone[];
   observed_activity?: string;
   progress?: TeamRoleProgress;
+  review_delivery?: "subscribed" | "unconfirmed";
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
@@ -2587,7 +2596,7 @@ export interface WorkspaceAgentRequest {
 }
 
 export interface WorkspaceAttention {
-  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "person_question"; "value": PersonQuestionRequest } | { "type": "verdict"; "value": WorkspaceVerdict } | { "type": "review_retry"; "value": WorkspaceProposal });
+  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "person_question"; "value": PersonQuestionRequest } | { "type": "verdict"; "value": WorkspaceVerdict } | { "type": "review_recovery"; "value": WorkspaceProposal });
 }
 
 export interface WorkspaceChange {
@@ -2596,7 +2605,7 @@ export interface WorkspaceChange {
   deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
   request_revision?: string;
-  retry_review_id?: string;
+  review_recovery?: ReviewRecovery;
   state: "brief_saved" | "reading" | "proposal";
   summary: string;
 }
@@ -3003,10 +3012,7 @@ export interface GetStudioSnapshotRequest {
   "request_revision"?: string;
 }
 
-export interface RetryDesignReviewRequest {
-  "change_id": string;
-  "review_id": string;
-}
+export type RetryDesignReviewRequest = RetryDesignReviewRequestBody & { "change_id": string; "review_id": string };
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
 
@@ -3742,7 +3748,8 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
 }
 
 function encodeRetryDesignReview(request: RetryDesignReviewRequest): EncodedRequest {
-  return { path: "/studio/changes/" + encodeURIComponent(String(request.change_id)) + "/reviews/" + encodeURIComponent(String(request.review_id)) + "/retry", body: undefined };
+  const { change_id: _change_id, review_id: _review_id, ...payload } = request;
+  return { path: "/studio/changes/" + encodeURIComponent(String(request.change_id)) + "/reviews/" + encodeURIComponent(String(request.review_id)) + "/retry", body: JSON.stringify(payload) };
 }
 
 function encodeGetStudioSourceIndex(request: GetStudioSourceIndexRequest): EncodedRequest {
@@ -12334,6 +12341,66 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RetryDesignReviewRequestBody": {
+    "type": "object",
+    "required": [
+      "request_revision"
+    ],
+    "properties": {
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ReviewRecovery": {
+    "type": "object",
+    "required": [
+      "action"
+    ],
+    "properties": {
+      "action": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "review_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "retry"
+                ]
+              },
+              "review_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reconnect"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RevisedBriefWording": {
     "type": "object",
     "required": [
@@ -16000,8 +16067,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "request_revision": {
         "type": "string"
       },
-      "retry_review_id": {
-        "type": "string"
+      "review_recovery": {
+        "$ref": "#/$defs/ReviewRecovery"
       },
       "service_contracts": {
         "type": "array",
@@ -16812,6 +16879,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "progress": {
         "$ref": "#/$defs/TeamRoleProgress"
+      },
+      "review_delivery": {
+        "type": "string",
+        "enum": [
+          "subscribed",
+          "unconfirmed"
+        ]
       },
       "role": {
         "type": "string",
@@ -20230,7 +20304,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "review_retry"
+                  "review_recovery"
                 ]
               },
               "value": {
@@ -20273,8 +20347,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "request_revision": {
         "type": "string"
       },
-      "retry_review_id": {
-        "type": "string"
+      "review_recovery": {
+        "$ref": "#/$defs/ReviewRecovery"
       },
       "state": {
         "type": "string",

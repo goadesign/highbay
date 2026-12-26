@@ -4023,10 +4023,15 @@ func (c *Client) GetSkepticAssignment() goa.Endpoint {
 // highbay service retry_design_review server.
 func (c *Client) RetryDesignReview() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeRetryDesignReviewRequest(c.encoder)
 		decodeResponse = DecodeRetryDesignReviewResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRetryDesignReviewRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}

@@ -705,19 +705,32 @@ func (rev storedRevision) attemptedReviewID() *genhighbay.ReviewID {
 	return new(genhighbay.ReviewID(rev.skepticPass.ReviewID))
 }
 
-// retryableReviewID offers the attempted review after the team confirms its
-// Skeptic stopped or has no registered reviewer. A lost observation cannot
-// establish that an existing reviewer stopped.
-func retryableReviewID(reviewID *genhighbay.ReviewID, team *genhighbay.TeamSnapshot) *genhighbay.ReviewID {
+// reviewRecovery offers a retry after a confirmed stop or before a reviewer
+// has registered. A registered but unconfirmed reviewer needs a connection
+// check, while a reviewer starting up can finish joining without intervention.
+func reviewRecovery(reviewID *genhighbay.ReviewID, team *genhighbay.TeamSnapshot) *genhighbay.ReviewRecovery {
 	if reviewID == nil || team == nil {
 		return nil
 	}
 	for _, role := range team.Roles {
-		if role != nil && role.Role == "skeptic" && role.Availability != "stopped" {
-			return nil
+		if role == nil || role.Role != "skeptic" {
+			continue
 		}
+		if role.Availability == "stopped" {
+			break
+		}
+		unconfirmed := role.Availability == "unknown" ||
+			role.ReviewDelivery != nil && *role.ReviewDelivery == "unconfirmed"
+		if unconfirmed && role.State != "starting" {
+			return &genhighbay.ReviewRecovery{
+				Action: genhighbay.NewReviewRecoveryActionReconnect(&genhighbay.ReviewerConnection{}),
+			}
+		}
+		return nil
 	}
-	return reviewID
+	return &genhighbay.ReviewRecovery{
+		Action: genhighbay.NewReviewRecoveryActionRetry(&genhighbay.OwedProposalReview{ReviewID: *reviewID}),
+	}
 }
 
 // newSkepticPass allocates the durable identity of a review before the card publishes it.

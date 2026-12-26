@@ -16063,9 +16063,28 @@ func DecodeRetryDesignReviewRequest(mux goahttp.Muxer, decoder func(*http.Reques
 	return func(r *http.Request) (*highbay.RetryDesignReviewPayload, error) {
 		var payload *highbay.RetryDesignReviewPayload
 		var (
+			body RetryDesignReviewRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRetryDesignReviewRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
 			changeID string
 			reviewID string
-			err      error
 
 			params = mux.Vars(r)
 		)
@@ -16075,7 +16094,7 @@ func DecodeRetryDesignReviewRequest(mux goahttp.Muxer, decoder func(*http.Reques
 		if err != nil {
 			return payload, err
 		}
-		payload = NewRetryDesignReviewPayload(changeID, reviewID)
+		payload = NewRetryDesignReviewPayload(&body, changeID, reviewID)
 
 		return payload, nil
 	}
@@ -20136,6 +20155,10 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 		ObservedActivity:      v.ObservedActivity,
 		ChannelReadSeq:        v.ChannelReadSeq,
 	}
+	if v.ReviewDelivery != nil {
+		reviewDelivery := string(*v.ReviewDelivery)
+		res.ReviewDelivery = &reviewDelivery
+	}
 	if v.Choice != nil {
 		res.Choice = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v.Choice)
 	}
@@ -21794,13 +21817,12 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 		State:           v.State,
 		RequestRevision: v.RequestRevision,
 	}
-	if v.RetryReviewID != nil {
-		retryReviewID := string(*v.RetryReviewID)
-		res.RetryReviewID = &retryReviewID
-	}
 	if v.Action != nil {
 		action := string(*v.Action)
 		res.Action = &action
+	}
+	if v.ReviewRecovery != nil {
+		res.ReviewRecovery = marshalHighbayReviewRecoveryToReviewRecoveryResponseBody(v.ReviewRecovery)
 	}
 	if v.Deferral != nil {
 		res.Deferral = marshalHighbayProposalDeferralToProposalDeferralResponseBody(v.Deferral)
@@ -21808,6 +21830,57 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
 	}
+
+	return res
+}
+
+// marshalHighbayReviewRecoveryToReviewRecoveryResponseBody builds a value of
+// type *ReviewRecoveryResponseBody from a value of type
+// *highbay.ReviewRecovery.
+func marshalHighbayReviewRecoveryToReviewRecoveryResponseBody(v *highbay.ReviewRecovery) *ReviewRecoveryResponseBody {
+	res := &ReviewRecoveryResponseBody{}
+	if v.Action.Kind() != "" {
+		switch string(v.Action.Kind()) {
+		case "retry":
+			actual, _ := v.Action.AsRetry()
+			var obj *OwedProposalReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayOwedProposalReviewToOwedProposalReviewResponseBody(actual)
+			}
+			u := res.Action
+			u.SetRetry((*OwedProposalReviewResponseBody)(obj))
+			res.Action = u
+		case "reconnect":
+			actual, _ := v.Action.AsReconnect()
+			var obj *ReviewerConnectionResponseBody
+			if actual != nil {
+				obj = marshalHighbayReviewerConnectionToReviewerConnectionResponseBody(actual)
+			}
+			u := res.Action
+			u.SetReconnect((*ReviewerConnectionResponseBody)(obj))
+			res.Action = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayOwedProposalReviewToOwedProposalReviewResponseBody builds a
+// value of type *OwedProposalReviewResponseBody from a value of type
+// *highbay.OwedProposalReview.
+func marshalHighbayOwedProposalReviewToOwedProposalReviewResponseBody(v *highbay.OwedProposalReview) *OwedProposalReviewResponseBody {
+	res := &OwedProposalReviewResponseBody{
+		ReviewID: string(v.ReviewID),
+	}
+
+	return res
+}
+
+// marshalHighbayReviewerConnectionToReviewerConnectionResponseBody builds a
+// value of type *ReviewerConnectionResponseBody from a value of type
+// *highbay.ReviewerConnection.
+func marshalHighbayReviewerConnectionToReviewerConnectionResponseBody(v *highbay.ReviewerConnection) *ReviewerConnectionResponseBody {
+	res := &ReviewerConnectionResponseBody{}
 
 	return res
 }
@@ -22046,14 +22119,14 @@ func marshalHighbayWorkspaceAttentionToWorkspaceAttentionResponseBody(v *highbay
 			u := res.Request
 			u.SetVerdict((*WorkspaceVerdictResponseBody)(obj))
 			res.Request = u
-		case "review_retry":
-			actual, _ := v.Request.AsReviewRetry()
+		case "review_recovery":
+			actual, _ := v.Request.AsReviewRecovery()
 			var obj *WorkspaceProposalResponseBody
 			if actual != nil {
 				obj = marshalHighbayWorkspaceProposalToWorkspaceProposalResponseBody(actual)
 			}
 			u := res.Request
-			u.SetReviewRetry((*WorkspaceProposalResponseBody)(obj))
+			u.SetReviewRecovery((*WorkspaceProposalResponseBody)(obj))
 			res.Request = u
 		}
 	}

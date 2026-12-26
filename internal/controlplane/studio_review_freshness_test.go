@@ -391,7 +391,7 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			snapshot, err := reopened.GetStudioSnapshot(owner, snapshotRequest)
 			require.NoError(t, err)
 			require.Equal(t, "did_not_run", snapshot.SkepticStatus)
-			require.Equal(t, &freshReviewID, snapshot.RetryReviewID)
+			require.Equal(t, freshReviewID, recoveryReviewID(t, snapshot.ReviewRecovery))
 			require.NotNil(t, snapshot.Agreement)
 			require.Len(t, snapshot.DefectsToRecheck, tc.defects)
 
@@ -400,9 +400,9 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			overview, err := reopened.GetWorkspace(owner)
 			require.NoError(t, err)
 			require.Len(t, overview.Designing, 1)
-			require.Equal(t, &freshReviewID, overview.Designing[0].RetryReviewID)
+			require.Equal(t, freshReviewID, recoveryReviewID(t, overview.Designing[0].ReviewRecovery))
 			require.Len(t, overview.Waiting, 1)
-			retry, ok := overview.Waiting[0].Request.AsReviewRetry()
+			retry, ok := overview.Waiting[0].Request.AsReviewRecovery()
 			require.True(t, ok)
 			require.Equal(t, proposal.ChangeID, retry.ChangeID)
 			require.Equal(t, proposal.RequestRevision, retry.RequestRevision)
@@ -422,7 +422,7 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			require.Empty(t, attached.Waiting)
 			require.Equal(t, overview.ReadyProposals, attached.ReadyProposals)
 			require.Len(t, attached.Designing, 1)
-			require.Nil(t, attached.Designing[0].RetryReviewID)
+			require.Nil(t, attached.Designing[0].ReviewRecovery)
 			status, err = reopened.ProjectStatus(owner)
 			require.NoError(t, err)
 			require.Empty(t, status.Attention)
@@ -482,7 +482,7 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			})
 			require.Error(t, err, "an ordinary Agreement still needs the current review")
 			err = reopened.RetryDesignReview(owner, &genhighbay.RetryDesignReviewPayload{
-				ChangeID: proposal.ChangeID, ReviewID: oldReviewID,
+				ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, ReviewID: oldReviewID,
 			})
 			require.Equal(t, "conflict", goaErrorName(err))
 			if tc.defects > 0 {
@@ -509,7 +509,7 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 				owed, err := reopened.GetStudioSnapshot(owner, snapshotRequest)
 				require.NoError(t, err)
 				require.Equal(t, "running", owed.SkepticStatus)
-				require.Nil(t, owed.RetryReviewID)
+				require.Nil(t, owed.ReviewRecovery)
 				require.Equal(t, snapshot.Agreement, owed.Agreement, "a stale report cannot change what the owner sees")
 				running, err := reopened.GetWorkspace(owner)
 				require.NoError(t, err)
@@ -540,7 +540,7 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 				"failure": retryFailure, "failure_status": retryStatus,
 			}, `
 const search = "?change=" + input.change + "&revision=" + input.revision;
-const recoverySearch = search + "&focus=review-retry";
+const recoverySearch = search + "&focus=review-recovery";
 const page = await openPage(origin, { link: input.link });
 const findButton = (name) => page.$$("main button").find((button) => button.textContent.trim() === name);
 const loaded = (candidate) => candidate.text("main h1") === input.title;

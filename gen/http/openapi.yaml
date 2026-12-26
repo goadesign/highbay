@@ -6474,7 +6474,7 @@ paths:
             tags:
                 - highbay
             summary: retry_design_review highbay
-            description: Make a Skeptic available for the current proposal's incomplete review. Highbay checks the exact owed review and whether the Skeptic stopped or could not start. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.
+            description: Start a Skeptic terminal for the current proposal's incomplete review. Highbay checks the exact owed review and starts a Skeptic terminal if a new session is still needed. The review remains owed until Highbay accepts the report.
             operationId: highbay#retry_design_review
             parameters:
                 - name: change_id
@@ -6488,6 +6488,13 @@ paths:
                   required: true
                   type: string
                   pattern: ^review_[a-z2-7]{26}$
+                - name: retry_design_review_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRetryDesignReviewRequestBody'
+                    required:
+                        - request_revision
             responses:
                 "204":
                     description: No Content response.
@@ -46555,6 +46562,18 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRetryDesignReviewRequestBody:
+        title: HighbayRetryDesignReviewRequestBody
+        type: object
+        properties:
+            request_revision:
+                type: string
+                description: Exact proposal revision shown with the retry offer.
+                example: Quia suscipit est quod quo modi.
+        example:
+            request_revision: Quia suscipit est quod quo modi.
+        required:
+            - request_revision
     HighbayRetryDesignReviewTeamUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -62382,6 +62401,44 @@ definitions:
         required:
             - saved_commit
             - commit
+    ReviewRecovery:
+        title: ReviewRecovery
+        type: object
+        properties:
+            action:
+                type: object
+                description: The currently available recovery for this review.
+                example:
+                    kind: reconnect
+                anyOf:
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - retry
+                        review_id:
+                            type: string
+                            description: Review waiting for the Skeptic's report.
+                            example: review_zzfyiqx5rzacotkkrchx27jrqz
+                            pattern: ^review_[a-z2-7]{26}$
+                      required:
+                        - review_id
+                        - kind
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - reconnect
+                      required:
+                        - kind
+        description: The project owner can retry the exact review when the Skeptic stopped, or check the existing reviewer's connection when Highbay cannot confirm it.
+        example:
+            action:
+                kind: reconnect
+        required:
+            - action
     ReviseChangePayload:
         title: ReviseChangePayload
         type: object
@@ -74012,11 +74069,8 @@ definitions:
                 type: string
                 description: Bound request_revision when subject_kind is proposal or confirmed.
                 example: Exercitationem modi iure qui.
-            retry_review_id:
-                type: string
-                description: Exact current proposal review that the owner can retry because its launch resolved and no Skeptic is available. The owner can pass it to retry_design_review even while other conditions block Agreement.
-                example: review_zzfyiqx5rzacotkkrchx27jrqz
-                pattern: ^review_[a-z2-7]{26}$
+            review_recovery:
+                $ref: '#/definitions/ReviewRecovery'
             service_contracts:
                 type: array
                 items:
@@ -77362,7 +77416,9 @@ definitions:
                     - Facilis ea recusandae nihil ut consequatur quam.
                 state: unavailable
             request_revision: Exercitationem modi iure qui.
-            retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+            review_recovery:
+                action:
+                    kind: reconnect
             service_contracts:
                 - agent_tools:
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -79932,6 +79988,13 @@ definitions:
                 maxLength: 120
             progress:
                 $ref: '#/definitions/TeamRoleProgress'
+            review_delivery:
+                type: string
+                description: Whether a registered Skeptic can receive review notices in Project channel. Absent for other roles.
+                example: unconfirmed
+                enum:
+                    - subscribed
+                    - unconfirmed
             role:
                 type: string
                 description: Registered role.
@@ -80039,6 +80102,7 @@ definitions:
                       status: pending
                       title: m8
                 updated_at: "2014-03-11T06:07:44Z"
+            review_delivery: unconfirmed
             role: test_writer
             service_key: cd
             state: ended
@@ -80250,6 +80314,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80322,6 +80387,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80394,6 +80460,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80466,6 +80533,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80653,6 +80721,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -80725,6 +80794,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -80797,6 +80867,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -80869,6 +80940,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -89129,7 +89201,7 @@ definitions:
                         type:
                             type: string
                             enum:
-                                - review_retry
+                                - review_recovery
                         value:
                             $ref: '#/definitions/WorkspaceProposal'
                       required:
@@ -89171,11 +89243,8 @@ definitions:
                 type: string
                 description: The proposed revision when state is proposal.
                 example: Qui incidunt aperiam quasi modi.
-            retry_review_id:
-                type: string
-                description: Exact incomplete review that the owner can retry because no Skeptic is available. Open the proposal at request_revision.
-                example: review_zzfyiqx5rzacotkkrchx27jrqz
-                pattern: ^review_[a-z2-7]{26}$
+            review_recovery:
+                $ref: '#/definitions/ReviewRecovery'
             state:
                 type: string
                 description: Current stage of the saved change.
@@ -89209,7 +89278,9 @@ definitions:
                 state: retry
                 strategy: leave_as_is
             request_revision: Qui incidunt aperiam quasi modi.
-            retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+            review_recovery:
+                action:
+                    kind: reconnect
             state: reading
             summary: Nesciunt odit rerum molestias quos temporibus.
         required:
@@ -89610,7 +89681,9 @@ definitions:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
-                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
@@ -89632,7 +89705,9 @@ definitions:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
-                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design:
@@ -90039,7 +90114,9 @@ definitions:
                     state: retry
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
-                  retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                  review_recovery:
+                    action:
+                        kind: reconnect
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
                 - action: none
@@ -90061,7 +90138,9 @@ definitions:
                     state: retry
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
-                  retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                  review_recovery:
+                    action:
+                        kind: reconnect
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design: true
@@ -90489,6 +90568,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -90561,6 +90641,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended

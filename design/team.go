@@ -147,8 +147,14 @@ var RoleStatus = Type("RoleStatus", func() {
 
 // RoleAvailability identifies the session that can act for a project role.
 var RoleAvailability = Type("RoleAvailability", String, func() {
-	Description("Running means Highbay manages a live agent that can receive work or be restarted. Connected means an attached session receives work and the user controls it there. Stopped means the role can be started when eligible. Unknown means terminal evidence is unavailable and the user can check Herdr Core before trying again.")
+	Description("Running means Highbay manages a live agent. Connected means an attached session is reachable and the user controls it there. Stopped means the role can be started when eligible. Unknown means Highbay could not confirm the role's availability.")
 	Enum("running", "connected", "stopped", "unknown")
+})
+
+// ReviewDelivery is the current proof that the Skeptic can receive notices.
+var ReviewDelivery = Type("ReviewDelivery", String, func() {
+	Description("Subscribed means Chorus lists the Skeptic in Project channel and any managed terminal is verified. Unconfirmed means Highbay lacks that evidence.")
+	Enum("subscribed", "unconfirmed")
 })
 
 // TeamRoleState adds the role's availability to its observed activity.
@@ -156,6 +162,7 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Extend(RoleStatus)
 	Description("Current availability, terminal, activity, and assignment of one registered project role.")
 	Attribute("availability", RoleAvailability, "Current session available to act for this role, used to offer start, restart, or reconnect guidance.")
+	Attribute("review_delivery", ReviewDelivery, "Whether a registered Skeptic can receive review notices in Project channel. Absent for other roles.")
 	Attribute("first_turn_without_tools", Boolean, "Whether a running managed role finished its first assigned turn before making an admitted Highbay tool call. A later tool call clears this observation.")
 	Required("availability", "first_turn_without_tools")
 })

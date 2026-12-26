@@ -32,7 +32,7 @@ type ProposalAddress = { revision: string; saved?: true } & (
   { decision?: string; receipt?: AnswerReceiptAddress; walk?: never; design?: never; focus?: never } |
   { walk: WalkPosition; decision?: never; design?: never; receipt?: never; focus?: never } |
   { design: DesignPosition; decision?: never; walk?: never; receipt?: never; focus?: never } |
-  { focus: "review-retry"; saved?: never; decision?: never; receipt?: never; walk?: never; design?: never }
+  { focus: "review-recovery"; saved?: never; decision?: never; receipt?: never; walk?: never; design?: never }
 );
 
 // isProposalOverview identifies the proposal itself, with no focused reply,
@@ -171,8 +171,8 @@ export function addressFromURL(search: string): WorkspaceAddress {
         ? { kind: "update", updateID: update }
         : recorded ? { kind: "recorded", decisionKey: recorded } : undefined;
       const decision = query.get("decision") || undefined;
-      if (saved === undefined && decision === undefined && receipt === undefined && query.get("focus") === "review-retry") {
-        return { kind: "change", id: change, proposal: { revision, focus: "review-retry" } };
+      if (saved === undefined && decision === undefined && receipt === undefined && query.get("focus") === "review-recovery") {
+        return { kind: "change", id: change, proposal: { revision, focus: "review-recovery" } };
       }
       return { kind: "change", id: change, proposal: {
         revision, saved, decision, receipt,

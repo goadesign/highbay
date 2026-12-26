@@ -180,7 +180,7 @@ func TestSuperviseReconcilesAContendedTerminalGap(t *testing.T) {
 		return missedTerminalCore{TeamTerminals: core, delivered: missed}, nil
 	}
 	require.NoError(t, ensureSkepticForTest(server, t.Context()))
-	bindings := server.state.managedTerminalBindings()
+	bindings := server.state.trackedTerminalBindings()
 	require.Len(t, bindings, 1)
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -203,14 +203,14 @@ func TestSuperviseReconcilesAContendedTerminalGap(t *testing.T) {
 		fakes.core.updates <- hc.Missed{}
 		select {
 		case <-missed:
-			assert.Equal(t, bindings, server.state.managedTerminalBindings())
+			assert.Equal(t, bindings, server.state.trackedTerminalBindings())
 		case <-time.After(5 * time.Second):
 			t.Fatal("the missed update waited for the team lock")
 		}
 	}()
 
 	require.EventuallyWithT(t, func(probe *assert.CollectT) {
-		assert.Empty(probe, server.state.managedTerminalBindings(), "the same missed update must retire the binding")
+		assert.Empty(probe, server.state.trackedTerminalBindings(), "the same missed update must retire the binding")
 	}, 5*time.Second, 10*time.Millisecond)
 	skeptic := roleOf(t, server, "skeptic")
 	assert.Equal(t, genhighbay.RoleAvailability("stopped"), skeptic.Availability)

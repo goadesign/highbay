@@ -21,7 +21,7 @@ type (
 	// owner's retry, and whether Agreement can proceed with or without a waiver.
 	proposalRequest struct {
 		questions      []proposalQuestion
-		retryReviewID  *genhighbay.ReviewID
+		reviewRecovery *genhighbay.ReviewRecovery
 		agreementState string
 	}
 
@@ -332,15 +332,15 @@ func (c *ControlPlane) appendProposalRequests(
 ) error {
 	card := record.latest().card
 	request, err := c.proposalRequest(ctx, state.records, state.storyEvaluation.State, record, overview.Team)
-	row.RetryReviewID = request.retryReviewID
+	row.ReviewRecovery = request.reviewRecovery
 	deferral := row.Deferral
 	if deferral != nil {
 		deferral.AgreementReady = request.agreementState == "ready"
 	}
 	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
-	if request.retryReviewID != nil && deferral == nil {
+	if request.reviewRecovery != nil && deferral == nil {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-			Request: genhighbay.NewWorkspaceRequestReviewRetry(proposal),
+			Request: genhighbay.NewWorkspaceRequestReviewRecovery(proposal),
 		})
 	}
 	for _, question := range request.questions {
@@ -382,7 +382,7 @@ func (c *ControlPlane) proposalRequest(
 ) (proposalRequest, error) {
 	var request proposalRequest
 	revision := record.latest()
-	request.retryReviewID = retryableReviewID(revision.attemptedReviewID(), team)
+	request.reviewRecovery = reviewRecovery(revision.attemptedReviewID(), team)
 	card := revision.card
 	workflow, err := record.revisionWorkflow(revision)
 	if err != nil {

@@ -729,7 +729,7 @@ export async function readSelectedChange(
     options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === true;
   const pinEarlierDesign = changed && !opened.saved && (
     openedReference || options.returningToDesignReading?.(walkReading) === true ||
-    ((opened.focus === "review-retry" || returningToOverview) && !options.editingProposal(current))
+    ((opened.focus === "review-recovery" || returningToOverview) && !options.editingProposal(current))
   );
   const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current);
   const retain = existing?.brief.change_id === current.id &&
@@ -799,7 +799,7 @@ export async function readSelectedChange(
     } };
   }
   const followAddress = pinEarlierDesign
-    ? { ...current, proposal: opened.focus === "review-retry"
+    ? { ...current, proposal: opened.focus === "review-recovery"
       ? { revision: opened.revision, saved: true }
       : { ...opened, saved: true } } satisfies WorkspaceAddress
     : changed && !opened.saved ? followProposal(current, published, resolved) : undefined;

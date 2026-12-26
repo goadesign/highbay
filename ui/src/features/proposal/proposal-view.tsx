@@ -23,7 +23,7 @@ import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
 import type { Outcome } from "../../transport";
-import { savedUpdateAnswers, type DesignNoteDraft, type WorkspaceActionAvailability, type WorkspaceRequest } from "../../workspace-route";
+import { savedUpdateAnswers, type DesignNoteDraft, type WorkspaceActionAvailability } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, EarlierDecision, appliedFinalizedPromise, focusQuestionAfterDiscard, nextUnansweredDecisionKey,
   proposalQuestions, type ProposalQuestionItem,
@@ -31,7 +31,7 @@ import {
 import { ProposalAgreement, ProposalDesignChecks, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
 import { ProposalFlows, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
-import { ProposalReviewRetry } from "./proposal-review-retry";
+import { ProposalReviewRecovery, type ProposalReviewRecoveryProps } from "./proposal-review-recovery";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./review-record";
 import { finishInlineAnswer, proposalAnswerDrafts } from "./proposal-answer-drafts";
 import { AnswerReceipt, ReceiptEditorActions, ReceiptEditorNotice, proposalAnswerReview, receiptChoiceSelected,
@@ -90,7 +90,7 @@ interface ProposalViewProps {
   openCurrent?: OpenDesignAction;
   onOpenAgreed?: () => void;
   agreement: ProposalAgreementProps;
-  reviewRetry?: { reviewID: string; request: WorkspaceRequest; onRefresh: () => Promise<boolean>; availability: WorkspaceActionAvailability };
+  reviewRecovery?: Omit<ProposalReviewRecoveryProps, "changeID" | "revision" | "secondary">;
   walkFlows: StudioFlow[];
   walkAddress: (position: WalkPosition) => WorkspaceAddress;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
@@ -121,7 +121,7 @@ export function ProposalView({
   questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   availability, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, reviewRetry, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
+  agreement, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -651,8 +651,9 @@ export function ProposalView({
   };
 
   const statusNotices = <>
-    {reviewRetry === undefined ? null : (
-      <ProposalReviewRetry key={reviewRetry.reviewID} changeID={changeID} {...reviewRetry}
+    {reviewRecovery === undefined ? null : (
+      <ProposalReviewRecovery key={reviewRecovery.action.kind === "retry" ? reviewRecovery.action.review_id : revision.request_revision}
+        changeID={changeID} revision={revision.request_revision} {...reviewRecovery}
         secondary={questionCard !== null || editingAnswer !== undefined} />
     )}
     {savedReceipt === null ? updateNotice : undefined}

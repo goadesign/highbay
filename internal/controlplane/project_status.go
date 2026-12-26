@@ -307,7 +307,10 @@ func (c *ControlPlane) projectStatusCardAttention(
 		span.SetStatus(codes.Error, "read proposal agreement")
 	}
 	switch {
-	case request.retryReviewID != nil:
+	case request.reviewRecovery != nil:
+		if _, reconnect := request.reviewRecovery.Action.AsReconnect(); reconnect {
+			return "Check the Skeptic’s connection from the proposal’s Overview."
+		}
 		return "Retry the design review from the proposal’s Overview."
 	case slices.ContainsFunc(request.questions, func(q proposalQuestion) bool { return !q.reviewsAgreement }):
 		return "Answer the proposal’s questions."

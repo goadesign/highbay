@@ -6822,7 +6822,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: var(--r-lg);
     background: var(--surface);
   }
-  .design-studio-head > [data-review-retry] {
+  .design-studio-head > [data-review-recovery] {
     max-inline-size: 75ch;
   }
   .review-summary h2 {
@@ -46567,7 +46567,7 @@ if (walk !== void 0) return { kind: "change", id: change, proposal: { revision, 
 let design2 = designFromURL(query, !0);
 if (design2 !== void 0) return { kind: "change", id: change, proposal: { revision, saved, design: design2 } };
 let update = query.get("answer-update"), recorded = query.get("recorded-answer"), receipt = update ? { kind: "update", updateID: update } : recorded ? { kind: "recorded", decisionKey: recorded } : void 0, decision = query.get("decision") || void 0;
-return saved === void 0 && decision === void 0 && receipt === void 0 && query.get("focus") === "review-retry" ? { kind: "change", id: change, proposal: { revision, focus: "review-retry" } } : { kind: "change", id: change, proposal: {
+return saved === void 0 && decision === void 0 && receipt === void 0 && query.get("focus") === "review-recovery" ? { kind: "change", id: change, proposal: { revision, focus: "review-recovery" } } : { kind: "change", id: change, proposal: {
 revision,
 saved,
 decision,
@@ -95870,14 +95870,14 @@ design: { kind: "document", update: request.value.update_id }
 } : {
 kind: "change",
 id: request.value.change_id,
-proposal: request.type === "review_retry" ? {
+proposal: request.type === "review_recovery" ? {
 revision: request.value.request_revision,
-focus: "review-retry"
+focus: "review-recovery"
 } : {
 revision: request.value.request_revision,
 decision: request.type === "question" ? request.value.decision_key : void 0
 }
-}, badgeVariant = request.type === "design_update" || request.type === "review_retry" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : request.type === "review_retry" ? "Review incomplete. Retry review" : "Review proposal";
+}, badgeVariant = request.type === "design_update" || request.type === "review_recovery" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : request.type === "review_recovery" ? "Review incomplete" : "Review proposal";
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(
 WorkspaceLink,
 {
@@ -96034,7 +96034,7 @@ let { kind, handle } = request.value;
 return "agent:".concat(kind, ":").concat(handle);
 }
 let key = "".concat(request.value.change_id, "/").concat(request.type);
-return request.type === "design_update" ? "".concat(key, "/").concat(request.value.update_id) : request.type === "question" ? "".concat(key, "/").concat(request.value.decision_key) : request.type === "verdict" ? "".concat(key, "/").concat(request.value.run_id) : request.type === "review_retry" ? "".concat(key, "/").concat(request.value.request_revision) : key;
+return request.type === "design_update" ? "".concat(key, "/").concat(request.value.update_id) : request.type === "question" ? "".concat(key, "/").concat(request.value.decision_key) : request.type === "verdict" ? "".concat(key, "/").concat(request.value.run_id) : request.type === "review_recovery" ? "".concat(key, "/").concat(request.value.request_revision) : key;
 }
 
 var import_react32 = __toESM(require_react());
@@ -104684,7 +104684,8 @@ let search = query.toString();
 return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: void 0 };
 }
 function encodeRetryDesignReview(request) {
-return { path: "/studio/changes/" + encodeURIComponent(String(request.change_id)) + "/reviews/" + encodeURIComponent(String(request.review_id)) + "/retry", body: void 0 };
+let { change_id: _change_id, review_id: _review_id, ...payload } = request;
+return { path: "/studio/changes/" + encodeURIComponent(String(request.change_id)) + "/reviews/" + encodeURIComponent(String(request.review_id)) + "/retry", body: JSON.stringify(payload) };
 }
 function encodeGetStudioSourceIndex(request) {
 return { path: "/studio/source-index", body: JSON.stringify(request) };
@@ -113057,6 +113058,66 @@ enum: [
 },
 additionalProperties: !1
 },
+RetryDesignReviewRequestBody: {
+type: "object",
+required: [
+"request_revision"
+],
+properties: {
+request_revision: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+ReviewRecovery: {
+type: "object",
+required: [
+"action"
+],
+properties: {
+action: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"review_id",
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
+"retry"
+]
+},
+review_id: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
+"reconnect"
+]
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
 RevisedBriefWording: {
 type: "object",
 required: [
@@ -116723,8 +116784,8 @@ $ref: "#/$defs/RepositoryDocumentCatalog"
 request_revision: {
 type: "string"
 },
-retry_review_id: {
-type: "string"
+review_recovery: {
+$ref: "#/$defs/ReviewRecovery"
 },
 service_contracts: {
 type: "array",
@@ -117535,6 +117596,13 @@ type: "string"
 },
 progress: {
 $ref: "#/$defs/TeamRoleProgress"
+},
+review_delivery: {
+type: "string",
+enum: [
+"subscribed",
+"unconfirmed"
+]
 },
 role: {
 type: "string",
@@ -120953,7 +121021,7 @@ properties: {
 type: {
 type: "string",
 enum: [
-"review_retry"
+"review_recovery"
 ]
 },
 value: {
@@ -120996,8 +121064,8 @@ $ref: "#/$defs/BriefDelivery"
 request_revision: {
 type: "string"
 },
-retry_review_id: {
-type: "string"
+review_recovery: {
+$ref: "#/$defs/ReviewRecovery"
 },
 state: {
 type: "string",
@@ -124242,18 +124310,18 @@ children: [
 workspace.designing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("section", { className: "project-band", "aria-label": "Requests and designs", children: [
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("h2", { children: "Requests and designs" }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("ul", { className: "workspace-rows", children: workspace.designing.map((change) => {
-let reviewNeedsRetry = change.retry_review_id !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, kept = change.deferral, count3 = kept?.question_keys.length ?? 0, keptLabel = kept === void 0 ? void 0 : [
+let reviewIncomplete = change.review_recovery !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, kept = change.deferral, count3 = kept?.question_keys.length ?? 0, keptLabel = kept === void 0 ? void 0 : [
 "Kept for later",
 ...count3 === 0 ? [] : ["".concat(count3, " ").concat(count3 === 1 ? "question" : "questions")],
-...reviewNeedsRetry ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []
-].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, review = change.state === "proposal" && kept === void 0 && !reviewNeedsRetry && !inOpenBuild && proposalRequest === void 0 ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id && proposal.request_revision === change.request_revision) : void 0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewNeedsRetry ? "Review incomplete" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design";
+...reviewIncomplete ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []
+].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, review = change.state === "proposal" && kept === void 0 && !reviewIncomplete && !inOpenBuild && proposalRequest === void 0 ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id && proposal.request_revision === change.request_revision) : void 0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design";
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 ProjectChangeRow,
 {
 change,
 state: keptLabel ?? rowState,
 kept: kept !== void 0,
-proposalRevision: reviewNeedsRetry || inOpenBuild || kept !== void 0 ? change.request_revision : void 0,
+proposalRevision: reviewIncomplete || inOpenBuild || kept !== void 0 ? change.request_revision : void 0,
 review,
 onNavigate
 },
@@ -124282,7 +124350,7 @@ setAside2
 ] });
 }
 function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunID, kept, onNavigate }) {
-let revision = review?.request_revision ?? proposalRevision, address = verdictRunID !== void 0 ? { kind: "verdict", id: change.change_id, runID: verdictRunID } : revision !== void 0 ? { kind: "change", id: change.change_id, proposal: change.retry_review_id === void 0 ? { revision } : { revision, focus: "review-retry" } } : { kind: "change", id: change.change_id };
+let revision = review?.request_revision ?? proposalRevision, address = verdictRunID !== void 0 ? { kind: "verdict", id: change.change_id, runID: verdictRunID } : revision !== void 0 ? { kind: "change", id: change.change_id, proposal: change.review_recovery === void 0 ? { revision } : { revision, focus: "review-recovery" } } : { kind: "change", id: change.change_id };
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 "li",
 {
@@ -126136,7 +126204,7 @@ let published = savedProposal ?? card, changed = opened !== void 0 && opened.rev
 kind: "change",
 id: current.id,
 proposal: { revision: opened.revision, walk: opened.walk }
-}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || (opened.focus === "review-retry" || returningToOverview) && !options.editingProposal(current)), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
+}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || (opened.focus === "review-recovery" || returningToOverview) && !options.editingProposal(current)), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
 if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
@@ -126181,7 +126249,7 @@ kind: "change",
 id: current.id,
 proposal: { revision: requested, receipt: { kind: "update", updateID: update.update_id } }
 } };
-let followAddress = pinEarlierDesign ? { ...current, proposal: opened.focus === "review-retry" ? { revision: opened.revision, saved: !0 } : { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
+let followAddress = pinEarlierDesign ? { ...current, proposal: opened.focus === "review-recovery" ? { revision: opened.revision, saved: !0 } : { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }
 function stageKeyFor(stage) {
@@ -143474,11 +143542,16 @@ var import_jsx_runtime120 = __toESM(require_jsx_runtime());
 function agreementUnfinishedFlows({ state, blocker, coverage }) {
 return blocker === void 0 && (state === "ready" || state === "skeptic_running") ? coverage.flows.filter((flow) => coverage.affectedFlowKeys.has(flow.key) && !flow.complete) : [];
 }
+function pendingReviewText(status, connecting) {
+if (!(status !== "running" && status !== "pending"))
+return connecting ? "Waiting for the Skeptic to join Project channel." : "Waiting for the Skeptic.";
+}
 function ProposalAgreement(props) {
 let {
 state,
 reviewID,
 reviewStatus,
+reviewConnecting,
 prominent,
 availability,
 pending,
@@ -143500,7 +143573,7 @@ walkAction,
 moreActions,
 reassurance,
 request
-} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, reviewNote = reviewing ? reviewStatus === "running" || reviewStatus === "pending" ? "Waiting for the Skeptic." : void 0 : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : void 0, [controls, setControls] = (0, import_react89.useState)({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, reviewNote = reviewing ? pendingReviewText(reviewStatus, reviewConnecting) : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : void 0, [controls, setControls] = (0, import_react89.useState)({ revision, reviewID, reviewing, early: !1, expanded: !1 });
 (controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) && setControls({ revision, reviewID, reviewing, early: !1, expanded: !1 });
 let earlyOpen = reviewing && reviewID !== void 0 && controls.reviewID === reviewID && controls.early, [filesPane, setFilesPane] = (0, import_react89.useState)(), blockerID = (0, import_react89.useId)(), coverageID = (0, import_react89.useId)(), flowListID = (0, import_react89.useId)(), earlierIDs = {
 consequence: (0, import_react89.useId)(),
@@ -144135,25 +144208,48 @@ flow.examples.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime122.js
 
 var import_react91 = __toESM(require_react());
 var import_jsx_runtime123 = __toESM(require_jsx_runtime());
-function ProposalReviewRetry({ changeID, reviewID, request, onRefresh, availability, secondary }) {
-let [starting, setStarting] = (0, import_react91.useState)(!1), [available, setAvailable] = (0, import_react91.useState)(!1), [failure2, setFailure] = (0, import_react91.useState)();
-async function retry(button) {
+function currentReviewRecovery(work, proposal) {
+let current = proposal?.action, listed = work?.action;
+if (!(current === void 0 || listed === void 0 || current.kind !== listed.kind) && !(current.kind === "retry" && listed.kind === "retry" && current.review_id !== listed.review_id))
+return current;
+}
+function ProposalReviewRecoveryLink({ action, changeID, revision, onNavigate }) {
+return /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(import_jsx_runtime123.Fragment, { children: [
+"The independent review is incomplete.",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+address: { kind: "change", id: changeID, proposal: { revision, focus: "review-recovery" } },
+onNavigate,
+children: action.kind === "retry" ? "Retry review in Overview" : "Check connection in Overview"
+}
+)
+] });
+}
+function ProposalReviewRecovery({ action, changeID, revision, request, onRefresh, availability, secondary }) {
+let [starting, setStarting] = (0, import_react91.useState)(!1), [requested, setRequested] = (0, import_react91.useState)(!1), [failure2, setFailure] = (0, import_react91.useState)();
+async function retry(button, reviewID) {
 setStarting(!0), setFailure(void 0);
 try {
-let result = await request("retry_design_review", { change_id: changeID, review_id: reviewID });
+let result = await request("retry_design_review", { change_id: changeID, request_revision: revision, review_id: reviewID });
 if (result.ok || result.status === 409) {
 if (button === document.activeElement) {
 let main = button.closest("main");
 (main?.querySelector("h1:not(.highbay-visually-hidden), .ui-question-card h2[tabindex='-1']") ?? main?.closest("#highbay-workspace-view"))?.focus({ preventScroll: !0 });
 }
-result.ok && setAvailable(!0), await onRefresh();
+result.ok && setRequested(!0), await onRefresh();
 }
 result.ok || setFailure(result.message);
 } finally {
 setStarting(!1);
 }
 }
-return available ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { className: "overview-status", role: "status", children: "Waiting for the Skeptic." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-retry": "", children: [
+return action.kind === "reconnect" ? /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-recovery": "", children: [
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "Highbay cannot confirm that the Skeptic can receive this review." }),
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { children: "Open the Skeptic\u2019s terminal from Agents, or reopen their original session, and reconnect it to Project channel." })
+] }) : requested ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { className: "overview-status", role: "status", children: "Review retry requested." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-recovery": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "The independent review is incomplete." }),
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "alert", children: failure2 }),
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
@@ -144163,7 +144259,7 @@ variant: secondary ? "secondary" : "primary",
 availability,
 busy: starting,
 busyLabel: "Retrying review\u2026",
-onClick: (event) => void retry(event.currentTarget),
+onClick: (event) => void retry(event.currentTarget, action.review_id),
 children: "Retry review"
 }
 )
@@ -144625,7 +144721,7 @@ onSendUnsentAnswer,
 openCurrent,
 onOpenAgreed,
 agreement,
-reviewRetry,
+reviewRecovery,
 walkFlows,
 walkAddress,
 designAddress,
@@ -145070,14 +145166,15 @@ onClose: closeDetail
 kind
 ) : null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime125.jsxs)(import_jsx_runtime125.Fragment, { children: [
-reviewRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime125.jsx)(
-ProposalReviewRetry,
+reviewRecovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime125.jsx)(
+ProposalReviewRecovery,
 {
 changeID,
-...reviewRetry,
+revision: revision.request_revision,
+...reviewRecovery,
 secondary: questionCard !== null || editingAnswer !== void 0
 },
-reviewRetry.reviewID
+reviewRecovery.action.kind === "retry" ? reviewRecovery.action.review_id : revision.request_revision
 ),
 savedReceipt === null ? updateNotice : void 0,
 openEdit?.keptNewerDraft ? /* @__PURE__ */ (0, import_jsx_runtime125.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
@@ -146352,19 +146449,7 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), retryReviewID = editableFeedback && workProposal?.retry_review_id === design.snapshot.retry_review_id ? workProposal?.retry_review_id : void 0, reviewStatus = design.snapshot.retry_review_id === void 0 ? design.snapshot.skeptic_status : void 0, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = retryReviewID === void 0 ? editableFeedback && (reviewStatus === "pending" || reviewStatus === "running") ? "Waiting for the Skeptic." : void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsxs)(import_jsx_runtime129.Fragment, { children: [
-"The independent review is incomplete.",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
-WorkspaceLink,
-{
-variant: "accent",
-address: { kind: "change", id: changeID, proposal: { revision: requestRevision, focus: "review-retry" } },
-onNavigate: navigateWithinProposal,
-children: "Retry review in Overview"
-}
-)
-] }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_retry" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewConnecting = workspace.team.roles.some((role) => role.role === "skeptic" && role.state === "starting" && role.review_delivery === "unconfirmed"), navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewConnecting) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
@@ -146372,6 +146457,7 @@ title: design.snapshot.service_contracts.find((service) => service.service_key =
 state: currentDesign ? readiness?.state : void 0,
 reviewID: currentDesign ? readiness?.review_id : void 0,
 reviewStatus: currentDesign ? reviewStatus : void 0,
+reviewConnecting,
 availability: Object.values(waiting2).some((requests) => requests.length > 0) ? "unavailable" : proposalAvailability,
 pending: agreementPhase,
 admission: buildRecovery === void 0 ? void 0 : {
@@ -146508,8 +146594,8 @@ surface: "card"
 ),
 privateSources: /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(BriefSources, { sources: brief.outcomes?.direction.source_reads }),
 agreement,
-reviewRetry: retryReviewID === void 0 ? void 0 : {
-reviewID: retryReviewID,
+reviewRecovery: recovery === void 0 ? void 0 : {
+action: recovery,
 request,
 onRefresh,
 availability: subjectError !== null || selected.newerProposal !== void 0 ? "unavailable" : actionAvailability

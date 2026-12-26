@@ -5232,8 +5232,18 @@ func BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBody *strin
 
 // BuildRetryDesignReviewPayload builds the payload for the highbay
 // retry_design_review endpoint from CLI flags.
-func BuildRetryDesignReviewPayload(highbayRetryDesignReviewChangeID *string, highbayRetryDesignReviewReviewID *string) (*highbay.RetryDesignReviewPayload, error) {
+func BuildRetryDesignReviewPayload(highbayRetryDesignReviewBody *string, highbayRetryDesignReviewChangeID *string, highbayRetryDesignReviewReviewID *string) (*highbay.RetryDesignReviewPayload, error) {
 	var err error
+	var body RetryDesignReviewRequestBody
+	{
+		if highbayRetryDesignReviewBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRetryDesignReviewBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"request_revision\": \"Quia suscipit est quod quo modi.\"\n   }'")
+		}
+	}
 	var changeID string
 	{
 		if highbayRetryDesignReviewChangeID == nil {
@@ -5252,7 +5262,9 @@ func BuildRetryDesignReviewPayload(highbayRetryDesignReviewChangeID *string, hig
 			return nil, err
 		}
 	}
-	v := &highbay.RetryDesignReviewPayload{}
+	v := &highbay.RetryDesignReviewPayload{
+		RequestRevision: body.RequestRevision,
+	}
 	v.ChangeID = changeID
 	v.ReviewID = highbay.ReviewID(reviewID)
 

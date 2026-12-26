@@ -24,8 +24,9 @@ import { unsentAnswerMessage, type UnsentProposalAnswer } from "./features/propo
 import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ProposalView } from "./features/proposal/proposal-view";
+import { ProposalReviewRecoveryLink, currentReviewRecovery } from "./features/proposal/proposal-review-recovery";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
-import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { agreementUnfinishedFlows, pendingReviewText, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
 import type { CorrectionRow } from "./domain/corrections";
@@ -720,15 +721,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const retry = buildRecovery?.retry;
     const readiness = design.snapshot.agreement;
     const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
-    const retryReviewID = editableFeedback && workProposal?.retry_review_id === design.snapshot.retry_review_id ? workProposal?.retry_review_id : undefined;
-    const reviewStatus = design.snapshot.retry_review_id === undefined ? design.snapshot.skeptic_status : undefined;
+    const recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : undefined;
+    const reviewStatus = design.snapshot.review_recovery === undefined ? design.snapshot.skeptic_status : undefined;
+    const reviewConnecting = workspace.team.roles.some((role) => role.role === "skeptic" && role.state === "starting" && role.review_delivery === "unconfirmed");
     const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
-    const reviewRecovery = retryReviewID === undefined
-      ? editableFeedback && (reviewStatus === "pending" || reviewStatus === "running") ? "Waiting for the Skeptic." : undefined :
-      <>The independent review is incomplete.{" "}<WorkspaceLink variant="accent"
-        address={{ kind: "change", id: changeID, proposal: { revision: requestRevision, focus: "review-retry" } }}
-        onNavigate={navigateWithinProposal}>Retry review in Overview</WorkspaceLink></>;
-    const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_retry" || request.type === "question" ||
+    const reviewRecovery = recovery === undefined
+      ? editableFeedback ? pendingReviewText(reviewStatus, reviewConnecting) : undefined
+      : <ProposalReviewRecoveryLink action={recovery} changeID={changeID} revision={requestRevision} onNavigate={navigateWithinProposal} />;
+    const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_recovery" || request.type === "question" ||
       request.type === "proposal") && request.value.change_id === changeID && request.value.request_revision === requestRevision);
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
@@ -739,6 +739,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       state: currentDesign ? readiness?.state : undefined,
       reviewID: currentDesign ? readiness?.review_id : undefined,
       reviewStatus: currentDesign ? reviewStatus : undefined,
+      reviewConnecting,
       availability: Object.values(waiting).some((requests) => requests.length > 0) ? "unavailable" : proposalAvailability,
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
@@ -867,8 +868,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         )}
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
-        reviewRetry={retryReviewID === undefined ? undefined : {
-          reviewID: retryReviewID, request, onRefresh,
+        reviewRecovery={recovery === undefined ? undefined : {
+          action: recovery, request, onRefresh,
           availability: subjectError !== null || selected.newerProposal !== undefined ? "unavailable" : actionAvailability,
         }}
         walkFlows={walkFlows}

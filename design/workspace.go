@@ -13,7 +13,7 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
-	Attribute("retry_review_id", ReviewID, "Exact incomplete review that the owner can retry because no Skeptic is available. Open the proposal at request_revision.")
+	Attribute("review_recovery", ReviewRecovery, "How to recover the incomplete review for the exact proposal at request_revision.")
 	Attribute("deferral", ProposalDeferral, "Work status for this exact proposal when the owner keeps it for later.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
@@ -54,6 +54,31 @@ var WorkspaceOpenBuild = Type("WorkspaceOpenBuild", func() {
 	Attribute("target_progress", BuildTargetProgress, "Accepted target the owner sees before adding agreements or pausing build work.")
 	Attribute("checked_slices", Int, "The number of service slices whose checks passed; omitted when the build has no service slices.", func() { Minimum(0) })
 	Attribute("total_slices", Int, "The number of service slices in this build; omitted when the build has no service slices.", func() { Minimum(1) })
+})
+
+// ReviewRecovery identifies the next available action for an incomplete review.
+var ReviewRecovery = Type("ReviewRecovery", func() {
+	Description("The project owner can retry the exact review when the Skeptic stopped, or check the existing reviewer's connection when Highbay cannot confirm it.")
+	OneOf("action", "The currently available recovery for this review.", func() {
+		TypeName("ReviewRecoveryAction")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("retry", OwedProposalReview)
+		Attribute("reconnect", ReviewerConnection)
+	})
+	Required("action")
+})
+
+// OwedProposalReview names the review to leave pending while a Skeptic starts.
+var OwedProposalReview = Type("OwedProposalReview", func() {
+	Description("The exact proposal review the owner can retry starting without changing the proposal or its Agreement.")
+	Attribute("review_id", ReviewID, "Review waiting for the Skeptic's report.")
+	Required("review_id")
+})
+
+// ReviewerConnection asks the owner to check the existing reviewer's session.
+var ReviewerConnection = Type("ReviewerConnection", func() {
+	Description("Highbay could not confirm that the existing reviewer can receive work. Check the Skeptic's session and reconnect it to Project channel if available.")
 })
 
 // WorkspaceProposal identifies a saved proposal by change and revision.
@@ -128,7 +153,7 @@ var WorkspaceAttention = Type("WorkspaceAttention", func() {
 		Attribute("working_copy_review", WorkspaceWorkingCopyReview)
 		Attribute("person_question", PersonQuestionRequest)
 		Attribute("verdict", WorkspaceVerdict)
-		Attribute("review_retry", WorkspaceProposal, "Open this exact proposal's Overview to retry starting its Skeptic.")
+		Attribute("review_recovery", WorkspaceProposal, "Open this exact proposal's Overview to recover its incomplete review.")
 	})
 	Required("request")
 })

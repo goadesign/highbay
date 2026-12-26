@@ -1477,7 +1477,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     }
   });
   await t.test("a retry link keeps the proposal it names after replacement", async () => {
-    const page = { kind: "change", id: "refunds", proposal: { revision: "refunds@1", focus: "review-retry" } };
+    const page = { kind: "change", id: "refunds", proposal: { revision: "refunds@1", focus: "review-recovery" } };
     const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
     const latest = { unreadable: [], waiting: [], merged: [], agreement_summaries: [],
       designing: [{ change_id: "refunds", state: "proposal", request_revision: "refunds@2" }] };

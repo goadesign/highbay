@@ -22,8 +22,8 @@ type skepticLaunch struct {
 }
 
 // RetryDesignReview lets the project owner recover the exact incomplete
-// review on offer. A successful retry makes a Skeptic available for assignment.
-// It leaves the review owed and cannot change the proposal or its Agreement.
+// review on offer. It checks whether a Skeptic terminal still needs to
+// start. The review remains owed for the same proposal and Agreement.
 func (c *ControlPlane) RetryDesignReview(ctx context.Context, p *genhighbay.RetryDesignReviewPayload) error {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
@@ -42,14 +42,15 @@ func (c *ControlPlane) RetryDesignReview(ctx context.Context, p *genhighbay.Retr
 			return genhighbay.MakeConflict(errors.New("Open the current proposal before retrying its review."))
 		}
 		reviewID := record.latest().attemptedReviewID()
-		if reviewID == nil || *reviewID != p.ReviewID {
+		if reviewID == nil || *reviewID != p.ReviewID || record.latest().card.RequestRevision != p.RequestRevision {
 			return genhighbay.MakeConflict(errors.New("This review no longer needs a retry. Open the current proposal."))
 		}
 		observed, err := team.ReadTeam(ctx)
 		if err != nil {
 			return err
 		}
-		if retryableReviewID(reviewID, observed) == nil {
+		recovery := reviewRecovery(reviewID, observed)
+		if recovery == nil || recovery.Action.Kind() != genhighbay.ReviewRecoveryActionKindRetry {
 			return genhighbay.MakeConflict(errors.New("The review's availability changed. Open the current proposal."))
 		}
 		_, err = c.recordSkepticLaunch(ctx, []skepticLaunch{{changeID: p.ChangeID, reviewID: string(*reviewID)}}, start)

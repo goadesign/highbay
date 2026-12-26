@@ -32,7 +32,8 @@ import (
 // as the supervisor's next read would.
 func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 	t.Helper()
-	view, err := fakes.chorus.View(t.Context(), &genchorus.ViewPayload{})
+	record, _ := server.currentTeam()
+	view, err := fakes.chorus.View(t.Context(), &genchorus.ViewPayload{Swarm: record.Team})
 	require.NoError(t, err)
 	server.team.observed.chorusRead(view, true)
 }

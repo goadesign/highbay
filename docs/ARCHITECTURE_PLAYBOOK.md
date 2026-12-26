@@ -1238,9 +1238,10 @@ and the requests shown in **Needs you**. The control plane reads them from
 the same sources as `list_changes`. It uses the Agreement gate to list proposals
 the owner may agree to, including proposals that allow an explicit review
 waiver. The same owner supplies proposal attention to Work, **Needs you**,
-and project status. An outstanding review adds attention only if its start
-failed and the team has no available Skeptic. The retry action rechecks the
-current review ID under the project's Skeptic launch lock. Unreadable cards
+and project status. An outstanding review needs attention when Highbay can
+confirm a stopped reviewer or cannot confirm that the existing Skeptic can
+receive it. The retry action rechecks the exact review and proposal revision
+under the project's Skeptic launch lock. Unreadable cards
 are reported alongside readable work in the workspace. Agents using
 `list_changes` receive an error if a card cannot be read.
 
