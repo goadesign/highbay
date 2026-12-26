@@ -12,11 +12,13 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"text/template"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/modfile"
 
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/verify/suite"
 )
@@ -665,16 +667,22 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.NoError(t, err)
 	mod, err := modfile.Parse("go.mod", rawMod, nil)
 	require.NoError(t, err)
-	replacer := strings.NewReplacer(
-		"[[.Module]]", starterModule, "[[.Name]]", "shop", "[[.Pkg]]", "shop",
-		"[[.GoVersion]]", mod.Go.Version,
-		"[[.GoaVersion]]", testmodule.HighbayVersion(t, harnessGoaModule),
-		"[[.GoaAIVersion]]", testmodule.HighbayVersion(t, harnessGoaAIModule),
-		"[[.ModelVersion]]", testmodule.HighbayVersion(t, harnessModelModule),
-		"[[.StoryVersion]]", testmodule.HighbayVersion(t, harnessStoryModule),
-	)
+	major, err := gomod.LocalModuleMajor(starterModule)
+	require.NoError(t, err)
+	fields := map[string]string{
+		"Module":        starterModule,
+		"SuiteModule":   TestModulePath(starterModule),
+		"ParentVersion": major + ".0.0",
+		"Name":          "shop",
+		"Pkg":           "shop",
+		"GoVersion":     mod.Go.Version,
+		"GoaVersion":    testmodule.HighbayVersion(t, harnessGoaModule),
+		"GoaAIVersion":  testmodule.HighbayVersion(t, harnessGoaAIModule),
+		"ModelVersion":  testmodule.HighbayVersion(t, harnessModelModule),
+		"StoryVersion":  testmodule.HighbayVersion(t, harnessStoryModule),
+	}
 	templates := os.DirFS(filepath.Join(repoRoot, "internal/scaffold/templates/example"))
-	authored := renderStarterFixture(t, templates, "candidate", replacer, func(name string) bool {
+	authored := renderStarterFixture(t, templates, "candidate", fields, func(name string) bool {
 		return name == "go.mod" || IsAuthoredDesignPath(name)
 	})
 	parentDir := t.TempDir()
@@ -709,7 +717,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.NoError(t, stageSnapshot(parentDir, generatedContracts))
 	maps.Copy(parent, generatedContracts)
 
-	fullTree := renderStarterFixture(t, templates, "eval", replacer, func(name string) bool {
+	fullTree := renderStarterFixture(t, templates, "eval", fields, func(name string) bool {
 		return name == "go.mod" || strings.HasSuffix(name, ".go")
 	})
 	evalDir := filepath.Join(parentDir, TestModuleDir)
@@ -757,9 +765,10 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	return starterEvalFixture{parent: parent, base: base, input: input, fullTree: fullTree, generated: generated}
 }
 
-// renderStarterFixture reads only the starter templates needed by the tests.
+// renderStarterFixture reads only the templates the compiler tests need and
+// reports missing template fields before handing the fixture to Go.
 func renderStarterFixture(
-	t *testing.T, templates fs.FS, root string, replacer *strings.Replacer, keep func(string) bool,
+	t *testing.T, templates fs.FS, root string, fields map[string]string, keep func(string) bool,
 ) map[string]string {
 	t.Helper()
 	files := make(map[string]string)
@@ -772,10 +781,19 @@ func renderStarterFixture(
 			return nil
 		}
 		raw, err := fs.ReadFile(templates, name)
-		if err == nil {
-			files[rel] = replacer.Replace(string(raw))
+		if err != nil {
+			return err
 		}
-		return err
+		file, err := template.New(name).Delims("[[", "]]").Option("missingkey=error").Parse(string(raw))
+		if err != nil {
+			return err
+		}
+		var rendered strings.Builder
+		if err := file.Execute(&rendered, fields); err != nil {
+			return err
+		}
+		files[rel] = rendered.String()
+		return nil
 	})
 	require.NoError(t, err)
 	return files
