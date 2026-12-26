@@ -5045,6 +5045,24 @@ or **Drop build**. A submitted report waits while its copy is held. After
 releasing a coherent copy, the report checker resumes the report if it
 still belongs to the current assignment.
 
+An update saved by an older Highbay build may lack proof of its Git
+registration. The review still shows the recorded committed versions and
+diff. If you moved the original working copy, return it and check again.
+You can release a clean linked copy on the recorded branch. If you committed
+further edits on that branch, end the build first, then reopen the review.
+Release keeps those commits on the branch and clears the hold. A pending
+Tester report from that update keeps its coverage and requires a fresh
+submission. The review tells you when the Tester needs to report again.
+
+If the folder was deleted and Git still has its registration, Highbay keeps
+the hold. That registration may contain staged changes that are absent
+from the committed comparison. Finishing, restoring, or recreating from that
+older update requires proof of which registration saved it. If it also records
+a stopped attempt to recreate the copy, the hold stays open so you can find any
+files it left behind. The review shows a matching folder path with a copy
+action when Highbay locates one. Git can remove that folder during cleanup, so
+save any files you need.
+
 - **Finish update** moves the branch for the current assignment when the
   affected files and staged changes already match the proposed commit.
   The files and staged changes stay in place.
@@ -5073,9 +5091,9 @@ still belongs to the current assignment.
   review shows their folder if it is still there. **Try again with a new copy**
   makes a new copy from Git's staged files and leaves the earlier files where
   they are. If you moved the original, return that folder.
-- When both the folder and Git's staging record are gone, choose **Stop
-  waiting for missing copy** and confirm **Stop waiting**. Committed work
-  stays in the project.
+- When the folder is absent and Git has no working copy registered for the
+  path or its branch, choose **Stop waiting for missing copy** and confirm
+  **Stop waiting**. Committed work stays in the project.
   Highbay can create a fresh copy from committed work during build setup.
   It cannot recover uncommitted files from the missing copy. If you moved
   the folder, save the files you want to keep before clearing the hold.
@@ -5109,15 +5127,19 @@ The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
 deleted and edits have stopped. Send `release_deleted` only after the review
 returns `ready_to_release_deleted` and the owner confirms proceeding without
 the missing copy. That action clears only the hold.
+A `ready_to_release_report_again` review accepts `release` and tells the
+owner that the Tester must submit a fresh report.
 Highbay rechecks the exact operation and the selected action before applying
 it. A changed copy or an action that no longer applies returns `conflict`
 (`409`). After a successful recreate, read the update again for the next action.
 
-When the review includes `previous_preparation`, the owner can
+When the review returns `ready_to_recreate` and includes
+`previous_preparation`, the owner can
 `POST /workspace/working-copy-updates/{update_id}/retry-recreation` with its
 `id` as `preparation_id`. Highbay makes a new copy from Git's staged files
-and leaves files from the named attempt in their folder. A stale ID returns
-`conflict` (`409`).
+and leaves files from the named attempt in their folder. The review can also
+show an earlier preparation while the copy is held. A stale ID or a retry
+while the copy is held without a recreation action returns `conflict` (`409`).
 
 #### `verify_build_target`
 
@@ -5370,8 +5392,9 @@ current slice's branch, and, when no verification settings are stored,
 commit `g0`. It adds `# Highbay's working copies.` and the copies' folders,
 such as `.highbay-build/` and `.highbay-tests/`, to the repository's own
 `.git/info/exclude` file, never to a tracked file, so `git status` stays
-clean. Starting a build creates any missing working copy and leaves existing
-copies where they are; when each worker first reads its assignment for a new
+clean. Build setup creates a fresh copy at a vacant path without a Git
+registration and leaves existing copies where they are. When each worker
+first reads its assignment for a new
 numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
 earlier branch with `Left uncommitted when change <id> started`). Highbay
@@ -5385,8 +5408,10 @@ differ from both the last commit and the files Highbay would record. Highbay
 keeps that staged version, names a path and stops before moving the branch.
 Save the staged work, resolve any conflict or move the ignored file before
 reading the assignment again. Highbay applies the same check when recording
-accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
-uncommitted work. The next build recreates the folder.
+accepted tests on `highbay/tests-<n>`. Git retains the branch and commits
+after a working copy's folder is deleted. The Git registration for the
+folder may still contain staged changes. Unstaged and untracked files
+can only come from the original folder or a backup.
 
 If the assigned files and index are already installed after a stopped switch,
 Highbay lets Git finish the branch switch. A partly installed checkout requires
@@ -5494,6 +5519,13 @@ setting aside an agreement saves the new selection and keeps the stopped step
 and its reason on the latest target. Resuming a paused build or restarting
 Highbay leaves that work stopped. After addressing the reason, use
 `finish_build_setup` with the latest accepted target ID.
+
+Setup stops if the working copy's folder is missing and Git still has its
+registration. That registration may contain staged work or still belong to
+a folder moved outside Git. If you moved the folder, return it to the named
+location and select **Retry build setup**. If the build shows an
+[interrupted branch update](#interrupted-working-copy-updates), open its
+working copy review for the actions currently available.
 
 If Highbay could not confirm that its Go commands stopped, it keeps their
 files. The person running Highbay checks that the commands have ended before

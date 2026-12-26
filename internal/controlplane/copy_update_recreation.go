@@ -14,6 +14,30 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
+// recoverUnverifiedCopyPreparations assigns review IDs to recorded older
+// preparations before requests and the report worker start. Their saved
+// location helps the owner find files without authorizing any Git operation.
+func (c *ControlPlane) recoverUnverifiedCopyPreparations(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return err
+	}
+	changed := false
+	for i := range state.CopyUpdates {
+		update := &state.CopyUpdates[i]
+		if update.Advance.RegistrationID == "" && update.Recreation.Stage != "" && update.PreparationToPreserve == "" {
+			update.PreparationToPreserve = newOperationID()
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return c.cards.commitProjectBuilds(ctx, state)
+}
+
 // inspectedAdvance lets review recognize the exact published folder if the
 // process stopped before it could save that folder as the held checkout.
 func (update workingCopyUpdate) inspectedAdvance(state testwriter.CopyRecreationState) testwriter.CopyAdvance {
@@ -122,6 +146,8 @@ func missingCopyReviewStatus(state testwriter.MissingCopyState) (string, error) 
 		return "copy_replaced", nil
 	case testwriter.MissingCopyRegistrationChanged:
 		return "registration_changed", nil
+	case testwriter.MissingCopyRegistrationUnverified:
+		return "registration_unverified", nil
 	case testwriter.MissingCopyRegistrationLocked:
 		return "registration_locked", nil
 	case testwriter.MissingCopyIndexLocked:

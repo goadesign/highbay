@@ -50,22 +50,19 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 	require.NoError(t, err)
 	target.BaseCommit = next
 	saved.Targets = append(saved.Targets, target)
-	advance, err := copy.NewCopyAdvance(branch, old, next)
-	require.NoError(t, err)
-
 	cp.workingCopyTurn <- struct{}{}
 	cp.builderSlotTurns[0] <- struct{}{}
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 	journal := cp.copyJournal(saved, testerCopySlot)
-	require.NoError(t, journal.Save(t.Context(), advance))
+	_, err = copy.BeginCopyAdvance(t.Context(), branch, old, next, journal)
+	require.NoError(t, err)
 	productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
 	writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// staged\n"})
 	productionBuildGit(t, copy.Dir(), "add", "--", draft)
 	writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// editor draft\n"})
 	<-cp.workingCopyTurn
-	builderAdvance, err := builderCopy.NewCopyAdvance(builderBranch, old, next)
+	_, err = builderCopy.BeginCopyAdvance(t.Context(), builderBranch, old, next, cp.copyJournal(saved, 0))
 	require.NoError(t, err)
-	require.NoError(t, cp.copyJournal(saved, 0).Save(t.Context(), builderAdvance))
 	productionBuildGit(t, builderCopy.Dir(), "read-tree", "-m", "-u", old, next)
 	<-cp.builderSlotTurns[0]
 
@@ -162,4 +159,73 @@ func TestDeletedWorkingCopyReleaseInARealBrowser(t *testing.T) {
 	require.Nil(t, overview.OpenBuild)
 	require.Empty(t, overview.WorkingCopyUpdates)
 	require.Empty(t, newReportChecker(cp).reported(t.Context()))
+}
+
+// TestLegacyCopyUpdateInARealBrowser checks that a returned working copy
+// stays held when the record points to an earlier preparation. With no
+// earlier preparation, release warns the owner about the pending report.
+func TestLegacyCopyUpdateInARealBrowser(t *testing.T) {
+	t.Run("keep the earlier preparation", func(t *testing.T) {
+		testLegacyCopyUpdateBrowser(t, true)
+	})
+	t.Run("release and report again", func(t *testing.T) {
+		testLegacyCopyUpdateBrowser(t, false)
+	})
+}
+
+// testLegacyCopyUpdateBrowser gives both review states a real Git checkout
+// and the same pending report across a project restart.
+func testLegacyCopyUpdateBrowser(t *testing.T, withPreparation bool) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	opts := Options{WorkspaceDir: t.TempDir(), CardsDir: t.TempDir()}
+	cp := newBuildControlPlane(t, opts)
+	saved := newLegacyReportCopy(t, cp)
+	moved := filepath.Join(t.TempDir(), "original-tester")
+	require.NoError(t, os.Rename(saved.copy.Dir(), moved))
+	var preparation string
+	recorded := saved.update
+	if withPreparation {
+		preparation = prepareUnverifiedTestCopy(t, cp, saved.update)
+		recorded, err = cp.savedCopyUpdate(saved.update.ID)
+		require.NoError(t, err)
+	}
+	saveLegacyCopyUpdate(t, cp, recorded, saved.registration)
+	require.NoError(t, cp.Close())
+	cp = newBuildControlPlane(t, opts)
+
+	ps := startPageServer(t, cp)
+	ps.act("return-legacy-copy-folder", func() {
+		require.NoError(t, os.Rename(moved, saved.copy.Dir()))
+	})
+	devtools, stop := startMilestoneBrowser(t)
+	defer stop()
+	input, err := json.Marshal(map[string]any{
+		"devtools": devtools, "origin": ps.server.URL, "link": pageLink,
+		"change": saved.build.ChangeID, "affected": deletedCopyAffected,
+		"legacy_copy_update": true, "previous_preparation": preparation,
+		"capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NoError(t, err)
+	fixture := filepath.Join(t.TempDir(), "legacy-copy-update.json")
+	require.NoError(t, os.WriteFile(fixture, input, 0o600))
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, node, "../../ui/testing/browser_harness.cjs", fixture).CombinedOutput()
+	require.NoError(t, err, "%s", output)
+
+	require.Equal(t, saved.build.Base, productionBuildGit(t, saved.copy.Dir(), "rev-parse", "HEAD"))
+	overview, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
+	require.NoError(t, err)
+	if withPreparation {
+		assertFileContent(t, filepath.Join(preparation, unverifiedTestCopyFile), unverifiedTestCopyContents)
+		require.Equal(t, testsReported, mustOpenBuildFile(t, cp).TestWriter.State)
+		require.Len(t, overview.WorkingCopyUpdates, 1)
+		return
+	}
+	require.Equal(t, testsCouldNotRun, mustOpenBuildFile(t, cp).TestWriter.State)
+	require.Empty(t, overview.WorkingCopyUpdates)
 }

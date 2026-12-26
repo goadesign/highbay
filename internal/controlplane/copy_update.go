@@ -31,7 +31,8 @@ type (
 		// is written into it. The same identity proves publication on reopen.
 		Recreation testwriter.CopyRecreation `json:"recreation,omitzero"`
 		// PreparationToPreserve identifies an attempt whose contents Highbay
-		// could not verify. Only an explicit retry naming it can replace it.
+		// could not verify. A retry must name that attempt and the review
+		// still has to show that recreation is available.
 		PreparationToPreserve string `json:"preparation_to_preserve,omitempty"`
 	}
 
@@ -235,6 +236,7 @@ func validateCopyUpdates(updates []workingCopyUpdate) error {
 			update.BuildNumber < 1 || update.AttemptID == "" || update.TargetID == "" ||
 			!commitIDPattern.MatchString(update.Base) ||
 			!commitIDPattern.MatchString(advance.From) || !commitIDPattern.MatchString(advance.To) ||
+			(advance.RegistrationID != "" && !workspaceTokenPattern.MatchString(advance.RegistrationID)) ||
 			advance.From == advance.To || advance.Folder.Inode == 0 || advance.Registration.Inode == 0 {
 			return errors.New("the project has an invalid working copy update")
 		}

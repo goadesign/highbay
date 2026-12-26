@@ -82,7 +82,7 @@ func changeListMethods() {
 	})
 
 	Method("get_working_copy_update", func() {
-		Description("Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The result names which action the owner can take. Reading never changes the copy.")
+		Description("Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The status names the available action and whether releasing the copy means the Tester needs to submit again. Reading never changes the copy.")
 		Payload(func() {
 			Attribute("update_id", WorkingCopyUpdateID, "The update shown in Project or Build.")
 			Attribute("offset", Int, "Offset from the last page. Omit it to read from the first path.", func() { Minimum(0) })

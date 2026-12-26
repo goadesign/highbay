@@ -2496,10 +2496,12 @@ type GetWorkspaceResponseBody struct {
 // "get_working_copy_update" endpoint HTTP response body.
 type GetWorkingCopyUpdateResponseBody struct {
 	// Whether the update can finish, the previous files can be restored, a deleted
-	// copy can be recreated, the copy can be released, or what keeps the copy held.
+	// copy can be recreated, or the copy can be released. A release may require
+	// the Tester to report again. A held copy reports the condition blocking the
+	// owner.
 	Status string `form:"status" json:"status" xml:"status"`
-	// The attempt that stopped, shown to the project owner before they try again
-	// with a new copy.
+	// The attempt that stopped, shown to the project owner while the working copy
+	// is held.
 	PreviousPreparation *WorkingCopyPreparationResponseBody `form:"previous_preparation,omitempty" json:"previous_preparation,omitempty" xml:"previous_preparation,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFileResponseBody `form:"files" json:"files" xml:"files"`
@@ -19983,7 +19985,7 @@ type LegacyCleanupCandidateResponseBody struct {
 // WorkingCopyPreparationResponseBody is used to define fields on response body
 // types.
 type WorkingCopyPreparationResponseBody struct {
-	// The attempt to name when the owner decides to try again.
+	// The attempt to name if the working copy review allows a retry.
 	ID string `form:"id" json:"id" xml:"id"`
 	// The local folder where files from the attempt stay, when Highbay still finds
 	// that folder.

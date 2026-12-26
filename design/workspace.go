@@ -200,10 +200,10 @@ var WorkingCopyPreparationID = Type("WorkingCopyPreparationID", String, func() {
 	Pattern("^[0-9a-f]{32}$")
 })
 
-// WorkingCopyPreparation identifies the material the owner preserves on retry.
+// WorkingCopyPreparation identifies the stopped attempt the owner can inspect.
 var WorkingCopyPreparation = Type("WorkingCopyPreparation", func() {
-	Description("The stopped attempt the owner reviews before trying again with a new copy.")
-	Attribute("id", WorkingCopyPreparationID, "The attempt to name when the owner decides to try again.")
+	Description("The stopped attempt and the location where the owner can inspect its files. The working copy review's status determines whether another attempt is available.")
+	Attribute("id", WorkingCopyPreparationID, "The attempt to name if the working copy review allows a retry.")
 	Attribute("folder", String, "The local folder where files from the attempt stay, when Highbay still finds that folder.", func() { MinLength(1) })
 	Required("id")
 })
@@ -211,15 +211,16 @@ var WorkingCopyPreparation = Type("WorkingCopyPreparation", func() {
 // WorkingCopyUpdateReview reports what the owner can safely do with a copy.
 var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
 	Description("Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.")
-	Attribute("status", String, "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.", func() {
+	Attribute("status", String, "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, or the copy can be released. A release may require the Tester to report again. A held copy reports the condition blocking the owner.", func() {
 		Enum(
-			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted",
+			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_release_report_again",
+			"ready_to_recreate", "ready_to_release_deleted",
 			"restore_blocked", "mixed", "paused", "copy_replaced", "busy",
-			"git_index_locked", "evidence_missing", "registration_gone", "registration_changed",
+			"git_index_locked", "evidence_missing", "registration_unverified", "registration_gone", "registration_changed",
 			"registration_locked", "staged_state_unusable", "recreation_unsupported",
 		)
 	})
-	Attribute("previous_preparation", WorkingCopyPreparation, "The attempt that stopped, shown to the project owner before they try again with a new copy.")
+	Attribute("previous_preparation", WorkingCopyPreparation, "The attempt that stopped, shown to the project owner while the working copy is held.")
 	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The next page of files changed between the recorded commits.")
 	Attribute("comparison_available", Boolean, "Whether the project repository still holds both recorded commits for inspection.")
 	Attribute("total_paths", Int, "Number of known affected tracked paths across all pages.", func() { Minimum(0) })

@@ -120064,6 +120064,7 @@ enum: [
 "ready_to_finish",
 "ready_to_restore",
 "ready_to_release",
+"ready_to_release_report_again",
 "ready_to_recreate",
 "ready_to_release_deleted",
 "restore_blocked",
@@ -120073,6 +120074,7 @@ enum: [
 "busy",
 "git_index_locked",
 "evidence_missing",
+"registration_unverified",
 "registration_gone",
 "registration_changed",
 "registration_locked",
@@ -137345,6 +137347,7 @@ var import_jsx_runtime102 = __toESM(require_jsx_runtime()), copyUpdateActions = 
 ready_to_finish: { resolution: "finish", label: "Finish update" },
 ready_to_restore: { resolution: "restore", label: "Restore previous files" },
 ready_to_release: { resolution: "release", label: "Release working copy" },
+ready_to_release_report_again: { resolution: "release", label: "Release working copy" },
 ready_to_release_deleted: { resolution: "release_deleted", label: "Stop waiting for missing copy" },
 ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" }
 }, retryCopyLabel = "Try again with a new copy";
@@ -137428,7 +137431,7 @@ returnFocusTo,
 onClose,
 onResolved
 }) {
-let [offsets, setOffsets] = (0, import_react72.useState)([0]), [reload, setReload] = (0, import_react72.useState)(0), [loaded, setLoaded] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [resolving, setResolving] = (0, import_react72.useState)(!1), [confirmRecreation, setConfirmRecreation] = (0, import_react72.useState)(), [confirmReleaseDeleted, setConfirmReleaseDeleted] = (0, import_react72.useState)(!1), cancelRecreation = (0, import_react72.useRef)(null), cancelReleaseDeleted = (0, import_react72.useRef)(null), [selected, setSelected] = (0, import_react72.useState)(), heading = (0, import_react72.useRef)(null), paneBody = (0, import_react72.useRef)(null), fileBack = (0, import_react72.useRef)(null), fileReturn = (0, import_react72.useRef)(void 0), offset4 = offsets.at(-1) ?? 0, loading = loaded?.offset !== offset4 || loaded.read !== reload || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, action = review === void 0 ? void 0 : copyUpdateActions[review.status], previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" ? endOpenBuild : void 0, recreationOpen = confirmRecreation !== void 0 && action?.resolution === "recreate" && confirmRecreation.previous?.id === previousPreparation?.id, releaseDeletedOpen = confirmReleaseDeleted && action?.resolution === "release_deleted", effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving;
+let [offsets, setOffsets] = (0, import_react72.useState)([0]), [reload, setReload] = (0, import_react72.useState)(0), [loaded, setLoaded] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [resolving, setResolving] = (0, import_react72.useState)(!1), [confirmRecreation, setConfirmRecreation] = (0, import_react72.useState)(), [confirmReleaseDeleted, setConfirmReleaseDeleted] = (0, import_react72.useState)(!1), [copyFolder, setCopyFolder] = (0, import_react72.useState)(), copyAttempt = (0, import_react72.useRef)(0), cancelRecreation = (0, import_react72.useRef)(null), cancelReleaseDeleted = (0, import_react72.useRef)(null), [selected, setSelected] = (0, import_react72.useState)(), heading = (0, import_react72.useRef)(null), paneBody = (0, import_react72.useRef)(null), fileBack = (0, import_react72.useRef)(null), fileReturn = (0, import_react72.useRef)(void 0), offset4 = offsets.at(-1) ?? 0, loading = loaded?.offset !== offset4 || loaded.read !== reload || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, action = review === void 0 ? void 0 : copyUpdateActions[review.status], previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, activeCopy = previousFolder !== void 0 && copyFolder?.folder === previousFolder ? copyFolder : void 0, copyRecovery = activeCopy?.kind === "manual" ? activeCopy : void 0, canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" ? endOpenBuild : void 0, recreationOpen = confirmRecreation !== void 0 && action?.resolution === "recreate" && confirmRecreation.previous?.id === previousPreparation?.id, releaseDeletedOpen = confirmReleaseDeleted && action?.resolution === "release_deleted", effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving;
 (0, import_react72.useEffect)(() => {
 let controller = new AbortController();
 return request("get_working_copy_update", { update_id: update.id, offset: offset4 }, controller.signal).then((answer) => {
@@ -137451,6 +137454,12 @@ setError(void 0), setOffsets(pageOffsets);
 }
 function checkAgain() {
 setError(void 0), setReload((n2) => n2 + 1);
+}
+async function copyFolderPath(value, opener) {
+let attempt = ++copyAttempt.current, previousFocus = opener.ownerDocument.activeElement;
+setCopyFolder(void 0);
+let copied = await writeClipboardText(value);
+attempt !== copyAttempt.current || !opener.isConnected || (copied ? setCopyFolder({ kind: "copied", folder: value }) : canFocusCopyRecovery(opener, previousFocus) ? setCopyFolder({ kind: "manual", folder: value, opener }) : setCopyFolder({ kind: "failed", folder: value }));
 }
 async function resolve(resolution, previous) {
 setResolving(!0), setError(void 0);
@@ -137484,12 +137493,15 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h3", { id: "copy-update-condition-".concat(update.id), children: "Working copy" }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.folder }) }),
 review === void 0 ? error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Checking the working copy\u2026" }) : null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { id: effectID, children: copyUpdateEffect(review.status, exitForReview, update.branch) }),
-previousPreparation === void 0 ? null : previousFolder === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay couldn\u2019t find the folder from the last unverified attempt." }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
-"Files from the last unverified attempt stay at:",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { id: effectID, children: copyUpdateEffect(review.status, exitForReview, update.branch, previousPreparation) }),
+previousPreparation === void 0 ? null : previousFolder === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: canRetryRecreation ? "Highbay couldn\u2019t find the folder from the last unverified attempt." : "Highbay couldn\u2019t locate a folder for that attempt." }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+canRetryRecreation ? "Check this folder for files from the last unverified attempt." : "A folder matching that attempt\u2019s name is here:",
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: previousFolder })
-] })
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: previousFolder }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(LinkButton, { variant: "text", onClick: (event) => void copyFolderPath(previousFolder, event.currentTarget), children: "Copy folder path" })
+] }),
+activeCopy?.kind === "copied" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Copied folder path." }) : activeCopy?.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Couldn\u2019t copy folder path. Try again." }) : null
 ] }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "adoption-actions", children: exitForReview !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
@@ -137641,6 +137653,17 @@ children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "f
 previousFolder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Unverified files from the last attempt stay in the folder shown in the review." })
 ] })
 }
+),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+CopyRecoveryDialog,
+{
+id: "copy-folder-".concat(update.id),
+title: "Copy folder path",
+label: "Folder path",
+text: copyRecovery?.folder,
+opener: copyRecovery?.opener,
+onClose: () => setCopyFolder(void 0)
+}
 )
 ]
 }
@@ -137660,14 +137683,16 @@ setError(void 0), setAttempt(attempt + 1);
 }, children: "Try again" })
 ] }) });
 }
-function copyUpdateEffect(status, exitRequest, branch) {
+function copyUpdateEffect(status, exitRequest, branch, previousPreparation) {
 switch (status) {
 case "ready_to_finish":
 return "The updated files and staged changes are in place. Finish update moves the branch to the commit they came from.";
 case "ready_to_release":
 return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
+case "ready_to_release_report_again":
+return "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked \u2018Could not run\u2019.";
 case "ready_to_release_deleted":
-return "Both this folder and Git\u2019s saved staging state for it are gone, so Highbay can\u2019t recreate staged files. Commits on ".concat(branch, " stay in Git. Stop waiting for this missing copy so a future build setup can make a fresh working copy.");
+return "This path is empty and Git has no working copy registered for it or its branch. Stop waiting so a future build can prepare a fresh copy. Commits on ".concat(branch, " stay in Git.");
 case "ready_to_recreate":
 return "Return the original working copy here if you moved it. If you deleted it, stop editing the copy and recreate the files Git had staged. You can review the recreated copy before releasing it.";
 case "mixed":
@@ -137688,6 +137713,8 @@ return "This folder and its Git staging state are gone while an open build is us
 }
 case "registration_changed":
 return "Git links this path to a different working copy, or links the original copy to another folder. If you moved the original folder with its Git setup, return it here, then check again.";
+case "registration_unverified":
+return previousPreparation !== void 0 ? "Highbay is keeping this open because a stopped attempt may have left files behind. Save any you need before Git removes them during cleanup." : "Highbay can\u2019t verify which Git working copy this update came from. Git may still hold staged changes beyond the committed versions shown below. If you moved the original folder, return it and check again.";
 case "registration_locked":
 return "Git has locked this working copy\u2019s setup. Check with the person who locked it before trying again.";
 case "staged_state_unusable":

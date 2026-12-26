@@ -2277,6 +2277,7 @@ async function main() {
     else if (input.working_copy_review) await runWorkingCopyReviewScenario(dt, input);
     else if (input.interrupted_copy_update) await runInterruptedCopyUpdateScenario(dt, input);
     else if (input.release_deleted_copy) await runDeletedCopyReleaseScenario(dt, input);
+    else if (input.legacy_copy_update) await runLegacyCopyUpdateScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.migration_plan_action) await runMigrationPlanActionScenario(dt, input);
@@ -3031,6 +3032,82 @@ async function runWorkingCopyReviewScenario(dt, input) {
   if (!published.ok) throw new Error("Could not publish the fixture's new build");
   await wait(`!document.querySelector('.dp') && document.activeElement === document.querySelector('main h1')`,
     "A new build kept the earlier build's files or did not give its heading focus");
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// runLegacyCopyUpdateScenario reviews an older hold without touching Git and
+// releases it after the original returns, with the warning to report again.
+async function runLegacyCopyUpdateScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  const project = input.origin + "/views";
+  await navigate(tab, project + "#link=" + input.link);
+  const button = (name, scope) => `Array.from(document.querySelectorAll(${JSON.stringify(scope + " button")}))
+    .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  const review = button("Review working copy", "main");
+  const again = button("Check again", ".dp");
+  const release = button("Release working copy", ".dp");
+  const recreate = button("Recreate from staged changes", ".dp");
+  const retry = button("Try again with a new copy", ".dp");
+  const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
+  const back = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
+  const wait = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
+  };
+  const activate = async (node) => {
+    await evaluate(tab, `(${node}).focus()`);
+    await pressEnter(tab);
+  };
+  const viewports = BRIEF_VIEWPORTS.filter(([width]) => [1920, 1440, 1280, 390].includes(width));
+  const capture = async (name, node) => {
+    await captureBriefScreens(tab, input.capture_directory, name, async () => {
+      await evaluate(tab, `(${node})?.scrollIntoView({ block: "nearest" }), true`);
+    }, viewports);
+    await setViewport(tab, 1440, 900);
+  };
+
+  await wait(`Boolean(${review})`, "Project did not show the saved working copy update after restart");
+  await activate(review);
+  const held = `Boolean(${again}) && Boolean(${openFile}) && !(${recreate}) && !(${retry}) && !(${release})`;
+  await wait(held, "The review offered a Git action on an unverified copy");
+  if (input.previous_preparation) {
+    await wait(`document.querySelector(".dp")?.textContent.includes(${JSON.stringify(input.previous_preparation)})`,
+      "The held copy did not show the earlier preparation");
+    await capture("legacy-copy-still-held", again);
+    await activate(openFile);
+    await wait(`document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")`,
+      "The committed diff was not available while the copy was held");
+    await capture("legacy-copy-committed-diff", back);
+    await activate(back);
+    await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the changed file");
+  } else {
+    await capture("legacy-copy-held-without-preparation", again);
+  }
+
+  const moved = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: "return-legacy-copy-folder" }),
+  });
+  assert.equal(moved.status, 204);
+  const copyReviewReads = ({ method, url }) => method === "GET" && /\/working-copy-updates\/[^/?]+(?:\?|$)/.test(url);
+  const newReads = tab.requests.filter(copyReviewReads).length + 1;
+  await activate(again);
+  assert.ok(await settle(tab, copyReviewReads, newReads), "Check again did not read the returned copy");
+  if (input.previous_preparation) {
+    await wait(`${held} && !(${again}).disabled`, "The returned copy stopped holding the earlier preparation");
+    await capture("legacy-copy-returned-with-preparation", again);
+    await dt.send("Target.closeTarget", { targetId: tab.targetId });
+    return;
+  }
+  await wait(`Boolean(${release}) &&
+    document.getElementById((${release}).getAttribute("aria-describedby"))?.textContent.includes("submit a new report")`,
+  "Release did not show the required report warning");
+  await capture("legacy-copy-release-requires-report", release);
+  await activate(release);
+  await wait(`!document.querySelector(".dp") && !(${review})`, "Release did not clear the review");
+  await navigate(tab, project);
+  await wait(`Boolean(document.querySelector('main[data-view="project"]')) && !(${review})`,
+    "Reopening Project did not show the released state");
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

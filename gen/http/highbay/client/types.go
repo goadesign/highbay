@@ -2496,10 +2496,12 @@ type GetWorkspaceResponseBody struct {
 // "get_working_copy_update" endpoint HTTP response body.
 type GetWorkingCopyUpdateResponseBody struct {
 	// Whether the update can finish, the previous files can be restored, a deleted
-	// copy can be recreated, the copy can be released, or what keeps the copy held.
+	// copy can be recreated, or the copy can be released. A release may require
+	// the Tester to report again. A held copy reports the condition blocking the
+	// owner.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// The attempt that stopped, shown to the project owner before they try again
-	// with a new copy.
+	// The attempt that stopped, shown to the project owner while the working copy
+	// is held.
 	PreviousPreparation *WorkingCopyPreparationResponseBody `form:"previous_preparation,omitempty" json:"previous_preparation,omitempty" xml:"previous_preparation,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
@@ -19983,7 +19985,7 @@ type LegacyCleanupCandidateResponseBody struct {
 // WorkingCopyPreparationResponseBody is used to define fields on response body
 // types.
 type WorkingCopyPreparationResponseBody struct {
-	// The attempt to name when the owner decides to try again.
+	// The attempt to name if the working copy review allows a retry.
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// The local folder where files from the attempt stay, when Highbay still finds
 	// that folder.
@@ -64292,8 +64294,8 @@ func ValidateGetWorkingCopyUpdateResponseBody(body *GetWorkingCopyUpdateResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "ready_to_finish" || *body.Status == "ready_to_restore" || *body.Status == "ready_to_release" || *body.Status == "ready_to_recreate" || *body.Status == "ready_to_release_deleted" || *body.Status == "restore_blocked" || *body.Status == "mixed" || *body.Status == "paused" || *body.Status == "copy_replaced" || *body.Status == "busy" || *body.Status == "git_index_locked" || *body.Status == "evidence_missing" || *body.Status == "registration_gone" || *body.Status == "registration_changed" || *body.Status == "registration_locked" || *body.Status == "staged_state_unusable" || *body.Status == "recreation_unsupported") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
+		if !(*body.Status == "ready_to_finish" || *body.Status == "ready_to_restore" || *body.Status == "ready_to_release" || *body.Status == "ready_to_release_report_again" || *body.Status == "ready_to_recreate" || *body.Status == "ready_to_release_deleted" || *body.Status == "restore_blocked" || *body.Status == "mixed" || *body.Status == "paused" || *body.Status == "copy_replaced" || *body.Status == "busy" || *body.Status == "git_index_locked" || *body.Status == "evidence_missing" || *body.Status == "registration_unverified" || *body.Status == "registration_gone" || *body.Status == "registration_changed" || *body.Status == "registration_locked" || *body.Status == "staged_state_unusable" || *body.Status == "recreation_unsupported") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_release_report_again", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_unverified", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
 		}
 	}
 	if body.PreviousPreparation != nil {

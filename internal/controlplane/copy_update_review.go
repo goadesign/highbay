@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"slices"
+	"time"
 
 	"go.opentelemetry.io/otel/trace"
 	goa "goa.design/goa/v3/pkg"
@@ -21,6 +22,10 @@ type copyUpdateObservation struct {
 	testwriter.CopyAdvanceObservation
 	missing    testwriter.MissingCopyState
 	recreation testwriter.CopyRecreationObservation
+	// current and emptySlot describe present facts for an older hold whose
+	// record cannot establish the original Git registration.
+	current   testwriter.CurrentCopyObservation
+	emptySlot testwriter.EmptySlotState
 }
 
 // copyUpdatePageSize keeps the review's list readable in the detail pane.
@@ -43,6 +48,17 @@ func (c *ControlPlane) GetWorkingCopyUpdate(
 			if err := c.readCopyUpdateFiles(work, update, observed.Paths, start, result); err != nil {
 				return err
 			}
+			legacy := observed.State == testwriter.CopyAdvanceRegistrationUnverified
+			folder := observed.recreation.PrivateFolder
+			if legacy && update.PreparationToPreserve != "" {
+				path, found, err := testwriter.RecordedStage(work, c.activeWorkspaceDir, update.role(), update.Recreation.Stage)
+				if err != nil {
+					return err
+				}
+				if found {
+					folder = path
+				}
+			}
 			c.mu.RLock()
 			defer c.mu.RUnlock()
 			state, err := c.cards.loadProjectBuilds()
@@ -54,12 +70,12 @@ func (c *ControlPlane) GetWorkingCopyUpdate(
 				return err
 			}
 			result.Status = status
-			if status == "ready_to_recreate" && update.PreparationToPreserve != "" {
+			if update.PreparationToPreserve != "" && (status == "ready_to_recreate" || legacy) {
 				result.PreviousPreparation = &genhighbay.WorkingCopyPreparation{
 					ID: genhighbay.WorkingCopyPreparationID(update.PreparationToPreserve),
 				}
-				if path := observed.recreation.PrivateFolder; path != "" {
-					result.PreviousPreparation.Folder = &path
+				if folder != "" {
+					result.PreviousPreparation.Folder = &folder
 				}
 			}
 			return nil
@@ -148,11 +164,11 @@ func (c *ControlPlane) resolveWorkingCopyUpdate(
 			if resolution == "recreate" || resolution == "release_deleted" {
 				return nil
 			}
-			if update.Recreation.Stage != "" && update.PreparationToPreserve == "" &&
+			if update.Advance.RegistrationID != "" && update.Recreation.Stage != "" && update.PreparationToPreserve == "" &&
 				observed.recreation.State == testwriter.CopyRecreationOriginal {
 				c.cleanupUnusedCopyRecreation(ctx, span, update)
 			}
-			if update.Slot == testerCopySlot {
+			if update.Slot == testerCopySlot && update.Advance.RegistrationID != "" {
 				select {
 				case c.reportWake <- struct{}{}:
 				default:
@@ -204,6 +220,14 @@ func (c *ControlPlane) resolveCopyUpdate(
 		return c.restoreCopyUpdate(ctx, copy, update, observed)
 	}
 	defer c.mu.Unlock()
+	if update.Advance.RegistrationID == "" {
+		switch {
+		case resolution == "release" && status == "ready_to_release",
+			resolution == "release" && status == "ready_to_release_report_again",
+			resolution == "release_deleted" && status == "ready_to_release_deleted":
+			return c.releaseUnverifiedCopy(ctx, state, update, observed, status == "ready_to_release_report_again")
+		}
+	}
 	switch {
 	case resolution == "finish" && status == "ready_to_finish":
 		if err := copy.FinishCopyAdvance(ctx, update.inspectedAdvance(observed.recreation.State)); err != nil {
@@ -215,6 +239,33 @@ func (c *ControlPlane) resolveCopyUpdate(
 		return genhighbay.MakeConflict(errors.New("Highbay kept this working copy update open."))
 	default:
 		return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before choosing an action."))
+	}
+	return c.clearCopyUpdate(ctx, state, update)
+}
+
+// releaseUnverifiedCopy clears a legacy hold using present facts alone. It
+// leaves Git and all files in place. The same save settles the old Tester's
+// report and retains its coverage only if the review found that exact report
+// still pending. The caller holds the copy turn and card lock.
+func (c *ControlPlane) releaseUnverifiedCopy(
+	ctx context.Context, state projectBuilds, update workingCopyUpdate, observed copyUpdateObservation,
+	reportAgain bool,
+) error {
+	now, err := c.inspectUnverifiedCopy(ctx, update)
+	if err != nil {
+		return err
+	}
+	if now.current != observed.current || now.emptySlot != observed.emptySlot {
+		return genhighbay.MakeConflict(errors.New("The working copy changed. Review it again before releasing it."))
+	}
+	if reportAgain {
+		state.Current.TestWriter = testWriterAssignment{
+			State:              testsCouldNotRun,
+			CheckedAt:          time.Now().UTC(),
+			CoverageStatements: state.Current.TestWriter.CoverageStatements,
+			Reason:             "Highbay released the folder without proof that it was the original working copy for this report.",
+			Step:               "Review the test files in your current working copy, then report again.",
+		}
 	}
 	return c.clearCopyUpdate(ctx, state, update)
 }
@@ -261,6 +312,13 @@ func (c *ControlPlane) inspectWorkingCopyUpdate(
 			CopyAdvanceObservation: testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceBusy},
 		})
 	}
+	if update.Advance.RegistrationID == "" {
+		observed, err := c.inspectUnverifiedCopy(ctx, update)
+		if err != nil {
+			return err
+		}
+		return visit(ctx, testwriter.WorkingCopy{}, update, observed)
+	}
 	var observed copyUpdateObservation
 	if update.Recreation.Stage != "" {
 		observed.recreation, err = testwriter.InspectCopyRecreation(
@@ -306,6 +364,25 @@ func (c *ControlPlane) inspectWorkingCopyUpdate(
 		return err
 	}
 	return visit(ctx, copy, update, observed)
+}
+
+// inspectUnverifiedCopy reads today's checkout or vacancy without giving
+// the old update permission to restore, finish, publish, or clean a stage.
+func (c *ControlPlane) inspectUnverifiedCopy(
+	ctx context.Context, update workingCopyUpdate,
+) (copyUpdateObservation, error) {
+	observed := copyUpdateObservation{
+		CopyAdvanceObservation: testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceRegistrationUnverified},
+	}
+	current, err := testwriter.InspectCurrentCopy(ctx, c.activeWorkspaceDir, update.role(), update.Advance)
+	if err != nil {
+		return observed, err
+	}
+	observed.current = current
+	if current.State == testwriter.CurrentCopyMissing {
+		observed.emptySlot, err = testwriter.InspectEmptySlot(ctx, c.activeWorkspaceDir, update.role(), update.Advance.Branch)
+	}
+	return observed, err
 }
 
 // requireCopyUpdateOwner protects inspection, file review, and resolution.
@@ -404,6 +481,8 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 		return "", genhighbay.MakeNotFound(errors.New("This working copy update is no longer open."))
 	}
 	switch observed.State {
+	case testwriter.CopyAdvanceRegistrationUnverified:
+		return c.unverifiedCopyReviewStatus(ctx, state, update, observed)
 	case testwriter.CopyAdvanceOriginal, testwriter.CopyAdvanceFinished:
 		return "ready_to_release", nil
 	case testwriter.CopyAdvanceInstalled, testwriter.CopyAdvanceRestoreBlocked:
@@ -437,6 +516,73 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 	default:
 		return "mixed", nil
 	}
+}
+
+// unverifiedCopyReviewStatus offers only metadata release for legacy
+// holds. The caller holds the card lock while it checks whether an older
+// branch is still in use by its numbered build.
+func (c *ControlPlane) unverifiedCopyReviewStatus(
+	ctx context.Context, state projectBuilds, update workingCopyUpdate, observed copyUpdateObservation,
+) (string, error) {
+	switch observed.current.State {
+	case testwriter.CurrentCopyClean:
+		return c.unverifiedCopyReleaseStatus(state, update)
+	case testwriter.CurrentCopyCleanDescendant:
+		current := state.Current
+		if current == nil || current.Number != update.BuildNumber {
+			return c.unverifiedCopyReleaseStatus(state, update)
+		}
+		active, err := c.activeBuildFound(*current, true)
+		if err != nil {
+			return "", err
+		}
+		if !active {
+			return c.unverifiedCopyReleaseStatus(state, update)
+		}
+	case testwriter.CurrentCopyMissing:
+		switch observed.emptySlot {
+		case testwriter.EmptySlotFree:
+			if update.Recreation.Stage == "" {
+				return c.deletedCopyReviewStatus(ctx, state, update.Slot)
+			}
+		case testwriter.EmptySlotBranchElsewhere:
+			return "registration_changed", nil
+		case testwriter.EmptySlotOccupied:
+			return "copy_replaced", nil
+		}
+	case testwriter.CurrentCopyNotLinked:
+		return "copy_replaced", nil
+	case testwriter.CurrentCopyBusy:
+		return "busy", nil
+	}
+	return "registration_unverified", nil
+}
+
+// unverifiedCopyReleaseStatus keeps the record that locates any earlier
+// preparation before deciding which exact Tester report a release would settle.
+func (c *ControlPlane) unverifiedCopyReleaseStatus(state projectBuilds, update workingCopyUpdate) (string, error) {
+	if update.Recreation.Stage != "" {
+		return "registration_unverified", nil
+	}
+	current := state.Current
+	if update.Slot != testerCopySlot || current == nil || current.TestWriter.State != testsReported {
+		return "ready_to_release", nil
+	}
+	same, err := c.copyUpdateCurrent(state, update)
+	if err != nil {
+		return "", err
+	}
+	if same {
+		return "ready_to_release_report_again", nil
+	}
+	active, err := c.activeBuildFound(*current, true)
+	if err != nil {
+		return "", err
+	}
+	if active {
+		return "registration_unverified", nil
+	}
+	return "ready_to_release", nil
 }
 
 // deletedCopyReviewStatus allows release once Git and the filesystem have

@@ -12005,7 +12005,7 @@ paths:
             tags:
                 - highbay
             summary: get_working_copy_update highbay
-            description: Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The result names which action the owner can take. Reading never changes the copy.
+            description: Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The status names the available action and whether releasing the copy means the Tester needs to submit again. Reading never changes the copy.
             operationId: highbay#get_working_copy_update
             parameters:
                 - name: offset
@@ -87745,10 +87745,10 @@ definitions:
                 minLength: 1
             id:
                 type: string
-                description: The attempt to name when the owner decides to try again.
+                description: The attempt to name if the working copy review allows a retry.
                 example: e12e58a0d8fcacc254aeff0225574d48
                 pattern: ^[0-9a-f]{32}$
-        description: The stopped attempt the owner reviews before trying again with a new copy.
+        description: The stopped attempt and the location where the owner can inspect its files. The working copy review's status determines whether another attempt is available.
         example:
             folder: "0"
             id: e12e58a0d8fcacc254aeff0225574d48
@@ -87870,12 +87870,13 @@ definitions:
                 $ref: '#/definitions/WorkingCopyPreparation'
             status:
                 type: string
-                description: Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.
-                example: ready_to_release
+                description: Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, or the copy can be released. A release may require the Tester to report again. A held copy reports the condition blocking the owner.
+                example: copy_replaced
                 enum:
                     - ready_to_finish
                     - ready_to_restore
                     - ready_to_release
+                    - ready_to_release_report_again
                     - ready_to_recreate
                     - ready_to_release_deleted
                     - restore_blocked
@@ -87885,6 +87886,7 @@ definitions:
                     - busy
                     - git_index_locked
                     - evidence_missing
+                    - registration_unverified
                     - registration_gone
                     - registration_changed
                     - registration_locked
@@ -87910,7 +87912,7 @@ definitions:
             previous_preparation:
                 folder: "0"
                 id: e12e58a0d8fcacc254aeff0225574d48
-            status: ready_to_release
+            status: copy_replaced
             total_paths: 7561649418136011433
         required:
             - status

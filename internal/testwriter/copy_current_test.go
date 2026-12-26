@@ -232,8 +232,12 @@ func TestInspectEmptySlotSaysWhatMakeCopyWouldDo(t *testing.T) {
 
 			_, err = MakeCopy(ctx, repo, TestsRole, branch, "HEAD")
 			switch tc.want {
-			case EmptySlotFree, EmptySlotRegistered:
+			case EmptySlotFree:
 				assert.NoError(t, err)
+			case EmptySlotRegistered:
+				assert.ErrorIs(t, err, ErrFolderInUse)
+				assert.ErrorContains(t, err, "Git still holds its registration and any staged changes.")
+				assert.Equal(t, before, folderState(t, repo), "setup preserves the existing registration")
 			case EmptySlotBranchElsewhere:
 				assert.ErrorIs(t, err, ErrBranchInUse)
 			case EmptySlotOccupied:

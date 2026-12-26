@@ -62,8 +62,8 @@ const (
 	// nothing for it: MakeCopy creates the copy and removes nothing.
 	EmptySlotFree EmptySlotState = iota + 1
 	// EmptySlotRegistered means nothing is at the path but the repository
-	// still registers a copy there. MakeCopy would remove that registration
-	// with git worktree remove, and the staged changes its index keeps.
+	// still registers a copy there. MakeCopy refuses and leaves any staged
+	// changes in the registration's index.
 	EmptySlotRegistered
 	// EmptySlotBranchElsewhere means another working copy has the branch
 	// checked out, so MakeCopy refuses.

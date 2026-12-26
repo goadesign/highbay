@@ -62,8 +62,8 @@ type (
 		// out, which MakeCopy refuses, or nil.
 		holder *listedCopy
 		// registered is set when a registration still names the path, as
-		// after the copy's folder was deleted: MakeCopy removes it, with
-		// the staged changes its index keeps, before adding the copy.
+		// after the copy's folder was deleted: MakeCopy refuses with
+		// ErrFolderInUse and leaves the registration and its staged changes intact.
 		registered bool
 	}
 
@@ -117,9 +117,8 @@ var (
 	// ErrNoCommit refuses a project whose repository has no commit to start
 	// the working copy's branch from. Its message is the step to take.
 	ErrNoCommit = errors.New("the project's git repository has no commit yet: commit the project's files, then try again")
-	// ErrFolderInUse refuses a project whose working-copy entry (.highbay-build
-	// or .highbay-tests) is not the working copy Highbay created. Its message is
-	// the step to take.
+	// ErrFolderInUse refuses to open or prepare a role's working copy when
+	// its folder or surviving Git registration needs the owner's attention.
 	ErrFolderInUse = errors.New("the project's " + Folder + " entry is not Highbay's working copy: move it out of the project, then try again")
 	// ErrBranchInUse refuses to create a working copy while another working
 	// copy of the repository holds its build branch: git checks a branch out
@@ -221,7 +220,7 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 
 // MakeCopy returns the role's linked working copy of the project in
 // projectDir at <project>/<role.Folder>, creating it on branch (started at
-// base when branch does not yet exist) when the folder is missing. An existing
+// base when branch does not yet exist) when the path has no Git registration. An existing
 // registered copy is returned on whatever branch or commit it holds without
 // moving it. Before returning or creating a copy it ensures both
 // ".highbay-build/" and ".highbay-tests/" are in the repository's own
@@ -231,7 +230,8 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 // A project in no git working tree is refused with ErrNotRepository, one whose
 // repository has no commit with ErrNoCommit, one whose <role.Folder> entry is
 // not a linked working copy of the repository, or whose .git does not link it
-// back to the registration Git keeps for that path, with ErrFolderInUse, and one
+// back to the registration Git keeps for that path, with ErrFolderInUse. The
+// same error reports a surviving registration with no folder. A project
 // where another working copy holds branch when the copy must be created with
 // ErrBranchInUse; nothing is created in these cases.
 func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base string) (WorkingCopy, error) {
@@ -266,10 +266,17 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 	if slot.holder != nil {
 		return WorkingCopy{}, branchInUse(*slot.holder, role, branch)
 	}
+	if slot.registered {
+		return WorkingCopy{}, roleError{
+			sentinel: ErrFolderInUse,
+			msg: fmt.Sprintf("Highbay could not find the working copy at %s. Git still holds its registration and any staged changes. "+
+				"If you moved the folder, return it there before choosing Retry build setup.", role.Folder),
+		}
+	}
 	if err := excludeFolders(ctx, project, role); err != nil {
 		return WorkingCopy{}, err
 	}
-	if err := addCopy(ctx, project, dir, role, branch, base, slot.registered); err != nil {
+	if err := addCopy(ctx, project, dir, role, branch, base); err != nil {
 		return WorkingCopy{}, err
 	}
 	if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
@@ -540,22 +547,11 @@ func linksTo(dir, admin string) (bool, error) {
 	return err == nil && same, nil
 }
 
-// branchInUse returns the refusal for c, another working copy that holds
-// branch, with the step that frees the branch for what is true of c:
-//
-//   - its folder is a working copy: switch that folder to another branch;
-//   - its folder is gone: remove that one registration with git worktree
-//     remove;
-//   - its folder exists but is no longer a working copy (its .git entry is
-//     gone), so it cannot be switched and git refuses to remove the
-//     registration while the folder is there: move or delete the folder, then
-//     remove the registration.
-//
-// A locked registration is unlocked first. The path is someone else's choice
-// and the user runs these commands in a shell, so it is always written as
-// one quoted shell word, and a path that holds a line break or any other
-// character that is not printed is not shown at all: it could make the
-// refusal read as other instructions.
+// branchInUse names the other checkout holding branch. The owner can
+// switch an intact checkout. A missing or broken checkout may still
+// have staged work in its registration, so the refusal asks the owner
+// to preserve that state. Paths are quoted, and paths with nonprinting
+// characters are omitted so their contents cannot imitate instructions.
 func branchInUse(c listedCopy, role Role, branch string) error {
 	prefix := fmt.Sprintf("branch %s, which Highbay reserves for %s, is held by another working copy",
 		branch, role.copyName())
@@ -563,34 +559,27 @@ func branchInUse(c listedCopy, role Role, branch string) error {
 		return roleError{
 			sentinel: ErrBranchInUse,
 			msg: prefix + ", at a path that is not shown because it holds a line break or another character " +
-				"that is not printed; find it with git worktree list in the project and free the branch there, " +
-				"then try again",
+				"that is not printed. Find it with git worktree list in the project and check its condition before retrying.",
 		}
 	}
 	word := shquote.Quote(c.path)
-	remove := "remove that registration with git worktree remove " + word
-	if c.locked {
-		remove = "unlock and remove that registration, which is locked, with git worktree unlock " + word +
-			" and then git worktree remove " + word
-	}
+	var problem string
 	if _, err := os.Lstat(c.path); errors.Is(err, fs.ErrNotExist) {
+		problem = fmt.Sprintf("The registered folder %s is missing.", word)
+	} else if _, err := os.Lstat(filepath.Join(c.path, ".git")); errors.Is(err, fs.ErrNotExist) {
+		problem = fmt.Sprintf("Git's working copy link is missing from %s. Check the folder and keep any files you need.", word)
+	} else {
 		return roleError{
 			sentinel: ErrBranchInUse,
-			msg: fmt.Sprintf("%s: git still registers %s, a folder that no longer exists, as holding it; "+
-				"%s in the project, then try again", prefix, word, remove),
+			msg:      fmt.Sprintf("%s: %s has it checked out; switch that folder to another branch, then try again", prefix, word),
 		}
 	}
-	if _, err := os.Lstat(filepath.Join(c.path, ".git")); errors.Is(err, fs.ErrNotExist) {
-		return roleError{
-			sentinel: ErrBranchInUse,
-			msg: fmt.Sprintf("%s: git still registers %s as holding it, but that folder is no longer a working copy; "+
-				"move or delete the folder, then %s in the project, then try again", prefix, word, remove),
-		}
+	msg := prefix + ". " + problem + " The registration can still hold staged changes. " +
+		"If you have the original working copy, return it before retrying."
+	if c.locked {
+		msg += " Git has locked the registration. Check with the person who locked it before changing it."
 	}
-	return roleError{
-		sentinel: ErrBranchInUse,
-		msg:      fmt.Sprintf("%s: %s has it checked out; switch that folder to another branch, then try again", prefix, word),
-	}
+	return roleError{sentinel: ErrBranchInUse, msg: msg}
 }
 
 // printableName reports whether path can be shown in a message: it is valid
@@ -641,18 +630,10 @@ func readEmptySlot(ctx context.Context, project, dir, branch string) (emptySlot,
 	return slot, nil
 }
 
-// addCopy creates the linked working copy at dir, which does not exist. When
-// registered, the registration git kept for dir after its folder was deleted
-// is removed first; branch is checked out when it exists and otherwise
-// created at base.
-func addCopy(
-	ctx context.Context, project, dir string, role Role, branch, base string, registered bool,
-) error {
-	if registered {
-		if _, err := git(ctx, project, nil, "worktree", "remove", dir); err != nil {
-			return fmt.Errorf("remove the registration of the deleted working copy: %w", err)
-		}
-	}
+// addCopy asks Git to create the role's unregistered working copy. Git
+// refuses an intervening registration or occupant. It checks out branch
+// when it exists and otherwise creates it at base.
+func addCopy(ctx context.Context, project, dir string, role Role, branch, base string) error {
 	_, err := git(ctx, project, nil, "rev-parse", "--verify", "--quiet", "--end-of-options", "refs/heads/"+branch)
 	switch {
 	case err == nil:

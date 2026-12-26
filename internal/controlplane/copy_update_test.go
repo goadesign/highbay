@@ -139,10 +139,9 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				return
 			}
 
-			advance, err := copy.NewCopyAdvance(branch, old, next)
-			require.NoError(t, err)
 			journal := cp.copyJournal(saved, testerCopySlot)
-			require.NoError(t, journal.Save(t.Context(), advance))
+			_, err = copy.BeginCopyAdvance(t.Context(), branch, old, next, journal)
+			require.NoError(t, err)
 			if name != "release coherent copy" {
 				productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
 			}
@@ -586,14 +585,13 @@ func holdDeletedTesterCopy(
 	writeWorkspaceFiles(t, copy.Dir(), map[string]string{deletedCopyDraft: "package eval\n// staged draft\n"})
 	productionBuildGit(t, copy.Dir(), "add", "--", deletedCopyDraft)
 
-	advance, err := copy.NewCopyAdvance(branch, before, after)
-	require.NoError(t, err)
 	journal := cp.copyJournal(saved, testerCopySlot)
 	func() {
 		cp.workingCopyTurn <- struct{}{}
 		defer func() { <-cp.workingCopyTurn }()
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
-		require.NoError(t, journal.Save(t.Context(), advance))
+		_, err := copy.BeginCopyAdvance(t.Context(), branch, before, after, journal)
+		require.NoError(t, err)
 		productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", before, after)
 	}()
 	id := genhighbay.WorkingCopyUpdateID(journal.update.ID)
@@ -617,7 +615,7 @@ func holdDeletedTesterCopy(
 
 	aside := filepath.Join(t.TempDir(), "original-tester")
 	require.NoError(t, os.Rename(copy.Dir(), aside))
-	stage, err := testwriter.ClaimCopyRecreation(t.Context(), workspace, testwriter.TestsRole, advance)
+	stage, err := testwriter.ClaimCopyRecreation(t.Context(), workspace, testwriter.TestsRole, journal.update.Advance)
 	require.NoError(t, err)
 	prepared := journal.update
 	prepared.Recreation = stage

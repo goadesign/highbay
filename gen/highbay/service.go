@@ -590,8 +590,9 @@ type Service interface {
 	// briefs alongside the readable records.
 	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
 	// Read the current condition and affected tracked paths of the interrupted
-	// update the owner opened in Project or Build. The result names which action
-	// the owner can take. Reading never changes the copy.
+	// update the owner opened in Project or Build. The status names the available
+	// action and whether releasing the copy means the Tester needs to submit
+	// again. Reading never changes the copy.
 	GetWorkingCopyUpdate(context.Context, *GetWorkingCopyUpdatePayload) (res *WorkingCopyUpdateReview, err error)
 	// Show the owner a listed file's committed versions and diff from an
 	// interrupted update. Both commits come from the saved update, which can be
@@ -10062,9 +10063,11 @@ type WorkingCopyPathMatch struct {
 	Key GitPathKey
 }
 
-// The stopped attempt the owner reviews before trying again with a new copy.
+// The stopped attempt and the location where the owner can inspect its files.
+// The working copy review's status determines whether another attempt is
+// available.
 type WorkingCopyPreparation struct {
-	// The attempt to name when the owner decides to try again.
+	// The attempt to name if the working copy review allows a retry.
 	ID WorkingCopyPreparationID
 	// The local folder where files from the attempt stay, when Highbay still finds
 	// that folder.
@@ -10143,10 +10146,12 @@ type WorkingCopyUpdateID string
 // get_working_copy_update method.
 type WorkingCopyUpdateReview struct {
 	// Whether the update can finish, the previous files can be restored, a deleted
-	// copy can be recreated, the copy can be released, or what keeps the copy held.
+	// copy can be recreated, or the copy can be released. A release may require
+	// the Tester to report again. A held copy reports the condition blocking the
+	// owner.
 	Status string
-	// The attempt that stopped, shown to the project owner before they try again
-	// with a new copy.
+	// The attempt that stopped, shown to the project owner while the working copy
+	// is held.
 	PreviousPreparation *WorkingCopyPreparation
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFile
@@ -36093,7 +36098,7 @@ func validatejsonWorkingCopyPreparationIDTransport(value jsonWorkingCopyPreparat
 
 // jsonWorkingCopyPreparationTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyPreparationTransport struct {
-	// The attempt to name when the owner decides to try again.
+	// The attempt to name if the working copy review allows a retry.
 	ID *jsonWorkingCopyPreparationIDTransport `json:"id"`
 	// The local folder where files from the attempt stay, when Highbay still finds
 	// that folder.
@@ -36300,10 +36305,12 @@ func validatejsonWorkingCopyUpdateIDTransport(value jsonWorkingCopyUpdateIDTrans
 // jsonWorkingCopyUpdateReviewTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyUpdateReviewTransport struct {
 	// Whether the update can finish, the previous files can be restored, a deleted
-	// copy can be recreated, the copy can be released, or what keeps the copy held.
+	// copy can be recreated, or the copy can be released. A release may require
+	// the Tester to report again. A held copy reports the condition blocking the
+	// owner.
 	Status *string `json:"status"`
-	// The attempt that stopped, shown to the project owner before they try again
-	// with a new copy.
+	// The attempt that stopped, shown to the project owner while the working copy
+	// is held.
 	PreviousPreparation *jsonWorkingCopyPreparationTransport `json:"previous_preparation,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*jsonWorkingCopyUpdateFileTransport `json:"files"`
@@ -36334,8 +36341,8 @@ func validatejsonWorkingCopyUpdateReviewTransport(value *jsonWorkingCopyUpdateRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_restore" || *value.Status == "ready_to_release" || *value.Status == "ready_to_recreate" || *value.Status == "ready_to_release_deleted" || *value.Status == "restore_blocked" || *value.Status == "mixed" || *value.Status == "paused" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "git_index_locked" || *value.Status == "evidence_missing" || *value.Status == "registration_gone" || *value.Status == "registration_changed" || *value.Status == "registration_locked" || *value.Status == "staged_state_unusable" || *value.Status == "recreation_unsupported") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
+		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_restore" || *value.Status == "ready_to_release" || *value.Status == "ready_to_release_report_again" || *value.Status == "ready_to_recreate" || *value.Status == "ready_to_release_deleted" || *value.Status == "restore_blocked" || *value.Status == "mixed" || *value.Status == "paused" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "git_index_locked" || *value.Status == "evidence_missing" || *value.Status == "registration_unverified" || *value.Status == "registration_gone" || *value.Status == "registration_changed" || *value.Status == "registration_locked" || *value.Status == "staged_state_unusable" || *value.Status == "recreation_unsupported") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_release_report_again", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_unverified", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
 		}
 	}
 	if value.PreviousPreparation != nil {
@@ -48679,8 +48686,8 @@ func validateWorkingCopyUpdateReviewOriginal(value *WorkingCopyUpdateReview) (er
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
-	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_restore" || value.Status == "ready_to_release" || value.Status == "ready_to_recreate" || value.Status == "ready_to_release_deleted" || value.Status == "restore_blocked" || value.Status == "mixed" || value.Status == "paused" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "git_index_locked" || value.Status == "evidence_missing" || value.Status == "registration_gone" || value.Status == "registration_changed" || value.Status == "registration_locked" || value.Status == "staged_state_unusable" || value.Status == "recreation_unsupported") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
+	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_restore" || value.Status == "ready_to_release" || value.Status == "ready_to_release_report_again" || value.Status == "ready_to_recreate" || value.Status == "ready_to_release_deleted" || value.Status == "restore_blocked" || value.Status == "mixed" || value.Status == "paused" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "git_index_locked" || value.Status == "evidence_missing" || value.Status == "registration_unverified" || value.Status == "registration_gone" || value.Status == "registration_changed" || value.Status == "registration_locked" || value.Status == "staged_state_unusable" || value.Status == "recreation_unsupported") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_release_report_again", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_unverified", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
 	}
 	if value.PreviousPreparation != nil {
 		if err2 := validateWorkingCopyPreparationOriginal(value.PreviousPreparation); err2 != nil {
@@ -194370,7 +194377,7 @@ func validateWorkingCopyPreparationJSONValue(path string, value any, description
 		case "id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The attempt to name when the owner decides to try again.",
+				typed[key], "The attempt to name if the working copy review allows a retry.",
 			); err != nil {
 				return err
 			}
@@ -194573,14 +194580,14 @@ func validateWorkingCopyUpdateReviewJSONValue(path string, value any, descriptio
 		case "previous_preparation":
 			if err := validateWorkingCopyPreparationJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The attempt that stopped, shown to the project owner before they try again with a new copy.",
+				typed[key], "The attempt that stopped, shown to the project owner while the working copy is held.",
 			); err != nil {
 				return err
 			}
 		case "status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.",
+				typed[key], "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, or the copy can be released. A release may require the Tester to report again. A held copy reports the condition blocking the owner.",
 			); err != nil {
 				return err
 			}

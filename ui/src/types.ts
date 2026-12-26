@@ -2517,7 +2517,7 @@ export interface WorkingCopyUpdateReview {
   files: WorkingCopyUpdateFile[];
   next_offset?: number;
   previous_preparation?: WorkingCopyPreparation;
-  status: "ready_to_finish" | "ready_to_restore" | "ready_to_release" | "ready_to_recreate" | "ready_to_release_deleted" | "restore_blocked" | "mixed" | "paused" | "copy_replaced" | "busy" | "git_index_locked" | "evidence_missing" | "registration_gone" | "registration_changed" | "registration_locked" | "staged_state_unusable" | "recreation_unsupported";
+  status: "ready_to_finish" | "ready_to_restore" | "ready_to_release" | "ready_to_release_report_again" | "ready_to_recreate" | "ready_to_release_deleted" | "restore_blocked" | "mixed" | "paused" | "copy_replaced" | "busy" | "git_index_locked" | "evidence_missing" | "registration_unverified" | "registration_gone" | "registration_changed" | "registration_locked" | "staged_state_unusable" | "recreation_unsupported";
   total_paths: number;
 }
 
@@ -19418,6 +19418,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "ready_to_finish",
           "ready_to_restore",
           "ready_to_release",
+          "ready_to_release_report_again",
           "ready_to_recreate",
           "ready_to_release_deleted",
           "restore_blocked",
@@ -19427,6 +19428,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "busy",
           "git_index_locked",
           "evidence_missing",
+          "registration_unverified",
           "registration_gone",
           "registration_changed",
           "registration_locked",

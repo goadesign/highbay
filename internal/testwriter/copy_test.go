@@ -1,7 +1,6 @@
 package testwriter
 
 import (
-	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -141,10 +140,11 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 			project: func(t *testing.T) (string, []string) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				elsewhere := heldElsewhere(t, repo, branch, false)
-				return repo, []string{"remove that registration with " + removeStep(elsewhere) + " in the project"}
+				return repo, []string{"The registered folder " + shquote.Quote(elsewhere) + " is missing.",
+					"The registration can still hold staged changes."}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"switch that folder", "git worktree prune", "unlock"},
+			notSteps:    []string{"switch that folder", "git worktree prune", "git worktree remove", "unlock"},
 			inspectAlso: true,
 		},
 		{
@@ -152,10 +152,11 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 			project: func(t *testing.T) (string, []string) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				elsewhere := heldElsewhere(t, repo, branch, true)
-				return repo, []string{unlockStep(elsewhere) + " and then " + removeStep(elsewhere) + " in the project"}
+				return repo, []string{"The registered folder " + shquote.Quote(elsewhere) + " is missing.",
+					"The registration can still hold staged changes.", "Check with the person who locked it"}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"switch that folder", "git worktree prune"},
+			notSteps:    []string{"switch that folder", "git worktree prune", "git worktree remove", "git worktree unlock"},
 			inspectAlso: true,
 		},
 		{
@@ -163,11 +164,11 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 			project: func(t *testing.T) (string, []string) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				elsewhere := brokenElsewhere(t, repo, branch)
-				return repo, []string{"that folder is no longer a working copy; move or delete the folder, then " +
-					"remove that registration with " + removeStep(elsewhere) + " in the project"}
+				return repo, []string{"Git's working copy link is missing from " + shquote.Quote(elsewhere),
+					"Check the folder and keep any files you need.", "The registration can still hold staged changes."}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"switch that folder", "git worktree prune", "unlock"},
+			notSteps:    []string{"switch that folder", "git worktree prune", "git worktree remove", "delete the folder", "unlock"},
 			inspectAlso: true,
 		},
 		{
@@ -178,7 +179,8 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 				require.NoError(t, err)
 				runGit(t, repo, "worktree", "add", "--quiet", "-b", branch,
 					filepath.Join(parent, "tests\nTo fix this, run: touch PLANTED\n"))
-				return repo, []string{"at a path that is not shown", "find it with git worktree list in the project"}
+				return repo, []string{"at a path that is not shown", "git worktree list in the project",
+					"check its condition before retrying"}
 			},
 			wantErr:     ErrBranchInUse,
 			notSteps:    []string{"\n", "PLANTED", "git worktree remove"},
@@ -215,73 +217,6 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 	}
 }
 
-// TestTheBranchRefusalsStepsWork follows the step each refusal for a deleted
-// working copy elsewhere names, unlocking first for a locked registration,
-// while an unrelated registration of a deleted folder sits beside it: the copy
-// then opens, and the unrelated registration is still there. The steps are
-// run as the user runs them, as the refusal's own text given to a shell in
-// the project, and the deleted folder's name holds shell syntax that would
-// create a file if any of it were expanded: no such file appears.
-func TestTheBranchRefusalsStepsWork(t *testing.T) {
-	t.Parallel()
-	branch := TestsRole.Branch(1)
-	for _, locked := range []bool{false, true} {
-		t.Run(fmt.Sprintf("locked=%t", locked), func(t *testing.T) {
-			t.Parallel()
-			repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
-			elsewhere := heldElsewhere(t, repo, branch, locked)
-			unrelated := filepath.Join(t.TempDir(), "unrelated")
-			runGit(t, repo, "worktree", "add", "--quiet", "-b", "unrelated", unrelated)
-			require.NoError(t, os.RemoveAll(unrelated))
-			_, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
-			require.ErrorIs(t, err, ErrBranchInUse)
-
-			steps := []string{removeStep(elsewhere)}
-			if locked {
-				steps = []string{unlockStep(elsewhere), removeStep(elsewhere)}
-			}
-			for _, step := range steps {
-				require.ErrorContains(t, err, step, "the step that is run is the one the refusal names")
-				runInShell(t, repo, step)
-			}
-			for _, planted := range []string{"INJECTED", "INJECTED2"} {
-				assert.NoFileExists(t, filepath.Join(repo, planted), "the folder's name was read as shell syntax")
-			}
-			wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
-			require.NoError(t, err)
-			assert.Equal(t, "refs/heads/"+branch, runGit(t, wc.Dir(), "symbolic-ref", "HEAD"))
-			assert.Contains(t, runGit(t, repo, "worktree", "list", "--porcelain"), "branch refs/heads/unrelated",
-				"the step touches only the one registration")
-		})
-	}
-}
-
-// TestTheStepForAFolderThatIsNoLongerAWorkingCopyWorks follows the refusal
-// for a folder elsewhere that still exists but lost its .git entry: git
-// cannot switch it and refuses to remove its registration while the folder is
-// there. Deleting the folder and running the named command, as text through a
-// shell, frees the branch: the copy then opens.
-func TestTheStepForAFolderThatIsNoLongerAWorkingCopyWorks(t *testing.T) {
-	t.Parallel()
-	branch := TestsRole.Branch(1)
-	repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
-	elsewhere := brokenElsewhere(t, repo, branch)
-	_, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
-	require.ErrorIs(t, err, ErrBranchInUse)
-	require.ErrorContains(t, err, removeStep(elsewhere))
-
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", removeStep(elsewhere))
-	cmd.Dir = repo
-	out, err := cmd.CombinedOutput()
-	require.Error(t, err, "git removes the registration only once the folder is gone: %s", out)
-
-	require.NoError(t, os.RemoveAll(elsewhere))
-	runInShell(t, repo, removeStep(elsewhere))
-	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
-	require.NoError(t, err)
-	assert.Equal(t, "refs/heads/"+branch, runGit(t, wc.Dir(), "symbolic-ref", "HEAD"))
-}
-
 // brokenElsewhere makes a linked working copy of repo outside the project hold
 // branch and then deletes only its .git entry, so the folder still exists but
 // is no longer a working copy. It returns the folder's path as git records it.
@@ -291,32 +226,10 @@ func brokenElsewhere(t *testing.T, repo, branch string) string {
 	require.NoError(t, err)
 	elsewhere := filepath.Join(parent, "tests kept")
 	runGit(t, repo, "worktree", "add", "--quiet", "-b", branch, elsewhere)
+	writeFiles(t, elsewhere, map[string]string{"staged.txt": "owner staged work\n"})
+	runGit(t, elsewhere, "add", "--", "staged.txt")
 	require.NoError(t, os.Remove(filepath.Join(elsewhere, ".git")))
 	return elsewhere
-}
-
-// removeStep is the command a refusal names to remove the registration of the
-// deleted folder at path, as the user types it in the project.
-func removeStep(path string) string {
-	return "git worktree remove " + shquote.Quote(path)
-}
-
-// unlockStep is the command a refusal names before removeStep when the
-// registration of the deleted folder at path is locked.
-func unlockStep(path string) string {
-	return "git worktree unlock " + shquote.Quote(path)
-}
-
-// runInShell runs command in dir through sh, as a user who copies a step from
-// a refusal does, with hooks off as runGit has them.
-func runInShell(t *testing.T, dir, command string) {
-	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", command)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0",
-		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.hooksPath", "GIT_CONFIG_VALUE_0=/dev/null")
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "%s: %s", command, out)
 }
 
 // heldElsewhere makes a linked working copy of repo outside the project hold
@@ -331,6 +244,8 @@ func heldElsewhere(t *testing.T, repo, branch string, locked bool) string {
 	require.NoError(t, err)
 	elsewhere := filepath.Join(parent, "tests $(touch INJECTED) it's `touch INJECTED2`")
 	runGit(t, repo, "worktree", "add", "--quiet", "-b", branch, elsewhere)
+	writeFiles(t, elsewhere, map[string]string{"staged.txt": "owner staged work\n"})
+	runGit(t, elsewhere, "add", "--", "staged.txt")
 	if locked {
 		runGit(t, repo, "worktree", "lock", "--reason", "on a removable disk", elsewhere)
 	}
@@ -338,35 +253,104 @@ func heldElsewhere(t *testing.T, repo, branch string, locked bool) string {
 	return elsewhere
 }
 
-// TestMakeCopyRecreatesADeletedCopy deletes the copy's folder with the
-// file system after a commit on its branch, while git still registers it as
-// holding the branch: making again drops that registration of Highbay's own
-// copy and checks the same branch out again, so the accepted commit is kept,
-// and restores the exclude entry the user removed.
-func TestMakeCopyRecreatesADeletedCopy(t *testing.T) {
+// TestMakeCopyKeepsTheRegistrationOfAMovedFolder verifies that setup and retry
+// leave an absent registered copy alone. After a Git move records where the
+// original went, setup makes an independent copy on the next branch.
+func TestMakeCopyKeepsTheRegistrationOfAMovedFolder(t *testing.T) {
 	t.Parallel()
-	branch := TestsRole.Branch(1)
+	role := TestsRole
+	branch, next := role.Branch(1), role.Branch(2)
 	repo, markers := newProject(t, map[string]string{"README.md": "shop\n"})
-	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+	wc, err := MakeCopy(t.Context(), repo, role, branch, "HEAD")
 	require.NoError(t, err)
 	writeFiles(t, wc.Dir(), map[string]string{"tests.txt": "accepted\n"})
 	runGit(t, wc.Dir(), "add", "tests.txt")
 	runGit(t, wc.Dir(), "commit", "--quiet", "-m", "Accepted tests")
 	tip := runGit(t, wc.Dir(), "rev-parse", "HEAD")
-	require.NoError(t, os.RemoveAll(wc.Dir()))
+	reflog := runGit(t, wc.Dir(), "reflog", "--format=%H", "HEAD")
+	require.NotEmpty(t, reflog)
+	indexPath := filepath.Join(wc.gitDir, "index")
+	index, err := os.ReadFile(indexPath)
+	require.NoError(t, err)
+	writeFiles(t, wc.Dir(), map[string]string{"README.md": "owner edit\n"})
+	require.Empty(t, runGit(t, wc.Dir(), "diff", "--cached", "--name-only"))
+	moved := filepath.Join(t.TempDir(), "original-copy")
+	require.NoError(t, os.Rename(wc.Dir(), moved))
 	listed := runGit(t, repo, "worktree", "list", "--porcelain")
 	require.Contains(t, listed, "worktree "+wc.Dir()+"\nHEAD "+tip+"\nbranch refs/heads/"+branch+"\nprunable",
-		"git still registers the deleted copy as holding the branch")
-	exclude := runGit(t, repo, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
-	require.NoError(t, os.WriteFile(exclude, nil, 0o644))
-
-	again, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+		"Git still registers the manually moved copy at the missing path")
+	for _, step := range []struct {
+		name   string
+		branch string
+	}{
+		{name: "first setup on same branch", branch: branch},
+		{name: "first setup on next branch", branch: next},
+		{name: "retry on next branch", branch: next},
+	} {
+		_, err := MakeCopy(t.Context(), repo, role, step.branch, "HEAD")
+		require.ErrorIs(t, err, ErrFolderInUse, step.name)
+		assert.ErrorContains(t, err, "Highbay could not find the working copy at "+role.Folder+".", step.name)
+		assert.ErrorContains(t, err, "Git still holds its registration and any staged changes.", step.name)
+		assert.ErrorContains(t, err, "return it there before choosing Retry build setup.", step.name)
+		assert.NotContains(t, err.Error(), "git worktree remove", step.name)
+		assert.NotContains(t, err.Error(), "git worktree prune", step.name)
+		require.NoDirExists(t, wc.Dir(), step.name)
+	}
+	require.Equal(t, tip, runGit(t, moved, "rev-parse", "HEAD"))
+	require.Equal(t, reflog, runGit(t, moved, "reflog", "--format=%H", "HEAD"))
+	after, err := os.ReadFile(indexPath)
 	require.NoError(t, err)
-	assert.Equal(t, wc, again)
-	assert.Equal(t, tip, runGit(t, again.Dir(), "rev-parse", "HEAD"), "the branch keeps its commits")
-	assert.FileExists(t, filepath.Join(again.Dir(), "tests.txt"))
+	assert.Equal(t, index, after, "setup keeps the original index bytes")
+	assert.Empty(t, runGit(t, repo, "branch", "--list", next), "setup has not created the next branch")
+
+	// Once Git knows the new path, another branch can have its own copy.
+	require.NoError(t, os.Rename(moved, wc.Dir()))
+	runGit(t, repo, "worktree", "move", wc.Dir(), moved)
+	_, err = MakeCopy(t.Context(), repo, role, branch, "HEAD")
+	require.ErrorIs(t, err, ErrBranchInUse)
+	fresh, err := MakeCopy(t.Context(), repo, role, next, "HEAD")
+	require.NoError(t, err)
+	assert.NotEqual(t, wc.gitDir, fresh.gitDir)
+	runGit(t, moved, "add", "--", "README.md")
+	assert.Equal(t, "owner edit", runGit(t, moved, "show", ":README.md"))
+	assert.Equal(t, "shop", runGit(t, fresh.Dir(), "show", ":README.md"))
+	assert.Equal(t, tip, runGit(t, moved, "rev-parse", "HEAD"))
 	assert.Empty(t, runGit(t, repo, "status", "--porcelain", "--untracked-files=all"))
 	assert.Empty(t, ranHooks(t, markers))
+}
+
+// TestMakeCopyKeepsStagedEntriesWhenTheFolderDisappears verifies that setup
+// cannot discard the surviving index while preparing the next build.
+func TestMakeCopyKeepsStagedEntriesWhenTheFolderDisappears(t *testing.T) {
+	t.Parallel()
+	role := TestsRole
+	previous, next := role.Branch(1), role.Branch(2)
+	repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+	copy, err := MakeCopy(t.Context(), repo, role, previous, "HEAD")
+	require.NoError(t, err)
+	writeFiles(t, copy.Dir(), map[string]string{"staged.txt": "staged version\n"})
+	runGit(t, copy.Dir(), "add", "--", "staged.txt")
+	indexPath := filepath.Join(copy.gitDir, "index")
+	index, err := os.ReadFile(indexPath)
+	require.NoError(t, err)
+	writeFiles(t, copy.Dir(), map[string]string{"staged.txt": "working version\n"})
+	original := filepath.Join(t.TempDir(), "original-copy")
+	require.NoError(t, os.Rename(copy.Dir(), original))
+
+	_, err = MakeCopy(t.Context(), repo, role, next, "HEAD")
+	require.ErrorIs(t, err, ErrFolderInUse)
+	require.NoDirExists(t, copy.Dir(), "setup leaves the original path free for the owner's copy")
+	surviving, err := os.ReadFile(indexPath)
+	require.NoError(t, err)
+	assert.Equal(t, index, surviving, "the registration keeps the index and its staged version")
+	assert.Empty(t, runGit(t, repo, "branch", "--list", next), "setup does not publish the next branch")
+
+	require.NoError(t, os.Rename(original, copy.Dir()))
+	opened, err := MakeCopy(t.Context(), repo, role, next, "HEAD")
+	require.NoError(t, err)
+	assert.Equal(t, copy, opened)
+	assert.Equal(t, "staged version", runGit(t, opened.Dir(), "show", ":staged.txt"))
+	assert.Equal(t, previous, runGit(t, opened.Dir(), "branch", "--show-current"))
 }
 
 // TestOpeningACopyChecksItsFolderLinksBack moves the copy's folder away with

@@ -26090,16 +26090,17 @@ test("working copy recovery uses tagged roles, names the first exit request when
     external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
   });
   const mod = { exports: {} };
+  const testClipboard = { writeText: async () => { throw new Error("unavailable"); } };
   vm.runInNewContext(built.outputFiles[0].text, {
     module: mod, exports: mod.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder, queueMicrotask,
-    window: dom.window, document: dom.window.document, require: uiRequire,
+    window: dom.window, document: dom.window.document, navigator: { clipboard: testClipboard }, require: uiRequire,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
-    HTMLDialogElement: dom.window.HTMLDialogElement,
+    HTMLDialogElement: dom.window.HTMLDialogElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
   });
   const globals = {
     window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
-    HTMLDialogElement: dom.window.HTMLDialogElement,
+    HTMLDialogElement: dom.window.HTMLDialogElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
     getComputedStyle: dom.window.getComputedStyle, MutationObserver: dom.window.MutationObserver,
     requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
   };
@@ -26344,10 +26345,71 @@ test("working copy recovery uses tagged roles, names the first exit request when
       { update_id: "upd-tests", resolution: "release" });
     assert.equal(refreshed, 2);
 
-    // 8. git_index_locked, staged_state_unusable, registration_changed stay jargon-free without blind delete advice.
+    // A stopped attempt can be inspected and its path copied even when Highbay cannot offer a retry.
+    const previousPreparation = { id: "00000000000000000000000000000001", folder: "/project/.git/worktrees/tester/earlier-copy" };
+    nextReview = {
+      status: "registration_unverified", previous_preparation: previousPreparation,
+      comparison_available: true, total_paths: 1, files: [file],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    const reviewPane = document.querySelector(".dp");
+    assert.ok(conditionText().includes("Highbay is keeping this open because a stopped attempt may have left files behind. Save any you need before Git removes them during cleanup."));
+    assert.ok(conditionText().includes("A folder matching that attempt’s name is here:"));
+    assert.ok(conditionText().includes(previousPreparation.folder));
+    assert.equal(findBtn("Check again", reviewPane) !== undefined, true, "unverified hold with preparation keeps Check again");
+    assert.equal(findBtn("Try again with a new copy", reviewPane) === undefined, true, "unverified hold with preparation does not offer retry");
+    assert.equal(findBtn("Release working copy", reviewPane) === undefined, true, "unverified hold with preparation does not offer release");
+
+    // Copy folder path uses clipboard when available and falls back to CopyRecoveryDialog when refused.
+    const copyBtn = findBtn("Copy folder path", reviewPane);
+    assert.equal(copyBtn !== undefined, true, "wrapped folder path offers Copy folder path");
+    const copiedTexts = [];
+    testClipboard.writeText = async (text) => { copiedTexts.push(text); };
+    await React.act(async () => copyBtn.click());
+    assert.deepEqual(copiedTexts, [previousPreparation.folder]);
+    assert.equal(reviewPane.querySelector("[role='status']")?.textContent, "Copied folder path.");
+
+    testClipboard.writeText = async () => { throw new Error("denied"); };
+    copyBtn.focus();
+    await React.act(async () => copyBtn.click());
+    const copyDialog = document.querySelector("dialog[id^='copy-folder-'][open]");
+    assert.equal(copyDialog !== null, true, "clipboard refusal opens CopyRecoveryDialog");
+    assert.equal(copyDialog.querySelector("textarea")?.value, previousPreparation.folder);
+    await React.act(async () => copyDialog.querySelector('button[aria-label="Close Copy folder path"]').click());
+    assert.equal(document.querySelector("dialog[id^='copy-folder-'][open]") === null, true, "CopyRecoveryDialog closes cleanly");
+    assert.equal(document.activeElement === copyBtn, true, "closing CopyRecoveryDialog returns focus to Copy folder path");
+
+    // When the folder cannot be located, the unverified hold stays open without claiming deletion.
+    await React.act(async () => reviewPane.querySelector(".dp-close").click());
+    nextReview = {
+      status: "registration_unverified", previous_preparation: { id: previousPreparation.id },
+      comparison_available: true, total_paths: 1, files: [file],
+    };
+    await React.act(async () => findBtn("Review working copy").click());
+    assert.ok(conditionText().includes("Highbay couldn’t locate a folder for that attempt."));
+    assert.equal(findBtn("Copy folder path", document.querySelector(".dp")) === undefined, true, "missing folder does not offer Copy folder path");
+    assert.equal(findBtn("Try again with a new copy", document.querySelector(".dp")) === undefined, true, "unverified hold without folder does not offer retry");
+    assert.equal(findBtn("Release working copy", document.querySelector(".dp")) === undefined, true, "unverified hold without folder does not offer release");
+
+    // The report warning is visible before the same Release action is submitted.
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
+    nextReview = { status: "ready_to_release_report_again", comparison_available: true, total_paths: 1, files: [file] };
+    await React.act(async () => findBtn("Review working copy").click());
+    const releaseAndReport = findBtn("Release working copy", document.querySelector(".dp"));
+    assert.equal(
+      document.getElementById(releaseAndReport.getAttribute("aria-describedby"))?.textContent,
+      "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’.",
+    );
+    await React.act(async () => releaseAndReport.click());
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),
+      { update_id: "upd-tests", resolution: "release" });
+
+    // Held states explain what the owner can check without recommending deletion.
     for (const [status, expected, forbidden] of [
       ["git_index_locked", "inspect the checkout’s lock", "rm "],
       ["staged_state_unusable", "still match the interrupted update or its branch", "Git registration"],
+      ["registration_unverified", "Git may still hold staged changes", "try again with the path empty"],
       ["registration_changed", "moved the original folder with its Git setup", "Git registration"],
       ["registration_locked", "locked this working copy’s setup", "Git registration"],
     ]) {

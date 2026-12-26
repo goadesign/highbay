@@ -6,7 +6,8 @@ import type {
   WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
 } from "./types";
 import {
-  Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, ModalDialog, useFocusOnRemoval,
+  Button, CopyRecoveryDialog, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, LinkButton, ModalDialog,
+  canFocusCopyRecovery, useFocusOnRemoval, writeClipboardText,
 } from "./ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "./workspace-route";
 
@@ -32,6 +33,7 @@ const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
   ready_to_finish: { resolution: "finish", label: "Finish update" },
   ready_to_restore: { resolution: "restore", label: "Restore previous files" },
   ready_to_release: { resolution: "release", label: "Release working copy" },
+  ready_to_release_report_again: { resolution: "release", label: "Release working copy" },
   ready_to_release_deleted: { resolution: "release_deleted", label: "Stop waiting for missing copy" },
   ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" },
 };
@@ -116,6 +118,12 @@ function CopyUpdateReview({
   const [resolving, setResolving] = useState(false);
   const [confirmRecreation, setConfirmRecreation] = useState<{ previous: WorkingCopyPreparation | undefined }>();
   const [confirmReleaseDeleted, setConfirmReleaseDeleted] = useState(false);
+  const [copyFolder, setCopyFolder] = useState<
+    | { kind: "copied"; folder: string }
+    | { kind: "failed"; folder: string }
+    | { kind: "manual"; folder: string; opener: HTMLButtonElement }
+  >();
+  const copyAttempt = useRef(0);
   const cancelRecreation = useRef<HTMLButtonElement>(null);
   const cancelReleaseDeleted = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<WorkingCopyUpdateFile>();
@@ -129,6 +137,8 @@ function CopyUpdateReview({
   const action = review === undefined ? undefined : copyUpdateActions[review.status];
   const previousPreparation = review?.previous_preparation;
   const previousFolder = previousPreparation?.folder;
+  const activeCopy = previousFolder !== undefined && copyFolder?.folder === previousFolder ? copyFolder : undefined;
+  const copyRecovery = activeCopy?.kind === "manual" ? activeCopy : undefined;
   const canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== undefined;
   const exitForReview = review?.status === "registration_gone" ? endOpenBuild : undefined;
   const recreationOpen = confirmRecreation !== undefined && action?.resolution === "recreate" &&
@@ -178,6 +188,17 @@ function CopyUpdateReview({
     setReload((n) => n + 1);
   }
 
+  async function copyFolderPath(value: string, opener: HTMLButtonElement) {
+    const attempt = ++copyAttempt.current;
+    const previousFocus = opener.ownerDocument.activeElement;
+    setCopyFolder(undefined);
+    const copied = await writeClipboardText(value);
+    if (attempt !== copyAttempt.current || !opener.isConnected) return;
+    if (copied) setCopyFolder({ kind: "copied", folder: value });
+    else if (canFocusCopyRecovery(opener, previousFocus)) setCopyFolder({ kind: "manual", folder: value, opener });
+    else setCopyFolder({ kind: "failed", folder: value });
+  }
+
   async function resolve(resolution: ResolveWorkingCopyUpdateRequest["resolution"], previous?: WorkingCopyPreparation) {
     setResolving(true);
     setError(undefined);
@@ -211,11 +232,21 @@ function CopyUpdateReview({
           {review === undefined
             ? error === undefined ? <p role="status">Checking the working copy…</p> : null
             : <>
-              <p id={effectID}>{copyUpdateEffect(review.status, exitForReview, update.branch)}</p>
+              <p id={effectID}>{copyUpdateEffect(review.status, exitForReview, update.branch, previousPreparation)}</p>
               {previousPreparation === undefined ? null : previousFolder === undefined
-                ? <p>Highbay couldn’t find the folder from the last unverified attempt.</p>
-                : <p>Files from the last unverified attempt stay at:<br />
-                  <code className="change-file-text">{previousFolder}</code></p>}
+                ? <p>{canRetryRecreation
+                  ? "Highbay couldn’t find the folder from the last unverified attempt."
+                  : "Highbay couldn’t locate a folder for that attempt."}</p>
+                : <p>{canRetryRecreation
+                  ? "Check this folder for files from the last unverified attempt."
+                  : "A folder matching that attempt’s name is here:"}<br />
+                  <code className="change-file-text">{previousFolder}</code><br />
+                  <LinkButton variant="text" onClick={(event) => void copyFolderPath(previousFolder, event.currentTarget)}>
+                    Copy folder path
+                  </LinkButton></p>}
+              {activeCopy?.kind === "copied" ? <p role="status">Copied folder path.</p>
+                : activeCopy?.kind === "failed" ? <p role="status">Couldn’t copy folder path. Try again.</p>
+                : null}
             </>}
           {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
           <div className="adoption-actions">
@@ -305,6 +336,8 @@ function CopyUpdateReview({
             <p>Unverified files from the last attempt stay in the folder shown in the review.</p>}
         </div>
       </ModalDialog>
+      <CopyRecoveryDialog id={`copy-folder-${update.id}`} title="Copy folder path" label="Folder path"
+        text={copyRecovery?.folder} opener={copyRecovery?.opener} onClose={() => setCopyFolder(undefined)} />
     </DetailPane>
   );
 }
@@ -345,14 +378,17 @@ function copyUpdateEffect(
   status: WorkingCopyUpdateReview["status"],
   exitRequest: OpenBuildExit | undefined,
   branch: string,
+  previousPreparation: WorkingCopyPreparation | undefined,
 ): string {
   switch (status) {
     case "ready_to_finish":
       return "The updated files and staged changes are in place. Finish update moves the branch to the commit they came from.";
     case "ready_to_release":
       return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
+    case "ready_to_release_report_again":
+      return "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’.";
     case "ready_to_release_deleted":
-      return `Both this folder and Git’s saved staging state for it are gone, so Highbay can’t recreate staged files. Commits on ${branch} stay in Git. Stop waiting for this missing copy so a future build setup can make a fresh working copy.`;
+      return `This path is empty and Git has no working copy registered for it or its branch. Stop waiting so a future build can prepare a fresh copy. Commits on ${branch} stay in Git.`;
     case "ready_to_recreate":
       return "Return the original working copy here if you moved it. If you deleted it, stop editing the copy and recreate the files Git had staged. You can review the recreated copy before releasing it.";
     case "mixed":
@@ -374,6 +410,11 @@ function copyUpdateEffect(
     }
     case "registration_changed":
       return "Git links this path to a different working copy, or links the original copy to another folder. If you moved the original folder with its Git setup, return it here, then check again.";
+    case "registration_unverified":
+      if (previousPreparation !== undefined) {
+        return "Highbay is keeping this open because a stopped attempt may have left files behind. Save any you need before Git removes them during cleanup.";
+      }
+      return "Highbay can’t verify which Git working copy this update came from. Git may still hold staged changes beyond the committed versions shown below. If you moved the original folder, return it and check again.";
     case "registration_locked":
       return "Git has locked this working copy’s setup. Check with the person who locked it before trying again.";
     case "staged_state_unusable":
