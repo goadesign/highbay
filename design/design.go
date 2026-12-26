@@ -36,7 +36,7 @@ var AmbiguityQuestion = Type("AmbiguityQuestion", func() {
 var ProposeChangePayload = Type("ProposeChangePayload", func() {
 	Description("The analysis for the first Change Card on a submitted brief.")
 	Attribute("change_id", String, "Server-issued identifier of the submitted brief this proposal addresses.")
-	Attribute("outcomes_revision", Int64, "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.", func() { Minimum(0) })
+	Attribute("outcomes_revision", Int64, "The brief revision the Architect used in the analysis: revision from get_brief, or revision from the result that last saved the direction.", func() { Minimum(0) })
 	Attribute("story_refresh_op_id", String, "op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.")
 	Attribute("analysis", CP1Analysis, "Your analysis of the saved brief against the target's current design.")
 	Required("change_id", "outcomes_revision", "analysis")

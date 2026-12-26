@@ -106313,6 +106313,7 @@ BriefDelivery: {
 type: "object",
 required: [
 "state",
+"planning",
 "commit"
 ],
 properties: {
@@ -106322,6 +106323,9 @@ type: "string"
 kept_service_imports: {
 type: "integer",
 minimum: 1
+},
+planning: {
+type: "boolean"
 },
 service: {
 type: "object",
@@ -106369,6 +106373,7 @@ additionalProperties: !1
 state: {
 type: "string",
 enum: [
+"saved",
 "queued",
 "sending",
 "sent",
@@ -106448,6 +106453,9 @@ required: [
 properties: {
 direction: {
 $ref: "#/$defs/BriefDesignDirection"
+},
+planned_commit: {
+type: "string"
 },
 revision: {
 type: "integer",
@@ -114430,6 +114438,7 @@ required: [
 "submission_key",
 "brief",
 "attachments",
+"progress",
 "commit"
 ],
 properties: {
@@ -114450,6 +114459,14 @@ type: "string"
 },
 import_check_op_id: {
 type: "string"
+},
+progress: {
+type: "string",
+enum: [
+"save",
+"plan",
+"start"
+]
 },
 service: {
 type: "object",
@@ -114582,6 +114599,7 @@ additionalProperties: !1
 StartSavedRepositoryBriefRequestBody: {
 type: "object",
 required: [
+"progress",
 "commit"
 ],
 properties: {
@@ -114590,6 +114608,13 @@ type: "string"
 },
 import_check_op_id: {
 type: "string"
+},
+progress: {
+type: "string",
+enum: [
+"plan",
+"start"
+]
 },
 service: {
 type: "object",
@@ -117032,6 +117057,7 @@ required: [
 "brief",
 "attachments",
 "submitted_at",
+"state",
 "action"
 ],
 properties: {
@@ -117039,6 +117065,7 @@ action: {
 type: "string",
 enum: [
 "start",
+"plan",
 "continue",
 "retry",
 "none"
@@ -117068,6 +117095,15 @@ $ref: "#/$defs/BriefFeedback"
 },
 outcomes: {
 $ref: "#/$defs/BriefOutcomes"
+},
+state: {
+type: "string",
+enum: [
+"brief_saved",
+"reading",
+"recheck",
+"proposal"
+]
 },
 submitted_at: {
 type: "string",
@@ -120875,6 +120911,7 @@ action: {
 type: "string",
 enum: [
 "start",
+"plan",
 "continue",
 "retry",
 "none"
@@ -120897,6 +120934,7 @@ type: "string",
 enum: [
 "brief_saved",
 "reading",
+"recheck",
 "proposal"
 ]
 },

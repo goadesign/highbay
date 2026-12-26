@@ -106,6 +106,7 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 	cp := newControlPlane(t, opts)
 
 	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "03bef682-f061-4806-95e9-741bf76d9bcc", Commit: commit,
 		Brief: "Add a readiness endpoint.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -170,6 +171,7 @@ func TestRepositoryBriefAdmitsItsBaselineFromOneInspection(t *testing.T) {
 	}
 	request := func(commit genhighbay.RepositoryCommit) *genhighbay.StartRepositoryBriefPayload {
 		return &genhighbay.StartRepositoryBriefPayload{
+			Progress:      "start",
 			SubmissionKey: "5d0a7c1e-3f4b-4a8e-9c2d-6b1e0f7a8c93", Commit: commit,
 			Brief: "Add a readiness endpoint.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 			Service:     genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -243,6 +245,7 @@ var _ = Service("shop", func() {})
 	}
 	goaRequest := func(commit genhighbay.RepositoryCommit) *genhighbay.StartRepositoryBriefPayload {
 		return &genhighbay.StartRepositoryBriefPayload{
+			Progress:      "start",
 			SubmissionKey: "0f3e6c52-7a1d-4c8b-b5e2-9d4a1f6c3e87", Commit: commit,
 			Brief: "Add an order lookup.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 			Attachments: []*genhighbay.TeamMessageAttachment{},
@@ -875,6 +878,7 @@ var _ = Service("orders", func() {})
 			}
 			cp := newControlPlane(t, opts)
 			saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+				Progress:      "start",
 				SubmissionKey: "91fd7b28-c86b-4b8e-9fff-5b8746fa8792", Commit: commit,
 				Brief: "Add a receipt for each order.", Strategy: &tc.strategy,
 				Attachments: []*genhighbay.TeamMessageAttachment{},
@@ -914,7 +918,7 @@ var _ = Service("orders", func() {})
 			if tc.file == "" {
 				return
 			}
-			retry := &genhighbay.StartSavedRepositoryBriefPayload{ChangeID: saved.ChangeID, Commit: commit}
+			retry := &genhighbay.StartSavedRepositoryBriefPayload{Progress: "start", ChangeID: saved.ChangeID, Commit: commit}
 			if tc.strategy != "migrate_first" {
 				retry.Strategy = &tc.strategy
 			}
@@ -1007,6 +1011,7 @@ var _ = Service("shop", func() {})
 			require.NoError(t, cp.cards.saveAdoption(adoption))
 			cp.activeAdoptionBaseline = pending.OpID
 			first := &genhighbay.StartRepositoryBriefPayload{
+				Progress:      "start",
 				SubmissionKey: "1ba14067-0aae-49c8-8265-ec0d7da86e09",
 				Brief:         "Add an order lookup.", Commit: original.Commit,
 				Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
@@ -1170,6 +1175,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 
 	firstRequest := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "8b57c810-eb70-4e7f-b7de-fd1af1cb6161",
 		Commit:        commit, Brief: "Add a health page.",
@@ -1204,6 +1210,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	}
 	require.Equal(t, first.ChangeID, inFlight)
 	second, err := client.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "ff4123ca-c7f7-4fb2-868d-1b1865d14e78", Commit: commit,
 		Brief: "Add a maintenance page.", Attachments: []*genhighbay.TeamMessageAttachment{},
@@ -1290,6 +1297,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	assert.Nil(t, pending.ArchitectReadAt)
 	assert.Equal(t, genhighbay.BriefAction("start"), pending.Action)
 	scoped, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: attached.ChangeID, Commit: commit, Service: existing,
 	})
@@ -1319,6 +1327,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		}
 	})
 	staleRequest := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "05092c37-c07c-4fa0-8946-b823b9d1189f", Commit: newCommit,
 		Brief: "Archive retired maintenance windows.", Attachments: []*genhighbay.TeamMessageAttachment{},
@@ -1354,6 +1363,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	current := *advanced.Adoption.Repository.Commit
 	next, err := client.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "3ed9332e-88b6-4638-9963-7f7c3c952526", Commit: current, Service: newService,
 		Brief: "Show recently resolved incidents.", Attachments: []*genhighbay.TeamMessageAttachment{},
@@ -1369,6 +1379,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	_, err = client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: stale.ChangeID, Commit: current, Service: newService,
 	})
@@ -1383,13 +1394,15 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	cp.mu.Lock()
-	assert.ErrorContains(t, cp.checkProposalBrief(before, refreshedSnapshot{}, nil, 0), "repository scope")
+	// The current revision passes, so each refusal comes from the scope check.
+	assert.ErrorContains(t, cp.checkProposalBrief(before, refreshedSnapshot{}, nil, after.revision()), "repository scope")
 	assert.ErrorContains(t, cp.checkProposalBrief(after, refreshedSnapshot{madeFrom: &madeFromSnapshot{
 		ProjectCommit: string(newCommit),
-	}}, nil, 0), "older repository commit")
+	}}, nil, after.revision()), "older repository commit")
 	cp.mu.Unlock()
 
 	restarted, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: first.ChangeID, Commit: current, Service: newService,
 	})

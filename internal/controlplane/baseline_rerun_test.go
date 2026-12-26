@@ -199,6 +199,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	require.True(t, found)
 
 	queued, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "e1319d08-e98e-4476-b6b6-857c04cbfffb", Brief: "Add a status endpoint.",
 		Attachments: []*genhighbay.TeamMessageAttachment{}, Commit: commit, Service: service,
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
@@ -250,6 +251,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	assert.Equal(t, failed, checking.Adoption.PreviousBaseline)
 	assertMigrationBriefAction(t, cp, user, draft.ChangeID, "none")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: draft.ChangeID, Commit: commit, Service: service,
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 	})
@@ -333,6 +335,7 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	}
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{BaselineTarget: target, Baseline: failed}))
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "3f1c2b8a-6d4e-4f7a-9b1c-2d3e4f5a6b7c", Commit: target.Commit,
 		Brief: "Add a report.", Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),

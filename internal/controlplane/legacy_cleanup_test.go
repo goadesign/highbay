@@ -669,6 +669,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	adoptionTestGit(t, repo, "commit", "-m", "Remove the top-level Goa design")
 	newer := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: newer,
 	})
 	require.ErrorContains(t, err, "the commit where migration and cleanup finished")
@@ -694,10 +695,12 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	adoptionTestGit(t, repo, "switch", "main")
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit, Service: service,
 	})
 	require.ErrorContains(t, err, "already has a serving entry point")
 	released, err := cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit,
 	})
 	require.NoError(t, err)

@@ -105,6 +105,7 @@ func TestMigrateFirstRefusedForFilesWithoutOwner(t *testing.T) {
 	assert.Equal(t, &genhighbay.ServiceFilesWithoutOwner{Count: 1, File: stray}, unowned)
 
 	request := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "5b0f3c8e-2d1a-4c6b-9e7f-1a2b3c4d5e6f", Commit: target.Commit,
 		Brief: "Add an order report.", Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
 		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
@@ -147,6 +148,7 @@ func TestHeldMigrationWaitsForEveryFileToHaveAService(t *testing.T) {
 	assertHeldByUnownedFiles(t, cp, user, guide, feature.ChangeID, 1, "unprocessable")
 
 	leave := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: commit, Service: request.Service,
 		Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")),
 	}
@@ -221,6 +223,7 @@ func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
 	assert.Equal(t, "conflict", goaErrorName(err))
 
 	choose := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: target.Commit, Service: request.Service, Strategy: request.Strategy,
 	}
 	_, err = cp.StartSavedRepositoryBrief(user, choose)
@@ -289,6 +292,7 @@ func TestRerunMigrationReviewShowsUnownedFiles(t *testing.T) {
 	require.True(t, blocked)
 	assert.Equal(t, heldMigrationStray, unowned.File)
 	choose := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: target.Commit, Service: request.Service,
 		Strategy: request.Strategy, ImportCheckOpID: &rerun.OpID,
 	}
@@ -338,6 +342,7 @@ func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 			cp.work.wait(checkWork)
 
 			choose := &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start",
 				ChangeID: feature.ChangeID, Commit: target.Commit,
 				Service:  genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
 				Strategy: &strategy, ImportCheckOpID: &rerun.OpID,
@@ -412,6 +417,7 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 	cp.work.wait(checkWork)
 	assertHeldByUnownedFiles(t, cp, user, guide, feature.ChangeID, 1, "conflict")
 	restart := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: blocked, Service: request.Service,
 	}
 	_, err = cp.StartSavedRepositoryBrief(user, restart)
@@ -419,6 +425,7 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 	assert.ErrorContains(t, err, "1 Go file belongs to no service in the design")
 	// The tab that still shows the first commit cannot leave exceptions there.
 	stale := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: owned, Service: request.Service,
 		Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")),
 	}
@@ -511,6 +518,7 @@ func commitHeldMigrationStray(t *testing.T, repo string) genhighbay.RepositoryCo
 // heldMigrationRequest chooses migrate first for the module's root package.
 func heldMigrationRequest(commit genhighbay.RepositoryCommit) *genhighbay.StartRepositoryBriefPayload {
 	return &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "3f1c2b8a-6d4e-4f7a-9b1c-2d3e4f5a6b7c", Commit: commit,
 		Brief:    "Add a report after migration.",
 		Service:  genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -608,6 +616,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 	request := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "9d2b6c1e-4f3a-4b8e-a1c2-7e6f5d4c3b2a", Commit: held,
 		Brief: "Add a report after migration.", Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
 		Attachments: []*genhighbay.TeamMessageAttachment{{
@@ -638,6 +647,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	assert.Equal(t, bare, wrongBranch.Migration.CheckoutCommit)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: bare,
 	})
 	assert.Equal(t, "conflict", goaErrorName(err))
@@ -677,6 +687,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 	assert.NotContains(t, fixture.calls, "wake-migration")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: clean,
 	})
 	require.NoError(t, err)
@@ -702,6 +713,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 
 	fixture.calls = nil
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: clean,
 	})
 	require.NoError(t, err)

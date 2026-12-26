@@ -939,6 +939,7 @@ func TestDependencyCheckKeepsObservedVersionsUntilRetry(t *testing.T) {
 			})
 			hold.Store(false)
 			_, err = s.cp.StartSavedRepositoryBrief(s.user, &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start",
 				ChangeID: brief.ChangeID, Commit: s.target.Commit,
 				Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 			})
@@ -1080,6 +1081,7 @@ func (s savedDependencyCheck) saveRequest(
 ) *genhighbay.SubmittedBrief {
 	t.Helper()
 	brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: key, Commit: commit,
 		Brief: "Add an order lookup.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		Attachments: []*genhighbay.TeamMessageAttachment{},

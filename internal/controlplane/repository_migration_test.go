@@ -63,6 +63,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	_, err := cp.BeginMigrationChange(guide, begin)
 	require.Equal(t, "not_found", goaErrorName(err))
 	request := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "ed29bde1-6540-4e91-b861-ba7ce8a623ba",
 		Commit:        commit, Brief: "Add a report after migration.",
 		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -163,11 +164,13 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "waiting for its repository migration")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: commit, Service: request.Service,
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 	})
 	require.ErrorContains(t, err, "already has a migration strategy")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: commit,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
 	})
@@ -395,6 +398,7 @@ func startAwayMigration(t *testing.T, f *heldBaselineProject, feature bool) stri
 	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})
 	if feature {
 		saved, err := f.cp.StartRepositoryBrief(f.user, &genhighbay.StartRepositoryBriefPayload{
+			Progress:      "start",
 			SubmissionKey: "0d6f5b0e-3b55-4f58-9a6d-2f3c4e5a6b7c", Commit: f.commit,
 			Brief: "Add a report after migration.", Attachments: []*genhighbay.TeamMessageAttachment{},
 			Strategy: new(genhighbay.RepositoryStrategy("migrate_first")), Service: service,

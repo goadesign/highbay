@@ -288,3 +288,42 @@ func TestBriefCorrectionDispositions(t *testing.T) {
 		}
 	})
 }
+
+// TestEveryScopeReplacementRaisesTheRevision keeps a report or proposal the
+// Architect prepared on an earlier scope from passing, even after the request
+// returns to that scope, and asks for the direction again on the request's
+// commit when it was recorded on another commit or on none.
+func TestEveryScopeReplacementRaisesTheRevision(t *testing.T) {
+	const a, b = genhighbay.RepositoryCommit("1111111111111111111111111111111111111111"),
+		genhighbay.RepositoryCommit("2222222222222222222222222222222222222222")
+	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})
+	brief := briefRecord{
+		Delivery: queuedRepositoryDelivery(a, service),
+		Outcomes: &genhighbay.BriefOutcomes{Revision: 1, PlannedCommit: new(a)},
+	}
+	assert.False(t, brief.needsRecheck(false), "the direction names the request's commit")
+	assert.True(t, brief.canReplayOutcomeReport(0), "the report that saved revision 1 can be retried")
+
+	brief.noteScopeChanged()
+	brief.Delivery.Commit = b
+	assert.EqualValues(t, 2, brief.revision())
+	assert.True(t, brief.needsRecheck(false), "the direction names another commit")
+	assert.False(t, brief.needsRecheck(true), "a proposed change is never rechecked")
+	assert.False(t, brief.canReplayOutcomeReport(1), "a scope replacement is no report to retry")
+
+	brief.noteScopeChanged()
+	brief.Delivery.Commit = a
+	assert.EqualValues(t, 3, brief.revision(), "returning to the first scope raises the revision again")
+	assert.False(t, brief.needsRecheck(false))
+	assert.False(t, brief.canReplayOutcomeReport(1))
+	assert.False(t, brief.canReplayOutcomeReport(2))
+
+	brief.Outcomes.PlannedCommit = nil
+	assert.True(t, brief.needsRecheck(false), "a direction recorded on no commit is recorded again")
+	brief.Delivery = nil
+	assert.False(t, brief.needsRecheck(false), "a request without a commit is never rechecked")
+
+	scoped := briefRecord{Delivery: queuedRepositoryDelivery(a, service)}
+	scoped.noteScopeChanged()
+	assert.EqualValues(t, 1, scoped.revision(), "before any direction, the scope's own revision")
+}

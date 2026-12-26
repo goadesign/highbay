@@ -395,6 +395,7 @@ esac`)
 				saved, err = cp.SubmitBrief(owner, &genhighbay.SubmitBriefPayload{SubmissionKey: key, Brief: brief})
 			} else {
 				saved, err = cp.StartRepositoryBrief(owner, &genhighbay.StartRepositoryBriefPayload{
+					Progress:      "start",
 					SubmissionKey: key, Brief: brief, Commit: commit, Strategy: &test.strategy,
 					Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
 				})

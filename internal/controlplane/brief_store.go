@@ -31,6 +31,11 @@ type (
 		SubmittedAt     time.Time                 `json:"submitted_at"`
 		ArchitectReadAt *time.Time                `json:"architect_read_at,omitempty"`
 		Outcomes        *genhighbay.BriefOutcomes `json:"outcomes,omitempty"`
+		// ScopeRevision is the brief revision the last replacement of the
+		// request's repository scope produced (see noteScopeChanged). Before
+		// any direction it is the revision an Architect write names. Zero
+		// until the scope is first replaced.
+		ScopeRevision int64 `json:"scope_revision,omitempty"`
 		// Corrections retains accepted feedback and its disposition in submission order.
 		Corrections []briefCorrection `json:"corrections,omitempty"`
 		Delivery    *briefDelivery    `json:"delivery,omitempty"`
@@ -47,9 +52,15 @@ type (
 		Strategy *genhighbay.RepositoryStrategy `json:"strategy,omitempty"`
 	}
 
-	// briefSubmissionScope records whether the browser originally supplied a scope.
+	// briefSubmissionScope records what the browser originally submitted, so
+	// a repeated submission is matched exactly.
 	briefSubmissionScope struct {
 		Scope *briefRepositoryScope `json:"scope,omitempty"`
+		// Progress is the button the person chose when submitting a repository
+		// request: save, plan or start. Empty for a submission without a
+		// repository scope. A request saved with save has no delivery until the
+		// person plans or starts it; see savedOnly.
+		Progress genhighbay.BriefProgress `json:"progress,omitempty"`
 	}
 
 	// briefDelivery records the currently authorized scope and whether it was sent.
@@ -64,6 +75,11 @@ type (
 		ImportCheck string `json:"import_check,omitempty"`
 		// KeptServiceImports preserves the count shown when the owner accepted that check.
 		KeptServiceImports *int `json:"kept_service_imports,omitempty"`
+		// Planning is true when the person allowed only the Architect's planning
+		// on this commit while its tests failed: Highbay runs no check or design
+		// for the request, owes the Architect no notice when the checks pass,
+		// and design waits for the person's start.
+		Planning bool `json:"planning,omitempty"`
 		// Resume is Highbay's remaining duty to a request the Architect can read
 		// before the checks on its commit finish. "checking": the request was
 		// delivered while those checks ran, and they still owe a result.
@@ -193,9 +209,16 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 			return briefRecord{}, false, err
 		}
 	}
-	if brief.OriginalSubmission != nil && brief.OriginalSubmission.Scope != nil {
-		if err := genhighbay.ValidateRepositoryScopeValue(brief.OriginalSubmission.Scope.result()); err != nil {
-			return briefRecord{}, false, fmt.Errorf("decode original repository scope: %w", err)
+	if original := brief.OriginalSubmission; original != nil {
+		if original.Scope != nil {
+			if err := genhighbay.ValidateRepositoryScopeValue(original.Scope.result()); err != nil {
+				return briefRecord{}, false, fmt.Errorf("decode original repository scope: %w", err)
+			}
+		}
+		if original.Progress != "" {
+			if err := genhighbay.ValidateBriefProgressValue(original.Progress); err != nil {
+				return briefRecord{}, false, fmt.Errorf("decode original request progress: %w", err)
+			}
 		}
 	}
 	return brief, true, nil

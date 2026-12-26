@@ -67,6 +67,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	const words = "Route support tickets to a queue and return a receipt."
 	strategy := genhighbay.RepositoryStrategy("adopt_with_request")
 	submitted, err := j.user.StartRepositoryBrief(stepContext(t, journeyQuickWait), &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "11111111-1111-4111-8111-111111111111",
 		Brief:         words,
 		Attachments:   []*genhighbay.TeamMessageAttachment{},

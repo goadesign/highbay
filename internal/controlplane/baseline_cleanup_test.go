@@ -319,6 +319,7 @@ func (h *heldBaseline) saveRequest(t *testing.T) string {
 		}
 	})
 	saved, err := h.cp.StartRepositoryBrief(h.owner, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "8e2b4f6a-1c3d-4e5f-9a7b-0c1d2e3f4a5b", Commit: h.commit,
 		Brief: "Add a readiness endpoint.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		Service:     genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),

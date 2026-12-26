@@ -338,6 +338,7 @@ func (c *ControlPlane) reviewRerunMigration(
 		delivery.State, delivery.Resume, delivery.DesignTarget = prior.State, prior.Resume, prior.DesignTarget
 	} else {
 		feature.ArchitectReadAt = nil
+		feature.noteScopeChanged()
 	}
 	if feature.OriginalSubmission == nil && feature.SubmissionKey != feature.ChangeID {
 		feature.OriginalSubmission = &briefSubmissionScope{Scope: &prior.briefRepositoryScope}

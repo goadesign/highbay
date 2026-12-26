@@ -62,6 +62,8 @@ func (c *ControlPlane) acceptRepositoryBrief(
 	changeID := briefIdentity(owner, "browser", key, 0)
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
 	delivery.Strategy = p.Strategy
+	scope := delivery.briefRepositoryScope
+	original := &briefSubmissionScope{Scope: &scope, Progress: p.Progress}
 	submission := &genhighbay.SubmitBriefPayload{
 		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
 		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
@@ -75,33 +77,52 @@ func (c *ControlPlane) acceptRepositoryBrief(
 	}
 	if found {
 		attachments := briefAttachmentInfo(submission.Attachments)
-		if err := matchBrowserSubmission(saved, owner, key, submission.Brief, attachments, delivery); err != nil {
+		if err := matchBrowserSubmission(saved, owner, key, submission.Brief, attachments, original); err != nil {
 			return briefRecord{}, nil, err
 		}
 		return saved, current, nil
 	}
 	insp, target, inspectErr := c.inspectAdoption(ctx)
 	pickup := false
-	brief, created, err := c.acceptBrowserBrief(ctx, owner, changeID, key, submission, delivery, func() error {
-		if inspectErr != nil {
-			return inspectErr
+	var claim func()
+	if p.Progress == "start" {
+		claim = func() {
+			claimCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), workspaceGitTimeout)
+			stop := context.AfterFunc(c.serverCtx, cancel)
+			defer cancel()
+			defer stop()
+			pickup = c.claimRequestedCheck(claimCtx, insp, target, delivery.DesignTarget != nil)
 		}
-		_, err := c.admitRepositoryBrief(ctx, insp, target, delivery, p.ImportCheckOpID)
-		return err
-	}, func() {
-		claim, cancel := context.WithTimeout(context.WithoutCancel(ctx), workspaceGitTimeout)
-		stop := context.AfterFunc(c.serverCtx, cancel)
-		defer cancel()
-		defer stop()
-		pickup = c.claimRequestedCheck(claim, insp, target, delivery.DesignTarget != nil)
-	})
+	}
+	brief, created, err := c.acceptBrowserBrief(ctx, owner, changeID, key, submission, original, func() (*briefDelivery, error) {
+		if inspectErr != nil {
+			return nil, inspectErr
+		}
+		adoption, err := c.admitRepositoryBrief(ctx, insp, target, delivery, p.ImportCheckOpID)
+		if err != nil {
+			return nil, err
+		}
+		switch p.Progress {
+		case "save":
+			// The choices stay in the original submission; nothing is authorized.
+			return nil, nil
+		case "plan":
+			return delivery, admitPlan(briefRecord{OriginalSubmission: original}, adoption, delivery)
+		}
+		return delivery, nil
+	}, claim)
 	if err != nil {
 		return brief, nil, err
 	}
 	if !created {
 		return brief, current, nil
 	}
-	c.startAcceptedBrief(ctx, brief, pickup)
+	switch p.Progress {
+	case "start":
+		c.startAcceptedBrief(ctx, brief, pickup)
+	case "plan":
+		c.deliverPlanningNotice(ctx, brief.ChangeID, brief.Delivery.Commit)
+	}
 	accepted, readinessErr := c.inspectedWorkspaceAdoption(insp, target)
 	return brief, func() (*genhighbay.WorkspaceAdoption, error) { return accepted.adoption, readinessErr }, nil
 }
@@ -139,12 +160,21 @@ func (c *ControlPlane) claimRequestedCheck(
 }
 
 // StartSavedRepositoryBrief authorizes design for the same saved request and
-// files. The owner can choose a different commit before the first proposal.
+// files, or with progress plan, only the Architect's planning while the tests
+// fail (planSavedRepositoryBrief). The owner can choose a different commit
+// before the first proposal.
 func (c *ControlPlane) StartSavedRepositoryBrief(
 	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
 ) (*genhighbay.SubmittedBrief, error) {
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
+	}
+	if p.Progress == "plan" {
+		brief, err := c.planSavedRepositoryBrief(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		return c.submittedBriefResponse(ctx, brief), nil
 	}
 	c.workspaceMu.RLock()
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
@@ -162,6 +192,117 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 		return nil, err
 	}
 	return c.submittedBriefResponse(ctx, brief), nil
+}
+
+// planSavedRepositoryBrief carries out the person's Plan change on a saved
+// request; see canPlan. A request without a delivery, or planned or started
+// on another commit, gets a planning delivery on the current commit. A
+// request started on this commit and still waiting for its first notice keeps
+// its start and gets that notice now. Either way the notice is claimed under
+// the card lock that admits the plan, and the server sends it. A repeated
+// plan, after the notice was claimed for the same scope on this commit,
+// returns the request as it is.
+func (c *ControlPlane) planSavedRepositoryBrief(
+	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
+) (briefRecord, error) {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.Lock()
+	brief, claimed, err := c.admitSavedPlan(ctx, p)
+	c.mu.Unlock()
+	if err != nil {
+		return briefRecord{}, err
+	}
+	if claimed {
+		c.deliverPlanningNotice(ctx, brief.ChangeID, brief.Delivery.Commit)
+	}
+	return brief, nil
+}
+
+// admitSavedPlan checks the plan against the saved request and the checkout
+// and saves it with its first notice claimed, which claimed reports. The
+// caller holds the workspace read lock and the card lock.
+func (c *ControlPlane) admitSavedPlan(
+	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
+) (_ briefRecord, claimed bool, _ error) {
+	brief, found, err := c.cards.loadBrief(p.ChangeID)
+	if err != nil {
+		return briefRecord{}, false, err
+	}
+	if !found || brief.Owner != c.team.Owner {
+		return briefRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if _, proposed, err := c.cards.load(p.ChangeID); err != nil {
+		return briefRecord{}, false, err
+	} else if proposed {
+		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
+	}
+	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
+	delivery.Strategy = p.Strategy
+	prior := brief.Delivery
+	if prior != nil && prior.Commit == p.Commit && (prior.State == "sending" || prior.State == "sent") &&
+		reflect.DeepEqual(prior.briefRepositoryScope, delivery.briefRepositoryScope) {
+		// The Architect was already told about this scope on this commit.
+		return brief, false, nil
+	}
+	adoption, err := c.repositoryBriefAdoption(ctx, delivery, p.ImportCheckOpID)
+	if err != nil {
+		return briefRecord{}, false, err
+	}
+	if prior != nil && !prior.Planning && prior.Commit == p.Commit {
+		// A start on this commit stays authorized; only its first notice is sent early.
+		if !reflect.DeepEqual(prior.briefRepositoryScope, delivery.briefRepositoryScope) {
+			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
+		}
+		if !brief.canPlan(adoption) {
+			return briefRecord{}, false, planChanged()
+		}
+		prior.State, prior.Resume = "sending", "checking"
+		return brief, true, c.cards.replaceBriefManifest(brief)
+	}
+	if err := admitPlan(brief, adoption, delivery); err != nil {
+		return briefRecord{}, false, err
+	}
+	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
+		brief.OriginalSubmission = &briefSubmissionScope{}
+		if prior != nil {
+			brief.OriginalSubmission.Scope = &prior.briefRepositoryScope
+		}
+	}
+	brief.Delivery = delivery
+	if prior != nil {
+		brief.ArchitectReadAt = nil
+		brief.noteScopeChanged()
+	}
+	return brief, true, c.cards.replaceBriefManifest(brief)
+}
+
+// admitPlan makes delivery, admitted for the inspected commit adoption
+// describes, the request's planning delivery while the person's plan still
+// holds there (see canPlan): the notice is claimed, and no design target is
+// authorized. A plan that no longer holds is refused so the browser keeps the
+// draft and shows the current choices.
+func admitPlan(brief briefRecord, adoption *genhighbay.WorkspaceAdoption, delivery *briefDelivery) error {
+	if delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {
+		return genhighbay.MakeUnprocessable(errors.New("a request that migrates first starts once the tests pass; save it or start it"))
+	}
+	if !brief.canPlan(adoption) {
+		return planChanged()
+	}
+	delivery.Planning, delivery.State, delivery.DesignTarget = true, "sending", nil
+	return nil
+}
+
+// planChanged refuses a plan the checkout no longer allows.
+func planChanged() error {
+	return genhighbay.MakeConflict(errors.New("the checks of this commit changed; review the request and choose again"))
+}
+
+// deliverPlanningNotice sends, in server-owned work, the first notice a plan
+// claimed; see postFirstNotice.
+func (c *ControlPlane) deliverPlanningNotice(ctx context.Context, changeID string, commit genhighbay.RepositoryCommit) {
+	ctx = context.WithoutCancel(ctx)
+	c.work.start(checkWork, func() { c.postFirstNotice(ctx, changeID, commit) })
 }
 
 // setSavedRepositoryScope saves a first or renewed scope without touching the
@@ -196,7 +337,9 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		}
 		delivery.Strategy = brief.Delivery.Strategy
 	}
-	sameScope := brief.Delivery != nil && reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope)
+	// A start after a plan authorizes the scope for the first time, so it is never a retry.
+	sameScope := brief.Delivery != nil && !brief.Delivery.Planning &&
+		reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope)
 	if sameScope && importCheck == nil {
 		saved, err := c.reviewedAdoption()
 		if err != nil {
@@ -294,7 +437,13 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			// The Architect holds the saved request. When its new scope is
 			// ready, the Architect needs to read it again on that checkout.
 			delivery.State, delivery.Resume = "sent", "owed"
+		} else if prior != nil && prior.Planning && prior.Commit == delivery.Commit {
+			// The Architect was told about the plan; the start only adds design.
+			delivery.State, delivery.Resume = prior.State, prior.Resume
 		}
+		// Starting what the Architect planned keeps its read and revision.
+		keepDelivery = keepDelivery || prior != nil && prior.Planning &&
+			reflect.DeepEqual(prior.briefRepositoryScope, delivery.briefRepositoryScope)
 	}
 	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
 		brief.OriginalSubmission = &briefSubmissionScope{}
@@ -304,7 +453,10 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	brief.Delivery = delivery
 	if !keepDelivery {
+		// The Architect reads the new scope again, and any write it prepared
+		// on the earlier scope no longer names the current revision.
 		brief.ArchitectReadAt = nil
+		brief.noteScopeChanged()
 	}
 	return brief, true, c.saveAcceptedRepositoryScope(brief)
 }
@@ -463,6 +615,9 @@ func requireBriefAdoption(brief briefRecord, adoption *genhighbay.WorkspaceAdopt
 	if briefNeedsMigration(brief) {
 		return migrationHoldsFeature()
 	}
+	if brief.savedOnly() {
+		return savedRequestWaits()
+	}
 	var scope *genhighbay.RepositoryScope
 	if brief.Delivery != nil {
 		scope = brief.Delivery.briefRepositoryScope.result()
@@ -485,6 +640,11 @@ func requireBriefAdoption(brief briefRecord, adoption *genhighbay.WorkspaceAdopt
 	default:
 		return nil
 	}
+}
+
+// savedRequestWaits refuses Architect work on a request the person only saved.
+func savedRequestWaits() error {
+	return genhighbay.MakeConflict(errors.New("the person saved this request without starting it; wait until they plan or start it"))
 }
 
 // repositoryServiceRequired sends the owner to the saved request's service choice.
@@ -856,7 +1016,7 @@ func (c *ControlPlane) stepQueuedBriefs(
 // notice. Either one authorizes the request's checks to continue.
 func repositoryBriefQueuedFor(brief briefRecord, commit genhighbay.RepositoryCommit) bool {
 	delivery := brief.Delivery
-	return delivery != nil && delivery.Commit == commit &&
+	return delivery != nil && delivery.Commit == commit && !delivery.Planning &&
 		(delivery.State == "queued" || delivery.Resume == "checking" || delivery.Resume == "owed")
 }
 
@@ -878,19 +1038,18 @@ func queuedRepositoryDelivery(commit genhighbay.RepositoryCommit, service genhig
 	return delivery
 }
 
-// sameSubmissionScope compares a browser replay with its original acceptance.
-func sameSubmissionScope(brief briefRecord, request *briefDelivery) bool {
-	if brief.OriginalSubmission != nil {
-		original := brief.OriginalSubmission.Scope
-		if original == nil || request == nil {
-			return original == nil && request == nil
-		}
-		return reflect.DeepEqual(*original, request.briefRepositoryScope)
+// sameSubmission compares a browser replay's scope and progress (nil for a
+// submission without a repository) with its original acceptance. A request
+// accepted without a repository and never started has no original record.
+func sameSubmission(brief briefRecord, request *briefSubmissionScope) bool {
+	saved := brief.OriginalSubmission
+	if saved == nil {
+		return brief.Delivery == nil && request == nil
 	}
-	if brief.Delivery == nil || request == nil {
-		return brief.Delivery == request
+	if request == nil {
+		request = &briefSubmissionScope{}
 	}
-	return reflect.DeepEqual(brief.Delivery.briefRepositoryScope, request.briefRepositoryScope)
+	return saved.Progress == request.Progress && reflect.DeepEqual(saved.Scope, request.Scope)
 }
 
 // result projects the stored scope through the generated response type.
@@ -910,6 +1069,17 @@ func (delivery *briefDelivery) result() *genhighbay.BriefDelivery {
 	scope := delivery.briefRepositoryScope.result()
 	return &genhighbay.BriefDelivery{
 		Commit: scope.Commit, Service: scope.Service, Strategy: scope.Strategy, State: delivery.State,
-		KeptServiceImports: delivery.KeptServiceImports,
+		KeptServiceImports: delivery.KeptServiceImports, Planning: delivery.Planning,
 	}
+}
+
+// deliveryResult is the request's repository delivery as the browser reads
+// it: the delivery Highbay holds, or for a request the person only saved,
+// its saved choices in state saved, which the request's page offers again.
+func (brief briefRecord) deliveryResult() *genhighbay.BriefDelivery {
+	if !brief.savedOnly() {
+		return brief.Delivery.result()
+	}
+	scope := brief.OriginalSubmission.Scope.result()
+	return &genhighbay.BriefDelivery{Commit: scope.Commit, Service: scope.Service, Strategy: scope.Strategy, State: "saved"}
 }

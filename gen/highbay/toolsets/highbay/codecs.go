@@ -2304,7 +2304,7 @@ var addressBriefCorrectionPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("previous_revision")},
 		JSONType:    "integer",
-		Description: "The current direction revision, from outcomes.revision in get_brief or revision in the last direction write result.",
+		Description: "The current direction revision: revision from get_brief, or revision from the last direction write result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("response")},
@@ -2542,6 +2542,7 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
+			"recheck_outcomes",
 			"address_correction",
 			"clarify_correction",
 		},
@@ -2670,7 +2671,7 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Description: "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -2681,18 +2682,193 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Description: "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -2703,11 +2879,208 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes again on the request's current commit before design continues.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The request's current commit, which the outcomes must be recorded on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
 			},
 		},
 	},
@@ -3637,6 +4010,11 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
 		JSONType:    "string",
 		Description: "The information from this source that matters to this change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("planned_commit")},
+		JSONType:    "string",
+		Description: "The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.",
 	},
 }
 var approveMergePayloadFields = []tools.FieldMetadata{
@@ -8058,6 +8436,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
+			"recheck_outcomes",
 			"address_correction",
 			"clarify_correction",
 		},
@@ -8186,7 +8565,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Description: "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -8197,18 +8576,193 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Description: "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -8219,11 +8773,208 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes again on the request's current commit before design continues.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The request's current commit, which the outcomes must be recorded on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
 			},
 		},
 	},
@@ -9887,6 +10638,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
+			"recheck_outcomes",
 			"address_correction",
 			"clarify_correction",
 		},
@@ -10015,7 +10767,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Description: "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -10026,18 +10778,193 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Description: "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -10048,11 +10975,208 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes again on the request's current commit before design continues.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The request's current commit, which the outcomes must be recorded on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
 			},
 		},
 	},
@@ -19229,6 +20353,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
+			"recheck_outcomes",
 			"address_correction",
 			"clarify_correction",
 		},
@@ -19357,7 +20482,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Description: "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -19368,18 +20493,193 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Description: "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -19390,11 +20690,208 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes again on the request's current commit before design continues.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The request's current commit, which the outcomes must be recorded on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
 			},
 		},
 	},
@@ -20450,6 +21947,16 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
 		JSONType:    "string",
 		Description: "The information from this source that matters to this change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("planned_commit")},
+		JSONType:    "string",
+		Description: "The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("revision")},
+		JSONType:    "integer",
+		Description: "Pass as previous_revision to record_brief_outcomes and as outcomes_revision to propose_change. It changes whenever the direction or its corrections change, and whenever the request's repository scope changes, such as a start on another commit.",
 	},
 }
 var getBuildPayloadFields = []tools.FieldMetadata{
@@ -41192,7 +42699,12 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Notification progress. Retry means the server could not confirm delivery.",
+		Description: "Notification progress. Saved means the person saved the request with these choices without planning or starting it: nothing runs and the Architect is not told. Queued waits for the request's checks. Retry means the server could not confirm delivery.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("planning")},
+		JSONType:    "boolean",
+		Description: "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("strategy")},
@@ -42246,7 +43758,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes_revision")},
 		JSONType:    "integer",
-		Description: "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.",
+		Description: "The brief revision the Architect used in the analysis: revision from get_brief, or revision from the result that last saved the direction.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
@@ -46931,7 +48443,7 @@ var recordBriefOutcomesPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("previous_revision")},
 		JSONType:    "integer",
-		Description: "The revision of the direction and corrections from get_brief, or zero before the first report.",
+		Description: "The revision from get_brief, or from the last direction write result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("direction")},
@@ -47016,6 +48528,7 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
+			"recheck_outcomes",
 			"address_correction",
 			"clarify_correction",
 		},
@@ -47144,7 +48657,7 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Description: "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -47155,18 +48668,193 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Description: "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -47177,11 +48865,208 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "The exact commit Highbay is checking for this brief.",
+		Description: "The request's commit these checks test.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "object",
+		Description: "Where the checks of this commit stand.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+		DiscriminatorValues: []string{
+			"running",
+			"tests_failed",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay is running a check of this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures")},
+		JSONType:    "array",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("package")},
+		JSONType:    "string",
+		Description: "Go import path of the package that ran the test.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("test")},
+		JSONType:    "string",
+		Description: "Full Go test name, including any subtest.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failures"), tools.DynamicField{}, tools.FixedField("output_cursor")},
+		JSONType:    "string",
+		Description: "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("failure_count")},
+		JSONType:    "integer",
+		Description: "How many named failures the check recorded, including any not listed in failures.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("capture")},
+		JSONType:    "string",
+		Description: "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "tests_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes again on the request's current commit before design continues.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The request's current commit, which the outcomes must be recorded on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "recheck_outcomes",
 			},
 		},
 	},
@@ -48111,6 +49996,11 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
 		JSONType:    "string",
 		Description: "The information from this source that matters to this change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("planned_commit")},
+		JSONType:    "string",
+		Description: "The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.",
 	},
 }
 var recordBriefSourceReadsPayloadFields = []tools.FieldMetadata{
@@ -66052,6 +67942,10 @@ func MarshalAddressBriefCorrectionResult(v *AddressBriefCorrectionResult) ([]byt
 	out = &toolhttp.AddressBriefCorrectionResultTransport{
 		Revision: &in.Revision,
 	}
+	if in.PlannedCommit != nil {
+		plannedCommit := toolhttp.RepositoryCommitTransport(*in.PlannedCommit)
+		out.PlannedCommit = &plannedCommit
+	}
 	out.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(in.NextAction)
 	out.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
 	return json.Marshal(out)
@@ -66079,6 +67973,10 @@ func UnmarshalAddressBriefCorrectionResult(data []byte) (*AddressBriefCorrection
 	var out *AddressBriefCorrectionResult
 	out = &AddressBriefCorrectionResult{
 		Revision: *in.Revision,
+	}
+	if in.PlannedCommit != nil {
+		plannedCommit := RepositoryCommit(*in.PlannedCommit)
+		out.PlannedCommit = &plannedCommit
 	}
 	out.NextAction = decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(in.NextAction)
 	out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(in.Direction)
@@ -68202,6 +70100,7 @@ func MarshalGetBriefResult(v *GetBriefResult) ([]byte, error) {
 	out = &toolhttp.GetBriefResultTransport{
 		ChangeID: &in.ChangeID,
 		Brief:    &in.Brief,
+		Revision: &in.Revision,
 	}
 	out.Attachments = make([]*toolhttp.ArchitectBriefFileTransport, len(in.Attachments))
 	for i, val := range in.Attachments {
@@ -68252,6 +70151,7 @@ func UnmarshalGetBriefResult(data []byte) (*GetBriefResult, error) {
 	out = &GetBriefResult{
 		ChangeID: *in.ChangeID,
 		Brief:    *in.Brief,
+		Revision: *in.Revision,
 	}
 	out.Attachments = make([]*ArchitectBriefFile, len(in.Attachments))
 	for i, val := range in.Attachments {
@@ -71771,6 +73671,10 @@ func MarshalRecordBriefOutcomesResult(v *RecordBriefOutcomesResult) ([]byte, err
 	out = &toolhttp.RecordBriefOutcomesResultTransport{
 		Revision: &in.Revision,
 	}
+	if in.PlannedCommit != nil {
+		plannedCommit := toolhttp.RepositoryCommitTransport(*in.PlannedCommit)
+		out.PlannedCommit = &plannedCommit
+	}
 	out.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(in.NextAction)
 	out.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
 	return json.Marshal(out)
@@ -71798,6 +73702,10 @@ func UnmarshalRecordBriefOutcomesResult(data []byte) (*RecordBriefOutcomesResult
 	var out *RecordBriefOutcomesResult
 	out = &RecordBriefOutcomesResult{
 		Revision: *in.Revision,
+	}
+	if in.PlannedCommit != nil {
+		plannedCommit := RepositoryCommit(*in.PlannedCommit)
+		out.PlannedCommit = &plannedCommit
 	}
 	out.NextAction = decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(in.NextAction)
 	out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(in.Direction)
@@ -75505,7 +77413,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "outcomes_revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.",
+				typed[key], "The brief revision the Architect used in the analysis: revision from get_brief, or revision from the result that last saved the direction.",
 			); err != nil {
 				return err
 			}
@@ -85469,6 +87377,13 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "planning":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
+			); err != nil {
+				return err
+			}
 		case "service":
 			if err := validateListChangesResultBriefDeliveryTransportServiceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -85479,7 +87394,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Notification progress. Retry means the server could not confirm delivery.",
+				typed[key], "Notification progress. Saved means the person saved the request with these choices without planning or starting it: nothing runs and the Architect is not told. Queued waits for the request's checks. Retry means the server could not confirm delivery.",
 			); err != nil {
 				return err
 			}
@@ -85494,6 +87409,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
 				"kept_service_imports",
+				"planning",
 				"service",
 				"state",
 				"strategy",
@@ -87391,7 +89307,7 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "address_correction", "clarify_correction"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -87411,15 +89327,17 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 	case "workspace":
 		return validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "record_outcomes":
-		return validateBeginChangeResultBriefChecksInProgressTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
+		return validateBeginChangeResultBriefCommitChecksTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.")
 	case "wait_for_checks":
-		return validateBeginChangeResultBriefChecksInProgressTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
+		return validateBeginChangeResultBriefCommitChecksTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.")
+	case "recheck_outcomes":
+		return validateBeginChangeResultOutcomesRecheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Record the scope and outcomes again on the request's current commit before design continues.")
 	case "address_correction":
 		return validateBeginChangeResultBriefCorrectionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Address the saved correction before continuing with the proposal.")
 	case "clarify_correction":
 		return validateBeginChangeResultBriefCorrectionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "address_correction", "clarify_correction"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
 	}
 }
 
@@ -87575,8 +89493,8 @@ func validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(path string
 	return nil
 }
 
-// validateBeginChangeResultBriefChecksInProgressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBeginChangeResultBriefChecksInProgressTransportJSONValue(path string, value any, description string) error {
+// validateBeginChangeResultBriefCommitChecksTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCommitChecksTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -87598,7 +89516,224 @@ func validateBeginChangeResultBriefChecksInProgressTransportJSONValue(path strin
 		case "commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact commit Highbay is checking for this brief.",
+				typed[key], "The request's commit these checks test.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateBeginChangeResultBriefCommitChecksTransportStateJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the checks of this commit stand.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefCommitChecksTransportStateJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCommitChecksTransportStateJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"running", "tests_failed"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "running":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Highbay is running a check of this commit.")
+	case "tests_failed":
+		return validateBeginChangeResultFailedBaselineTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"running", "tests_failed"})
+	}
+}
+
+// validateBeginChangeResultFailedBaselineTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultFailedBaselineTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "capture":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.",
+			); err != nil {
+				return err
+			}
+		case "failure_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many named failures the check recorded, including any not listed in failures.",
+			); err != nil {
+				return err
+			}
+		case "failures":
+			if err := validateBeginChangeResultFailedBaselineTransportFailuresJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"capture",
+				"failure_count",
+				"failures",
+				"op_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultFailedBaselineTransportFailuresJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultFailedBaselineTransportFailuresJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBeginChangeResultBaselineTestFailureTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBaselineTestFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBaselineTestFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "output_cursor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+			); err != nil {
+				return err
+			}
+		case "package":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Go import path of the package that ran the test.",
+			); err != nil {
+				return err
+			}
+		case "test":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full Go test name, including any subtest.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"output_cursor",
+				"package",
+				"test",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultOutcomesRecheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultOutcomesRecheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The request's current commit, which the outcomes must be recorded on.",
 			); err != nil {
 				return err
 			}
@@ -88107,6 +90242,13 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "revision":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pass as previous_revision to record_brief_outcomes and as outcomes_revision to propose_change. It changes whenever the direction or its corrections change, and whenever the request's repository scope changes, such as a start on another commit.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"adoption",
@@ -88117,6 +90259,7 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 				"outcomes",
 				"repository_documents",
 				"repository_scope",
+				"revision",
 			})
 		}
 	}
@@ -88218,6 +90361,13 @@ func validateGetBriefResultBriefOutcomesTransportJSONValue(path string, value an
 			); err != nil {
 				return err
 			}
+		case "planned_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.",
+			); err != nil {
+				return err
+			}
 		case "revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -88228,6 +90378,7 @@ func validateGetBriefResultBriefOutcomesTransportJSONValue(path string, value an
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"direction",
+				"planned_commit",
 				"revision",
 			})
 		}
@@ -88640,7 +90791,7 @@ func validateRecordBriefOutcomesPayloadJSONValue(path string, value any, descrip
 		case "previous_revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The revision of the direction and corrections from get_brief, or zero before the first report.",
+				typed[key], "The revision from get_brief, or from the last direction write result.",
 			); err != nil {
 				return err
 			}
@@ -88689,6 +90840,13 @@ func validateRecordBriefOutcomesResultJSONValue(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "planned_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.",
+			); err != nil {
+				return err
+			}
 		case "revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -88700,6 +90858,7 @@ func validateRecordBriefOutcomesResultJSONValue(path string, value any, descript
 			return unknownJSONFieldError(path, key, []string{
 				"direction",
 				"next_action",
+				"planned_commit",
 				"revision",
 			})
 		}
@@ -88824,7 +90983,7 @@ func validateAddressBriefCorrectionPayloadJSONValue(path string, value any, desc
 		case "previous_revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The current direction revision, from outcomes.revision in get_brief or revision in the last direction write result.",
+				typed[key], "The current direction revision: revision from get_brief, or revision from the last direction write result.",
 			); err != nil {
 				return err
 			}
@@ -97463,21 +99622,30 @@ func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *toolhttp.B
 		res.Action = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *BriefChecksInProgress
+		var obj *BriefCommitChecks
 		if actual != nil {
-			obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+			obj = decodeBriefCommitChecksTransportToBriefCommitChecks(actual)
 		}
 		u := res.Action
-		u.SetRecordOutcomes((*BriefChecksInProgress)(obj))
+		u.SetRecordOutcomes((*BriefCommitChecks)(obj))
 		res.Action = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *BriefChecksInProgress
+		var obj *BriefCommitChecks
 		if actual != nil {
-			obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+			obj = decodeBriefCommitChecksTransportToBriefCommitChecks(actual)
 		}
 		u := res.Action
-		u.SetWaitForChecks((*BriefChecksInProgress)(obj))
+		u.SetWaitForChecks((*BriefCommitChecks)(obj))
+		res.Action = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *OutcomesRecheck
+		if actual != nil {
+			obj = decodeOutcomesRecheckTransportToOutcomesRecheck(actual)
+		}
+		u := res.Action
+		u.SetRecheckOutcomes((*OutcomesRecheck)(obj))
 		res.Action = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -97540,8 +99708,66 @@ func decodeBriefWorkspaceActionTransportToBriefWorkspaceAction(v *toolhttp.Brief
 
 	return res
 }
-func decodeBriefChecksInProgressTransportToBriefChecksInProgress(v *toolhttp.BriefChecksInProgressTransport) *BriefChecksInProgress {
-	res := &BriefChecksInProgress{
+func decodeBriefCommitChecksTransportToBriefCommitChecks(v *toolhttp.BriefCommitChecksTransport) *BriefCommitChecks {
+	res := &BriefCommitChecks{
+		Commit: RepositoryCommit(*v.Commit),
+	}
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *RunningChecks
+		if actual != nil {
+			obj = decodeRunningChecksTransportToRunningChecks(actual)
+		}
+		u := res.State
+		u.SetRunning((*RunningChecks)(obj))
+		res.State = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *FailedBaseline
+		if actual != nil {
+			obj = decodeFailedBaselineTransportToFailedBaseline(actual)
+		}
+		u := res.State
+		u.SetTestsFailed((*FailedBaseline)(obj))
+		res.State = u
+	}
+
+	return res
+}
+func decodeRunningChecksTransportToRunningChecks(v *toolhttp.RunningChecksTransport) *RunningChecks {
+	res := &RunningChecks{}
+
+	return res
+}
+func decodeFailedBaselineTransportToFailedBaseline(v *toolhttp.FailedBaselineTransport) *FailedBaseline {
+	res := &FailedBaseline{
+		OpID:         *v.OpID,
+		FailureCount: *v.FailureCount,
+		Capture:      *v.Capture,
+	}
+	res.Failures = make([]*BaselineTestFailure, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = decodeBaselineTestFailureTransportToBaselineTestFailure(val)
+	}
+
+	return res
+}
+func decodeBaselineTestFailureTransportToBaselineTestFailure(v *toolhttp.BaselineTestFailureTransport) *BaselineTestFailure {
+	res := &BaselineTestFailure{
+		Package:      *v.Package,
+		Test:         *v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+func decodeOutcomesRecheckTransportToOutcomesRecheck(v *toolhttp.OutcomesRecheckTransport) *OutcomesRecheck {
+	res := &OutcomesRecheck{
 		Commit: RepositoryCommit(*v.Commit),
 	}
 
@@ -97737,21 +99963,30 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextA
 		actionValue = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *toolhttp.BriefChecksInProgressTransport
+		var obj *toolhttp.BriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+			obj = encodeBriefCommitChecksToBriefCommitChecksTransport(actual)
 		}
 		u := actionValue
-		u.SetRecordOutcomes((*toolhttp.BriefChecksInProgressTransport)(obj))
+		u.SetRecordOutcomes((*toolhttp.BriefCommitChecksTransport)(obj))
 		actionValue = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *toolhttp.BriefChecksInProgressTransport
+		var obj *toolhttp.BriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+			obj = encodeBriefCommitChecksToBriefCommitChecksTransport(actual)
 		}
 		u := actionValue
-		u.SetWaitForChecks((*toolhttp.BriefChecksInProgressTransport)(obj))
+		u.SetWaitForChecks((*toolhttp.BriefCommitChecksTransport)(obj))
+		actionValue = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *toolhttp.OutcomesRecheckTransport
+		if actual != nil {
+			obj = encodeOutcomesRecheckToOutcomesRecheckTransport(actual)
+		}
+		u := actionValue
+		u.SetRecheckOutcomes((*toolhttp.OutcomesRecheckTransport)(obj))
 		actionValue = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -97816,8 +100051,68 @@ func encodeBriefWorkspaceActionToBriefWorkspaceActionTransport(v *BriefWorkspace
 
 	return res
 }
-func encodeBriefChecksInProgressToBriefChecksInProgressTransport(v *BriefChecksInProgress) *toolhttp.BriefChecksInProgressTransport {
-	res := &toolhttp.BriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToBriefCommitChecksTransport(v *BriefCommitChecks) *toolhttp.BriefCommitChecksTransport {
+	res := &toolhttp.BriefCommitChecksTransport{}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	var stateValue toolhttp.BriefCommitCheckState
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *toolhttp.RunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToRunningChecksTransport(actual)
+		}
+		u := stateValue
+		u.SetRunning((*toolhttp.RunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *toolhttp.FailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToFailedBaselineTransport(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*toolhttp.FailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
+
+	return res
+}
+func encodeRunningChecksToRunningChecksTransport(v *RunningChecks) *toolhttp.RunningChecksTransport {
+	res := &toolhttp.RunningChecksTransport{}
+
+	return res
+}
+func encodeFailedBaselineToFailedBaselineTransport(v *FailedBaseline) *toolhttp.FailedBaselineTransport {
+	res := &toolhttp.FailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*toolhttp.BaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToBaselineTestFailureTransport(val)
+	}
+
+	return res
+}
+func encodeBaselineTestFailureToBaselineTestFailureTransport(v *BaselineTestFailure) *toolhttp.BaselineTestFailureTransport {
+	res := &toolhttp.BaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+func encodeOutcomesRecheckToOutcomesRecheckTransport(v *OutcomesRecheck) *toolhttp.OutcomesRecheckTransport {
+	res := &toolhttp.OutcomesRecheckTransport{}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
 
@@ -101213,6 +103508,10 @@ func decodeBriefOutcomesTransportToBriefOutcomes(v *toolhttp.BriefOutcomesTransp
 	res := &BriefOutcomes{
 		Revision: *v.Revision,
 	}
+	if v.PlannedCommit != nil {
+		plannedCommit := RepositoryCommit(*v.PlannedCommit)
+		res.PlannedCommit = &plannedCommit
+	}
 	res.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(v.Direction)
 
 	return res
@@ -101315,6 +103614,10 @@ func encodeRepositoryDocumentFolderToRepositoryDocumentFolderTransport(v *Reposi
 func encodeBriefOutcomesToBriefOutcomesTransport(v *BriefOutcomes) *toolhttp.BriefOutcomesTransport {
 	res := &toolhttp.BriefOutcomesTransport{
 		Revision: &v.Revision,
+	}
+	if v.PlannedCommit != nil {
+		plannedCommit := toolhttp.RepositoryCommitTransport(*v.PlannedCommit)
+		res.PlannedCommit = &plannedCommit
 	}
 	res.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(v.Direction)
 
@@ -105198,6 +107501,7 @@ func decodeBriefDeliveryTransportToBriefDelivery(v *toolhttp.BriefDeliveryTransp
 	res := &BriefDelivery{
 		KeptServiceImports: v.KeptServiceImports,
 		State:              *v.State,
+		Planning:           *v.Planning,
 		Commit:             RepositoryCommit(*v.Commit),
 	}
 	if v.Strategy != nil {
@@ -105324,6 +107628,7 @@ func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.Bri
 	res := &toolhttp.BriefDeliveryTransport{
 		KeptServiceImports: v.KeptServiceImports,
 		State:              &v.State,
+		Planning:           &v.Planning,
 	}
 	if v.Strategy != nil {
 		strategy := toolhttp.RepositoryStrategyTransport(*v.Strategy)

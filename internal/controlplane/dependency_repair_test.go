@@ -100,6 +100,7 @@ var _ = Service("orders", func() {
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), workspace.Adoption.NextAction)
 	assert.Nil(t, workspace.Adoption.Repository.DependencyFloorBlock)
 	posted, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "828572f6-60ae-40d9-aa64-4560f08719e0",
 		Brief:         "Keep this request while checking the selected dependencies.", Commit: base,
 		Attachments: []*genhighbay.TeamMessageAttachment{},

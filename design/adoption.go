@@ -429,10 +429,48 @@ var BriefWorkspaceAction = Type("BriefWorkspaceAction", func() {
 	Required("action")
 })
 
-// BriefChecksInProgress identifies the commit Highbay is checking on behalf of a submitted brief.
-var BriefChecksInProgress = Type("BriefChecksInProgress", func() {
-	Description("The submitted brief's repository checks are running against this commit.")
-	Attribute("commit", RepositoryCommit, "The exact commit Highbay is checking for this brief.")
+// BriefCommitChecks reports the first-use checks of a request's own commit,
+// which drafting waits for while the Architect records and clarifies the
+// scope and outcomes.
+var BriefCommitChecks = Type("BriefCommitChecks", func() {
+	Description("Highbay's first-use checks of the submitted request's own commit. Drafting waits until they pass; meanwhile the Architect records the scope and outcomes and answers corrections.")
+	Attribute("commit", RepositoryCommit, "The request's commit these checks test.")
+	OneOf("state", "Where the checks of this commit stand.", func() {
+		TypeName("BriefCommitCheckState")
+		Attribute("running", RunningChecks, "Highbay is running a check of this commit.")
+		Attribute("tests_failed", FailedBaseline, "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.")
+	})
+	Required("commit", "state")
+})
+
+// RunningChecks is the state of a request's commit while Highbay checks it.
+var RunningChecks = Type("RunningChecks", func() {
+	Description("Highbay is running a first-use check of the request's commit. It notifies the Architect when drafting can start.")
+})
+
+// FailedBaseline is the failed baseline check a request's drafting waits on.
+var FailedBaseline = Type("FailedBaseline", func() {
+	Description("The baseline check whose tests failed on the request's commit. The person decides how to fix the tests; the Architect can read the check's output meanwhile.")
+	Attribute("op_id", String, "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.", func() {
+		Pattern("^[0-9a-f]{32}$")
+	})
+	Attribute("failures", ArrayOf(BaselineTestFailure), "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.", func() {
+		MaxLength(10)
+	})
+	Attribute("failure_count", Int, "How many named failures the check recorded, including any not listed in failures.", func() {
+		Minimum(0)
+	})
+	Attribute("capture", String, "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.", func() {
+		Enum("complete", "partial", "unavailable")
+	})
+	Required("op_id", "failures", "failure_count", "capture")
+})
+
+// OutcomesRecheck asks the Architect to record a request's scope and outcomes
+// again on the request's current commit.
+var OutcomesRecheck = Type("OutcomesRecheck", func() {
+	Description("The saved scope and outcomes were recorded on another commit, or without one. Read the request at this commit and record the scope and outcomes again with record_brief_outcomes; the same words confirm them. Design waits until then.")
+	Attribute("commit", RepositoryCommit, "The request's current commit, which the outcomes must be recorded on.")
 	Required("commit")
 })
 
@@ -455,8 +493,9 @@ var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 		Attribute("ready_to_draft", ReadyToDraft)
 		Attribute("initialize_project", InitializeProject)
 		Attribute("workspace", BriefWorkspaceAction)
-		Attribute("record_outcomes", BriefChecksInProgress, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
-		Attribute("wait_for_checks", BriefChecksInProgress, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
+		Attribute("record_outcomes", BriefCommitChecks, "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.")
+		Attribute("wait_for_checks", BriefCommitChecks, "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.")
+		Attribute("recheck_outcomes", OutcomesRecheck, "Record the scope and outcomes again on the request's current commit before design continues.")
 		Attribute("address_correction", BriefCorrection, "Address the saved correction before continuing with the proposal.")
 		Attribute("clarify_correction", BriefCorrection, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	})

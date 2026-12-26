@@ -126,6 +126,7 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 
 	choose := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: brief.ChangeID, Commit: target.Commit, Service: request.Service, Strategy: request.Strategy,
 	}
 	_, err = cp.StartSavedRepositoryBrief(user, choose)

@@ -376,6 +376,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	tester := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
 
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "7d6baf82-52cf-433c-afe4-3ccc7c0562e5",
 		Brief:         "Describe where the service reports accepted pings.",
 		Attachments:   []*genhighbay.TeamMessageAttachment{},

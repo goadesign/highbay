@@ -135,13 +135,16 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		CheckableMerges:    nonNilSlice(state.checkableMerges),
 		AgreementSummaries: state.agreements.Summaries, WaitingAgreementDetails: state.waitingAgreementDetails(),
 	}
+	// Pending briefs have no proposed Change Card, and list.Designing holds one
+	// row per pending brief.
+	stages := make(map[string]genhighbay.ChangeStage, len(state.pendingBriefs))
+	for _, brief := range state.pendingBriefs {
+		stages[brief.ChangeID] = brief.changeStage(false)
+	}
 	for _, brief := range list.Designing {
-		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
-		row.Delivery = brief.Delivery
-		if brief.ArchitectReadAt != nil {
-			row.State = "reading"
-		}
-		overview.Designing = append(overview.Designing, row)
+		overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
+			ChangeID: brief.ChangeID, Summary: brief.Summary, State: stages[brief.ChangeID], Delivery: brief.Delivery,
+		})
 	}
 
 	for _, record := range state.records {

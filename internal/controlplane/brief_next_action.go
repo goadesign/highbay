@@ -59,15 +59,24 @@ func (c *ControlPlane) briefNextAction(
 	if adoption == nil || adoption.NextAction == "write_request" {
 		// A request without a delivery has no notice record; the Architect's
 		// read or report shows it already holds the request.
-		if delivery == nil && brief.ArchitectReadAt == nil && brief.Outcomes == nil ||
+		if delivery == nil && !brief.savedOnly() && brief.ArchitectReadAt == nil && brief.Outcomes == nil ||
 			delivery != nil && brief.firstNoticeUnconfirmed() {
 			return "retry"
 		}
 		return "none"
 	}
-	// A failed or held baseline is settled on its own card in Discover.
+	// A failed or held baseline is settled on its own card in Discover. While
+	// the tests fail, the Architect can plan the request meanwhile.
 	switch checkoutSetupStep(adoption) {
-	case "fix_tests", "retry_check_cleanup", "rerun_baseline":
+	case "fix_tests":
+		switch {
+		case brief.canPlan(adoption):
+			return "plan"
+		case delivery != nil && brief.firstNoticeUnconfirmed() && briefCheckState(adoption, delivery) == "tests_failed":
+			return "retry"
+		}
+		return "none"
+	case "retry_check_cleanup", "rerun_baseline":
 		return "none"
 	}
 	if !c.adoptionAllowsBriefStart(adoption) {
@@ -88,8 +97,15 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
+	if delivery.Planning {
+		// Planning authorized nothing more; only the person's start continues.
+		if delivery.State == "sending" {
+			return "none"
+		}
+		return "start"
+	}
 	ready := adoption.NextAction == "send_request"
-	if brief.firstNoticeUnconfirmed() && (ready || briefChecksInProgress(adoption, delivery) != nil) {
+	if brief.firstNoticeUnconfirmed() && (ready || briefCheckState(adoption, delivery) != "") {
 		return "retry"
 	}
 	if ready && delivery.Resume == "retry" {

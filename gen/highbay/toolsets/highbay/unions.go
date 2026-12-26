@@ -554,6 +554,164 @@ func (u *BoundaryMigration) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BriefCommitCheckState holds exactly one of its branch values.
+type BriefCommitCheckState struct {
+	kind        BriefCommitCheckStateKind
+	running     *RunningChecks
+	testsFailed *FailedBaseline
+}
+
+// BriefCommitCheckStateKind records which BriefCommitCheckState branch is selected.
+type BriefCommitCheckStateKind string
+
+const (
+	// BriefCommitCheckStateKindRunning identifies the running branch.
+	BriefCommitCheckStateKindRunning BriefCommitCheckStateKind = "running"
+	// BriefCommitCheckStateKindTestsFailed identifies the tests_failed branch.
+	BriefCommitCheckStateKindTestsFailed BriefCommitCheckStateKind = "tests_failed"
+)
+
+// Kind returns the selected branch.
+func (u BriefCommitCheckState) Kind() BriefCommitCheckStateKind {
+	return u.kind
+}
+
+// NewBriefCommitCheckStateRunning constructs BriefCommitCheckState with the running branch set.
+func NewBriefCommitCheckStateRunning(v *RunningChecks) BriefCommitCheckState {
+	return BriefCommitCheckState{
+		kind:    BriefCommitCheckStateKindRunning,
+		running: v,
+	}
+}
+
+// AsRunning returns the value when the running branch is selected.
+func (u BriefCommitCheckState) AsRunning() (_ *RunningChecks, ok bool) {
+	if u.kind != BriefCommitCheckStateKindRunning {
+		return
+	}
+	return u.running, true
+}
+
+// SetRunning selects the running branch and stores v.
+func (u *BriefCommitCheckState) SetRunning(v *RunningChecks) {
+	*u = BriefCommitCheckState{
+		kind:    BriefCommitCheckStateKindRunning,
+		running: v,
+	}
+}
+
+// NewBriefCommitCheckStateTestsFailed constructs BriefCommitCheckState with the tests_failed branch set.
+func NewBriefCommitCheckStateTestsFailed(v *FailedBaseline) BriefCommitCheckState {
+	return BriefCommitCheckState{
+		kind:        BriefCommitCheckStateKindTestsFailed,
+		testsFailed: v,
+	}
+}
+
+// AsTestsFailed returns the value when the tests_failed branch is selected.
+func (u BriefCommitCheckState) AsTestsFailed() (_ *FailedBaseline, ok bool) {
+	if u.kind != BriefCommitCheckStateKindTestsFailed {
+		return
+	}
+	return u.testsFailed, true
+}
+
+// SetTestsFailed selects the tests_failed branch and stores v.
+func (u *BriefCommitCheckState) SetTestsFailed(v *FailedBaseline) {
+	*u = BriefCommitCheckState{
+		kind:        BriefCommitCheckStateKindTestsFailed,
+		testsFailed: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefCommitCheckState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefCommitCheckState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BriefCommitCheckStateKindRunning),
+			string(BriefCommitCheckStateKindTestsFailed),
+		})
+	case BriefCommitCheckStateKindRunning:
+		if u.running == nil {
+			return nil, goa.MissingFieldError("value", "BriefCommitCheckState")
+		}
+		return u.running, nil
+	case BriefCommitCheckStateKindTestsFailed:
+		if u.testsFailed == nil {
+			return nil, goa.MissingFieldError("value", "BriefCommitCheckState")
+		}
+		return u.testsFailed, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BriefCommitCheckStateKindRunning),
+			string(BriefCommitCheckStateKindTestsFailed),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BriefCommitCheckState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BriefCommitCheckState) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BriefCommitCheckState")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BriefCommitCheckStateKindRunning):
+		var v *RunningChecks
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunning(v)
+	case string(BriefCommitCheckStateKindTestsFailed):
+		var v *FailedBaseline
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTestsFailed(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BriefCommitCheckState")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BriefCommitCheckStateKindRunning),
+			string(BriefCommitCheckStateKindTestsFailed),
+		})
+	}
+	return nil
+}
+
 // BriefCorrectionDisposition holds exactly one of its branch values.
 type BriefCorrectionDisposition struct {
 	kind                   BriefCorrectionDispositionKind
@@ -1324,8 +1482,9 @@ type BriefNextAction struct {
 	readyToDraft            *ReadyToDraft
 	initializeProject       *InitializeProject
 	workspace               *BriefWorkspaceAction
-	recordOutcomes          *BriefChecksInProgress
-	waitForChecks           *BriefChecksInProgress
+	recordOutcomes          *BriefCommitChecks
+	waitForChecks           *BriefCommitChecks
+	recheckOutcomes         *OutcomesRecheck
 	addressCorrection       *BriefCorrection
 	clarifyCorrection       *BriefCorrection
 }
@@ -1350,6 +1509,8 @@ const (
 	BriefNextActionKindRecordOutcomes BriefNextActionKind = "record_outcomes"
 	// BriefNextActionKindWaitForChecks identifies the wait_for_checks branch.
 	BriefNextActionKindWaitForChecks BriefNextActionKind = "wait_for_checks"
+	// BriefNextActionKindRecheckOutcomes identifies the recheck_outcomes branch.
+	BriefNextActionKindRecheckOutcomes BriefNextActionKind = "recheck_outcomes"
 	// BriefNextActionKindAddressCorrection identifies the address_correction branch.
 	BriefNextActionKindAddressCorrection BriefNextActionKind = "address_correction"
 	// BriefNextActionKindClarifyCorrection identifies the clarify_correction branch.
@@ -1506,7 +1667,7 @@ func (u *BriefNextAction) SetWorkspace(v *BriefWorkspaceAction) {
 }
 
 // NewBriefNextActionRecordOutcomes constructs BriefNextAction with the record_outcomes branch set.
-func NewBriefNextActionRecordOutcomes(v *BriefChecksInProgress) BriefNextAction {
+func NewBriefNextActionRecordOutcomes(v *BriefCommitChecks) BriefNextAction {
 	return BriefNextAction{
 		kind:           BriefNextActionKindRecordOutcomes,
 		recordOutcomes: v,
@@ -1514,7 +1675,7 @@ func NewBriefNextActionRecordOutcomes(v *BriefChecksInProgress) BriefNextAction 
 }
 
 // AsRecordOutcomes returns the value when the record_outcomes branch is selected.
-func (u BriefNextAction) AsRecordOutcomes() (_ *BriefChecksInProgress, ok bool) {
+func (u BriefNextAction) AsRecordOutcomes() (_ *BriefCommitChecks, ok bool) {
 	if u.kind != BriefNextActionKindRecordOutcomes {
 		return
 	}
@@ -1522,7 +1683,7 @@ func (u BriefNextAction) AsRecordOutcomes() (_ *BriefChecksInProgress, ok bool) 
 }
 
 // SetRecordOutcomes selects the record_outcomes branch and stores v.
-func (u *BriefNextAction) SetRecordOutcomes(v *BriefChecksInProgress) {
+func (u *BriefNextAction) SetRecordOutcomes(v *BriefCommitChecks) {
 	*u = BriefNextAction{
 		kind:           BriefNextActionKindRecordOutcomes,
 		recordOutcomes: v,
@@ -1530,7 +1691,7 @@ func (u *BriefNextAction) SetRecordOutcomes(v *BriefChecksInProgress) {
 }
 
 // NewBriefNextActionWaitForChecks constructs BriefNextAction with the wait_for_checks branch set.
-func NewBriefNextActionWaitForChecks(v *BriefChecksInProgress) BriefNextAction {
+func NewBriefNextActionWaitForChecks(v *BriefCommitChecks) BriefNextAction {
 	return BriefNextAction{
 		kind:          BriefNextActionKindWaitForChecks,
 		waitForChecks: v,
@@ -1538,7 +1699,7 @@ func NewBriefNextActionWaitForChecks(v *BriefChecksInProgress) BriefNextAction {
 }
 
 // AsWaitForChecks returns the value when the wait_for_checks branch is selected.
-func (u BriefNextAction) AsWaitForChecks() (_ *BriefChecksInProgress, ok bool) {
+func (u BriefNextAction) AsWaitForChecks() (_ *BriefCommitChecks, ok bool) {
 	if u.kind != BriefNextActionKindWaitForChecks {
 		return
 	}
@@ -1546,10 +1707,34 @@ func (u BriefNextAction) AsWaitForChecks() (_ *BriefChecksInProgress, ok bool) {
 }
 
 // SetWaitForChecks selects the wait_for_checks branch and stores v.
-func (u *BriefNextAction) SetWaitForChecks(v *BriefChecksInProgress) {
+func (u *BriefNextAction) SetWaitForChecks(v *BriefCommitChecks) {
 	*u = BriefNextAction{
 		kind:          BriefNextActionKindWaitForChecks,
 		waitForChecks: v,
+	}
+}
+
+// NewBriefNextActionRecheckOutcomes constructs BriefNextAction with the recheck_outcomes branch set.
+func NewBriefNextActionRecheckOutcomes(v *OutcomesRecheck) BriefNextAction {
+	return BriefNextAction{
+		kind:            BriefNextActionKindRecheckOutcomes,
+		recheckOutcomes: v,
+	}
+}
+
+// AsRecheckOutcomes returns the value when the recheck_outcomes branch is selected.
+func (u BriefNextAction) AsRecheckOutcomes() (_ *OutcomesRecheck, ok bool) {
+	if u.kind != BriefNextActionKindRecheckOutcomes {
+		return
+	}
+	return u.recheckOutcomes, true
+}
+
+// SetRecheckOutcomes selects the recheck_outcomes branch and stores v.
+func (u *BriefNextAction) SetRecheckOutcomes(v *OutcomesRecheck) {
+	*u = BriefNextAction{
+		kind:            BriefNextActionKindRecheckOutcomes,
+		recheckOutcomes: v,
 	}
 }
 
@@ -1621,6 +1806,7 @@ func (u BriefNextAction) Value() (any, error) {
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),
+			string(BriefNextActionKindRecheckOutcomes),
 			string(BriefNextActionKindAddressCorrection),
 			string(BriefNextActionKindClarifyCorrection),
 		})
@@ -1664,6 +1850,11 @@ func (u BriefNextAction) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
 		}
 		return u.waitForChecks, nil
+	case BriefNextActionKindRecheckOutcomes:
+		if u.recheckOutcomes == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.recheckOutcomes, nil
 	case BriefNextActionKindAddressCorrection:
 		if u.addressCorrection == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
@@ -1684,6 +1875,7 @@ func (u BriefNextAction) Value() (any, error) {
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),
+			string(BriefNextActionKindRecheckOutcomes),
 			string(BriefNextActionKindAddressCorrection),
 			string(BriefNextActionKindClarifyCorrection),
 		})
@@ -1758,17 +1950,23 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 		}
 		u.SetWorkspace(v)
 	case string(BriefNextActionKindRecordOutcomes):
-		var v *BriefChecksInProgress
+		var v *BriefCommitChecks
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetRecordOutcomes(v)
 	case string(BriefNextActionKindWaitForChecks):
-		var v *BriefChecksInProgress
+		var v *BriefCommitChecks
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetWaitForChecks(v)
+	case string(BriefNextActionKindRecheckOutcomes):
+		var v *OutcomesRecheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecheckOutcomes(v)
 	case string(BriefNextActionKindAddressCorrection):
 		var v *BriefCorrection
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -1794,6 +1992,7 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),
+			string(BriefNextActionKindRecheckOutcomes),
 			string(BriefNextActionKindAddressCorrection),
 			string(BriefNextActionKindClarifyCorrection),
 		})

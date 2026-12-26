@@ -262,6 +262,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			}}
 			opID := saveServiceImportCheck(t, p.cp, target, findings)
 			original := &genhighbay.StartRepositoryBriefPayload{
+				Progress:      "start",
 				SubmissionKey: "38b5d787-5acf-43ee-b9eb-759913f93bab",
 				Brief:         "Add a health page.", Commit: p.commit,
 				Service:  genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -284,10 +285,11 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				require.NoError(t, p.cp.cards.saveAdoption(saved))
 			}
 			delivery.Strategy, delivery.State, delivery.Resume = original.Strategy, "sent", "checking"
+			scope := delivery.briefRepositoryScope
 			brief := briefRecord{
 				ChangeID: id, Owner: p.cp.team.Owner, SubmissionKey: original.SubmissionKey,
 				Brief: original.Brief, SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{},
-				Delivery: delivery,
+				Delivery: delivery, OriginalSubmission: &briefSubmissionScope{Scope: &scope, Progress: "start"},
 			}
 			if tc.waiting {
 				brief.ArchitectReadAt = &brief.SubmittedAt
@@ -304,6 +306,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			require.NoError(t, err)
 			require.EqualValues(t, "review_service_imports", reading.adoption.NextAction)
 			choice := &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start",
 				ChangeID: id, Commit: p.commit, Service: original.Service,
 				Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")), ImportCheckOpID: &opID,
 			}
@@ -376,7 +379,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				// These calls already inspected the checkout before the owner's
 				// choice was saved. Both must see its current saved readiness.
 				p.cp.workspaceMu.RLock()
-				direction, directionErr := p.cp.saveBriefDirection(principal, id, insp, target, func(brief *briefRecord) (bool, error) {
+				direction, directionErr := p.cp.saveBriefDirection(p.guide, principal, id, insp, target, func(brief *briefRecord) (bool, error) {
 					return p.cp.recordBriefDirection(brief, healthOutcomes(id))
 				})
 				opened, openErr := p.cp.readBriefForRole(p.guide, principal, id, insp, target)
@@ -388,7 +391,12 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			}
 			read, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 			require.NoError(t, err)
-			assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, read.NextAction.Action.Kind())
+			wantNext := genhighbay.BriefNextActionKindContinueDesign
+			if tc.waiting && tc.newCommit {
+				// The direction was recorded on the earlier commit.
+				wantNext = genhighbay.BriefNextActionKindRecheckOutcomes
+			}
+			assert.Equal(t, wantNext, read.NextAction.Action.Kind())
 			assert.Equal(t, choice.Strategy, read.RepositoryScope.Strategy)
 			replayed, err := p.cp.StartRepositoryBrief(p.user, original)
 			require.NoError(t, err)
@@ -467,6 +475,7 @@ func healthOutcomes(changeID string) *genhighbay.RecordBriefOutcomesPayload {
 func (p *heldBaselineProject) start(t *testing.T, key string) string {
 	t.Helper()
 	accepted, err := p.cp.StartRepositoryBrief(p.user, &genhighbay.StartRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")), SubmissionKey: key,
 		Commit: p.commit, Brief: "Add a health page.", Attachments: []*genhighbay.TeamMessageAttachment{},
 		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),

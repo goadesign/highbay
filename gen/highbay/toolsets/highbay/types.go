@@ -12,8 +12,8 @@ type (
 	AddressBriefCorrectionPayload = struct {
 		// The saved brief for which Highbay assigned the correction.
 		ChangeID string
-		// The current direction revision, from outcomes.revision in get_brief or
-		// revision in the last direction write result.
+		// The current direction revision: revision from get_brief, or revision from
+		// the last direction write result.
 		PreviousRevision int64
 		// The Architect's answer to the selected correction.
 		Response BriefCorrectionResponse
@@ -29,6 +29,10 @@ type (
 		Revision int64
 		// The system's scope and the outcomes the Architect plans to cover.
 		Direction *BriefDesignDirection
+		// The request's commit when the Architect recorded this direction. Absent when
+		// Highbay holds no commit for it. On a request with a commit, design waits
+		// until the direction is recorded on that commit.
+		PlannedCommit *RepositoryCommit
 	}
 	// ApproveMergePayload defines the JSON payload for the highbay.approve_merge tool.
 	ApproveMergePayload = struct {
@@ -629,6 +633,11 @@ type (
 		RepositoryDocuments *RepositoryDocumentWindow
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomes
+		// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+		// to propose_change. It changes whenever the direction or its corrections
+		// change, and whenever the request's repository scope changes, such as a start
+		// on another commit.
+		Revision int64
 	}
 	// GetBuildPayload defines the JSON payload for the highbay.get_build tool.
 	GetBuildPayload = struct {
@@ -1177,9 +1186,8 @@ type (
 	ProposeChangePayload = struct {
 		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID string
-		// Revision of the scope, outcomes and corrections the Architect used in the
-		// analysis. Use the saved direction revision from the brief or the result that
-		// saved it. Send zero for a brief without saved direction.
+		// The brief revision the Architect used in the analysis: revision from
+		// get_brief, or revision from the result that last saved the direction.
 		OutcomesRevision int64
 		// op_id of a succeeded refresh_story operation whose evaluated draft this card
 		// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -1352,8 +1360,7 @@ type (
 	RecordBriefOutcomesPayload = struct {
 		// The brief from get_brief.
 		ChangeID string
-		// The revision of the direction and corrections from get_brief, or zero before
-		// the first report.
+		// The revision from get_brief, or from the last direction write result.
 		PreviousRevision int64
 		// The complete replacement scope and outcomes.
 		Direction *BriefDesignDirection
@@ -1366,6 +1373,10 @@ type (
 		Revision int64
 		// The system's scope and the outcomes the Architect plans to cover.
 		Direction *BriefDesignDirection
+		// The request's commit when the Architect recorded this direction. Absent when
+		// Highbay holds no commit for it. On a request with a commit, design waits
+		// until the direction is recorded on that commit.
+		PlannedCommit *RepositoryCommit
 	}
 	// RecordBriefSourceReadsPayload defines the JSON payload for the highbay.record_brief_source_reads tool.
 	RecordBriefSourceReadsPayload = struct {
@@ -2080,6 +2091,16 @@ type (
 	}
 	// BaselineFailureReason is a nested type used by the generated JSON contract.
 	BaselineFailureReason = string
+	// BaselineTestFailure is a nested type used by the generated JSON contract.
+	BaselineTestFailure = struct {
+		// Go import path of the package that ran the test.
+		Package string
+		// Full Go test name, including any subtest.
+		Test string
+		// Pass as cursor to read_check_output to start at this test's output. Absent
+		// when that output was not retained.
+		OutputCursor *string
+	}
 	// BaselineVerdict is a nested type used by the generated JSON contract.
 	BaselineVerdict = string
 	// BranchCommit is a nested type used by the generated JSON contract.
@@ -2089,10 +2110,12 @@ type (
 		// Full commit ID on that branch.
 		HeadCommit string
 	}
-	// BriefChecksInProgress is a nested type used by the generated JSON contract.
-	BriefChecksInProgress = struct {
-		// The exact commit Highbay is checking for this brief.
+	// BriefCommitChecks is a nested type used by the generated JSON contract.
+	BriefCommitChecks = struct {
+		// The request's commit these checks test.
 		Commit RepositoryCommit
+		// Where the checks of this commit stand.
+		State BriefCommitCheckState
 	}
 	// BriefCorrection is a nested type used by the generated JSON contract.
 	BriefCorrection = struct {
@@ -2131,8 +2154,17 @@ type (
 		// Number of existing service boundary exceptions the owner chose to keep at
 		// the starting commit. Present only for leave_as_is.
 		KeptServiceImports *int
-		// Notification progress. Retry means the server could not confirm delivery.
+		// Notification progress. Saved means the person saved the request with these
+		// choices without planning or starting it: nothing runs and the Architect is
+		// not told. Queued waits for the request's checks. Retry means the server
+		// could not confirm delivery.
 		State string
+		// True when the person allowed only the Architect's planning on this commit
+		// while its tests fail: Highbay runs no check or design for the request, and
+		// design waits for the person's start. False for a saved or started request,
+		// including a started request whose Architect was told to plan while its tests
+		// fail.
+		Planning bool
 		// For review_service_imports choose leave_as_is, or migrate_first when
 		// service_imports.migration is available. Omit after review of this commit.
 		// Without a review choose adopt_with_request or migrate_first outside Golden
@@ -2176,6 +2208,10 @@ type (
 		Revision int64
 		// The system's scope and the outcomes the Architect plans to cover.
 		Direction *BriefDesignDirection
+		// The request's commit when the Architect recorded this direction. Absent when
+		// Highbay holds no commit for it. On a request with a commit, design waits
+		// until the direction is recorded on that commit.
+		PlannedCommit *RepositoryCommit
 	}
 	// BriefScope is a nested type used by the generated JSON contract.
 	BriefScope = struct {
@@ -3193,6 +3229,21 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir string
 	}
+	// FailedBaseline is a nested type used by the generated JSON contract.
+	FailedBaseline = struct {
+		// Operation ID of the failed baseline. Pass it to read_check_output to read
+		// the test output.
+		OpID string
+		// The first named failures, in the order Go reported them. Empty when Go named
+		// no failed test, for example when a package did not build.
+		Failures []*BaselineTestFailure
+		// How many named failures the check recorded, including any not listed in
+		// failures.
+		FailureCount int
+		// Whether the check recorded every named failure, only some, or none. A
+		// partial or unavailable record never means fewer tests failed.
+		Capture string
+	}
 	// GoTestPackages is a nested type used by the generated JSON contract.
 	GoTestPackages = struct {
 		// Packages go test reported as passed, failed or skipped, including packages
@@ -3371,6 +3422,11 @@ type (
 	OriginalBrief = struct {
 		// Where the original request for this change lives.
 		Origin OriginalBriefOrigin
+	}
+	// OutcomesRecheck is a nested type used by the generated JSON contract.
+	OutcomesRecheck = struct {
+		// The request's current commit, which the outcomes must be recorded on.
+		Commit RepositoryCommit
 	}
 	// OutsideServiceDesignPackages is a nested type used by the generated JSON contract.
 	OutsideServiceDesignPackages = struct {
@@ -3944,6 +4000,9 @@ type (
 	}
 	// RunStoryNotRecorded is a nested type used by the generated JSON contract.
 	RunStoryNotRecorded = struct {
+	}
+	// RunningChecks is a nested type used by the generated JSON contract.
+	RunningChecks = struct {
 	}
 	// RunningLiveTarget is a nested type used by the generated JSON contract.
 	RunningLiveTarget = struct {

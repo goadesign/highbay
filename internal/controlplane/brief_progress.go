@@ -7,11 +7,19 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
+
+// architectBaselineFailures is how many named failures of a failed baseline
+// the Architect's next step lists, the design's FailedBaseline.failures limit.
+const architectBaselineFailures = 10
 
 type (
 	// briefNotice names the Architect notices one claim took for a request:
@@ -53,38 +61,172 @@ func (brief briefRecord) firstNoticeUnconfirmed() bool {
 	return brief.Delivery.State == "retry" && brief.ArchitectReadAt == nil
 }
 
-// briefChecksInProgress names the commit Highbay is still checking for a
-// started request: the workspace is on the request's commit and one of
-// Highbay's first-use checks is running there. Nil means no check is running
-// for the request, either because none is due or because one needs the owner.
-func briefChecksInProgress(
-	adoption *genhighbay.WorkspaceAdoption, delivery *briefDelivery,
-) *genhighbay.BriefChecksInProgress {
+// briefCheckState names where the first-use checks of a started request's
+// own commit stand while drafting waits for them: "running" while one of
+// Highbay's checks runs there, "tests_failed" when the latest baseline of that
+// commit failed its tests and the owner must fix them, and "" otherwise: no
+// check is due, the workspace is on another commit, or a failure belongs to
+// another commit than the request's.
+func briefCheckState(adoption *genhighbay.WorkspaceAdoption, delivery *briefDelivery) string {
 	if adoption == nil || delivery == nil || adoption.Repository.Commit == nil ||
 		*adoption.Repository.Commit != delivery.Commit {
-		return nil
+		return ""
 	}
-	switch adoption.NextAction {
-	case "wait_for_baseline", "checking_design_dependencies", "checking_service_imports":
-		return &genhighbay.BriefChecksInProgress{Commit: delivery.Commit}
+	switch {
+	case slices.Contains([]genhighbay.WorkspaceNextAction{
+		"wait_for_baseline", "checking_design_dependencies", "checking_service_imports",
+	}, adoption.NextAction):
+		return "running"
+	case testsFailedOn(adoption, delivery.Commit):
+		return "tests_failed"
+	}
+	return ""
+}
+
+// testsFailedOn reports whether the checkout is on commit and the latest
+// baseline of that commit, on this checkout, failed its tests. A failure
+// recorded for another commit never counts.
+func testsFailedOn(adoption *genhighbay.WorkspaceAdoption, commit genhighbay.RepositoryCommit) bool {
+	baseline := adoption.Baseline
+	return adoption.Repository.Commit != nil && *adoption.Repository.Commit == commit &&
+		adoption.NextAction == "fix_tests" && baseline != nil && baseline.State == "tests_failed" && baseline.Commit == commit
+}
+
+// briefCommitChecks reports the checks of the request's own commit that
+// drafting waits for, with the failed baseline's first named failures when
+// its tests failed. Nil when briefCheckState names none.
+func (c *ControlPlane) briefCommitChecks(
+	ctx context.Context, adoption *genhighbay.WorkspaceAdoption, delivery *briefDelivery,
+) *genhighbay.BriefCommitChecks {
+	switch briefCheckState(adoption, delivery) {
+	case "running":
+		return &genhighbay.BriefCommitChecks{
+			Commit: delivery.Commit, State: genhighbay.NewBriefCommitCheckStateRunning(&genhighbay.RunningChecks{}),
+		}
+	case "tests_failed":
+		return &genhighbay.BriefCommitChecks{
+			Commit: delivery.Commit,
+			State:  genhighbay.NewBriefCommitCheckStateTestsFailed(c.failedBaseline(ctx, adoption.Baseline.OpID)),
+		}
+	}
+	return nil
+}
+
+// failedBaseline reads the named failures a failed baseline saved, up to the
+// first architectBaselineFailures of them. A missing record is reported as
+// unavailable; an unreadable one is too, with its error on the caller's span,
+// because the failure itself is already known from the check's state.
+func (c *ControlPlane) failedBaseline(ctx context.Context, opID string) *genhighbay.FailedBaseline {
+	result := &genhighbay.FailedBaseline{
+		OpID: opID, Failures: []*genhighbay.BaselineTestFailure{}, Capture: "unavailable",
+	}
+	dir := filepath.Join(c.checkWorkDir, opID)
+	record, err := readBaselineTestFailures(dir)
+	var logEnd int64
+	if err == nil {
+		var files *savedCheckOutput
+		if files, err = c.openSavedCheckOutput(ctx, dir); files != nil {
+			logEnd = files.logEnd
+			files.close()
+		}
+	}
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			span := trace.SpanFromContext(ctx)
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read the failed baseline's test evidence")
+		}
+		return result
+	}
+	result.Capture = "partial"
+	if record.Complete {
+		result.Capture = "complete"
+	}
+	result.FailureCount = len(record.Failures)
+	for _, failure := range record.Failures[:min(len(record.Failures), architectBaselineFailures)] {
+		row := &genhighbay.BaselineTestFailure{Package: failure.Package, Test: failure.Test}
+		if failure.Offset != nil && *failure.Offset >= 0 && *failure.Offset < logEnd {
+			row.OutputCursor = new(encodeCursor(opID, *failure.Offset))
+		}
+		result.Failures = append(result.Failures, row)
+	}
+	return result
+}
+
+// savedOnly reports whether the person saved this repository request without
+// planning or starting it. Highbay holds its words, files and choices in the
+// original submission, runs nothing for it and tells no agent about it; only
+// the person's plan or start gives it a delivery.
+func (brief briefRecord) savedOnly() bool {
+	return brief.Delivery == nil && brief.OriginalSubmission != nil && brief.OriginalSubmission.Progress == "save"
+}
+
+// canPlan is the one rule for Plan change, shared by the request's button
+// (briefNextAction) and by both entry points that accept plan: the latest
+// baseline of the checkout's current commit failed its tests, the request
+// does not migrate first, and the Architect has not been told about the
+// request on that commit. A request already started on that commit and still
+// waiting for its first notice can plan too; it keeps its start.
+func (brief briefRecord) canPlan(adoption *genhighbay.WorkspaceAdoption) bool {
+	if adoption == nil || adoption.Repository.Commit == nil || briefNeedsMigration(brief) {
+		return false
+	}
+	commit := *adoption.Repository.Commit
+	if !testsFailedOn(adoption, commit) {
+		return false
+	}
+	scope := brief.choices()
+	if scope != nil && scope.Strategy != nil && *scope.Strategy == "migrate_first" {
+		return false
+	}
+	delivery := brief.Delivery
+	switch {
+	case delivery == nil:
+		return true
+	case delivery.Migration != nil:
+		return false
+	case delivery.Commit != commit:
+		return true
+	}
+	return !delivery.Planning && delivery.State == "queued"
+}
+
+// choices is the scope the person last chose for the request: its delivery's,
+// or for a request only saved, the saved one. Nil for a request saved without
+// a repository scope.
+func (brief briefRecord) choices() *briefRepositoryScope {
+	if brief.Delivery != nil {
+		return &brief.Delivery.briefRepositoryScope
+	}
+	if brief.OriginalSubmission != nil {
+		return brief.OriginalSubmission.Scope
 	}
 	return nil
 }
 
 // architectNextAction is the one derivation of the step get_brief and
 // record_brief_outcomes give the Architect. A correction comes first, so the
-// Architect is never told to stop before it opens one. While Highbay checks
-// the request's commit, the Architect records the scope and outcomes, then
-// waits for Highbay. Otherwise the step follows the request's setup. Nil
-// means an established project with no setup step.
+// Architect is never told to stop before it opens one. A request the person
+// only saved, or only allowed planning for once its tests no longer fail,
+// waits for the person's start. While drafting waits for the checks of the
+// request's commit (checks, from briefCommitChecks), the Architect records
+// the scope and outcomes on that commit, then waits for Highbay. Once the
+// setup lets design continue, a direction saved for another commit must be
+// recorded again first (needsRecheck; proposed says whether the change has a
+// proposal). Otherwise the step follows the request's setup. Nil means an
+// established project with no setup step.
 func (brief briefRecord) architectNextAction(
-	adoption *genhighbay.WorkspaceAdoption,
+	adoption *genhighbay.WorkspaceAdoption, checks *genhighbay.BriefCommitChecks, proposed bool,
 ) *genhighbay.BriefNextActionOutcome {
 	if next := brief.correctionNextAction(); next != nil {
 		return next
 	}
-	if checks := briefChecksInProgress(adoption, brief.Delivery); checks != nil {
-		if brief.Outcomes == nil {
+	if brief.savedOnly() {
+		return personStartsRequest()
+	}
+	recheck := brief.needsRecheck(proposed)
+	if checks != nil {
+		if brief.Outcomes == nil || recheck {
 			return &genhighbay.BriefNextActionOutcome{
 				Actor: "architect", Action: genhighbay.NewBriefNextActionRecordOutcomes(checks),
 			}
@@ -97,7 +239,19 @@ func (brief briefRecord) architectNextAction(
 	if brief.Delivery != nil {
 		scope = brief.Delivery.briefRepositoryScope.result()
 	}
-	return briefSetupAction(adoption, scope)
+	setup := briefSetupAction(adoption, scope)
+	if brief.Delivery != nil && brief.Delivery.Planning && (setup == nil || setup.Actor == "architect") {
+		// Planning allowed nothing past the scope and outcomes.
+		return personStartsRequest()
+	}
+	if recheck && (setup == nil || setup.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign ||
+		setup.Action.Kind() == genhighbay.BriefNextActionKindReadyToDraft) {
+		return &genhighbay.BriefNextActionOutcome{
+			Actor: "architect", Action: genhighbay.NewBriefNextActionRecheckOutcomes(
+				&genhighbay.OutcomesRecheck{Commit: brief.Delivery.Commit}),
+		}
+	}
+	return setup
 }
 
 // noteArchitectStep keeps the saved follow-up in step with the step the
@@ -277,6 +431,14 @@ func (c *ControlPlane) claimRepositoryBrief(
 	return claim, nil
 }
 
+// personStartsRequest is the Architect's step while the person has not
+// started the request: the person sends it from the workspace.
+func personStartsRequest() *genhighbay.BriefNextActionOutcome {
+	return &genhighbay.BriefNextActionOutcome{
+		Actor: "person", Action: genhighbay.NewBriefNextActionWorkspace(&genhighbay.BriefWorkspaceAction{Action: "send_request"}),
+	}
+}
+
 // deliverEarly tells the Architect about a request the owner just started
 // while a first-use check of the request's own checkout holds the check slot,
 // so the Architect can record the scope and outcomes meanwhile. The check can
@@ -295,6 +457,14 @@ func (c *ControlPlane) deliverEarly(ctx context.Context, changeID string) {
 	if !claimed {
 		return
 	}
+	c.postFirstNotice(ctx, changeID, commit)
+}
+
+// postFirstNotice sends the first notice of a request whose claim is already
+// saved as sending, then settles it as sent or, when the post fails, as a
+// retry the owner can send again. It reads no readiness: the first-notice
+// wording is the same for every request the Architect can plan early.
+func (c *ControlPlane) postFirstNotice(ctx context.Context, changeID string, commit genhighbay.RepositoryCommit) {
 	wakeErr := c.notifyArchitect(ctx, ArchitectNotice{
 		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID},
 	}, nil)

@@ -149,9 +149,12 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 	}
 	restart := next("person", genhighbay.NewBriefNextActionRestartForCurrentCommit(
 		&genhighbay.RestartForCurrentCommit{SavedCommit: saved, Commit: current}))
-	checks := next("highbay", genhighbay.NewBriefNextActionWaitForChecks(&genhighbay.BriefChecksInProgress{Commit: current}))
+	running := &genhighbay.BriefCommitChecks{
+		Commit: current, State: genhighbay.NewBriefCommitCheckStateRunning(&genhighbay.RunningChecks{}),
+	}
+	checks := next("highbay", genhighbay.NewBriefNextActionWaitForChecks(running))
 	workspace := next("person", genhighbay.NewBriefNextActionWorkspace(&genhighbay.BriefWorkspaceAction{Action: "run_baseline"}))
-	record := next("architect", genhighbay.NewBriefNextActionRecordOutcomes(&genhighbay.BriefChecksInProgress{Commit: current}))
+	record := next("architect", genhighbay.NewBriefNextActionRecordOutcomes(running))
 	ready := next("architect", genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}))
 	continueDesign := next("architect", genhighbay.NewBriefNextActionContinueDesign(&genhighbay.ContinueDesign{Commit: current}))
 	payloads := map[string]any{

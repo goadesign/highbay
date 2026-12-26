@@ -110,7 +110,7 @@ func staleContinueNotice() error {
 // request a migration holds or released keeps the migration's own notices.
 func (brief briefRecord) owesReadinessNotice() bool {
 	delivery := brief.Delivery
-	return delivery != nil && delivery.Migration == nil && !briefNeedsMigration(brief) &&
+	return delivery != nil && delivery.Migration == nil && !delivery.Planning && !briefNeedsMigration(brief) &&
 		(delivery.State == "queued" || delivery.Resume == "owed")
 }
 
