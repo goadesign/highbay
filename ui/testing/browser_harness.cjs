@@ -2866,6 +2866,16 @@ async function runWorkingCopyReviewScenario(dt, input) {
     await gateRequest(overview, "release");
     await wait(`!(${reconnecting})`, "The fresh overview did not restore the workspace");
   };
+  // Returning to the tab starts the fresh read without waiting for the
+  // background retry. Use this only after checking focus while offline.
+  const returnToBuildTab = async () => {
+    const other = await openTab(dt);
+    try {
+      await wait("document.visibilityState === 'hidden'", "The Build tab did not become hidden");
+    } finally {
+      await closeTab(dt, tab, other);
+    }
+  };
   const retryableConfirmation = async (confirm, operation) => {
     const path = operation.slice("POST ".length);
     const submissions = () => tab.requests.filter(({ method, url }) =>
@@ -2913,6 +2923,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`!(${dialogOpen}) && ${requestStillShown} && ${shipmentsSelected} && ${earlierFiles}`,
     "Escape during reconnect did not dismiss Set aside and preserve the request and earlier files");
   await verifySetAsideFocus("a dismissed");
+  await returnToBuildTab();
   await finishBuildReconnect();
   await wait(included("Hold refunds for returns"), "The fresh overview did not restore the request actions");
 
@@ -2952,6 +2963,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await evaluate(tab, `window.highbayPauseOpener = (${pauseControl}), true`);
   await openPause();
   await retryableConfirmation(confirmPause, input.working_copy_pause);
+  await returnToBuildTab();
   await finishBuildReconnect();
   await wait(`document.activeElement === window.highbayBuildConfirm && document.activeElement === (${confirmPause}) &&
     !document.activeElement.hasAttribute('aria-disabled')`, "The fresh overview lost the focused Pause confirmation");
