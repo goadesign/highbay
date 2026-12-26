@@ -1469,7 +1469,7 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 			{BaseCommit: conflictBase},
 		},
 	}
-	reportConflictErr := checker.carryReportedTestsCopy(t.Context(), badReportBuild)
+	reportConflictErr := checker.carryReportedTestsCopy(t.Context(), badReportBuild, nil)
 	var authorErr *testwriter.AuthorError
 	require.ErrorAs(t, reportConflictErr, &authorErr)
 	assert.NotContains(t, authorErr.Finding.Message, "Save")

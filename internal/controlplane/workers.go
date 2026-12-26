@@ -424,7 +424,17 @@ func (c *ControlPlane) ReportTestsFinished(
 			shquote.Quote(folder),
 		)), "open test-writer copy")
 	}
+	// The report's copy starts at its pin: Pin holds the copy's folder and its
+	// Git registration folder open, every later read goes through the pinned
+	// copy, and a published report hands the pin to the report checker.
+	var pin *testwriter.CopyPin
+	defer func() { c.reports.closeReportCopy(pin) }()
 	if hasCopy {
+		pin, err = wc.Pin()
+		if err != nil {
+			return nil, recordBuildError(span, reportCopyRefusal(folder, err), "pin test-writer copy")
+		}
+		wc = pin.Copy()
 		ownBranch := testwriter.TestsRole.Branch(saved.Number)
 		exists, err := copyBranchExists(work, repo, ownBranch)
 		if err != nil {
@@ -444,7 +454,7 @@ func (c *ControlPlane) ReportTestsFinished(
 		}
 		facts, factsErr := wc.Facts(work)
 		if factsErr != nil {
-			return nil, recordBuildError(span, factsErr, "read test-writer copy")
+			return nil, recordBuildError(span, reportCopyRefusal(folder, factsErr), "read test-writer copy")
 		}
 		if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
 			return nil, recordBuildError(span, copyOffBranchRefusal(
@@ -490,6 +500,11 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, candidates); err != nil {
 		return nil, genhighbay.MakeInvalidCoverage(err)
 	}
+	if pin != nil {
+		if err := pin.Check(); err != nil {
+			return nil, recordBuildError(span, reportCopyRefusal(folder, err), "check test-writer copy")
+		}
+	}
 	if status, err := c.testerCheckState(state.TesterCheck); status == checkOperationUnconfirmed {
 		if err != nil {
 			span.RecordError(err)
@@ -508,6 +523,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	if !savePublished(err) {
 		return nil, recordBuildError(span, err, "save build")
 	}
+	c.reports.holdReportCopy(reportIdentityOf(held.file), pin)
+	pin = nil
 	select {
 	case c.reportWake <- struct{}{}:
 	default: // A wake is already waiting; the checker reads every reported build.

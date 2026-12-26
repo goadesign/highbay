@@ -163,23 +163,57 @@ func (c *ControlPlane) requireTesterCopyAvailable() error {
 	if err != nil {
 		return err
 	}
-	if state.TesterCheck != nil && state.TesterCheck.Confirmed {
+	return c.checkTesterCopyAvailable(state.TesterCheck)
+}
+
+// checkTesterCopyAvailable reports whether a saved Tester check still owns or
+// awaits confirmation on the Tester working copy. The caller holds c.mu.
+func (c *ControlPlane) checkTesterCopyAvailable(op *testerCheckOperation) error {
+	if op != nil && op.Confirmed {
 		return errTesterCheckHeld
 	}
-	status, err := c.testerCheckState(state.TesterCheck)
+	status, err := c.testerCheckState(op)
 	if status != checkOperationIdle {
 		return errors.Join(errTesterCheckHeld, err)
 	}
 	return err
 }
 
-// makeTesterCopy prepares the numbered copy after checking operation ownership.
-// The caller holds the Tester's working-copy turn through preparation.
+// makeTesterCopy prepares the numbered copy after checking its saved report
+// and check. The caller holds the Tester's working-copy turn through setup.
+// While a report of this build waits for its check, setup keeps the copy at
+// the Tester's path as it is, and never makes a new one there: with nothing
+// at the path it wakes the report checker, which records that it could not
+// check the report, and refuses.
 func (c *ControlPlane) makeTesterCopy(
 	ctx context.Context, workspace string, number int, commit string,
 ) (testwriter.WorkingCopy, error) {
-	if err := c.requireTesterCopyAvailable(); err != nil {
+	// Report admission rereads the build under the card lock before saving.
+	// Setup is already marked as preparing, so this state includes every
+	// report that was accepted for the preceding assignment.
+	c.mu.RLock()
+	state, err := c.cards.loadProjectBuilds()
+	if err == nil {
+		err = c.checkTesterCopyAvailable(state.TesterCheck)
+	}
+	c.mu.RUnlock()
+	if err != nil {
 		return testwriter.WorkingCopy{}, err
+	}
+	current := state.Current
+	if current != nil && current.Number == number && current.TestWriter.State == testsReported &&
+		state.copyUpdate(testerCopySlot) == nil {
+		copy, found, err := testwriter.OpenCopy(ctx, workspace, testwriter.TestsRole)
+		if err != nil || found {
+			return copy, err
+		}
+		select {
+		case c.reportWake <- struct{}{}:
+		default: // The checker already has work to read after setup releases the copy.
+		}
+		return testwriter.WorkingCopy{}, errors.New(
+			"The Tester's working copy is missing. Wait for Highbay to record that it could not check the earlier report, then retry build setup.",
+		)
 	}
 	return c.prepareWorkingCopy(ctx, workspace, testwriter.TestsRole.Branch(number), commit, testwriter.TestsRole, testerCopySlot)
 }

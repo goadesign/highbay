@@ -94,6 +94,9 @@ func (c *ControlPlane) recheckWorkingCopyReview(ctx context.Context, targetID, r
 			if build.Paused {
 				return genhighbay.MakeConflict(fmt.Errorf("Resume the build before checking the %s's copy.", review.workerName()))
 			}
+			if review.builder == nil && build.TestWriter.State == testsReported {
+				return c.recheckReportedTesterCopy(ctx, workspace, build, review)
+			}
 			observation, err := c.observeWorkingCopyReview(ctx, workspace, build, review)
 			if err != nil {
 				return genhighbay.MakeUnavailable(err)
@@ -453,7 +456,6 @@ func (review builderCopyReview) assignmentNotice(changeID string) AssignmentGene
 func (c *ControlPlane) observeWorkingCopyReview(
 	ctx context.Context, workspace string, build buildFile, review selectedCopyReview,
 ) (workingCopyObservation, error) {
-	role := review.role()
 	copy, facts, err := openWorkingCopyForReview(ctx, workspace, review)
 	if err != nil {
 		if expectedRequestRefusal(err) {
@@ -461,6 +463,16 @@ func (c *ControlPlane) observeWorkingCopyReview(
 		}
 		return workingCopyObservation{}, err
 	}
+	return observeOpenedCopyReview(ctx, copy, facts, build, review)
+}
+
+// observeOpenedCopyReview is observeWorkingCopyReview of copy, already
+// opened, with the facts reviewCopyFacts read from it.
+func observeOpenedCopyReview(
+	ctx context.Context, copy testwriter.WorkingCopy, facts testwriter.CopyFacts, build buildFile,
+	review selectedCopyReview,
+) (workingCopyObservation, error) {
+	role := review.role()
 	if review.Advance != nil {
 		paths, current, err := review.ignoredAdvancePaths(ctx, copy, facts)
 		if err != nil || !current || len(paths) == 0 {
@@ -472,6 +484,7 @@ func (c *ControlPlane) observeWorkingCopyReview(
 	}
 	destination, _ := build.builderCopyDestination(review.builder.Slot)
 	var collisions testwriter.SliceJoinCollisions
+	var err error
 	offBranch := facts.Detached || facts.Branch != destination.branch
 	if offBranch {
 		collisions, err = copy.InspectSliceJoin(ctx, build.Number, destination.branch, destination.joinBase, facts)
@@ -516,22 +529,31 @@ func openWorkingCopyForReview(
 			"The %s's working copy is missing. Restore the copy before retrying.", review.workerName(),
 		)
 	}
+	facts, err := reviewCopyFacts(ctx, copy, review)
+	return copy, facts, err
+}
+
+// reviewCopyFacts reads copy's facts for its review, refusing unfinished Git
+// work and a held index lock, which the owner can act on.
+func reviewCopyFacts(
+	ctx context.Context, copy testwriter.WorkingCopy, review selectedCopyReview,
+) (testwriter.CopyFacts, error) {
 	facts, err := copy.Facts(ctx)
 	if err != nil {
-		return copy, facts, err
+		return facts, err
 	}
 	if facts.Operation != "none" {
 		operation := strings.ReplaceAll(facts.Operation, "_", "-")
-		return copy, facts, genhighbay.MakeConflict(fmt.Errorf(
+		return facts, genhighbay.MakeConflict(fmt.Errorf(
 			"The %s's copy has an unfinished Git %s. Resolve it in Git before retrying.", review.workerName(), operation,
 		))
 	}
 	if facts.IndexLock != "" {
-		return copy, facts, genhighbay.MakeConflict(fmt.Errorf(
+		return facts, genhighbay.MakeConflict(fmt.Errorf(
 			"Git holds the index lock in the %s's copy. Wait for the lock to clear.", review.workerName(),
 		))
 	}
-	return copy, facts, nil
+	return facts, nil
 }
 
 // ignoredAdvancePaths binds the list to the exact saved branch and replay.
@@ -581,6 +603,11 @@ func (c *ControlPlane) finishWorkingCopyReview(
 		build.Slices[idx].Read = false
 		build.Builder.Read = false
 	} else if build.TestWriter.State == testsReported {
+		// The cleared review hands the report to its check, so the copy at
+		// the path must still be the one the report was made in.
+		if err := c.reports.checkWaitingReportCopy(reportIdentityOf(build)); err != nil {
+			return err
+		}
 		review.workingCopyReview = nil
 		wakeReport = true
 	} else {

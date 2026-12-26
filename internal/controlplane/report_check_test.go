@@ -463,12 +463,24 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				})
 				require.NoError(t, err)
 			}
-			report("Statement from report one")
+			// A report waits with the copy it was made in; the copy-less
+			// fixture's reports have none.
+			hasCopy := tc.accept || tc.firstError != nil
+			firstPin := reportWhileCopyTurnIsHeld(t, cp, func() {
+				report("Statement from report one")
+			})
+			require.Equal(t, hasCopy, firstPin != nil)
 			require.Equal(t, 1, receive(t, checking))
 			stopped, _, err := cp.StopWhileIdle(t.Context(), func() bool { return true })
 			require.NoError(t, err)
 			assert.False(t, stopped, "an accepted report keeps the project server running while its checks execute")
 			report("Statement from report two")
+			secondPin := waitingReportPin(cp)
+			if hasCopy {
+				assert.NoError(t, firstPin.Check(), "a later report must not close a copy a check is using")
+				require.NotNil(t, secondPin)
+				assert.NotSame(t, firstPin, secondPin)
+			}
 			release <- struct{}{}
 			owner := asCaller("alice@example.com", CallerUser)
 			wantReport := 2
@@ -494,6 +506,8 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				}))
 				blocked := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 				require.Equal(t, 2, blocked.TestWriter.Report)
+				assert.Eventually(t, func() bool { return secondPin.Check() != nil }, 10*time.Second, time.Millisecond,
+					"the settled queued report releases its copy")
 				assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 				require.NoError(t, err)
 				assert.Equal(t, 2, assignment.Progress.Report)
@@ -502,6 +516,12 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				report(wantStatement)
 			}
 			require.Equal(t, 2, receive(t, checking), "the next permitted report is checked")
+			if hasCopy {
+				assert.Error(t, firstPin.Check(), "the superseded check closed its own copy")
+			}
+			if hasCopy && tc.firstError == nil {
+				assert.NoError(t, secondPin.Check(), "the second check still holds its copy")
+			}
 			build := mustStartedBuild(t, cp, owner, "chg")
 			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind(), "the latest report awaits its verdict")
 			assert.Equal(t, wantReport, build.TestWriter.Report)
@@ -510,6 +530,8 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			release <- struct{}{}
 			if tc.accept {
 				build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
+				assert.Eventually(t, func() bool { return secondPin.Check() != nil }, 10*time.Second, time.Millisecond,
+					"a judged report releases its copy")
 				assert.Equal(t, 2, build.TestWriter.Report)
 				assert.Equal(t, []string{"Add the tests Highbay accepted for change chg, report 2"}, tests.recorded(),
 					"only the second report's tests are recorded")
@@ -657,7 +679,8 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	cp, revision := newReportFixture(t, Options{TracerProvider: provider}, tests)
 	readBothAssignments(t, cp)
 	cp.reports.retry = 50 * time.Millisecond
-	reportTests(t, cp, revision)
+	firstPin := reportWhileCopyTurnIsHeld(t, cp, func() { reportTests(t, cp, revision) })
+	require.NotNil(t, firstPin)
 	require.Equal(t, 1, receive(t, checking))
 	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
 	require.NoError(t, os.Mkdir(staging, 0o700))
@@ -680,9 +703,16 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	for _, failure := range failures[1:] {
 		assert.Equal(t, "save tester check admission", failure)
 	}
+	_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
+		ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{},
+	})
+	require.Error(t, err)
+	assert.Equal(t, 1, mustOpenBuildFile(t, cp).ReportNumber)
+	assert.NoError(t, firstPin.Check(), "a failed submission does not release the saved report's copy")
 
 	require.NoError(t, os.Remove(staging))
 	second := reportTests(t, cp, revision)
+	assert.Error(t, firstPin.Check(), "a new saved report releases the waiting copy")
 	secondReported, _ := second.Work.AsReported()
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, secondReported.Report, build.TestWriter.Report)
@@ -839,18 +869,24 @@ func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	t.Parallel()
 	checking, ended := make(chan int, 1), make(chan struct{})
+	// pin is set before Close ends the check's context, so the check reads it
+	// after it is set.
+	var pin *testwriter.CopyPin
+	var checkCopyErr error
 	tests := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
 		<-ctx.Done()
 		// A step that runs the author's code takes a moment to stop; Close waits for it.
 		time.Sleep(300 * time.Millisecond)
+		checkCopyErr = pin.Check()
 		close(ended)
 		return testwriter.Verdict{}, ctx.Err()
 	}}
 	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir()}
 	cp, revision := newReportFixture(t, opts, tests)
 	readBothAssignments(t, cp)
-	reportTests(t, cp, revision)
+	pin = reportWhileCopyTurnIsHeld(t, cp, func() { reportTests(t, cp, revision) })
+	require.NotNil(t, pin)
 	receive(t, checking)
 	reported := readBuildFile(t, cp, "chg")
 	require.NoError(t, cp.Close())
@@ -859,6 +895,8 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	default:
 		t.Fatal("Close returned before the check saw its context end")
 	}
+	assert.NoError(t, checkCopyErr, "the check kept its copy until it stopped")
+	assert.Error(t, pin.Check(), "shutdown released the copy after the check returned")
 	assert.Equal(t, reported, readBuildFile(t, cp, "chg"), "nothing is saved after the report")
 	assert.Empty(t, tests.recorded())
 
