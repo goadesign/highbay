@@ -143,6 +143,11 @@ const (
 	// path are on different file systems, or the file system cannot rename
 	// a folder without replacing what is at its destination.
 	MissingCopyUnsupportedLocation
+	// MissingCopyRegistrationUnverified means the repository registers a
+	// copy at this path with the recorded device and inode numbers, but the
+	// held update was saved without a registration ID, so Highbay cannot
+	// tell whether Git replaced the registration under the same name.
+	MissingCopyRegistrationUnverified
 )
 
 const (
@@ -250,7 +255,8 @@ func RecreateCopy(ctx context.Context, projectDir string, role Role, update Copy
 // folder identities only and writes nothing. It refuses with a
 // *MissingCopyError when the path holds the original copy or the folder but
 // the recorded registration no longer names the path, and when the path is
-// empty and the repository registers another copy for it.
+// empty and the repository registers another copy for it or one Highbay
+// cannot verify.
 func InspectCopyRecreation(ctx context.Context, projectDir string, role Role, update CopyAdvance,
 	recreation CopyRecreation) (CopyRecreationObservation, error) {
 	if err := recreation.check(); err != nil {
@@ -260,7 +266,7 @@ func InspectCopyRecreation(ctx context.Context, projectDir string, role Role, up
 	if err != nil {
 		return CopyRecreationObservation{}, err
 	}
-	registered, err := c.findRegistration(ctx, role, update.Registration)
+	registered, err := c.findRegistration(ctx, role, update)
 	if err != nil {
 		return CopyRecreationObservation{}, err
 	}
@@ -283,7 +289,7 @@ func InspectCopyRecreation(ctx context.Context, projectDir string, role Role, up
 	case present:
 	case private != "":
 		state = CopyRecreationPrivate
-	case registered == MissingCopyRegistrationChanged:
+	case registered == MissingCopyRegistrationChanged || registered == MissingCopyRegistrationUnverified:
 		return CopyRecreationObservation{}, &MissingCopyError{State: registered}
 	default:
 		state = CopyRecreationLost
@@ -311,7 +317,7 @@ func RemoveCopyRecreation(ctx context.Context, projectDir string, role Role, upd
 	if err != nil {
 		return err
 	}
-	registered, err := c.findRegistration(ctx, role, update.Registration)
+	registered, err := c.findRegistration(ctx, role, update)
 	switch {
 	case err != nil:
 		return err
@@ -490,7 +496,7 @@ func inspectMissingCopy(ctx context.Context, projectDir string, role Role,
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return 0, c, fmt.Errorf("inspect %s: %w", c.dir, err)
 	}
-	state, err := c.findRegistration(ctx, role, update.Registration)
+	state, err := c.findRegistration(ctx, role, update)
 	if err != nil || state != MissingCopyRecreatable {
 		return state, c, err
 	}
@@ -627,11 +633,14 @@ func (r CopyRecreation) check() error {
 }
 
 // findRegistration finds the registration that names c.dir and returns
-// MissingCopyRecreatable when it is the one the held update recorded.
-func (c *missingCopy) findRegistration(ctx context.Context, role Role, saved WorkingCopyFolder) (MissingCopyState, error) {
+// MissingCopyRecreatable when it is the one the held update recorded and
+// holds the recorded registration ID.
+func (c *missingCopy) findRegistration(
+	ctx context.Context, role Role, update CopyAdvance,
+) (MissingCopyState, error) {
 	registration, err := registeredCopy(ctx, c.project, c.dir, role)
 	if errors.Is(err, ErrFolderInUse) {
-		moved, err := registrationElsewhere(ctx, c.project, saved)
+		moved, err := registrationElsewhere(ctx, c.project, update.Registration)
 		if err != nil {
 			return 0, err
 		}
@@ -643,12 +652,15 @@ func (c *missingCopy) findRegistration(ctx context.Context, role Role, saved Wor
 	if err != nil {
 		return 0, err
 	}
-	folder, err := folderIdentity(registration)
+	folder, id, err := currentRegistration(registration)
 	if err != nil {
 		return 0, fmt.Errorf("identify the working copy's registration: %w", err)
 	}
-	if folder != saved {
+	switch update.matchRegistration(folder, id) {
+	case recordDifferent:
 		return MissingCopyRegistrationChanged, nil
+	case recordUnverified:
+		return MissingCopyRegistrationUnverified, nil
 	}
 	c.registration, c.registrationFolder = registration, folder
 	return MissingCopyRecreatable, nil
@@ -933,7 +945,7 @@ func (c missingCopy) pathState(registered MissingCopyState, update CopyAdvance,
 // Highbay was recreating the copy.
 func (c *missingCopy) occupiedState(ctx context.Context, role Role, update CopyAdvance,
 	recreation CopyRecreation) (CopyRecreationState, error) {
-	registered, err := c.findRegistration(ctx, role, update.Registration)
+	registered, err := c.findRegistration(ctx, role, update)
 	if err != nil {
 		return 0, err
 	}

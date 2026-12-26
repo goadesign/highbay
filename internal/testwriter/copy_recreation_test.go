@@ -134,22 +134,22 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		// before changes the live copy; after changes what the deletion left.
-		before, after func(t *testing.T, f recreationFixture)
+		before, after func(t *testing.T, f *recreationFixture)
 		want          MissingCopyState
 	}{
 		{
 			name:  "something at the path",
-			after: func(t *testing.T, f recreationFixture) { require.NoError(t, os.Mkdir(f.wc.Dir(), 0o755)) },
+			after: func(t *testing.T, f *recreationFixture) { require.NoError(t, os.Mkdir(f.wc.Dir(), 0o755)) },
 			want:  MissingCopyPresent,
 		},
 		{
 			name:  "registration pruned",
-			after: func(t *testing.T, f recreationFixture) { runGit(t, f.repo, "worktree", "prune") },
+			after: func(t *testing.T, f *recreationFixture) { runGit(t, f.repo, "worktree", "prune") },
 			want:  MissingCopyRegistrationGone,
 		},
 		{
 			name: "registration replaced under the same name",
-			after: func(t *testing.T, f recreationFixture) {
+			after: func(t *testing.T, f *recreationFixture) {
 				runGit(t, f.repo, "worktree", "prune")
 				runGit(t, f.repo, "worktree", "add", "--quiet", f.wc.Dir(), f.update.Branch)
 				require.NoError(t, os.RemoveAll(f.wc.Dir()))
@@ -157,8 +157,27 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 			want: MissingCopyRegistrationChanged,
 		},
 		{
+			// A file system can give the new registration the old one's
+			// device and inode numbers, as Linux runners' do at times.
+			name: "registration replaced under the same name with the same numbers",
+			after: func(t *testing.T, f *recreationFixture) {
+				runGit(t, f.repo, "worktree", "prune")
+				runGit(t, f.repo, "worktree", "add", "--quiet", f.wc.Dir(), f.update.Branch)
+				require.NoError(t, os.RemoveAll(f.wc.Dir()))
+				replaced, err := folderIdentity(f.wc.gitDir)
+				require.NoError(t, err)
+				f.update.Registration = replaced
+			},
+			want: MissingCopyRegistrationChanged,
+		},
+		{
+			name:  "update saved without a registration ID",
+			after: func(_ *testing.T, f *recreationFixture) { f.update.RegistrationID = "" },
+			want:  MissingCopyRegistrationUnverified,
+		},
+		{
 			name: "copy moved and its registration repaired",
-			after: func(t *testing.T, f recreationFixture) {
+			after: func(t *testing.T, f *recreationFixture) {
 				moved := filepath.Join(filepath.Dir(f.aside), "moved", ".git")
 				require.NoError(t, os.WriteFile(filepath.Join(f.wc.gitDir, "gitdir"), []byte(moved+"\n"), 0o644))
 			},
@@ -166,21 +185,21 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 		},
 		{
 			name: "registration locked",
-			after: func(t *testing.T, f recreationFixture) {
+			after: func(t *testing.T, f *recreationFixture) {
 				require.NoError(t, os.WriteFile(filepath.Join(f.wc.gitDir, "locked"), []byte("on a removable disk"), 0o644))
 			},
 			want: MissingCopyRegistrationLocked,
 		},
 		{
 			name: "index locked",
-			after: func(t *testing.T, f recreationFixture) {
+			after: func(t *testing.T, f *recreationFixture) {
 				require.NoError(t, os.WriteFile(filepath.Join(f.wc.gitDir, "index.lock"), nil, 0o644))
 			},
 			want: MissingCopyIndexLocked,
 		},
 		{
 			name: "branch moved",
-			after: func(t *testing.T, f recreationFixture) {
+			after: func(t *testing.T, f *recreationFixture) {
 				other := runGit(t, f.repo, "commit-tree", "-m", "Elsewhere", "-p", f.update.From, f.update.From+"^{tree}")
 				runGit(t, f.repo, "update-ref", "refs/heads/"+f.update.Branch, other)
 			},
@@ -188,26 +207,28 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 		},
 		{
 			name: "index missing",
-			after: func(t *testing.T, f recreationFixture) {
+			after: func(t *testing.T, f *recreationFixture) {
 				require.NoError(t, os.Remove(filepath.Join(f.wc.gitDir, "index")))
 			},
 			want: MissingCopyStagedStateUnavailable,
 		},
 		{
-			name:  "index byte changed",
-			after: func(t *testing.T, f recreationFixture) { changeIndex(t, f, func(raw []byte) { raw[len(raw)/2] ^= 1 }) },
-			want:  MissingCopyStagedStateUnavailable,
+			name: "index byte changed",
+			after: func(t *testing.T, f *recreationFixture) {
+				changeIndex(t, *f, func(raw []byte) { raw[len(raw)/2] ^= 1 })
+			},
+			want: MissingCopyStagedStateUnavailable,
 		},
 		{
 			name: "index without a checksum",
-			after: func(t *testing.T, f recreationFixture) {
-				changeIndex(t, f, func(raw []byte) { clear(raw[len(raw)-20:]) })
+			after: func(t *testing.T, f *recreationFixture) {
+				changeIndex(t, *f, func(raw []byte) { clear(raw[len(raw)-20:]) })
 			},
 			want: MissingCopyStagedStateUnavailable,
 		},
 		{
 			name: "conflicted entry",
-			before: func(t *testing.T, f recreationFixture) {
+			before: func(t *testing.T, f *recreationFixture) {
 				blob := runGit(t, f.wc.Dir(), "rev-parse", ":README.md")
 				var entries strings.Builder
 				for _, stage := range []string{"1", "2", "3"} {
@@ -222,7 +243,7 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 		},
 		{
 			name: "path only marked to be added",
-			before: func(t *testing.T, f recreationFixture) {
+			before: func(t *testing.T, f *recreationFixture) {
 				writeFiles(t, f.wc.Dir(), map[string]string{"planned.txt": "not staged\n"})
 				runGit(t, f.wc.Dir(), "add", "-N", "planned.txt")
 			},
@@ -230,7 +251,7 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 		},
 		{
 			name: "committed path only marked to be added",
-			before: func(t *testing.T, f recreationFixture) {
+			before: func(t *testing.T, f *recreationFixture) {
 				runGit(t, f.wc.Dir(), "rm", "--quiet", "--cached", "service.go")
 				runGit(t, f.wc.Dir(), "add", "-N", "service.go")
 			},
@@ -239,14 +260,14 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 		{
 			// Git's comparison would skip the file, so a wrong one could pass.
 			name: "entry marked assume-unchanged",
-			before: func(t *testing.T, f recreationFixture) {
+			before: func(t *testing.T, f *recreationFixture) {
 				runGit(t, f.wc.Dir(), "update-index", "--assume-unchanged", "README.md")
 			},
 			want: MissingCopyStagedStateUnavailable,
 		},
 		{
 			name: "entry marked skip-worktree",
-			before: func(t *testing.T, f recreationFixture) {
+			before: func(t *testing.T, f *recreationFixture) {
 				runGit(t, f.wc.Dir(), "update-index", "--skip-worktree", "service.go")
 			},
 			want: MissingCopyStagedStateUnavailable,
@@ -256,11 +277,11 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 			t.Parallel()
 			f := newRecreationFixture(t, false, nil)
 			if tc.before != nil {
-				tc.before(t, f)
+				tc.before(t, &f)
 			}
 			f.deleteCopy(t)
 			if tc.after != nil {
-				tc.after(t, f)
+				tc.after(t, &f)
 			}
 			state, err := InspectMissingCopy(t.Context(), f.repo, TestsRole, f.update)
 			require.NoError(t, err)
@@ -740,7 +761,7 @@ func TestCopyReadersStreamALargeIndex(t *testing.T) {
 				assert.Equal(t, want, string(data), name)
 			}
 		}
-		update, err := wc.NewCopyAdvance(branch, from, to)
+		update, err := wc.BeginCopyAdvance(ctx, branch, from, to, &testAdvanceJournal{})
 		require.NoError(t, err)
 		// The update's own path list is longer than git keeps, and every
 		// other listing of its paths, the copy's status among them, prints
@@ -876,7 +897,7 @@ func newRecreationFixture(t *testing.T, relative bool, files map[string]string) 
 	runGit(t, dir, "add", "README.md", "run.sh", "link")
 	writeFiles(t, dir, map[string]string{"README.md": "shop unstaged\n"})
 
-	update, err := wc.NewCopyAdvance(branch, from, to)
+	update, err := wc.BeginCopyAdvance(ctx, branch, from, to, &testAdvanceJournal{})
 	require.NoError(t, err)
 	review, err := wc.InspectCopyAdvance(ctx, update)
 	require.NoError(t, err)

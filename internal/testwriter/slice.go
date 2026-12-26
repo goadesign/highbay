@@ -645,7 +645,7 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	if err := w.refuseIgnoredAdvance(writeCtx, oldHead, newTip); err != nil {
 		return 0, "", CopyFacts{}, err
 	}
-	update, err := w.beginCopyAdvance(writeCtx, sliceBranch, oldHead, newTip, journal)
+	update, err := w.BeginCopyAdvance(writeCtx, sliceBranch, oldHead, newTip, journal)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}

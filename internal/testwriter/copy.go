@@ -55,6 +55,18 @@ type (
 		locked bool
 	}
 
+	// emptySlot is what the project's repository registers for a copy path
+	// that holds nothing, as MakeCopy acts on it.
+	emptySlot struct {
+		// holder is a working copy at another path with the branch checked
+		// out, which MakeCopy refuses, or nil.
+		holder *listedCopy
+		// registered is set when a registration still names the path, as
+		// after the copy's folder was deleted: MakeCopy removes it, with
+		// the staged changes its index keeps, before adding the copy.
+		registered bool
+	}
+
 	// roleError wraps a sentinel error with a role-specific message so
 	// errors.Is matches the sentinel while Error names the role's folder or
 	// branch.
@@ -197,15 +209,12 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 	case !errors.Is(err, fs.ErrNotExist):
 		return WorkingCopy{}, false, fmt.Errorf("inspect %s: %w", dir, err)
 	}
-	listed, err := listCopies(ctx, project)
+	slot, err := readEmptySlot(ctx, project, dir, branch)
 	if err != nil {
 		return WorkingCopy{}, false, err
 	}
-	for _, c := range listed {
-		if same, err := samePath(c.path, dir); c.branch != "refs/heads/"+branch || err == nil && same {
-			continue
-		}
-		return WorkingCopy{}, false, branchInUse(c, role, branch)
+	if slot.holder != nil {
+		return WorkingCopy{}, false, branchInUse(*slot.holder, role, branch)
 	}
 	return WorkingCopy{}, false, nil
 }
@@ -250,22 +259,17 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 	if _, err := requireCommit(ctx, project, base); err != nil {
 		return WorkingCopy{}, err
 	}
-	listed, err := listCopies(ctx, project)
+	slot, err := readEmptySlot(ctx, project, dir, branch)
 	if err != nil {
 		return WorkingCopy{}, err
 	}
-	for _, c := range listed {
-		if same, err := samePath(c.path, dir); c.branch != "refs/heads/"+branch || err == nil && same {
-			// Another branch, or Highbay's own copy, whose stale registration
-			// addCopy drops.
-			continue
-		}
-		return WorkingCopy{}, branchInUse(c, role, branch)
+	if slot.holder != nil {
+		return WorkingCopy{}, branchInUse(*slot.holder, role, branch)
 	}
 	if err := excludeFolders(ctx, project, role); err != nil {
 		return WorkingCopy{}, err
 	}
-	if err := addCopy(ctx, project, dir, role, branch, base, listed); err != nil {
+	if err := addCopy(ctx, project, dir, role, branch, base, slot.registered); err != nil {
 		return WorkingCopy{}, err
 	}
 	if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
@@ -609,17 +613,38 @@ func listCopies(ctx context.Context, project string) ([]listedCopy, error) {
 	return listed, nil
 }
 
-// addCopy creates the linked working copy at dir, which does not exist, given
-// the repository's list of working copies. A registration git kept for dir
-// after its folder was deleted is removed first; branch is checked out when
-// it exists and otherwise created at base.
-func addCopy(ctx context.Context, project, dir string, role Role, branch, base string,
-	listed []listedCopy) error {
+// readEmptySlot reads what the project's repository registers for dir, a
+// copy path that holds nothing, before a copy of branch is made there.
+// MakeCopy and InspectEmptySlot both use it, so the slot InspectEmptySlot
+// reports free is one MakeCopy fills without removing anything.
+func readEmptySlot(ctx context.Context, project, dir, branch string) (emptySlot, error) {
+	listed, err := listCopies(ctx, project)
+	if err != nil {
+		return emptySlot{}, err
+	}
+	var slot emptySlot
 	for _, c := range listed {
-		if same, err := samePath(c.path, dir); err == nil && same {
-			if _, err := git(ctx, project, nil, "worktree", "remove", dir); err != nil {
-				return fmt.Errorf("remove the registration of the deleted working copy: %w", err)
-			}
+		same, err := samePath(c.path, dir)
+		switch {
+		case err == nil && same:
+			slot.registered = true
+		case c.branch == "refs/heads/"+branch:
+			slot.holder = &c
+		}
+	}
+	return slot, nil
+}
+
+// addCopy creates the linked working copy at dir, which does not exist. When
+// registered, the registration git kept for dir after its folder was deleted
+// is removed first; branch is checked out when it exists and otherwise
+// created at base.
+func addCopy(
+	ctx context.Context, project, dir string, role Role, branch, base string, registered bool,
+) error {
+	if registered {
+		if _, err := git(ctx, project, nil, "worktree", "remove", dir); err != nil {
+			return fmt.Errorf("remove the registration of the deleted working copy: %w", err)
 		}
 	}
 	_, err := git(ctx, project, nil, "rev-parse", "--verify", "--quiet", "--end-of-options", "refs/heads/"+branch)

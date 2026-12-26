@@ -245,7 +245,7 @@ exec "$HIGHBAY_TEST_SLICE_GIT" "$@"
 					require.NoError(t, err, "%s", out)
 				}}
 			}
-			update, err := copy.beginCopyAdvance(t.Context(), branch, oldHead, newTip, admitted)
+			update, err := copy.BeginCopyAdvance(t.Context(), branch, oldHead, newTip, admitted)
 			require.NoError(t, err)
 			advanced, _, err := copy.advanceCleanSliceToCommit(t.Context(), role, update, admitted)
 			wantHead := oldHead
@@ -323,7 +323,7 @@ func TestCopyAdvanceWithMissingCommitRequiresACoherentCheckout(t *testing.T) {
 	branch := SliceBranch(1, "service")
 	copy, err := MakeCopy(t.Context(), repo, BuilderSlotRole(1), branch, head)
 	require.NoError(t, err)
-	update, err := copy.beginCopyAdvance(t.Context(), branch, head, strings.Repeat("f", len(head)), &testAdvanceJournal{})
+	update, err := copy.BeginCopyAdvance(t.Context(), branch, head, strings.Repeat("f", len(head)), &testAdvanceJournal{})
 	require.NoError(t, err)
 	review, err := copy.InspectCopyAdvance(t.Context(), update)
 	require.NoError(t, err)
@@ -726,7 +726,7 @@ func TestTransplantNonAncestorAndAdvanceCleanSliceSafety(t *testing.T) {
 	dirtyPath := filepath.Join(wc.Project(), "services", "s1", "wip.go")
 	require.NoError(t, os.WriteFile(dirtyPath, []byte("package s1\n"), 0o600))
 	journal := &testAdvanceJournal{}
-	update, err := wc.beginCopyAdvance(t.Context(), branch, oldHead, transplanted, journal)
+	update, err := wc.BeginCopyAdvance(t.Context(), branch, oldHead, transplanted, journal)
 	require.NoError(t, err)
 	advanced, _, err := wc.advanceCleanSliceToCommit(t.Context(), role, update, journal)
 	require.NoError(t, err)
@@ -735,7 +735,7 @@ func TestTransplantNonAncestorAndAdvanceCleanSliceSafety(t *testing.T) {
 
 	// Removing dirty file allows clean advance to exact transplanted commit.
 	require.NoError(t, os.Remove(dirtyPath))
-	update, err = wc.beginCopyAdvance(t.Context(), branch, oldHead, transplanted, journal)
+	update, err = wc.BeginCopyAdvance(t.Context(), branch, oldHead, transplanted, journal)
 	require.NoError(t, err)
 	advanced, _, err = wc.advanceCleanSliceToCommit(t.Context(), role, update, journal)
 	require.NoError(t, err)
