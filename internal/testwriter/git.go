@@ -227,7 +227,8 @@ func parseStatusEntry(entry string) (CopyPathChange, error) {
 }
 
 // gitCommand prepares one git command from dir with gitFlags and gitEnv plus
-// env, with no standard input, keeping the start of its standard error.
+// env, keeping the start of its standard error. It has no standard input
+// unless the caller sets cmd.Stdin.
 func gitCommand(ctx context.Context, dir string, env, args []string) (*exec.Cmd, *capBuffer) {
 	full := append(append([]string{"-C", dir}, gitFlags...), args...)
 	cmd := exec.CommandContext(ctx, "git", full...)

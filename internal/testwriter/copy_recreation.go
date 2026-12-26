@@ -95,6 +95,19 @@ type (
 		// mode is Git's octal mode, such as 100644 or 160000.
 		mode string
 	}
+
+	// absentPaths reads as the staged paths that a private folder lacks,
+	// each ending in a NUL, as git checkout-index --stdin -z reads them. It
+	// checks each path only when Git asks for more, so no second list of
+	// the index's paths is kept.
+	absentPaths struct {
+		// stage is the private folder.
+		stage string
+		// staged holds the verified index's entries not yet checked.
+		staged []stagedEntry
+		// pending holds the rest of the last absent path read.
+		pending []byte
+	}
 )
 
 const (
@@ -151,11 +164,13 @@ const (
 const stagePrefix = "highbay-recreate-"
 
 var (
-	// ErrCopyRecreationChanged means the claimed folder does not match the
-	// staged files exactly: an earlier call stopped while writing it, or
-	// something else changed it. Highbay never writes into it again or
-	// deletes it; a retry claims a new folder. The folder's path is in
-	// InspectCopyRecreation's PrivateFolder.
+	// ErrCopyRecreationChanged means the claimed folder holds something
+	// other than the staged files and Git's .git text: an entry that is not
+	// staged, or a file, link or .git file whose content, mode or type
+	// differs, such as one a call stopped writing or something else
+	// changed. Highbay never writes into it again or deletes it; a retry
+	// claims a new folder. The folder's path is in InspectCopyRecreation's
+	// PrivateFolder.
 	ErrCopyRecreationChanged = errors.New("Highbay's private copy of the deleted working copy does not match its staged files")
 	// errCopyRecreationPublished refuses to remove a folder that is now the
 	// working copy.
@@ -203,14 +218,16 @@ func ClaimCopyRecreation(ctx context.Context, projectDir string, role Role, upda
 	return CopyRecreation{Stage: filepath.Base(stage), Folder: folder}, nil
 }
 
-// RecreateCopy writes the staged files into the saved private folder while
-// it is still empty, then publishes it at the copy's path once every entry
-// in it matches the index: .git names the registration, every staged file
-// is there with its content, mode and type, and nothing else is. A folder
-// that is not empty is never written again: a complete one from a call that
-// stopped is published, and any other refuses with ErrCopyRecreationChanged.
-// Just before the rename it checks again that the index did not change and
-// nothing locks the copy.
+// RecreateCopy fills the saved private folder with the staged files, then
+// publishes it at the copy's path once every entry in it matches the index:
+// .git names the registration, every staged file is there with its content,
+// mode and type, and nothing else is. It writes only into a folder whose
+// entries all match already, as ClaimCopyRecreation or a call that stopped
+// left it, and then only the .git file and staged files the folder lacks,
+// replacing nothing. Any other folder, including one with an empty or
+// partly written file, refuses with ErrCopyRecreationChanged and is never
+// written again. Just before the rename it checks again that the index did
+// not change and nothing locks the copy.
 //
 // It returns CopyRecreationInstalled once the folder is the copy, including
 // when an earlier call published it. When the original copy or anything else
@@ -363,6 +380,29 @@ func (e *MissingCopyError) Error() string {
 	}
 }
 
+// Read copies into p what fits of the next absent path. A path the folder
+// holds, as a file, a link or a folder, is skipped; one that cannot be
+// checked stops the listing with that error.
+func (a *absentPaths) Read(p []byte) (int, error) {
+	for len(a.pending) == 0 {
+		if len(a.staged) == 0 {
+			return 0, io.EOF
+		}
+		entry := a.staged[0]
+		a.staged = a.staged[1:]
+		_, err := os.Lstat(filepath.Join(a.stage, filepath.FromSlash(entry.path)))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			a.pending = append(append(a.pending, entry.path...), 0)
+		case err != nil:
+			return 0, err
+		}
+	}
+	n := copy(p, a.pending)
+	a.pending = a.pending[n:]
+	return n, nil
+}
+
 // recreateCopy is RecreateCopy with beforeRename, which runs just before the
 // publishing rename so a test can put something at the path first.
 func recreateCopy(ctx context.Context, projectDir string, role Role, update CopyAdvance,
@@ -387,15 +427,14 @@ func recreateCopy(ctx context.Context, projectDir string, role Role, update Copy
 		return CopyRecreationLost, nil
 	}
 
-	// Write only into the folder as ClaimCopyRecreation left it.
-	empty, err := emptyFolder(stage)
-	if err != nil {
+	// Finish the folder as ClaimCopyRecreation or a call that stopped left
+	// it: every entry already there must match the index, and only the
+	// names it lacks are written.
+	if _, err := c.stageEntries(ctx, stage, true); err != nil {
 		return 0, err
 	}
-	if empty {
-		if err := c.writeStage(ctx, stage); err != nil {
-			return 0, err
-		}
+	if err := c.writeMissing(ctx, stage); err != nil {
+		return 0, err
 	}
 	if _, err := c.stageEntries(ctx, stage, false); err != nil {
 		return 0, err
@@ -507,25 +546,6 @@ func sameFolder(path string, folder WorkingCopyFolder) (bool, error) {
 		return false, err
 	}
 	return found == folder, nil
-}
-
-// emptyFolder reports whether folder, the private folder, holds no entry.
-func emptyFolder(folder string) (bool, error) {
-	f, err := os.Open(folder)
-	if err != nil {
-		return false, privateFolderError("open", err)
-	}
-	_, err = f.Readdirnames(1)
-	closeErr := f.Close()
-	if errors.Is(err, io.EOF) {
-		err = nil
-	} else if err == nil {
-		return false, privateFolderError("close", closeErr)
-	}
-	if err = errors.Join(err, closeErr); err != nil {
-		return false, privateFolderError("read", err)
-	}
-	return true, nil
 }
 
 // privateFolderError describes a failed action on the private folder without
@@ -741,25 +761,44 @@ func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error
 	return MissingCopyRecreatable, nil
 }
 
-// writeStage writes the .git file and every staged file into the empty
-// private folder stage. Git writes each file directly, so an interrupted
-// call leaves a folder the comparison refuses.
-func (c missingCopy) writeStage(ctx context.Context, stage string) error {
+// writeMissing writes the .git file and each staged file that the private
+// folder stage lacks, once stageEntries found every entry already there
+// matching the index. It replaces nothing: the .git file is only created,
+// and Git writes only the staged paths absent from the folder. Git writes
+// each file directly, so a call that stops leaves complete files the next
+// call keeps, or a file the comparison refuses.
+func (c missingCopy) writeMissing(ctx context.Context, stage string) error {
 	pointer, err := c.pointer()
 	if err != nil {
 		return err
 	}
 	f, err := os.OpenFile(filepath.Join(stage, ".git"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrExist):
+		// The comparison found the .git text Git writes, and checks it again.
+	case err != nil:
 		return privateFolderError("create the .git file of", err)
+	default:
+		_, err = f.WriteString(pointer)
+		if err := errors.Join(err, f.Close()); err != nil {
+			return privateFolderError("write the .git file of", err)
+		}
 	}
-	_, err = f.WriteString(pointer)
-	if err := errors.Join(err, f.Close()); err != nil {
-		return privateFolderError("write the .git file of", err)
-	}
+	return c.checkout(ctx, stage, &absentPaths{stage: stage, staged: c.staged})
+}
+
+// checkout writes the staged files that paths names, each ending in a NUL,
+// into the private folder stage. Without --force, git checkout-index writes
+// no path where something exists: a path that appeared after the caller
+// found it absent fails the call and stays as it is. Without -u, the index
+// is only read.
+func (c missingCopy) checkout(ctx context.Context, stage string, paths io.Reader) error {
 	wc := WorkingCopy{dir: c.dir, gitDir: c.registration}
-	if _, err := wc.git(ctx, stage, nil, "checkout-index", "--all"); err != nil {
-		return privateFolderError("write the staged files into", err)
+	args := append(wc.repo(stage), "checkout-index", "--stdin", "-z")
+	cmd, stderr := gitCommand(ctx, stage, nil, args)
+	cmd.Stdin = paths
+	if err := cmd.Run(); err != nil {
+		return privateFolderError("write the staged files into", gitFailed(args, err, stderr))
 	}
 	return nil
 }
