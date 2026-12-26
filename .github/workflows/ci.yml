@@ -102,11 +102,8 @@ jobs:
         run: |
           bash .github/scripts/go-test_test.sh </dev/null
           go run ./.github/scripts/racecheck </dev/null
-          go test -count=1 ./.github/scripts/racecheck </dev/null
           go run ./.github/scripts/archcheck </dev/null
-          go test -count=1 ./.github/scripts/archcheck </dev/null
-          go test -count=1 -timeout 1m ./.github/scripts/testcheck </dev/null
-          go test -count=1 -timeout 1m ./.github/scripts/modprime </dev/null
+          go test -count=1 -timeout 1m ./.github/scripts/... </dev/null
           # Compile the helper that the main-branch archive producer runs on cache misses.
           go build -o /dev/null ./.github/scripts/browserprime </dev/null
       - name: Check formatting
