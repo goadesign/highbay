@@ -1621,7 +1621,7 @@ reached in `verdict` (`passed`, `tests_failed`, or `setup_failed`) and its
 
 - `cleanup_pending`: the files may still be removed. Send the baseline's
   `op_id` to retry. The `next_action` is `retry_check_cleanup` when the shared
-  slot is free. A request saved on the checkout waits and starts no check.
+  slot is free. A request on the checkout waits and starts no check.
 - `cleanup_unverified`: Highbay can no longer verify the removal, for example
   because nothing remains at the temporary folder's name or the record of the
   folder is missing. Only a fresh check with
@@ -1632,8 +1632,10 @@ While an earlier checkout's check holds the shared slot, both states report
 `wait_for_repository_check` with `blocked_step: rerun_baseline`. The owner can
 read the saved output and can still retry a `cleanup_pending` baseline.
 
-On a verified removal, the verdict becomes the baseline's `state` and saved
-requests continue as they would after that verdict. The response is the
+On a verified removal, the verdict becomes the baseline's `state` and requests
+already started on that commit continue as they would after that verdict;
+requests saved with `progress: "save"` stay saved until the owner explicitly
+plans or starts them. The response is the
 `BaselineCheck` (`200 OK`): its new state, or `cleanup_unverified` when
 Highbay found it can no longer verify the removal. Highbay also retries the
 cleanup each time the project server starts. A temporary refusal, such as a
@@ -1673,13 +1675,15 @@ baseline tests, saved as `interrupted` with `failure_reason`
 `cleanup_confirmed`. A service boundary check keeps its passing baseline
 and offers `retry_service_imports` on the saved request. Each attempt has its
 own confirmation `op_id`, even when it checks the same commit again. Only you
-start that check again with the retry Discover offers. A request saved on that
-checkout waits for it, also after a restart. A check you had
+start that check again with the retry Discover offers. A request already
+started on that checkout waits for it, also after a restart; a request saved
+with `progress: "save"` stays saved until you explicitly plan or start it. A
+check you had
 [stopped](#stop_repository_check) stays stopped: its step is `restart_check`.
-After confirmation of a dependency check or baseline, a request saved on
-another current checkout takes its next step. For a service boundary check,
-confirmation completes cleanup and leaves repository checks to their own
-actions. The response is empty (`204 No Content`).
+After confirmation of a dependency check or baseline, an already-started
+request waiting on another current checkout takes its next step. For a service
+boundary check, confirmation completes cleanup and leaves repository checks to
+their own actions. The response is empty (`204 No Content`).
 
 For an acceptance-test check, Project and Build show the operation, build and
 report number from `tester_check_recovery` in `get_workspace`. Use **How to
@@ -1743,18 +1747,21 @@ with `failure_reason` `stopped` (a baseline), and `adoption.next_action` is
 `restart_check`. A stop that cannot confirm the commands ended makes the check
 [unconfirmed](#confirm_check_stopped).
 
-The stop holds that commit: requests saved on it, before or after the stop,
-stay queued and no check starts for them, after a server restart too. Another
-commit's checks run as usual, and checking out the stopped commit again shows
-the stop. While the stopped commit is checked out, from the moment the stop is
-accepted, a request with no repository scope or one saved on another commit
-has `SubmittedBrief.action` `none`, and
-[`start_saved_repository_brief`](#start_saved_repository_brief) for it returns
-`conflict` (`409`) with "Restart the dependency check before starting this
-request." or "Restart the tests before starting this request." and saves
-nothing. Only [`retry_repository_check`](#retry_repository_check) starts the
-check again; [`run_baseline_check`](#run_baseline_check) on the stopped commit
-returns `conflict` (`409`). A stop accepted before the check saves its own
+The stop holds that commit: requests already started on it stay queued and no
+check starts for them, after a server restart too. New requests saved with
+`progress: "save"` while the check is stopped stay saved without starting any
+check or agent even after the check is restarted. Another commit's checks run
+as usual, and checking out the stopped commit again shows the stop. While the
+stopped commit is checked out, from the moment the stop is accepted, a request
+with no repository scope or one saved on another commit has
+`SubmittedBrief.action` `none`, and
+[`start_saved_repository_brief`](#start_saved_repository_brief) for it with
+`progress: "start"` returns `conflict` (`409`) with "Restart the dependency
+check before starting this request." or "Restart the tests before starting this
+request." and saves nothing. Only
+[`retry_repository_check`](#retry_repository_check) starts the check again;
+[`run_baseline_check`](#run_baseline_check) on the stopped commit returns
+`conflict` (`409`). A stop accepted before the check saves its own
 outcome replaces that outcome; once the outcome is saved, the stop returns
 `conflict` (`409`) and the outcome stands. The response is empty
 (`204 No Content`).
@@ -1776,8 +1783,10 @@ while Highbay retries saving its result." The call returns
 with `state` `stopped`, or `adoption.baseline` with `failure_reason` `stopped`.
 Highbay starts the same check on the checked-out commit with a new operation
 ID, through the same start as the first check, and removes the stop. Requests
-saved on the commit then take their next step. The response is empty
-(`204 No Content`); read [`get_workspace`](#get_workspace) for progress.
+already started on the commit then take their next step; requests saved with
+`progress: "save"` stay saved until the owner explicitly plans or starts them.
+The response is empty (`204 No Content`); read [`get_workspace`](#get_workspace)
+for progress.
 
 Anyone but the project owner gets `forbidden` (`403`). The call returns
 `conflict` (`409`) and changes nothing when the checked-out commit has no
@@ -2111,12 +2120,42 @@ candidate is ready for approval, returns its progress. Returns `TestRepairProgre
 #### `start_repository_brief`
 
 `POST /workspace/adoption/briefs`, the browser user. Accepts the same brief
-fields as [`submit_brief`](#submit_brief) plus `commit`, `strategy`
-(`RepositoryStrategy`: `adopt_with_request`, `migrate_first`, or `leave_as_is`),
-and, when the repository inspection reports `no_serving_entrypoint`, `service`
-(`existing` with a discovered `package_dir`, or `new_service`). When
-`adoption.next_action` is `review_service_imports`, `strategy` is required and
-must be `migrate_first` or `leave_as_is`. `migrate_first` requires
+fields as [`submit_brief`](#submit_brief) plus `commit`, required `progress`
+(`BriefProgress`: `save`, `plan`, or `start`, with no default), optional
+`strategy` (`RepositoryStrategy`: `adopt_with_request`, `migrate_first`, or
+`leave_as_is`), and, when the repository inspection reports
+`no_serving_entrypoint`, `service` (`existing` with a discovered `package_dir`,
+or `new_service`). `progress` controls how far Highbay takes the request now:
+
+- `save`: stores the words, files, `commit`, optional `service`, and optional
+  `strategy` without authorizing checks, committed design execution, or an
+  Architect notice. Highbay projects those choices in `delivery` with
+  `state: "saved"` and `planning: false`. Nothing runs and no agent is told—
+  even across server restarts or after tests later pass—until the owner calls
+  [`start_saved_repository_brief`](#start_saved_repository_brief) with `plan`
+  or `start`.
+- `plan`: allowed only while the checked-out commit's latest baseline is
+  `tests_failed` (`fix_tests`) and `strategy` is not `migrate_first`. Choosing
+  `plan` with `migrate_first` returns `unprocessable` (`422`); choosing `plan`
+  after the commit's tests stopped failing (or after the commit moved) returns
+  `conflict` (`409`, `"the checks of this commit changed; review the request and
+  choose again"`) and saves or notifies nothing. When admitted, Highbay sets
+  `delivery.planning: true`, notifies the Architect once to record scope and
+  outcomes on `commit`, and runs no repository checks or committed design code.
+  Passing tests alone never start design; the owner must explicitly choose
+  `progress: "start"` from the saved request.
+- `start`: saves the request and scope atomically, schedules its repository
+  checks (checking Goa dependencies before starting or joining a baseline
+  check), and authorizes Highbay to run committed Goa design code on the host
+  with the owner's file and network access after tests pass when the commit
+  lacks `gen/highbay_imports.json`. Highbay generates the inventory in a
+  temporary copy and checks committed service sources against it without
+  writing generated files to the checkout. The Architect can record scope and
+  outcomes while checks run, and drafting waits until checks and any
+  [boundary review](#existing-service-import-exceptions) complete.
+
+When `adoption.next_action` is `review_service_imports`, `strategy` is required
+and must be `migrate_first` or `leave_as_is`. `migrate_first` requires
 `service_imports.migration` to be `available`. When it is `unowned_files`,
 some findings are in Go files that no service in the design owns, so a
 migration cannot assign them; the request returns `unprocessable` (`422`) and
@@ -2130,41 +2169,62 @@ choose `adopt_with_request` or `migrate_first` on other Go modules.
 When submitting a service import choice after a rerun, include the passing
 baseline's `op_id` as `import_check_op_id`. A missing or replaced review
 returns `conflict` (`409`).
-Highbay saves the request and scope atomically. It checks the selected
-commit's Goa dependencies in the background before starting a new baseline
-check. While a check waits for the owner's
-[confirmation](#confirm_check_stopped), the request is saved only when
-`adoption.unconfirmed_check.accepts_requests` is true. It then waits, with no
-check started, until the owner confirms. Otherwise the call returns
-`unprocessable` (`422`) and saves nothing. On `restart_check`, the request is
-saved and waits, with no check started, until the owner
-[restarts](#retry_repository_check) the stopped check. If Go cannot resolve the
-dependencies, the request remains queued and
-`adoption.next_action` is `retry_design_dependencies`. If the committed Goa
-system design has no `gen/highbay_imports.json`, starting design authorizes Highbay to run
-the committed design code on the host with the owner's file and network
-access after tests pass. Highbay generates the inventory in a temporary
-copy and checks the committed service sources against it. It does not write
-generated files to the checkout. The Architect waits until the checks and
-any [boundary review](#existing-service-import-exceptions) are complete.
+While a check waits for the owner's [confirmation](#confirm_check_stopped), a
+new request is accepted only when `adoption.unconfirmed_check.accepts_requests`
+is true, and no check starts until the owner confirms (otherwise
+`unprocessable` (`422`), saving nothing). On `restart_check`, no check starts
+until the owner [restarts](#retry_repository_check) the stopped check; a
+request saved with `progress: "save"` still waits for an explicit plan or start
+afterward. If Go cannot resolve the dependencies on a started request, it
+remains queued and `adoption.next_action` is `retry_design_dependencies`.
 Choosing `leave_as_is` binds the saved request to that commit's passing baseline
 check `op_id` (see [existing service-import exceptions](#existing-service-import-exceptions))
-and wakes the Architect. When `strategy` is `migrate_first`, Highbay sends a
-migration-only notice so the Architect opens a separate
-migration change while the feature request stays held. Returns `SubmittedBrief`
-(`202 Accepted`) including `delivery` (`commit`, optional `strategy`, optional
-`service`, and `state`: `queued`, `sending`, `sent`, or `retry`) and `action`.
+and wakes the Architect. When `strategy` is `migrate_first` and `progress` is
+`start`, Highbay sends a migration-only notice so the Architect opens a
+separate migration change while the feature request stays held. Returns
+`SubmittedBrief` (`202 Accepted`) including `state` (`ChangeStage`:
+`brief_saved`, `reading`, `recheck`, or `proposal`), `delivery` (`commit`,
+optional `strategy`, optional `service`, `state`: `saved`, `queued`, `sending`,
+`sent`, or `retry`, and required `planning` boolean), and `action`
+(`BriefAction`: `start`, `plan`, `continue`, `retry`, or `none`).
 Only a `leave_as_is` delivery includes `kept_service_imports`, the number of
 exceptions accepted at the starting commit.
 Replaying the same `submission_key` with the same words, files, `commit`,
-`strategy`, and `service` returns the saved brief.
+`strategy`, `service`, and `progress` returns the saved brief as it stands and
+starts no work; reusing `submission_key` with a different `progress` or any
+other changed input returns `conflict` (`409`).
 
 #### `start_saved_repository_brief`
 
 `POST /workspace/adoption/briefs/{change_id}/start`, the browser user. Input is
-`change_id`, current `commit`, optional `strategy` (`adopt_with_request`,
-`migrate_first`, or `leave_as_is`), and optional `service`. This authorizes the
-same [host design check](#start_repository_brief) as starting a new request.
+`change_id`, current `commit`, required `progress` (`plan` or `start`, with no
+default), optional `strategy` (`adopt_with_request`, `migrate_first`, or
+`leave_as_is`), and optional `service`.
+
+With `progress: "plan"`: allowed only while the checked-out commit's latest
+baseline failed its tests (`fix_tests`) and the request does not migrate first
+(`unprocessable` (`422`) for `migrate_first`; `conflict` (`409`, `"the checks
+of this commit changed; review the request and choose again"`) if tests stopped
+failing or the commit changed). Highbay runs no repository checks and no
+committed design code:
+
+- For a storage-only saved request (`delivery.state: "saved"`), a request with
+  no repository scope yet, or a request scoped to another commit, Highbay sets
+  `delivery.planning: true`, notifies the Architect once to record scope and
+  outcomes on `commit`, and (when replacing an earlier delivery) clears
+  `architect_read_at` and increments the brief's `revision`. Design waits for a
+  later `progress: "start"`.
+- For a request already started on the same `commit` whose first notice is
+  still `queued`, Highbay keeps `delivery.planning: false` (preserving the
+  earlier start authorization so design starts once checks pass) and sends the
+  first notice early. Supplying a different scope on that commit returns
+  `conflict` (`409`).
+- Repeating `progress: "plan"` for the same scope on the same `commit` once the
+  notice is `sending` or `sent` returns the saved brief as it stands and sends
+  no second notice.
+
+With `progress: "start"`: authorizes repository checks and the same
+[host design check](#start_repository_brief) as starting a new request.
 When choosing how to handle service imports after a rerun, pass
 `import_check_op_id` from the displayed passing baseline. For a held
 migration, choose how to handle those imports before restarting it.
@@ -2178,25 +2238,37 @@ For `check_design_dependencies`, `retry_design_dependencies`,
 the saved service and strategy. Omit `strategy` for a migration already in
 progress. A retry keeps the saved words, files and passing baseline.
 
+When starting a previously planned request (`delivery.planning: true`): on the
+same `commit` and scope, Highbay clears `delivery.planning` to `false` while
+preserving `architect_read_at`, `revision`, and the recorded direction (so no
+recheck is required); on a different `commit` (for example after approving a
+test repair or checking out a new commit), Highbay replaces the scope, clears
+`architect_read_at`, increments `revision`, and requires the Architect to
+recheck any direction recorded on an earlier commit (`state: "recheck"`) before
+drafting continues.
+
 For a held migration that has yet to open, a newer passing commit may still
-need a service inventory. Submit the newer `commit` and omit `strategy` to
-authorize the boundary check. Highbay keeps the held request on its original
-commit while checking the newer commit. Once the check completes, the owner
-starts the request or chooses a migration based on the result.
+need a service inventory. Submit the newer `commit` with `progress: "start"`
+and omit `strategy` to authorize the boundary check. Highbay keeps the held
+request on its original commit while checking the newer commit. Once the check
+completes, the owner starts the request or chooses a migration based on the
+result.
 
 The method attaches or updates
 the repository scope on an existing unproposed brief (such as a request saved
-through `begin_change` in an attached coding session, a queued request whose
-commit passed baseline checks with `adoption.next_action` set to
-`review_service_imports`—where `SubmittedBrief.action` is `start` until the
-owner chooses `migrate_first` or `leave_as_is`—a previously started request
-after `HEAD` moved to a different commit, a held `migrate_first` request whose
-baseline repair landed a newer passing commit before a separate migration card
-opened—where `strategy` is omitted and the server keeps `migrate_first` while
-delivering only the migration notice—or a held feature request after a
-`migrate_first` migration and cleanup settle, where both `strategy` and
-`service` are omitted), clears any prior `architect_read_at` for the superseded
-commit, starts or joins the baseline check for `commit`, and notifies the
+with `progress: "save"`, a request saved through `begin_change` in an attached
+coding session, a planned request moving to design on the same or a newer
+commit, a queued request whose commit passed baseline checks with
+`adoption.next_action` set to `review_service_imports`—where
+`SubmittedBrief.action` is `start` until the owner chooses `migrate_first` or
+`leave_as_is`—a previously started request after `HEAD` moved to a different
+commit, a held `migrate_first` request whose baseline repair landed a newer
+passing commit before a separate migration card opened—where `strategy` is
+omitted and the server keeps `migrate_first` while delivering only the
+migration notice—or a held feature request after a `migrate_first` migration
+and cleanup settle, where both `strategy` and `service` are omitted), clears
+any prior `architect_read_at` and advances `revision` when replacing an earlier
+scope, starts or joins the baseline check for `commit`, and notifies the
 Architect once the checks and any review are complete.
 
 A held `migrate_first` request starts its migration only while the current
@@ -2204,20 +2276,24 @@ checkout is the migration's branch and commit, its baseline passed, and its
 `service_imports.migration`, if any, is `available`. While that review reports
 `unowned_files`, `migration.state` is `unowned_files`, `SubmittedBrief.action`
 is `start`, and a restart on that commit returns `unprocessable` (`422`)
-without saving anything. Sending `strategy: "leave_as_is"` with the reviewed
-`commit` then turns the held request into an ordinary request that keeps
-those exceptions, with the same words, files, and `change_id`. That choice
-returns `conflict` (`409`) once the separate migration has opened, while its
-notice is being sent, or for any other commit. Returns `SubmittedBrief`
+without saving anything. Sending `progress: "start"` and `strategy: "leave_as_is"`
+with the reviewed `commit` then turns the held request into an ordinary request
+that keeps those exceptions, with the same words, files, and `change_id`. That
+choice returns `conflict` (`409`) once the separate migration has opened, while
+its notice is being sent, or for any other commit. Returns `SubmittedBrief`
 (`202 Accepted`), or `not_found` (`404`), `conflict` (`409`), `unprocessable`
 (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
 #### `continue_repository_design`
 
 `POST /workspace/adoption/changes/{change_id}/continue`, the browser user.
-Highbay tells the Architect about a saved request or migration in the step
-after its last check, and only while the checkout is on the checked commit.
-When that check passed while another commit was checked out, the request's
+Highbay tells the Architect about an already-started request or migration in
+the step after its last check, and only while the checkout is on the checked
+commit. A request saved with `progress: "save"` or limited to `progress: "plan"`
+owes no readiness notice, so calling `continue_repository_design` for it (for
+example from an older page) returns `conflict` (`409`, `"This page was out of
+date. It sent no new message."`) and authorizes nothing.
+When an authorized check passed while another commit was checked out, the request's
 `action` is `continue`, or the migration's `state` is `ready_to_plan`, once the
 checkout is back on that commit. Discover then offers **Ask for a design**,
 or **Request migration plan** for a migration. Pass the `change_id` of the saved
@@ -2387,11 +2463,15 @@ accepted brief for that owner.
 #### `read_submitted_brief`
 
 `GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
-the Architect's first read time, any outcomes and private source notes it
-recorded, any `delivery` scope/state, and the server-computed `action` (`start`,
-`continue`, `retry`, or `none`). With `correction_details=true`, the response includes
-the saved corrections and their current dispositions. This read does not
-mark the brief as opened. Returns `not_found` if the caller has no such brief.
+the Architect's first read time, required `state` (`ChangeStage`:
+`brief_saved`, `reading`, `recheck`, or `proposal`, matching its Work row), any
+outcomes (including optional `planned_commit`) and private source notes it
+recorded, any `delivery` scope/state (`saved`, `queued`, `sending`, `sent`, or
+`retry`, plus required `planning` boolean), and the server-computed `action`
+(`start`, `plan`, `continue`, `retry`, or `none`). With
+`correction_details=true`, the response includes the saved corrections and
+their current dispositions. This read does not mark the brief as opened.
+Returns `not_found` if the caller has no such brief.
 
 #### `submit_brief_correction`
 
@@ -2415,10 +2495,12 @@ submit a new correction or request a change on the proposal.
 #### `send_brief_to_architect`
 
 `POST /changes/briefs/{change_id}/send`, the browser user. Wakes the Architect
-for the saved change, or retries an unconfirmed wake. For a request authorized
-during repository setup, the saved scope must match the current passing commit
-and a confirmed or active notification for that scope is reused; if `HEAD` moved,
-start the saved request again with [`start_saved_repository_brief`](#start_saved_repository_brief).
+for the saved change, or retries an unconfirmed wake. For a request during
+repository setup, an unconfirmed first notice can be retried while the request's
+commit checks run or its baseline tests fail (`action: "retry"`); otherwise the
+saved scope must match the current passing commit and a confirmed or active
+notification for that scope is reused. If `HEAD` moved, start or plan the saved
+request again with [`start_saved_repository_brief`](#start_saved_repository_brief).
 If the project channel or required agent is unavailable, the response identifies
 the cause.
 
@@ -2436,13 +2518,31 @@ has no proposal.
 #### `get_brief`
 
 `POST /changes/briefs/{change_id}/open` or MCP tool `get_brief`. The project's
-Architect and Skeptic can read the person's original words and local attachment
-paths. During first-use repository setup, the Architect also receives `adoption`,
-`next_action` (who acts next for this request's setup and the exact step,
-including both commits when the saved commit is stale), and the request's
-`repository_scope`. When Highbay is running the checks for an explicitly
-started feature, the Architect can receive `record_outcomes` before drafting
-is available. `address_correction` names the saved correction to address.
+Architect and Skeptic can read the person's original words, local attachment
+paths, and required `revision` (`>= 0`, which changes whenever the direction,
+its corrections, or the request's repository scope changes). During first-use
+repository setup, the Architect also receives `adoption`, `next_action` (who
+acts next for this request's setup and the exact step, including both commits
+when the saved commit is stale), and the request's `repository_scope`.
+
+- For a request saved with `progress: "save"`, or a plan-only request once its
+  commit's checks pass with no other setup step or correction open,
+  `next_action` is `workspace` (`action: "send_request"`, actor `person`).
+- While Highbay runs checks for an explicitly started feature, or while the
+  latest baseline of the request's commit is `tests_failed` on a planned or
+  started request, `next_action` is `record_outcomes` (until the Architect
+  records scope and outcomes on that commit) and then `wait_for_checks`. Both
+  carry `BriefCommitChecks` (`commit` and `state`: `running`, or `tests_failed`
+  with `FailedBaseline` containing `op_id`, up to 10 `failures` with optional
+  `output_cursor` for [`read_check_output`](#read_check_output),
+  `failure_count`, and `capture`: `complete`, `partial`, or `unavailable`).
+- Once checks pass for a request whose saved `outcomes.planned_commit` differs
+  from `repository_scope.commit` (or is absent), `next_action` is
+  `recheck_outcomes` (`OutcomesRecheck{commit}`). Design waits until the
+  Architect calls [`record_brief_outcomes`](#record_brief_outcomes) on that
+  commit.
+- `address_correction` names a saved correction to address before other steps.
+
 The browser records when the Architect first opens the brief at its current
 scope. The Architect also receives any saved outcome report and a window
 of `repository_documents` from the saved repository scope or the current
@@ -2455,14 +2555,26 @@ state. A missing or unowned brief returns `not_found`.
 
 `PUT /changes/briefs/{change_id}/outcomes` or MCP tool `record_brief_outcomes`,
 the Architect. Save what the first proposal should cover. Send the full scope
-and outcomes and the `previous_revision` from `get_brief`. Use zero for the
-first report. The revision covers the direction and its corrections. When
+and outcomes and `revision` from `get_brief` (or from the last direction write)
+as `previous_revision`. The revision covers the direction, its corrections, and
+repository scope changes. Highbay records the request's current commit as
+`outcomes.planned_commit` when the request has a repository scope. When
 `next_action` assigns a correction, use
 [`address_brief_correction`](#address_brief_correction). Highbay keeps saved
 private source reads and adds newly consulted sources from the report. The
-result names the next step, including when Highbay is still running checks.
-A stale report, a competing report after a correction, or a direction change
-after the first proposal returns `conflict`. The person's brief and files remain available.
+result names the next step, including `wait_for_checks` while checks run or
+baseline tests fail.
+When the request moved to a new commit (`recheck_outcomes`), Highbay does not
+replay an earlier commit's direction; sending the same scope and outcomes
+confirms them on the new commit, and if a person's settled correction fixed the
+direction wording, changing those words returns `conflict` (`409`) so only the
+person changes settled wording (confirm the same words or ask the person via
+[`ask_person`](#ask_person) to request a change from the request's page).
+Calling `record_brief_outcomes` on a request saved with `progress: "save"`
+returns `conflict` (`409`, `"the person saved this request without starting it;
+wait until they plan or start it"`). A stale report, a competing report after a
+correction, or a direction change after the first proposal also returns
+`conflict`. The person's brief and files remain available.
 To report newly consulted private sources on their own, use
 [`record_brief_source_reads`](#record_brief_source_reads). The evaluated design
 document carries the facts the proposal relies on. Use repository-relative
@@ -2475,18 +2587,17 @@ to edit.
 
 `PUT /changes/briefs/{change_id}/correction-response` or MCP tool
 `address_brief_correction`, the Architect. When `next_action` assigns a
-correction, send the direction's current revision as `previous_revision`.
-Read it from `outcomes.revision` in `get_brief` or `revision` in the most
-recent direction write. Send one response. Reword the selected item, remove a
-selected outcome when another remains, identify the existing wording that
-covers the request, or ask for clarification. Highbay saves the response with
-the current direction and any `additional_source_reads`, then returns the saved
-revision and next step. The privately recorded sources remain available to
-the proposal checks. A stale answer, a correction that no longer needs a
-response, or a saved proposal returns `conflict`.
-A missing or unowned brief returns `not_found`. An unchanged rewording, an
-attempt to remove the scope or the only outcome, a reference to absent
-wording, or an unfinished migration returns `unprocessable`.
+correction, send the brief's current `revision` from `get_brief` (or `revision`
+in the most recent direction write result) as `previous_revision`. Send one
+response. Reword the selected item, remove a selected outcome when another
+remains, identify the existing wording that covers the request, or ask for
+clarification. Highbay saves the response with the current direction and any
+`additional_source_reads`, then returns the saved revision and next step. The
+privately recorded sources remain available to the proposal checks. A stale
+answer, a correction that no longer needs a response, or a saved proposal
+returns `conflict`. A missing or unowned brief returns `not_found`. An
+unchanged rewording, an attempt to remove the scope or the only outcome, a
+reference to absent wording, or an unfinished migration returns `unprocessable`.
 
 #### `record_brief_source_reads`
 
@@ -2695,13 +2806,18 @@ project. It shows its ordinary reconnect state for a lost connection.
   first. `merged` lists the latest landings first. Both orders use change ID
   for ties. `waiting` lists unanswered Project channel requests oldest first.
 - Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
-  and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
+  and `state` (`ChangeStage`: `brief_saved`, `reading`, `recheck`, or
+  `proposal`, the same value [`read_submitted_brief`](#read_submitted_brief)
+  returns). `recheck` means the request moved to a commit its saved direction
+  was not recorded on, so drafting waits until the Architect records the
+  direction on that commit (**Recheck plan** in Work). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or
   merged agreement — `request_revision` names that exact proposed revision.
   When the owner chose **Not now**, `deferral.question_keys` lists the
   questions they can still answer when they reopen that revision.
-  Saved briefs carry `delivery` (during repository setup) and server-computed
-  `action`.
+  Saved briefs carry `delivery` (during repository setup, including `state:
+  "saved"` and required `planning`) and server-computed `action` (`start`,
+  `plan`, `continue`, `retry`, or `none`).
 - Before the project has a published starter or a saved evaluated design,
   `adoption` (`WorkspaceAdoption`) reports the observed `repository`
   classification (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, or
@@ -2934,12 +3050,13 @@ the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
 
-Send the `outcomes_revision` used for the analysis. Use
-`get_brief.outcomes.revision` or the revision returned when you saved the
-direction. Send zero if the brief has no saved direction. Highbay checks
-the revision when saving the proposal. If the direction changed or a
-correction is open, reopen `get_brief` to read the current direction and
-what to do next. If addressing a correction changes the design, edit the
+Send the `outcomes_revision` used for the analysis: `revision` from
+`get_brief`, or `revision` from the result that last saved the direction (zero
+before any saved direction or repository scope change). Highbay checks the
+revision and `outcomes.planned_commit` when saving the proposal. If the
+direction or scope changed, a correction is open, or the saved direction was
+recorded on another commit, reopen `get_brief` to read the current direction
+and what to do next. If addressing a correction changes the design, edit the
 draft and refresh the Story before submitting the proposal.
 
 When the evaluated design is a system's, Highbay compares it with the design
@@ -2954,7 +3071,7 @@ until a later revision completes the draft (see
 | Refusal | When |
 | --- | --- |
 | Invalid request (`400`) | `outcomes_revision` is missing or negative. |
-| `conflict` (`409`) | `change_id` already has a card, the saved direction's revision differs from `outcomes_revision`, or a correction is open. |
+| `conflict` (`409`) | `change_id` already has a card, the brief's `revision` differs from `outcomes_revision`, a correction is open, or the saved direction was not recorded on the request's current commit (`record_brief_outcomes` required first). |
 | `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then propose again. |
 | `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted. |
 
@@ -6702,16 +6819,29 @@ and observed status. **Validate** organizes verification results into
 **Overview**, **Try it live**, and **Evidence & runs**, and approving a merge
 returns to **Work** with a merge confirmation banner linking to the merged
 design doc. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
-established project and [`start_repository_brief`](#start_repository_brief) in
-an existing Go or Goa repository; saved requests needing a service scope or a
-different commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
+established project and [`start_repository_brief`](#start_repository_brief)
+with `progress: "start"` in an existing Go or Goa repository. When a check is
+stopped, waiting for cleanup or confirmation, blocked behind an earlier check,
+or failing with **Review migration first**, **Save request** sends
+`start_repository_brief` with `progress: "save"`. While the checked-out
+commit's baseline tests fail (without **Review migration first**), **Plan
+change** sends `progress: "plan"` via `start_repository_brief` (new request) or
+[`start_saved_repository_brief`](#start_saved_repository_brief) (saved
+request). Saved requests needing a service scope, a different commit, or design
+authorization after saving or planning use `start_saved_repository_brief` with
+`progress: "start"`. When a saved request with earlier recorded outcomes starts
+design on a new commit, **Work** and the request page show **Recheck plan**
+(`state: "recheck"`).
 **Check service boundaries** and **Retry boundary check** use
-[`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
-commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
-**Rerun tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
-**View test results** on a failed baseline and **View starting test results**
-in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
-list reported tests by package. Selecting a test opens the log at its saved
+[`start_saved_repository_brief`](#start_saved_repository_brief) with
+`progress: "start"` and the tested commit. **Test this commit** uses
+[`run_baseline_check`](#run_baseline_check). **Rerun tests** uses
+[`rerun_baseline_check`](#rerun_baseline_check).
+On a failed baseline with named failures, the failure notice displays the first
+failing test inline (opening its log and checked source directly), and **View
+test results** (or **View starting test results** in a repair) uses
+[`get_baseline_test_failures`](#get_baseline_test_failures) to list reported
+tests by package. Selecting a test opens the log at its saved
 position and uses [`get_baseline_test_source`](#get_baseline_test_source) to show
 the reported line or test declaration in the checked commit when identifiable.
 **Full check log** reads all retained output via [`read_check_output`](#read_check_output),

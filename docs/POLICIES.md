@@ -67,8 +67,10 @@ open the module root and commit the code you want to check.
   inventory (`gen/highbay_imports.json`) when available. For a Goa system
   design without one, [starting design](HOW_IT_WORKS.md#existing-go-and-goa-repositories)
   lets Highbay run committed design code with your file and network access to
-  generate the inventory. Checking baseline tests alone never authorizes that
-  step. Discover groups findings by policy and links to the full output.
+  generate the inventory. Checking baseline tests, choosing **Save request**,
+  or choosing **Plan change** while tests fail never authorizes that step; only
+  **Start designing** or **Start migration** authorizes running committed
+  design code. Discover groups findings by policy and links to the full output.
   **Fix imports first** keeps your request queued
   and opens a separate migration change for your review. Discover offers this
   when each affected file has a service owner. Otherwise it shows the first
