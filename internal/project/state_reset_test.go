@@ -122,6 +122,27 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				require.NoError(t, os.WriteFile(exclude, []byte(".env\n"), 0o600))
 				require.NoError(t, os.WriteFile(filepath.Join(checkout, ".env"), []byte("TOKEN=local"), 0o600))
 			}},
+		{name: "a folder becomes unreadable after confirmation", inspected: true,
+			refusal: "could not be fully inspected by Git; nothing was removed. " +
+				"Check read access to the checkout and its Git repository, then run highbay reset again",
+			prepare: func(t *testing.T, _ *State, checkout string) {
+				dir := filepath.Join(checkout, "private-drafts")
+				draft := filepath.Join(dir, "notes.txt")
+				require.NoError(t, os.Mkdir(dir, 0o700))
+				require.NoError(t, os.WriteFile(draft, []byte("kept draft"), 0o600))
+				require.NoError(t, os.Chmod(dir, 0))
+				t.Cleanup(func() {
+					require.NoError(t, os.Chmod(dir, 0o700))
+					data, err := os.ReadFile(draft)
+					require.NoError(t, err)
+					assert.Equal(t, "kept draft", string(data))
+				})
+				if _, err := os.ReadDir(dir); err == nil {
+					t.Skip("the test process can read directories with mode 000")
+				} else {
+					require.ErrorIs(t, err, os.ErrPermission)
+				}
+			}},
 		{name: "a locked checkout", refusal: "is locked in its repository; nothing was removed. Once nothing uses it, unlock it with git worktree unlock, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestGit(t, checkout, "worktree", "lock", checkout)
@@ -138,13 +159,17 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				resetTestGit(t, checkout, "switch", "--quiet", "--detach")
 				resetTestCommit(t, checkout, "lost.txt")
 			}},
-		{name: "a checkout whose repository is gone", refusal: "is not a Git working tree Highbay can check; nothing was removed. Move anything you need out of it and delete the folder, then run highbay reset again",
+		{name: "a checkout whose repository is gone",
+			refusal: "could not be fully inspected by Git; nothing was removed. " +
+				"Check read access to the checkout and its Git repository, then run highbay reset again",
 			prepare: func(t *testing.T, state *State, _ string) {
 				kept := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("e", 32))
 				require.NoError(t, os.MkdirAll(kept, 0o700))
 				require.NoError(t, os.WriteFile(filepath.Join(kept, ".git"), []byte("gitdir: /missing\n"), 0o600))
 			}},
-		{name: "a copied checkout", refusal: "is not a Git working tree Highbay can check; nothing was removed. Move anything you need out of it and delete the folder, then run highbay reset again",
+		{name: "a copied checkout",
+			refusal: "is not listed as a linked working tree in its Git repository; nothing was removed. " +
+				"Move anything you need out of it and delete the folder, then run highbay reset again",
 			prepare: func(t *testing.T, state *State, checkout string) {
 				link, err := os.ReadFile(filepath.Join(checkout, ".git"))
 				require.NoError(t, err)
@@ -152,7 +177,9 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				require.NoError(t, os.MkdirAll(copied, 0o700))
 				require.NoError(t, os.WriteFile(filepath.Join(copied, ".git"), link, 0o600))
 			}},
-		{name: "a checkout folder without .git", refusal: "is not a Git working tree Highbay can check; nothing was removed. Move anything you need out of it and delete the folder, then run highbay reset again",
+		{name: "a checkout folder without .git",
+			refusal: "could not be fully inspected by Git; nothing was removed. " +
+				"Check read access to the checkout and its Git repository, then run highbay reset again",
 			prepare: func(t *testing.T, state *State, _ string) {
 				partial := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("e", 32))
 				require.NoError(t, os.MkdirAll(partial, 0o700))

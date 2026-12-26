@@ -649,8 +649,10 @@ is locked, if it has uncommitted, untracked or ignored files such as a local
 `.env`, if it has tracked files Highbay cannot check for changes, or if it
 holds a detached commit that no Git ref keeps. Highbay cannot check tracked
 files Git is set to skip, as in a sparse checkout, or more than 1 MiB of
-tracked file names. Save your work before trying again. If Highbay detects a change to the previewed scope, run
-the command again to review it.
+tracked file names. Save your work before trying again. If Git cannot
+complete an inspection, check read access to the checkout and its Git
+repository before retrying. If Highbay detects a change to the previewed
+scope, run the command again to review it.
 
 Highbay can refuse to remove saved state after it has stopped the server. If
 the server finishes starting an agent while it stops, Highbay stops no agent
