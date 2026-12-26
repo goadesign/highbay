@@ -34,7 +34,14 @@ func (e *Evaluator) GenerateSystemSuite(
 	if !adjacent.IsDir() || !os.SameFile(adjacent, held) {
 		return nil, fmt.Errorf("the evaluator must be the adjacent eval directory of the Studio system")
 	}
-	authored, manifests, err := ReadSystemDesignFromRoot(parent)
+	source := SourceFromRoot(parent)
+	entryDir, err := repoclass.GoaDesignEntryFromSource(ctx, source)
+	if errors.Is(err, repoclass.ErrNoGoaDesignEntry) {
+		entryDir = repoclass.StandardDesignDir
+	} else if err != nil {
+		return nil, fmt.Errorf("select the Studio system Goa package: %w", err)
+	}
+	authored, manifests, err := ReadSystemDesignFromRoot(parent, entryDir)
 	if err != nil {
 		return nil, fmt.Errorf("read the Studio system design: %w", err)
 	}
@@ -44,20 +51,6 @@ func (e *Evaluator) GenerateSystemSuite(
 	}
 	if actual := mod.Module.Mod.Path; actual != parentModule {
 		return nil, fmt.Errorf("the module at .. is %q, but eval/go.mod names %q", actual, parentModule)
-	}
-	source := SourceFromRoot(parent)
-	entryDir, err := repoclass.GoaDesignEntryFromSource(ctx, source)
-	if errors.Is(err, repoclass.ErrNoGoaDesignEntry) {
-		entryDir = repoclass.StandardDesignDir
-	} else if err != nil {
-		return nil, fmt.Errorf("select the Studio system Goa package: %w", err)
-	}
-	if entryDir != repoclass.StandardDesignDir {
-		entry, err := ReadDesignFilesFromRoot(parent.Name(), parent, entryDir)
-		if err != nil {
-			return nil, fmt.Errorf("read the Studio system Goa package: %w", err)
-		}
-		maps.Copy(authored, entry)
 	}
 	system, err := e.EvaluateSystem(ctx, SystemSnapshot{
 		Authored: authored, Manifests: manifests, Source: source, EntryDir: entryDir,

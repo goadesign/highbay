@@ -319,7 +319,7 @@ func TestReviewedDesignIssuesReadTheReviewedCommit(t *testing.T) {
 
 	inventory, err := importguard.ParseInventory([]byte(inventoryJSON))
 	require.NoError(t, err)
-	findings, err := importguard.ScanServiceSources(t.Context(), filepath.Join(repo, "backend"), inventory)
+	findings, err := importguard.ScanServiceSources(t.Context(), filepath.Join(repo, "backend"), "design", inventory)
 	require.NoError(t, err)
 	_, unmatched := importguard.PartitionSourceFindings(findings, issues)
 	require.Len(t, unmatched, 1)

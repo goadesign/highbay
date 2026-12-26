@@ -85,13 +85,13 @@ func (c *ControlPlane) evaluateSystemAt(
 // newly matched by an unchanged glob. Only path and content determine changes.
 func changedEmbeddedDesignPaths(
 	ctx context.Context, before map[string]string, beforeSource designeval.ModuleSource,
-	after map[string]string, afterSource designeval.ModuleSource,
+	after map[string]string, afterSource designeval.ModuleSource, entryDir string,
 ) ([]string, error) {
-	original, err := embeddedDesignHashes(ctx, before, beforeSource, "design")
+	original, err := embeddedDesignHashes(ctx, before, beforeSource, entryDir)
 	if err != nil {
 		return nil, err
 	}
-	current, err := embeddedDesignHashes(ctx, after, afterSource, "design")
+	current, err := embeddedDesignHashes(ctx, after, afterSource, entryDir)
 	if err != nil {
 		return nil, err
 	}

@@ -54,7 +54,7 @@ func ReadDraft(cleanDir string, root *os.Root, designDir string) (map[string]str
 	if err != nil {
 		return nil, err
 	}
-	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root, "design")
 	if err != nil {
 		return nil, fmt.Errorf("draft %s: %w", cleanDir, err)
 	}

@@ -652,16 +652,9 @@ func stageSuiteBaseInputs(ctx context.Context, baseDir, dest, entryDir string) (
 		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	files, manifests, err := designeval.ReadSystemDesignFromRoot(root)
+	files, manifests, err := designeval.ReadSystemDesignFromRoot(root, entryDir)
 	if err != nil {
 		return err
-	}
-	if entryDir != "" && entryDir != repoclass.StandardDesignDir {
-		design, err := designeval.ReadDesignFilesFromRoot(baseDir, root, entryDir)
-		if err != nil {
-			return err
-		}
-		maps.Copy(files, design)
 	}
 	return designeval.StageContractPackageInputs(ctx, dest, files, manifests, designeval.SourceFromRoot(root), entryDir)
 }

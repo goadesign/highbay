@@ -45,7 +45,7 @@ func TestBuildDesignSynchronizesOnlyOwnedFiles(t *testing.T) {
 		"design/sub/added.go": "package sub // added\n",
 	}
 	for range 2 {
-		require.NoError(t, writeBuildDesign(t.Context(), root, design))
+		require.NoError(t, writeBuildDesign(t.Context(), root, design, "design"))
 		got, err := designeval.ReadDesignFilesFromRoot(dir, root, "design")
 		require.NoError(t, err)
 		assert.Equal(t, design, got)
@@ -57,6 +57,35 @@ func TestBuildDesignSynchronizesOnlyOwnedFiles(t *testing.T) {
 		_, err = root.Lstat("design/obsolete.go")
 		assert.ErrorIs(t, err, fs.ErrNotExist)
 	}
+}
+
+// TestBuildDesignWritesOnlySelectedPackage checks the staged write and removal
+// boundary for a Goa entry outside the conventional authored directories.
+func TestBuildDesignWritesOnlySelectedPackage(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const entry = "api/public"
+	const before = "package public // original\n"
+	const agreed = "package public // agreed\n"
+	const application = "api/public/helpers/service.go"
+	writeBuildDesignFixture(t, dir, entry+"/contract.go", before)
+	writeBuildDesignFixture(t, dir, entry+"/obsolete.go", before)
+	writeBuildDesignFixture(t, dir, application, "package helpers\n")
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+
+	require.NoError(t, writeBuildDesign(t.Context(), root, map[string]string{entry + "/contract.go": agreed}, entry))
+	contract, err := root.ReadFile(entry + "/contract.go")
+	require.NoError(t, err)
+	assert.Equal(t, agreed, string(contract))
+	_, err = root.Lstat(entry + "/obsolete.go")
+	assert.ErrorIs(t, err, fs.ErrNotExist)
+	source, err := root.ReadFile(application)
+	require.NoError(t, err)
+	assert.Equal(t, "package helpers\n", string(source))
+	assert.ErrorContains(t, writeBuildDesign(t.Context(), root, map[string]string{application: "changed"}, entry),
+		"outside the design walk")
 }
 
 // TestBuildDesignDoesNotWriteThroughHardLinks keeps an alias outside the
@@ -73,7 +102,7 @@ func TestBuildDesignDoesNotWriteThroughHardLinks(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	require.NoError(t, writeBuildDesign(t.Context(), root, map[string]string{
 		"design/design.go": "package design // agreed\n",
-	}))
+	}, "design"))
 	got, err := os.ReadFile(alias)
 	require.NoError(t, err)
 	assert.Equal(t, "package design // original\n", string(got))
@@ -97,7 +126,7 @@ func TestBuildDesignRefusesPathsOutsideItsOwnership(t *testing.T) {
 			root, err := os.OpenRoot(dir)
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, root.Close()) })
-			assert.ErrorContains(t, writeBuildDesign(t.Context(), root, map[string]string{name: "changed"}), "outside the design walk")
+			assert.ErrorContains(t, writeBuildDesign(t.Context(), root, map[string]string{name: "changed"}, "design"), "outside the design walk")
 			got, err := root.ReadFile("design/current.go")
 			require.NoError(t, err)
 			assert.Equal(t, "package design // kept\n", string(got))
@@ -138,7 +167,7 @@ func TestBuildDesignRefusesLinksAndNestedModules(t *testing.T) {
 			root, err := os.OpenRoot(module)
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, root.Close()) })
-			assert.Error(t, writeBuildDesign(t.Context(), root, map[string]string{name: "package design // agreed\n"}))
+			assert.Error(t, writeBuildDesign(t.Context(), root, map[string]string{name: "package design // agreed\n"}, "design"))
 			got, err := os.ReadFile(filepath.Join(outside, "file.go"))
 			require.NoError(t, err)
 			assert.Equal(t, "package outside // untouched\n", string(got))
@@ -161,7 +190,7 @@ func TestBuildDesignCanceledLeavesFiles(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	assert.ErrorIs(t, writeBuildDesign(ctx, root, map[string]string{}), context.Canceled)
+	assert.ErrorIs(t, writeBuildDesign(ctx, root, map[string]string{}, "design"), context.Canceled)
 	got, err := root.ReadFile("design/current.go")
 	require.NoError(t, err)
 	assert.Equal(t, "package design // kept\n", string(got))
@@ -186,7 +215,7 @@ func TestBuildDesignCarriesMergedGeneratedMarkdownBlocks(t *testing.T) {
 	require.NoError(t, writeBuildDesign(t.Context(), root, map[string]string{
 		"design/design.go": "package design\n",
 		docPath:            agreedDoc,
-	}))
+	}, "design"))
 	got, err := root.ReadFile(docPath)
 	require.NoError(t, err)
 	assert.Contains(t, string(got), "Agreed Build 2 prose.")

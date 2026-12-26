@@ -82,6 +82,8 @@ type (
 		// studioImportInventory holds the decoded gen/highbay_imports.json
 		// from the active Studio base generation for read-only importguard checks.
 		studioImportInventory importguard.Inventory
+		// studioEntryDir names the Goa package selected in the base generation.
+		studioEntryDir string
 		// studioBaseGoMod holds immutable go.mod bytes from the active Studio
 		// base generation for verifying working-tree go.mod before package load.
 		studioBaseGoMod []byte

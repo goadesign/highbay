@@ -147,7 +147,7 @@ func assignIdleBuilderSlotsToQueuedSlices(saved *buildFile) {
 }
 
 // readContractClosureFromDir reads all ContractFilesClosure files under modDir.
-func readContractClosureFromDir(modDir string) (map[string]string, error) {
+func readContractClosureFromDir(modDir, entryDir string) (map[string]string, error) {
 	closure := make(map[string]string)
 	err := filepath.WalkDir(modDir, func(full string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -171,7 +171,7 @@ func readContractClosureFromDir(modDir string) (map[string]string, error) {
 			return rErr
 		}
 		slashRel := filepath.ToSlash(rel)
-		if !designeval.IsContractClosurePath(slashRel, "design") {
+		if !designeval.IsContractClosurePath(slashRel, entryDir) {
 			return nil
 		}
 		raw, rErr := os.ReadFile(full)
@@ -571,6 +571,10 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	if err != nil {
 		return err
 	}
+	entryDir, err := draftEntryAt(ctx, repo, prefix, next.BaseCommit)
+	if err != nil {
+		return err
+	}
 	knownImports, err := c.sliceServiceImports(ctx, repo, prefix, next, serviceKey)
 	if err != nil {
 		return err
@@ -621,6 +625,7 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		SliceServiceKey:           serviceKey,
 		StudioImportInventory:     invBytes,
 		StudioBaseGoMod:           goModBytes,
+		StudioEntryDir:            entryDir,
 		StudioBaseModules:         baseModules,
 		StudioReplacementPackages: replacementPackages,
 		StudioKnownImports:        knownImports,
@@ -651,12 +656,12 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	saved buildFile,
 	newManifests map[string]string,
 ) ([]string, error) {
-	agreedDesign, err := c.cards.readAuthoredDesign(ctx, saved.DesignCommit)
+	agreedDesign, entryDir, err := c.cards.readAuthoredDesignInputs(ctx, saved.DesignCommit)
 	if err != nil {
 		return nil, err
 	}
 	evalAfter, err := c.evaluateSystemAt(ctx, repo, prefix, prevBaseCommit, "", designeval.SystemSnapshot{
-		Authored: agreedDesign, Manifests: newManifests, EntryDir: "design",
+		Authored: agreedDesign, Manifests: newManifests, EntryDir: entryDir,
 	})
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
@@ -713,7 +718,7 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if len(changed) == 0 {
 		return nil, nil
 	}
-	prevClosure, err := readContractClosureFromDir(modDir)
+	prevClosure, err := readContractClosureFromDir(modDir, entryDir)
 	if err != nil {
 		return nil, err
 	}
@@ -745,14 +750,14 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 		return nil, err
 	}
 	snapshot := designeval.ModuleSnapshot{Files: snapFiles, Source: designeval.SourceFromRoot(modRoot)}
-	generated, err := c.evaluator.GenerateSavedProject(ctx, snapshot, inventory)
+	generated, err := c.evaluator.GenerateSavedProject(ctx, snapshot, entryDir, inventory)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("regenerate contracts under updated manifests: %w", err))
 	}
 	if _, err := genpublish.Publish(ctx, modRoot, generated); err != nil {
 		return nil, err
 	}
-	nextClosure, err := readContractClosureFromDir(modDir)
+	nextClosure, err := readContractClosureFromDir(modDir, entryDir)
 	if err != nil {
 		return nil, err
 	}

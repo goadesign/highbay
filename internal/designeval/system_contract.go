@@ -277,10 +277,12 @@ func IsContractClosureDirPath(cleanPath, entryDir string) bool {
 	}
 }
 
-// ReadSystemDesignFromRoot walks an os.Root without following internal symlinks
-// and returns the authored DesignSource map ({design, services/*/design,
-// diagram, docs/design}) separately from module manifests ({go.mod, go.sum}).
-func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]string, err error) {
+// ReadSystemDesignFromRoot returns the authored files and root Go manifests
+// from an opened module. It includes the selected Goa package and the
+// conventional service designs, diagrams and design documents.
+func ReadSystemDesignFromRoot(
+	root *os.Root, entryDir string,
+) (authored, manifests map[string]string, err error) {
 	if root == nil {
 		return nil, nil, errors.New("system root is nil")
 	}
@@ -309,6 +311,13 @@ func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]str
 		}); walkErr != nil {
 			return nil, nil, walkErr
 		}
+	}
+	if entryDir != "" && entryDir != repoclass.StandardDesignDir {
+		entry, err := ReadDesignFilesFromRoot(root.Name(), root, entryDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		maps.Copy(authored, entry)
 	}
 	return authored, manifests, nil
 }

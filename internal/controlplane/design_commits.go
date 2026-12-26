@@ -141,46 +141,55 @@ func (s *cardStore) anchorDesignCommit(ctx context.Context, prepared preparedDes
 
 // readDesignCommit reads authored files and the evaluated module manifests from
 // one exact commit. It accepts the commit recorded by the card or build owner.
-func (s *cardStore) readDesignCommit(ctx context.Context, commit string) (map[string]string, error) {
+func (s *cardStore) readDesignCommit(ctx context.Context, commit string) (map[string]string, string, error) {
 	if commit == "" {
-		return nil, nil
+		return nil, "design", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	files, err := s.readAuthoredDesign(ctx, commit)
+	files, entryDir, err := s.readAuthoredDesignInputs(ctx, commit)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	repo := filepath.Join(s.dir, designRepoName)
 	for _, file := range []string{"go.mod", "go.sum"} {
 		content, found, err := readGitBlob(ctx, repo, commit, file)
 		if err != nil {
-			return nil, fmt.Errorf("read %s at design commit: %w", file, err)
+			return nil, "", fmt.Errorf("read %s at design commit: %w", file, err)
 		}
 		if found {
 			files[file] = string(content)
 		}
 	}
-	return files, nil
+	return files, entryDir, nil
 }
 
 // readAuthoredDesign reads user-authored files from a recorded design. An
 // empty commit represents an intent saved before any design was evaluated.
 func (s *cardStore) readAuthoredDesign(ctx context.Context, commit string) (map[string]string, error) {
+	files, _, err := s.readAuthoredDesignInputs(ctx, commit)
+	return files, err
+}
+
+// readAuthoredDesignInputs returns the authored files and Goa package from
+// the same saved revision. An unevaluated revision has no authored files.
+func (s *cardStore) readAuthoredDesignInputs(
+	ctx context.Context, commit string,
+) (map[string]string, string, error) {
 	if commit == "" {
-		return nil, nil
+		return nil, "design", nil
 	}
 	if !isDesignCommit(commit) {
-		return nil, fmt.Errorf("invalid design commit ID %q", commit)
+		return nil, "", fmt.Errorf("invalid design commit ID %q", commit)
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	repo := filepath.Join(s.dir, designRepoName)
-	files, err := committedDesignFiles(ctx, repo, "", commit)
+	files, entryDir, err := committedDesignInputs(ctx, repo, "", commit)
 	if err != nil {
-		return nil, fmt.Errorf("read recorded design commit: %w", err)
+		return nil, "", fmt.Errorf("read recorded design commit: %w", err)
 	}
-	return files, nil
+	return files, entryDir, nil
 }
 
 // changedDesignPaths names the authored files that differ between revisions,

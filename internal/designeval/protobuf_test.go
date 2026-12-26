@@ -177,7 +177,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	root, err := os.OpenRoot("testdata/incidents_v2")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, root.Close()) })
-	design, _, err := ReadSystemDesignFromRoot(root)
+	design, _, err := ReadSystemDesignFromRoot(root, "design")
 	require.NoError(t, err)
 
 	files := maps.Clone(design)
@@ -288,7 +288,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 		assert.Equal(t, "gen/"+name, inventory[name].ServicePackage)
 		assert.NotContains(t, inventory[name].Generated, "gen/mcp_intake")
 	}
-	findings, err := importguard.Check(t.Context(), dir, inventory, nil, nil)
+	findings, err := importguard.Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 }

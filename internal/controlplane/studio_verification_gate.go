@@ -130,14 +130,15 @@ func lsCommittedTreeEntries(
 // design/, diagram/, gen/, services/<svc>/design/, and docs/design/ between
 // base and candidate, and forbids non-regular entries
 // (symlinks or submodules) at those closure ancestor roots.
-func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []string {
+func diffContractClosureEntries(base, cand map[string]committedTreeEntry, entryDir string) []string {
 	isImmutableTreePath := func(rel string) bool {
 		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
 			if base[path.Join(dir, "go.mod")].regular() {
 				return false
 			}
 		}
-		if strings.HasPrefix(rel, "design/") ||
+		if designeval.IsGoaEntrySourcePath(rel, entryDir) ||
+			strings.HasPrefix(rel, "design/") ||
 			strings.HasPrefix(rel, "diagram/") ||
 			strings.HasPrefix(rel, "gen/") ||
 			strings.HasPrefix(rel, "docs/design/") {
@@ -147,7 +148,7 @@ func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []stri
 		return len(parts) >= 4 && parts[0] == "services" && parts[1] != "" && parts[2] == "design"
 	}
 	isProtectedDir := func(rel string) bool {
-		return designeval.IsContractClosureDirPath(rel, "design") ||
+		return designeval.IsContractClosureDirPath(rel, entryDir) ||
 			rel == "docs" ||
 			rel == "docs/design" ||
 			strings.HasPrefix(rel, "docs/design/")
@@ -241,7 +242,7 @@ func formatBoundedPaths(paths []string) string {
 func (c *ControlPlane) checkStudioCandidateContracts(
 	ctx context.Context, workspace string, saved buildFile, candidateCommit string,
 ) (retErr error) {
-	expected, err := c.cards.readAuthoredDesign(ctx, saved.DesignCommit)
+	expected, entryDir, err := c.cards.readAuthoredDesignInputs(ctx, saved.DesignCommit)
 	if err != nil {
 		return err
 	}
@@ -324,7 +325,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 
 	// 2. Verify authored files match the agreed design and baseCommit,
 	// and verify full ContractFilesClosure + authored design raw byte/mode parity.
-	actualCanonical, _, err := committedDesignAt(work, workspace, repo, prefix, candidateCommit)
+	actualCanonical, actualEntry, err := committedDesignAt(work, workspace, repo, prefix, candidateCommit)
 	if err != nil {
 		var syntax scanner.ErrorList
 		var source *committedDesignCanonicalError
@@ -338,6 +339,12 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 			))
 		}
 		return err
+	}
+	if actualEntry != entryDir {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s changed the agreed Goa package from %q to %q; restore the design from base %s and try again",
+			candidateCommit, entryDir, actualEntry, baseCommit,
+		))
 	}
 	if changedDesign := changedAuthoredDesignPaths(expected, actualCanonical); len(changedDesign) > 0 {
 		return studioCandidateContractRefusal(candidateCommit, baseCommit, changedDesign)
@@ -362,8 +369,19 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if err != nil {
 		return err
 	}
-	if closureDiffs := diffContractClosureEntries(baseEntries, candEntries); len(closureDiffs) > 0 {
+	if closureDiffs := diffContractClosureEntries(baseEntries, candEntries, entryDir); len(closureDiffs) > 0 {
 		return studioCandidateContractRefusal(candidateCommit, baseCommit, closureDiffs)
+	}
+	if entryDir != "design" {
+		baseSource := gitread.NewModuleSource(work, repo, prefix, baseCommit)
+		candidateSource := gitread.NewModuleSource(work, repo, prefix, candidateCommit)
+		changedAssets, err := changedEmbeddedDesignPaths(work, expected, baseSource, expected, candidateSource, entryDir)
+		if err := errors.Join(err, baseSource.Close(), candidateSource.Close()); err != nil {
+			return err
+		}
+		if len(changedAssets) > 0 {
+			return studioCandidateContractRefusal(candidateCommit, baseCommit, changedAssets)
+		}
 	}
 
 	// 4. Read immutable manifests and base import inventory under fast Git
@@ -432,7 +450,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	compileCtx, compileCancel := context.WithTimeout(gateCtx, studioGateCompileTimeout)
 	defer compileCancel()
 	evalRes, evalErr := c.evaluateSystemAt(compileCtx, repo, prefix, candidateCommit, "", designeval.SystemSnapshot{
-		Authored: expected, EntryDir: "design",
+		Authored: expected, EntryDir: entryDir,
 		Manifests: map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)},
 	})
 	if evalErr != nil {
@@ -459,7 +477,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if err != nil {
 		return err
 	}
-	return c.checkStudioCandidateImports(compileCtx, repo, prefix, candidateCommit, inv, replacementPackages, known)
+	return c.checkStudioCandidateImports(compileCtx, repo, prefix, candidateCommit, entryDir, inv, replacementPackages, known)
 }
 
 // studioDependencyVerificationError separates a worker whose stop is still
@@ -481,7 +499,7 @@ func studioDependencyVerificationError(ctx context.Context, shuttingDown bool, c
 // of candidateCommit against the base generation's inventory. A service-source
 // finding matched by known is left out; nil known reports every finding.
 func (c *ControlPlane) checkStudioCandidateImports(
-	compileCtx context.Context, repo, prefix, candidateCommit string, inv importguard.Inventory,
+	compileCtx context.Context, repo, prefix, candidateCommit, entryDir string, inv importguard.Inventory,
 	replacementPackages []importguard.ReplacementPackage, known []importguard.SourceIssue,
 ) (retErr error) {
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-verify-gate-*")
@@ -503,7 +521,7 @@ func (c *ControlPlane) checkStudioCandidateImports(
 	if err != nil {
 		return fmt.Errorf("list changed replacement packages in candidate commit: %w", err)
 	}
-	findings, err := importguard.Check(compileCtx, modDir, inv, replacementPackages, known)
+	findings, err := importguard.Check(compileCtx, modDir, entryDir, inv, replacementPackages, known)
 	if err != nil {
 		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
 			return fmt.Errorf("Studio import boundary inspection interrupted: %w", err)

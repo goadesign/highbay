@@ -28,17 +28,17 @@ func (e *Evaluator) Generate(ctx context.Context, snapshot ModuleSnapshot) (map[
 // change. Its immutable inventory selects the same implementation and command
 // packages, even if different imports become available.
 func (e *Evaluator) GenerateSavedProject(
-	ctx context.Context, snapshot ModuleSnapshot, inventory importguard.Inventory,
+	ctx context.Context, snapshot ModuleSnapshot, entryDir string, inventory importguard.Inventory,
 ) (map[string][]byte, error) {
-	return e.GenerateLocatedProject(ctx, snapshot, inventory.Locations())
+	return e.GenerateLocatedProject(ctx, snapshot, entryDir, inventory.Locations())
 }
 
 // GenerateLocatedProject generates contracts at the locations accepted for
 // this revision. It cannot use the current working files to change ownership.
 func (e *Evaluator) GenerateLocatedProject(
-	ctx context.Context, snapshot ModuleSnapshot, locations map[string]importguard.ServiceLocation,
+	ctx context.Context, snapshot ModuleSnapshot, entryDir string, locations map[string]importguard.ServiceLocation,
 ) (map[string][]byte, error) {
-	return e.generateSources(ctx, snapshot, repoclass.StandardDesignDir, studioGeneration{
+	return e.generateSources(ctx, snapshot, entryDir, studioGeneration{
 		composition: projectComposition, locations: locations,
 	})
 }

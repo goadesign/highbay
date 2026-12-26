@@ -584,7 +584,7 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	defer func() { resultErr = errors.Join(resultErr, embedded.Close()) }()
 	if restore, ok := applying.Item.Input.AsRestore(); ok {
 		restoreCommit := record.designAtRevision(restore.TargetRevision)
-		original, err := c.cards.readDesignCommit(ctx, restoreCommit)
+		original, entryDir, err := c.cards.readDesignCommit(ctx, restoreCommit)
 		if err != nil {
 			return nil, err
 		}
@@ -593,7 +593,7 @@ func (c *ControlPlane) checkDesignUpdateResult(
 		}
 		originalAssets := gitread.NewModuleSource(ctx, repo, "", restoreCommit)
 		defer func() { resultErr = errors.Join(resultErr, originalAssets.Close()) }()
-		changed, err := changedEmbeddedDesignPaths(ctx, original, originalAssets, snapshot.files, embedded)
+		changed, err := changedEmbeddedDesignPaths(ctx, original, originalAssets, snapshot.files, embedded, entryDir)
 		if err != nil {
 			return nil, err
 		}
@@ -619,7 +619,7 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	}
 	if locations := snapshot.systemEval.ServiceLocations; locations != nil {
 		generate = func(ctx context.Context, module designeval.ModuleSnapshot) (map[string][]byte, error) {
-			return c.evaluator.GenerateLocatedProject(ctx, module, locations)
+			return c.evaluator.GenerateLocatedProject(ctx, module, snapshot.entryDir, locations)
 		}
 	}
 	if _, err := generate(ctx, module); err != nil {

@@ -546,7 +546,7 @@ func readDraftUpdateFiles(dir string, root *os.Root, entryDir string) (map[strin
 	if files == nil {
 		files = map[string]string{}
 	}
-	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root, "design")
 	if err != nil {
 		return nil, err
 	}

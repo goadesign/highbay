@@ -440,13 +440,13 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	// inherit the original service design's permission after a restart.
 	locations := map[string]importguard.ServiceLocation{"shop": importguard.HighbayServiceLocation("shop")}
 	draft := map[string]string{shopFile: existing + "// Edited\n"}
-	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
 	require.NoError(t, err)
 	assert.Empty(t, diagnostic)
 	assert.Empty(t, details)
 	const added = "services/shop/design/added.go"
 	draft[added] = existing
-	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
 	require.NoError(t, err)
 	assert.Contains(t, diagnostic, added)
 	assert.NotContains(t, diagnostic, shopFile)

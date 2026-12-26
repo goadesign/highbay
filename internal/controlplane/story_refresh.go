@@ -460,7 +460,7 @@ func (c *ControlPlane) runStoryRefresh(
 		if err == nil && commit != "" && len(sysEval.ServiceLocations) == len(sysEval.ServicePackages) {
 			action = "checking service design imports"
 			c.enterDesignCheckStep(key, op, designCheckFinishing)
-			importDiagnostic, importDetails, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit,
+			importDiagnostic, importDetails, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit, op.entryDir,
 				authored, manifests["go.mod"], sysEval.ServiceLocations)
 		}
 	}
@@ -538,11 +538,11 @@ func (c *ControlPlane) runStoryRefresh(
 // proposal can be adopted. A reviewed occurrence keeps its Build permission.
 // Only the Architect receives the checked file and reason for a source error.
 func (c *ControlPlane) designImportDiagnostic(
-	ctx context.Context, repo, prefix, commit string, authored map[string]string,
+	ctx context.Context, repo, prefix, commit, entryDir string, authored map[string]string,
 	goMod string, locations map[string]importguard.ServiceLocation,
 ) (diagnostic, details string, err error) {
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	findings, scanErr := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
+	findings, scanErr := importguard.ScanDesignImports(ctx, authored, goMod, entryDir, locations, source)
 	if err := errors.Join(scanErr, source.Close()); err != nil {
 		var contract *importguard.SharedContractSourceError
 		var designFile *importguard.UnparsableSourceError

@@ -244,10 +244,10 @@ var reply string
 			Rule: importguard.RuleOtherService, Service: "alpha", File: "services/alpha/leak.go",
 			Imported: "example.com/studiobuild/services/beta",
 		}
-		require.NoError(t, cp.checkStudioCandidateImports(t.Context(), repo, "", cand, inv, nil, []importguard.SourceIssue{leak}))
+		require.NoError(t, cp.checkStudioCandidateImports(t.Context(), repo, "", cand, "design", inv, nil, []importguard.SourceIssue{leak}))
 		other := leak
 		other.Imported = "example.com/studiobuild/services/gamma"
-		err = cp.checkStudioCandidateImports(t.Context(), repo, "", cand, inv, nil, []importguard.SourceIssue{other})
+		err = cp.checkStudioCandidateImports(t.Context(), repo, "", cand, "design", inv, nil, []importguard.SourceIssue{other})
 		assert.ErrorContains(t, err, "Studio package boundaries")
 	})
 
@@ -895,8 +895,12 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		"docs/design":                               {mode: "120000", oid: strings.Repeat("6", 40)},
 		"services/alpha/regular_impl.go":            {mode: "100644", oid: strings.Repeat("7", 40)},
 	}
-	diffs := diffContractClosureEntries(baseEntries, candEntries)
+	baseEntries["api/public/entry.go"] = committedTreeEntry{mode: "100644", oid: strings.Repeat("1", 40)}
+	candEntries["api/public/entry.go"] = committedTreeEntry{mode: "100644", oid: strings.Repeat("2", 40)}
+	candEntries["api/public/helpers/source.go"] = committedTreeEntry{mode: "100644", oid: strings.Repeat("3", 40)}
+	diffs := diffContractClosureEntries(baseEntries, candEntries, "api/public")
 	assert.Equal(t, []string{
+		"api/public/entry.go",
 		"design/extra_gen.go",
 		"design/hack_test.go",
 		"docs",

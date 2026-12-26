@@ -25,6 +25,7 @@ import (
 	"go.opentelemetry.io/otel"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -52,6 +53,8 @@ type (
 		// baseGoMod holds immutable go.mod bytes from baseCommit so check_project
 		// never runs package type-checking against a tampered working-tree go.mod.
 		baseGoMod []byte
+		// entryDir is the Goa package selected in baseCommit.
+		entryDir string
 		// baseModules names nested modules already present in the base generation.
 		baseModules []string
 		// replacementPackages are changed package directories resolved by the
@@ -319,6 +322,10 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	if err != nil {
 		return nil, err
 	}
+	entryDir, err := draftEntryAt(work, ready.repo, prefix, baseCommit)
+	if err != nil {
+		return nil, err
+	}
 	tipBytes, err := runGitRead(work, ready.repo, "rev-parse", "--verify", "refs/heads/"+sliceBranch+"^{commit}")
 	if err != nil {
 		return nil, err
@@ -337,6 +344,14 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	}
 	packages, refusal, err := studioNestedChanges(goModBytes, baseModules, changed)
 	if err == nil && refusal == "" {
+		for _, name := range changed {
+			if designeval.IsGoaEntrySourcePath(name, entryDir) {
+				refusal = fmt.Sprintf("%s is part of the agreed Goa design. Report design changes to the Architect.", name)
+				break
+			}
+		}
+	}
+	if err == nil && refusal == "" {
 		refusal, err = c.designPackageSliceRefusal(work, ready, prefix, baseCommit, headCommit, location.Implementation,
 			facts.UncommittedCount != 0, changed)
 	}
@@ -351,6 +366,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 		importInventory:     invBytes,
 		location:            location,
 		baseGoMod:           goModBytes,
+		entryDir:            entryDir,
 		baseModules:         baseModules,
 		replacementPackages: packages,
 		pathRefusal:         refusal,
@@ -913,7 +929,7 @@ func (op *checkOperation) checkStudioImportGuard(
 
 	env := append(op.goEnv(modRoot, "inventory"), "GOPACKAGESDRIVER=off")
 	findings, err := importguard.CheckService(ctx, modRoot, env,
-		op.studioImportInventory, op.sliceServiceKey, op.studioReplacementPackages, op.studioKnownImports)
+		op.studioImportInventory, op.sliceServiceKey, op.studioEntryDir, op.studioReplacementPackages, op.studioKnownImports)
 	if err != nil {
 		if ctx.Err() != nil {
 			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during importguard of .: %w", op.checkTimeout, err)

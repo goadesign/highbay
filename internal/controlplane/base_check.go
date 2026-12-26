@@ -48,13 +48,13 @@ func checkDesignBase(ctx context.Context, dir, commit string, saved *madeFromSna
 		}
 	}
 	if base := saved.projectCommit(); base != "" && commit != "" && base != commit {
-		baseline, _, err := committedDesignAt(ctx, dir, history.repo, history.prefix, base)
+		baseline, entryDir, err := committedDesignAt(ctx, dir, history.repo, history.prefix, base)
 		if err != nil {
 			return err
 		}
 		before := gitread.NewModuleSource(ctx, history.repo, history.prefix, base)
 		after := gitread.NewModuleSource(ctx, history.repo, history.prefix, commit)
-		changed, err := changedEmbeddedDesignPaths(ctx, baseline, before, history.design, after)
+		changed, err := changedEmbeddedDesignPaths(ctx, baseline, before, history.design, after, entryDir)
 		if err := errors.Join(err, before.Close(), after.Close()); err != nil {
 			return err
 		}

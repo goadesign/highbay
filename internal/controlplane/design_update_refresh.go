@@ -97,7 +97,7 @@ func (c *ControlPlane) requireChangedDesignRequestSource(
 			return nil
 		}
 	} else {
-		files, err := c.cards.readDesignCommit(ctx, baseCommit)
+		files, _, err := c.cards.readDesignCommit(ctx, baseCommit)
 		if err != nil || !maps.Equal(files, result.files) {
 			return err
 		}

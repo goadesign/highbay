@@ -32,7 +32,7 @@ func saveDesignFixture(t *testing.T, cp *ControlPlane, files map[string]string) 
 // readDesignFixture lets consumers verify the exact files held by a recorded design.
 func readDesignFixture(t *testing.T, cp *ControlPlane, commit string) map[string]string {
 	t.Helper()
-	files, err := cp.cards.readDesignCommit(t.Context(), commit)
+	files, _, err := cp.cards.readDesignCommit(t.Context(), commit)
 	require.NoError(t, err)
 	return files
 }
@@ -153,7 +153,7 @@ func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{firstCommit, secondCommit}, strings.Fields(string(refs)))
 	for commit, want := range map[string]map[string]string{firstCommit: first, secondCommit: second} {
-		files, err := store.readDesignCommit(t.Context(), commit)
+		files, _, err := store.readDesignCommit(t.Context(), commit)
 		require.NoError(t, err)
 		assert.Equal(t, want, files)
 	}

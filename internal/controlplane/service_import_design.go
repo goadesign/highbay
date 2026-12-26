@@ -433,7 +433,7 @@ func (c *ControlPlane) generateDesignImports(
 		message := "Generation finished without a service inventory. Check the system diagram and service declarations."
 		return serviceImportScan{}, message, fmt.Errorf("the committed design did not generate %s", importguard.InventoryPath)
 	}
-	scan, err = checkServiceSources(ctx, snapshot, raw)
+	scan, err = checkServiceSources(ctx, snapshot, designDir, raw)
 	if err != nil {
 		return serviceImportScan{}, "Highbay could not check the generated inventory against the committed service files.", err
 	}

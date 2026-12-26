@@ -350,7 +350,7 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	require.ErrorContains(t, err, "already included this request in a saved proposal")
 	saved := loadMetadataRecord(t, cp, card.ChangeID)
 	assert.Equal(t, genhighbay.DesignUpdateStateKindApplied, saved.designUpdate(replacement.UpdateID).Item.Status.Kind())
-	savedFiles, err := cp.cards.readDesignCommit(t.Context(), saved.designCommit)
+	savedFiles, _, err := cp.cards.readDesignCommit(t.Context(), saved.designCommit)
 	require.NoError(t, err)
 	assert.Contains(t, savedFiles[path], "The service receives overlapping requests independently.")
 	assert.NoDirExists(t, nextWork.InputDirectory)

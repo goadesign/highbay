@@ -18,7 +18,6 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
-	"github.com/goadesign/highbay/internal/repoclass"
 	"golang.org/x/sys/unix"
 )
 
@@ -28,20 +27,20 @@ import (
 // links or modifying hard-linked aliases. A failure can leave an already
 // written part of the agreed design; calling again finishes the same work.
 // Test files, testdata, nested modules and other excluded files are retained.
-func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]string) (retErr error) {
+func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]string, entryDir string) (retErr error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	for name := range design {
-		if !validProvenancePath(name) {
+		if !validScopedProvenancePath(name, entryDir) {
 			return fmt.Errorf("saved design file %q is outside the design walk", name)
 		}
 	}
-	current, err := designeval.ReadDesignFilesFromRoot(root.Name(), root, repoclass.StandardDesignDir)
+	current, err := designeval.ReadDesignFilesFromRoot(root.Name(), root, entryDir)
 	if err != nil {
 		return err
 	}
-	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root, "design")
 	if err != nil {
 		return err
 	}
@@ -49,7 +48,7 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 		current = make(map[string]string, len(authoredExtra))
 	}
 	for rel, content := range authoredExtra {
-		if strings.HasPrefix(rel, "design/") || !validProvenancePath(rel) {
+		if entryDir == "design" && strings.HasPrefix(rel, "design/") || !validProvenancePath(rel) {
 			continue
 		}
 		current[rel] = content
@@ -146,13 +145,13 @@ func writeDesignAssets(
 // the agreement never saw. Only former design inputs can be removed here.
 func removeUnagreedBuildEmbeds(
 	ctx context.Context, root *os.Root, design map[string]string,
-	agreement designeval.ModuleSource, previous []string,
+	agreement designeval.ModuleSource, previous []string, entryDir string,
 ) error {
-	agreed, err := designeval.EmbeddedDesignPaths(ctx, design, agreement, "design")
+	agreed, err := designeval.EmbeddedDesignPaths(ctx, design, agreement, entryDir)
 	if err != nil {
 		return err
 	}
-	actual, err := designeval.EmbeddedDesignPaths(ctx, design, designeval.SourceFromRoot(root), "design")
+	actual, err := designeval.EmbeddedDesignPaths(ctx, design, designeval.SourceFromRoot(root), entryDir)
 	if err != nil {
 		return err
 	}
