@@ -266,6 +266,8 @@ func TestViewsPageShowsDependencyCheckContact(t *testing.T) {
 			fd := holdOperationFolder(t, s.dir)
 			t.Cleanup(func() { require.NoError(t, unix.Close(fd)) })
 			s.restart(t)
+			// A quiet wait would otherwise delay the disconnect queued by the page test.
+			s.cp.changesWait = 400 * time.Millisecond
 			require.Equal(t, s.pending.OpID, s.slot())
 			brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
 				SubmissionKey: "270aa14a-9cb2-47ed-9f70-e0e5e9cf5456",
