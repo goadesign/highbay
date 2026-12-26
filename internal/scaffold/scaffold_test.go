@@ -20,6 +20,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitenv"
@@ -353,11 +355,11 @@ func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
 	require.NoError(t, err)
 	evalGoMod, err := os.ReadFile(filepath.Join(dir, "eval", "go.mod"))
 	require.NoError(t, err)
-	layout, err := StarterLayout(rootGoMod, evalGoMod)
+	command, err := designeval.SuiteCommandFromManifests(rootGoMod, evalGoMod)
 	require.NoError(t, err, "the project server accepts the modules Init writes")
-	assert.Equal(t, name, layout.Service)
+	assert.Equal(t, "./gen/cmd/"+name+"-evals", command)
 	assert.NoDirExists(t, filepath.Join(dir, SuiteDir, "cmd"),
-		"the evaluator suite's only program is the generated one, "+layout.GeneratedSuiteCommand())
+		"the evaluator suite's only program is the generated one, "+command)
 	info, err := os.Stat(dir)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o755), info.Mode().Perm())
@@ -655,92 +657,22 @@ func TestPrepareFailsClosedWhenGitIdentityIsMissing(t *testing.T) {
 	assertOnly(t, parent)
 }
 
-// TestStarterLayoutValidatesModulesAndDerivesPaths verifies that StarterLayout
-// derives the same service name and command paths as Init, including when the
-// service name is reserved in generated Go code (such as "errors"), and
-// rejects malformed, missing, invalid or mismatched module declarations.
-func TestStarterLayoutValidatesModulesAndDerivesPaths(t *testing.T) {
-	cases := []struct {
-		name      string
-		rootGoMod string
-		evalGoMod string
-		want      Layout
-		wantErr   string
-	}{
-		{
-			name:      "standard starter module pair",
-			rootGoMod: "module example.com/shop\n\ngo 1.26\n",
-			evalGoMod: "module example.com/shop/eval\n\ngo 1.26\n",
-			want:      Layout{Service: "shop", CandidatePackage: "./services/shop/cmd/shop"},
-		},
-		{
-			name:      "service name reserved in generated Go code",
-			rootGoMod: "module example.com/errors\n\ngo 1.26\n",
-			evalGoMod: "module example.com/errors/eval\n\ngo 1.26\n",
-			want:      Layout{Service: "errors", CandidatePackage: "./services/errors/cmd/errors"},
-		},
-		{
-			name:      "missing root module directive",
-			rootGoMod: "go 1.26\n",
-			evalGoMod: "module example.com/shop/eval\n\ngo 1.26\n",
-			wantErr:   "go.mod does not declare a module path",
-		},
-		{
-			name:      "invalid service name in root module",
-			rootGoMod: "module example.com/my-shop\n\ngo 1.26\n",
-			evalGoMod: "module example.com/my-shop/eval\n\ngo 1.26\n",
-			wantErr:   "must end in a service name of lowercase letters and digits",
-		},
-		{
-			name:      "missing eval module directive",
-			rootGoMod: "module example.com/shop\n\ngo 1.26\n",
-			evalGoMod: "go 1.26\n",
-			wantErr:   "eval/go.mod does not declare a module path",
-		},
-		{
-			name:      "mismatched eval module path",
-			rootGoMod: "module example.com/shop\n\ngo 1.26\n",
-			evalGoMod: "module example.com/other/eval\n\ngo 1.26\n",
-			wantErr:   `eval/go.mod declares module "example.com/other/eval", want "example.com/shop/eval"`,
-		},
+// TestAdoptedSuiteRequiresTheParentsMajorVersion parses the generated manifest
+// the same way the design compiler does before loading a versioned parent.
+func TestAdoptedSuiteRequiresTheParentsMajorVersion(t *testing.T) {
+	const parent = "example.com/shop/v2"
+	files, err := AdoptedSuite(parent, published, "")
+	require.NoError(t, err)
+	manifest, err := modfile.Parse("eval/go.mod", []byte(files["eval/go.mod"]), nil)
+	require.NoError(t, err)
+	assert.Equal(t, parent+"/eval", manifest.Module.Mod.Path)
+	for _, req := range manifest.Require {
+		if req.Mod.Path == parent {
+			assert.NoError(t, module.Check(req.Mod.Path, req.Mod.Version))
+			return
+		}
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := StarterLayout([]byte(tc.rootGoMod), []byte(tc.evalGoMod))
-			if tc.wantErr != "" {
-				require.ErrorContains(t, err, tc.wantErr)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
-		})
-	}
-}
-
-// TestGeneratedSuiteCommandNamesTheGeneratedEntryPoint checks the path of the
-// test module's generated program from both layout readers: the package
-// designeval.SuiteCommandPackage names, the rule the generator writes it by.
-func TestGeneratedSuiteCommandNamesTheGeneratedEntryPoint(t *testing.T) {
-	cases := []struct {
-		module, want string
-	}{
-		{module: "example.com/shop", want: "./gen/cmd/shop-evals"},
-		{module: "github.com/acme/orders2", want: "./gen/cmd/orders2-evals"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.module, func(t *testing.T) {
-			fromModule, err := LayoutForModule(tc.module)
-			require.NoError(t, err)
-			fromFiles, err := StarterLayout(
-				[]byte("module "+tc.module+"\n\ngo 1.26\n"),
-				[]byte("module "+tc.module+"/"+SuiteDir+"\n\ngo 1.26\n"),
-			)
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, fromModule.GeneratedSuiteCommand())
-			assert.Equal(t, tc.want, fromFiles.GeneratedSuiteCommand())
-			assert.Equal(t, designeval.SuiteCommandPackage(fromFiles.Service), fromFiles.GeneratedSuiteCommand())
-		})
-	}
+	t.Fatal("eval/go.mod must require the adopted project module")
 }
 
 // fakeGo stands in for the go command: `go mod tidy` writes the module's

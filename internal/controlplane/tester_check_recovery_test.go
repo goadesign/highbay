@@ -18,7 +18,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/procgroup"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -203,7 +202,7 @@ func TestTesterCheckRecoveryAfterFailedSave(t *testing.T) {
 	func() {
 		defer close(release)
 		receive(t, started)
-		reopened.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+		reopened.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 	}()
 	waitForTesterJudgments(t, exporter, 3)
 	require.Equal(t, 1, copy.checked(), "startup cannot launch another check")

@@ -19,9 +19,13 @@ type (
 	// asking, it does not see edits to files Git is set not to check, and it
 	// cannot know whether another ref keeps a detached commit.
 	WorktreeRemoval struct {
-		// Main is the repository's main working tree, where git worktree
-		// remove runs.
-		Main string
+		// GitDir is the linked working tree's own Git administration folder
+		// (<common-dir>/worktrees/<name>), populated when Loss is
+		// WorktreeLosesNothing.
+		GitDir string
+		// CommonDir is the repository's shared Git administration folder
+		// (--git-common-dir), populated when Loss is WorktreeLosesNothing.
+		CommonDir string
 		// Loss is what removing the working tree would lose.
 		Loss WorktreeLoss
 		// Example names one instance of Loss for the person who owns the
@@ -107,16 +111,15 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 	if at < 1 {
 		return WorktreeRemoval{}, ErrWorktreeUnlisted
 	}
-	main := worktrees[0].path
 	if worktrees[at].locked {
-		return WorktreeRemoval{Main: main, Loss: WorktreeLocked}, nil
+		return WorktreeRemoval{Loss: WorktreeLocked}, nil
 	}
 	changes, statusDiagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil, worktreeStatusArgs...)
 	if err != nil {
 		return WorktreeRemoval{}, err
 	}
 	if len(changes) != 0 {
-		return WorktreeRemoval{Main: main, Loss: WorktreeChanged}, nil
+		return WorktreeRemoval{Loss: WorktreeChanged}, nil
 	}
 	ignored, ignoredDiagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil,
 		"ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
@@ -124,14 +127,14 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 		return WorktreeRemoval{}, err
 	}
 	if first, _, _ := strings.Cut(string(ignored), "\x00"); first != "" {
-		return WorktreeRemoval{Main: main, Loss: WorktreeIgnoredFiles, Example: first}, nil
+		return WorktreeRemoval{Loss: WorktreeIgnoredFiles, Example: first}, nil
 	}
 	unchecked, err := hasUncheckedFiles(ctx, dir)
 	if err != nil {
 		return WorktreeRemoval{}, err
 	}
 	if unchecked {
-		return WorktreeRemoval{Main: main, Loss: WorktreeUncheckedFiles}, nil
+		return WorktreeRemoval{Loss: WorktreeUncheckedFiles}, nil
 	}
 	if statusDiagnostics != "" || ignoredDiagnostics != "" {
 		return WorktreeRemoval{}, errWorktreeInspectionUnconfirmed
@@ -148,10 +151,25 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 			return WorktreeRemoval{}, err
 		}
 		if len(kept) == 0 {
-			return WorktreeRemoval{Main: main, Loss: WorktreeUnkeptCommit, Example: commit[:min(len(commit), 12)]}, nil
+			return WorktreeRemoval{Loss: WorktreeUnkeptCommit, Example: commit[:min(len(commit), 12)]}, nil
 		}
 	}
-	return WorktreeRemoval{Main: main, Loss: WorktreeLosesNothing}, nil
+	paths, revDiagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil,
+		"rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir")
+	if err != nil {
+		return WorktreeRemoval{}, err
+	}
+	if revDiagnostics != "" {
+		return WorktreeRemoval{}, errWorktreeInspectionUnconfirmed
+	}
+	// Git prints one path per newline; never split on ordinary whitespace.
+	lines := strings.Split(strings.TrimSuffix(string(paths), "\n"), "\n")
+	if len(lines) != 3 || filepath.Clean(lines[0]) != dir || !filepath.IsAbs(lines[1]) || !filepath.IsAbs(lines[2]) {
+		return WorktreeRemoval{}, errors.New("Git did not return the working tree's absolute directory paths")
+	}
+	return WorktreeRemoval{
+		GitDir: filepath.Clean(lines[1]), CommonDir: filepath.Clean(lines[2]), Loss: WorktreeLosesNothing,
+	}, nil
 }
 
 // listWorktrees reads the working trees of the repository that contains dir,

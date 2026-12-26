@@ -81,7 +81,9 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 		"agreedTitle": agreed.Summary, "keptTitle": revised.ProposedRevision.Summary,
 	}, `
 const dialog = (page) => page.$('main[data-view="verdict"]');
-const findButton = (page, text) => page.$$("button").find(button => button.textContent.trim() === text && !button.disabled);
+// A button acts only when it is neither disabled nor waiting (aria-disabled).
+const findButton = (page, text) => page.$$("button").find(button => button.textContent.trim() === text &&
+  !button.disabled && button.getAttribute("aria-disabled") !== "true");
 const link = (page, text) => page.$$("main a").find(item => item.textContent.trim() === text);
 const search = "?change=" + input.change + "&verdict=" + input.run;
 const prepare = "/verifications/" + input.run + "/merge-review";
@@ -104,6 +106,13 @@ recoverReview.focus();
 recoverReview.click();
 const closePending = await until(() => page.$('button[aria-label="Close Review changes"]'), "retry did not open the pane");
 await until(() => page.text(".dp-body [role=status]").includes("Preparing the merge comparison"), "retry did not show its pending state");
+// Until the comparison is read, Approve and merge waits, keeping focus. This
+// press must send nothing; the approval count is checked once the comparison
+// has been read.
+const waitingApprove = page.$$("button").find(button => button.textContent.trim() === "Approve and merge");
+expect(waitingApprove && !waitingApprove.disabled && waitingApprove.getAttribute("aria-disabled") === "true",
+  "Approve and merge did not wait for the merge comparison");
+waitingApprove.click();
 const evidence = link(page, "Evidence & runs");
 evidence.focus();
 closePending.click();
@@ -263,7 +272,7 @@ closeReview.focus();
 closeReview.click();
 await until(() => page.doc.activeElement === open, "closing the comparison did not return to its opener");
 expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
-  "reading the comparison posted an approval");
+  "pressing Approve and merge before the comparison was read, or reading the comparison, posted an approval");
 open.click();
 const openFile = await until(() => page.$('button[aria-label="Open refund.txt"]'), "the comparison did not reopen");
 openFile.click();
@@ -686,7 +695,9 @@ func TestViewsPageMergesTheExplicitEarlierResult(t *testing.T) {
 		"review": mergeReviewID(fixture.earlier.RunID, fixture.tip),
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
-const find = (text, root = "") => page.$$(root + " button").find(button => button.textContent === text && !button.disabled);
+// A button acts only when it is neither disabled nor waiting (aria-disabled).
+const find = (text, root = "") => page.$$(root + " button").find(button => button.textContent === text &&
+  !button.disabled && button.getAttribute("aria-disabled") !== "true");
 const previous = await until(() => find("Merge last verified result", "main"), "the eligible earlier verification was unavailable");
 const review = find("Review changes", "main");
 expect(review && review.closest(".verification-destination")?.textContent.includes("Merges the earlier verified result into main") &&

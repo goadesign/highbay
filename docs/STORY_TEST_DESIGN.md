@@ -300,16 +300,9 @@ Generating the module then writes, under `eval/gen/`:
   system: every service program and a fake for each external system the
   services call, with the scenario's own namespace in the run's shared Redis
   and Temporal servers;
-- `cmd/<system>-evals/main.go`, the test program, which builds the suite from
-  those hooks, the topology and the module's hand-written `acceptance`
-  package.
-
-The test module's Go module path must end in `/eval`, and `<system>` is the
-path element before it: for `example.com/incidents/eval`, the program is
-`eval/gen/cmd/incidents-evals`. That element must be lowercase letters and
-digits, starting with a letter, and not a Go keyword or `main`; otherwise no
-test program is generated, and the check's `generation` finding says which
-module path the test module must declare.
+- `cmd/`, which holds the [evaluator command](REFERENCE.md#system-test-module).
+  It builds the suite from those hooks, the topology, and the module's
+  hand-written `acceptance` package.
 
 No stub is written. Until the Tester writes a method for every required test,
 the test program does not compile, and the compiler names each missing
@@ -727,8 +720,8 @@ chooses the tests, for a run and for its [approval](#approval) alike, and
   the commit they name. No Tester is used.
 - Otherwise the build's tests must be accepted. The run builds the command
   packages named in the base commit's `gen/highbay_imports.json` from the
-  candidate commit. It runs `eval/gen/cmd/<system>-evals` from the accepted
-  tests commit on `highbay/tests-<n>`.
+  candidate commit. It runs the [evaluator command](REFERENCE.md#system-test-module)
+  from the accepted tests commit on `highbay/tests-<n>`.
 
 Without stored verification settings, the choice and the plan refuse too:
 

@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -542,8 +543,12 @@ func (c *ControlPlane) inspectPresentChangedStaged(
 	ctx context.Context, workspace string, role testwriter.Role,
 	current testwriter.CurrentCopyObservation, inspected *workingCopyInspection,
 ) error {
+	reconciliation, err := reconciliationFromCurrentCopy(current)
+	if err != nil {
+		return err
+	}
 	inspected.status = "needs_reconciliation"
-	inspected.reconciliation = reconciliationFromCurrentCopy(current)
+	inspected.reconciliation = reconciliation
 	if current.Reason != testwriter.CopyChangeFiles && current.Reason != testwriter.CopyChangeDetached {
 		return nil
 	}
@@ -573,7 +578,11 @@ func (c *ControlPlane) inspectPresentChangedStaged(
 
 // reconciliationFromCurrentCopy maps InspectCurrentCopy's first failing check
 // to the structured reconciliation reason and display-escaped example path.
-func reconciliationFromCurrentCopy(current testwriter.CurrentCopyObservation) *genhighbay.WorkingCopyReconciliation {
+// InspectCurrentCopy sets one of the four reasons on every changed copy, so
+// this mapping reports any other value as an error, never as a reason.
+func reconciliationFromCurrentCopy(
+	current testwriter.CurrentCopyObservation,
+) (*genhighbay.WorkingCopyReconciliation, error) {
 	rec := &genhighbay.WorkingCopyReconciliation{Paths: []string{}}
 	switch current.Reason {
 	case testwriter.CopyChangeDetached:
@@ -585,12 +594,12 @@ func reconciliationFromCurrentCopy(current testwriter.CurrentCopyObservation) *g
 	case testwriter.CopyChangeUnchecked:
 		rec.Reason = "unchecked_files"
 	default:
-		rec.Reason = "changed_files"
+		return nil, fmt.Errorf("the working copy check reported a change without a known reason (%d)", current.Reason)
 	}
 	if current.ExamplePath != "" {
 		rec.Paths = append(rec.Paths, workingCopyDisplayName(current.ExamplePath))
 	}
-	return rec
+	return rec, nil
 }
 
 // readSetupSourcePage builds the independently paged setup_source section from

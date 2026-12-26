@@ -26,15 +26,14 @@ func (c *ControlPlane) ListBuildIgnoredCollisionPaths(
 	defer span.End()
 	work, cancel := context.WithTimeout(work, layoutReadTimeout)
 	defer cancel()
+	// The list's own control reads the first page again after a failure.
+	const reopen = "Reopen current paths"
 	var page *genhighbay.IgnoredCollisionPage
 	found, err := c.withWorkingCopyReview(work, string(p.TargetID), string(p.ReviewID),
 		func(workspace string, build buildFile, review selectedCopyReview) error {
-			copy, facts, err := openWorkingCopyForReview(work, workspace, review)
+			copy, facts, err := openWorkingCopyForReview(work, workspace, review, reopen)
 			if err != nil {
-				if expectedRequestRefusal(err) {
-					return err
-				}
-				return genhighbay.MakeUnavailable(recordBuildError(span, err, "read the working copy"))
+				return workingCopyReadFailure(span, review.workerName(), review.role().Folder, reopen, err)
 			}
 			var collisions testwriter.SliceJoinCollisions
 			if review.Advance != nil {
@@ -55,7 +54,7 @@ func (c *ControlPlane) ListBuildIgnoredCollisionPaths(
 				}
 			}
 			if err != nil {
-				return genhighbay.MakeUnavailable(recordBuildError(span, err, "read ignored paths"))
+				return workingCopyReadFailure(span, review.workerName(), review.role().Folder, reopen, err)
 			}
 			page, err = ignoredCollisionPage(*review.workingCopyReview, collisions, p.Cursor)
 			if err != nil {

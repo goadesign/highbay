@@ -192,6 +192,23 @@
   justify-content: center;
 }
 
+/* A verdict decision that waits (the workspace is reconnecting, or the merge
+   comparison is still being read) keeps focus and looks unavailable, as
+   Build's waiting actions do. */
+.verdict-decide-actions > .ui-button[aria-disabled="true"]:not(:disabled, [aria-busy="true"]),
+.verification-evidence-toolbar > .ui-button[aria-disabled="true"]:not(:disabled, [aria-busy="true"]),
+.verdict-unreadable-note > .ui-button[aria-disabled="true"]:not(:disabled, [aria-busy="true"]),
+.verification-agreements li > .ui-button[aria-disabled="true"]:not(:disabled, [aria-busy="true"]),
+#verification-merge-earlier .highbay-modal-footer > .ui-button[aria-disabled="true"]:not(:disabled, [aria-busy="true"]) {
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+
 .verdict-stamp {
   margin-block-start: var(--s2);
   padding-block-start: var(--s3);

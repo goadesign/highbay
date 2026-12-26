@@ -23,7 +23,7 @@ import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
 import type { Outcome } from "../../transport";
-import { savedUpdateAnswers, type DesignNoteDraft } from "../../workspace-route";
+import { savedUpdateAnswers, type DesignNoteDraft, type WorkspaceActionAvailability } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, EarlierDecision, appliedFinalizedPromise, focusQuestionAfterDiscard, nextUnansweredDecisionKey,
   proposalQuestions, type ProposalQuestionItem,
@@ -76,7 +76,7 @@ interface ProposalViewProps {
   designUpdatesAction?: React.ReactNode;
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
-  disabled: boolean;
+  availability: WorkspaceActionAvailability;
   error: string | null;
   // errorDetails is a server's own output for error, behind Technical details.
   errorDetails?: string;
@@ -218,11 +218,12 @@ export function ProposalView({
   draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
   questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
-  disabled, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
+  availability, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
+  const disabled = availability !== "available";
   const [declining, setDeclining] = useState(false);
   // The one reading detail open beside the work, if any. Each detail link
   // toggles its kind; the rail pane replaces the rail's own content. The
@@ -405,8 +406,7 @@ export function ProposalView({
       <RowRequest
         intent="request"
         words={current.words}
-        saving={sendingNote}
-        disabled={disabled}
+        saving={sendingNote} availability={availability}
         error={current.error}
         onWords={onDraftNote}
         onCancel={onCancelNote}

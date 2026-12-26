@@ -36,7 +36,7 @@ func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 	saveMarkingReadBuild(t, cp, saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Agreed flow")))
 	saved := mustOpenBuildFile(t, cp)
 	copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return copy, nil
 	}
 	prepared := false
@@ -65,7 +65,7 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 			copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+			cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 			copy.prepare = func(context.Context, []designeval.StorySummary) error {
 				if scenario == "operational" {
 					return errors.New("private setup failure")
@@ -239,7 +239,7 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{TracerProvider: provider})
 			saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 			copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+			cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 			var cancelWork context.CancelFunc
 			if tc.cancelWork {
 				cp.buildStartWithTimeout = func(ctx context.Context, _ time.Duration) (context.Context, context.CancelFunc) {
@@ -332,7 +332,7 @@ func TestStartBuildRefusalsReachTheHTTPConsumer(t *testing.T) {
 				defer func() { <-cp.workingCopyTurn }()
 				step = "Start the build again when that has ended."
 			}
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+			cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 				t.Fatal("a refused preflight opened the working copy")
 				return nil, errors.New("unexpected copy")
 			}
@@ -466,7 +466,7 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 					return errors.New("fixture generation was not released")
 				}
 			}}
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+			cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 
 			writer := asCaller("alice@example.com", CallerTestWriter)
 			request, disconnect := context.WithCancel(writer)
@@ -535,7 +535,7 @@ func TestStartBuildDeadlineBoundaries(t *testing.T) {
 				}
 				saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 				copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
-				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+				cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 				copy.prepare = func(ctx context.Context, _ []designeval.StorySummary) error {
 					time.Sleep(elapsed)
 					synctest.Wait()

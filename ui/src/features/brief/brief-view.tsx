@@ -278,13 +278,11 @@ export function BriefView({
   const startBlock = canStartSaved && currentCommitShort !== undefined;
   const planBlock = canPlanSaved && currentCommitShort !== undefined;
   const starting = start === "starting";
-  const reconnecting = actionAvailability === "reconnecting";
   const startButton = (
-    <Button ref={recoverFocus} variant="primary"
-      disabled={actionAvailability === "unavailable" || start === "held" || startChoiceRequired}
-      aria-disabled={starting || reconnecting || undefined}
+    <Button ref={recoverFocus} variant="primary" availability={actionAvailability}
+      disabled={start === "held" || startChoiceRequired}
       busy={starting} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
-      onClick={disabled ? undefined : onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
+      onClick={onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
     >
       {startSavedLabel}
     </Button>
@@ -515,7 +513,7 @@ export function BriefView({
           : "The Architect addresses saved corrections before the first proposal."}
         intent={replacingSaved ? "replacement" : "correction"}
         saving={sendingNote}
-        disabled={hasDesign || disabled}
+        availability={hasDesign ? "unavailable" : actionAvailability}
         error={current.error}
         onWords={onDraftNote}
         onCancel={onCancelNote}
@@ -629,11 +627,10 @@ export function BriefView({
                 : "The Architect can outline scope and outcomes now. Design waits for you to start it."}
             </p>
             {savedServiceSelector}
-            <Button ref={recoverFocus} variant="secondary"
-              disabled={actionAvailability === "unavailable" || start === "held" || startChoiceRequired}
-              aria-disabled={starting || reconnecting || undefined}
+            <Button ref={recoverFocus} variant="secondary" availability={actionAvailability}
+              disabled={start === "held" || startChoiceRequired}
               busy={starting} busyLabel="Planning…"
-              onClick={disabled ? undefined : onStartSaved}
+              onClick={onStartSaved}
             >
               {startSavedLabel}
             </Button>
@@ -784,11 +781,10 @@ export function BriefView({
             <Button
               ref={recoverFocus}
               variant={blockedByTests ? "secondary" : "primary"}
-              disabled={actionAvailability === "unavailable"}
-              aria-disabled={sending || reconnecting || undefined}
+              availability={actionAvailability}
               busy={sending}
               busyLabel="Sending…"
-              onClick={disabled ? undefined : onSend}
+              onClick={onSend}
             >
               {sendLabel}
             </Button>

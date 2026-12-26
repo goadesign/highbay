@@ -38,13 +38,17 @@ export interface BuildAgreementRow {
   restore?: () => void;
 }
 
-// The confirmation retains the exact action and consequence shown when the menu opened.
+// The confirmation retains the exact action and consequence shown when the
+// menu opened: id names the agreed request revision, an included request
+// names the build target its confirm sets it aside from, and the remaining
+// fields decide the consequence the dialog states.
 export type SetAsideSelection = {
+  id: string;
   title: string;
   confirm: () => void;
 } & (
-  { kind: "included"; endsBuild: boolean; hasDependentChanges: boolean } |
-  { kind: "waiting"; id: string; holdsApproval: boolean; blocksOrder: boolean }
+  { kind: "included"; targetID: string; endsBuild: boolean; hasDependentChanges: boolean } |
+  { kind: "waiting"; holdsApproval: boolean; blocksOrder: boolean }
 );
 
 // A service row displays its latest observed progress, pinned slice owner, and any active blocker.
@@ -244,7 +248,9 @@ interface ProjectBuildBandProps {
 export function ProjectBuildBand({
   current, waiting, preparing, onNavigate, readyToAdd, availability, onStart,
 }: ProjectBuildBandProps) {
-  const busy = availability !== "available";
+  // Opening a Set aside confirmation changes nothing, so the row actions stay
+  // through a reconnect; the confirmation's own Set aside waits instead.
+  const lasting = availability === "unavailable";
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const groups = [
     { title: "Waiting requests", agreements: waiting, start: onStart, readyToAdd, restoresReadingPlace: true },
@@ -264,7 +270,7 @@ export function ProjectBuildBand({
       <div className="project-build-card">
         {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
         <BuildAgreementList label="Requests in this build" agreements={current.agreements} onNavigate={onNavigate}
-          onSetAside={busy ? undefined : setChangeToSetAside} />
+          onSetAside={setChangeToSetAside} disabled={lasting} />
       </div>
     </section>}
     {groups.map(({ title, agreements, start, readyToAdd: ready, restoresReadingPlace }) => agreements.length === 0 ? null : (
@@ -279,11 +285,11 @@ export function ProjectBuildBand({
           </div>
         )}
         <BuildAgreementList label={title} agreements={agreements} onNavigate={onNavigate}
-          onSetAside={setChangeToSetAside} busy={busy} />
-        {start === undefined ? null : <Button variant="primary" onClick={start} disabled={busy}>Start build</Button>}
+          onSetAside={setChangeToSetAside} disabled={lasting} />
+        {start === undefined ? null : <Button variant="primary" onClick={start} availability={availability}>Start build</Button>}
       </section>
     ))}
-    <SetAsideDialog selection={changeToSetAside} waiting={[...waiting, ...preparing]}
+    <SetAsideDialog selection={changeToSetAside} rows={[...(current?.agreements ?? []), ...waiting, ...preparing]}
       availability={availability} onClose={() => setChangeToSetAside(undefined)} />
   </>;
 }
@@ -297,7 +303,6 @@ export function BuildRequestsView({ build, included, setAside, availability, onN
   availability: WorkspaceActionAvailability;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
-  const busy = availability !== "available";
   const [selection, select] = useState<SetAsideSelection>();
   return <>
     <WorkspaceStage>
@@ -310,20 +315,20 @@ export function BuildRequestsView({ build, included, setAside, availability, onN
         <h1 tabIndex={-1}>Requests in this build</h1>
         {included.length === 0 ? <p>There are no requests in an active build.</p> : (
           <BuildAgreementList label="Requests in this build" agreements={included}
-            onNavigate={onNavigate} onSetAside={busy ? undefined : select} />
+            onNavigate={onNavigate} onSetAside={select} disabled={availability === "unavailable"} />
         )}
-        <ProjectSetAside agreements={setAside} onNavigate={onNavigate} busy={busy} />
+        <ProjectSetAside agreements={setAside} onNavigate={onNavigate} availability={availability} />
       </StageLead>
     </WorkspaceStage>
-    <SetAsideDialog selection={selection} availability={availability} onClose={() => select(undefined)} />
+    <SetAsideDialog selection={selection} rows={included} availability={availability} onClose={() => select(undefined)} />
   </>;
 }
 
 // ProjectSetAside keeps the names and resume actions available below merged agreements.
-export function ProjectSetAside({ agreements, onNavigate, busy }: {
+export function ProjectSetAside({ agreements, onNavigate, availability }: {
   agreements: readonly BuildAgreementRow[];
   onNavigate: (address: WorkspaceAddress) => void;
-  busy: boolean;
+  availability: WorkspaceActionAvailability;
 }) {
   const [open, setOpen] = useState(false);
   if (agreements.length === 0) return null;
@@ -334,7 +339,7 @@ export function ProjectSetAside({ agreements, onNavigate, busy }: {
     <ul id="project-set-aside" className="workspace-rows" hidden={!open}>
       {agreements.map((item) => <li key={item.id} className="project-build-agreement">
         <WorkspaceLink address={item.address} onNavigate={onNavigate}><strong>{item.title}</strong></WorkspaceLink>
-        {item.restore === undefined ? null : <Button variant="ghost" disabled={busy} onClick={item.restore}
+        {item.restore === undefined ? null : <Button variant="ghost" availability={availability} onClick={item.restore}
           aria-label={`Resume ${item.title}`}>Resume</Button>}
       </li>)}
     </ul>
@@ -350,10 +355,10 @@ export function PauseBuildDialog({ build, availability, onClose }: {
   return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>Keep building</Button>
-      <BuildConfirmationButton availability={availability} onConfirm={() => {
+      <Button variant="secondary" availability={availability} onClick={() => {
         onClose();
         build?.pause();
-      }}>Pause build</BuildConfirmationButton>
+      }}>Pause build</Button>
     </div>}>
     {build === undefined ? null : <>
       <strong>{build.title}</strong>
@@ -603,8 +608,7 @@ export function BuildView({
           {runAction === undefined ? null : (
             <Button variant={resume !== undefined && recovery === undefined ? "primary" : "secondary"}
               aria-label={resume === undefined ? "Pause build" : undefined}
-              disabled={runState === "unavailable"} aria-disabled={runPending || runState === "reconnecting" || undefined}
-              busy={runPending} onClick={runState === "available" ? runAction : undefined}>
+              availability={runPending ? undefined : runState} busy={runPending} onClick={runAction}>
               {resume === undefined ? <><Icon name="pause" /> Pause</> : "Resume build"}
             </Button>
           )}
@@ -617,7 +621,7 @@ export function BuildView({
           <Alert variant="warning" role="alert">
             <p>{notice}</p>
             {onRetryRead === undefined ? null : (
-              <Button variant="secondary" disabled={busy} onClick={onRetryRead}>Retry reading build</Button>
+              <Button variant="secondary" availability={availability} onClick={onRetryRead}>Retry reading build</Button>
             )}
           </Alert>
         </div>
@@ -697,23 +701,23 @@ export function BuildView({
             <section className="build-waiting" aria-label="Waiting requests">
               <h2 ref={waitingHeading} tabIndex={-1}>Waiting requests</h2>
               {addWaiting === undefined ? null : (
-                <Button ref={addWaitingButton} variant="secondary" disabled={busy} onClick={addWaiting.run}>
+                <Button ref={addWaitingButton} variant="secondary" availability={availability} onClick={addWaiting.run}>
                   {addWaiting.count === 1 ? "Add to this build now" : `Add ${addWaiting.count} requests to this build`}
                 </Button>
               )}
               <BuildAgreementList label="Waiting requests" agreements={waiting} onNavigate={onNavigate}
-                onSetAside={setChangeToSetAside} busy={busy} focusArrival />
+                onSetAside={setChangeToSetAside} disabled={availability === "unavailable"} focusArrival />
             </section>
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
             <BuildScopeCard
               requests={included.slice(0, 3).map((item) => ({
                 ...item,
-                action: busy || included.length === 1 ? null :
+                action: availability === "unavailable" || included.length === 1 ? null :
                   <BuildChangeAction item={item} onSelect={setChangeToSetAside} />,
               }))}
               onNavigate={onNavigate}
-              headerAction={included.length === 1 && !busy ? (
+              headerAction={included.length === 1 && availability !== "unavailable" ? (
                 <BuildChangeAction item={included[0]} onSelect={setChangeToSetAside} />
               ) : null}
             >
@@ -824,25 +828,26 @@ export function BuildView({
           {recovery === undefined ? null : (
             <Alert variant="warning" role="alert">
               <p>{recovery.reason}</p>
-              <Button variant="primary" disabled={busy} onClick={recovery.recover}>{recovery.action}</Button>
+              <Button variant="primary" availability={availability} onClick={recovery.recover}>{recovery.action}</Button>
             </Alert>
           )}
         </section>
       </div>
     </WorkspaceStage>
     {files?.pane}
-    <SetAsideDialog selection={changeToSetAside} waiting={waiting}
+    <SetAsideDialog selection={changeToSetAside} rows={[...included, ...waiting]}
       availability={availability} onClose={() => setChangeToSetAside(undefined)} />
   </>;
 }
 
 // BuildAgreementList keeps each entry on its saved agreement address and omits empty lists.
-function BuildAgreementList({ label, agreements, onNavigate, onSetAside, busy, focusArrival }: {
+function BuildAgreementList({ label, agreements, onNavigate, onSetAside, disabled, focusArrival }: {
   label: string;
   agreements: readonly BuildAgreementRow[];
   onNavigate: (address: WorkspaceAddress) => void;
   onSetAside?: (selection: SetAsideSelection) => void;
-  busy?: boolean;
+  // disabled marks a lasting reason the rows' Set aside actions cannot open.
+  disabled?: boolean;
   focusArrival?: boolean;
 }) {
   const listID = useId();
@@ -855,7 +860,7 @@ function BuildAgreementList({ label, agreements, onNavigate, onSetAside, busy, f
           <strong>{item.title}</strong>
         </WorkspaceLink>
         {onSetAside === undefined ? null : <BuildChangeAction item={item} description={noteID}
-          disabled={busy} onSelect={onSetAside} />}
+          disabled={disabled} onSelect={onSetAside} />}
         {item.detail === undefined ? null : <p id={noteID} className="project-build-agreement-note">{item.detail}</p>}
       </li>;
     })}
@@ -894,29 +899,32 @@ function SetAsideMenu({ label, disabled, onSelect }: {
   </DropdownMenu>;
 }
 
-// SetAsideDialog explains whether the build continues and invokes the exact action shown.
-export function SetAsideDialog({ selection, waiting, availability, onClose }: {
+// SetAsideDialog explains whether the build continues and invokes the exact
+// action shown. rows are the requests the latest workspace read shows with
+// their Set aside actions; when none still offers the selection's action and
+// consequence, the dialog says the request changed and offers only Close.
+export function SetAsideDialog({ selection, rows, availability, onClose }: {
   selection: SetAsideSelection | undefined;
-  waiting?: readonly BuildAgreementRow[];
+  rows: readonly Pick<BuildAgreementRow, "setAside">[];
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
-  const stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside }) =>
-    id === selection.id && setAside?.kind === "waiting" && setAside.holdsApproval === selection.holdsApproval &&
-    setAside.blocksOrder === selection.blocksOrder);
+  const stale = selection !== undefined && !rows.some(({ setAside }) => setAside !== undefined && sameSetAside(setAside, selection));
   const keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
+  // The heading stays one short question; the request is named once, as the
+  // dialog's description, so it is announced with the dialog when focus
+  // lands on Close.
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
-    title={selection === undefined ? "Set this request aside?" : `Set aside “${selection.title}”?`}
+    title="Set this request aside?" description={selection?.title}
     onClose={onClose} returnFocusTo={setAsideFocusTarget}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>{keep}</Button>
-      {stale ? null : <BuildConfirmationButton availability={availability} onConfirm={() => {
+      {stale ? null : <Button variant="secondary" availability={availability} onClick={() => {
         onClose();
         selection?.confirm();
-      }}>Set aside</BuildConfirmationButton>}
+      }}>Set aside</Button>}
     </div>}>
     {selection === undefined ? null : <>
-      {selection.kind === "included" ? <strong>{selection.title}</strong> : null}
       {stale ? <p>This request changed. Close this dialog and review the request again.</p> : selection.kind === "waiting" ? <>
         <p>You can resume this request from Set aside in Work.</p>
         {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}
@@ -930,15 +938,19 @@ export function SetAsideDialog({ selection, waiting, availability, onClose }: {
   return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
-// BuildConfirmationButton keeps keyboard focus while the active session reconnects.
-function BuildConfirmationButton({ availability, onConfirm, children }: {
-  availability: WorkspaceActionAvailability;
-  onConfirm: () => void;
-  children: string;
-}) {
-  return <Button variant="secondary" disabled={availability === "unavailable"}
-    aria-disabled={availability === "reconnecting" || undefined}
-    onClick={availability === "available" ? onConfirm : undefined}>{children}</Button>;
+// sameSetAside reports whether a row's current Set aside action is the one a
+// confirmation was opened for: the same request revision, from the same
+// place, with the same stated consequence.
+function sameSetAside(current: SetAsideSelection, selection: SetAsideSelection): boolean {
+  if (current.id !== selection.id) return false;
+  if (current.kind === "included" && selection.kind === "included") {
+    return current.targetID === selection.targetID && current.endsBuild === selection.endsBuild &&
+      current.hasDependentChanges === selection.hasDependentChanges;
+  }
+  if (current.kind === "waiting" && selection.kind === "waiting") {
+    return current.holdsApproval === selection.holdsApproval && current.blocksOrder === selection.blocksOrder;
+  }
+  return false;
 }
 
 // detailStacked reports whether the Build detail sits below the list, as

@@ -278,7 +278,7 @@ func (c *ControlPlane) checkDeadline(ctx context.Context) (context.Context, cont
 // checkProject runs check_project's operation inside the check helper: it
 // prepares the operation, enforces Studio slice root preflight (base go.mod,
 // no new nested modules, no go.work, validated in-root non-Go symlinks) and read-only
-// importguard checks on Studio builds, leaves out the starter test module eval when the project's
+// importguard checks on Studio builds, leaves out the test module eval when the project's
 // tests belong to the test writer, runs go list -deps -test then go test for
 // every remaining module with GOWORK=off, and finishes the
 // operation directory. The caller attaches the operation ID when presenting
@@ -314,7 +314,7 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 			}
 		}
 	} else {
-		leftOutTestModule = op.leaveOutStarterTestModule()
+		leftOutTestModule = op.leaveOutWrittenTestModule()
 		if leftOutTestModule {
 			fmt.Fprintf(op.out, "note: %s\n", skippedTestModuleNote)
 		}
@@ -485,7 +485,7 @@ func checkFailure(err error) error {
 	return err
 }
 
-// message is the result message: the modules tested, whether the starter test
+// message is the result message: the modules tested, whether the test
 // module was left out, then the first failure and the end of its output,
 // bounded as a whole.
 func (op *checkOperation) message(failures []moduleOutcome, leftOutTestModule bool) string {

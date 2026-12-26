@@ -12,35 +12,46 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestTestModuleServiceRecognizesHighbaysLayout checks the one rule that names
-// a Highbay test module and the program written for it, below, at and beside
-// its boundaries.
-func TestTestModuleServiceRecognizesHighbaysLayout(t *testing.T) {
+// TestSuiteCommandFromManifests checks the package selected by command
+// generation and the readers of committed project and test manifests.
+func TestSuiteCommandFromManifests(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		module, service string
-		ok              bool
+		parent, want string
 	}{
-		{module: "example.com/shop/eval", service: "shop", ok: true},
-		{module: "github.com/acme/orders2/eval", service: "orders2", ok: true},
-		{module: "example.com/shop", ok: false},
-		{module: "eval", ok: false},
-		{module: "example.com/eval", ok: false},
-		{module: "example.com/my-shop/eval", ok: false},
-		{module: "example.com/Shop/eval", ok: false},
-		{module: "example.com/2shop/eval", ok: false},
-		{module: "example.com/main/eval", ok: false},
-		{module: "example.com/func/eval", ok: false},
-		{module: "example.com/shop/eval/x", ok: false},
-		{module: "example.com/shop/evals", ok: false},
+		{parent: "example.com/shop", want: "./gen/cmd/shop-evals"},
+		{parent: "github.com/acme/orders2", want: "./gen/cmd/orders2-evals"},
+		{parent: "example.com/errors", want: "./gen/cmd/errors-evals"},
+		{parent: "example.com/shop/v2", want: "./gen/cmd/v2-evals"},
+		{parent: "example.com/my-service", want: "./gen/cmd/highbay-evals"},
+		{parent: "example.com/Shop", want: "./gen/cmd/highbay-evals"},
+		{parent: "example.com/-shop", want: "./gen/cmd/highbay-evals"},
+		{parent: "example.com/_shop", want: "./gen/cmd/highbay-evals"},
+		{parent: "example.com/main", want: "./gen/cmd/highbay-evals"},
+		{parent: "localname", want: "./gen/cmd/localname-evals"},
 	} {
-		t.Run(tc.module, func(t *testing.T) {
-			service, ok := TestModuleService(tc.module)
-			assert.Equal(t, tc.ok, ok)
-			assert.Equal(t, tc.service, service)
+		t.Run(tc.parent, func(t *testing.T) {
+			root := []byte("module " + tc.parent + "\n")
+			suite := []byte("module " + tc.parent + "/eval\n")
+			got, err := SuiteCommandFromManifests(root, suite)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
 		})
 	}
-	assert.Equal(t, "./gen/cmd/shop-evals", SuiteCommandPackage("shop"))
+
+	for _, tc := range []struct {
+		name, root, suite, wantErr string
+	}{
+		{name: "missing project module", root: "go 1.27\n", suite: "module example.com/shop/eval\n", wantErr: "go.mod does not declare a module path"},
+		{name: "missing test module", root: "module example.com/shop\n", suite: "go 1.27\n", wantErr: "eval/go.mod does not declare a module path"},
+		{name: "unrelated module", root: "module example.com/shop\n", suite: "module example.com/other/eval\n", wantErr: `eval/go.mod declares module "example.com/other/eval", want "example.com/shop/eval"`},
+		{name: "invalid major suffix", root: "module example.com/shop/v1\n", suite: "module example.com/shop/v1/eval\n", wantErr: "invalid major version suffix"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := SuiteCommandFromManifests([]byte(tc.root), []byte(tc.suite))
+			assert.ErrorContains(t, err, tc.wantErr)
+		})
+	}
 }
 
 // TestGeneratedProgramRunsTheStarterSuite compiles the worked example's
@@ -55,7 +66,7 @@ func TestGeneratedProgramRunsTheStarterSuite(t *testing.T) {
 	require.Contains(t, generated, "gen/topology/cluster_gen.go")
 	assert.Contains(t, string(generated[StoryTestsPath]), "prices_cookie")
 	program := string(generated["gen/cmd/shop-evals/main.go"])
-	require.NotEmpty(t, program, "the program is generated at "+SuiteCommandPackage("shop"))
+	require.NotEmpty(t, program, "the program is generated at "+SuiteCommandPackage("example.com/shop"))
 	assert.Contains(t, program, "$ highbay gen")
 	assert.Contains(t, program, `genevals "example.com/shop/eval/gen/evals/shop_acceptance"`)
 	assert.Contains(t, program, `const environment = "scripted-model"`)

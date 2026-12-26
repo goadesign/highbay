@@ -121,6 +121,10 @@ type (
 		Pkg string
 		// Module is the candidate's module path.
 		Module string
+		// SuiteModule is the module path declared in eval/go.mod.
+		SuiteModule string
+		// ParentVersion lets eval/go.mod require the locally replaced system.
+		ParentVersion string
 		// HighbayVersion is the evaluator's required Highbay version.
 		HighbayVersion string
 		// GoVersion is the go directive of Highbay's own go.mod.
@@ -301,49 +305,6 @@ func LayoutForModule(modulePath string) (Layout, error) {
 	}, nil
 }
 
-// StarterLayout parses a starter project's go.mod and SuiteDir/go.mod, which
-// the caller read from one commit, without running Go tooling or project code.
-// It checks that the root module path ends in a valid service name and that
-// the suite module is <module>/eval. Its result includes the Studio service
-// command path for a starter with one service.
-func StarterLayout(rootGoMod, evalGoMod []byte) (Layout, error) {
-	rootMod, err := modfile.ParseLax("go.mod", rootGoMod, nil)
-	if err != nil {
-		return Layout{}, fmt.Errorf("parse go.mod: %w", err)
-	}
-	if rootMod.Module == nil || rootMod.Module.Mod.Path == "" {
-		return Layout{}, errors.New("go.mod does not declare a module path")
-	}
-	modulePath := rootMod.Module.Mod.Path
-	layout, err := LayoutForModule(modulePath)
-	if err != nil {
-		return Layout{}, fmt.Errorf("go.mod module %w", err)
-	}
-	evalFile := SuiteDir + "/go.mod"
-	evalMod, err := modfile.ParseLax(evalFile, evalGoMod, nil)
-	if err != nil {
-		return Layout{}, fmt.Errorf("parse %s: %w", evalFile, err)
-	}
-	if evalMod.Module == nil || evalMod.Module.Mod.Path == "" {
-		return Layout{}, fmt.Errorf("%s does not declare a module path", evalFile)
-	}
-	if want := modulePath + "/" + SuiteDir; evalMod.Module.Mod.Path != want {
-		return Layout{}, fmt.Errorf("%s declares module %q, want %q", evalFile, evalMod.Module.Mod.Path, want)
-	}
-	return layout, nil
-}
-
-// GeneratedSuiteCommand returns the package, relative to SuiteDir, of the
-// evaluator suite's program, which the generator writes with the test
-// module's gen/ folder: ./gen/cmd/<service>-evals, named by
-// designeval.SuiteCommandPackage, the rule the generator uses. It uses only
-// l.Service, so a Layout from LayoutForModule or StarterLayout gives the same
-// path. For example, the layout of example.com/shop gives
-// ./gen/cmd/shop-evals.
-func (l Layout) GeneratedSuiteCommand() string {
-	return designeval.SuiteCommandPackage(l.Service)
-}
-
 // Error describes the failed command and the end of its output.
 func (e *StepError) Error() string {
 	return fmt.Sprintf("%s (in module %s) failed: %v; full output in %s\n%s", strings.Join(e.Args, " "), e.Module, e.Err, e.Log, e.Tail)
@@ -449,21 +410,34 @@ func prepare(ctx context.Context, o Options, run Runner, gen Generator, commitRe
 	return d.Name, stage, commit, nil
 }
 
-// newData validates o and returns the template data, with the Go, Goa,
-// Goa-AI, Model and Story versions read from Highbay's own go.mod.
+// newData validates the starter service name and loads its template data.
 func newData(o Options) (data, error) {
 	layout, err := LayoutForModule(o.Module)
 	if err != nil {
 		return data{}, fmt.Errorf("-module %w", err)
 	}
-	if !buildversion.ValidVersion(o.HighbayVersion) {
-		return data{}, fmt.Errorf("Highbay version %q is not an exact module version such as v0.0.0-20261125231720-7e4be2233e61", o.HighbayVersion)
+	d, err := moduleData(o.Module, o.HighbayVersion)
+	if err != nil {
+		return data{}, err
+	}
+	d.Name, d.ParentVersion = layout.Service, "v0.0.0"
+	return d, nil
+}
+
+// moduleData loads the Go and dependency versions for a project's templates.
+// The caller has validated the module path and supplies the exact release.
+func moduleData(modulePath, highbayVersion string) (data, error) {
+	if !buildversion.ValidVersion(highbayVersion) {
+		return data{}, fmt.Errorf("Highbay version %q is not an exact module version such as v0.0.0-20261125231720-7e4be2233e61", highbayVersion)
 	}
 	mod, err := modfile.Parse("go.mod", []byte(highbay.GoMod()), nil)
 	if err != nil {
 		return data{}, fmt.Errorf("parse Highbay's go.mod: %w", err)
 	}
-	d := data{Name: layout.Service, Module: o.Module, HighbayVersion: o.HighbayVersion, GoVersion: mod.Go.Version}
+	d := data{
+		Module: modulePath, SuiteModule: designeval.TestModulePath(modulePath),
+		HighbayVersion: highbayVersion, GoVersion: mod.Go.Version,
+	}
 	for _, req := range []struct {
 		path string
 		dst  *string

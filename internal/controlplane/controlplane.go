@@ -569,7 +569,7 @@ type (
 		// liveState holds the live CP3 target state.
 		liveState
 		// buildCopyFactory replaces the copy owner only in deterministic start tests.
-		buildCopyFactory func(context.Context, string, scaffold.Layout) (buildCopy, error)
+		buildCopyFactory func(context.Context, string) (buildCopy, error)
 		// studioGenerate replaces g0 code generation only in deterministic Studio start tests.
 		studioGenerate func(context.Context, designeval.ModuleSnapshot) (map[string][]byte, error)
 		// buildIdentityCheck replaces the host identity check in tests.

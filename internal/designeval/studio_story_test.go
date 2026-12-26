@@ -20,9 +20,9 @@ func TestEvaluateSystemPopulatesEnclosingStoryNames(t *testing.T) {
 		"design/design.go": `package design
 
 import (
-	_ "example.com/library/design/stories"
-	_ "example.com/library/diagram/model"
-	_ "example.com/library/services/catalog/design"
+	_ "example.com/library/v2/design/stories"
+	_ "example.com/library/v2/diagram/model"
+	_ "example.com/library/v2/services/catalog/design"
 	. "goa.design/goa/v3/dsl"
 )
 
@@ -57,7 +57,7 @@ var CatalogService = Service("catalog", func() {
 		"diagram/model/model.go": `package model
 
 import (
-	catalogdesign "example.com/library/services/catalog/design"
+	catalogdesign "example.com/library/v2/services/catalog/design"
 	. "goa.design/model/dsl"
 )
 
@@ -128,7 +128,7 @@ var _ = Story("Member loans", func() {
 	}
 
 	manifests := testmodule.FixtureManifests(t, "../testmodule/testdata/studio-build-design")
-	manifests = testmodule.Replace(t, manifests, "go.mod", "module example.com/studiobuild\n", "module example.com/library\n")
+	manifests = testmodule.Replace(t, manifests, "go.mod", "module example.com/studiobuild\n", "module example.com/library/v2\n")
 
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)

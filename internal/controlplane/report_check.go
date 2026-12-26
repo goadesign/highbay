@@ -558,11 +558,11 @@ func (r *reportChecker) check(
 func (c *ControlPlane) openReportCopy(
 	ctx context.Context, base string, designDeps map[string]string,
 ) (buildCopy, error) {
-	layout, workspace, err := c.buildSuiteLayout(ctx, base)
+	command, workspace, err := c.buildSuiteCommand(ctx, base)
 	if err != nil {
 		return nil, err
 	}
-	return c.openBuildCopy(ctx, workspace, layout, designDeps)
+	return c.openBuildCopy(ctx, workspace, command, designDeps)
 }
 
 // checkReportedTestsTip checks the actual tests copy and its branch tip before

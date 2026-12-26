@@ -19,15 +19,26 @@ const (
 func TestBuildTestSourceUsesPinnedFiles(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
-		name    string
-		files   map[string]string
-		seed    bool
-		want    testSource
-		wantErr string
+		name        string
+		root        string
+		files       map[string]string
+		seed        bool
+		want        testSource
+		wantCommand string
+		wantErr     string
 	}{
-		{name: "published suite", files: map[string]string{"eval/go.mod": testSourceSuiteManifest}, want: testSourceStarterLayout},
-		{name: "existing suite takes precedence", files: map[string]string{"eval/go.mod": testSourceSuiteManifest}, seed: true, want: testSourceStarterLayout},
-		{name: "agreed seed", seed: true, want: testSourceStarterLayout},
+		{name: "published suite", files: map[string]string{"eval/go.mod": testSourceSuiteManifest}, want: testSourceWrittenSuite, wantCommand: "./gen/cmd/shop-evals"},
+		{
+			name: "published suite in an adopted module",
+			root: "module example.com/my-service\n\ngo 1.27\n",
+			files: map[string]string{
+				"eval/go.mod": "module example.com/my-service/eval\n\ngo 1.27\nreplace example.com/my-service => ..\n",
+			},
+			want:        testSourceWrittenSuite,
+			wantCommand: "./gen/cmd/highbay-evals",
+		},
+		{name: "existing suite takes precedence", files: map[string]string{"eval/go.mod": testSourceSuiteManifest}, seed: true, want: testSourceWrittenSuite, wantCommand: "./gen/cmd/shop-evals"},
+		{name: "agreed seed", seed: true, want: testSourceWrittenSuite},
 		{name: "occupied eval path", files: map[string]string{"eval/README": "owned files"}, seed: true, wantErr: "Move that path aside"},
 		{name: "different test module", files: map[string]string{"eval/go.mod": testSourceRootManifest}, seed: true, wantErr: "Move that path aside"},
 		{name: "no suite or seed", wantErr: "Refresh the draft and agree to the updated design"},
@@ -35,7 +46,11 @@ func TestBuildTestSourceUsesPinnedFiles(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
 			project := t.TempDir()
-			writeWorkspaceFiles(t, project, map[string]string{"go.mod": testSourceRootManifest})
+			root := tt.root
+			if root == "" {
+				root = testSourceRootManifest
+			}
+			writeWorkspaceFiles(t, project, map[string]string{"go.mod": root})
 			writeWorkspaceFiles(t, project, tt.files)
 			require.NoError(t, initCommittedFixtureGit(project))
 			base := productionBuildGit(t, project, "rev-parse", "HEAD")
@@ -59,10 +74,10 @@ func TestBuildTestSourceUsesPinnedFiles(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 			if tt.files["eval/go.mod"] != "" {
-				layout, workspace, err := cp.buildSuiteLayout(ctx, base)
+				command, workspace, err := cp.buildSuiteCommand(ctx, base)
 				require.NoError(t, err)
 				assert.Equal(t, cp.currentWorkspaceDir(), workspace)
-				assert.Equal(t, "shop", layout.Service)
+				assert.Equal(t, tt.wantCommand, command)
 			}
 		})
 	}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"golang.org/x/mod/modfile"
 
@@ -22,13 +21,10 @@ func localSuiteParent(raw string) string {
 	if err != nil || mod.Module == nil {
 		return ""
 	}
-	parent, child := strings.CutSuffix(mod.Module.Mod.Path, "/"+designeval.TestModuleDir)
-	if !child {
-		return ""
-	}
 	for _, r := range mod.Replace {
-		if r.Old.Path == parent && r.Old.Version == "" && r.New.Path == ".." && r.New.Version == "" {
-			return parent
+		if designeval.TestModulePath(r.Old.Path) == mod.Module.Mod.Path &&
+			r.Old.Version == "" && r.New.Path == ".." && r.New.Version == "" {
+			return r.Old.Path
 		}
 	}
 	return ""

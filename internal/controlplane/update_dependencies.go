@@ -1,6 +1,6 @@
 // This file implements update_dependencies: run go mod tidy for every
 // builder-owned workspace module in a protected copy inside private native check files
-// (leaving out the starter test module eval when the project's tests belong to
+// (leaving out the test module eval when the project's tests belong to
 // the test writer), then write only changed go.mod and go.sum files back
 // through descriptors that never follow a link.
 package controlplane
@@ -22,6 +22,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/renameat"
 	"github.com/goadesign/highbay/internal/scaffold"
 )
@@ -31,7 +32,7 @@ const (
 	// update_dependencies message, so it never displaces the written paths.
 	maxCleanupWarningBytes = 2 << 10
 	// skippedTestModuleNote explains in check_project's and
-	// update_dependencies' result and output why the starter test module
+	// update_dependencies' result and output why the test module
 	// eval was left untouched.
 	skippedTestModuleNote = "Left test module eval out (tests belong to the test writer)"
 )
@@ -50,7 +51,7 @@ var (
 )
 
 // UpdateDependencies runs go mod tidy for every Go module of the open build's
-// builder folder in a protected copy (except the starter test module eval when the
+// builder folder in a protected copy (except the test module eval when the
 // project has no stored verification settings, because those tests belong to
 // the test writer) and publishes only changed go.mod and go.sum files.
 // A check helper process finishes and cleans up even if this server dies.
@@ -103,7 +104,7 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 		}
 		return checkHelperResult{}, err
 	}
-	leftOutTestModule := op.leaveOutStarterTestModule()
+	leftOutTestModule := op.leaveOutWrittenTestModule()
 	if leftOutTestModule {
 		fmt.Fprintf(op.out, "note: %s\n", skippedTestModuleNote)
 	}
@@ -217,13 +218,13 @@ func (op *checkOperation) proposeStudioManifests() (map[string]string, error) {
 	return proposed, nil
 }
 
-// leaveOutStarterTestModule removes the starter test module (eval) from
+// leaveOutWrittenTestModule removes the written test module (eval) from
 // op.copy.modules when the project has no stored verification settings and
-// the workspace holds a starter test layout (go.mod and eval/go.mod accepted
-// by scaffold.StarterLayout). Tests in eval then belong to the test writer,
-// so check_project does not test eval and update_dependencies neither tidies
+// the workspace holds a Highbay test module for the project. Tests in eval
+// then belong to the test writer, so check_project does not test eval and
+// update_dependencies neither tidies
 // nor writes eval/go.mod or eval/go.sum.
-func (op *checkOperation) leaveOutStarterTestModule() bool {
+func (op *checkOperation) leaveOutWrittenTestModule() bool {
 	if op.storedEvaluator || !slices.Contains(op.copy.modules, ".") || !slices.Contains(op.copy.modules, scaffold.SuiteDir) {
 		return false
 	}
@@ -232,7 +233,7 @@ func (op *checkOperation) leaveOutStarterTestModule() bool {
 	if !rootOK || !evalOK || len(rootMod) > maxLayoutFileBytes || len(evalMod) > maxLayoutFileBytes {
 		return false
 	}
-	if _, err := scaffold.StarterLayout(rootMod, evalMod); err != nil {
+	if _, err := designeval.SuiteCommandFromManifests(rootMod, evalMod); err != nil {
 		return false
 	}
 	op.copy.modules = slices.DeleteFunc(op.copy.modules, func(mod string) bool {

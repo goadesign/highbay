@@ -431,7 +431,7 @@ func parseSnapshotModule(files map[string]string, parent *modfile.File) (*modfil
 		return nil, errors.New("snapshot go.mod declares no module path")
 	}
 	if parent != nil {
-		wantPath := parent.Module.Mod.Path + "/" + TestModuleDir
+		wantPath := TestModulePath(parent.Module.Mod.Path)
 		if mod.Module.Mod.Path != wantPath {
 			return nil, fmt.Errorf("suite go.mod must declare module %s; found %s", wantPath, mod.Module.Mod.Path)
 		}

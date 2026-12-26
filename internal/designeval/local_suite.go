@@ -30,10 +30,6 @@ func (e *Evaluator) GenerateSystemSuite(
 	if !adjacent.IsDir() || !os.SameFile(adjacent, held) {
 		return nil, fmt.Errorf("the evaluator must be the adjacent eval directory of the Studio system")
 	}
-	service, ok := TestModuleService(parentModule + "/" + TestModuleDir)
-	if !ok {
-		return nil, fmt.Errorf("the Studio system module %q must end in a valid service name", parentModule)
-	}
 	authored, manifests, err := ReadSystemDesignFromRoot(parent)
 	if err != nil {
 		return nil, fmt.Errorf("read the Studio system design: %w", err)
@@ -75,7 +71,7 @@ func (e *Evaluator) GenerateSystemSuite(
 	if err != nil {
 		return nil, fmt.Errorf("generate the Studio evaluator: %w", err)
 	}
-	command := SuiteCommandPackage(service)
+	command := SuiteCommandPackage(parentModule)
 	if _, ok := generated[path.Join(strings.TrimPrefix(command, "./"), "main.go")]; !ok {
 		return nil, fmt.Errorf("the Studio system design did not generate the evaluator command %s", command)
 	}

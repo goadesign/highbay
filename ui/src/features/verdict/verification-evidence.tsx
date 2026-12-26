@@ -10,6 +10,7 @@ import {
   Badge, Button, CopyRecoveryDialog, Icon, Ledger, LedgerRow, LinkButton,
   Select, WorkspaceLink, canFocusCopyRecovery, writeClipboardText,
 } from "../../ui";
+import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { EvidenceReply } from "./evidence-reply";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
@@ -24,6 +25,7 @@ export interface VerificationEvidencePanelProps {
   replyDraftScope?: string;
   onNavigate: (address: WorkspaceAddress) => void;
   onCheckAgain?: () => void;
+  availability: WorkspaceActionAvailability;
   pending: boolean;
   error?: string;
 }
@@ -32,14 +34,18 @@ export interface VerificationEvidencePanelProps {
 // the caller's handler. Evidence & runs and the unreadable-history notice
 // on the Overview share this one control — its label and pending state are
 // not copied — so the action the notice promises is the button itself.
-export function CheckAgainButton({ onCheckAgain, pending, currentRunID, resultRunID }: {
+export function CheckAgainButton({ onCheckAgain, availability, pending, currentRunID, resultRunID }: {
   onCheckAgain: () => void;
+  // availability is the workspace's action availability; pending is the
+  // person's own outstanding check or merge request. A reconnect or that
+  // request keeps focus here and runs nothing.
+  availability: WorkspaceActionAvailability;
   pending: boolean;
   currentRunID?: string;
   resultRunID?: string;
 }) {
   return (
-    <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
+    <Button variant="secondary" availability={availability} busy={pending} onClick={onCheckAgain}>
       {pending ? "Starting check…" : currentRunID !== undefined && resultRunID !== undefined && currentRunID !== resultRunID ? "Check current build" : "Check again"}
     </Button>
   );
@@ -48,7 +54,7 @@ export function CheckAgainButton({ onCheckAgain, pending, currentRunID, resultRu
 // VerificationEvidencePanel reads the selected verification run, run history
 // picker, binary digests, and any saved approval record inside Validate.
 export function VerificationEvidencePanel({
-  address, result, originRunID, history, currentResult, replyDraftScope: scope, onNavigate, onCheckAgain, pending, error,
+  address, result, originRunID, history, currentResult, replyDraftScope: scope, onNavigate, onCheckAgain, availability, pending, error,
 }: VerificationEvidencePanelProps) {
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: address.runID };
   const matchesPageHeader = originRunID !== undefined && originRunID === result.run_id;
@@ -106,7 +112,7 @@ export function VerificationEvidencePanel({
           </label>
         )}
         {onCheckAgain === undefined ? null : (
-          <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
+          <CheckAgainButton onCheckAgain={onCheckAgain} availability={availability} pending={pending}
             currentRunID={currentResult?.runID} resultRunID={result.run_id} />
         )}
         <CopyTechnicalDetails key={result.run_id} result={result} />

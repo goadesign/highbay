@@ -635,12 +635,32 @@ their Git branches and commits. The reset stops this project's server and the
 local Herdr agents Highbay started for it. Other projects and agent sessions you
 started yourself keep running. Those sessions lose access to the reset project.
 
-When a finished check left temporary files that Highbay could not remove, the
-preview adds a `Leaves:` line. It counts the checks whose files Highbay found
-but could not remove, and separately the checks whose removal Highbay could
-not confirm. The reset leaves those files, and it never removes a folder it
-could not verify as the check's own. If that list changes before the reset
-starts, Highbay removes nothing; run the command again to review it.
+When a finished check left temporary files outside Highbay's private folders,
+the preview adds a `Leaves:` section. It counts the checks whose files Highbay
+found but could not remove, and separately the checks whose removal Highbay
+could not confirm. The reset leaves those files in place and never removes a
+folder it could not verify as a check's own.
+
+When a project has open working-copy reviews, `Removes:` counts the saved
+reviews that reset deletes, and a separate `Warning:` block notes that reset
+removes access to Highbay recovery actions for open reviews. `Leaves:` names
+the affected working-copy folders, notes that Git may still hold staged edits
+inside the repository's Git directory, and lists any located earlier
+restoration attempt folder paths or unlocated attempts. Reset leaves all of
+those files, folders, Git worktree records, and staged edits untouched. Save
+any uncommitted or staged edits and check any listed or unlocated restoration
+attempt folders before confirming: if a working-copy folder is missing, later
+Git cleanup such as `git worktree prune` can discard its worktree record and
+staged edits.
+
+If saved build state cannot be read, `Removes:` notes that reset still deletes
+the unreadable record; it never appears under `Leaves:`. A separate `Warning:`
+block states that Highbay could not check for open working-copy reviews or
+earlier restoration attempt folders, that any saved reviews in that record will
+be lost permanently, and to check working copies, `git worktree list`, and the
+repository's Git directory for work to keep before confirming. If the previewed
+reviews, attempt folders, or check lists change before the reset starts,
+Highbay removes nothing; run the command again to review them.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
@@ -663,10 +683,11 @@ and keeps the saved state; run the command again to review that agent. It can
 also refuse after it has stopped the server and managed agents. Wait for any
 verification run or project check to finish. If Highbay names a leftover live
 target folder, confirm its service has stopped before removing that folder and
-retrying. Highbay checks each private working tree again just before removing
-it. If one gains work while Highbay removes another, Highbay stops there, names
-the working trees it already removed, and keeps the project for another run.
-If Highbay reports that the project was reset but file removal was interrupted,
+retrying. Highbay checks each private working tree again before removing it. If
+Highbay finds new work, a replacement at the same path, or a new private
+working tree, it stops, lists any working trees already removed, and keeps the
+project so you can review the changes before trying again. If Highbay reports
+that the project was reset but file removal was interrupted,
 [`highbay down`](#highbay-down) finishes the removal when you are ready to stop
 all local projects.
 
@@ -991,9 +1012,15 @@ only refreshes the mocks of external clients.
 **The system's test module.** `eval/` is a separate Go module whose path ends
 in `/eval`. Highbay's Tester preparation and report check (see
 [builds and assignments](#builds-and-assignments)) generate it against the
-build's base commit: they write the Story table `eval/design/story_tests.go`
-and `eval/gen/`, including `eval/gen/topology/cluster_gen.go` and the
-evaluator program `eval/gen/cmd/<system>-evals/main.go`.
+build's base commit. They write the Story table `eval/design/story_tests.go`,
+the topology in `eval/gen/topology/cluster_gen.go`, and the evaluator program
+in `eval/gen/cmd/`.
+
+When the last element of the system's module path is a valid starter service
+name, Highbay uses it for the evaluator command. For `example.com/shop`, the
+command is `./gen/cmd/shop-evals` inside `eval/`. For a module such as
+`example.com/my-service`, the command is `./gen/cmd/highbay-evals`. The
+evaluator starts the programs declared in the build's design.
 
 The evaluator declares the `scripted-model` profile when the system runs
 a Goa-AI agent with scripted replies. Systems with no such agent declare
@@ -1135,7 +1162,7 @@ func main() {
 }
 ```
 
-A system's generated evaluator, `eval/gen/cmd/<system>-evals/main.go`, uses
+A system's [generated evaluator](#system-test-module) uses
 `Setup` instead of `Suite`: it starts the generated topology harness
 (`gentopology.New`), which starts the infrastructure the design needs and an
 isolated copy of the services per scenario, and passes it to the test
@@ -4695,7 +4722,7 @@ building continues if the caller disconnects.
 | `not_found` (`404`), `forbidden` (`403`) | The change does not exist or belongs to another owner. Take `change_id` from the Builder's assignments. |
 | `conflict` (`409`) | The change is not confirmed, the commit is not in the repository, or the project folder was replaced. Without stored verification settings, a candidate that changes hand-written files of the test module or shares no history with the accepted tests is also refused. Follow the named user or builder step; after restoring and committing the test module, retry the intended verification or live-target start. |
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
-| `no_test_layout` (`409`) | The required starter test layout is missing; follow the same layout step as verification. |
+| `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
 | `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model set. Start Highbay again if it is stopping. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model), then retry. |
 
@@ -4893,7 +4920,7 @@ Which tests run depends on the project:
 
 | The project has | Tests that run |
 | --- | --- |
-| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the test program `eval/gen/cmd/<system>-evals` from the tests commit, both read from Git, never from working files; `<system>` is the last element of the root module path. In a system, the build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated test program. |
+| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated evaluator command. |
 | Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
 
 For an explicit call, read `assembled_commit` in the
@@ -5078,6 +5105,12 @@ the copy is missing, `service_not_in_progress` (`409`) when the service is
 queued or finished, and `working_copy_busy` (`409`) while Highbay uses the copy
 for another operation. Reopen the list if the Builder or its copy changed
 during the read (`409`). A replaced target returns `target_changed` (`409`).
+When the copy's folder holds something Highbay can't verify as the Builder's
+copy, or Git or the file system can't read the copy, Highbay returns
+`unavailable` (`503`). Each refusal about the copy names its folder in the
+project and how to read it again: a missing copy's files open again from
+Build, and the other refusals name the control that repeats the read. The
+server trace of the read records the error Git or the file system reported.
 
 #### `get_build_working_copy_file`
 
@@ -5133,8 +5166,10 @@ or resumes checking the Tester's already submitted report. A replaced target ret
 an unfinished operation or an index lock, the response identifies it and Build
 keeps the last completed review. If the checkout or proposed update has changed,
 the check returns `conflict` and lets Highbay retry with a fresh check before
-writing. A failed Git read or record write returns
-`unavailable` (`503`).
+writing. A missing copy, a folder Highbay can't verify as the worker's copy,
+a failed Git read or a failed record write returns `unavailable` (`503`). A
+refusal about the copy names its folder in the project and the step to take
+before **Check again**. The server trace of the check records Git's error.
 
 #### `list_build_ignored_collision_paths`
 
@@ -5148,8 +5183,13 @@ current count. When present, send `next_cursor` as `cursor` for the next
 page. If the live list changes, the continuation returns `conflict`
 (`409`). Open the list again from its first page. If the saved update no
 longer matches the current checkout, use **Check again**. A closed review returns
-`not_found` (`404`). Reading these names grants no access to file contents
-and leaves the saved review and assignment untouched.
+`not_found` (`404`). When the copy is missing, its folder holds something
+Highbay can't verify as the worker's copy, or Highbay can't read it, the list
+returns `unavailable` (`503`) with the copy's folder in the project and the
+step to take before **Reopen current paths**. The server trace of the listing
+records Git's error. Reading these names
+grants no access to file contents and leaves the saved review and assignment
+untouched.
 
 #### Interrupted working copy updates
 
@@ -5683,8 +5723,7 @@ the suite command after the build starts. [Build controls](#build-controls).
 module's Story table, `eval/design/story_tests.go`, which declares one scenario
 per finished flow of the saved Story, and generates `eval/gen/` against the
 base commit `g0`, including `eval/gen/topology/cluster_gen.go` and the
-evaluator program `eval/gen/cmd/<system>-evals/main.go` (see
-[the system's test module](#system-test-module)). For example, a finished
+[evaluator command](#system-test-module). For example, a finished
 flow `auto_triage_and_rollback` requires scenario `auto_triage_and_rollback`
 and the hook method `AutoTriageAndRollback`; a flow key such as
 `rollback-requires-approval` gives scenario `rollback_requires_approval` and
@@ -5762,8 +5801,11 @@ Highbay leaves that work stopped. After addressing the reason, use
 Setup stops if the working copy's folder is missing and Git still has its
 registration. That registration may contain staged work or still belong to
 a folder moved outside Git. If you moved the folder, return it to the named
-location and select **Retry build setup**. If the build shows an
-[interrupted branch update](#interrupted-working-copy-updates), open its
+location and select **Retry build setup**. If Highbay can't check the
+copy's folder or its Git registration, setup stops without a working copy
+review and asks you to check that Highbay can read the project and its Git
+files before **Retry build setup**. The server trace of the setup records the
+error. If the build shows an [interrupted branch update](#interrupted-working-copy-updates), open its
 working copy review for the actions currently available.
 
 If Highbay could not confirm that its Go commands stopped, it keeps their
@@ -5832,8 +5874,7 @@ against the build's saved Story:
    in progress and that only files inside the test module changed since the
    commit the tests branch started from (`g0` for a system), regenerates the
    generated folder in a private snapshot, downloads the module's
-   dependencies, builds the test program `./gen/cmd/<system>-evals` (10
-   minutes), and lists its
+   dependencies, builds the [evaluator command](#system-test-module) (10 minutes), and lists its
    scenarios (60 seconds). The build and the listing run as ordinary
    processes with your file and network access, each in its own process
    group that the check stops; a process that starts its own session leaves

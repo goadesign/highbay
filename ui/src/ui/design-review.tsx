@@ -7,7 +7,7 @@ import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion 
 import type { DecisionSubmission } from "../types";
 import { ModalDialog } from "./dialog";
 import { Icon } from "./icon";
-import { Badge, Button, Textarea } from "./primitives";
+import { Badge, Button, Textarea, type ActionAvailability } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
 import { Select, type SelectOption } from "./select";
 
@@ -67,8 +67,11 @@ export interface RowRequestProps {
   words: string;
   help?: string;
   intent?: "ask" | "request" | "correction" | "replacement";
+  // saving is the person's own send while its reply is outstanding.
   saving: boolean;
-  disabled: boolean;
+  // availability says whether the words can be sent now; a reconnect keeps
+  // the send button focusable without acting.
+  availability: ActionAvailability;
   error: string | null;
   onWords: (words: string) => void;
   onCancel: () => void;
@@ -150,15 +153,14 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
   words, help,
-  intent, saving, disabled, error, onWords, onCancel, onSend,
+  intent, saving, availability, error, onWords, onCancel, onSend,
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
   const audienceID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const canSend = !disabled && !saving && words.trim() !== "";
-  const savingCorrection = saving && (intent === "correction" || intent === "replacement");
+  const canSend = availability === "available" && !saving && words.trim() !== "";
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -211,8 +213,8 @@ export function RowRequest({
       {intent === "ask" ? <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" /> : null}
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
-        <Button variant="secondary" type="submit" disabled={!canSend && !savingCorrection}
-          aria-disabled={savingCorrection || undefined}>
+        <Button variant="secondary" type="submit" availability={availability} busy={saving}
+          disabled={!saving && words.trim() === ""}>
           {intent === "correction" || intent === "replacement"
             ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
             : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
