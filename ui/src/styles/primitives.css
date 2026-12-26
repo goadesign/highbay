@@ -297,8 +297,11 @@ summary:focus-visible {
   opacity: 0.92;
   background-color: var(--accent);
 }
-/* A disabled primary button drops its fill rather than fading it so it never reads as active. */
-.ui-button[data-variant="primary"]:is(:disabled, :where([aria-busy="true"][aria-disabled="true"])) {
+/* Disabled primary buttons and focusable busy secondary buttons use opaque
+   muted tokens rather than whole-element opacity so keyboard focus rings stay
+   at full contrast while unavailable. */
+.ui-button[data-variant="primary"]:is(:disabled, :where([aria-busy="true"][aria-disabled="true"])),
+.ui-button[data-variant="secondary"][aria-busy="true"][aria-disabled="true"]:not(:disabled) {
   opacity: 1;
   background-color: var(--surface-2);
   border-color: var(--border-strong);

@@ -1125,7 +1125,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     opacity: .92;
     background-color: var(--accent);
   }
-  .ui-button[data-variant=primary]:is(:disabled, :where([aria-busy=true][aria-disabled=true])) {
+  .ui-button[data-variant=primary]:is(:disabled, :where([aria-busy=true][aria-disabled=true])),
+  .ui-button[data-variant=secondary][aria-busy=true][aria-disabled=true]:not(:disabled) {
     opacity: 1;
     background-color: var(--surface-2);
     border-color: var(--border-strong);
