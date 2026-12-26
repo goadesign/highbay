@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -225,38 +226,74 @@ func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 	assert.Equal(t, "unchanged", waiting.Build)
 }
 
-// TestSetAsideFinishesAnUnflushedSave ends a build whose save published the
-// new record but failed to flush it: the reply is an error, so the page
-// treats it as unconfirmed, yet the ended build's workers still stop and a
-// later read shows the agreement set aside.
-func TestSetAsideFinishesAnUnflushedSave(t *testing.T) {
+// TestSetAsideFinishesAPublishedSave ends a build whose save published the
+// closed record and then failed: the reply is that error, so the page treats
+// it as unconfirmed, yet Set aside itself stops the ended build's workers and
+// a later read shows the build closed with the agreement set aside.
+func TestSetAsideFinishesAPublishedSave(t *testing.T) {
 	t.Parallel()
-	team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
-	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
-	user := asCaller("alice@example.com", CallerUser)
-	a := orderedAgreementFixture(t, cp, "a-refunds")
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
-	require.NoError(t, err)
-	saved := numberedTargetFixture(t, cp, card, 1)
-	saved.Targets[0].Agreements = []buildAgreement{a}
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
-	cp.mu.Lock()
-	cp.cards.syncBuildDir = func(*os.File) error { return errors.New("flush failed") }
-	cp.mu.Unlock()
+	for _, tc := range []struct {
+		name string
+		// fail makes the save fail after it publishes the closed record.
+		fail func(t *testing.T, cp *ControlPlane)
+		// err is the error type the save returns.
+		err any
+	}{
+		{
+			name: "flushing the record's directory failed",
+			fail: func(t *testing.T, cp *ControlPlane) {
+				cp.mu.Lock()
+				cp.cards.syncBuildDir = func(*os.File) error { return errors.New("flush failed") }
+				cp.mu.Unlock()
+			},
+			err: new(*unflushedSaveError),
+		},
+		{
+			// A file where the merge comparisons folder belongs makes the
+			// removal of the closed build's comparison fail for every user.
+			name: "removing the closed build's merge comparison failed",
+			fail: func(t *testing.T, cp *ControlPlane) {
+				require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, mergeReviewDirectory), nil, 0o600))
+			},
+			err: new(*leftoverFilesError),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
+			cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
+			user := asCaller("alice@example.com", CallerUser)
+			a := orderedAgreementFixture(t, cp, "a-refunds")
+			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
+			require.NoError(t, err)
+			saved := numberedTargetFixture(t, cp, card, 1)
+			saved.Targets[0].Agreements = []buildAgreement{a}
+			saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+			tc.fail(t, cp)
 
-	_, err = cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
-		Agreement: a.reference(),
-		From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
-			TargetID: genhighbay.BuildTargetID(saved.AttemptID),
-		}),
-	})
-	var unflushed *unflushedSaveError
-	require.ErrorAs(t, err, &unflushed)
-	assert.Equal(t, []BuildIdentity{{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}}, team.stopped)
-	view, err := cp.GetWorkspace(user)
-	require.NoError(t, err)
-	assert.Nil(t, view.OpenBuild)
-	assert.Equal(t, []*genhighbay.BuildAgreement{a.reference()}, view.SetAsideAgreements)
+			_, err = cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+				Agreement: a.reference(),
+				From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
+					TargetID: genhighbay.BuildTargetID(saved.AttemptID),
+				}),
+			})
+			assert.ErrorAs(t, err, tc.err)
+			assert.Equal(t, []BuildIdentity{{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}}, team.stopped)
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			assert.Nil(t, view.OpenBuild)
+			assert.Equal(t, []*genhighbay.BuildAgreement{a.reference()}, view.SetAsideAgreements)
+			cp.mu.Lock()
+			state, err := cp.cards.loadProjectBuilds()
+			cp.mu.Unlock()
+			require.NoError(t, err)
+			require.Len(t, state.Finished, 1)
+			ended := state.Finished[0]
+			assert.Equal(t, BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt},
+				BuildIdentity{ChangeID: ended.ChangeID, StartedAt: ended.StartedAt})
+			assert.Nil(t, ended.Merge)
+		})
+	}
 }
 
 // TestAddToBuildRefusesNonReadySelection refuses a skipped ready agreement

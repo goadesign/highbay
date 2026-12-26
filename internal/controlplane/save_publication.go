@@ -1,7 +1,8 @@
 // This file classifies the result of a save that publishes a new file by
-// renaming it into place and then flushes its directory: whether the new
-// file is the one every later read returns, and whether a failed save or
-// read failed in storage, so that a later try can succeed.
+// renaming it into place, flushes its directory and may then remove files
+// that only the earlier file used: whether the new file is the one every
+// later read returns, and whether a failed save or read failed in storage, so
+// that a later try can succeed.
 package controlplane
 
 import "errors"
@@ -12,7 +13,8 @@ import "errors"
 // a later try can succeed once storage recovers, for example after space is
 // freed or access restored. Only the store that owns the file wraps a failure
 // in it, and never a missing file, content that fails to decode or validate,
-// or a failed flush after the rename (unflushedSaveError).
+// a failed flush after the rename (unflushedSaveError), or a failed removal
+// after the flush (leftoverFilesError).
 type storageError struct {
 	// err is the storage failure.
 	err error
@@ -29,6 +31,17 @@ type unflushedSaveError struct {
 	err error
 }
 
+// leftoverFilesError is a save's result when its rename published the new
+// file and the directory flush made it survive a crash, but removing files
+// that only the earlier file used then failed. Every later read returns the
+// new file; the leftover files stay until a later removal succeeds. The save
+// returns it as its own result, never joined with another error, and callers
+// read it with savePublished.
+type leftoverFilesError struct {
+	// err is the removal's failure.
+	err error
+}
+
 // Error says that the new file is in place and that its directory flush
 // failed.
 func (e *unflushedSaveError) Error() string {
@@ -37,6 +50,17 @@ func (e *unflushedSaveError) Error() string {
 
 // Unwrap returns the directory flush's failure.
 func (e *unflushedSaveError) Unwrap() error {
+	return e.err
+}
+
+// Error says that the new file is in place and that removing files it no
+// longer uses failed.
+func (e *leftoverFilesError) Error() string {
+	return "the new file is in place, but removing files it no longer uses failed: " + e.err.Error()
+}
+
+// Unwrap returns the removal's failure.
+func (e *leftoverFilesError) Unwrap() error {
 	return e.err
 }
 
@@ -51,16 +75,17 @@ func (e *storageError) Unwrap() error {
 }
 
 // savePublished reports whether err, the direct result of a save that
-// returns unflushedSaveError, left the new file in place: no error, or a
-// failed directory flush after the rename. Any other error, such as a failure
-// before the rename, left the earlier file. It reads only that direct result,
-// so an error joined with it does not count.
+// returns unflushedSaveError or leftoverFilesError, left the new file in
+// place: no error, a failed directory flush after the rename, or a failed
+// removal of files the new file no longer uses. Any other error, such as a
+// failure before the rename, left the earlier file. It reads only that direct
+// result, so an error joined with it does not count.
 func savePublished(err error) bool {
-	if err == nil {
+	switch err.(type) {
+	case nil, *unflushedSaveError, *leftoverFilesError:
 		return true
 	}
-	_, unflushed := err.(*unflushedSaveError)
-	return unflushed
+	return false
 }
 
 // storageFailed reports whether err is or wraps a storageError: the read or

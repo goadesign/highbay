@@ -11,10 +11,11 @@ import (
 
 // SetAsideChange retains the exact agreed revision while removing it from
 // the waiting design order or the build that includes it. It returns what
-// that save did to the build and reads nothing afterward, so an error means
-// the agreement was not set aside, except a save that published the new
-// record and then failed to flush it (savePublished): that save's follow-up
-// work still runs, and its error leaves the outcome unconfirmed to the page.
+// that save did to the build and reads nothing afterward. A declared refusal
+// (not_found, target_changed, conflict, unavailable) saved nothing. Any other
+// error can follow a save that published the new record: when savePublished
+// accepts it, that save's follow-up work still runs before the error returns,
+// and the error leaves the outcome unconfirmed to the page.
 func (c *ControlPlane) SetAsideChange(
 	ctx context.Context, p *genhighbay.SetAsideChangePayload,
 ) (*genhighbay.SetAsideChangeResult, error) {
@@ -67,8 +68,9 @@ func (c *ControlPlane) RestoreSetAsideChange(
 // A removed prerequisite sends its dependent suffix back for reconciliation.
 // build is what the write did to the build (SetAsideChangeResult.build),
 // prepare reports that the queued target can start preparing now, and ended
-// names the build the write finished. They hold for every error
-// savePublished accepts; other errors leave the record unchanged.
+// names the build the write finished. They describe the saved record when
+// savePublished accepts err. A declared refusal leaves the record unchanged;
+// any other error can follow its publication.
 func (c *ControlPlane) setAsideAgreement(
 	ctx context.Context, principal Principal, agreement buildAgreement, from genhighbay.AgreementPlacement,
 ) (build string, prepare bool, ended *BuildIdentity, err error) {
