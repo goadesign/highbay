@@ -4,6 +4,7 @@ package project
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -416,6 +417,7 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 		replaceSameRepo   bool
 		replaceOtherRepo  bool
 		appearAfterSecond bool
+		markerFailure     bool
 		fail              int
 		refusal           string
 		// removed is how many checkouts Reset removed before it stopped.
@@ -437,6 +439,8 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 			refusal: "the checkout {late} appeared after you confirmed the reset; " +
 				"reset removed the checkouts {first}, {second} before it and kept this one, the project's record and the rest of " +
 				"its saved state. Review what is now at that path, then run highbay reset again"},
+		{name: "writing the marker fails after both checkouts are removed", markerFailure: true, fail: -1, removed: 2,
+			refusal: "Reset removed the checkouts {first}, {second}. Reset kept the saved project. To try the reset again, run highbay reset and review what remains."},
 		{name: "Git failing on a later checkout", fail: 1, removed: 1,
 			refusal: "reset removed the checkout {first}, then stopped at the checkout {second}: remove the Git working tree " +
 				"{second}: exit status 1: fatal: test failure. Git may have removed part of that checkout; the project's " +
@@ -491,6 +495,10 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") %q -C %q worktree add --quiet --detach %q HEAD;; esac\n",
 					second, gitPath, workspace, late)
 			}
+			if tc.markerFailure {
+				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") mkdir %q;; esac\n",
+					second, filepath.Join(state.Dir, missingSinceFile))
+			}
 			bin := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script+"exit $code\n"), 0o700))
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -499,7 +507,14 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 			require.NoError(t, err)
 			err = state.Reset(t.Context(), lock, plan)
 			require.NoError(t, lock.Close())
-			require.EqualError(t, err, strings.NewReplacer("{first}", first, "{second}", second, "{late}", late).Replace(tc.refusal))
+			want := strings.NewReplacer("{first}", first, "{second}", second, "{late}", late).Replace(tc.refusal)
+			if tc.markerFailure {
+				require.ErrorContains(t, err, "write reset marker")
+				assert.ErrorContains(t, err, want)
+				assert.NotContains(t, err.Error(), "Run highbay down")
+			} else {
+				require.EqualError(t, err, want)
+			}
 			var refusal *ResetRefusal
 			assert.NotErrorAs(t, err, &refusal, "once Git attempts removal, the caller must keep the partial outcome")
 
@@ -525,6 +540,48 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 				assert.DirExists(t, late, "a late checkout must stay intact when retirement stops")
 				assert.Contains(t, listed, late)
 			}
+		})
+	}
+}
+
+// TestResetReportsUnconfirmedMoveAndCompletedCleanup covers the final
+// reporting boundary for owner outcomes without a portable OS fault fixture.
+func TestResetReportsUnconfirmedMoveAndCompletedCleanup(t *testing.T) {
+	errMove := errors.New("move confirmation failed")
+	errClose := errors.New("closing the project state root failed")
+	for _, tc := range []struct {
+		name    string
+		outcome projectRetirement
+		cause   error
+		message string
+		down    bool
+		zero    bool
+	}{
+		{name: "reading remaining checkouts fails", outcome: savedProjectKept, cause: errors.New("list the project's checkouts"),
+			message: "Reset kept the saved project. To try the reset again, run highbay reset and review what remains."},
+		{name: "marker fails with no checkout removals", outcome: savedProjectKept, cause: errors.New("write reset marker"), zero: true,
+			message: "Reset kept the saved project."},
+		{name: "unconfirmed move", outcome: savedProjectMoveUnconfirmed, cause: errMove,
+			message: "could not confirm whether the saved project was moved. Run highbay status"},
+		{name: "cleanup still in progress", outcome: savedProjectRetired,
+			message: "The project is reset. Run highbay down to finish removing its saved files.", down: true},
+		{name: "close failure after successful cleanup", outcome: savedProjectRemoved, cause: errClose,
+			message: "The project is reset and its saved files were removed."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkout := filepath.Join(physicalTempDir(t), "checkout")
+			var removed []stateCheckout
+			if !tc.zero {
+				removed = []stateCheckout{{path: checkout}}
+			}
+			err := resetRetirementFailure(removed, tc.outcome, tc.cause)
+			require.ErrorContains(t, err, tc.message)
+			assert.Equal(t, !tc.zero, strings.Contains(err.Error(), "Reset removed the checkout "+checkout+"."))
+			if tc.cause != nil {
+				assert.ErrorIs(t, err, tc.cause)
+			}
+			assert.Equal(t, tc.down, strings.Contains(err.Error(), "Run highbay down"))
+			assert.NotContains(t, err.Error(), "reopen")
 		})
 	}
 }

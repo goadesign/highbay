@@ -85,7 +85,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	}
 
 	// Show the exact project, what the reset removes, stops and keeps, then
-	// ask for the folder name. Nothing changes before the answer matches.
+	// ask for the folder name before shutdown or removal starts.
 	inspect, cancel := context.WithTimeout(context.Background(), projectStopTimeout)
 	plan, err := state.InspectReset(inspect)
 	if err == nil {
@@ -105,7 +105,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	}
 	in, interactive := runtime.consoleInput()
 	if !interactive {
-		return errors.New("run highbay reset in a terminal to confirm it; nothing was changed")
+		return errors.New("the reset did not proceed. Run highbay reset in a terminal to confirm it")
 	}
 	if _, err := fmt.Fprintf(stdout, "Type the folder name %q to confirm: ", name); err != nil {
 		return err
@@ -115,7 +115,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 		return err
 	}
 	if strings.TrimSuffix(strings.TrimSuffix(answer, "\n"), "\r") != name {
-		return errors.New("the folder name did not match; nothing was changed")
+		return errors.New("the folder name did not match. The reset did not proceed")
 	}
 
 	// Revalidate the confirmed project under its start lock and refuse
@@ -213,8 +213,7 @@ func resetFailure(err error, stoppedServer bool, endedAgents int, outcome resetO
 		if outcome == resetProjectReopenable && len(stopped) > 0 {
 			details = append(details, "Run highbay to reopen the project.")
 		}
-		// A checkout refusal already explains what to fix before retrying.
-		if refusal == nil || errors.Is(err, project.ErrResetScopeChanged) {
+		if refusal == nil || !refusal.IncludesRecovery() {
 			details = append(details, "To try the reset again, run highbay reset and review the current state.")
 		}
 	}

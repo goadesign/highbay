@@ -692,9 +692,11 @@ verification run or project check to finish. If Highbay names a leftover live
 target folder, confirm its service has stopped before removing that folder and
 retrying. Highbay checks each private working tree again before removing it. If
 Highbay finds new work, a replacement at the same path, or a new private
-working tree, it stops, lists any working trees already removed, and keeps the
-project so you can review the changes before trying again. If Highbay reports
-that the project was reset but file removal was interrupted,
+working tree, it keeps the project so you can review the changes before trying
+again. If the reset stops after removing working trees, it lists the removals
+Git confirmed. Run `highbay status` in the project folder if Highbay could not
+confirm whether its saved state was moved. If Highbay reports that the project
+was reset but file removal was interrupted,
 [`highbay down`](#highbay-down) finishes the removal when you are ready to stop
 all local projects.
 

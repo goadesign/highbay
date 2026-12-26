@@ -68,11 +68,11 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		refusal       string
 	}{
 		{name: "the folder name typed", answer: "shop\n", interactive: true},
-		{name: "another name typed", answer: "shop2\n", interactive: true, refusal: "the folder name did not match; nothing was changed"},
-		{name: "a space before the name", answer: " shop\n", interactive: true, refusal: "the folder name did not match; nothing was changed"},
+		{name: "another name typed", answer: "shop2\n", interactive: true, refusal: "the folder name did not match. The reset did not proceed"},
+		{name: "a space before the name", answer: " shop\n", interactive: true, refusal: "the folder name did not match. The reset did not proceed"},
 		{name: "an agent started while confirming", launch: true, answer: "shop\n", interactive: true,
 			refusal: "Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it"},
-		{name: "no terminal", interactive: false, refusal: "run highbay reset in a terminal to confirm it; nothing was changed"},
+		{name: "no terminal", interactive: false, refusal: "the reset did not proceed. Run highbay reset in a terminal to confirm it"},
 		{name: "an argument", args: []string{"shop"}, interactive: true, refusal: "reset takes no arguments"},
 		{name: "a Builder copy", folder: ".highbay-build", answer: "shop\n", interactive: true, refusal: "run highbay reset in the project folder {workspace}, not in a folder Highbay keeps for its agents"},
 		{name: "a new project while confirming", replace: true, answer: "shop\n", interactive: true,
@@ -206,6 +206,7 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 		name                         string
 		server, late, dirty, restart bool
 		stopRefused                  bool
+		attachmentsUnreadable        bool
 		killErr, removeErr, closeErr error
 		confirmStops                 string
 		reopen                       bool
@@ -215,6 +216,8 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 		{name: "after the server stops", server: true, late: true, confirmStops: "this project's server and 1 managed agent", reopen: true},
 		{name: "after the server stops and a checkout gains new work", server: true, late: true, dirty: true,
 			confirmStops: "this project's server and 1 managed agent", reopen: true},
+		{name: "after the server stops and saved attachments cannot be inspected", server: true, late: true,
+			attachmentsUnreadable: true, confirmStops: "this project's server and 1 managed agent"},
 		{name: "after one terminal is removed and a second cannot be removed", server: true, late: true,
 			removeErr: removeErr, confirmStops: "this project's server and 2 managed agents", reopen: true},
 		{name: "after a terminal removal and a connection close fail", server: true, late: true,
@@ -271,6 +274,9 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 				require.NoError(t, os.WriteFile(buildPath, replacement, 0o600))
 				if tc.dirty {
 					require.NoError(t, os.WriteFile(untracked, []byte(checkoutWork), 0o600))
+				}
+				if tc.attachmentsUnreadable {
+					require.NoError(t, os.WriteFile(state.AttachmentsDir(), []byte("keep this file"), 0o600))
 				}
 			}
 			var events []string
@@ -329,6 +335,10 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 				assert.ErrorContains(t, err, "stop Highbay terminal t2")
 				assert.Contains(t, events, "hc.rm:t1")
 				assert.NotContains(t, events, "hc.rm:t2")
+			case tc.attachmentsUnreadable:
+				require.ErrorContains(t, err, state.AttachmentsDir())
+				assert.ErrorContains(t, err, "To try the reset again, run highbay reset and review the current state.")
+				assert.FileExists(t, state.AttachmentsDir())
 			case tc.stopRefused:
 				require.ErrorContains(t, err, "could not confirm that this project's server stopped")
 				assert.NotContains(t, events, "hc.list:all")
