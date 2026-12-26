@@ -142,7 +142,7 @@ export function ExistingRepositoryOpening({
               <span>{featureDetail}</span>
             </Button>
           </div>
-          {stopped === undefined ? null : <p className="discover-finding">Anything you start on this commit waits until you restart {stopped}.</p>}
+          {stopped === undefined ? null : <p className="discover-goals-note">Anything you start on this commit waits until you restart {stopped}.</p>}
         </section>
       ) : view === "feature" ? renderComposer(review?.baseline.op_id) : (
         <section>
