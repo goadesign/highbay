@@ -9862,6 +9862,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s2);
     flex: none;
   }
+  :is(.build-stage-actions, .build-confirm-actions) > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]) {
+    background-color: var(--surface-2);
+    border-color: var(--border-strong);
+    color: var(--muted);
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 1;
+    transform: none;
+  }
   .build-alerts {
     display: grid;
     gap: var(--s2);
@@ -47163,11 +47172,17 @@ if (target === null || !target.isConnected || target.closest("[hidden], [inert]"
 let style = target.ownerDocument.defaultView?.getComputedStyle(target);
 return style === void 0 || style.display !== "none" && style.visibility !== "hidden";
 }
-function fallbackTarget(stage, selector) {
-if (selector === void 0 || !isVisibleTarget(stage)) return null;
-for (let candidate of stage.querySelectorAll(selector))
+function fallbackTarget(stage, selectors) {
+if (selectors === void 0 || !isVisibleTarget(stage)) return null;
+for (let query of selectors)
+for (let candidate of stage.querySelectorAll(query))
 if (isVisibleTarget(candidate)) return candidate;
 return null;
+}
+function resolveFocusFallback(heading, stage, fallbackSelectors) {
+if (isVisibleTarget(heading)) return { target: heading, usedFallback: !1 };
+let target = fallbackTarget(stage, fallbackSelectors);
+return { target, usedFallback: target !== null };
 }
 function useFocusOnRemoval(heading, fallbackSelector) {
 return (0, import_react12.useCallback)((node2) => {
@@ -47179,8 +47194,8 @@ let stage = fallbackSelector === void 0 ? null : node2.closest("main"), bounds =
 queueMicrotask(() => {
 let current = doc.activeElement;
 if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
-let local = isVisibleTarget(heading.current) ? heading.current : null, target = local ?? fallbackTarget(stage, fallbackSelector);
-local === null && wasInView && target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 });
+let selectors = fallbackSelector === void 0 ? void 0 : [fallbackSelector], { target, usedFallback } = resolveFocusFallback(heading.current, stage, selectors);
+usedFallback && wasInView && target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 });
 });
 };
 }, [heading, fallbackSelector]);
@@ -48698,16 +48713,14 @@ buildStatus,
 buildStatusAttention,
 buildStatusPulse = !1,
 buildAddress,
-onPauseBuild,
-pauseBuildDisabled,
-pauseBuildPending = !1,
+pauseBuild,
 pausedBuild,
 onNavigate,
 onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
+let pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
@@ -48751,17 +48764,17 @@ className: "workspace-run-pip",
 ),
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "workspace-run-label", children: buildStatus })
 ] }),
-onPauseBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
+pauseBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
 "button",
 {
 ref: recoverPauseFocus,
 className: "workspace-run-stop",
 type: "button",
 "aria-label": "Pause build",
-disabled: pauseBuildDisabled && !pauseBuildPending,
-"aria-disabled": pauseBuildPending || void 0,
-"aria-busy": pauseBuildPending || void 0,
-onClick: pauseBuildPending ? (event) => event.preventDefault() : onPauseBuild,
+disabled: pauseBuild.state === "unavailable" || pauseBuild.state === "resuming",
+"aria-disabled": pausing || pauseBuild.state === "reconnecting" || void 0,
+"aria-busy": pausing || void 0,
+onClick: pauseBuild.state === "available" ? pauseBuild.run : void 0,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Icon, { name: "pause" }),
 "Pause"
@@ -94900,6 +94913,7 @@ onCollapse,
 onClose,
 returnFocusTo,
 fallbackFocusTo,
+fallbackFocusSelectors,
 back,
 headingRef: hostHeading,
 bodyRef,
@@ -94907,8 +94921,10 @@ sourcePositionKey,
 readingHeader,
 children
 }) {
-let asideRef = (0, import_react26.useRef)(null), ownHeading = (0, import_react26.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react26.useRef)(null), fallbackFocusRef = (0, import_react26.useRef)(fallbackFocusTo);
+let asideRef = (0, import_react26.useRef)(null), ownHeading = (0, import_react26.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react26.useRef)(null), stageRef = (0, import_react26.useRef)(null), fallbackFocusRef = (0, import_react26.useRef)(fallbackFocusTo);
 fallbackFocusRef.current = fallbackFocusTo;
+let fallbackSelectorsRef = (0, import_react26.useRef)(fallbackFocusSelectors);
+fallbackSelectorsRef.current = fallbackFocusSelectors;
 let slotRef = (0, import_react26.useRef)(null), remainingHeading = (0, import_react26.useRef)(void 0), headingID2 = "dp-h-" + import_react26.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react26.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react26.useLayoutEffect)(() => {
 if (sourcePositionKey === void 0 || typeof ResizeObserver > "u") return;
@@ -94916,7 +94932,7 @@ let body = asideRef.current?.querySelector(":scope > .dp-body");
 if (body != null) return preservePaneSource(body);
 }, [sourcePositionKey]), (0, import_react26.useLayoutEffect)(() => {
 let aside = asideRef.current, active = document.activeElement, opener = returnFocusTo instanceof HTMLElement ? returnFocusTo : returnFocusTo?.current;
-openerRef.current = opener ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
+openerRef.current = opener ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null), stageRef.current = openerRef.current?.closest("main") ?? null;
 }, []), (0, import_react26.useLayoutEffect)(() => {
 remainingHeading.current = void 0;
 let id = openDetailSlot(title, sharesRightSlot, openerRef.current, () => headingRef.current);
@@ -94939,7 +94955,7 @@ heading?.checkVisibility({ visibilityProperty: !0 }) && heading.focus({ preventS
 return workspace.addEventListener("focusout", returnToReading), () => workspace.removeEventListener("focusout", returnToReading);
 }, []), (0, import_react26.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
-let opener = openerRef.current, underlying = remainingHeading.current, fallbackRef = fallbackFocusRef.current, fallback = underlying === void 0 && fallbackRef === void 0 ? void 0 : () => underlying?.() ?? fallbackRef?.current ?? null, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
+let opener = openerRef.current, underlying = remainingHeading.current, fallbackRef = fallbackFocusRef.current, fallbackSelectors = fallbackSelectorsRef.current, fallback = underlying === void 0 && fallbackRef === void 0 && fallbackSelectors === void 0 ? void 0 : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors).target, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
 if (underlying === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
 let previousFocus = document.activeElement;
 window.requestAnimationFrame(() => {
@@ -125243,6 +125259,9 @@ setParallelBuilderLimit
 }
 
 var sessionKey = "highbay.session", activityPreferenceKey = "highbay.activity-panel", decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
+function buildRunActionState(availability, targetID, pending, missingAgreementTitle, proposalPending) {
+return availability === "unavailable" || targetID === void 0 || missingAgreementTitle ? "unavailable" : pending?.operation === "pause_build" && pending.payload.target_id === targetID ? "pausing" : pending?.operation === "resume_build" && pending.payload.target_id === targetID ? "resuming" : pending !== void 0 || proposalPending ? "unavailable" : availability;
+}
 function verdictRunKey(address) {
 let selectedRun = address.tab === "evidence" && address.evidenceRunID !== void 0 ? address.evidenceRunID : address.runID;
 return JSON.stringify([address.id, address.runID, selectedRun, address.checkLink]);
@@ -127036,7 +127055,7 @@ renderFindingFiles
 }) {
 let headingRef = (0, import_react43.useRef)(null), setHeading = (0, import_react43.useCallback)((node2) => {
 headingRef.current = node2;
-}, []), recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]"), serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), baselineHeadingID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
+}, []), renderFiles = (files, title) => renderFindingFiles(files, title, headingRef), recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]"), serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), baselineHeadingID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
@@ -127064,7 +127083,7 @@ inFeatureBrief,
 hasUnsavedRequest,
 headingRef: setHeading,
 onRefresh,
-renderFindingFiles
+renderFindingFiles: renderFiles
 }
 );
 let currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", cleanupHeld = baselineAwaitsCleanup(adoption), servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, checkOpID = (cleanupHeld ? baseline?.op_id : void 0) ?? (stopBaseline ?? restartBaseline)?.opID, checkChange = checkOpID === void 0 ? void 0 : checkControls?.changeFor(checkOpID), retryingCleanup = checkChange?.pending === "retry_cleanup", baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : runningCheckFor(adoption, baseline?.op_id), currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? discoverOpening ? void 0 : heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
@@ -127090,7 +127109,7 @@ quietNotes ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Badge, { varia
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: finding.title })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "adoption-finding-detail", children: finding.detail }),
-finding.files.type === "listed" ? renderFindingFiles(finding.files.value, finding.title) : null
+finding.files.type === "listed" ? renderFiles(finding.files.value, finding.title) : null
 ] }, finding.code);
 })
 }
@@ -129822,10 +129841,10 @@ waiting,
 preparing,
 onNavigate,
 readyToAdd,
-busy = !1,
+availability,
 onStart
 }) {
-let [changeToSetAside, setChangeToSetAside] = (0, import_react49.useState)(), groups = [
+let busy = availability !== "available", [changeToSetAside, setChangeToSetAside] = (0, import_react49.useState)(), groups = [
 { title: "Waiting requests", agreements: waiting, start: onStart, readyToAdd, restoresReadingPlace: !0 },
 { title: "Preparing the next build", agreements: preparing }
 ];
@@ -129883,14 +129902,14 @@ SetAsideDialog,
 {
 selection: changeToSetAside,
 waiting: [...waiting, ...preparing],
-busy,
+availability,
 onClose: () => setChangeToSetAside(void 0)
 }
 )
 ] });
 }
-function BuildRequestsView({ build, included, setAside: setAside2, busy, onNavigate }) {
-let [selection, select] = (0, import_react49.useState)();
+function BuildRequestsView({ build, included, setAside: setAside2, availability, onNavigate }) {
+let busy = availability !== "available", [selection, select] = (0, import_react49.useState)();
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(WorkspaceStage, { children: /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(WorkspaceLink, { address: build ?? { kind: "project" }, onNavigate, children: build === void 0 ? "Back to Work" : "Back to Build" }) }),
@@ -129906,7 +129925,7 @@ onSetAside: busy ? void 0 : select
 ),
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(ProjectSetAside, { agreements: setAside2, onNavigate, busy })
 ] }) }),
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(SetAsideDialog, { selection, busy, onClose: () => select(void 0) })
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(SetAsideDialog, { selection, availability, onClose: () => select(void 0) })
 ] });
 }
 function ProjectSetAside({ agreements, onNavigate, busy }) {
@@ -129932,7 +129951,7 @@ children: "Resume"
 ] }, item.id)) })
 ] });
 }
-function PauseBuildDialog({ build, busy, onClose }) {
+function PauseBuildDialog({ build, availability, onClose }) {
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
 ModalDialog,
 {
@@ -129942,7 +129961,7 @@ title: "Pause the active build?",
 onClose,
 footer: /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-confirm-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "primary", onClick: onClose, children: "Keep building" }),
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(BuildConfirmationButton, { availability, onConfirm: () => {
 onClose(), build?.pause();
 }, children: "Pause build" })
 ] }),
@@ -130002,9 +130021,9 @@ testerRecovery,
 onRetryRead,
 recovery,
 controls,
-busy
+availability
 }) {
-let [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), shownRow = (0, import_react49.useRef)({}), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
+let busy = availability !== "available", [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), shownRow = (0, import_react49.useRef)({}), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
 (0, import_react49.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
@@ -130117,7 +130136,7 @@ filesService: files?.serviceKey,
 onSelect: (key) => {
 setFocusPinned(void 0), setManualSelection(key);
 }
-});
+}), resume = controls?.resume, runAction = resume ?? controls?.pause, runState = controls?.state, runPending = runState === "pausing" || runState === "resuming";
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(WorkspaceStage, { layout: "wide", view: "build", motionKey: manualSelection, children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("header", { className: "build-stage-header", children: [
@@ -130131,27 +130150,19 @@ phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== void 0
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Icon, { name: "arrow" })
 ] }) : null,
-controls?.resume !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
+runAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
 Button,
 {
-variant: recovery === void 0 ? "primary" : "secondary",
-disabled: busy && !controls.pending,
-busy: controls.pending,
-onClick: controls.resume,
-children: "Resume build"
-}
-) : controls?.pause === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(
-Button,
-{
-variant: "secondary",
-"aria-label": "Pause build",
-disabled: busy && !controls.pending,
-busy: controls.pending,
-onClick: controls.pause,
-children: [
+variant: resume !== void 0 && recovery === void 0 ? "primary" : "secondary",
+"aria-label": resume === void 0 ? "Pause build" : void 0,
+disabled: runState === "unavailable",
+"aria-disabled": runPending || runState === "reconnecting" || void 0,
+busy: runPending,
+onClick: runState === "available" ? runAction : void 0,
+children: resume === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Icon, { name: "pause" }),
 " Pause"
-]
+] }) : "Resume build"
 }
 )
 ] })
@@ -130377,7 +130388,7 @@ SetAsideDialog,
 {
 selection: changeToSetAside,
 waiting,
-busy,
+availability,
 onClose: () => setChangeToSetAside(void 0)
 }
 )
@@ -130447,7 +130458,7 @@ pending.current = onSelect;
 }
 );
 }
-function SetAsideDialog({ selection, waiting, busy, onClose }) {
+function SetAsideDialog({ selection, waiting, availability, onClose }) {
 let stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside: setAside2 }) => id === selection.id && setAside2?.kind === "waiting" && setAside2.holdsApproval === selection.holdsApproval && setAside2.blocksOrder === selection.blocksOrder), keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", dialog = /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
 ModalDialog,
 {
@@ -130458,7 +130469,7 @@ onClose,
 returnFocusTo: setAsideFocusTarget,
 footer: /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-confirm-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
-stale ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
+stale ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(BuildConfirmationButton, { availability, onConfirm: () => {
 onClose(), selection?.confirm();
 }, children: "Set aside" })
 ] }),
@@ -130475,6 +130486,18 @@ selection.hasDependentChanges ? " You\u2019ll review the requests that depend on
 }
 );
 return typeof document > "u" ? dialog : (0, import_react_dom3.createPortal)(dialog, document.body);
+}
+function BuildConfirmationButton({ availability, onConfirm, children }) {
+return /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: availability === "unavailable",
+"aria-disabled": availability === "reconnecting" || void 0,
+onClick: availability === "available" ? onConfirm : void 0,
+children
+}
+);
 }
 function detailStacked() {
 return window.matchMedia("(max-width: 860px)").matches;
@@ -131122,7 +131145,8 @@ kind: "imports",
 opID: boundaryFiles.baseline.op_id,
 commit: boundaryFiles.baseline.commit,
 opening: { kind: "list" },
-opener: event.currentTarget
+opener: event.currentTarget,
+fallbackFocus: headingRef
 }), children: [
 "Review ",
 boundaryFiles.findings.total,
@@ -131770,7 +131794,7 @@ let marked = new Set(refused), rows = text.split("\n");
 return text.endsWith("\n") && rows.pop(), rows.map((row, index2) => marked.has(index2 + 1) ? { text: row, number: index2 + 1, mark: "finding" } : { text: row, number: index2 + 1 });
 }
 
-var import_jsx_runtime81 = __toESM(require_jsx_runtime());
+var import_jsx_runtime81 = __toESM(require_jsx_runtime()), affectedFilesFallbackSelectors = ["[data-check-destination]", "h1[tabindex='-1'], h2[tabindex='-1']"];
 function affectedFilesKey(selection) {
 let scope = selection.kind === "finding" ? [selection.selection] : [selection.opID, selection.commit];
 return JSON.stringify([selection.kind, ...scope, selection.opening]);
@@ -131810,6 +131834,8 @@ place: "side",
 title: file2 === void 0 ? selection.kind === "finding" ? selection.title : "Affected files" : displayFilePath(file2),
 returnTo: file2 === void 0 || direct ? "Discover" : selection.kind === "finding" ? "affected paths" : "affected files",
 returnFocusTo: selection.opener,
+fallbackFocusTo: selection.fallbackFocus,
+fallbackFocusSelectors: affectedFilesFallbackSelectors,
 bodyRef: body,
 sourcePositionKey: file2,
 onClose,
@@ -132344,7 +132370,7 @@ startRole
 }) {
 let audienceID = (0, import_react58.useId)(), shortcutID = (0, import_react58.useId)(), inputRef = (0, import_react58.useRef)(null), onCloseRef = (0, import_react58.useRef)(onClose);
 onCloseRef.current = onClose;
-let builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), disabled = actionAvailability !== "available", canSend = !busy && !disabled && words.trim() !== "";
+let builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), disabled = actionAvailability !== "available", draftDisabled = busy || actionAvailability === "unavailable", canSend = !busy && !disabled && words.trim() !== "";
 if ((0, import_react58.useEffect)(() => {
 if (!open2) return;
 inputRef.current?.focus({ preventScroll: !0 });
@@ -132391,7 +132417,7 @@ reply === void 0 && words.trim() === "" && suggestions.length > 0 ? /* @__PURE__
 Button,
 {
 variant: "ghost",
-disabled: busy || disabled,
+disabled: draftDisabled,
 onClick: () => {
 onWords(chip.text), window.requestAnimationFrame(() => {
 let el2 = inputRef.current;
@@ -132417,7 +132443,7 @@ message: reply.message,
 onRead: reply.onRead,
 serviceTitles,
 singleServiceKey,
-disabled: busy || disabled,
+disabled: draftDisabled,
 onCancel: () => {
 reply.cancel(), inputRef.current?.focus({ preventScroll: !0 });
 }
@@ -134520,7 +134546,7 @@ disconnected = !1,
 answerHandoff,
 proposalArrival,
 actionAvailability,
-buildBusy,
+buildAvailability,
 buildToPause,
 onClosePauseBuild,
 verdictSetAside,
@@ -134633,7 +134659,7 @@ workspace,
 selected
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime93.jsx)(PauseBuildDialog, { build: buildToPause, busy: buildBusy, onClose: onClosePauseBuild }),
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)(PauseBuildDialog, { build: buildToPause, availability: buildAvailability, onClose: onClosePauseBuild }),
 evidence?.kind === "output" ? /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(
 BaselineOutputPane,
 {
@@ -134711,7 +134737,7 @@ onClose: adoption.closeCleanupStoryReport,
 onRetry: adoption.retryCleanupStoryReport
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime93.jsx)(SetAsideDialog, { selection: verdictSetAside, busy: buildBusy, onClose: onCloseVerdictSetAside }),
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)(SetAsideDialog, { selection: verdictSetAside, availability: buildAvailability, onClose: onCloseVerdictSetAside }),
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(
 CopyRecoveryDialog,
 {
@@ -136867,7 +136893,7 @@ onStartRepair: (commit) => void adoption.startTestRepair(commit),
 onOpenOutput: adoption.openOutput,
 onOpenBaselineOutput: repairShowsCurrentOutput ? void 0 : adoption.openBaselineOutput,
 onRefresh: adoption.recheckRepositoryFindings,
-renderFindingFiles: (files, title) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+renderFindingFiles: (files, title, fallbackFocus) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 RepositoryFindingFiles,
 {
 files,
@@ -136877,7 +136903,8 @@ kind: "finding",
 selection: files.selection,
 title,
 opening,
-opener
+opener,
+fallbackFocus
 })
 }
 )
@@ -137099,8 +137126,8 @@ testFindings,
 testFindingsError,
 buildError,
 subjectError,
-buildBusy,
-buildRunPending,
+buildAvailability,
+buildRunAction,
 disconnected,
 agents,
 serviceTitles,
@@ -137132,7 +137159,7 @@ included: pendingAgreements.map(agreementRow),
 waiting: waitingAgreements,
 buildFocus,
 onNavigate,
-busy: buildBusy,
+availability: buildAvailability,
 offline: disconnected,
 checkNotice,
 testerRecovery,
@@ -137343,7 +137370,7 @@ operation: "check_build_working_copy",
 payload: { target_id: activeTarget.id, review_id: reviewID }
 })
 },
-busy: buildBusy,
+availability: buildAvailability,
 verdict: buildVerdict,
 notice: buildError ?? subjectError ?? void 0,
 onRetryRead: buildError === void 0 && subjectError !== null ? onRefresh : void 0,
@@ -137362,7 +137389,7 @@ BuildTestFindings,
 {
 findings: testFindings?.findings ?? [],
 error: testFindingsError,
-busy: buildBusy,
+busy: buildAvailability !== "available",
 onRetry: onRefresh,
 onMessageTester: () => {
 testerRole !== void 0 ? agents.focusAgentInChannel(testerRole, void 0, team.recent_messages) : agents.openChannel();
@@ -137372,7 +137399,7 @@ testerRole !== void 0 ? agents.focusAgentInChannel(testerRole, void 0, team.rece
 controls: {
 pause: onPauseBuild !== void 0 && !missingAgreementTitle && !verificationUnreadable ? onPauseBuild : void 0,
 resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0,
-pending: buildRunPending
+state: buildRunAction
 },
 recovery,
 addWaiting
@@ -144517,8 +144544,8 @@ address,
 workspace,
 disconnected,
 actionAvailability,
-buildBusy,
-buildRunPending,
+buildAvailability,
+buildRunAction,
 showBuild,
 onPauseBuild,
 heading,
@@ -144589,7 +144616,7 @@ onReplaceNavigate,
 onRefresh,
 onRender,
 onUpdateBuild
-} = props, disabled = actionAvailability !== "available", subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError), { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
+} = props, disabled = actionAvailability !== "available", buildBusy = buildAvailability !== "available", subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError), { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -144628,7 +144655,7 @@ companion
 }
 );
 }
-let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild), latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agreementNames = new Intl.ListFormat("en"), agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
+let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild), latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agreementNames = new Intl.ListFormat("en"), agentsChannelOpen = agentsState.open && agentsState.tab === "channel", agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability;
 if (address.kind === "build-requests")
 return /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
 BuildRequestsView,
@@ -144636,7 +144663,7 @@ BuildRequestsView,
 build: openBuild === void 0 ? void 0 : buildAddress,
 included,
 setAside: setAsideAgreements,
-busy: buildBusy || missingAgreementTitle,
+availability: agreementAvailability,
 onNavigate
 }
 );
@@ -144659,7 +144686,7 @@ waiting: waitingAgreements,
 preparing: preparingAgreements,
 readyToAdd: addWaiting,
 onNavigate,
-busy: buildBusy || missingAgreementTitle,
+availability: agreementAvailability,
 onStart: start
 }
 )
@@ -144720,8 +144747,8 @@ testFindings,
 testFindingsError,
 buildError,
 subjectError: subjectError?.message ?? null,
-buildBusy,
-buildRunPending,
+buildAvailability,
+buildRunAction,
 disconnected,
 agents,
 serviceTitles,
@@ -145720,7 +145747,7 @@ agreementTitles,
 missingAgreementTitle,
 (payload) => void updateBuild({ operation: "set_aside_change", payload }),
 (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement })
-), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, buildRunPending = pendingBuild?.operation === "pause_build" || pendingBuild?.operation === "resume_build", agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
+), buildAvailability = pendingBuild !== void 0 || proposalPending ? "unavailable" : actionAvailability, buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending), agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
 }, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? buildAdmission.message : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
@@ -145778,9 +145805,7 @@ buildStatus: showBuild ? void 0 : barBuild?.label,
 buildStatusAttention: showBuild ? void 0 : barBuild?.attention,
 buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
 buildAddress: showBuild ? void 0 : buildAddress,
-onPauseBuild: showBuild ? void 0 : pauseBuildHandler,
-pauseBuildDisabled: buildBusy || missingAgreementTitle,
-pauseBuildPending: actionAvailability !== "unavailable" && !missingAgreementTitle && pendingBuild?.operation === "pause_build",
+pauseBuild: !showBuild && pauseBuildHandler !== void 0 ? { state: buildRunAction, run: pauseBuildHandler } : void 0,
 pausedBuild: targetProgress?.paused && !showBuild ? buildAddress : void 0,
 disconnected,
 onNavigate: navigate,
@@ -145835,8 +145860,8 @@ onReplaceNavigate: replaceAddress,
 workspace,
 disconnected,
 actionAvailability,
-buildBusy,
-buildRunPending,
+buildAvailability,
+buildRunAction,
 showBuild,
 onPauseBuild: pauseBuildHandler,
 heading,
@@ -145927,7 +145952,7 @@ answerHandoff: answerHandoff?.changeID === current ? answerHandoff : void 0,
 stage,
 disconnected,
 actionAvailability,
-buildBusy,
+buildAvailability,
 buildToPause,
 onClosePauseBuild: () => {
 buildToPause !== void 0 && (buildToPause = void 0, render());

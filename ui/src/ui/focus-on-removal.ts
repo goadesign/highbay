@@ -9,14 +9,32 @@ function isVisibleTarget(target: HTMLElement | null): target is HTMLElement {
   return style === undefined || (style.display !== "none" && style.visibility !== "hidden");
 }
 
-// fallbackTarget resolves a caller-scoped destination selector inside main when
-// the card that owned heading remounted or left the page.
-function fallbackTarget(stage: HTMLElement | null, selector: string | undefined): HTMLElement | null {
-  if (selector === undefined || !isVisibleTarget(stage)) return null;
-  for (const candidate of stage.querySelectorAll<HTMLElement>(selector)) {
-    if (isVisibleTarget(candidate)) return candidate;
+// fallbackTarget resolves caller-scoped destination selectors in priority
+// order inside main when the card that owned heading remounted or left the page.
+function fallbackTarget(
+  stage: HTMLElement | null,
+  selectors: readonly string[] | undefined,
+): HTMLElement | null {
+  if (selectors === undefined || !isVisibleTarget(stage)) return null;
+  for (const query of selectors) {
+    for (const candidate of stage.querySelectorAll<HTMLElement>(query)) {
+      if (isVisibleTarget(candidate)) return candidate;
+    }
   }
   return null;
+}
+
+// resolveFocusFallback keeps focus on the caller's visible heading when it
+// remains mounted, and otherwise falls back to the first visible destination
+// matching fallbackSelectors (in caller priority order) inside the caller's main stage.
+export function resolveFocusFallback(
+  heading: HTMLElement | null,
+  stage: HTMLElement | null,
+  fallbackSelectors: readonly string[] | undefined,
+): { target: HTMLElement | null; usedFallback: boolean } {
+  if (isVisibleTarget(heading)) return { target: heading, usedFallback: false };
+  const target = fallbackTarget(stage, fallbackSelectors);
+  return { target, usedFallback: target !== null };
 }
 
 // useFocusOnRemoval records focus before React detaches the content. Normal
@@ -39,9 +57,9 @@ export function useFocusOnRemoval(heading: RefObject<HTMLElement | null>, fallba
       queueMicrotask(() => {
         const current = doc.activeElement;
         if (active.isConnected || (current !== doc.body && current !== doc.documentElement)) return;
-        const local = isVisibleTarget(heading.current) ? heading.current : null;
-        const target = local ?? fallbackTarget(stage, fallbackSelector);
-        if (local === null && wasInView) target?.scrollIntoView?.({ block: "nearest" });
+        const selectors = fallbackSelector === undefined ? undefined : [fallbackSelector];
+        const { target, usedFallback } = resolveFocusFallback(heading.current, stage, selectors);
+        if (usedFallback && wasInView) target?.scrollIntoView?.({ block: "nearest" });
         target?.focus({ preventScroll: true });
       });
     };

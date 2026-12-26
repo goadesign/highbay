@@ -19,7 +19,9 @@ import type {
 import type { AgentsController } from "./workspace-agents-controller";
 import { CheckNotice } from "./workspace-adoption-cards";
 import type { AdoptionController } from "./workspace-adoption-controller";
-import type { BuildOperation, ProposalArrival, WorkspaceRequest } from "./workspace-route";
+import type {
+  BuildOperation, BuildRunActionState, ProposalArrival, WorkspaceActionAvailability, WorkspaceRequest,
+} from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 
@@ -42,9 +44,8 @@ export interface WorkspaceBuildStageProps {
   testFindingsError?: string;
   buildError?: string;
   subjectError: string | null;
-  buildBusy: boolean;
-  // buildRunPending is true while this build's Pause or Resume request is outstanding.
-  buildRunPending: boolean;
+  buildAvailability: WorkspaceActionAvailability;
+  buildRunAction: BuildRunActionState;
   disconnected: boolean;
   agents: AgentsController;
   serviceTitles: ReadonlyMap<string, string>;
@@ -61,7 +62,7 @@ export function WorkspaceBuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildBusy, buildRunPending, disconnected, agents,
+  buildError, subjectError, buildAvailability, buildRunAction, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
@@ -103,7 +104,7 @@ export function WorkspaceBuildStage({
           waiting={waitingAgreements}
           buildFocus={buildFocus}
           onNavigate={onNavigate}
-          busy={buildBusy}
+          availability={buildAvailability}
           offline={disconnected}
           checkNotice={checkNotice}
           testerRecovery={testerRecovery}
@@ -369,7 +370,7 @@ export function WorkspaceBuildStage({
           payload: { target_id: activeTarget.id, review_id: reviewID },
         }),
       }}
-      busy={buildBusy}
+      availability={buildAvailability}
       verdict={buildVerdict}
       notice={buildError ?? subjectError ?? undefined}
       onRetryRead={buildError === undefined && subjectError !== null ? onRefresh : undefined}
@@ -386,7 +387,7 @@ export function WorkspaceBuildStage({
         <BuildTestFindings
           findings={testFindings?.findings ?? []}
           error={testFindingsError}
-          busy={buildBusy}
+          busy={buildAvailability !== "available"}
           onRetry={onRefresh}
           onMessageTester={() => {
             if (testerRole !== undefined) agents.focusAgentInChannel(testerRole, undefined, team.recent_messages);
@@ -399,7 +400,7 @@ export function WorkspaceBuildStage({
         resume: paused && !missingAgreementTitle && !verificationUnreadable
           ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })
           : undefined,
-        pending: buildRunPending,
+        state: buildRunAction,
       }}
       recovery={recovery}
       addWaiting={addWaiting}

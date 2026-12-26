@@ -422,12 +422,12 @@ export function WorkspaceAdoptionCards({
           onOpenOutput={adoption.openOutput}
           onOpenBaselineOutput={repairShowsCurrentOutput ? undefined : adoption.openBaselineOutput}
           onRefresh={adoption.recheckRepositoryFindings}
-          renderFindingFiles={(files, title) => (
+          renderFindingFiles={(files, title, fallbackFocus) => (
             <RepositoryFindingFiles
               files={files}
               disabled={disabled}
               onOpen={(opening, opener) => adoption.openAffectedFiles({
-                kind: "finding", selection: files.selection, title, opening, opener,
+                kind: "finding", selection: files.selection, title, opening, opener, fallbackFocus,
               })}
             />
           )}

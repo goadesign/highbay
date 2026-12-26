@@ -2759,7 +2759,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -6055,6 +6055,21 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.ok(runningCardHeading !== null, "running check renders the repository card heading");
       assert.equal(doc.activeElement === runningCardHeading && doc.activeElement !== briefHeading(), true,
         "auto-closing output pane after lost opener returns focus to the owning repository card heading");
+
+      // WorkspaceAdoptionCards forwards AdoptionPanel's card heading ref into openAffectedFiles.
+      const listedFinding = {
+        code: "unmarked_generated_files", severity: "warning",
+        title: "Unmarked generated files", detail: "Generated Go files lack markers.",
+        files: { type: "listed", value: { selection: "warn-gen", total: 2, preview: [{ path: "gen/a.go", regular: true }] } },
+      };
+      await show({ ...passed, repository: { ...passed.repository, findings: [listedFinding] } }, undefined);
+      await press("Review affected paths");
+      assert.equal(controller.state.evidence?.kind, "affected_files", "finding link opens affected files evidence");
+      assert.equal(
+        controller.state.evidence?.selection.fallbackFocus?.current === doc.querySelector(".adoption-card h2[data-check-destination]"),
+        true,
+        "WorkspaceAdoptionCards wires AdoptionPanel's heading ref as AffectedFilesPane fallbackFocus",
+      );
     } finally {
       await React.act(() => root.unmount());
       window.close();
@@ -6670,7 +6685,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "project" },
@@ -6859,7 +6874,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "project" },
@@ -7243,12 +7258,14 @@ test("a migration ready to plan offers Request migration plan once on Discover a
     assert.equal(filesButton === undefined, false, "the review opener");
     await React.act(() => filesButton.click());
     assert.equal(opened.length, 1);
-    const [{ opener, ...selection }] = opened;
+    const [{ opener, fallbackFocus, ...selection }] = opened;
     // The selection comes from the page's module context, so compare its fields as values.
     assert.deepEqual(Object.keys(selection), ["kind", "opID", "commit", "opening"]);
     assert.deepEqual([selection.kind, selection.opID, selection.commit, selection.opening.kind],
       ["imports", "b".repeat(32), startCommit, "list"]);
     assert.equal(opener === filesButton, true, "focus returns to the opener");
+    assert.equal(fallbackFocus?.current === window.document.querySelector(".repair-card h2"), true,
+      "migration affected-files opener passes its card heading ref as fallbackFocus");
 
     // While its reply is pending, the pressed action keeps focus as a busy
     // button and a press sends nothing more (Enter and Space press it the
@@ -10239,7 +10256,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ],
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -10426,7 +10443,7 @@ test("build preparation steps stream live progress across initial and successor 
     included: [],
     waiting: [],
     proposals: [],
-    busy: false,
+    availability: "available",
     onNavigate: () => {},
   }));
   assert.ok(html.includes('class="build-list"') && html.includes('class="build-detail"'),
@@ -10444,8 +10461,8 @@ test("build preparation steps stream live progress across initial and successor 
     included: [],
     waiting: [],
     proposals: [],
-    controls: { title: "Build", resume: () => {} },
-    busy: false,
+    controls: { state: "available", resume: () => {} },
+    availability: "available",
     onNavigate: () => {},
   }));
   assert.ok(pausedHtml.includes("Build paused") && !pausedHtml.includes("preparing working copies and build agents automatically"),
@@ -10462,7 +10479,7 @@ test("build preparation steps stream live progress across initial and successor 
     waiting: [],
     proposals: [],
     recovery: { reason: "git error", action: "Retry setup", recover: () => {} },
-    busy: false,
+    availability: "available",
     onNavigate: () => {},
   }));
   assert.ok(stoppedHtml.includes("Setup stopped") && stoppedHtml.includes("git error") && stoppedHtml.includes("Retry setup") &&
@@ -11167,7 +11184,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     stageAgents: [],
     working: new Set(["builder-1"]),
     disabled: false,
-    buildBusy: false,
+    buildAvailability: "available",
     buildToPause: undefined,
     onClosePauseBuild: () => {},
     verdictSetAside: undefined,
@@ -11344,7 +11361,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -14222,7 +14239,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     },
     disconnected: false,
     actionAvailability: "available",
-    buildBusy: false,
+    buildAvailability: "available",
     showBuild: false,
     heading: undefined,
     buildAddress: { kind: "build" },
@@ -15172,7 +15189,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.equal(staleBuildHtml.includes("Stale previous target work"), false,
     "Build detail pane suppresses progress scoped outside the active build target");
@@ -15193,7 +15210,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.equal(validMemberHtml.includes("Valid second agreement work"), false,
     "Build detail keeps live assignments in the activity panel");
@@ -15218,7 +15235,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onNavigate: () => {},
     onFocusAgent: () => {},
     onOpenTerminal: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(activeServiceHtml.includes('role="tablist"') && activeServiceHtml.includes('role="tabpanel"'),
     "BuildView renders accessible List-Detail tablist and tabpanel");
@@ -15245,7 +15262,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(waitingForTestsHtml.includes('data-build-row="tests"') && waitingForTestsHtml.includes(">Tester</button>"),
     "auto-follow selects active Acceptance tests row once services are checked");
@@ -15268,7 +15285,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(blockedHtml.includes("Needs permission"), "the stage reports the blocked slice");
   assert.equal(blockedHtml.includes("Open terminal"), false, "the stage leaves the terminal action with Activity and Needs you");
@@ -15282,7 +15299,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.doesNotMatch(settledHtml, /Stopped with error|Reported an error|Agent error/,
     "checked service row suppresses stale worker error indicator");
@@ -15308,7 +15325,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Run #2"),
     "running verification auto-selects Verify and displays current attempt number");
@@ -15333,7 +15350,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Run #2") &&
     passedHtml.includes("Review result") && !passedHtml.includes("Try it live"),
@@ -15369,7 +15386,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     proposals: [],
     offline: true,
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   assert.equal(offlineHtml.includes('data-animated="true"'), false,
     "offline BuildView disables pulsing pipeline animation");
@@ -17084,7 +17101,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     testFindingsError: undefined,
     buildError: undefined,
     subjectError: null,
-    buildBusy: false,
+    buildAvailability: "available",
     disconnected: false,
     workspace: {
       version: "v1",
@@ -17745,7 +17762,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
     buildError: "Docker daemon is still starting",
     subjectError: null,
-    buildBusy: false,
+    buildAvailability: "available",
     disconnected: false,
     agents: {
       state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
@@ -17929,7 +17946,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     proposals: [],
     serviceTitles,
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   }));
   const ordersTerminalRow = errorDetailHtml.split('<div class="workspace-actions">').slice(1)
     .map((row) => row.split("</div>")[0]).find((row) => row.includes(">Open terminal<"));
@@ -18425,7 +18442,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
         work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
         buildError: "Docker daemon is still starting",
         subjectError: null,
-        buildBusy: false,
+        buildAvailability: "available",
         disconnected: false,
         agents: {
           state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
@@ -18717,7 +18734,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     waiting: [],
     proposals: [],
     onNavigate: () => {},
-    busy: false,
+    availability: "available",
   };
   assert.ok(
     renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: false }))
@@ -19025,7 +19042,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       id: "catalog", title: "Catalog", detail: "Being built", checked: false,
       active: true, conflicts: [], builder: externalRole,
     }],
-    included: [], waiting: [], proposals: [], onNavigate: () => {}, busy: false,
+    included: [], waiting: [], proposals: [], onNavigate: () => {}, availability: "available",
   }));
   assert.match(buildCardHtml, /class="build-detail-model">in your session</,
     "Build identifies a worker attached from the user's own session");
@@ -19760,37 +19777,61 @@ test("Project channel and live workspace rows preserve reading and focus", async
         const paneBundle = paneMod.exports;
         paneBundle.reportAgentsDocked(true);
         const fallbackRef = { current: null };
-        const renderPanes = ({ showOpener, showUnderlying, showTop }) => React.act(() => {
-          root.render(React.createElement("div", null,
-            React.createElement("h2", { id: "card-fallback", tabIndex: -1, ref: (el) => { fallbackRef.current = el; } }, "Card heading"),
+        const orderedFallback = ["[data-check-destination]", "h1[tabindex='-1'], h2[tabindex='-1']"];
+        const renderPanes = ({
+          showOpener, disableOpener = false, showCard = true, showStageDestination = true, showUnderlying, showTop, fallbackSelectors,
+        }) => React.act(() => {
+          root.render(React.createElement("main", null,
+            React.createElement("h1", { id: "plain-stage-heading", tabIndex: -1 }, "Plain stage heading"),
+            showStageDestination
+              ? React.createElement("h2", { id: "stage-fallback", tabIndex: -1, "data-check-destination": "" }, "Stage destination")
+              : null,
+            showCard ? React.createElement("h2", { id: "card-fallback", tabIndex: -1, "data-check-destination": "",
+              ref: (el) => { fallbackRef.current = el; } }, "Card heading") : null,
             React.createElement("button", { id: "outside-control" }, "Outside"),
-            showOpener ? React.createElement("button", { id: "top-opener" }, "Open top") : null,
+            showOpener ? React.createElement("button", { id: "top-opener", disabled: disableOpener }, "Open top") : null,
             showUnderlying ? React.createElement(paneBundle.DetailPane, {
               place: "side", title: "Underlying detail", returnTo: "work", onClose: () => {},
             }, React.createElement("p", null, "Underlying")) : null,
             showTop ? React.createElement(paneBundle.DetailPane, {
               place: "side", title: "Top detail", returnTo: "work", onClose: () => {},
-              fallbackFocusTo: fallbackRef,
+              fallbackFocusTo: fallbackRef, fallbackFocusSelectors: fallbackSelectors,
             }, React.createElement("p", null, "Top")) : null,
           ));
         });
-        for (const { description, showOpener, showUnderlying, moveFocus, expected } of [
+        for (const {
+          description, showOpener, disableOpener, showCard = true, showStageDestination = true,
+          showUnderlying, fallbackSelectors, moveFocus, expected,
+        } of [
           { description: "connected opener takes priority", showOpener: true, showUnderlying: true,
             expected: "#top-opener" },
-          { description: "underlying pane takes priority over the fallback", showOpener: false, showUnderlying: true,
+          { description: "underlying pane takes priority over fallbackFocusTo and fallbackFocusSelectors",
+            showOpener: true, disableOpener: true, showUnderlying: true, fallbackSelectors: orderedFallback,
             expected: ".dp h2" },
+          { description: "disabled opener falls back to card heading over earlier stage destination",
+            showOpener: true, disableOpener: true, showUnderlying: false, fallbackSelectors: orderedFallback,
+            expected: "#card-fallback" },
           { description: "card heading is used when both earlier targets disappear", showOpener: false,
             showUnderlying: false, expected: "#card-fallback" },
-          { description: "closing leaves focus moved outside the pane", showOpener: false, showUnderlying: false,
-            moveFocus: "#outside-control", expected: "#outside-control" },
+          { description: "marked stage destination outranks an earlier focusable heading",
+            showOpener: false, showCard: false, showStageDestination: true, showUnderlying: false,
+            fallbackSelectors: orderedFallback, expected: "#stage-fallback" },
+          { description: "surviving focusable heading is used only when no marked destination remains",
+            showOpener: false, showCard: false, showStageDestination: false, showUnderlying: false,
+            fallbackSelectors: orderedFallback, expected: "#plain-stage-heading" },
+          { description: "pane without fallbackFocusSelectors ignores stage destinations when card heading is absent",
+            showOpener: false, showCard: false, showStageDestination: true, showUnderlying: false, expected: "body" },
+          { description: "closing leaves focus moved outside the pane", showOpener: false, showCard: false,
+            showStageDestination: false, showUnderlying: false,
+            fallbackSelectors: orderedFallback, moveFocus: "#outside-control", expected: "#outside-control" },
         ]) {
-          renderPanes({ showOpener: true, showUnderlying, showTop: false });
+          renderPanes({ showOpener: true, showCard: true, showStageDestination: true, showUnderlying, showTop: false, fallbackSelectors });
           React.act(() => host.querySelector("#top-opener").focus());
-          renderPanes({ showOpener: true, showUnderlying, showTop: true });
+          renderPanes({ showOpener: true, showCard: true, showStageDestination: true, showUnderlying, showTop: true, fallbackSelectors });
           if (moveFocus !== undefined) React.act(() => host.querySelector(moveFocus).focus());
-          renderPanes({ showOpener, showUnderlying, showTop: true });
-          renderPanes({ showOpener, showUnderlying, showTop: false });
-          const destination = host.querySelector(expected);
+          renderPanes({ showOpener, disableOpener, showCard, showStageDestination, showUnderlying, showTop: true, fallbackSelectors });
+          renderPanes({ showOpener, disableOpener, showCard, showStageDestination, showUnderlying, showTop: false, fallbackSelectors });
+          const destination = expected === "body" ? dom.window.document.body : host.querySelector(expected);
           assert.ok(destination !== null, description);
           assert.equal(dom.window.document.activeElement === destination, true, description);
         }
@@ -20808,7 +20849,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       waiting: [],
       proposals: [],
       onNavigate: () => {},
-      busy: false,
+      availability: "available",
     };
 
     // 1. Initial auto-follow picks blocked Loans row, retaining its checklist motionless.
@@ -21302,54 +21343,75 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "All services are checked and acceptance tests are accepted. Verification runs automatically after you resume.",
     ], "a paused Verify says what resuming starts");
 
-    // 10c. Pause and Resume are one control. While its own request is out it
-    //      keeps focus and ignores presses; after a refusal or the reply it is
-    //      the same focused control. Other pending work disables it.
+    // 10c. Pause and Resume share a control. Its own request and a temporary
+    //      reconnect keep focus through a refusal. A replacement target or
+    //      other pending work cannot claim its request.
+    const { buildRunActionState } = bundleModule("src/workspace-route.ts");
+    const pendingPause = { operation: "pause_build", payload: { target_id: "tgt-pause" } };
+    const pendingResume = { ...pendingPause, operation: "resume_build" };
+    assert.deepEqual([
+      buildRunActionState("reconnecting", "tgt-pause", pendingPause, false, false),
+      buildRunActionState("reconnecting", "tgt-pause", pendingResume, false, false),
+      buildRunActionState("reconnecting", "tgt-pause", undefined, false, false),
+      buildRunActionState("available", "tgt-older", pendingPause, false, false),
+      buildRunActionState("available", "tgt-pause", { operation: "finish_build_setup", payload: {} }, false, false),
+      buildRunActionState("available", "tgt-pause", undefined, false, true),
+      buildRunActionState("unavailable", "tgt-pause", pendingPause, false, false),
+      buildRunActionState("available", "tgt-pause", pendingPause, true, false),
+    ], ["pausing", "resuming", "reconnecting", "unavailable", "unavailable", "unavailable", "unavailable", "unavailable"],
+    "only an outstanding Pause or Resume for the current eligible target is pending");
     const presses = [];
     const runControl = () => host.querySelector(".build-stage-actions button");
-    const renderRun = (paused, pending, busy) => React.act(() => {
+    const renderRun = (paused, state) => React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...pauseProps, key: "run", paused, busy,
-        controls: paused ? { resume: () => presses.push("resume"), pending } : { pause: () => presses.push("pause"), pending },
+        ...pauseProps, key: "run", paused,
+        availability: state === "pausing" || state === "resuming" ? "unavailable" : state,
+        controls: paused ? { resume: () => presses.push("resume"), state } : { pause: () => presses.push("pause"), state },
       }));
     });
     const runState = (control) => [runControl() === control, dom.window.document.activeElement === control,
-      control.textContent.trim(), control.disabled, control.getAttribute("aria-busy")];
-    renderRun(false, false, false);
+      control.textContent.trim(), control.disabled, control.getAttribute("aria-disabled"), control.getAttribute("aria-busy")];
+    renderRun(false, "available");
     const control = runControl();
     control.focus();
-    renderRun(false, true, true);
+    renderRun(false, "pausing");
     React.act(() => { control.click(); });
-    const pending = runState(control);
-    renderRun(false, false, false);
-    const refused = runState(control);
-    renderRun(true, false, false);
+    const pausing = runState(control);
+    renderRun(false, "reconnecting");
+    React.act(() => { control.click(); });
+    const pauseRefused = runState(control);
+    renderRun(true, "available");
     const resumable = runState(control);
-    renderRun(true, false, true);
-    assert.deepEqual([pending, refused, resumable, control.disabled, presses], [
-      [true, true, "Pause", false, "true"],
-      [true, true, "Pause", false, null],
-      [true, true, "Resume build", false, null],
-      true, [],
-    ], "a pending Pause keeps focus and ignores presses until the same control offers Resume");
+    renderRun(true, "resuming");
+    const resuming = runState(control);
+    renderRun(true, "reconnecting");
+    React.act(() => { control.click(); });
+    const resumeRefused = runState(control);
+    renderRun(true, "available");
+    React.act(() => { control.click(); });
+    renderRun(true, "unavailable");
+    assert.deepEqual([pausing, pauseRefused, resumable, resuming, resumeRefused, control.disabled, presses], [
+      [true, true, "Pause", false, "true", "true"],
+      [true, true, "Pause", false, "true", null],
+      [true, true, "Resume build", false, null, null],
+      [true, true, "Resume build", false, "true", "true"],
+      [true, true, "Resume build", false, "true", null],
+      true, ["resume"],
+    ], "the same focused control stays inert through refused Pause and Resume requests until reconnect completes");
 
-    // 10d. Top-bar Pause in WorkspaceBar stays focusable and inert only while
-    //      its own pause request is pending, stays focused on refusal, moves
-    //      focus to the Build paused link on success, uses native disabled for
-    //      other unavailable states, and never steals moved focus.
+    // 10d. Top-bar Pause keeps focus through pending and a refused request
+    //      during reconnect, then passes focus to Build paused on success.
     const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
     const topBarPresses = [];
     const buildAddr = { kind: "build" };
-    const renderTopBar = ({ paused = false, pauseDisabled = false, pausePending = false } = {}) => React.act(() => {
+    const renderTopBar = ({ paused = false, state = "available" } = {}) => React.act(() => {
       root.render(React.createElement(WorkspaceBar, {
         project: "Orders",
         disconnected: false,
         address: { kind: "project" },
         buildStatus: paused ? undefined : "Building",
         buildAddress: paused ? undefined : buildAddr,
-        onPauseBuild: paused ? undefined : () => topBarPresses.push("pause"),
-        pauseBuildDisabled: pauseDisabled,
-        pauseBuildPending: pausePending,
+        pauseBuild: paused ? undefined : { state, run: () => topBarPresses.push("pause") },
         pausedBuild: paused ? buildAddr : undefined,
         onNavigate: () => {},
         onNewChange: () => {},
@@ -21360,31 +21422,31 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     renderTopBar();
     const topPause = host.querySelector("button.workspace-run-stop");
     topPause.focus();
-    renderTopBar({ pauseDisabled: true, pausePending: true });
+    renderTopBar({ state: "pausing" });
     React.act(() => { topPause.click(); });
-    const topPending = [
+    const readTopPause = () => [
+      host.querySelector("button.workspace-run-stop") === topPause,
       dom.window.document.activeElement === topPause,
       topPause.disabled,
       topPause.getAttribute("aria-disabled"),
       topPause.getAttribute("aria-busy"),
       topBarPresses.length,
     ];
-    // Refusal clears pending and keeps focus on the interactive Pause button.
-    renderTopBar({ pauseDisabled: false, pausePending: false });
-    const topRefused = [
-      dom.window.document.activeElement === topPause,
-      topPause.disabled,
-      topPause.getAttribute("aria-disabled"),
-      topPause.getAttribute("aria-busy"),
-    ];
-    // Unrelated disabled state still uses native disabled.
-    renderTopBar({ pauseDisabled: true, pausePending: false });
-    const topOtherDisabled = [topPause.disabled, topPause.getAttribute("aria-busy")];
+    const topPending = readTopPause();
+    renderTopBar({ state: "reconnecting" });
+    React.act(() => { topPause.click(); });
+    const topRefused = readTopPause();
+    renderTopBar();
+    const topRecovered = readTopPause();
+    const topOtherDisabled = ["unavailable", "resuming"].map((state) => {
+      renderTopBar({ state });
+      return [topPause.disabled, topPause.getAttribute("aria-busy")];
+    });
     // Success removes Pause and hands focus to the mounted Build paused link.
-    renderTopBar({ pauseDisabled: false, pausePending: false });
+    renderTopBar();
     const topPauseBeforeSuccess = host.querySelector("button.workspace-run-stop");
     topPauseBeforeSuccess.focus();
-    renderTopBar({ pauseDisabled: true, pausePending: true });
+    renderTopBar({ state: "pausing" });
     await React.act(async () => {
       renderTopBar({ paused: true });
       await nextTurn();
@@ -21392,20 +21454,21 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const pausedLink = [...host.querySelectorAll("a.workspace-link")].find((a) => a.textContent.trim() === "Build paused");
     const topSucceeded = [pausedLink !== undefined, dom.window.document.activeElement === pausedLink];
     // Moving focus elsewhere before success preserves the user's focus.
-    renderTopBar({ pauseDisabled: false, pausePending: false });
+    renderTopBar();
     const refButton = host.querySelector('button[aria-label="Reference"]');
     refButton.focus();
     await React.act(async () => {
       renderTopBar({ paused: true });
       await nextTurn();
     });
-    assert.deepEqual([topPending, topRefused, topOtherDisabled, topSucceeded, dom.window.document.activeElement === refButton], [
-      [true, false, "true", "true", 0],
-      [true, false, null, null],
-      [true, null],
+    assert.deepEqual([topPending, topRefused, topRecovered, topOtherDisabled, topSucceeded, dom.window.document.activeElement === refButton], [
+      [true, true, false, "true", "true", 0],
+      [true, true, false, "true", null, 0],
+      [true, true, false, null, null, 0],
+      [[true, null], [true, null]],
       [true, true],
       true,
-    ], "top-bar Pause keeps focus only while its own pause is pending, reaches Build paused on success, and preserves moved focus");
+    ], "top-bar Pause keeps focus through a refusal during reconnect, reaches Build paused on success, and preserves moved focus");
 
     // 6d. One Builder checked catalog and now repairs loans, while the Tester
     //     that already submitted its tests waits on a permission prompt. Both
@@ -21463,7 +21526,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           service_contracts: [{ service_key: "catalog", title: "Catalog" }, { service_key: "loans", title: "Loans" }],
           flows: [], areas: [], services_views: [], proposal_flow_keys: [],
         } },
-        testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+        testFindings: null, subjectError: null, buildAvailability: "available", buildRunAction: "available", disconnected: false,
         workspace: {
           version: "v1",
           open_build: { change_id: "chg-lib", request_revision: "r1", total_slices: 2, checked_slices: 1, target_progress: target },
@@ -22593,7 +22656,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       test_writer: { tests: { state: "accepted" } },
     },
     subjectError: null,
-    buildBusy: false,
+    buildAvailability: "available",
     disconnected: false,
     agents: { state: { open: false, tab: "channel" }, openTerminal: () => {}, focusAgentInChannel: () => {} },
     serviceTitles: new Map([["catalog", "Catalog"]]),
@@ -24757,19 +24820,20 @@ test("Check again on a blocked commit says so once its own read still finds the 
     const root = createRoot(dom.window.document.getElementById("root"));
     // Each Check again read stays open until the test settles it.
     const reads = [];
+    let blockerFallback;
     // Each workspace read returns a new adoption object, as a refresh does.
-    const read = (commit = "1".repeat(40)) => ({
+    const read = (commit = "1".repeat(40), files = noFindingFiles) => ({
       repository: {
         class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
         main_packages: [],
-        findings: [{ code: "go_work_present", severity: "blocker", title: "Go workspace files", detail: "Found go.work.", files: noFindingFiles }],
+        findings: [{ code: "go_work_present", severity: "blocker", title: "Go workspace files", detail: "Found go.work.", files }],
       },
       next_action: "resolve_findings",
     });
     const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
       onRunBaseline: () => {}, onOpenOutput: () => {}, onOpenBaselineOutput: () => {}, onStartRepair: () => {},
-      renderFindingFiles: () => null,
+      renderFindingFiles: (_files, _title, fallbackFocus) => { blockerFallback = fallbackFocus; return null; },
       onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
     })));
     // settle answers one read and waits for React to apply the panel's update.
@@ -24807,6 +24871,11 @@ test("Check again on a blocked commit says so once its own read still finds the 
     assert.equal(button().textContent, "Check again");
     assert.equal(status(), "", "a check whose read was not shown says nothing");
 
+    // RepositoryBlockers receives AdoptionPanel's bound heading ref through renderFindingFiles.
+    show(read("1".repeat(40), { type: "listed", value: { selection: "block-work", total: 1, preview: [{ path: "go.work", regular: true }] } }));
+    assert.equal(blockerFallback?.current === dom.window.document.querySelector(".adoption-blockers h1[data-check-destination]"),
+      true, "RepositoryBlockers forwards its heading ref via AdoptionPanel's renderFindingFiles binding");
+
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
@@ -24842,11 +24911,24 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     let failNext = true;
     let rechecked = false;
     const onClose = () => root.render(null);
+    const main = document.createElement("main");
+    const stageHeading = document.createElement("h1");
+    stageHeading.tabIndex = -1;
+    stageHeading.setAttribute("data-check-destination", "");
+    stageHeading.textContent = "Stage destination";
+    const cardHeading = document.createElement("h2");
+    cardHeading.tabIndex = -1;
+    cardHeading.setAttribute("data-check-destination", "");
+    cardHeading.textContent = "Card heading";
     const opener = document.createElement("button");
-    document.body.append(opener);
+    main.append(stageHeading, cardHeading, opener);
+    document.body.append(main);
     opener.focus();
     const props = {
-      selection: { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "list" }, opener },
+      selection: {
+        kind: "finding", selection: "warn-gen", title: "Unmarked generated files",
+        opening: { kind: "list" }, opener, fallbackFocus: { current: cardHeading },
+      },
       actionAvailability: "available", onClose, onRecheck: () => { rechecked = true; },
       request: async (operation, payload) => {
         requests.push({ operation, ...payload });
@@ -24959,6 +25041,69 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     await React.act(async () => document.querySelector('button[aria-label="Back to affected paths"]').click());
     assert.deepEqual(pagePaths(), [], "a stale file read invalidates its parent list");
     assert.equal(document.activeElement === button("Check again"), true, "Back focuses the recovery action for the replaced list");
+
+    // Closing AffectedFilesPane while reconnect disables its opener focuses cardHeading over stageHeading,
+    // clears the previous search draft on reopen, falls back to stageHeading without fallbackFocus, and preserves moved focus.
+    await React.act(async () => root.render(null));
+    opener.focus();
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, { ...props, key: "reconnect-esc" })));
+    const reconnectInput = document.querySelector('input[aria-label="Find a path"]');
+    reconnectInput.attachEvent = () => {};
+    reconnectInput.detachEvent = () => {};
+    await React.act(() => {
+      reconnectInput.focus();
+      setValue.call(reconnectInput, "stale-draft");
+      reconnectInput.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+    opener.disabled = true;
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, {
+      ...props, key: "reconnect-esc", actionAvailability: "reconnecting",
+    })));
+    await React.act(async () => {
+      document.querySelector(".dp h2").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    assert.equal(document.activeElement === cardHeading && document.activeElement !== stageHeading, true,
+      "Escape during reconnect focuses fallbackFocus heading over earlier stage destination");
+    opener.disabled = false;
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, { ...props, key: "reopen-clean" })));
+    assert.equal(document.querySelector('input[aria-label="Find a path"]').value, "",
+      "reopening AffectedFilesPane after Escape clears the previous search draft");
+
+    const embeddedOpener = document.createElement("button");
+    const plainHeading = document.createElement("h1");
+    plainHeading.tabIndex = -1;
+    plainHeading.textContent = "Request a change";
+    main.prepend(plainHeading);
+    main.append(embeddedOpener);
+    embeddedOpener.focus();
+    await React.act(async () => root.render(null));
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, {
+      ...props, key: "stage-fallback",
+      selection: { kind: "finding", selection: "warn-gen", title: "Embedded review", opening: { kind: "list" }, opener: embeddedOpener },
+    })));
+    embeddedOpener.remove();
+    await React.act(async () => {
+      document.querySelector(".dp h2").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    assert.equal(document.activeElement === stageHeading && document.activeElement !== plainHeading, true,
+      "marked stage destination beats an earlier unmarked focusable heading when an embedded opener unmounts");
+
+    // When no marked destination remains in main, AffectedFilesPane falls back to the surviving focusable heading.
+    const unmarkedOpener = document.createElement("button");
+    main.append(unmarkedOpener);
+    unmarkedOpener.focus();
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, {
+      ...props, key: "unmarked-heading-fallback",
+      selection: { kind: "finding", selection: "warn-gen", title: "Embedded review", opening: { kind: "list" }, opener: unmarkedOpener },
+    })));
+    stageHeading.remove();
+    cardHeading.remove();
+    unmarkedOpener.remove();
+    await React.act(async () => {
+      document.querySelector(".dp h2").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    assert.equal(document.activeElement === plainHeading, true,
+      "when no marked destination survives, AffectedFilesPane focuses the surviving focusable heading in main");
   } finally {
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
@@ -25025,7 +25170,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     heading: "Building", phase: "implementing", preparationSteps: [],
     services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
     included: [], waiting: [],
-    proposals: [], busy, onNavigate: () => {},
+    proposals: [], availability: busy ? "unavailable" : "available", onNavigate: () => {},
     copyReviews: {
       requests: [{ review: saved, worker: { role: "builder", handle: "orders", service_key: "orders" } }, ...additional],
       recheck: () => {},
@@ -25572,7 +25717,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     agreementRow: () => ({ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }),
     included: [{ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }],
     waitingAgreements: [], work: buildStageWork(progress(targetID), saved, roles, []),
-    buildDesign: null, testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+    buildDesign: null, testFindings: null, subjectError: null, buildAvailability: "available", disconnected: false,
     workspace: workspace(targetID, startedAt), serviceTitles: new Map([["orders", "Orders"], ["shipments", "Shipments"]]),
     agents, onNavigate() {}, onRefresh() {}, onUpdateBuild() {},
   });

@@ -4,7 +4,7 @@ import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "re
 import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
-  BaselineTestFailure, DependencyFloorBlock, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
+  BaselineTestFailure, DependencyFloorBlock, RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
   baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
@@ -77,7 +77,11 @@ interface AdoptionPanelProps {
   // resolves true once that read, or a later read of the same page that
   // replaced it, is shown.
   onRefresh: () => Promise<boolean>;
-  renderFindingFiles: FindingFilesRenderer;
+  renderFindingFiles: (
+    files: RepositoryFindingFileSummary,
+    title: string,
+    fallbackFocus: React.RefObject<HTMLElement | null>,
+  ) => React.ReactNode;
 }
 
 // DependencyUpdate shows the dependency versions that block design evaluation.
@@ -148,6 +152,9 @@ export function AdoptionPanel({
 }: AdoptionPanelProps) {
   const headingRef = useRef<HTMLElement>(null);
   const setHeading = useCallback((node: HTMLElement | null) => { headingRef.current = node; }, []);
+  // Bind the card heading once so both normal findings and RepositoryBlockers
+  // return keyboard focus here when an opener becomes unavailable or unmounts.
+  const renderFiles: FindingFilesRenderer = (files, title) => renderFindingFiles(files, title, headingRef);
   const recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]");
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
@@ -168,7 +175,7 @@ export function AdoptionPanel({
     return (
       <RepositoryBlockers adoption={adoption} blockers={blockers} disabled={disabled}
         inFeatureBrief={inFeatureBrief} hasUnsavedRequest={hasUnsavedRequest} headingRef={setHeading}
-        onRefresh={onRefresh} renderFindingFiles={renderFindingFiles} />
+        onRefresh={onRefresh} renderFindingFiles={renderFiles} />
     );
   }
   const currentCommit = repository.commit;
@@ -282,7 +289,7 @@ export function AdoptionPanel({
               <strong>{finding.title}</strong>
             </div>
             <p className="adoption-finding-detail">{finding.detail}</p>
-            {finding.files.type === "listed" ? renderFindingFiles(finding.files.value, finding.title) : null}
+            {finding.files.type === "listed" ? renderFiles(finding.files.value, finding.title) : null}
           </li>
         );
       })}

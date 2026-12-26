@@ -2518,9 +2518,9 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await pressEnter(tab);
   await wait(`(${checkoutDetails})?.hidden && document.activeElement === (${checkout})`, "Closing checkout details moved focus");
 
-  const gateRequest = async (key, action) => {
+  const gateRequest = async (key, action, reply) => {
     const response = await fetch(input.origin + "/__test/" + action, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, ...reply }),
     });
     if (!response.ok) throw new Error("The build fixture could not " + action + " " + key);
   };
@@ -2846,9 +2846,53 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const actions = `document.querySelector('[aria-label="Actions for Hold refunds for returns"]')`;
   const dialogOpen = `Boolean(document.querySelector('#build-set-aside[open]'))`;
   const confirmSetAside = `Array.from(document.querySelectorAll('#build-set-aside[open] button')).find(button => button.textContent.trim() === 'Set aside')`;
-  const tapKey = async (key, windowsVirtualKeyCode) => {
+  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
     for (const type of ["keyDown", "keyUp"]) {
-      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
+    }
+  };
+  const overview = "GET /workspace/overview";
+  const unavailable = { status: 503, body: {
+    name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
+  } };
+  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  const beginBuildReconnect = async () => {
+    await gateRequest(overview, "hold");
+    await gateRequest("GET /change-updates", "reply", unavailable);
+    await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
+  };
+  const finishBuildReconnect = async () => {
+    await gateRequest(overview, "wait-held");
+    await gateRequest(overview, "release");
+    await wait(`!(${reconnecting})`, "The fresh overview did not restore the workspace");
+  };
+  // Returning to the tab starts the fresh read without waiting for the
+  // background retry. Use this only after checking focus while offline.
+  const returnToBuildTab = async () => {
+    const other = await openTab(dt);
+    try {
+      await wait("document.visibilityState === 'hidden'", "The Build tab did not become hidden");
+    } finally {
+      await closeTab(dt, tab, other);
+    }
+  };
+  const retryableConfirmation = async (confirm, operation) => {
+    const path = operation.slice("POST ".length);
+    const submissions = () => tab.requests.filter(({ method, url }) =>
+      method === "POST" && new URL(url).pathname === path).length;
+    const before = submissions();
+    await evaluate(tab, `window.highbayBuildConfirm = (${confirm}), window.highbayBuildConfirm.focus(), true`);
+    await beginBuildReconnect();
+    await wait(`(() => {
+      const button = (${confirm});
+      return button && button === window.highbayBuildConfirm && document.activeElement === button &&
+        !button.disabled && button.getAttribute('aria-disabled') === 'true' && button.matches(':focus-visible');
+    })()`, operation + " confirmation lost focus during reconnect");
+    await pressEnter(tab);
+    await tapKey(" ", 32, "Space");
+    await evaluate(tab, `(${confirm}).click(), true`);
+    if (!await evaluate(tab, `document.activeElement === (${confirm})`) || submissions() !== before) {
+      throw new Error(operation + " confirmation acted before the overview returned");
     }
   };
   const openSetAside = async () => {
@@ -2870,6 +2914,18 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await tapKey("Escape", 27);
   await wait(`!(${dialogOpen}) && document.activeElement === (${actions}) && ${shipmentsSelected} && ${earlierFiles}`,
     "Canceling Set aside lost focus on the original action or changed the earlier files");
+
+  await openSetAside();
+  await retryableConfirmation(confirmSetAside, "POST /build/set-aside");
+  await tapKey("Escape", 27);
+  const requestStillShown = `Array.from(document.querySelectorAll('main li a'))
+    .some(link => link.textContent.trim() === 'Hold refunds for returns')`;
+  await wait(`!(${dialogOpen}) && ${requestStillShown} && ${shipmentsSelected} && ${earlierFiles}`,
+    "Escape during reconnect did not dismiss Set aside and preserve the request and earlier files");
+  await verifySetAsideFocus("a dismissed");
+  await returnToBuildTab();
+  await finishBuildReconnect();
+  await wait(included("Hold refunds for returns"), "The fresh overview did not restore the request actions");
 
   const refusedMessage = "Review the current Build before setting this request aside.";
   const refused = await fetch(input.origin + "/__test/reply", {
@@ -2898,11 +2954,20 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // so its keyboard focus ring stays at full contrast while unavailable.
   const pauseControl = `document.querySelector('main .build-stage-actions button[aria-label="Pause build"]')`;
   const confirmPause = `Array.from(document.querySelectorAll('#pause-build[open] button')).find(button => button.textContent.trim() === 'Pause build')`;
+  const openPause = async () => {
+    await pressEnter(tab);
+    await wait(`Boolean(${confirmPause}) && !document.querySelector('#pause-build').inert`, "Pause did not ask to confirm");
+    await evaluate(tab, `(${confirmPause}).focus(), true`);
+  };
   const pauseIdleBg = await evaluate(tab, `getComputedStyle(${pauseControl}).backgroundColor`);
+  await evaluate(tab, `window.highbayPauseOpener = (${pauseControl}), true`);
+  await openPause();
+  await retryableConfirmation(confirmPause, input.working_copy_pause);
+  await returnToBuildTab();
+  await finishBuildReconnect();
+  await wait(`document.activeElement === window.highbayBuildConfirm && document.activeElement === (${confirmPause}) &&
+    !document.activeElement.hasAttribute('aria-disabled')`, "The fresh overview lost the focused Pause confirmation");
   await gateRequest(input.working_copy_pause, "hold");
-  await pressEnter(tab);
-  await wait(`Boolean(${confirmPause}) && !document.querySelector('#pause-build').inert`, "Pause did not ask to confirm");
-  await evaluate(tab, `(${confirmPause}).focus(), true`);
   await pressEnter(tab);
   await gateRequest(input.working_copy_pause, "wait-held");
   await wait(`(() => {
@@ -2924,9 +2989,27 @@ async function runWorkingCopyReviewScenario(dt, input) {
       idleBackground: pauseIdleBg, pendingPauseStyle,
     }));
   }
+  // Deliver the refusal after the feed fails and before the fresh read is
+  // released. The button becomes idle while actions still await reconnect.
+  await beginBuildReconnect();
+  await gateRequest(input.working_copy_pause, "reply", unavailable);
   await gateRequest(input.working_copy_pause, "release");
-  await wait(`document.querySelector('main .build-stage-actions button')?.textContent?.trim() === 'Resume build'`,
-    "Completing Pause did not settle to Resume build");
+  const sameFocusedPause = `(${pauseControl}) === window.highbayPauseOpener && document.activeElement === (${pauseControl})`;
+  await wait(`${reconnecting} && ${sameFocusedPause} && !(${pauseControl}).disabled &&
+    (${pauseControl}).getAttribute('aria-disabled') === 'true' && !(${pauseControl}).hasAttribute('aria-busy') &&
+    (${pauseControl}).matches(':focus-visible')`, "A refused Pause lost keyboard focus while still reconnecting");
+  await pressEnter(tab);
+  await tapKey(" ", 32, "Space");
+  await evaluate(tab, `(${pauseControl}).click(), true`);
+  if (await evaluate(tab, `Boolean(${confirmPause})`)) throw new Error("Pause reopened its confirmation while reconnecting");
+  await finishBuildReconnect();
+  await wait(`!(${reconnecting}) && ${sameFocusedPause} && !(${pauseControl}).hasAttribute('aria-disabled')`,
+    "The fresh overview did not restore the focused Pause");
+  await openPause();
+  await pressEnter(tab);
+  await wait(`window.highbayPauseOpener.textContent.trim() === 'Resume build' &&
+    document.activeElement === window.highbayPauseOpener && !window.highbayPauseOpener.hasAttribute('aria-busy')`,
+    "Retrying Pause did not settle to a focused Resume build");
 
   // A new numbered build replaces this one while focus is in the files. The
   // files belong to the earlier build and close; the new build's heading

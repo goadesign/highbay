@@ -233,7 +233,7 @@ export function RepositoryMigrationPanel({
         <p className="repair-copy">
           <LinkButton variant="text" onClick={(event) => onOpenAffectedFiles({
             kind: "imports", opID: boundaryFiles.baseline.op_id, commit: boundaryFiles.baseline.commit,
-            opening: { kind: "list" }, opener: event.currentTarget,
+            opening: { kind: "list" }, opener: event.currentTarget, fallbackFocus: headingRef,
           })}>
             Review {boundaryFiles.findings.total} service boundary {boundaryFiles.findings.total === 1 ? "exception" : "exceptions"}
           </LinkButton>
