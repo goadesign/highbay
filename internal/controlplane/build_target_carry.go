@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -199,11 +200,11 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		if slice.State != "checked" || !slices.Contains(next.Services, slice.ServiceKey) {
 			continue
 		}
-		branch := testwriter.SliceBranch(number, slice.ServiceKey)
-		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
-			if err != nil {
-				return err
-			}
+		available, err := checkedSliceCanCarry(ctx, repo, number, slice)
+		if err != nil {
+			return err
+		}
+		if !available {
 			continue
 		}
 		next.RecheckingService = slice.ServiceKey
@@ -235,36 +236,43 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	}
 	for _, slice := range saved.Slices {
 		outcome, checked := carry[slice.ServiceKey]
-		if !checked || outcome.sliceCommit == "" {
+		if !checked {
 			continue
 		}
-		branch := testwriter.SliceBranch(number, slice.ServiceKey)
-		// Transplant on a hidden branch only while no working copy uses it.
 		// A late commit or checkout leaves the work for the next assignment.
+		// A passing result only changes its own Git reference.
 		c.mu.RLock()
 		_, err = c.pendingTargetBuild(next.ID)
 		if err != nil {
 			c.mu.RUnlock()
 			return err
 		}
-		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
-			c.mu.RUnlock()
-			if err != nil {
-				return err
-			}
+		available, carryErr := checkedSliceCanCarry(ctx, repo, number, slice)
+		if carryErr == nil && available && outcome.passed {
+			outcome, carryErr = retainTransplantedStudioSlice(ctx, repo, saved, generation, next.BaseCommit, slice, outcome)
+		}
+		c.mu.RUnlock()
+		if carryErr != nil {
+			return carryErr
+		}
+		if !available {
 			delete(carry, slice.ServiceKey)
 			continue
 		}
-		publishErr := testwriter.PublishBranchRef(ctx, repo, branch, outcome.sliceCommit, slice.SliceCommit)
-		carry[slice.ServiceKey] = recordTransplantedStudioSlice(
-			ctx, repo, next.BaseCommit, branch, saved.AttemptID, generation, slice, outcome, publishErr == nil, publishErr,
-		)
-		c.mu.RUnlock()
+		carry[slice.ServiceKey] = outcome
 	}
 
+	nextSlices := studioSlicesForTarget(saved.Slices, next.Services)
+	var queuedBases map[string]int
+	if !isInitial {
+		queuedBases, err = queuedEditingBaseGenerations(ctx, repo, saved, nextSlices)
+		if err != nil {
+			return err
+		}
+	}
 	step = "prepare_workers"
 	c.saveBuildTargetPreparingStep(ctx, next.ID, "prepare_workers")
-	updated := transitionBuild(saved, next, revision, generation, carry)
+	updated := transitionBuild(saved, next, revision, generation, nextSlices, carry, queuedBases)
 	updated.Roles = roles
 	if isInitial {
 		for _, slice := range updated.Slices {
@@ -462,27 +470,50 @@ func (c *ControlPlane) advancePublishedTargetSetup(id string) error {
 	return c.cards.saveOpenBuild(saved)
 }
 
+// checkedSliceCanCarry leaves attached, missing, or changed editing branches
+// for an assignment read. A checked commit can outlive the branch that supplied it.
+func checkedSliceCanCarry(ctx context.Context, repo string, number int, slice sliceAssignment) (bool, error) {
+	branch := testwriter.SliceBranch(number, slice.ServiceKey)
+	if attached, err := branchCheckedOut(ctx, repo, branch); err != nil || attached {
+		return false, err
+	}
+	tip, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}")
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return strings.TrimSpace(string(tip)) == slice.checkedBranchSource().Commit, err
+}
+
+// studioSlicesForTarget keeps the assignments for retained services and queues
+// services introduced by the next agreement. The new target owns this slice list.
+func studioSlicesForTarget(previous []sliceAssignment, services []string) []sliceAssignment {
+	retained := slices.DeleteFunc(slices.Clone(previous), func(slice sliceAssignment) bool {
+		return !slices.Contains(services, slice.ServiceKey)
+	})
+	oldServices := make(map[string]bool, len(retained))
+	for _, slice := range retained {
+		oldServices[slice.ServiceKey] = true
+	}
+	for _, service := range services {
+		if !oldServices[service] {
+			retained = append(retained, sliceAssignment{ServiceKey: service, State: "queued", WorkerSlot: -1})
+		}
+	}
+	return retained
+}
+
 // transitionBuild prepares the next assignments from the new base and the
 // old slices' work. Only rechecked slices carry a positive proof forward.
 func transitionBuild(
 	saved buildFile, next buildTargetTransition, revision storedRevision, generation int,
-	carry map[string]transplantedSliceOutcome,
+	nextSlices []sliceAssignment, carry map[string]transplantedSliceOutcome,
+	queuedEditingBases map[string]int,
 ) buildFile {
 	updated := saved
 	updated.BaseCommits = maps.Clone(saved.BaseCommits)
-	updated.Slices = slices.DeleteFunc(slices.Clone(saved.Slices), func(slice sliceAssignment) bool {
-		return !slices.Contains(next.Services, slice.ServiceKey)
-	})
-	oldServices := make(map[string]bool, len(updated.Slices))
-	for _, slice := range updated.Slices {
-		oldServices[slice.ServiceKey] = true
-	}
-	for _, service := range next.Services {
-		if !oldServices[service] {
-			updated.Slices = append(updated.Slices, sliceAssignment{ServiceKey: service, State: "queued", WorkerSlot: -1})
-		}
-	}
-	applyCommittedBaseGeneration(&updated, saved.BaseGeneration, generation, next.BaseCommit, -1, carry)
+	updated.Slices = nextSlices
+	applyCommittedBaseGeneration(&updated, generation, next.BaseCommit, -1, carry, queuedEditingBases)
 	for i := range updated.Slices {
 		slice := &updated.Slices[i]
 		if slice.State != "checked" {
@@ -586,7 +617,7 @@ func (c *ControlPlane) publishTargetRecord(
 	}
 	if next.CandidateCommit != "" {
 		branch := testwriter.BuilderRole.Branch(saved.Number)
-		_, held, err := worktreeHoldingBranch(ctx, repo, branch)
+		held, err := branchCheckedOut(ctx, repo, branch)
 		if err != nil {
 			return err
 		}
@@ -609,4 +640,14 @@ func (c *ControlPlane) publishTargetRecord(
 	}
 	c.clearAllUnconsumedChecks()
 	return nil
+}
+
+// branchCheckedOut checks every worktree for the exact Git branch the build
+// intends to carry or publish. NUL separators keep paths out of branch matching.
+func branchCheckedOut(ctx context.Context, repo, branch string) (bool, error) {
+	out, err := runGitRead(ctx, repo, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(strings.Split(string(out), "\x00"), "branch refs/heads/"+branch), nil
 }

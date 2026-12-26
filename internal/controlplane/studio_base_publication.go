@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.opentelemetry.io/otel"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 
@@ -18,6 +17,81 @@ import (
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
+
+// queuedEditingBaseGenerations finds the saved base of each queued service
+// that has an editing branch but no recorded pending base. The caller
+// reserves publication so Highbay cannot assign or move those branches
+// between this read and the saved transition.
+func queuedEditingBaseGenerations(
+	ctx context.Context, repo string, saved buildFile, targetSlices []sliceAssignment,
+) (map[string]int, error) {
+	refs := make(map[string]string)
+	var patterns strings.Builder
+	for _, slice := range targetSlices {
+		if slice.State != "queued" || slice.PendingBaseGen != nil {
+			continue
+		}
+		ref := "refs/heads/" + testwriter.SliceBranch(saved.Number, slice.ServiceKey)
+		refs[ref] = slice.ServiceKey
+		patterns.WriteString(ref)
+		patterns.WriteByte('\n')
+	}
+	if len(refs) == 0 {
+		return nil, nil
+	}
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	out, diagnostics, err := runGitReadWithDiagnostics(work, repo, strings.NewReader(patterns.String()),
+		"for-each-ref", "--stdin", "--format=%(refname) %(objectname) %(objecttype)")
+	if err != nil {
+		return nil, fmt.Errorf("read queued Builder branches: %w", err)
+	}
+	if diagnostics != "" {
+		return nil, fmt.Errorf("read queued Builder branches: %s", diagnostics)
+	}
+	known := make(map[string]int, len(saved.Slices))
+	for _, slice := range saved.Slices {
+		known[slice.ServiceKey] = slice.BaseGeneration
+	}
+	generations := make(map[string]int)
+	for line := range strings.SplitSeq(string(out), "\n") {
+		ref, details, _ := strings.Cut(line, " ")
+		service, requested := refs[ref]
+		if !requested {
+			continue
+		}
+		tip, kind, _ := strings.Cut(details, " ")
+		if kind != "commit" || !commitIDPattern.MatchString(tip) {
+			return nil, fmt.Errorf("queued Builder branch %s does not point to a commit", ref)
+		}
+		generation, recorded := known[service]
+		if !recorded {
+			generation, err = reintroducedStudioBranchBase(work, repo, ref, tip, saved.BaseCommits)
+			if err != nil {
+				return nil, err
+			}
+		}
+		generations[service] = generation
+	}
+	return generations, nil
+}
+
+// reintroducedStudioBranchBase finds the newest saved base the editing branch
+// contains when a later agreement restores a service with a retained branch.
+func reintroducedStudioBranchBase(
+	ctx context.Context, repo, ref, tip string, bases map[int]string,
+) (int, error) {
+	for _, generation := range slices.Backward(slices.Sorted(maps.Keys(bases))) {
+		contains, err := buildCommitInHistory(ctx, repo, bases[generation], tip)
+		if err != nil {
+			return 0, fmt.Errorf("read the editing base for %s: %w", ref, err)
+		}
+		if contains {
+			return generation, nil
+		}
+	}
+	return 0, fmt.Errorf("queued Builder branch %s does not contain a saved build base", ref)
+}
 
 // verifyPreservedGoModRequirements ensures an additive Studio slice
 // update_dependencies transition preserves the module path, go version (no
@@ -328,61 +402,27 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	return outcome, nil
 }
 
-// publishTransplantedStudioSlice advances a clean dependency-update copy
-// before recording the rechecked result.
-func publishTransplantedStudioSlice(
+// retainTransplantedStudioSlice protects a passed commit before publishing its
+// proof. Retry uses the actual retained commit's identity in the proof digest.
+func retainTransplantedStudioSlice(
 	ctx context.Context,
-	workspace, repo, nextBase, branch, attemptID string,
-	nextGen int,
+	repo string,
+	build buildFile,
+	generation int,
+	base string,
 	slice sliceAssignment,
 	outcome transplantedSliceOutcome,
-) transplantedSliceOutcome {
-	updated, err := syncOrUpdateSliceBranch(ctx, workspace, repo, branch, slice.SliceCommit, outcome.sliceCommit)
-	return recordTransplantedStudioSlice(ctx, repo, nextBase, branch, attemptID, nextGen, slice, outcome, updated, err)
-}
-
-// recordTransplantedStudioSlice binds the check to the commit installed on the
-// branch. A retry can find the same validated tree with a new Git timestamp.
-func recordTransplantedStudioSlice(
-	ctx context.Context,
-	repo, nextBase, branch, attemptID string,
-	nextGen int,
-	slice sliceAssignment,
-	outcome transplantedSliceOutcome,
-	updated bool,
-	syncErr error,
-) transplantedSliceOutcome {
-	if !updated {
-		ref := "refs/heads/" + branch
-		raw, readErr := runGitRead(ctx, repo, "show", "--no-patch", "--format=%H%n%T", "--end-of-options", ref)
-		fields := strings.Fields(string(raw))
-		if readErr == nil && len(fields) == 2 && fields[1] == outcome.treeDigest {
-			var ancestorErr error
-			updated, ancestorErr = buildCommitInHistory(ctx, repo, nextBase, fields[0])
-			if updated {
-				outcome.sliceCommit = fields[0]
-				syncErr = nil
-			} else {
-				syncErr = errors.Join(syncErr, ancestorErr)
-			}
-		} else {
-			syncErr = errors.Join(syncErr, readErr)
-		}
+) (transplantedSliceOutcome, error) {
+	commit, err := testwriter.RetainCheckedSlice(ctx, repo, testwriter.CheckedSlice{
+		Number: build.Number, Attempt: build.AttemptID, Generation: generation,
+		Service: slice.ServiceKey, Base: base, Commit: outcome.sliceCommit, Tree: outcome.treeDigest,
+	})
+	if err != nil {
+		return transplantedSliceOutcome{}, err
 	}
-	if syncErr != nil {
-		otel.Handle(syncErr)
-	}
-	outcome.branchUpdated = updated
-	if !updated {
-		outcome.passed = false
-		if outcome.finding == "" {
-			outcome.finding = "The checked slice could not move to the new base. Preserve your edits and check it again."
-		}
-	}
-	if outcome.passed {
-		outcome.proofDigest = computeSliceProofDigest(
-			attemptID, nextGen, slice.ServiceKey, outcome.sliceCommit, outcome.treeDigest, "transplant",
-		)
-	}
-	return outcome
+	outcome.sliceCommit = commit
+	outcome.proofDigest = computeSliceProofDigest(
+		build.AttemptID, generation, slice.ServiceKey, commit, outcome.treeDigest, "transplant",
+	)
+	return outcome, nil
 }
