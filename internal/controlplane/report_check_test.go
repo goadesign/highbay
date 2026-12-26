@@ -35,7 +35,6 @@ import (
 	genclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/procgroup"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -162,7 +161,7 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	opts := Options{WorkspaceDir: t.TempDir(), CardsDir: t.TempDir(), Team: team}
 	cp := newBuildControlPlane(t, opts)
 	tests := &standInCopy{check: accepting}
-	openTests := func(context.Context, string, scaffold.Layout) (buildCopy, error) { return tests, nil }
+	openTests := func(context.Context, string) (buildCopy, error) { return tests, nil }
 	cp.buildCopyFactory = openTests
 	workspace := cp.currentWorkspaceDir()
 	writeWorkspaceFiles(t, workspace, map[string]string{".gitignore": "/" + shipping + "\n/" + other + "\n"})
@@ -821,7 +820,7 @@ func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 	start := &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision}
 	opened, err := addSingleAgreement(cp, user, start)
 	require.NoError(t, err)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return tests, nil }
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return tests, nil }
 	_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	reportTests(t, cp, card.RequestRevision)
@@ -961,7 +960,7 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 	recheck := &standInCopy{check: func(context.Context, int) (testwriter.Verdict, error) {
 		return needsChanges("Review the fixture's assertions."), nil
 	}}
-	reopened.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return recheck, nil }
+	reopened.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return recheck, nil }
 	// A fresh report cannot replace the process hold before the owner confirms.
 	_, err = reopened.ReportTestsFinished(writer, payload)
 	assertServiceError(t, err, "conflict")
@@ -1277,7 +1276,7 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			}
 			cp, revision := newFixture(t, Options{TracerProvider: provider}, &standInCopy{})
 			readBothAssignments(t, cp)
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+			cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 				if tc.copyErr != nil {
 					return nil, tc.copyErr
 				}
@@ -1543,7 +1542,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		lockFile := filepath.Join(testsGitDir, "index.lock")
 
 		var standIn *standInCopy
-		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+		cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 			return standIn, nil
 		}
 		standIn = &standInCopy{}
@@ -1603,7 +1602,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		lockFile := filepath.Join(testsGitDir, "index.lock")
 
 		var standIn *standInCopy
-		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+		cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 			return standIn, nil
 		}
 		standIn = &standInCopy{}
@@ -1754,7 +1753,7 @@ func newReportBuildFixture(t *testing.T, opts Options, copy *standInCopy) (*Cont
 	cp := newBuildControlPlane(t, opts)
 	card := buildableChange(t, cp, "chg")
 	saved := saveAssignedBuildFixture(t, cp, card)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 	return cp, saved
 }
 

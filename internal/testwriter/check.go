@@ -45,8 +45,8 @@ type (
 	// evaluation design, its generated gen/ folder and the test writer's
 	// scenario hooks, and the suite command in it that follows Highbay's suite
 	// command contract (verify/suite). A highbay init starter has Module "eval"
-	// and Command "./gen/cmd/<name>-evals", the program the generator writes
-	// in every Highbay test module (designeval.SuiteCommandPackage).
+	// and Command names the program the generator writes in every Highbay
+	// test module (designeval.SuiteCommandPackage).
 	Suite struct {
 		// Module is the module's slash-separated path relative to the
 		// project folder.

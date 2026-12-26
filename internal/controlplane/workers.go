@@ -284,13 +284,13 @@ func (c *ControlPlane) readTestWriterAssignment(
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		layout, workspace, prepErr := c.buildSuiteLayout(work, held.file.testsBaseCommit())
+		command, workspace, prepErr := c.buildSuiteCommand(work, held.file.testsBaseCommit())
 		var copy buildCopy
 		if prepErr == nil {
 			if c.buildCopyFactory != nil || !hasCopy {
-				copy, prepErr = c.openBuildCopy(work, workspace, layout, held.file.DesignDeps)
+				copy, prepErr = c.openBuildCopy(work, workspace, command, held.file.DesignDeps)
 			} else {
-				copy, prepErr = c.newWriterBuildCopy(wc, layout, held.file.DesignDeps)
+				copy, prepErr = c.newWriterBuildCopy(wc, command, held.file.DesignDeps)
 			}
 		}
 		if prepErr == nil {
