@@ -1056,6 +1056,9 @@ func TestOneDamagedRunHoldsOnlyItsOwnChange(t *testing.T) {
 	_, found, err := LatestTargetRequest(root, "alice", "target-1")
 	assert.NoError(t, err, "chg-2's damaged run must not refuse approval of chg-1")
 	assert.True(t, found)
+	_, found, err = LatestTargetRequest(root, "alice", "target-2")
+	assert.ErrorIs(t, err, ErrTargetLatestDamaged, "a newer damaged run on target-2 is classified as target-latest damage")
+	assert.False(t, found)
 	_, damaged, err := List(root, "alice", "chg-1")
 	require.NoError(t, err)
 	assert.Empty(t, damaged, "chg-2's damaged run is not one of chg-1's unreadable runs")
@@ -1090,6 +1093,14 @@ func TestOneDamagedRunHoldsOnlyItsOwnChange(t *testing.T) {
 	require.Len(t, damaged, 1)
 	assert.Equal(t, tornID, damaged[0].RunID)
 	assert.Empty(t, damaged[0].ChangeID, "the torn record names no change")
+
+	// A genuine runs-directory read error stays distinct from per-target damage.
+	notDir := filepath.Join(t.TempDir(), "not-a-dir")
+	require.NoError(t, os.WriteFile(notDir, []byte("file"), 0o600))
+	_, found, err = LatestTargetRequest(notDir, "alice", "target-1")
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrTargetLatestDamaged)
+	assert.False(t, found)
 }
 
 func TestStartCleansUpRunDirectoryWhenSupervisorFailsToStart(t *testing.T) {
