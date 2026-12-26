@@ -106,16 +106,23 @@ func (c *ControlPlane) ListTargetVerifications(
 			row.AcceptedAt = &acceptedAt
 		}
 		list.UnreadableRuns = append(list.UnreadableRuns, row)
+		// The readable runs are listed; each damaged record stays off the
+		// list, named in unreadable_runs, and recorded on this span.
+		span.RecordError(d.Err)
+	}
+	if len(damaged) > 0 {
+		span.SetStatus(codes.Error, "read verification runs")
 	}
 	// Read the same target evidence that approval uses. A damaged request
 	// may name its target even when its build number cannot be recovered.
 	_, _, err = verifyrun.LatestTargetRequest(c.runsDir, principal.ID, string(p.TargetID))
-	list.UnreadableHoldsApproval = err != nil
-	if len(damaged) > 0 {
-		// The readable runs are listed; the damaged record stays off the
-		// list, named in unreadable_runs, and on this span.
-		span.RecordError(damaged[0].Err)
+	switch {
+	case errors.Is(err, verifyrun.ErrTargetLatestDamaged):
+		list.UnreadableHoldsApproval = true
+		span.RecordError(err)
 		span.SetStatus(codes.Error, "read verification runs")
+	case err != nil:
+		return nil, targetVerificationRefusal(span, err)
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -134,12 +141,24 @@ func (c *ControlPlane) ListTargetVerifications(
 			run.Request.StoryContext.TargetID != string(*list.CurrentTargetID) &&
 			run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
 			target, err := c.approvalTarget(principal.ID, builds, run)
-			if err == nil {
+			switch {
+			case err == nil:
 				list.MergeablePreviousTarget = &genhighbay.VerifiedBuildTarget{
 					Target: buildTargetResult(&target.buildTarget), RunID: run.Request.RunID,
 					CandidateCommit: run.Request.Plan.CandidateCommit, ReportDigest: run.State.Report.Digest,
 				}
-			} else if !expectedRequestRefusal(err) {
+			case errors.Is(err, verifyrun.ErrTargetLatestDamaged):
+				// A newer damaged run on an earlier target keeps that earlier
+				// target unmergeable without hiding the current target's
+				// history or an undamaged earlier prefix target.
+				cause := err
+				var runRead *studioRunReadError
+				if errors.As(err, &runRead) {
+					cause = runRead.err
+				}
+				span.RecordError(cause)
+				span.SetStatus(codes.Error, "read verification runs")
+			case !expectedRequestRefusal(err):
 				return nil, targetVerificationRefusal(span, err)
 			}
 		}
