@@ -78,6 +78,14 @@ type (
 		closed bool
 	}
 
+	// ResetRefusal carries the reason the idle project could not reset before
+	// trying to remove a private checkout or retire its saved state. The caller
+	// can tell the person to reopen the saved project after a confirmed shutdown.
+	ResetRefusal struct {
+		// cause preserves the exact failed check and its recovery instruction.
+		cause error
+	}
+
 	// stateCheckout is one Git working tree inside the private folders and
 	// the Git directories that identify its registration and repository.
 	stateCheckout struct {
@@ -170,6 +178,12 @@ func (p *ResetPlan) Close() error {
 	return closePinnedCheckouts(p.checkouts)
 }
 
+// Error reports the check that refused the reset.
+func (r *ResetRefusal) Error() string { return r.cause.Error() }
+
+// Unwrap preserves the identity and details of the original refusal.
+func (r *ResetRefusal) Unwrap() error { return r.cause }
+
 // Reset removes s's private state: its record, changes, verification runs,
 // settings, credentials, attachments and Skeptic folder. The caller holds
 // lock, the start lock Reopen took for the project the person confirmed, and
@@ -180,7 +194,8 @@ func (p *ResetPlan) Close() error {
 // removing it would lose, and when the scope or any checkout's live directory
 // or repository identity differs from confirmed, including the finished
 // checks whose files it leaves and any saved working-copy reviews or
-// restoration-attempt folders. It then checks each checkout and its pinned
+// restoration-attempt folders. ResetRefusal identifies a failure in the idle
+// store before Reset attempts a removal. Reset checks each checkout and its pinned
 // directory identity again just before removing it with git worktree remove.
 // When a later checkout now holds work or was replaced, Reset keeps it and
 // the rest of the saved state and names the checkouts it already removed.
@@ -202,6 +217,12 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 	}
 	defer func() { err = errors.Join(err, opened.Close()) }()
 	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() (runErr error) {
+		var removalAttempted bool
+		defer func() {
+			if runErr != nil && !removalAttempted {
+				runErr = &ResetRefusal{cause: runErr}
+			}
+		}()
 		checks, err := s.resetInUse()
 		if err != nil {
 			return err
@@ -235,6 +256,7 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 				}
 			}
 			if err == nil {
+				removalAttempted = true
 				err = removeStateCheckout(ctx, checkout)
 			}
 			if err != nil {
@@ -256,6 +278,7 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 		// The removal keeps this marker until every other entry is gone, so
 		// highbay down can finish an interrupted removal. If the move below
 		// fails, highbay down finds the project folder present and clears it.
+		removalAttempted = true
 		marker := filepath.Join(s.Dir, missingSinceFile)
 		if err := writePrivate(marker, []byte(time.Now().UTC().Format(time.RFC3339Nano))); err != nil {
 			return err

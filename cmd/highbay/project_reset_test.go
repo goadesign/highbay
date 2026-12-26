@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -36,6 +37,7 @@ type lateAgentHerdr struct {
 type resetReviewHerdr struct {
 	*fakeHerdrDownClient
 	changeReview func()
+	removeErr    error
 }
 
 // TestResetAsksForTheFolderNameBeforeRemovingTheProject checks that reset
@@ -189,17 +191,22 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 }
 
 // TestResetKeepsTheProjectWhenWorkingCopyReviewsChange checks that a review
-// swapped before shutdown leaves live work running, and a later swap keeps the
-// saved project and reports which work was stopped.
+// swapped before shutdown leaves live work running. A later swap, checkout
+// refusal or terminal cleanup failure keeps the project and reports the stops.
 func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 	cases := []struct {
-		name   string
-		server bool
-		late   bool
+		name      string
+		server    bool
+		late      bool
+		dirty     bool
+		removeErr error
 	}{
 		{name: "while confirming with a server and agent", server: true},
 		{name: "while confirming with only an agent"},
 		{name: "after the server stops", server: true, late: true},
+		{name: "after the server stops and a checkout gains new work", server: true, late: true, dirty: true},
+		{name: "after an agent stops but its terminal cannot be removed", server: true, late: true,
+			removeErr: errors.New("Herdr could not remove the terminal record")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -207,6 +214,10 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 			require.NoError(t, err)
 			workspace := filepath.Join(parent, "shop")
 			require.NoError(t, os.Mkdir(workspace, 0o700))
+			if tc.dirty {
+				runTestGit(t, workspace, "init", "--quiet", "--initial-branch=main")
+				runTestGit(t, workspace, "commit", "--quiet", "--allow-empty", "-m", "Initial state")
+			}
 			t.Chdir(workspace)
 			runtime := testProjectRuntimeAt(t.TempDir())
 			state, err := runtime.admitAndDiscover(t.Context(), workspace)
@@ -221,6 +232,13 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 			}
 			buildPath := filepath.Join(state.CardsDir(), "build.json")
 			require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+			var untracked string
+			const checkoutWork = "Keep this draft."
+			if tc.dirty {
+				checkout := filepath.Join(state.CardsDir(), ".highbay-test-repair-"+strings.Repeat("b", 32))
+				runTestGit(t, workspace, "worktree", "add", "--quiet", "-b", "highbay/fix-1", checkout, "HEAD")
+				untracked = filepath.Join(checkout, "notes.txt")
+			}
 			buildRecord := func(id string) []byte {
 				return []byte(fmt.Sprintf(`{"copy_updates":[{"id":%q,"build_number":1,"attempt_id":"attempt-1",`+
 					`"target_id":%q,"slot":-1,"setup_recovery":{"registration":{"device":1,"inode":1}}}]}`,
@@ -230,6 +248,9 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 			replacement := buildRecord(strings.Repeat("2", 32))
 			changeReview := func() {
 				require.NoError(t, os.WriteFile(buildPath, replacement, 0o600))
+				if tc.dirty {
+					require.NoError(t, os.WriteFile(untracked, []byte(checkoutWork), 0o600))
+				}
 			}
 			var events []string
 			core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{{
@@ -238,7 +259,7 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 			}}}
 			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
 				if tc.late {
-					return resetReviewHerdr{fakeHerdrDownClient: core, changeReview: changeReview}, nil
+					return resetReviewHerdr{fakeHerdrDownClient: core, changeReview: changeReview, removeErr: tc.removeErr}, nil
 				}
 				return core, nil
 			}
@@ -251,8 +272,23 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 
 			var preview bytes.Buffer
 			err = runtime.reset(nil, &preview)
-			require.ErrorIs(t, err, project.ErrResetScopeChanged)
-			assert.ErrorContains(t, err, "nothing was removed.")
+			switch {
+			case tc.dirty:
+				require.ErrorContains(t, err, "has uncommitted or untracked files")
+				assert.ErrorContains(t, err, filepath.Dir(untracked))
+				assert.ErrorContains(t, err, "Commit or remove them, then run highbay reset again")
+				assert.NotErrorIs(t, err, project.ErrResetScopeChanged)
+				assert.Contains(t, preview.String(), "1 checkout Highbay made")
+				kept, readErr := os.ReadFile(untracked)
+				require.NoError(t, readErr)
+				assert.Equal(t, checkoutWork, string(kept))
+			case tc.removeErr != nil:
+				require.ErrorIs(t, err, tc.removeErr)
+				assert.ErrorContains(t, err, "remove Highbay terminal t1")
+			default:
+				require.ErrorIs(t, err, project.ErrResetScopeChanged)
+			}
+			assert.ErrorContains(t, err, "nothing was removed")
 			assert.Contains(t, preview.String(), "1 saved working-copy review")
 			assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
 			saved, readErr := os.ReadFile(buildPath)
@@ -267,7 +303,11 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 			if tc.late {
 				assert.Contains(t, events, "hc.kill:t1")
 				assert.ErrorContains(t, err, "Reset stopped this project's server and 1 managed agent.")
-				assert.ErrorContains(t, err, "Run highbay to reopen the project")
+				if tc.removeErr == nil {
+					var refusal *project.ResetRefusal
+					assert.ErrorAs(t, err, &refusal, "the removal phase did not begin")
+					assert.ErrorContains(t, err, "Run highbay to reopen the project")
+				}
 			} else {
 				assert.NotContains(t, events, "hc.list:all", "the CLI never began terminal shutdown")
 				assert.ErrorContains(t, err, "Reset stopped no server or agent.")
@@ -443,4 +483,12 @@ func (c resetReviewHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Te
 		c.changeReview()
 	}
 	return c.fakeHerdrDownClient.List(ctx, req)
+}
+
+// Remove can refuse after Kill has already confirmed the program stopped.
+func (c resetReviewHerdr) Remove(ctx context.Context, address string) error {
+	if c.removeErr != nil {
+		return c.removeErr
+	}
+	return c.fakeHerdrDownClient.Remove(ctx, address)
 }

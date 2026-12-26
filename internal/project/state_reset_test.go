@@ -502,6 +502,8 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 			err = state.Reset(t.Context(), lock, plan)
 			require.NoError(t, lock.Close())
 			require.EqualError(t, err, strings.NewReplacer("{first}", first, "{second}", second, "{late}", late).Replace(tc.refusal))
+			var refusal *ResetRefusal
+			assert.NotErrorAs(t, err, &refusal, "once Git attempts removal, the caller must keep the partial outcome")
 
 			assert.FileExists(t, filepath.Join(state.Dir, "project.json"), "the project's record stays for a retry")
 			listed := resetTestGit(t, workspace, "worktree", "list")

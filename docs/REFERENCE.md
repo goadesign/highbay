@@ -663,9 +663,10 @@ repository's Git directory for work to keep before confirming.
 Before stopping live work, Highbay checks that the saved working-copy reviews
 and earlier restoration attempts still match the preview. If they changed, run
 `highbay reset` again to review them. Highbay checks the full scope again before
-removing saved state. If Highbay detects a scope change after stopping live work,
-the refusal names what stopped. Run `highbay` to reopen the saved project, or
-run `highbay reset` again to review the new scope.
+removing saved state. If a check refuses the reset after Highbay stops live
+work, the refusal names what stopped and what to do next. When Highbay refuses
+before attempting removal, run `highbay` to reopen the saved project. Follow
+the refusal’s instructions before retrying `highbay reset`.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
