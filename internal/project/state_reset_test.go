@@ -119,6 +119,17 @@ func TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths(t *testing.T) {
 			},
 		},
 		{
+			name: "linked Git worktree from a bare main repository",
+			setup: func(t *testing.T, base string) (string, string) {
+				seed := resetTestRepository(t, filepath.Join(base, "seed repo"))
+				bareRepo := filepath.Join(base, "bare main.git")
+				resetTestGit(t, base, "clone", "--quiet", "--bare", seed, bareRepo)
+				linkedRoot := filepath.Join(base, "bare linked project")
+				resetTestGit(t, bareRepo, "worktree", "add", "--quiet", "-b", "feature/bare", linkedRoot, "HEAD")
+				return linkedRoot, linkedRoot
+			},
+		},
+		{
 			name: "monorepo subdirectory project root",
 			setup: func(t *testing.T, base string) (string, string) {
 				mono := resetTestRepository(t, filepath.Join(base, "mono repo"))
