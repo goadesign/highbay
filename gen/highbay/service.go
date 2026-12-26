@@ -855,14 +855,15 @@ type Service interface {
 	// owner saw. Running and attached workers keep their terminals.
 	StartBuildWorkers(context.Context, *StartBuildWorkersPayload) (res *BuildTargetProgress, err error)
 	// Recheck the working copy the project owner reviewed without modifying its
-	// files, index or refs. A completed check returns fresh evidence or retires
-	// the request and notifies the assigned Builder. An in-use conflict leaves the
-	// previous evidence in place.
+	// files, index or refs. If the obstruction is gone, Highbay retires the
+	// request and resumes the assignment or the Tester's submitted report. An
+	// in-use conflict leaves the previous evidence in place. When the branch
+	// update has changed, Highbay retries it with a fresh check before writing.
 	CheckBuildWorkingCopy(context.Context, *CheckBuildWorkingCopyPayload) (res *BuildTargetProgress, err error)
-	// List the ignored files that currently block a Builder's switch for an open
-	// working copy review, even while the build is paused. Only the project owner
-	// can read their path labels. The read changes neither the saved review nor
-	// the Builder's assignment.
+	// List ignored files that currently block a branch switch or update for an
+	// open working copy review, even while the build is paused. Only the project
+	// owner can read their path labels. The saved review and assignment stay in
+	// place.
 	ListBuildIgnoredCollisionPaths(context.Context, *ListBuildIgnoredCollisionPathsPayload) (res *IgnoredCollisionPage, err error)
 	// List the files the Builder working on one service in the current target
 	// changed: its commits since the assignment's base and what it has not
@@ -3678,7 +3679,7 @@ type DesigningChange struct {
 	Delivery *BriefDelivery
 }
 
-// The Builder's copy is checked out directly at the observed commit.
+// The worker's copy is checked out directly at the observed commit.
 type DetachedWorkingCopy struct {
 }
 
@@ -4406,7 +4407,7 @@ type IdleAgentActivity struct {
 type IgnoredCollisionPage struct {
 	// Escaped paths relative to the working copy folder, displayed as given.
 	Paths []string
-	// Number of ignored paths blocking the switch in this listing.
+	// Number of ignored paths blocking the branch switch or update in this listing.
 	Total int
 	// Continuation for this exact listing, when more paths remain.
 	NextCursor *string
@@ -9893,7 +9894,7 @@ type WithdrawQuestionResult struct {
 	Answers []*PersonQuestionAnswer
 }
 
-// The Builder's copy is checked out on a branch.
+// The worker's copy is checked out on a branch.
 type WorkingCopyBranch struct {
 	// Name of the branch checked out in the copy.
 	Name string
@@ -9985,19 +9986,19 @@ type WorkingCopyPathMatch struct {
 // recovery of an incomplete checkout.
 type WorkingCopyRecovery string
 
-// A Builder stopped at a Git check because the copy holds changes that need
-// the owner's review. The evidence records what the check observed. Check the
-// copy again after preserving the work.
+// A Builder or Tester stopped at a Git check because the copy holds work the
+// owner needs to preserve. The evidence records the last completed
+// observation. Check the copy again after preserving the work.
 type WorkingCopyReview struct {
 	// Identity of this request to review a working copy.
 	ID WorkingCopyReviewID
-	// Path of the Builder's working copy relative to the project.
+	// Path of the worker's working copy relative to the project.
 	Folder string
 	// Whether the observed commit is checked out on a branch or directly.
 	Checkout WorkingCopyCheckout
 	// Commit checked out when Highbay observed the block.
 	Commit RepositoryCommit
-	// The branch the Builder is assigned to.
+	// The branch the worker is assigned to.
 	ExpectedBranch string
 	// The assigned branch's expected base commit.
 	ExpectedBase RepositoryCommit
@@ -10005,9 +10006,9 @@ type WorkingCopyReview struct {
 	Paths []string
 	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount int
-	// Number of ignored files the last completed review found in the way of the
-	// assigned branch. The project owner can open the live list to locate those
-	// files.
+	// Number of ignored files the last completed check found in the way of the
+	// branch switch or update. The project owner can open the live list to locate
+	// those files.
 	IgnoredPathCount *int
 	// The specific recovery needed for the listed ordinary paths, when the review
 	// found one.
@@ -20165,7 +20166,7 @@ func validatejsonIdleAgentActivityTransport(value *jsonIdleAgentActivityTranspor
 type jsonIgnoredCollisionPageTransport struct {
 	// Escaped paths relative to the working copy folder, displayed as given.
 	Paths []string `json:"paths"`
-	// Number of ignored paths blocking the switch in this listing.
+	// Number of ignored paths blocking the branch switch or update in this listing.
 	Total *ignoredCollisionPageIntTransport `json:"total"`
 	// Continuation for this exact listing, when more paths remain.
 	NextCursor *string `json:"next_cursor,omitempty"`
@@ -35928,13 +35929,13 @@ func validatejsonWorkingCopyReviewIDTransport(value jsonWorkingCopyReviewIDTrans
 type jsonWorkingCopyReviewTransport struct {
 	// Identity of this request to review a working copy.
 	ID *jsonWorkingCopyReviewIDTransport `json:"id"`
-	// Path of the Builder's working copy relative to the project.
+	// Path of the worker's working copy relative to the project.
 	Folder *string `json:"folder"`
 	// Whether the observed commit is checked out on a branch or directly.
 	Checkout *jsonWorkingCopyCheckoutTransport `json:"checkout"`
 	// Commit checked out when Highbay observed the block.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// The branch the Builder is assigned to.
+	// The branch the worker is assigned to.
 	ExpectedBranch *string `json:"expected_branch"`
 	// The assigned branch's expected base commit.
 	ExpectedBase *jsonRepositoryCommitTransport `json:"expected_base"`
@@ -35942,9 +35943,9 @@ type jsonWorkingCopyReviewTransport struct {
 	Paths []string `json:"paths"`
 	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount *buildTargetProgressIntTransport `json:"path_count"`
-	// Number of ignored files the last completed review found in the way of the
-	// assigned branch. The project owner can open the live list to locate those
-	// files.
+	// Number of ignored files the last completed check found in the way of the
+	// branch switch or update. The project owner can open the live list to locate
+	// those files.
 	IgnoredPathCount *buildTargetProgressIntTransport `json:"ignored_path_count,omitempty"`
 	// The specific recovery needed for the listed ordinary paths, when the review
 	// found one.
@@ -161195,14 +161196,14 @@ func validateBuildTargetProgressJSONValue51(path string, value any, description 
 		case "expected_branch":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The branch the Builder is assigned to.",
+				typed[key], "The branch the worker is assigned to.",
 			); err != nil {
 				return err
 			}
 		case "folder":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Path of the Builder's working copy relative to the project.",
+				typed[key], "Path of the worker's working copy relative to the project.",
 			); err != nil {
 				return err
 			}
@@ -161216,7 +161217,7 @@ func validateBuildTargetProgressJSONValue51(path string, value any, description 
 		case "ignored_path_count":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.",
+				typed[key], "Number of ignored files the last completed check found in the way of the branch switch or update. The project owner can open the live list to locate those files.",
 			); err != nil {
 				return err
 			}
@@ -174916,7 +174917,7 @@ func validateIgnoredCollisionPageJSONValue(path string, value any, description s
 		case "total":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of ignored paths blocking the switch in this listing.",
+				typed[key], "Number of ignored paths blocking the branch switch or update in this listing.",
 			); err != nil {
 				return err
 			}

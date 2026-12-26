@@ -23,6 +23,29 @@ type SliceJoinCollisions struct {
 	StagedOnly       []string
 }
 
+// IgnoredAdvanceCollision reports that moving a working copy from Head to
+// Result would replace ignored files. The copy and index have not changed.
+// Only the owner can open a fresh list of the paths for this update.
+type IgnoredAdvanceCollision struct {
+	Head      string
+	Result    string
+	Folder    WorkingCopyFolder
+	PathCount int
+}
+
+// WorkingCopyFolder identifies the directory that held an observed checkout.
+// It lets a saved review refuse a different folder opened at the same path.
+type WorkingCopyFolder struct {
+	Device uint64 `json:"device"`
+	Inode  uint64 `json:"inode"`
+}
+
+// Error tells the worker where to ask for recovery without exposing ignored
+// files or their path labels.
+func (e *IgnoredAdvanceCollision) Error() string {
+	return "Ignored files block the update to your working copy. The project owner can review them in Needs you on Build."
+}
+
 // assignmentCheckoutError keeps Git and filesystem details available to
 // Go callers. Only message leaves the copy through errors and telemetry.
 type assignmentCheckoutError struct {
@@ -53,6 +76,27 @@ func (w WorkingCopy) SliceJoinConflicts(ctx context.Context, branch, base string
 		return SliceJoinCollisions{}, err
 	}
 	return SliceJoinCollisions{Head: head, Destination: destination, Paths: paths}, nil
+}
+
+// IgnoredAdvancePaths lists the exact ignored obstructions for a recorded
+// update. A false current result means the recorded checkout or the replayed
+// commit is gone. The caller already inspected the Git operation and index lock.
+func (w WorkingCopy) IgnoredAdvancePaths(
+	ctx context.Context, head, result string, folder WorkingCopyFolder,
+) (paths []string, current bool, err error) {
+	observed, err := w.workingCopyFolder()
+	if err != nil || observed != folder {
+		return nil, false, err
+	}
+	tip, err := w.Head(ctx)
+	if err != nil || tip != head {
+		return nil, false, err
+	}
+	if _, found, err := w.lookupCommit(ctx, result); err != nil || !found {
+		return nil, false, err
+	}
+	paths, err = w.ignoredJoinConflicts(ctx, head, result)
+	return paths, true, err
 }
 
 // InspectSliceJoin observes both name collisions and earlier-checkout
@@ -262,6 +306,33 @@ func (w WorkingCopy) inspectSliceJoinRefusal(
 		return ChangedDuringJoin, facts, nil
 	}
 	return 0, CopyFacts{}, assignmentSwitchFailed(writeErr)
+}
+
+// refuseIgnoredAdvance checks the exact checkout change before any cleanup,
+// index refresh, or file-writing merge for this update.
+func (w WorkingCopy) refuseIgnoredAdvance(ctx context.Context, head, result string) error {
+	paths, err := w.ignoredJoinConflicts(ctx, head, result)
+	if err != nil || len(paths) == 0 {
+		return err
+	}
+	folder, err := w.workingCopyFolder()
+	if err != nil {
+		return err
+	}
+	return &IgnoredAdvanceCollision{Head: head, Result: result, Folder: folder, PathCount: len(paths)}
+}
+
+// workingCopyFolder identifies the directory without following a replacement
+// symbolic link at the registered checkout path.
+func (w WorkingCopy) workingCopyFolder() (WorkingCopyFolder, error) {
+	var info unix.Stat_t
+	if err := unix.Lstat(w.dir, &info); err != nil {
+		return WorkingCopyFolder{}, err
+	}
+	if info.Mode&unix.S_IFMT != unix.S_IFDIR {
+		return WorkingCopyFolder{}, ErrFolderInUse
+	}
+	return WorkingCopyFolder{Device: uint64(info.Dev), Inode: uint64(info.Ino)}, nil
 }
 
 // ignoredJoinConflicts asks Git about ignored entries only where the

@@ -3610,7 +3610,7 @@ type CheckBuildWorkingCopyResponseBody struct {
 type ListBuildIgnoredCollisionPathsResponseBody struct {
 	// Escaped paths relative to the working copy folder, displayed as given.
 	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
-	// Number of ignored paths blocking the switch in this listing.
+	// Number of ignored paths blocking the branch switch or update in this listing.
 	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
 	// Continuation for this exact listing, when more paths remain.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -18832,13 +18832,13 @@ type UnavailableBuildWorkerResponseBody struct {
 type WorkingCopyReviewResponseBody struct {
 	// Identity of this request to review a working copy.
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Path of the Builder's working copy relative to the project.
+	// Path of the worker's working copy relative to the project.
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
 	// Whether the observed commit is checked out on a branch or directly.
 	Checkout *WorkingCopyCheckoutResponseBody `form:"checkout,omitempty" json:"checkout,omitempty" xml:"checkout,omitempty"`
 	// Commit checked out when Highbay observed the block.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// The branch the Builder is assigned to.
+	// The branch the worker is assigned to.
 	ExpectedBranch *string `form:"expected_branch,omitempty" json:"expected_branch,omitempty" xml:"expected_branch,omitempty"`
 	// The assigned branch's expected base commit.
 	ExpectedBase *string `form:"expected_base,omitempty" json:"expected_base,omitempty" xml:"expected_base,omitempty"`
@@ -18846,9 +18846,9 @@ type WorkingCopyReviewResponseBody struct {
 	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
 	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount *int `form:"path_count,omitempty" json:"path_count,omitempty" xml:"path_count,omitempty"`
-	// Number of ignored files the last completed review found in the way of the
-	// assigned branch. The project owner can open the live list to locate those
-	// files.
+	// Number of ignored files the last completed check found in the way of the
+	// branch switch or update. The project owner can open the live list to locate
+	// those files.
 	IgnoredPathCount *int `form:"ignored_path_count,omitempty" json:"ignored_path_count,omitempty" xml:"ignored_path_count,omitempty"`
 	// The specific recovery needed for the listed ordinary paths, when the review
 	// found one.

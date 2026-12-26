@@ -44,6 +44,8 @@ type testerCycleSnapshot struct {
 	reason        string
 	step          string
 	finishedIndex int
+	// copyResumeID identifies the owner's recheck notice until material is read.
+	copyResumeID string
 }
 
 // inFlightUnread reports whether the cycle had a report in flight that this
@@ -131,9 +133,9 @@ func (s testWriterWorkSnapshot) needsDelivery() bool {
 // and never leaves the server.
 func (s testWriterWorkSnapshot) fingerprint() string {
 	c := s.cycle
-	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s", s.kind, c.state, c.changeID, c.revision,
+	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s|%s", s.kind, c.state, c.changeID, c.revision,
 		c.startedAt.UnixNano(), c.report, c.read, c.outcomeRead, c.checkedAt.UnixNano(), c.finishedIndex,
-		s.replacementChangeID, s.replacementRevision, s.waitingReason)
+		s.replacementChangeID, s.replacementRevision, s.waitingReason, c.copyResumeID)
 }
 
 // waiting reports whether serving this outcome may wait for news: no work
@@ -175,6 +177,11 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 			return AssignmentGeneration{}, nil
 		}
 	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings:
+		if s.cycle.copyResumeID != "" {
+			return AssignmentGeneration{
+				Role: "test_writer", Generation: "copy-review-" + s.cycle.copyResumeID, Delivery: AssignmentUnreadWork,
+			}, nil
+		}
 		delivery = AssignmentUnreadWork
 		if s.cycle.read {
 			delivery = AssignmentOpenedWork
@@ -203,12 +210,17 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 
 // cycleFromBuild snapshots a build file's test writer cycle.
 func cycleFromBuild(saved buildFile) testerCycleSnapshot {
+	var copyResumeID string
+	if review := saved.testerCopyReview(); review != nil && review.Resumed {
+		copyResumeID = string(review.Evidence.ID)
+	}
 	return testerCycleSnapshot{
 		changeID: saved.ChangeID, revision: saved.RequestRevision, startedAt: saved.StartedAt,
 		state: saved.TestWriter.State, report: saved.ReportNumber, read: saved.TestWriter.Read,
 		outcomeRead: saved.TestWriter.OutcomeRead,
 		checkedAt:   saved.TestWriter.CheckedAt, commit: saved.TestWriter.Commit,
 		reason: saved.TestWriter.Reason, step: saved.TestWriter.recoveryStep(), finishedIndex: -1,
+		copyResumeID: copyResumeID,
 	}
 }
 
@@ -346,7 +358,11 @@ func (c *ControlPlane) testWriterWork(
 					}
 				}
 			}
-			return cycle.work(current.workerWaitReason())
+			waitReason := current.workerWaitReason()
+			if waitReason == "" && current.testerCopyReviewBlocks() {
+				waitReason = testerCopyReviewWait
+			}
+			return cycle.work(waitReason)
 		}
 		if hasFinished && finished.inFlightUnread() {
 			return testWriterWorkSnapshot{
@@ -518,7 +534,7 @@ func (c *ControlPlane) markTestWriterCycleRead(
 	if cycle := latest.cycle; cycle.finishedIndex >= 0 {
 		delivery = finishedTesterDelivery{build: &state.Finished[cycle.finishedIndex], outcome: outcome}
 	} else {
-		delivery = testerDelivery{tester: &state.Current.TestWriter, outcome: outcome}
+		delivery = testerDelivery{build: state.Current, material: latest.carriesAssignment(), outcome: outcome}
 	}
 	_, err = c.commitAssignmentDelivery(ctx, state, delivery)
 	return err == nil, err

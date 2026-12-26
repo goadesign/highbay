@@ -41,8 +41,10 @@ type (
 
 	// testerDelivery records a read of the current build's test cycle.
 	testerDelivery struct {
-		// tester is the reloaded assignment or verdict to acknowledge.
-		tester *testWriterAssignment
+		// build holds the reloaded assignment or verdict to acknowledge.
+		build *buildFile
+		// material reports whether the reply carries an assignment.
+		material bool
 		// outcome reports whether the reply carries a drop or could_not_run.
 		outcome bool
 	}
@@ -109,7 +111,13 @@ func (d finishedBuilderClosureDelivery) markDelivered() bool {
 
 // markDelivered records the Tester's read in the current build.
 func (d testerDelivery) markDelivered() bool {
-	return markTesterReceipt(&d.tester.Read, &d.tester.OutcomeRead, d.outcome)
+	tester := &d.build.TestWriter
+	changed := markTesterReceipt(&tester.Read, &tester.OutcomeRead, d.outcome)
+	if review := d.build.testerCopyReview(); d.material && review != nil && review.Resumed {
+		d.build.TesterCopyReview = nil
+		changed = true
+	}
+	return changed
 }
 
 // markDelivered records the Tester's read in the finished build.

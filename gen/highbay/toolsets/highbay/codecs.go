@@ -21060,7 +21060,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
 		JSONType:    "object",
-		Description: "A Builder stopped at a Git check because the copy holds changes that need the owner's review. The evidence records what the check observed. Check the copy again after preserving the work.",
+		Description: "A Builder or Tester stopped at a Git check because the copy holds work the owner needs to preserve. The evidence records the last completed observation. Check the copy again after preserving the work.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21090,7 +21090,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("folder")},
 		JSONType:    "string",
-		Description: "Path of the Builder's working copy relative to the project.",
+		Description: "Path of the worker's working copy relative to the project.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21138,7 +21138,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout")},
 		JSONType:    "object",
-		Description: "The Builder's copy is checked out on a branch.",
+		Description: "The worker's copy is checked out on a branch.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21176,7 +21176,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout")},
 		JSONType:    "object",
-		Description: "The Builder's copy is checked out directly at the observed commit.",
+		Description: "The worker's copy is checked out directly at the observed commit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21210,7 +21210,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("expected_branch")},
 		JSONType:    "string",
-		Description: "The branch the Builder is assigned to.",
+		Description: "The branch the worker is assigned to.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21285,7 +21285,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("ignored_path_count")},
 		JSONType:    "integer",
-		Description: "Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.",
+		Description: "Number of ignored files the last completed check found in the way of the branch switch or update. The project owner can open the live list to locate those files.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -92443,14 +92443,14 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 		case "expected_branch":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The branch the Builder is assigned to.",
+				typed[key], "The branch the worker is assigned to.",
 			); err != nil {
 				return err
 			}
 		case "folder":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Path of the Builder's working copy relative to the project.",
+				typed[key], "Path of the worker's working copy relative to the project.",
 			); err != nil {
 				return err
 			}
@@ -92464,7 +92464,7 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 		case "ignored_path_count":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.",
+				typed[key], "Number of ignored files the last completed check found in the way of the branch switch or update. The project owner can open the live list to locate those files.",
 			); err != nil {
 				return err
 			}

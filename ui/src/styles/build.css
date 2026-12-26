@@ -415,9 +415,12 @@
 }
 
 .build-copy-review-lead .ui-button[data-copy-review-check][aria-disabled="true"]:not([aria-busy="true"]) {
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
   color: var(--muted);
   cursor: not-allowed;
   box-shadow: none;
+  transform: none;
 }
 
 .build-copy-evidence {

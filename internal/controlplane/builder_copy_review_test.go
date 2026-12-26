@@ -642,6 +642,63 @@ func TestBuilderCopyReviewKeepsIncompleteSwitchBlocked(t *testing.T) {
 	assertFileContent(t, filepath.Join(backup, filepath.Base(empty)), "")
 }
 
+// TestBuilderCopyReviewReleasesAnIgnoredAdvance shows the owner review for an
+// already assigned Builder branch and resumes the existing assignment.
+func TestBuilderCopyReviewReleasesAnIgnoredAdvance(t *testing.T) {
+	t.Parallel()
+	const shipping = "services/shipping/service.go"
+	const draft = "ignored draft\n"
+	const owner = "alice@example.com"
+	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
+	workspace := cp.currentWorkspaceDir()
+	writeWorkspaceFiles(t, workspace, map[string]string{".gitignore": "/" + shipping + "\n"})
+	commitAllForLayoutTest(t, workspace)
+	card := buildableChange(t, cp, "refunds")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	branch := testwriter.SliceBranch(saved.Number, "shop")
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0), branch, saved.Base)
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, copy.Dir(), map[string]string{shipping: draft})
+
+	baseCopy := t.TempDir()
+	baseBranch := testwriter.BaseBranch(saved.Number, 1)
+	productionBuildGit(t, workspace, "worktree", "add", "--quiet", "-b", baseBranch, baseCopy, saved.Base)
+	writeWorkspaceFiles(t, baseCopy, map[string]string{
+		shipping: "package shipping\n", "gen/highbay_imports.json": shopInventoryFixture,
+	})
+	productionBuildGit(t, baseCopy, "add", "-f", "--", shipping)
+	newBase := commitAllForLayoutTest(t, baseCopy)
+	saved.BaseGeneration, saved.BaseCommits[1] = 1, newBase
+	saved.Slices[0].PendingBaseGen = &saved.BaseGeneration
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	builder, user := asCaller(owner, CallerBuilder), asCaller(owner, CallerUser)
+	_, err = getBuilderMaterial(cp, builder)
+	assertRefused(t, err, "working_copy_busy")
+	assert.NotContains(t, err.Error(), shipping)
+	assert.Equal(t, saved.Base, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	assertFileContent(t, filepath.Join(copy.Dir(), shipping), draft)
+	state, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, state.OpenBuild.TargetProgress.WorkerBlockers, 1)
+	item := state.OpenBuild.TargetProgress.WorkerBlockers[0]
+	review, ok := item.Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, "builder", item.Worker.Handle)
+	assert.Equal(t, branch, review.ExpectedBranch)
+	assert.Equal(t, newBase, string(review.ExpectedBase))
+	check := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: state.OpenBuild.TargetProgress.Target.ID, ReviewID: review.ID}
+	backup := filepath.Join(t.TempDir(), "shipping.go")
+	require.NoError(t, os.Rename(filepath.Join(copy.Dir(), shipping), backup))
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	require.NoError(t, err)
+	assert.Equal(t, saved.Base, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"), "owner check only observes Git")
+	_, err = getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	assert.Equal(t, newBase, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	assertFileContent(t, backup, draft)
+}
+
 // TestBuilderResolvesConflictsOnAssignedBranch checks that a failed automatic
 // rebase reports the Builder's recovery step and leaves its copy untouched.
 func TestBuilderResolvesConflictsOnAssignedBranch(t *testing.T) {

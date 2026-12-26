@@ -5010,13 +5010,13 @@ type (
 	WorkingCopyReview = struct {
 		// Identity of this request to review a working copy.
 		ID WorkingCopyReviewID
-		// Path of the Builder's working copy relative to the project.
+		// Path of the worker's working copy relative to the project.
 		Folder string
 		// Whether the observed commit is checked out on a branch or directly.
 		Checkout WorkingCopyCheckout
 		// Commit checked out when Highbay observed the block.
 		Commit RepositoryCommit
-		// The branch the Builder is assigned to.
+		// The branch the worker is assigned to.
 		ExpectedBranch string
 		// The assigned branch's expected base commit.
 		ExpectedBase RepositoryCommit
@@ -5024,9 +5024,9 @@ type (
 		Paths []string
 		// Total ordinary uncommitted paths requiring the owner's review.
 		PathCount int
-		// Number of ignored files the last completed review found in the way of the
-		// assigned branch. The project owner can open the live list to locate those
-		// files.
+		// Number of ignored files the last completed check found in the way of the
+		// branch switch or update. The project owner can open the live list to locate
+		// those files.
 		IgnoredPathCount *int
 		// The specific recovery needed for the listed ordinary paths, when the review
 		// found one.

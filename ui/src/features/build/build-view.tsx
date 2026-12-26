@@ -8,12 +8,12 @@ import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
 import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
 import type {
-  AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
+  AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorker, BuildWorkerBlocker,
   TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
 import {
-  BuildDetailPane, BuilderCopyReview, BuildStatusMark,
+  BuildDetailPane, BuildCopyReview, BuildStatusMark,
   type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions, type WorkingCopyReview,
 } from "./build-detail";
 import type { VerificationReplyActions } from "./verification-failure-reply";
@@ -123,7 +123,7 @@ interface BuildViewProps {
   copyReviews?: {
     targetID: BuildTargetProgress["target"]["id"];
     request: WorkspaceRequest;
-    requests: readonly { review: WorkingCopyReview; handle: string; serviceKey: string; role?: TeamRoleState }[];
+    requests: readonly { review: WorkingCopyReview; worker: BuildWorker; role?: TeamRoleState }[];
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
   };
   // files is the open pane of one service Builder's files, beside Build.
@@ -495,11 +495,13 @@ export function BuildView({
     });
   }
 
-  const requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle);
+  const requestedReview = copyReviews?.requests.find(({ worker }) => worker.handle === activityFocusHandle);
   const recoveryService = activityFocusHandle === undefined ? undefined : services.find(service =>
-    service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey);
+    service.activity?.handle === activityFocusHandle || service.id === requestedReview?.worker.service_key);
+  const recoverTests = requestedReview?.worker.role === "test_writer" ||
+    activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle;
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
-    : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
+    : recoverTests ? "tests" : undefined;
   const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === undefined ? undefined : "tests");
   const heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : undefined;
   const activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ??
@@ -784,28 +786,31 @@ export function BuildView({
               rowFocus.select(key);
             }}
           />
-          {copyReviews?.requests.map(({ review, role, serviceKey }) => {
-            const selectedService = selectedRow?.key === `service:${serviceKey}`;
+          {copyReviews?.requests.map(({ review, role, worker }) => {
+            const serviceKey = worker.service_key;
+            const tester = worker.role === "test_writer";
+            const selectedCopy = tester ? selectedRow?.key === "tests" : selectedRow?.key === `service:${serviceKey}`;
             const service = services.find(({ id }) => id === serviceKey);
             const source = service === undefined ? undefined : serviceFilesSource(service);
             const canOpenPath = source?.type === "working_copy";
-            const builder = serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
+            const roleName = tester ? "Tester" : serviceKey === undefined ? "Builder"
+              : serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
             const hasMoreOrdinaryPaths = review.path_count > review.paths.length;
-            const browseCopy = !selectedService && source !== undefined && (hasMoreOrdinaryPaths ||
+            const browseCopy = !selectedCopy && source !== undefined && (hasMoreOrdinaryPaths ||
               (review.ignored_path_count === undefined && (!canOpenPath || review.paths.length === 0)));
             const canOpenTerminal = role?.has_terminal === true &&
               (!paused || (role.availability === "connected" && !role.terminal_managed));
-            return <BuilderCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
-              builder={selectedService ? undefined : builder}
-              checkFor={copyReviews.requests.length > 1 ? builder : undefined}
+            return <BuildCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
+              workerName={selectedCopy ? undefined : roleName} workerRole={tester ? "Tester" : "Builder"}
+              checkFor={copyReviews.requests.length > 1 ? roleName : undefined}
               paused={paused} busy={busy || offline} offline={offline} checking={checkingCopy === review.id}
               onCheck={() => {
                 setCheckingCopy(review.id);
                 copyReviews.recheck(review.id);
               }}
-              onOpenPath={onReviewFiles === undefined || !canOpenPath ? undefined
+              onOpenPath={serviceKey === undefined || onReviewFiles === undefined || !canOpenPath ? undefined
                 : (path, opener) => onReviewFiles(serviceKey, path, opener)}
-              onBrowse={onReviewFiles === undefined || !browseCopy ? undefined
+              onBrowse={serviceKey === undefined || onReviewFiles === undefined || !browseCopy ? undefined
                 : (opener) => onReviewFiles(serviceKey, undefined, opener)}
               onMessage={paused || role === undefined || workerActions === undefined ? undefined : () => workerActions.message(role)}
               terminal={role === undefined || !canOpenTerminal || workerActions === undefined ? undefined : {

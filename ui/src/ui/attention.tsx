@@ -211,7 +211,7 @@ export function NeedsYouTray({
                           <div className="needs-you-tray-copy">
                             <div className="needs-you-tray-meta">
                               <Badge variant="warning">Build</Badge>
-                              <strong>{copyReviewTitle(item?.worker.service_key, serviceTitles, singleServiceKey)}</strong>
+                              <strong>{copyReviewTitle(item?.worker, serviceTitles, singleServiceKey)}</strong>
                             </div>
                             {summary === "" ? null : <span>{summary}</span>}
                           </div>

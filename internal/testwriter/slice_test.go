@@ -18,6 +18,105 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
+// TestSliceAdvanceProtectsIgnoredDrafts exercises the Builder and both Tester
+// paths. Only the exact replay can obstruct the advance, and the refusal must
+// precede the Git index write and any cleanup of prepared tests.
+func TestSliceAdvanceProtectsIgnoredDrafts(t *testing.T) {
+	t.Parallel()
+	const shipping = "services/shipping/service.go"
+	const untouched = "services/orders/retired.go"
+	const prepared = "eval/design/story_tests.go"
+	const authored = "eval/acceptance/draft_test.go"
+	const draft = "local service draft\n"
+	const stub = "package shipping\n"
+	const preparedDraft = "package design\n// prepared for the earlier agreement\n"
+	const tests = "package acceptance\n"
+	for _, tc := range []struct {
+		name       string
+		role       Role
+		branch     string
+		writesTest bool
+	}{
+		{name: "Builder", role: BuilderSlotRole(0), branch: SliceBranch(1, "orders")},
+		{name: "Tester with prepared tests", role: TestsRole, branch: TestsRole.Branch(1)},
+		{name: "Tester with authored tests", role: TestsRole, branch: TestsRole.Branch(1), writesTest: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, _ := newProject(t, map[string]string{
+				"go.mod":     "module example.com/orders\n\ngo 1.27\n",
+				".gitignore": "/" + shipping + "\n",
+				untouched:    "package orders\n",
+				prepared:     "package design\n",
+			})
+			base := revision(t, repo, "HEAD")
+			writeFiles(t, repo, map[string]string{".gitignore": "/" + shipping + "\n/" + untouched + "\n", shipping: stub})
+			runGit(t, repo, "add", "-f", "--", ".gitignore", shipping)
+			runGit(t, repo, "commit", "-m", "Introduce Shipping")
+			next := revision(t, repo, "HEAD")
+			copy, err := MakeCopy(t.Context(), repo, tc.role, tc.branch, base)
+			require.NoError(t, err)
+			dir := copy.Dir()
+			// The accepted base retains this file. Replaying the removal means
+			// the working copy update must leave the ignored draft at its name.
+			runGit(t, dir, "rm", "--", untouched)
+			runGit(t, dir, "commit", "-m", "Retire the old file")
+			head := revision(t, dir, "HEAD")
+			ignore := runGit(t, dir, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
+			require.NoError(t, os.MkdirAll(filepath.Dir(ignore), 0o755))
+			require.NoError(t, os.WriteFile(ignore, []byte("/"+untouched+"\n"), 0o600))
+			before := map[string]string{shipping: draft, untouched: draft}
+			if tc.role == TestsRole {
+				before[prepared] = preparedDraft
+			}
+			if tc.writesTest {
+				writeFiles(t, dir, map[string]string{authored: tests})
+				runGit(t, dir, "add", "--", authored)
+				before[authored] = tests + "// unstaged edit\n"
+			}
+			writeFiles(t, dir, before)
+			index := runGit(t, dir, "rev-parse", "--path-format=absolute", "--git-path", "index")
+			beforeIndex, err := os.ReadFile(index)
+			require.NoError(t, err)
+			_, _, _, err = copy.RebaseSliceOntoBase(t.Context(), tc.role, tc.branch, next, "services/orders", []string{base})
+			var collision *IgnoredAdvanceCollision
+			require.ErrorAs(t, err, &collision)
+			assert.Equal(t, head, collision.Head)
+			assert.Equal(t, 1, collision.PathCount)
+			assert.NotContains(t, err.Error(), shipping)
+			assert.NotContains(t, err.Error(), draft)
+			afterIndex, err := os.ReadFile(index)
+			require.NoError(t, err)
+			assert.Equal(t, beforeIndex, afterIndex)
+			assert.Equal(t, head, revision(t, dir, "HEAD"))
+			for name, want := range before {
+				data, err := os.ReadFile(filepath.Join(dir, name))
+				require.NoError(t, err)
+				assert.Equal(t, want, string(data), name)
+			}
+			paths, current, err := copy.IgnoredAdvancePaths(t.Context(), head, collision.Result, collision.Folder)
+			require.NoError(t, err)
+			assert.True(t, current)
+			assert.Equal(t, []string{shipping}, paths)
+
+			require.NoError(t, os.Rename(filepath.Join(dir, shipping), filepath.Join(t.TempDir(), "draft.go")))
+			outcome, tip, _, err := copy.RebaseSliceOntoBase(t.Context(), tc.role, tc.branch, next, "services/orders", []string{base})
+			require.NoError(t, err)
+			require.Equal(t, SliceRebased, outcome)
+			assert.Equal(t, next, revision(t, dir, tip+"^"))
+			assert.Equal(t, "package shipping", runGit(t, dir, "show", "HEAD:"+shipping))
+			data, err := os.ReadFile(filepath.Join(dir, untouched))
+			require.NoError(t, err)
+			assert.Equal(t, draft, string(data))
+			if tc.writesTest {
+				assert.Equal(t, "package acceptance", runGit(t, dir, "show", ":"+authored))
+				data, err := os.ReadFile(filepath.Join(dir, authored))
+				require.NoError(t, err)
+				assert.Equal(t, before[authored], string(data))
+			}
+		})
+	}
+}
+
 // TestSliceAdvanceRecoversOnlyItsOwnChanges exercises real Git when the ref
 // command fails after the worktree update, including a late editor or index
 // change and a ref write that completed before the command returned an error.

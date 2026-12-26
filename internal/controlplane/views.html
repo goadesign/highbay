@@ -10180,9 +10180,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 1rem;
   }
   .build-copy-review-lead .ui-button[data-copy-review-check][aria-disabled=true]:not([aria-busy=true]) {
+    background-color: var(--surface-2);
+    border-color: var(--border-strong);
     color: var(--muted);
     cursor: not-allowed;
     box-shadow: none;
+    transform: none;
   }
   .build-copy-evidence {
     margin-block-start: var(--s3);
@@ -38888,8 +38891,9 @@ return base;
 let title = serviceTitles?.get(serviceKey) ?? humanizeSlug(serviceKey);
 return "".concat(base, " \xB7 ").concat(title);
 }
-function copyReviewTitle(serviceKey, serviceTitles, singleServiceKey) {
-let name = serviceKey === void 0 ? "Builder" : serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
+function copyReviewTitle(worker, serviceTitles, singleServiceKey) {
+if (worker === void 0) return "Review the working copy";
+let name = worker.role === "test_writer" ? "Tester" : worker.service_key === void 0 ? "Builder" : serviceBuilderTitle(worker.service_key, serviceTitles, singleServiceKey);
 return "Review the ".concat(name, "\u2019s working copy");
 }
 function serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey) {
@@ -39531,7 +39535,7 @@ slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.lengt
 return phase === "repairing" ? { label: "Repairing", attention: !1, pulse } : phase === "verification_failed" ? { label: "Repairing", attention: !1, pulse } : { label: openBuild.checked_slices !== void 0 && openBuild.total_slices !== void 0 && openBuild.total_slices > 1 ? "Building \xB7 ".concat(openBuild.checked_slices, " of ").concat(openBuild.total_slices) : "Building", attention: !1, pulse };
 }
 function buildStageWorkers(target, saved, roles) {
-let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), testerBlocker = baseTesterStatus?.ready === !0 ? void 0 : serverTesterBlocker, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle) ?? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && !target.paused && serverTesterBlocker !== void 0 ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
+let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), testerBlocker = baseTesterStatus?.ready === !0 ? void 0 : serverTesterBlocker, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle) ?? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && serverTesterBlocker !== void 0 && (!target.paused || serverTesterBlocker.blocker.kind === "working_copy_review") ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
 return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 function buildStageWork(target, saved, roles, activity) {
@@ -95592,7 +95596,7 @@ closeForAction(), onNavigate(next), item2 !== void 0 && onOpenWorkingCopyReview(
 }, children: /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("div", { className: "needs-you-tray-copy", children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("div", { className: "needs-you-tray-meta", children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(Badge, { variant: "warning", children: "Build" }),
-/* @__PURE__ */ (0, import_jsx_runtime51.jsx)("strong", { children: copyReviewTitle(item2?.worker.service_key, serviceTitles, singleServiceKey) })
+/* @__PURE__ */ (0, import_jsx_runtime51.jsx)("strong", { children: copyReviewTitle(item2?.worker, serviceTitles, singleServiceKey) })
 ] }),
 summary === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("span", { children: summary })
 ] }) }) }, itemKey);
@@ -128364,6 +128368,7 @@ targetID,
 reviewID,
 savedCount,
 observation,
+operation,
 request,
 busy,
 paused,
@@ -128432,7 +128437,7 @@ onBlur: (event) => {
 focusInList.current = event.currentTarget.contains(event.relatedTarget);
 },
 children: current === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, role: "status", tabIndex: -1, children: "Loading current ignored paths\u2026" }) : current.ok ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
-current.result.total > 0 && current.result.total === savedCount ? multiPage ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, className: "highbay-visually-hidden", role: "status", tabIndex: -1, children: current.result.total === 1 ? "1 current ignored path shown." : "".concat(current.result.total, " current ignored paths shown.") }) : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, role: "status", tabIndex: -1, children: changedIgnoredStatus(current.result.total, paused) }),
+current.result.total > 0 && current.result.total === savedCount ? multiPage ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, className: "highbay-visually-hidden", role: "status", tabIndex: -1, children: current.result.total === 1 ? "1 current ignored path shown." : "".concat(current.result.total, " current ignored paths shown.") }) : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, role: "status", tabIndex: -1, children: changedIgnoredStatus(current.result.total, operation, paused) }),
 multiPage ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
 FileReviewPager,
 {
@@ -128484,9 +128489,9 @@ children: "Reopen current paths"
 )
 ] });
 }
-function changedIgnoredStatus(total, paused) {
+function changedIgnoredStatus(total, operation, paused) {
 let update = paused ? "" : " Check again to update the saved review.";
-return total === 0 ? "No ignored files block the branch switch now.".concat(update) : (total === 1 ? "1 ignored file now blocks the branch switch." : "".concat(total, " ignored files now block the branch switch.")) + update;
+return total === 0 ? "No ignored files block the ".concat(operation, " now.").concat(update) : (total === 1 ? "1 ignored file now blocks the ".concat(operation, ".") : "".concat(total, " ignored files now block the ").concat(operation, ".")) + update;
 }
 
 var import_react45 = __toESM(require_react());
@@ -129040,11 +129045,12 @@ function filterServiceFailureReasons(reasons, serviceID, flowServices) {
 return reasons.filter((item) => item.service_key !== void 0 ? item.service_key === serviceID : item.flow_key !== void 0 && flowServices?.get(item.flow_key)?.has(serviceID) === !0);
 }
 var unshownBranch = "a name that is not shown";
-function BuilderCopyReview({
+function BuildCopyReview({
 review,
 targetID,
 request,
-builder,
+workerName,
+workerRole,
 checkFor,
 paused,
 busy,
@@ -129056,7 +129062,7 @@ onBrowse,
 onMessage,
 terminal
 }) {
-let disclosureID = (0, import_react47.useId)(), [expanded, setExpanded] = (0, import_react47.useState)(!1), [copy, setCopy] = (0, import_react47.useState)(), [checkAttempt, setCheckAttempt] = (0, import_react47.useState)(0), reviewHeading = (0, import_react47.useRef)(null), recoverReviewFocus = useFocusOnRemoval(reviewHeading, "#build-stage-detail h2"), recoverActionFocus = useFocusOnRemoval(reviewHeading), copyAttempt = (0, import_react47.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount, ignored_path_count: ignoredCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, ordinaryBlocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), incomplete = review.recovery === "incomplete_checkout", staged = review.recovery === "staged_versions", instructions = [staged ? "Save the listed staged versions, then reconcile the index with the working files." : incomplete ? "Save the listed working files and any staged versions in a local backup or stash. Once your work is safe, return the copy to a clean checkout without forcing a switch." : ordinaryBlocked ? detached ? "Create a branch and commit, or stash the changes, including new files." : "Commit or stash the changes, including new files." : void 0, ignoredCount === void 0 ? void 0 : "Move the ignored files that block the switch out of the working copy."].filter(Boolean).join(" "), resumeHintID = "".concat(disclosureID, "-resume"), heading = staged ? "Staged versions block the branch switch" : incomplete ? "The working copy needs recovery" : ignoredCount === void 0 ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy" : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch", folder = displayFilePath(review.folder), details2 = [
+let disclosureID = (0, import_react47.useId)(), [expanded, setExpanded] = (0, import_react47.useState)(!1), [copy, setCopy] = (0, import_react47.useState)(), [checkAttempt, setCheckAttempt] = (0, import_react47.useState)(0), reviewHeading = (0, import_react47.useRef)(null), recoverReviewFocus = useFocusOnRemoval(reviewHeading, "#build-stage-detail h2"), recoverActionFocus = useFocusOnRemoval(reviewHeading), copyAttempt = (0, import_react47.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount, ignored_path_count: ignoredCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, ordinaryBlocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), incomplete = review.recovery === "incomplete_checkout", staged = review.recovery === "staged_versions", preserveWork = staged ? "Save the listed staged versions, then reconcile the index with the working files." : incomplete ? "Save the listed working files and any staged versions in a local backup or stash. Once your work is safe, return the copy to a clean checkout without forcing a switch." : ordinaryBlocked ? detached ? "Create a branch and commit, or stash the changes, including new files." : "Commit or stash the changes, including new files." : void 0, advancesBranch = ignoredCount !== void 0 && checkout.kind === "on_branch" && checkout.name === expectedBranch, moveIgnored = ignoredCount === void 0 ? void 0 : "Move the ignored files that block the ".concat(advancesBranch ? "update" : "switch", " out of the working copy."), instructions = [preserveWork, moveIgnored].filter(Boolean).join(" "), resumeHintID = "".concat(disclosureID, "-resume"), heading = staged ? "Staged versions block the branch switch" : incomplete ? "The working copy needs recovery" : ignoredCount === void 0 ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy" : advancesBranch ? "Ignored files block the update" : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch", folder = displayFilePath(review.folder), details2 = [
 ...ignoredCount === void 0 ? [{ label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" }] : [],
 checkedOutBranch === void 0 ? { label: "Checked-out commit", value: commit, shown: commit, action: "Copy commit" } : { label: "Checked-out branch", value: checkedOutBranch, shown: displayFilePath(checkedOutBranch), action: "Copy checked-out branch" },
 { label: "Build branch", value: expectedBranch, shown: displayFilePath(expectedBranch), action: "Copy Build branch" }
@@ -129070,8 +129076,8 @@ attempt !== copyAttempt.current || !opener.isConnected || (copied ? setCopy({ ki
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(Alert, { ref: recoverReviewFocus, variant: "warning", "data-copy-review": review.id, children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "build-copy-review-lead", children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("h3", { ref: reviewHeading, className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: heading }),
-builder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
-builder,
+workerName === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
+workerName,
 "\u2019s copy"
 ] }),
 instructions === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
@@ -129084,13 +129090,12 @@ paused ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { id: resumeHintID, 
 Button,
 {
 variant: paused ? "secondary" : "primary",
-disabled: busy && !paused && !checking,
-"aria-disabled": paused || checking || void 0,
+busy: paused || busy || checking,
 "aria-busy": checking || void 0,
 "aria-describedby": paused ? resumeHintID : void 0,
 "aria-label": checkLabel,
 "data-copy-review-check": "",
-onClick: paused || busy || checking ? void 0 : () => {
+onClick: () => {
 setCheckAttempt((attempt) => attempt + 1), onCheck();
 },
 children: checking ? "Checking\u2026" : "Check again"
@@ -129105,14 +129110,17 @@ onClick: (event) => onBrowse(event.currentTarget),
 children: pathCount > paths2.length ? "Browse changed files" : "Browse current files"
 }
 ),
-onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(
 Button,
 {
 ref: recoverActionFocus,
 variant: "secondary",
 disabled: busy,
 onClick: onMessage,
-children: "Message Builder"
+children: [
+"Message ",
+workerRole
+]
 }
 ),
 terminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
@@ -129163,6 +129171,7 @@ reviewID: review.id,
 savedCount: ignoredCount,
 observation: review.observed_at + "/" + checkAttempt,
 request,
+operation: advancesBranch ? "update" : "branch switch",
 busy: offline || checking,
 paused,
 checking,
@@ -129996,7 +130005,7 @@ pulse: verifyMeta.pulse && !offline && !paused,
 settled: verifyMeta.settled
 });
 }
-let requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey), recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle ? "tests" : void 0, pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === void 0 ? void 0 : "tests"), heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : void 0, activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ?? defaultSelectedBuildRow(rows, phase, paused), selectedRow = rows.find((row) => row.key === activeKey);
+let requestedReview = copyReviews?.requests.find(({ worker }) => worker.handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.worker.service_key), recoverTests = requestedReview?.worker.role === "test_writer" || activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle, recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : recoverTests ? "tests" : void 0, pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === void 0 ? void 0 : "tests"), heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : void 0, activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ?? defaultSelectedBuildRow(rows, phase, paused), selectedRow = rows.find((row) => row.key === activeKey);
 (0, import_react49.useLayoutEffect)(() => {
 shownRow.current = { targetID, key: activeKey };
 }), (0, import_react49.useLayoutEffect)(() => {
@@ -130252,16 +130261,17 @@ detailRequested.current = !0, rowFocus.select(key);
 },
 selectedRow?.key
 ),
-copyReviews?.requests.map(({ review, role, serviceKey }) => {
-let selectedService = selectedRow?.key === "service:".concat(serviceKey), service = services.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service), canOpenPath = source?.type === "working_copy", builder = serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), hasMoreOrdinaryPaths = review.path_count > review.paths.length, browseCopy = !selectedService && source !== void 0 && (hasMoreOrdinaryPaths || review.ignored_path_count === void 0 && (!canOpenPath || review.paths.length === 0)), canOpenTerminal = role?.has_terminal === !0 && (!paused || role.availability === "connected" && !role.terminal_managed);
+copyReviews?.requests.map(({ review, role, worker }) => {
+let serviceKey = worker.service_key, tester = worker.role === "test_writer", selectedCopy = tester ? selectedRow?.key === "tests" : selectedRow?.key === "service:".concat(serviceKey), service = services.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service), canOpenPath = source?.type === "working_copy", roleName = tester ? "Tester" : serviceKey === void 0 ? "Builder" : serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), hasMoreOrdinaryPaths = review.path_count > review.paths.length, browseCopy = !selectedCopy && source !== void 0 && (hasMoreOrdinaryPaths || review.ignored_path_count === void 0 && (!canOpenPath || review.paths.length === 0)), canOpenTerminal = role?.has_terminal === !0 && (!paused || role.availability === "connected" && !role.terminal_managed);
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
-BuilderCopyReview,
+BuildCopyReview,
 {
 review,
 targetID: copyReviews.targetID,
 request: copyReviews.request,
-builder: selectedService ? void 0 : builder,
-checkFor: copyReviews.requests.length > 1 ? builder : void 0,
+workerName: selectedCopy ? void 0 : roleName,
+workerRole: tester ? "Tester" : "Builder",
+checkFor: copyReviews.requests.length > 1 ? roleName : void 0,
 paused,
 busy: busy || offline,
 offline,
@@ -130269,8 +130279,8 @@ checking: checkingCopy === review.id,
 onCheck: () => {
 setCheckingCopy(review.id), copyReviews.recheck(review.id);
 },
-onOpenPath: onReviewFiles === void 0 || !canOpenPath ? void 0 : (path, opener) => onReviewFiles(serviceKey, path, opener),
-onBrowse: onReviewFiles === void 0 || !browseCopy ? void 0 : (opener) => onReviewFiles(serviceKey, void 0, opener),
+onOpenPath: serviceKey === void 0 || onReviewFiles === void 0 || !canOpenPath ? void 0 : (path, opener) => onReviewFiles(serviceKey, path, opener),
+onBrowse: serviceKey === void 0 || onReviewFiles === void 0 || !browseCopy ? void 0 : (opener) => onReviewFiles(serviceKey, void 0, opener),
 onMessage: paused || role === void 0 || workerActions === void 0 ? void 0 : () => workerActions.message(role),
 terminal: role === void 0 || !canOpenTerminal || workerActions === void 0 ? void 0 : {
 open: workerActions.visibleTerminal === role.handle,
@@ -137069,10 +137079,9 @@ testerRecovery,
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(WorkspaceLink, { address: { kind: "project" }, onNavigate, children: "Open project" })
 ] });
 }
-let { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress, startableBlockers = worker_blockers.filter(isStartableBlocker), copyReviews = worker_blockers.flatMap(({ blocker, worker }) => blocker.kind === "working_copy_review" && worker.service_key !== void 0 ? [{
+let { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress, startableBlockers = worker_blockers.filter(isStartableBlocker), copyReviews = worker_blockers.flatMap(({ blocker, worker }) => blocker.kind === "working_copy_review" ? [{
 review: blocker,
-handle: worker.handle,
-serviceKey: worker.service_key,
+worker,
 role: team.roles.find(({ handle }) => handle === worker.handle)
 }] : []), unavailableNames = new Intl.ListFormat("en").format(
 startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles))

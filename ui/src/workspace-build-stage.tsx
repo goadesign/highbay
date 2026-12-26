@@ -123,12 +123,10 @@ export function WorkspaceBuildStage({
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
   const startableBlockers = worker_blockers.filter(isStartableBlocker);
-  // Highbay records a copy review only for a slot working on a service.
   const copyReviews = worker_blockers.flatMap(({ blocker, worker }) =>
-    blocker.kind === "working_copy_review" && worker.service_key !== undefined ? [{
+    blocker.kind === "working_copy_review" ? [{
       review: blocker,
-      handle: worker.handle,
-      serviceKey: worker.service_key,
+      worker,
       role: team.roles.find(({ handle }) => handle === worker.handle),
     }] : []);
   const unavailableNames = new Intl.ListFormat("en").format(

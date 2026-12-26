@@ -16375,6 +16375,16 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.equal(blockedStageWorkers.testerStatus?.attention, true);
   assert.equal(blockedStageWorkers.testerStatus?.active, false);
 
+  const pausedCopyReview = {
+    ...targetFixture,
+    paused: true,
+    worker_blockers: [{ worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "working_copy_review" } }],
+  };
+  const submittedBuild = { ...savedBuildFixture, test_writer: { tests: { state: "reported" } } };
+  const heldTester = buildStageWorkers(pausedCopyReview, submittedBuild, [blockedTesterRole]);
+  assert.equal(heldTester.testerStatus?.label, "Needs you", "a paused copy review keeps its submitted report waiting");
+  assert.equal(heldTester.testerStatus?.active, false);
+
   const acceptedSaved = { ...savedBuildFixture, test_writer: { tests: { state: "accepted" } } };
   const acceptedWorkers = buildStageWorkers(blockedTargetFixture, acceptedSaved, [blockedTesterRole]);
   assert.equal(acceptedWorkers.testerStatus?.label, "Tests accepted",
@@ -24220,13 +24230,13 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
     path_count: 7, paths: [plain, trailing], observed_at: "2026-12-22T10:00:00Z",
   };
-  const buildForReview = (saved, additional = []) => JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildView, {
+  const buildForReview = (saved, additional = [], busy = false) => JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildView, {
     heading: "Building", phase: "implementing", preparationSteps: [],
     services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
     included: [], waiting: [],
-    proposals: [], busy: false, onNavigate: () => {},
+    proposals: [], busy, onNavigate: () => {},
     copyReviews: {
-      requests: [{ review: saved, serviceKey: "orders" }, ...additional],
+      requests: [{ review: saved, worker: { role: "builder", handle: "orders", service_key: "orders" } }, ...additional],
       recheck: () => {},
     },
     onReviewFiles: () => {},
@@ -24247,11 +24257,26 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   assert.match(hiddenBranch.querySelector("[data-copy-review]").textContent, /The checked-out branch name is unavailable/);
   assert.equal(texts(hiddenBranch, "[data-copy-review] button").includes("Copy checked-out branch"), false);
   assert.equal(texts(hiddenBranch, "[data-copy-review] button").includes("Copy commit"), true);
-  const twoCopies = buildForReview(review, [{ review: { ...review, id: "review-2" }, serviceKey: "shipments" }]);
+  const testsBranch = "highbay/tests-1";
+  const testerReview = {
+    review: { ...review, id: "review-2", folder: ".highbay-tests", expected_branch: testsBranch,
+      checkout: { kind: "on_branch", name: testsBranch }, path_count: 0, paths: [], ignored_path_count: 1 },
+    worker: { role: "test_writer", handle: "tester" },
+  };
+  const twoCopies = buildForReview(review, [testerReview]);
   assert.deepEqual(Array.from(twoCopies.querySelectorAll("[data-copy-review-check]"), (node) =>
     [node.textContent, node.getAttribute("aria-label")]), [
-    ["Check again", "Check again for Orders Builder"], ["Check again", "Check again for Shipments Builder"],
+    ["Check again", "Check again for Orders Builder"], ["Check again", "Check again for Tester"],
   ]);
+  const testerCopy = twoCopies.querySelector('[data-copy-review="review-2"]');
+  assert.equal(testerCopy.querySelector("h3").textContent, "Ignored files block the update");
+  assert.match(testerCopy.textContent, /Tester’s copy.*Move the ignored files that block the update/);
+  assert.deepEqual(texts(testerCopy, ".workspace-actions button"), ["Check again"]);
+  const refreshing = buildForReview(review, [testerReview], true);
+  for (const check of refreshing.querySelectorAll("[data-copy-review-check]")) {
+    assert.equal(check.disabled, false, "an intervening refresh keeps Check again focusable");
+    assert.equal(check.getAttribute("aria-disabled"), "true", "a refreshing review cannot send a check");
+  }
   const conflicts = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildDetailPane, {
     selectedRow: { kind: "service", key: "service:orders", status: "active", pulse: false }, phase: "implementing",
     services: [{
@@ -25048,7 +25073,7 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     };
     const render = (obs = "obs-1", savedCount = 7) => React.act(async () => root.render(
       React.createElement(view.exports.IgnoredCollisionPaths, {
-        targetID: "t", reviewID: "r", savedCount, observation: obs,
+        targetID: "t", reviewID: "r", savedCount, observation: obs, operation: "branch switch",
         request, busy: false, paused: false, checking: false, returnFocusTo: { current: document.createElement("h3") },
       }),
     ));

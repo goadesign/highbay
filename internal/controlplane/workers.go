@@ -183,6 +183,11 @@ func (c *ControlPlane) readTestWriterAssignment(
 	}
 	carried := false
 	if hasCopy {
+		if owned.file.testerCopyReviewBlocks() {
+			return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+				testerCopyReviewWait,
+			)), "await Tester working copy review")
+		}
 		outcome, facts, joinErr := wc.Join(
 			work, testwriter.TestsRole, owned.file.Number, owned.file.testsBaseCommit(), owned.file.ChangeID,
 		)
@@ -207,6 +212,17 @@ func (c *ControlPlane) readTestWriterAssignment(
 		var carryErr error
 		carried, carryErr = carryTesterWork(work, wc, repo, owned.file)
 		if carryErr != nil {
+			var collision *testwriter.IgnoredAdvanceCollision
+			if errors.As(carryErr, &collision) {
+				recorded, err := c.startTesterAdvanceReview(work, owned.file, collision)
+				if err != nil {
+					return nil, recordBuildError(span, err, "save Tester working copy review")
+				}
+				if !recorded {
+					return nil, genhighbay.MakeWorkingCopyBusy(errors.New("Your test work changed. Read your assignment again."))
+				}
+				carryErr = genhighbay.MakeWorkingCopyBusy(collision)
+			}
 			return nil, recordBuildError(span, carryErr, "carry tests to the build target")
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
