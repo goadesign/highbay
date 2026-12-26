@@ -399,30 +399,6 @@ func (build *buildFile) recordBuilderCopyReview(review builderCopyReview) bool {
 	return true
 }
 
-// recordBuilderAdvanceReview attaches the refusal to the newly installed
-// dependency target before the same build save exposes either one.
-func (build *buildFile) recordBuilderAdvanceReview(
-	slot int, service string, collision *testwriter.IgnoredAdvanceCollision,
-) bool {
-	target := build.newestAcceptedTarget()
-	destination, assigned := build.builderCopyDestination(slot)
-	if target == nil || !build.targetSetupAcceptsWork() || !assigned || destination.service != service {
-		return false
-	}
-	for _, worker := range build.WorkerSlots {
-		if worker.Slot != slot || worker.Handle == "" {
-			continue
-		}
-		review := ignoredAdvanceReview(testwriter.BuilderSlotRole(slot), destination.branch, destination.base, collision)
-		review.TargetID = target.ID
-		build.recordBuilderCopyReview(builderCopyReview{
-			workingCopyReview: review, Slot: slot, Service: service, Handle: worker.Handle,
-		})
-		return true
-	}
-	return false
-}
-
 // recordObservation retains the request identity until it is cleared.
 func (review *workingCopyReview) recordObservation(previous *workingCopyReview) bool {
 	if previous != nil && !previous.Resumed {

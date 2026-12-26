@@ -22,6 +22,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -170,7 +171,13 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.CheckHelper = daemon.checkHelper(t)
+		opts.TracerProvider = provider
+	})
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
 	card := confirmStudioChange(t, cp, "chg-toctou", head, twoFiles, goMod, twoDeps, twoEval)
@@ -300,13 +307,26 @@ exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
 		}
 	})
 
+	beforeUpdate := len(recorder.Ended())
 	updRes, err := cp.UpdateDependencies(builderCtx)
 	mu.Lock()
 	mutateGoMod = nil
 	mu.Unlock()
 	require.NoError(t, err)
-	assert.Contains(t, updRes.Message, "could not rebase automatically")
+	assert.Contains(t, updRes.Message, "Changes on "+testwriter.SliceBranch(1, "alpha")+" prevent moving")
+	assert.Contains(t, updRes.Message, "then call get_builder_assignment")
+	assert.NotContains(t, updRes.Message, "call update_dependencies")
 	assert.Empty(t, updRes.FilesWritten, "dirty working copy has not received the new base")
+	assert.Equal(t, afterCommit, productionBuildGit(t, assign.WorkingFolder, "rev-parse", "HEAD"))
+	assertFileContent(t, wipPath, "package alpha\nconst WIP = true\n")
+	spans := slices.DeleteFunc(recorder.Ended()[beforeUpdate:], func(span sdktrace.ReadOnlySpan) bool {
+		return span.Name() != "highbay.controlplane.update_dependencies"
+	})
+	require.Len(t, spans, 1)
+	assert.Equal(t, codes.Unset, spans[0].Status().Code)
+	for _, event := range spans[0].Events() {
+		assert.NotEqual(t, "exception", event.Name)
+	}
 
 	afterUpdBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -660,7 +680,8 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, found)
 			outcome, _, _, err := tests.RebaseSliceOntoBase(t.Context(), testwriter.TestsRole,
-				testwriter.TestsRole.Branch(saved.Number), saved.testsBaseCommit(), "", []string{previousTestsBase})
+				testwriter.TestsRole.Branch(saved.Number), saved.testsBaseCommit(), "", []string{previousTestsBase},
+				cp.copyJournal(saved, testerCopySlot))
 			require.NoError(t, err)
 			require.Equal(t, testwriter.SliceRebased, outcome, "Tester should start from the same committed base as the target")
 
@@ -1409,7 +1430,7 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 			{BaseCommit: conflictBase},
 		},
 	}
-	carried, conflictErr := carryTesterWork(t.Context(), wc, repo, conflictBuild)
+	carried, conflictErr := carryTesterWork(t.Context(), wc, repo, conflictBuild, testCopyJournal{})
 	require.Error(t, conflictErr)
 	assert.False(t, carried)
 	var offBranch *genhighbay.CopyOffBranch
@@ -1425,7 +1446,7 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 			{BaseCommit: base1},
 		},
 	}
-	carried, err = carryTesterWork(t.Context(), wc, repo, nextBuild)
+	carried, err = carryTesterWork(t.Context(), wc, repo, nextBuild, testCopyJournal{})
 	require.NoError(t, err)
 	assert.True(t, carried)
 	assert.Equal(t, base1, productionBuildGit(t, wc.Project(), "rev-parse", "HEAD"))
@@ -1436,37 +1457,15 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "package eval\nconst Added = true\n", string(gotAdded))
 
-	// reportChecker.carryReportedTestsCopy advances uncommitted eval/ work onto
-	// a third target base before checking a submitted report, and maps a
-	// conflicting carry to testwriter.AuthorError rather than an internal error.
-	productionBuildGit(t, repo, "switch", "-c", "target3", base1)
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "services", "orders", "service.go"), []byte("package orders\nconst V = 3\n"), 0o600))
-	productionBuildGit(t, repo, "add", "services/orders/service.go")
-	productionBuildGit(t, repo, "commit", "-m", "base2")
-	base2 := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	productionBuildGit(t, repo, "switch", "main")
-
+	// The report checker maps a pre-write conflict to a finding for the
+	// Tester. Successful carry and its saved record use the real project
+	// store in TestSubmittedTesterReportWaitsForIgnoredDraft.
 	checker := &reportChecker{cp: &ControlPlane{activeWorkspaceDir: repo}}
-	thirdBuild := buildFile{
-		Number: 1,
-		Targets: []publishedBuildTarget{
-			{BaseCommit: base0},
-			{BaseCommit: base1},
-			{BaseCommit: base2},
-		},
-	}
-	require.NoError(t, checker.carryReportedTestsCopy(t.Context(), thirdBuild))
-	assert.Equal(t, base2, productionBuildGit(t, wc.Project(), "rev-parse", "HEAD"))
-	gotFlow, err = os.ReadFile(filepath.Join(wc.Project(), "eval", "flow_test.go"))
-	require.NoError(t, err)
-	assert.Equal(t, "package eval\nconst Base = 42\n", string(gotFlow))
-
 	badReportBuild := buildFile{
 		Number: 1,
 		Targets: []publishedBuildTarget{
 			{BaseCommit: base0},
 			{BaseCommit: base1},
-			{BaseCommit: base2},
 			{BaseCommit: conflictBase},
 		},
 	}

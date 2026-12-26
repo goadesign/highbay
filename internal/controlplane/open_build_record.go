@@ -30,6 +30,8 @@ type (
 		// TesterCheck owns the single Tester copy, even if a report or build
 		// replaced the one that started the operation.
 		TesterCheck *testerCheckOperation `json:"tester_check,omitempty"`
+		// CopyUpdates hold checkouts independently of the builds that started them.
+		CopyUpdates []workingCopyUpdate `json:"copy_updates,omitempty"`
 		// Startup holds the project's approval across numbered builds.
 		Startup serviceStartupRecord `json:"startup,omitzero"`
 		// retiredMergeReview names the private objects to release after this close becomes durable.
@@ -617,6 +619,9 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 // validateProjectBuilds rejects an ambiguous agreement or build record before
 // the project uses it to offer work.
 func validateProjectBuilds(state projectBuilds) error {
+	if err := validateCopyUpdates(state.CopyUpdates); err != nil {
+		return err
+	}
 	if err := state.TesterCheck.validate(); err != nil {
 		return err
 	}

@@ -34,7 +34,7 @@
   min-inline-size: 0;
 }
 
-.adoption-title h2 {
+.adoption-title :is(h2, h3) {
   margin: 0;
   font-size: 16px;
   font-weight: 650;
@@ -164,6 +164,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
+}
+
+.adoption-actions > .ui-button[data-primary-action="true"][aria-disabled="true"]:not(:disabled, [aria-busy="true"]) {
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
 }
 
 .adoption-card[data-optional-tests] {

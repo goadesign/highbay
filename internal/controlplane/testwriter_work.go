@@ -12,6 +12,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"go.opentelemetry.io/otel/attribute"
 )
 
@@ -352,6 +353,11 @@ func (c *ControlPlane) testWriterWork(
 				}
 			}
 			if cycle.state == testsReported || cycle.state == testsAssigned || cycle.state == testsNeedChanges {
+				if state.copyUpdate(testerCopySlot) != nil {
+					return testWriterWorkSnapshot{
+						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: testwriter.ErrCopyAdvanceInterrupted.Error(),
+					}
+				}
 				if status, _ := c.testerCheckState(state.TesterCheck); status == checkOperationUnconfirmed {
 					return testWriterWorkSnapshot{
 						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: errTesterCheckHeld.Error(),

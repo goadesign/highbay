@@ -336,8 +336,9 @@ page.close();
 page = await openBuild(input.link + "-2");
 await until(() => page.text(".build-membership").includes(input.laterTitle), "Build lost the second agreement");
 await openSetAside(page);
-expect(endingConfirmations.every(text => text.includes("This build will end.") && text.includes("depend on it") &&
-  text.includes("working copies and commits")), "Project or Build misstated the consequence of setting aside the first agreement");
+expect(endingConfirmations.every(text =>
+  text.includes("This ends the build.") && text.includes("Existing project files and Git commits stay in place.") &&
+  text.includes("depend on it")), "Project or Build misstated the consequence of setting aside the first agreement");
 expect(page.sent("POST", "/build/set-aside").length === 0, "opening the confirmation set the agreement aside");
 await clickButton(page, "Set aside", "#build-set-aside[open]");
 const setAside = await until(() => page.sent("POST", "/build/set-aside")[0], "the browser did not set the agreement aside");

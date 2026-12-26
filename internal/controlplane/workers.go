@@ -151,6 +151,9 @@ func (c *ControlPlane) readTestWriterAssignment(
 	if err := c.requireTesterCopyAvailable(); err != nil {
 		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errTesterCheckHeld), "check tester copy ownership")
 	}
+	if err := c.requireWorkingCopyAvailable(testerCopySlot); err != nil {
+		return nil, recordBuildError(span, err, "check Tester copy update")
+	}
 
 	// Read the immutable design for the copy this cycle is about to join.
 	authored, err := c.cards.readAuthoredDesign(work, owned.file.DesignCommit)
@@ -210,8 +213,17 @@ func (c *ControlPlane) readTestWriterAssignment(
 			), "join test-writer copy")
 		}
 		var carryErr error
-		carried, carryErr = carryTesterWork(work, wc, repo, owned.file)
+		carried, carryErr = carryTesterWork(work, wc, repo, owned.file, c.copyJournal(owned.file, testerCopySlot))
 		if carryErr != nil {
+			if errors.Is(carryErr, testwriter.ErrCopyAdvanceInterrupted) {
+				return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(testwriter.ErrCopyAdvanceInterrupted),
+					"carry tests to the build target")
+			}
+			if errors.Is(carryErr, testwriter.ErrCopyAdvanceObsolete) {
+				return nil, genhighbay.MakeWorkingCopyBusy(errors.New(
+					"Your test assignment changed. Call get_test_writer_assignment again.",
+				))
+			}
 			var collision *testwriter.IgnoredAdvanceCollision
 			if errors.As(carryErr, &collision) {
 				recorded, err := c.startTesterAdvanceReview(work, owned.file, collision)
@@ -391,6 +403,9 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err := checkTesterReportAdmission(saved, saved, state.TesterCheck); err != nil {
 		return nil, err
 	}
+	if err := state.requireCopyAvailable(testerCopySlot); err != nil {
+		return nil, err
+	}
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -463,6 +478,9 @@ func (c *ControlPlane) ReportTestsFinished(
 		))
 	}
 	if err := checkTesterReportAdmission(saved, held.file, state.TesterCheck); err != nil {
+		return nil, err
+	}
+	if err := state.requireCopyAvailable(testerCopySlot); err != nil {
 		return nil, err
 	}
 	candidates, err := coverageCandidates(held.file)

@@ -1,14 +1,17 @@
 // This file runs git for the working copy: the commands that read and write
 // it, the private snapshot Check builds from, and the commit Record makes.
-// Every command on the copy goes through WorkingCopy.git, which names the
-// administrative folder the project's repository keeps for the copy.
+// Every command on the copy names, through WorkingCopy.git or the arguments
+// WorkingCopy.repo returns, the administrative folder the project's
+// repository keeps for the copy.
 package testwriter
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,6 +44,23 @@ type (
 		added bool
 	}
 
+	// indexEntry is one entry of a working copy's index as git ls-files -s
+	// -v -z lists it, without its object ID, which no reader needs.
+	indexEntry struct {
+		// tag is the ls-files -v letter: H for an entry Git compares with
+		// its file, S for skip-worktree, M for a conflict, and a lowercase
+		// letter for an entry marked assume-unchanged.
+		tag byte
+		// mode is the entry's octal mode, such as 100644, or 160000 for a
+		// submodule.
+		mode string
+		// stage is "0", or "1" to "3" for a side of a conflict.
+		stage string
+		// path is relative to the copy's root, slash-separated, with Git's
+		// bytes unchanged.
+		path string
+	}
+
 	// IndexLockError reports that updating the working copy's index failed
 	// because Git could not create index.lock at Path.
 	IndexLockError struct {
@@ -58,8 +78,9 @@ type (
 )
 
 const (
-	// maxGitStdout bounds the standard output git may print for one command;
-	// every command here prints at most a few paths or object IDs.
+	// maxGitStdout bounds the standard output git may print for one command
+	// git reads whole; a listing that grows with the project goes through
+	// gitEntries instead.
 	maxGitStdout = 1 << 20
 	// maxGitStderr bounds the standard error kept for an error message.
 	maxGitStderr = 4 << 10
@@ -72,6 +93,10 @@ var errHeadMoved = errors.New("the working copy's checked-out commit changed whi
 // copyStatusArgs lists each working-copy change separately, including both
 // ends of a rename and submodule edits hidden by the project's Git settings.
 var copyStatusArgs = []string{"status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none"}
+
+// errInvalidStatusEntry means git status --porcelain -z printed an entry
+// without its two status columns, a space and a path.
+var errInvalidStatusEntry = errors.New("Git returned an invalid working copy status entry")
 
 // gitFlags prevent optional read-side index refreshes and turn off what git
 // would otherwise run on the repository's or the
@@ -111,14 +136,11 @@ func (c *capBuffer) Write(p []byte) (int, error) {
 // A failed command's error wraps its *exec.ExitError and quotes the start of
 // its standard error.
 func git(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	full := append(append([]string{"-C", dir}, gitFlags...), args...)
-	cmd := exec.CommandContext(ctx, "git", full...)
-	cmd.Env = append(gitEnv(), env...)
+	cmd, stderr := gitCommand(ctx, dir, env, args)
 	stdout := &capBuffer{limit: maxGitStdout}
-	stderr := &capBuffer{limit: maxGitStderr}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.Stdout = stdout
 	if err := cmd.Run(); err != nil {
-		failed := fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.buf.String()))
+		failed := gitFailed(args, err, stderr)
 		if stdout.dropped > 0 {
 			return "", failed
 		}
@@ -128,6 +150,101 @@ func git(ctx context.Context, dir string, env []string, args ...string) (string,
 		return "", fmt.Errorf("git %s printed more than %d bytes", strings.Join(args, " "), maxGitStdout)
 	}
 	return strings.TrimSuffix(stdout.buf.String(), "\n"), nil
+}
+
+// gitEntries runs one git command as git does, for a -z listing that grows
+// with the project or its staged changes: it passes each NUL-terminated
+// entry to visit as git prints it, so no part of the listing is kept but
+// what visit keeps, and maxGitStdout does not apply. env is added to git's
+// environment as git() adds it. An error from visit stops git and is
+// returned as is. A failed command's error is git's, as git reports it; a
+// listing whose last entry has no NUL is an error.
+func gitEntries(ctx context.Context, dir string, env []string, visit func(string) error, args ...string) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	cmd, stderr := gitCommand(ctx, dir, env, args)
+	pipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return gitFailed(args, err, stderr)
+	}
+	out := bufio.NewReader(pipe)
+	var entry string
+	var read, visited error
+	for read == nil && visited == nil {
+		entry, read = out.ReadString(0)
+		if read == nil {
+			visited = visit(entry[:len(entry)-1])
+		}
+	}
+	if visited != nil || !errors.Is(read, io.EOF) {
+		// git may still be printing: stop it so Wait can return.
+		stop()
+	}
+	waited := cmd.Wait()
+	switch {
+	case visited != nil:
+		return visited
+	case !errors.Is(read, io.EOF):
+		return fmt.Errorf("read git %s: %w", strings.Join(args, " "), read)
+	case waited != nil:
+		return gitFailed(args, waited, stderr)
+	case entry != "":
+		return fmt.Errorf("git %s ended its listing inside an entry", strings.Join(args, " "))
+	}
+	return nil
+}
+
+// listIndex passes each entry of the index that repo names to visit, in
+// Git's path order, running git ls-files -s -v -z from dir; visit's error
+// stops the listing. An entry without the documented fields is an error.
+func listIndex(ctx context.Context, dir string, repo []string, visit func(indexEntry) error) error {
+	args := append(slices.Clone(repo), "ls-files", "-s", "-v", "-z")
+	return gitEntries(ctx, dir, nil, func(raw string) error {
+		// The tag, mode, object and stage come before the first tab, and
+		// the path after it.
+		fields, path, found := strings.Cut(raw, "\t")
+		parts := strings.Split(fields, " ")
+		if !found || len(parts) != 4 || len(parts[0]) != 1 {
+			return errors.New("git ls-files -s -v -z listed an index entry without its documented fields")
+		}
+		return visit(indexEntry{tag: parts[0][0], mode: parts[1], stage: parts[3], path: path})
+	}, args...)
+}
+
+// parseStatusEntry reads one entry of git status --porcelain -z: the index's
+// and the files' status columns, a space, then the path with Git's bytes.
+// Every reader of the copy's status parses its entries here. Without
+// --no-renames, a rename's second path would be an entry of its own, so
+// every status command here passes it.
+func parseStatusEntry(entry string) (CopyPathChange, error) {
+	if len(entry) < 4 || entry[2] != ' ' {
+		return CopyPathChange{}, errInvalidStatusEntry
+	}
+	return CopyPathChange{Path: entry[3:], Index: entry[0], Worktree: entry[1]}, nil
+}
+
+// gitCommand prepares one git command from dir with gitFlags and gitEnv plus
+// env, keeping the start of its standard error. It has no standard input
+// unless the caller sets cmd.Stdin.
+func gitCommand(ctx context.Context, dir string, env, args []string) (*exec.Cmd, *capBuffer) {
+	full := append(append([]string{"-C", dir}, gitFlags...), args...)
+	cmd := exec.CommandContext(ctx, "git", full...)
+	cmd.Env = append(gitEnv(), env...)
+	stderr := &capBuffer{limit: maxGitStderr}
+	cmd.Stderr = stderr
+	return cmd, stderr
+}
+
+// gitFailed describes the git command args that failed with err, quoting
+// the start of its standard error, which an *exec.ExitError also carries.
+func gitFailed(args []string, err error, stderr *capBuffer) error {
+	if exit, ok := err.(*exec.ExitError); ok {
+		exit.Stderr = stderr.buf.Bytes()
+	}
+	return fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.buf.String()))
 }
 
 // stageCopy records the working copy's files, as `git add --all` would commit
@@ -377,12 +494,12 @@ func resetFilesToHead(
 	ctx context.Context, wc WorkingCopy, head string, files []string, inHead map[string]bool,
 ) error {
 	return reserveIndex(wc, func() error {
-		raw, err := indexChanges(ctx, wc, head)
+		changed, err := indexChanges(ctx, wc, head)
 		if err != nil {
 			return err
 		}
 		var conflicts []string
-		for name := range strings.SplitSeq(strings.TrimSuffix(raw, "\x00"), "\x00") {
+		for _, name := range changed {
 			for _, file := range files {
 				if strings.HasPrefix(name, file+"/") || inHead[file] && strings.HasPrefix(file, name+"/") {
 					conflicts = append(conflicts, name)
@@ -408,19 +525,19 @@ func resetFilesToHead(
 // are not consulted: they can change at any time.
 func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, objectEnv ...string) ([]string, error) {
 	fromHead, err := indexChanges(ctx, wc, head)
-	if err != nil || fromHead == "" {
+	if err != nil || len(fromHead) == 0 {
 		return nil, err
 	}
 	fromTree, err := indexChanges(ctx, wc, treeish, objectEnv...)
 	if err != nil {
 		return nil, err
 	}
-	differs := make(map[string]bool)
-	for name := range strings.SplitSeq(strings.TrimSuffix(fromTree, "\x00"), "\x00") {
-		differs[name] = name != ""
+	differs := make(map[string]bool, len(fromTree))
+	for _, name := range fromTree {
+		differs[name] = true
 	}
 	var paths []string
-	for name := range strings.SplitSeq(strings.TrimSuffix(fromHead, "\x00"), "\x00") {
+	for _, name := range fromHead {
 		if differs[name] && (len(paths) == 0 || paths[len(paths)-1] != name) {
 			paths = append(paths, name)
 		}
@@ -428,12 +545,18 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, 
 	return paths, nil
 }
 
-// indexChanges lists the NUL-separated paths the index changes from treeish.
-// Both ends of a rename and submodule revisions hidden by .gitmodules must
-// count before replacing the index or resetting any of its entries.
-func indexChanges(ctx context.Context, wc WorkingCopy, treeish string, objectEnv ...string) (string, error) {
-	return wc.git(ctx, wc.dir, objectEnv, "diff-index", "--cached", "--no-renames",
-		"--ignore-submodules=none", "--name-only", "-z", treeish, "--")
+// indexChanges lists, in Git's path order, the paths the index changes from
+// treeish. Both ends of a rename and submodule revisions hidden by
+// .gitmodules must count before replacing the index or resetting any of its
+// entries. The list grows with the staged changes, so it is read as git
+// prints it.
+func indexChanges(ctx context.Context, wc WorkingCopy, treeish string, objectEnv ...string) ([]string, error) {
+	var paths []string
+	err := wc.gitEntries(ctx, wc.dir, objectEnv, func(name string) error {
+		paths = append(paths, name)
+		return nil
+	}, "diff-index", "--cached", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", treeish, "--")
+	return paths, err
 }
 
 // commitTreeWithHook commits tree onto ref (a full refs/heads/<branch> name)
@@ -497,6 +620,21 @@ func gitEnvFrom(environ []string) []string {
 // administrative folder found from the project's side, so git never reads the
 // copy's own .git, whose configuration the copy's author could write.
 func (w WorkingCopy) git(ctx context.Context, worktree string, env []string, args ...string) (string, error) {
-	repo := []string{"--git-dir=" + w.gitDir, "--work-tree=" + worktree}
-	return git(ctx, worktree, env, append(repo, args...)...)
+	return git(ctx, worktree, env, append(w.repo(worktree), args...)...)
+}
+
+// gitEntries streams one -z listing of the working copy through gitEntries,
+// naming the copy's repository and worktree as w.git does.
+func (w WorkingCopy) gitEntries(
+	ctx context.Context, worktree string, env []string, visit func(string) error, args ...string,
+) error {
+	return gitEntries(ctx, worktree, env, visit, append(w.repo(worktree), args...)...)
+}
+
+// repo returns the arguments that make git run on the working copy's
+// repository with worktree as the work tree, as w.git does; a reader that
+// streams its listing through gitEntries without a WorkingCopy passes them
+// first.
+func (w WorkingCopy) repo(worktree string) []string {
+	return []string{"--git-dir=" + w.gitDir, "--work-tree=" + worktree}
 }

@@ -181,7 +181,7 @@ func (c *ControlPlane) makeTesterCopy(
 	if err := c.requireTesterCopyAvailable(); err != nil {
 		return testwriter.WorkingCopy{}, err
 	}
-	return testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(number), commit)
+	return c.prepareWorkingCopy(ctx, workspace, testwriter.TestsRole.Branch(number), commit, testwriter.TestsRole, testerCopySlot)
 }
 
 // clearTesterCheckEvidence removes the marker after a proven stop. The

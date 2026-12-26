@@ -365,6 +365,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_change": designReads, "preview_architecture": designReads, "get_architecture_overview": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "get_story_refresh": designReads,
 		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair, CallerLegacyCleanup},
 		"list_changes":      designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
+		"get_working_copy_update": {CallerUser}, "resolve_working_copy_update": {CallerUser},
+		"get_working_copy_update_file": {CallerUser}, "retry_working_copy_recreation": {CallerUser},
 		"run_baseline_check": {CallerUser}, "rerun_baseline_check": {CallerUser}, "confirm_check_stopped": {CallerUser}, "stop_repository_check": {CallerUser}, "retry_repository_check": {CallerUser}, "start_repository_brief": {CallerUser},
 		"retry_check_cleanup":            {CallerUser},
 		"get_baseline_test_failures":     {CallerUser},

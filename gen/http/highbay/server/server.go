@@ -85,6 +85,10 @@ type Server struct {
 	ListServiceImportFiles         http.Handler
 	GetServiceImportFile           http.Handler
 	GetWorkspace                   http.Handler
+	GetWorkingCopyUpdate           http.Handler
+	GetWorkingCopyUpdateFile       http.Handler
+	ResolveWorkingCopyUpdate       http.Handler
+	RetryWorkingCopyRecreation     http.Handler
 	ListChanges                    http.Handler
 	WaitForChanges                 http.Handler
 	SubmitBrief                    http.Handler
@@ -271,6 +275,10 @@ func New(
 			{"ListServiceImportFiles", "GET", "/workspace/adoption/service-imports/files"},
 			{"GetServiceImportFile", "GET", "/workspace/adoption/service-imports/file"},
 			{"GetWorkspace", "GET", "/workspace/overview"},
+			{"GetWorkingCopyUpdate", "GET", "/workspace/working-copy-updates/{update_id}"},
+			{"GetWorkingCopyUpdateFile", "GET", "/workspace/working-copy-updates/{update_id}/files/{file}"},
+			{"ResolveWorkingCopyUpdate", "POST", "/workspace/working-copy-updates/{update_id}/resolve"},
+			{"RetryWorkingCopyRecreation", "POST", "/workspace/working-copy-updates/{update_id}/retry-recreation"},
 			{"ListChanges", "GET", "/changes"},
 			{"WaitForChanges", "GET", "/change-updates"},
 			{"SubmitBrief", "POST", "/changes/briefs"},
@@ -424,6 +432,10 @@ func New(
 		ListServiceImportFiles:         NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
 		GetServiceImportFile:           NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
 		GetWorkspace:                   NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
+		GetWorkingCopyUpdate:           NewGetWorkingCopyUpdateHandler(e.GetWorkingCopyUpdate, mux, decoder, encoder, errhandler, formatter),
+		GetWorkingCopyUpdateFile:       NewGetWorkingCopyUpdateFileHandler(e.GetWorkingCopyUpdateFile, mux, decoder, encoder, errhandler, formatter),
+		ResolveWorkingCopyUpdate:       NewResolveWorkingCopyUpdateHandler(e.ResolveWorkingCopyUpdate, mux, decoder, encoder, errhandler, formatter),
+		RetryWorkingCopyRecreation:     NewRetryWorkingCopyRecreationHandler(e.RetryWorkingCopyRecreation, mux, decoder, encoder, errhandler, formatter),
 		ListChanges:                    NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
 		WaitForChanges:                 NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
 		SubmitBrief:                    NewSubmitBriefHandler(e.SubmitBrief, mux, decoder, encoder, errhandler, formatter),
@@ -584,6 +596,10 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListServiceImportFiles = m(s.ListServiceImportFiles)
 	s.GetServiceImportFile = m(s.GetServiceImportFile)
 	s.GetWorkspace = m(s.GetWorkspace)
+	s.GetWorkingCopyUpdate = m(s.GetWorkingCopyUpdate)
+	s.GetWorkingCopyUpdateFile = m(s.GetWorkingCopyUpdateFile)
+	s.ResolveWorkingCopyUpdate = m(s.ResolveWorkingCopyUpdate)
+	s.RetryWorkingCopyRecreation = m(s.RetryWorkingCopyRecreation)
 	s.ListChanges = m(s.ListChanges)
 	s.WaitForChanges = m(s.WaitForChanges)
 	s.SubmitBrief = m(s.SubmitBrief)
@@ -743,6 +759,10 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListServiceImportFilesHandler(mux, h.ListServiceImportFiles)
 	MountGetServiceImportFileHandler(mux, h.GetServiceImportFile)
 	MountGetWorkspaceHandler(mux, h.GetWorkspace)
+	MountGetWorkingCopyUpdateHandler(mux, h.GetWorkingCopyUpdate)
+	MountGetWorkingCopyUpdateFileHandler(mux, h.GetWorkingCopyUpdateFile)
+	MountResolveWorkingCopyUpdateHandler(mux, h.ResolveWorkingCopyUpdate)
+	MountRetryWorkingCopyRecreationHandler(mux, h.RetryWorkingCopyRecreation)
 	MountListChangesHandler(mux, h.ListChanges)
 	MountWaitForChangesHandler(mux, h.WaitForChanges)
 	MountSubmitBriefHandler(mux, h.SubmitBrief)
@@ -4241,6 +4261,221 @@ func NewGetWorkspaceHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		var err error
 		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetWorkingCopyUpdateHandler configures the mux to serve the "highbay"
+// service "get_working_copy_update" endpoint.
+func MountGetWorkingCopyUpdateHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/working-copy-updates/{update_id}", f)
+}
+
+// NewGetWorkingCopyUpdateHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_working_copy_update" endpoint.
+func NewGetWorkingCopyUpdateHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetWorkingCopyUpdateRequest(mux, decoder)
+		encodeResponse = EncodeGetWorkingCopyUpdateResponse(encoder)
+		encodeError    = EncodeGetWorkingCopyUpdateError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_working_copy_update")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetWorkingCopyUpdateFileHandler configures the mux to serve the
+// "highbay" service "get_working_copy_update_file" endpoint.
+func MountGetWorkingCopyUpdateFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/working-copy-updates/{update_id}/files/{file}", f)
+}
+
+// NewGetWorkingCopyUpdateFileHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "get_working_copy_update_file"
+// endpoint.
+func NewGetWorkingCopyUpdateFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetWorkingCopyUpdateFileRequest(mux, decoder)
+		encodeResponse = EncodeGetWorkingCopyUpdateFileResponse(encoder)
+		encodeError    = EncodeGetWorkingCopyUpdateFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_working_copy_update_file")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountResolveWorkingCopyUpdateHandler configures the mux to serve the
+// "highbay" service "resolve_working_copy_update" endpoint.
+func MountResolveWorkingCopyUpdateHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/working-copy-updates/{update_id}/resolve", f)
+}
+
+// NewResolveWorkingCopyUpdateHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "resolve_working_copy_update"
+// endpoint.
+func NewResolveWorkingCopyUpdateHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeResolveWorkingCopyUpdateRequest(mux, decoder)
+		encodeResponse = EncodeResolveWorkingCopyUpdateResponse(encoder)
+		encodeError    = EncodeResolveWorkingCopyUpdateError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "resolve_working_copy_update")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRetryWorkingCopyRecreationHandler configures the mux to serve the
+// "highbay" service "retry_working_copy_recreation" endpoint.
+func MountRetryWorkingCopyRecreationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/working-copy-updates/{update_id}/retry-recreation", f)
+}
+
+// NewRetryWorkingCopyRecreationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "retry_working_copy_recreation"
+// endpoint.
+func NewRetryWorkingCopyRecreationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRetryWorkingCopyRecreationRequest(mux, decoder)
+		encodeResponse = EncodeRetryWorkingCopyRecreationResponse(encoder)
+		encodeError    = EncodeRetryWorkingCopyRecreationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "retry_working_copy_recreation")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

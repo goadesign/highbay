@@ -81,6 +81,10 @@ type Endpoints struct {
 	ListServiceImportFiles         goa.Endpoint
 	GetServiceImportFile           goa.Endpoint
 	GetWorkspace                   goa.Endpoint
+	GetWorkingCopyUpdate           goa.Endpoint
+	GetWorkingCopyUpdateFile       goa.Endpoint
+	ResolveWorkingCopyUpdate       goa.Endpoint
+	RetryWorkingCopyRecreation     goa.Endpoint
 	ListChanges                    goa.Endpoint
 	WaitForChanges                 goa.Endpoint
 	SubmitBrief                    goa.Endpoint
@@ -251,6 +255,10 @@ func NewEndpoints(s Service) *Endpoints {
 		ListServiceImportFiles:         NewListServiceImportFilesEndpoint(s),
 		GetServiceImportFile:           NewGetServiceImportFileEndpoint(s),
 		GetWorkspace:                   NewGetWorkspaceEndpoint(s),
+		GetWorkingCopyUpdate:           NewGetWorkingCopyUpdateEndpoint(s),
+		GetWorkingCopyUpdateFile:       NewGetWorkingCopyUpdateFileEndpoint(s),
+		ResolveWorkingCopyUpdate:       NewResolveWorkingCopyUpdateEndpoint(s),
+		RetryWorkingCopyRecreation:     NewRetryWorkingCopyRecreationEndpoint(s),
 		ListChanges:                    NewListChangesEndpoint(s),
 		WaitForChanges:                 NewWaitForChangesEndpoint(s),
 		SubmitBrief:                    NewSubmitBriefEndpoint(s),
@@ -411,6 +419,10 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListServiceImportFiles = m(e.ListServiceImportFiles)
 	e.GetServiceImportFile = m(e.GetServiceImportFile)
 	e.GetWorkspace = m(e.GetWorkspace)
+	e.GetWorkingCopyUpdate = m(e.GetWorkingCopyUpdate)
+	e.GetWorkingCopyUpdateFile = m(e.GetWorkingCopyUpdateFile)
+	e.ResolveWorkingCopyUpdate = m(e.ResolveWorkingCopyUpdate)
+	e.RetryWorkingCopyRecreation = m(e.RetryWorkingCopyRecreation)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
 	e.SubmitBrief = m(e.SubmitBrief)
@@ -1078,6 +1090,42 @@ func NewGetServiceImportFileEndpoint(s Service) goa.Endpoint {
 func NewGetWorkspaceEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.GetWorkspace(ctx)
+	}
+}
+
+// NewGetWorkingCopyUpdateEndpoint returns an endpoint function that calls the
+// method "get_working_copy_update" of service "highbay".
+func NewGetWorkingCopyUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetWorkingCopyUpdatePayload)
+		return s.GetWorkingCopyUpdate(ctx, p)
+	}
+}
+
+// NewGetWorkingCopyUpdateFileEndpoint returns an endpoint function that calls
+// the method "get_working_copy_update_file" of service "highbay".
+func NewGetWorkingCopyUpdateFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetWorkingCopyUpdateFilePayload)
+		return s.GetWorkingCopyUpdateFile(ctx, p)
+	}
+}
+
+// NewResolveWorkingCopyUpdateEndpoint returns an endpoint function that calls
+// the method "resolve_working_copy_update" of service "highbay".
+func NewResolveWorkingCopyUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ResolveWorkingCopyUpdatePayload)
+		return nil, s.ResolveWorkingCopyUpdate(ctx, p)
+	}
+}
+
+// NewRetryWorkingCopyRecreationEndpoint returns an endpoint function that
+// calls the method "retry_working_copy_recreation" of service "highbay".
+func NewRetryWorkingCopyRecreationEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RetryWorkingCopyRecreationPayload)
+		return nil, s.RetryWorkingCopyRecreation(ctx, p)
 	}
 }
 
