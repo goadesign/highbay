@@ -348,7 +348,14 @@ const setAside = await until(() => page.sent("POST", "/build/set-aside")[0], "th
 expect(setAside.body.agreement.change_id === input.change && setAside.body.agreement.request_revision === input.revision &&
   setAside.body.from.kind === "current_target" && setAside.body.from.target_id === input.target,
   "set aside did not name the exact agreement and the current target");
-await until(() => page.text("main").includes("The build ended."), "the page did not return to the project after the build ended");
+// The person waited on the confirmation, so the page follows the ended build
+// to Work, and one notice there names the request as confirmed, with no link
+// to the page it is on.
+await until(() => page.$('main[data-view="project"]') && page.win.location.search === "" &&
+  page.$$(".set-aside-notice").length === 1 &&
+  page.$('.set-aside-notice[role="status"] p')?.textContent === "“" + input.title + "” was set aside. The build ended." &&
+  page.$(".set-aside-notice a") === null,
+  "the page did not return to Work and report the ended build there");
 page.close();
 
 page = await openPage(origin, {link: input.link + "-3"});
@@ -420,6 +427,9 @@ func TestViewsPageRecoversAWaitingFix(t *testing.T) {
 		"followUp": followUp.reference(), "target": f.payload.TargetID,
 	}, `
 const route = "/build/set-aside";
+// The page harness's project has no current design, so the page names Work
+// by the project's name.
+const home = "Refunds café";
 const waiting = 'section[aria-label="Waiting requests"]';
 const dialog = '#build-set-aside[open]';
 const button = (page, text, selector = "main") =>
@@ -451,22 +461,65 @@ expect(!page.$('section[aria-label="Proposals"]'), "Build relabeled waiting requ
 await openConfirmation(page, input.fixTitle);
 expect(page.text(dialog).includes("If you merge this build, it will leave out this fix."),
   "the required fix did not explain the effect on approval");
+expect(page.text(dialog).includes("You can resume this request under Set aside in " + home + "."),
+  "the waiting request's confirmation did not say where to resume it");
 button(page, "Keep waiting", dialog).click();
 await until(() => !page.$(dialog), "the confirmation did not dismiss");
 expect(page.sent("POST", route).length === 0, "dismissing the confirmation changed placement");
 await openConfirmation(page, input.olderTitle);
 expect(!page.text(dialog).includes("approval"), "the unrelated request claimed to control approval");
 await control(origin, "act", {key: "set-aside-in-another-tab"});
-await until(() => page.text(dialog).includes("This request changed.") && !button(page, "Set aside", dialog),
+await until(() => page.text(dialog).includes("This option is no longer available") && !button(page, "Set aside", dialog),
   "the old confirmation still offered to change a placement that moved");
 button(page, "Close", dialog).click();
 await control(origin, "act", {key: "restore-in-another-tab"});
 await until(() => page.text(waiting).includes('Waiting behind “' + input.olderTitle + '”'),
   "Build did not pick up the restored blocker through the workspace wait");
-await openConfirmation(page, input.olderTitle);
-button(page, "Set aside", dialog).click();
-const action = await until(() => page.sent("POST", route).find(item => item.status !== undefined),
-  "the Set aside request did not finish");
+// Closing a pending Set aside stops waiting and cancels nothing. Its outcome
+// then shows once in the page's notice, naming the request as confirmed,
+// with a link to Work and with the view where the person left it, and
+// nothing is sent again. Focus stays on the request's Set aside while the
+// request stays; when the request leaves, the request in its place takes it.
+const notice = ".set-aside-notice";
+const requestLink = (title) => page.$$(waiting + " li a").find((link) => link.textContent.trim() === title);
+const closedWhilePending = async (reply, role, text, problem, focusAfter = (focused) => focused) => {
+  const posted = page.sent("POST", route).length;
+  await openConfirmation(page, input.olderTitle);
+  await control(origin, "hold", {key: "POST " + route});
+  button(page, "Set aside", dialog).click();
+  await control(origin, "wait-held", {key: "POST " + route});
+  button(page, "Close", dialog).click();
+  await until(() => !page.$(dialog), "Close did not dismiss the pending confirmation");
+  const focused = page.win.document.activeElement;
+  const view = page.win.location.search;
+  if (reply !== undefined) await control(origin, "reply", {key: "POST " + route, ...reply});
+  await control(origin, "release", {key: "POST " + route});
+  await until(() => page.$(notice + '[role="' + role + '"] p')?.textContent === text, problem);
+  expect(page.$$(notice).length === 1 && page.$(notice + " a")?.textContent.trim() === "Open " + home,
+    "the notice did not show once with its link to " + home);
+  expect(page.sent("POST", route).length === posted + 1, "a closed Set aside was sent again");
+  const now = page.win.document.activeElement;
+  expect(now === focusAfter(focused) && page.win.location.search === view && !page.$(dialog),
+    "the page notice moved focus, changed the view or reopened the confirmation: focus on " + now?.tagName + " " +
+    (now?.getAttribute("aria-label") ?? now?.textContent?.trim().slice(0, 60)) + ", view " + page.win.location.search);
+};
+await closedWhilePending({
+  status: 500, body: {name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true},
+}, "alert", "Highbay couldn’t confirm whether “" + input.olderTitle + "” was set aside. Before trying again, check in " + home +
+  " whether it is under Waiting requests or under Set aside.", "a lost reply after Close did not say on the page where to check");
+expect(setAsideButton(page, input.olderTitle) !== undefined, "the request left Waiting after a lost Set aside reply");
+await closedWhilePending({
+  status: 409, body: {name: "conflict", id: "x", message: "Refused for the test.", temporary: false, timeout: false, fault: false},
+}, "alert", "Couldn’t set “" + input.olderTitle + "” aside. Refused for the test.",
+  "a refusal after Close did not show the server's reason on the page");
+expect(setAsideButton(page, input.olderTitle) !== undefined, "the request left Waiting after a refused Set aside");
+// Pressing the same request again replaces the refusal. This time the server
+// sets it aside after the person closed the confirmation.
+const posted = page.sent("POST", route).length;
+await closedWhilePending(undefined, "status", "“" + input.olderTitle + "” was set aside.",
+  "a Set aside that succeeded after Close did not say so on the page", () => requestLink(input.fixTitle));
+const action = page.sent("POST", route).slice(posted).find(item => item.status !== undefined);
+expect(action !== undefined, "the Set aside request did not finish");
 expect(action.body.agreement.change_id === input.older.ChangeID &&
   action.body.agreement.request_revision === input.older.RequestRevision &&
   action.body.from.kind === "waiting" && action.body.from.target_id === undefined,
@@ -487,6 +540,12 @@ try {
   throw new Error(error.message + ": " + JSON.stringify({ status: response?.status,
     ready: overview?.ready_agreements, waiting: overview?.waiting_agreements, page: page.text("main") }));
 }
+// The notice's link opens Work, which lists the request under Set aside; the
+// notice stays there, now without a link to the page it is on.
+page.$(notice + " a").click();
+await until(() => page.$('main[data-view="project"]') && button(page, "Set aside (1)") &&
+  page.$(notice + '[role="status"] p')?.textContent === "“" + input.olderTitle + "” was set aside." &&
+  page.$(notice + " a") === null, "the notice's link did not open Work with the request under Set aside");
 page.close();
 
 page = await openPage(origin, {link: input.link + "-2"});

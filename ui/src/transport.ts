@@ -27,6 +27,24 @@ export function retryableRead(read: Failure): boolean {
   return read.kind === "network" || read.status === 502 || read.status === 503 || read.status === 504;
 }
 
+// serverDeclaresUnavailable recognizes the declared refusal a 503 carries when
+// Highbay could not read what the operation needs; the operation did nothing.
+export function serverDeclaresUnavailable(failure: Failure): boolean {
+  return failure.status === 503 && failure.body !== undefined && "name" in failure.body &&
+    failure.body.name === "unavailable";
+}
+
+// replyUnconfirmed reports that a sent change may still have taken effect:
+// its reply was lost or stopped, the server reported success in a reply the
+// page could not read, or the server failed without declaring that the
+// operation did nothing. The caller reads the result again before saying what
+// happened, and never sends the change again on its own.
+export function replyUnconfirmed(failure: Failure): boolean {
+  return failure.kind === "network" || failure.kind === "aborted" ||
+    (failure.status >= 200 && failure.status < 300) ||
+    (failure.status >= 500 && !serverDeclaresUnavailable(failure));
+}
+
 // send validates response bodies and returns the server's typed refusal when present.
 export async function send<K extends OperationName>(
   session: string | null,

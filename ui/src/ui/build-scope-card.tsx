@@ -17,6 +17,9 @@ interface BuildScopeCardProps {
 }
 
 // BuildScopeCard shows the requests in the displayed build and any actions its caller owns.
+// The list is named "In this build" (data-request-list) and each row by its
+// request (data-request-row), so a Set aside that removes one can hand focus
+// to the request in its place, even after a later target mounts the card again.
 export function BuildScopeCard({ requests, onNavigate, headerAction, children }: BuildScopeCardProps) {
   return (
     <section className="build-agreement-card" aria-label="In this build">
@@ -25,8 +28,8 @@ export function BuildScopeCard({ requests, onNavigate, headerAction, children }:
         {headerAction}
       </div>
       <div className="build-membership">
-        {requests.length === 0 ? null : <ul>
-          {requests.map(({ id, title, address, detail, action }) => <li key={id}>
+        {requests.length === 0 ? null : <ul data-request-list="In this build">
+          {requests.map(({ id, title, address, detail, action }) => <li key={id} data-request-row={id}>
             <div>
               <WorkspaceLink address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>
               {detail === undefined ? null : <small>{detail}</small>}

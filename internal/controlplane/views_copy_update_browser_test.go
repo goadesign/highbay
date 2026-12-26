@@ -68,12 +68,6 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 	<-cp.builderSlotTurns[0]
 
 	ps := startPageServer(t, cp)
-	ps.act("drop-copy-update-build", func() {
-		_, err := cp.DropBuild(asCaller(pageOwner, CallerUser), &genhighbay.DropBuildPayload{
-			ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
-		})
-		require.NoError(t, err)
-	})
 	ps.act("delete-copy-update-folder", func() {
 		// Only the fixture checkout is deleted. Git keeps its registration.
 		require.NoError(t, os.RemoveAll(copy.Dir()))

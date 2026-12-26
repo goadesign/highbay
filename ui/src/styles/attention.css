@@ -365,13 +365,25 @@
    fixed row it can overlap. When a tall panel leaves less room than the
    notice needs, the translate stops it just under the top bar, so all of
    it stays on screen. */
-.arrival-toast {
+.workspace-toasts {
   position: fixed;
   inset-block-end: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
   inset-inline-start: var(--s6);
   translate: 0 max(0px, calc(var(--topbar-h) + var(--s2) + var(--workspace-activity-h) +
     var(--workspace-dock-h) + var(--s6) + 100% - 100dvh));
   z-index: 35;
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  pointer-events: none;
+}
+
+.workspace-toasts > * {
+  pointer-events: auto;
+}
+
+.arrival-toast {
+  position: relative;
   inline-size: min(380px, calc(100vw - 24px));
   display: grid;
   gap: 8px;
@@ -402,9 +414,12 @@
    halfway between the top bar and the window's bottom, over earlier
    output: clear of the terminal's tabs and controls above it and of the
    prompt the person types in at its bottom. */
-#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) .arrival-toast {
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) .workspace-toasts {
   inset-block: calc(50% + var(--topbar-h) / 2) auto;
   translate: 0 -50%;
+}
+
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) .arrival-toast {
   transform-origin: left center;
 }
 
@@ -486,10 +501,19 @@
     max-block-size: min(74dvh, 520px);
   }
 
-  .arrival-toast {
+  .workspace-toasts {
     inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
     inset-inline: 12px;
     translate: none;
+    justify-items: stretch;
+  }
+
+  .set-aside-notice {
+    inline-size: auto;
+    padding: 10px 12px 10px 16px;
+  }
+
+  .arrival-toast {
     inline-size: auto;
     gap: 6px;
     padding: 10px 12px 10px 16px;
@@ -526,4 +550,69 @@
     inline-size: 36px;
     block-size: 36px;
   }
+}
+
+/* On a phone or a touch screen the notice's link and Dismiss are full-size
+   touch targets. */
+@media (max-width: 680px), (pointer: coarse) {
+  .set-aside-notice-actions > * {
+    min-block-size: 44px;
+  }
+}
+
+/* A Set aside notice says how a press settled once the person stopped
+   watching its confirmation (set-aside-notice.tsx). A settled Set aside reads
+   calm; a refusal or a lost reply carries the warning bar. Dismiss removes it
+   at once. */
+.set-aside-notice {
+  position: relative;
+  inline-size: min(380px, calc(100vw - 24px));
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 12px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity var(--dur-medium) var(--ease-decel),
+    transform var(--dur-medium) var(--ease-decel);
+}
+
+@starting-style {
+  .set-aside-notice {
+    opacity: 0;
+    transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
+  }
+}
+
+.set-aside-notice[role="alert"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 5px;
+  inline-size: 3px;
+  border-radius: 3px;
+  background: var(--warning);
+  pointer-events: none;
+}
+
+.set-aside-notice p {
+  margin: 0;
+}
+
+.set-aside-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.set-aside-notice-actions > * {
+  display: inline-flex;
+  align-items: center;
 }

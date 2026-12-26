@@ -4,7 +4,8 @@
 // added or set aside. The owner's focused row then gets focus back, and
 // closing the files pane after the update replaced its opener returns focus
 // to that service's row. The stage mounts one BuildView per numbered Build,
-// so nothing recorded here outlives its Build.
+// so nothing recorded here outlives its Build. A Set aside that removes the
+// request row it was opened from hands focus to the request in its place.
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 
 // BuildRowFocus is what each row tab reports, and the owner's row choice.
@@ -115,9 +116,53 @@ export function focusLeftPage(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
 }
 
+// SetAsideOrigin is the request row whose action opened a Set aside
+// confirmation, by name, since a later target of the same Build mounts its
+// lists again: the list (its data-request-list), the request (its row's
+// data-request-row), the row's place among the list's requests, and the page
+// address then.
+export interface SetAsideOrigin {
+  list: string;
+  request: string;
+  index: number;
+  address: string;
+}
+
+// setAsideOrigin records the request row of the focused action. It returns
+// undefined when focus is on no request row, as for a verdict's Set aside.
+export function setAsideOrigin(): SetAsideOrigin | undefined {
+  const row = document.activeElement?.closest<HTMLElement>("[data-request-row]") ?? null;
+  const list = row?.parentElement ?? null;
+  const name = list?.dataset.requestList;
+  const request = row?.dataset.requestRow;
+  if (row === null || list === null || name === undefined || request === undefined) return undefined;
+  return { list: name, request, index: requestRows(list).indexOf(row), address: window.location.href };
+}
+
+// setAsideRowLeft reports whether the request a Set aside was opened from no
+// longer shows in its list, or the list itself is gone.
+export function setAsideRowLeft(origin: SetAsideOrigin): boolean {
+  const list = requestList(origin.list);
+  return list === undefined || !requestRows(list).some((row) => row.dataset.requestRow === origin.request);
+}
+
+// setAsideRowFocus finds where focus goes once a Set aside removed the
+// request row it was opened from: the link of the request now in its place
+// in the same list, or of the list's last request when the row was last.
+// When no request remains there, a visible section or Build heading takes it
+// (setAsideFocusTarget). While the request stays, as after a refusal, only
+// the visible heading is offered.
+export function setAsideRowFocus(origin: SetAsideOrigin | undefined): HTMLElement | null {
+  const list = origin === undefined ? undefined : requestList(origin.list);
+  const rows = list === undefined ? [] : requestRows(list);
+  if (origin === undefined || rows.some((row) => row.dataset.requestRow === origin.request)) return setAsideFocusTarget();
+  const row = rows[Math.min(origin.index, rows.length - 1)];
+  return row?.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget();
+}
+
 // setAsideFocusTarget finds a visible heading when confirming Set aside
 // removes its action. A full file sheet can cover the Build heading.
-export function setAsideFocusTarget(): HTMLElement | null {
+function setAsideFocusTarget(): HTMLElement | null {
   const view = document.getElementById("highbay-workspace-view");
   if (view === null) return null;
   const targets = [
@@ -133,4 +178,17 @@ export function setAsideFocusTarget(): HTMLElement | null {
         bounds.left + Math.min(bounds.width / 2, 8), bounds.top + bounds.height / 2,
       ) ?? null);
   }) ?? null;
+}
+
+// requestList finds the request list of that name on the page. Each view
+// names its request lists apart.
+function requestList(name: string): HTMLElement | undefined {
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-request-list]"))
+    .find((list) => list.dataset.requestList === name);
+}
+
+// requestRows lists the request rows directly in one list, in order.
+function requestRows(list: HTMLElement): HTMLElement[] {
+  return Array.from(list.children).filter((child): child is HTMLElement =>
+    child instanceof HTMLElement && child.hasAttribute("data-request-row"));
 }

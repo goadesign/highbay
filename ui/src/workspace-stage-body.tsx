@@ -5,10 +5,11 @@ import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import { ArchitectWork, ArchitectWorkSummary } from "./features/brief/architect-work";
 import {
   BuildRequestsView,
-  ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
+  ProjectBuildBand, ProjectSetAside, type BuildAgreementRow,
 } from "./features/build/build-view";
+import type { SetAsidePlace, SetAsideSelection } from "./features/build/set-aside-dialog";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
-import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
+import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
@@ -93,7 +94,6 @@ export interface WorkspaceStageBodyProps {
   testFindings: TestFindings | null;
   testFindingsError: string | undefined;
   buildError: BuildErrorNotice | undefined;
-  buildOutcome: string | undefined;
   buildRecovery: ReturnType<typeof designBuildRecovery>;
   agreementPhase: "saving" | "adding" | undefined;
   mergedDesign: StudioSnapshot | null;
@@ -101,7 +101,9 @@ export interface WorkspaceStageBodyProps {
   verdictError: string | null;
   verdictActionError: string | undefined;
   verdictPending: boolean;
-  onSelectSetAside: (selection: SetAsideSelection) => void;
+  // onSelectSetAside opens the page's one Set aside confirmation, from the
+  // place that offered the action.
+  onSelectSetAside: (selection: SetAsideSelection, place: SetAsidePlace) => void;
   onMergeVerdict: (
     operation: "approve_and_merge" | "merge_change",
     payload: Operations["merge_change"]["request"],
@@ -157,6 +159,9 @@ export interface WorkspaceStageBodyProps {
   onRefresh: () => Promise<boolean>;
   onRender: () => void;
   onUpdateBuild: (action: BuildOperation) => void;
+  // openCopyReview opens the page's working copy review, which stays open
+  // while the stage this body selects changes behind it.
+  openCopyReview: OpenCopyUpdateReview;
 }
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
@@ -164,7 +169,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildAvailability, buildRunAction, showBuild, onPauseBuild,
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow, includedSetAside,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
-    testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
+    testFindings, testFindingsError, buildError, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
@@ -174,6 +179,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onSendBrief, onContinueDesign, composer, hasUnsavedRequest, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
+    openCopyReview,
   } = props;
   const disabled = actionAvailability !== "available";
   const buildBusy = buildAvailability !== "available";
@@ -224,27 +230,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
 
   const agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability;
+  const selectRowSetAside = (selection: SetAsideSelection) => onSelectSetAside(selection, "request_row");
   if (address.kind === "build-requests") {
     return <BuildRequestsView build={openBuild === undefined ? undefined : buildAddress}
       included={included} setAside={setAsideAgreements} availability={agreementAvailability}
-      onNavigate={onNavigate} />;
+      onNavigate={onNavigate} onSetAside={selectRowSetAside} />;
   }
-
-  const firstSetAside = included[0]?.setAside;
-  const endOpenBuild = targetProgress?.phase === "verification_unreadable" || firstSetAside?.kind !== "included"
-    ? undefined : {
-    title: firstSetAside.title,
-    hasDependentChanges: firstSetAside.hasDependentChanges,
-    availability: agreementAvailability,
-    open: () => onSelectSetAside(firstSetAside),
-  };
 
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
-    const build = !hasBuild && buildError === undefined && buildOutcome === undefined ? null : (
+    const build = !hasBuild && buildError === undefined ? null : (
       <>
         {buildError === undefined ? null : <p role="alert">{buildError.message}{buildError.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</p>}
-        {buildOutcome === undefined ? null : <p role="status">{buildOutcome}</p>}
         {missingAgreementTitle ? (
           <Button variant="secondary" availability={buildAvailability} onClick={onRefresh}>Retry reading request titles</Button>
         ) : null}
@@ -259,6 +256,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           onNavigate={onNavigate}
           availability={agreementAvailability}
           onStart={start}
+          onSetAside={selectRowSetAside}
         />
       </>
     );
@@ -284,8 +282,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         composer={discover.entry}
         onNavigate={onNavigate}
         build={<>
-          <WorkspaceCopyUpdates workspace={workspace} availability={actionAvailability}
-            endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh} />
+          <WorkspaceCopyUpdates updates={workspace.working_copy_updates}
+            availability={actionAvailability} onOpenReview={openCopyReview} />
           {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
             <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}
@@ -324,11 +322,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
-        endOpenBuild={endOpenBuild}
+        openCopyReview={openCopyReview}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
         adoption={adoption} request={request}
         onUpdateBuild={onUpdateBuild}
+        onSetAside={selectRowSetAside}
       />
     );
   }
@@ -482,7 +481,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
           const selection = includedSetAside.find((item) => item.id === changeRevisionKey(agreement));
-          if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary });
+          if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary }, "verdict");
         }}
         onMerge={!canMerge ? undefined : (review) => onMergeVerdict(
           approval === "recorded" ? "merge_change" : "approve_and_merge",

@@ -2951,13 +2951,17 @@ async function runWorkingCopyReviewScenario(dt, input) {
     await pressEnter(tab);
     await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
   };
-  const verifySetAsideFocus = async (result) => {
-    const heading = `document.querySelector('main h1')`;
-    await wait(`document.activeElement === (${heading})`, `${result} Set aside did not return focus to the Build heading`);
+  // verifySetAsideFocus checks where focus went once a Set aside removed its
+  // request's row, and where the next Tab lands: target is the element that
+  // takes focus, named for the failure, and next is the accessible name of
+  // the control Tab reaches from there.
+  const verifySetAsideFocus = async (result, target, targetName, next) => {
+    const named = `(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent.trim())`;
+    await wait(`document.activeElement === (${target})`, `${result} Set aside did not move focus to ${targetName}`);
     await tapKey("Tab", 9);
-    await wait(`document.activeElement?.getAttribute('aria-label') === 'Pause build'`,
-      `Tab after ${result} Set aside did not reach the next Build action`);
+    await wait(`${named} === ${JSON.stringify(next)}`, `Tab after ${result} Set aside did not reach ${next}`);
   };
+  const buildHeading = `document.querySelector('main h1')`;
   await openSetAside();
   await tapKey("Escape", 27);
   await wait(`!(${dialogOpen}) && document.activeElement === (${actions}) && ${shipmentsSelected} && ${earlierFiles}`,
@@ -2978,28 +2982,235 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await finishBuildReconnect();
   await wait(included("Hold refunds for returns"), "The fresh overview did not restore the request actions");
 
-  const refusedMessage = "Review the current Build before setting this request aside.";
-  const refused = await fetch(input.origin + "/__test/reply", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-      key: "POST /build/set-aside", status: 409, body: { name: "target_changed", message: refusedMessage },
-    }),
-  });
-  if (!refused.ok) throw new Error("Could not queue the fixture's Set aside refusal");
-  await openSetAside();
-  await evaluate(tab, `(${confirmSetAside}).click()`);
-  await wait(`!(${dialogOpen}) && ${included("Hold refunds for returns")} &&
-    document.querySelector('main').textContent.includes(${JSON.stringify(refusedMessage)}) && ${shipmentsSelected} && ${earlierFiles}`,
-    "A refused Set aside did not show the refusal with both requests and earlier files still visible");
-  await verifySetAsideFocus("a refused");
+  const setAsideOpen = `document.querySelector('#build-set-aside[open]')`;
+  const dialogButtons = `Array.from((${setAsideOpen})?.querySelectorAll('button') ?? [], (button) => button.textContent.trim()).join('|')`;
+  const dialogAlert = `((${setAsideOpen})?.querySelector('[role="alert"]')?.textContent ?? '')`;
+  const dialogChanged = `Boolean((${setAsideOpen})?.textContent.includes('This option is no longer available. Close this dialog and review the request again.'))`;
+  const dialogHeading = `((${setAsideOpen})?.querySelector('h2')?.textContent ?? '')`;
+  const setAsidePosts = () => tab.requests.filter(({ method, url }) =>
+    method === "POST" && new URL(url).pathname === "/build/set-aside").length;
+  const fixtureControl = async (action, body, what) => {
+    const response = await fetch(input.origin + "/__test/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error("Could not " + what);
+  };
+  // The page names Work as it shows it: Work once the project has a current
+  // design, otherwise the project's name.
+  const home = await evaluate(tab, `document.querySelector('nav[aria-label="Project views"]') ? 'Work' :
+    document.querySelector('.workspace-project-name').textContent.trim()`);
+  const devtools = (method, params = {}) => tab.dt.send(method, params, tab.sessionId);
 
+  // Closing a pending Set aside hands its outcome to the page. On a phone the
+  // service's files cover the stage. When the reply is then lost, the notice
+  // reports over them, names the request and where to check, and keeps its
+  // link and Dismiss reachable, while the files, the address and focus stay
+  // as the person left them. Dismiss removes it at once.
+  {
+    const postsBefore = setAsidePosts();
+    await devtools("Fetch.enable", { patterns: [{ urlPattern: input.origin + "/build/set-aside", requestStage: "Request" }] });
+    try {
+      const paused = tab.dt.waitForEvent((event) => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+        "The page did not send Set aside");
+      await openSetAside();
+      await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+      await pressEnter(tab);
+      const { params } = await paused;
+      await tapKey("Escape", 27);
+      await wait(`!(${dialogOpen})`, "Escape did not close the pending Set aside");
+      await setViewport(tab, 390, 844, true);
+      await wait(`(() => {
+        const pane = document.querySelector('.dp')?.getBoundingClientRect();
+        return pane !== undefined && pane.left <= 1 && pane.right >= innerWidth - 1 && ${earlierFiles};
+      })()`, "The service's files did not cover the stage on a phone");
+      await evaluate(tab, `window.highbayNoticeFocus = document.activeElement, window.highbayNoticeSearch = location.search, true`);
+      await devtools("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionReset" });
+    } finally {
+      await devtools("Fetch.disable");
+    }
+    const lost = "Highbay couldn’t confirm whether “Hold refunds for returns” was set aside. Before trying again, check in " +
+      home + " whether it is in the build or under Set aside.";
+    const notice = `document.querySelector('.set-aside-notice[role="alert"]')`;
+    await wait(`(() => {
+      const notice = ${notice};
+      if (!notice || notice.querySelector('p')?.textContent !== ${JSON.stringify(lost)}) return false;
+      const box = notice.getBoundingClientRect();
+      const link = notice.querySelector('a');
+      const dismiss = Array.from(notice.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Dismiss');
+      const reachable = [link, dismiss].every((control) => {
+        const r = control?.getBoundingClientRect();
+        return r !== undefined && r.height >= 44 &&
+          control.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+      return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && reachable &&
+        link.textContent.trim() === ${JSON.stringify("Open " + home)} &&
+        document.querySelectorAll('.set-aside-notice').length === 1 &&
+        document.activeElement === window.highbayNoticeFocus && location.search === window.highbayNoticeSearch &&
+        ${earlierFiles} && ${included("Hold refunds for returns")};
+    })()`, "A lost reply after Close did not report over the phone's files, reachable, with the files, address and focus kept");
+    if (setAsidePosts() !== postsBefore + 1) throw new Error("A closed Set aside was sent again");
+    await evaluate(tab, `Array.from((${notice}).querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
+    if (!await evaluate(tab, `document.querySelector('.set-aside-notice') === null`)) {
+      throw new Error("Dismiss did not remove the notice at once");
+    }
+    await setViewport(tab, 1440, 900);
+    await wait(`${shipmentsSelected} && ${earlierFiles} && ${included("Hold refunds for returns")}`,
+      "Returning to the desktop width lost the files, the selected row or the request");
+  }
+
+  // A refusal stays in the confirmation with the server's reason. The read
+  // after it still shows the same request in the same build, so Set aside
+  // stays offered for an explicit second press.
+  const refusedMessage = "Review the current Build before setting this request aside.";
+  await fixtureControl("reply", {
+    key: "POST /build/set-aside", status: 409, body: { name: "target_changed", message: refusedMessage },
+  }, "queue the fixture's Set aside refusal");
+  await evaluate(tab, `window.highbaySetAsideOpener = (${actions}), true`);
   await openSetAside();
-  await evaluate(tab, `(${confirmSetAside}).click()`);
-  await wait(`!(${included("Hold refunds for returns")}) && !(${dialogOpen})`,
-    "Set aside did not remove the added change from the build");
+  await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+  await pressEnter(tab);
+  await wait(`${dialogAlert} === ${JSON.stringify(refusedMessage)} && ${dialogButtons} === 'Close|Keep in build|Set aside' &&
+    document.activeElement === (${confirmSetAside}) && ${included("Hold refunds for returns")} && ${shipmentsSelected} && ${earlierFiles}`,
+    "A refused Set aside did not keep the confirmation open with the refusal, the request and the earlier files");
+
+  // Another person moves the build to its next target before the second
+  // press, and the page has not read it yet. The server refuses, and the read
+  // after the refusal shows the request changed: only Close is left, and it
+  // takes Set aside's focus. The read replaced the request's actions, so
+  // closing takes focus to the Build heading.
+  await fixtureControl("act", { key: "next-target" }, "give the fixture's build its next target");
+  await pressEnter(tab);
+  await wait(`${dialogButtons} === 'Close' && document.activeElement?.id === 'build-set-aside-close' && ${dialogChanged} &&
+    ${dialogHeading} === 'Request not set aside' && ![${JSON.stringify(refusedMessage)}, ''].includes(${dialogAlert}) &&
+    ${included("Hold refunds for returns")}`,
+    "A Set aside refused after another change did not leave only Close, focused, with the refusal");
+  await tapKey("Escape", 27);
+  await wait(`!(${dialogOpen}) && document.activeElement === document.querySelector("main h1")
+    && (!window.highbaySetAsideOpener.isConnected || window.highbaySetAsideOpener.disabled)
+    && ${shipmentsSelected} && ${earlierFiles}`,
+  "Closing a changed request's confirmation did not take focus to the Build heading in place of its replaced actions");
+
+  // A lost reply: the press reaches no server, as when the connection drops.
+  // While it is outstanding, the confirmation stays open and busy, keeps
+  // focus on Set aside and ignores more presses.
+  await openSetAside();
+  const postsBefore = setAsidePosts();
+  let late;
+  await devtools("Fetch.enable", { patterns: [{ urlPattern: input.origin + "/build/set-aside", requestStage: "Request" }] });
+  try {
+    const paused = tab.dt.waitForEvent((event) => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+      "The page did not send Set aside");
+    await evaluate(tab, `window.highbaySetAsidePress = (${confirmSetAside}), window.highbaySetAsidePress.focus(), true`);
+    await pressEnter(tab);
+    const { params } = await paused;
+    await wait(`(() => {
+      const button = window.highbaySetAsidePress;
+      return document.activeElement === button && button.getAttribute('aria-busy') === 'true' &&
+        button.textContent.trim() === 'Setting aside…' && ${dialogButtons} === 'Close|Setting aside…';
+    })()`, "A pending Set aside did not stay busy and focused with only the dialog's Close beside it");
+    await pressEnter(tab);
+    await tapKey(" ", 32, "Space");
+    // The late copy goes from the page, after interception stops, so it
+    // carries the page's session as the original would have.
+    late = () => evaluate(tab, `fetch(${JSON.stringify(params.request.url)}, {
+      method: "POST", credentials: "same-origin", headers: ${JSON.stringify(params.request.headers)},
+      body: ${JSON.stringify(params.request.postData)},
+    }).then((response) => response.status)`);
+    await devtools("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionReset" });
+  } finally {
+    await devtools("Fetch.disable");
+  }
+  // The read after the lost reply still shows the request in the build, but
+  // the request may still arrive, so the confirmation claims nothing, says
+  // where to check and leaves only Close, which takes Set aside's focus.
+  const unconfirmed = "The change may still go through. Before trying again, check in " + home +
+    " whether this request is in the build or under Set aside.";
+  await wait(`${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogButtons} === 'Close' && ${dialogHeading} === 'No confirmation received' &&
+    !${dialogChanged} && document.activeElement?.id === 'build-set-aside-close' && location.search === '?view=build' &&
+    ${included("Hold refunds for returns")}`,
+    "A lost Set aside reply did not leave only Close, focused, with the uncertain notice and where to check");
+  if (setAsidePosts() !== postsBefore + 1) throw new Error("A pending or lost Set aside was sent again without a press");
+  // The request arrives after that read. The next read shows the request
+  // gone, and the confirmation still claims nothing and keeps only Close.
+  const landed = await late();
+  if (landed !== 200) throw new Error("The late Set aside did not reach the fixture: " + landed);
+  await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "set-aside-landed" } },
+    "publish the late Set aside");
+  await wait(`!(${included("Hold refunds for returns")}) && ${dialogButtons} === 'Close' &&
+    ${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogHeading} === 'No confirmation received'`,
+    "A Set aside that landed after the read did not keep only Close with the uncertain notice");
+  await tapKey("Escape", 27);
+  await wait(`!(${dialogOpen})`, "Escape did not close the unconfirmed request's confirmation");
   await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected} &&
     document.querySelector('[aria-label="Pause build"]:not(:disabled)') !== null`,
     "Setting the added change aside closed the service's files or its selected row");
-  await verifySetAsideFocus("a successful");
+  // The request's row left while its confirmation was open, so closing it
+  // hands focus to the request now in that place, the build's remaining one,
+  // and Tab goes on to that card's agreed design.
+  await verifySetAsideFocus("a late",
+    `document.querySelector('section[aria-label="In this build"] [data-request-row] a')`,
+    "the build's remaining request", "Read design doc");
+
+  // A person who moves on while a Set aside is pending keeps that place. With
+  // the change added again, the person closes its pending confirmation and
+  // moves to the service's row; when the press then lands, the build's next
+  // target mounts the rows again, and focus returns to that row rather than
+  // to the request in the removed one's place.
+  await fixtureControl("act", { key: "offer-addition" }, "offer the change that was set aside again");
+  await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "addition-offered-again" } },
+    "publish the change offered again");
+  await wait(`(${add})?.checkVisibility({ visibilityProperty: true }) === true && !(${add}).hasAttribute('aria-disabled')`,
+    "Build did not offer the change that was set aside again");
+  await evaluate(tab, `(${add}).focus(), true`);
+  await pressEnter(tab);
+  await wait(`(${actions})?.checkVisibility({ visibilityProperty: true }) === true`,
+    "Adding the change again did not list it in the build with its actions");
+  {
+    await devtools("Fetch.enable", { patterns: [{ urlPattern: input.origin + "/build/set-aside", requestStage: "Request" }] });
+    try {
+      const paused = tab.dt.waitForEvent((event) => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+        "The page did not send Set aside");
+      await openSetAside();
+      await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+      await pressEnter(tab);
+      const { params } = await paused;
+      await tapKey("Escape", 27);
+      await wait(`!(${dialogOpen})`, "Escape did not close the pending Set aside");
+      await evaluate(tab, `(${service}).focus(), true`);
+      await devtools("Fetch.continueRequest", { requestId: params.requestId });
+    } finally {
+      await devtools("Fetch.disable");
+    }
+    await wait(`!(${included("Hold refunds for returns")}) && document.querySelector('.set-aside-notice[role="status"]') !== null`,
+      "A Set aside that landed after Close did not leave the build and say so");
+    await wait(`document.activeElement === (${service})`,
+      "A Set aside that landed after the person moved to the service's row took focus from that row");
+    await evaluate(tab, `Array.from(document.querySelectorAll('.set-aside-notice button'))
+      .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
+  }
+
+  // Setting aside the only waiting request empties Waiting, so no request
+  // takes its place: the Build heading takes focus, and Tab reaches the next
+  // Build action, Pause build.
+  await fixtureControl("act", { key: "offer-addition" }, "resume the change that was set aside");
+  await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "addition-resumed" } },
+    "publish the resumed change");
+  const waitingActions = `document.querySelector('[aria-label="Actions for waiting request Hold refunds for returns"]')`;
+  // The arriving row fades in, and its actions take focus once shown.
+  await wait(`(${waitingActions})?.checkVisibility({ visibilityProperty: true }) === true`,
+    "Build did not show the resumed change under Waiting requests");
+  await evaluate(tab, `(${waitingActions}).focus()`);
+  await tapKey("ArrowDown", 40);
+  await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+    "The waiting change's actions did not offer Set aside");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+  await pressEnter(tab);
+  await wait(`!(${dialogOpen}) && !document.querySelector('section[aria-label="Waiting requests"]') && ${earlierFiles}`,
+    "Setting aside the only waiting request did not close its confirmation and empty Waiting");
+  await verifySetAsideFocus("the last waiting request's", buildHeading, "the Build heading", "Pause build");
 
   // Pending secondary Pause must keep full opacity over its opaque muted fill
   // so its keyboard focus ring stays at full contrast while unavailable.
@@ -3339,8 +3550,9 @@ async function runSetupCopyRestoreScenario(dt, input) {
 
 // runServicePlacementScenario reads saved placements and opens Design checks
 // for unresolved paths.
-// runInterruptedCopyUpdateScenario keeps an open owner review across a
-// dropped Build, recreates a deleted copy and restores its previous files.
+// runInterruptedCopyUpdateScenario keeps an open owner review across the
+// build ending under it, recreates a deleted copy and restores its previous
+// files.
 async function runInterruptedCopyUpdateScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -3370,6 +3582,17 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
     });
     assert.equal(response.status, 204, key);
+  };
+  const gateRequest = async (key, action) => {
+    const response = await fetch(input.origin + "/__test/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+    });
+    if (!response.ok) throw new Error("The copy update fixture could not " + action + " " + key);
+  };
+  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
+    }
   };
   const viewports = BRIEF_VIEWPORTS.filter(([, , label]) => label !== "tablet" && label !== "small-phone");
   const capture = async (name, node) => {
@@ -3404,11 +3627,56 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await wait(`Boolean(${finish}) && Boolean(${openFile})`, "The inspection did not show the current action and affected file");
   assert.equal(tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve")).length, 1);
   await capture("build-copy-update-can-finish", finish);
-  await act("drop-copy-update-build");
+
+  // The person sets the build's request aside and closes the confirmation
+  // while the request waits, then reads the affected file. The build ends
+  // under the review, which keeps that file open with focus where it was.
+  const actions = 'document.querySelector(\'section[aria-label="In this build"] button[aria-label^="Actions for "]\')';
+  const setAsideDialog = 'document.querySelector("#build-set-aside[open]")';
+  const confirmSetAside = button("Set aside", "#build-set-aside[open]");
+  const fileShown = `document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")`;
+  await evaluate(tab, `(window.highbaySetAsideOpener = ${actions}).focus(), true`);
+  await tapKey("ArrowDown", 40);
+  await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+    "The build's request did not offer Set aside");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  await gateRequest("POST /build/set-aside", "hold");
+  await evaluate(tab, `(${confirmSetAside}).focus()`);
+  await pressEnter(tab);
+  await gateRequest("POST /build/set-aside", "wait-held");
+  await evaluate(tab, `document.getElementById("build-set-aside-close").focus()`);
+  await pressEnter(tab);
+  // While the request waits, its actions are unavailable, so closing takes
+  // focus to the Build heading.
+  await wait(`!(${setAsideDialog}) && !window.highbaySetAsideOpener.isConnected
+    && ((${actions}) === null || (${actions}).disabled) && document.activeElement === document.querySelector("main h1")`,
+  "Closing the waiting Set aside did not take focus to the Build heading");
+  await evaluate(tab, `(${openFile}).focus()`);
+  await pressEnter(tab);
+  await wait(`${fileShown} && document.activeElement?.textContent === ${JSON.stringify(input.affected)}`,
+    "The affected file did not open while Set aside waited");
+  await evaluate(tab, `window.highbayCopyReview = document.querySelector(".dp"), window.highbayCopyFile = document.activeElement, true`);
+  await gateRequest("POST /build/set-aside", "release");
+  // The change's address shows the change once its build ends. The page's
+  // review stays open above it, with the file and the reader's focus.
+  await wait(`document.getElementById("highbay-workspace-view").dataset.stage === "change"
+    && new URLSearchParams(location.search).get("change") === ${JSON.stringify(input.change)}
+    && document.querySelector(".dp") === window.highbayCopyReview && ${fileShown}
+    && document.activeElement === window.highbayCopyFile`,
+  "The build ended without keeping the open file, its review and the reader's focus");
+  assert.deepEqual(tab.requests.filter(({ method, url }) => method === "POST" && new URL(url).pathname === "/build/set-aside")
+    .map(({ status }) => status), [200]);
+  await capture("build-ended-copy-update-file", backToFiles);
+  // The change's page shows no update notice, so closing focuses the stage
+  // as moving to a page does.
+  await tapKey("Escape", 27);
+  await wait(`!document.querySelector(".dp") && document.activeElement === document.getElementById("highbay-workspace-view")`,
+    "Closing the review did not return focus to the change's page");
   await act("delete-copy-update-folder");
   const project = input.origin + "/views";
   await navigate(tab, project);
-  await wait(`Boolean(${review})`, "Project lost the update after Drop");
+  await wait(`Boolean(${review})`, "Project lost the update after the build ended");
   await capture("project-copy-update-after-drop", review);
   await captureCopyUpdateReference(dt, input, "project", viewports);
   await evaluate(tab, `(${review}).focus()`);
@@ -3671,16 +3939,28 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pointerPress(endBuildDirect);
   await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
     "A pointer press on Set aside… after reconnect did not open its confirmation dialog");
-  await evaluate(tab, `(${confirmSetAside}).click()`);
-  // Build keeps its own Review working copy until the refreshed workspace
-  // shows the ended build, so wait for the build's list to go first.
-  await wait(`!(${setAsideDialog}) && !document.querySelector('section[aria-label="In this build"]') &&
-    (Boolean(${review}) || Boolean(${openProject}))`,
-    "Ending the build via Set aside did not return to Work or show Open project");
-  if (await evaluate(tab, `!(${review}) && Boolean(${openProject})`)) {
-    await evaluate(tab, `(${openProject}).click()`);
-  }
-  await wait(`Boolean(${review})`, "Work did not keep the interrupted working copy notice after Set aside");
+  // The server ends the build at once and its reply waits. The page reads the
+  // ended build under the confirmation, which stays open and busy, keeps
+  // focus on Set aside and ignores more presses until the reply settles it.
+  const setAsidePosts = () => tab.requests.filter(({ method, url }) =>
+    method === "POST" && new URL(url).pathname === "/build/set-aside").length;
+  await gateRequest("POST /build/set-aside", "answer-later");
+  await evaluate(tab, `window.highbaySetAsidePress = (${confirmSetAside}), window.highbaySetAsidePress.focus(), true`);
+  await pressEnter(tab);
+  await gateRequest("POST /build/set-aside", "wait-held");
+  await wait(`(() => {
+    const button = window.highbaySetAsidePress;
+    return Boolean(${setAsideDialog}) && document.activeElement === button && button.getAttribute("aria-busy") === "true" &&
+      Array.from((${setAsideDialog}).querySelectorAll("button"), (item) => item.textContent.trim()).join("|") === "Close|Setting aside…" &&
+      !document.querySelector('section[aria-label="In this build"]');
+  })()`, "Set aside did not stay open, busy and focused while the build ended under it");
+  await pressEnter(tab);
+  await tapKey(" ", 32, "Space");
+  if (setAsidePosts() !== 1) throw new Error("A pending Set aside was sent again");
+  await gateRequest("POST /build/set-aside", "release");
+  // The person waited for it, so the page follows the ended build to Work.
+  await wait(`!(${setAsideDialog}) && Boolean(${review}) && !(${openProject}) && document.activeElement !== document.body`,
+    "Ending the build via Set aside did not take the person who waited to Work, with focus kept on the page");
   await capture("deleted-copy-after-set-aside", review);
 
   // Step 3: After the build ends, Review working copy offers the distinct deleted-copy release.
