@@ -43,13 +43,12 @@ func (c TerminalConnection) Run(_ context.Context, req hc.RunRequest) (hc.Termin
 		PID: uint32(1000 + t.next), CreatedMS: uint64(time.Now().UnixMilli()),
 		Cols: 100, Rows: 32,
 	}
-	t.terms[term.Address] = fixtureTerminal{Terminal: term, program: req.Env[project.ManagedProgramEnv]}
 	handle := term.Labels["chorus.handle"]
 	if handle != "" {
-		t.wake = append(t.wake, Observation{Kind: "terminal_labeled", Recipient: handle})
-		t.join("#"+term.Labels["chorus.swarm"], handle)
+		t.joinTerminal(&term, handle)
 		t.notifyChorus()
 	}
+	t.terms[term.Address] = fixtureTerminal{Terminal: term, program: req.Env[project.ManagedProgramEnv]}
 	t.notifyTerms()
 	return term, nil
 }
@@ -84,6 +83,7 @@ func (c TerminalConnection) Label(_ context.Context, address string, labels map[
 		return hc.Terminal{}, missingTerminal(address)
 	}
 	previous := term.Labels["chorus.handle"]
+	previousTerminal := term.chorusProcessHandle()
 	term.Labels = maps.Clone(term.Labels)
 	for key, value := range labels {
 		if value == "" {
@@ -92,11 +92,13 @@ func (c TerminalConnection) Label(_ context.Context, address string, labels map[
 			term.Labels[key] = value
 		}
 	}
-	t.terms[address] = term
-	if handle := term.Labels["chorus.handle"]; handle != "" && handle != previous {
+	handle := term.Labels["chorus.handle"]
+	if handle != "" && handle != previous {
 		delete(t.members, previous)
-		t.wake = append(t.wake, Observation{Kind: "terminal_labeled", Recipient: handle})
-		t.join("#"+term.Labels["chorus.swarm"], handle)
+		t.joinTerminal(&term.Terminal, handle)
+	}
+	t.terms[address] = term
+	if handle != previous || term.chorusProcessHandle() != previousTerminal {
 		t.notifyChorus()
 	}
 	t.notifyTerms()
@@ -122,8 +124,12 @@ func (c TerminalConnection) Remove(_ context.Context, address string) error {
 func (t *Team) RemoveTerminal(address string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	term := t.terms[address]
 	delete(t.terms, address)
 	t.notifyTerms()
+	if term.chorusProcessHandle() != "" {
+		t.notifyChorus()
+	}
 }
 
 // SubscribeEvents reports an initial snapshot and replaces it when the
@@ -201,6 +207,22 @@ func (s *fixtureStream) GrantCredit(uint32) error { return nil }
 func (s *fixtureStream) Close() error {
 	s.closeOnce.Do(func() { close(s.closed) })
 	return nil
+}
+
+// joinTerminal records the scripted Chorus join and its claim on this process.
+// The caller holds mu.
+func (t *Team) joinTerminal(term *hc.Terminal, handle string) {
+	term.Labels["chorus.process-start"] = strconv.FormatUint(uint64(term.PID), 10) + ":fixture"
+	t.wake = append(t.wake, Observation{Kind: "terminal_labeled", Recipient: handle})
+	t.join("#"+term.Labels["chorus.swarm"], handle)
+}
+
+// chorusProcessHandle returns the participant whose terminal is still available.
+func (term fixtureTerminal) chorusProcessHandle() string {
+	if term.State != hc.StateLive || term.Labels["chorus.process-start"] == "" {
+		return ""
+	}
+	return term.Labels["chorus.handle"]
 }
 
 // matches returns stable address order so parallel script actors are reproducible.
