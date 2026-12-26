@@ -128405,22 +128405,36 @@ return ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_ch
 progress: "save",
 label: "Save request",
 submittingLabel: "Saving\u2026",
-hint: ownerStep !== void 0 ? "Saves your request only. Start it after you ".concat(ownerStep, ".") : adoption?.next_action === "wait_for_repository_check" ? "Saves your request only. Start it once the earlier check finishes." : "Saves your request only. Start migration once tests pass.",
+hint: ownerStep !== void 0 ? "Saves your request only. Start it after you ".concat(ownerStep, ".") : adoption?.next_action === "wait_for_repository_check" ? "Saves your request only. Start it once the earlier check finishes." : plainGo ? "Saves your request only. Start the Goa design once tests pass." : "Saves your request only. Start migration once tests pass.",
 planningOnFailed: !1,
 saveOnly: !0
 } : adoption?.next_action === "fix_tests" && !migrationHolds ? {
 progress: "plan",
 label: "Plan change",
-submittingLabel: "Starting\u2026",
+submittingLabel: "Planning\u2026",
 planningOnFailed: !0,
 saveOnly: !1
 } : {
 progress: "start",
-label: selectedStrategy === "migrate_first" ? plainGo ? "Plan Goa design, then design" : "Migrate first, then design" : "Start designing",
+label: selectedStrategy === "migrate_first" ? plainGo ? "Start Goa design" : "Migrate first, then design" : "Start designing",
 submittingLabel: "Starting\u2026",
 planningOnFailed: !1,
 saveOnly: !1
 };
+}
+function planDeliveryAnnouncement(delivery, created) {
+switch (delivery?.state) {
+case "sent":
+return "The Architect was notified.";
+case "sending":
+return created ? "Request saved. Notifying the Architect." : "Notifying the Architect.";
+case "retry":
+return created ? "Request saved. Highbay couldn\u2019t confirm the Architect notice." : "Highbay couldn\u2019t confirm the Architect notice.";
+case "queued":
+return created ? "Request saved. Design waits for the checks on this commit." : "Design waits for the checks on this commit.";
+default:
+return "Request saved.";
+}
 }
 function createBriefController(host) {
 let storageKey = draftKey(host.draftScope, "request"), state = {
@@ -128466,11 +128480,11 @@ state.draft = { ...next, key: crypto.randomUUID() }, storeBriefDraft(storageKey,
 function markAttempted(attempted) {
 return state.draft = { ...state.draft, attempted }, restoreBriefDraft(storageKey).key === state.draft.key && storeBriefDraft(storageKey, state.draft), host.render(), state.draft;
 }
-function acceptBrief(brief) {
+function acceptBrief(brief, progress) {
 clearBriefDraft(storageKey, state.draft), state.draft = newBriefDraft(), state.files = [], state.draftMessage = null;
 let adoption = host.getAdoption(), step = checkoutSetupStep(adoption), held = brief.delivery?.state === "saved" || step === "fix_tests" || adoption !== void 0 && checkoutOwnerStep(adoption) !== void 0 || adoption?.next_action === "wait_for_repository_check";
 if (host.announceStatus(
-held ? "Request saved." : brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
+progress === "plan" || brief.delivery?.planning === !0 ? planDeliveryAnnouncement(brief.delivery, !0) : brief.delivery?.state === "retry" ? "Request saved. Highbay couldn\u2019t confirm the Architect notice." : held ? "Request saved." : brief.delivery?.strategy === "migrate_first" ? adoption?.repository?.class === "go" ? "Request saved \u2014 Highbay will prepare a separate Goa design first." : "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
 ), step !== "fix_tests") {
 host.onBriefAccepted(brief);
 return;
@@ -128527,7 +128541,7 @@ strategy,
 import_check_op_id: decision?.importCheckOpID
 }) : await host.request("submit_brief", payload);
 if (state.draft !== attempt) return;
-result.ok ? acceptBrief(result.result) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && markAttempted(!1), result.status === 409 && host.refresh());
+result.ok ? acceptBrief(result.result, useAdoptionStart ? progress : void 0) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && markAttempted(!1), result.status === 409 && host.refresh());
 } catch {
 state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
 } finally {
@@ -128559,8 +128573,8 @@ return;
 settleRequestAction(changeID, action2, result.message), host.render();
 return;
 }
-let short = shortCommit(commit) ?? commit;
-host.visit() === visit2 && host.announceStatus(progress === "plan" ? "The Architect was notified." : result.result.delivery?.state === "queued" ? "Request saved for commit ".concat(short, ".") : strategy === "migrate_first" ? "Started migration for commit ".concat(short, ". Your request stays queued.") : importCheckOpID !== void 0 && result.result.delivery?.state === "sent" ? "Service boundary exceptions confirmed." : "Started design for commit ".concat(short, ".")), host.onBriefUpdated(result.result), await settleAfterReread(changeID, action2, result);
+let short = shortCommit(commit) ?? commit, deliveryState = result.result.delivery?.state, plainGo = adoption?.repository?.class === "go";
+host.visit() === visit2 && host.announceStatus(progress === "plan" ? planDeliveryAnnouncement(result.result.delivery, !1) : deliveryState === "saved" ? "Request saved for commit ".concat(short, ".") : deliveryState === "queued" ? strategy === "migrate_first" ? plainGo ? "Goa design waits for the checks on commit ".concat(short, ".") : "Migration waits for the checks on commit ".concat(short, ".") : "Design waits for the checks on commit ".concat(short, ".") : deliveryState === "retry" ? "Highbay couldn\u2019t confirm the Architect notice." : strategy === "migrate_first" ? plainGo ? "Started Goa design for commit ".concat(short, ". Your request waits until it merges.") : "Started migration for commit ".concat(short, ". Your request waits until it merges.") : importCheckOpID !== void 0 && deliveryState === "sent" ? "Service boundary exceptions confirmed." : "Started design for commit ".concat(short, ".")), host.onBriefUpdated(result.result), await settleAfterReread(changeID, action2, result);
 }
 async function sendBrief(changeID) {
 await notifyArchitect(changeID, () => host.request("send_brief_to_architect", { change_id: changeID }));
@@ -136476,7 +136490,7 @@ variant: "secondary",
 disabled: actionAvailability === "unavailable" || start === "held" || startChoiceRequired,
 "aria-disabled": starting || reconnecting || void 0,
 busy: starting,
-busyLabel: "Starting\u2026",
+busyLabel: "Planning\u2026",
 onClick: disabled ? void 0 : onStartSaved,
 children: startSavedLabel
 }
@@ -137769,7 +137783,7 @@ sending: action?.step === "notify" && action.pending,
 actionError: action?.error ?? null,
 start,
 startsSeparateMigration,
-startSavedLabel: savedProgress === "plan" ? "Plan change" : serviceStep === "retry_design_dependencies" ? "Retry dependency check" : savedScope !== void 0 && serviceStep === "retry_service_imports" ? "Retry boundary check" : migrationForBrief !== void 0 && serviceStep === "prepare_service_imports" ? "Check service boundaries" : migrationRestart ? "Restart migration" : !postMigrationReady && migrationForBrief !== void 0 || startsSeparateMigration ? plainGo ? "Plan Goa design, then design" : "Start migration" : "Start designing",
+startSavedLabel: savedProgress === "plan" ? "Plan change" : serviceStep === "retry_design_dependencies" ? "Retry dependency check" : savedScope !== void 0 && serviceStep === "retry_service_imports" ? "Retry boundary check" : migrationForBrief !== void 0 && serviceStep === "prepare_service_imports" ? "Check service boundaries" : migrationRestart ? "Restart migration" : !postMigrationReady && migrationForBrief !== void 0 || startsSeparateMigration ? plainGo ? "Start Goa design" : "Start migration" : "Start designing",
 activeNote,
 sendingNote,
 onSend: continueCommit !== void 0 ? () => onContinueDesign(changeID, continueCommit) : () => onSendBrief(changeID),

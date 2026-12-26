@@ -679,7 +679,7 @@ export function WorkspaceBriefStage({
           : migrationRestart
             ? "Restart migration"
             : (!postMigrationReady && migrationForBrief !== undefined) || startsSeparateMigration
-              ? plainGo ? "Plan Goa design, then design" : "Start migration"
+              ? plainGo ? "Start Goa design" : "Start migration"
               : "Start designing"}
       activeNote={activeNote}
       sendingNote={sendingNote}

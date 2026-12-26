@@ -17,7 +17,7 @@ import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } fr
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { Failure, Outcome } from "./transport";
-import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
+import type { BriefDelivery, SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -110,7 +110,9 @@ function composerSubmissionDecision(
       ? `Saves your request only. Start it after you ${ownerStep}.`
       : adoption?.next_action === "wait_for_repository_check"
         ? "Saves your request only. Start it once the earlier check finishes."
-        : "Saves your request only. Start migration once tests pass.";
+        : plainGo
+          ? "Saves your request only. Start the Goa design once tests pass."
+          : "Saves your request only. Start migration once tests pass.";
     return {
       progress: "save",
       label: "Save request",
@@ -124,7 +126,7 @@ function composerSubmissionDecision(
     return {
       progress: "plan",
       label: "Plan change",
-      submittingLabel: "Starting…",
+      submittingLabel: "Planning…",
       planningOnFailed: true,
       saveOnly: false,
     };
@@ -132,12 +134,38 @@ function composerSubmissionDecision(
   return {
     progress: "start",
     label: selectedStrategy === "migrate_first"
-      ? plainGo ? "Plan Goa design, then design" : "Migrate first, then design"
+      ? plainGo ? "Start Goa design" : "Migrate first, then design"
       : "Start designing",
     submittingLabel: "Starting…",
     planningOnFailed: false,
     saveOnly: false,
   };
+}
+
+// planDeliveryAnnouncement maps the returned delivery state of a Plan change
+// call to one truthful live-region announcement across both the composer and
+// saved-request paths. Only a confirmed "sent" delivery reports that the
+// Architect was notified.
+function planDeliveryAnnouncement(
+  delivery: BriefDelivery | undefined,
+  created: boolean,
+): string {
+  switch (delivery?.state) {
+    case "sent":
+      return "The Architect was notified.";
+    case "sending":
+      return created ? "Request saved. Notifying the Architect." : "Notifying the Architect.";
+    case "retry":
+      return created
+        ? "Request saved. Highbay couldn’t confirm the Architect notice."
+        : "Highbay couldn’t confirm the Architect notice.";
+    case "queued":
+      return created
+        ? "Request saved. Design waits for the checks on this commit."
+        : "Design waits for the checks on this commit.";
+    default:
+      return "Request saved.";
+  }
 }
 
 export function createBriefController(host: BriefControllerHost) {
@@ -232,7 +260,7 @@ export function createBriefController(host: BriefControllerHost) {
     return state.draft;
   }
 
-  function acceptBrief(brief: SubmittedBrief) {
+  function acceptBrief(brief: SubmittedBrief, progress?: BriefProgress) {
     clearBriefDraft(storageKey, state.draft);
     state.draft = newBriefDraft();
     state.files = [];
@@ -248,9 +276,15 @@ export function createBriefController(host: BriefControllerHost) {
       (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
       adoption?.next_action === "wait_for_repository_check";
     host.announceStatus(
-      held ? "Request saved."
+      progress === "plan" || brief.delivery?.planning === true
+        ? planDeliveryAnnouncement(brief.delivery, true)
+        : brief.delivery?.state === "retry"
+        ? "Request saved. Highbay couldn’t confirm the Architect notice."
+        : held ? "Request saved."
         : brief.delivery?.strategy === "migrate_first"
-        ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
+        ? adoption?.repository?.class === "go"
+          ? "Request saved — Highbay will prepare a separate Goa design first."
+          : "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
           ? "Request saved. Design waits for the checks on this commit."
           : "Request saved.",
@@ -360,7 +394,7 @@ export function createBriefController(host: BriefControllerHost) {
         })
         : await host.request("submit_brief", payload);
       if (state.draft !== attempt) return;
-      if (result.ok) acceptBrief(result.result);
+      if (result.ok) acceptBrief(result.result, useAdoptionStart ? progress : undefined);
       else {
         state.draftMessage = result.message;
         if (result.status === 400 || result.status === 409 || result.status === 422) {
@@ -415,13 +449,25 @@ export function createBriefController(host: BriefControllerHost) {
       return;
     }
     const short = shortCommit(commit) ?? commit;
+    const deliveryState = result.result.delivery?.state;
+    const plainGo = adoption?.repository?.class === "go";
     if (host.visit() === visit) host.announceStatus(progress === "plan"
-      ? "The Architect was notified."
-      : result.result.delivery?.state === "queued"
+      ? planDeliveryAnnouncement(result.result.delivery, false)
+      : deliveryState === "saved"
       ? `Request saved for commit ${short}.`
+      : deliveryState === "queued"
+      ? strategy === "migrate_first"
+        ? plainGo
+          ? `Goa design waits for the checks on commit ${short}.`
+          : `Migration waits for the checks on commit ${short}.`
+        : `Design waits for the checks on commit ${short}.`
+      : deliveryState === "retry"
+      ? "Highbay couldn’t confirm the Architect notice."
       : strategy === "migrate_first"
-      ? `Started migration for commit ${short}. Your request stays queued.`
-      : importCheckOpID !== undefined && result.result.delivery?.state === "sent"
+      ? plainGo
+        ? `Started Goa design for commit ${short}. Your request waits until it merges.`
+        : `Started migration for commit ${short}. Your request waits until it merges.`
+      : importCheckOpID !== undefined && deliveryState === "sent"
       ? "Service boundary exceptions confirmed."
       : `Started design for commit ${short}.`);
     host.onBriefUpdated(result.result);
