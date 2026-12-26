@@ -343,7 +343,8 @@ export function BriefView({
     previousBaseline.op_id !== earlierStartingCheck?.op_id &&
     previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id;
   const showRepairHistory = !repairLeads && settledRepair !== undefined;
-  const showEarlierRepair = showRepairHistory || earlierStartingCheck !== undefined;
+  const showEarlierRepair = (showRepairHistory && !mergedRepairReady) || earlierStartingCheck !== undefined ||
+    (!repairLeads && settledRepair?.state === "merged" && originalRepairEvidence !== undefined);
   const repairView = underway !== undefined || repairLeads;
   // The boundary review names the commit it checked, so the request names its
   // commit only when that differs.
@@ -744,7 +745,7 @@ export function BriefView({
         {showEarlierRepair ? (
           <section aria-label="Earlier repair">
             <h2>Earlier repair</h2>
-            {showRepairHistory ? (
+            {showRepairHistory && !mergedRepairReady ? (
               <p className="stage-subtitle">
                 {repairResult}{settledRepair.state === "merged" ? <> on branch <code>{settledRepair.target_branch}</code></> : null}.
               </p>
