@@ -54,6 +54,77 @@ func TestTesterCopyUsesItsOwnOperationWhileRepositoryCheckIsHeld(t *testing.T) {
 	require.Equal(t, scan, saved, "Tester work cannot consume another operation's hold")
 }
 
+// TestTesterSetupDoesNotRecreateTheCopyOfAQueuedReport verifies that a failed
+// successor leaves the old report to its missing-folder verdict, and that
+// the owner can then retry preparation without reusing the old report.
+func TestTesterSetupDoesNotRecreateTheCopyOfAQueuedReport(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	cp := newBuildControlPlane(t, Options{})
+	cp.buildCopyFactory = nil
+	card := buildableChange(t, cp, "chg")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
+	workspace := cp.currentWorkspaceDir()
+	role := testwriter.TestsRole
+	branch := role.Branch(saved.Number)
+	copy, err := testwriter.MakeCopy(ctx, workspace, role, branch, base)
+	require.NoError(t, err)
+
+	release, err := cp.holdTargetCopies(ctx)
+	require.NoError(t, err)
+	defer release()
+	saved.TestWriter = testWriterAssignment{State: testsReported, Read: true}
+	saved.ReportNumber = 1
+	next := saved.Targets[0].buildTarget
+	next.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	next.Cause = buildTargetDependencies
+	require.True(t, saved.queueTarget(buildTargetTransition{
+		PredecessorID: saved.Targets[0].ID, buildTarget: next,
+	}))
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	// A stale Tester cannot save a second report during this setup, even
+	// though it previously had the assignment and the same revision.
+	tester := asCaller("alice@example.com", CallerTestWriter)
+	_, err = cp.ReportTestsFinished(tester, &genhighbay.ReportTestsFinishedPayload{
+		ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
+		CoverageStatements: []*genhighbay.TestCoverageStatement{},
+	})
+	assertRefusalSays(t, err, "no_build", "Target setup has not finished")
+	require.NoError(t, os.Rename(copy.Dir(), filepath.Join(t.TempDir(), "earlier-tests")))
+
+	updated := saved
+	updated.TestWriter, updated.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
+	user := asCaller("alice@example.com", CallerUser)
+	_, err = cp.preparePublishedTargetFolders(user, updated, &saved, workspace, "", base)
+	require.ErrorContains(t, err, "could not check the earlier report")
+	require.NoDirExists(t, copy.Dir())
+	release()
+
+	require.Eventually(t, func() bool {
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		state, err := cp.cards.loadProjectBuilds()
+		return err == nil && state.Current != nil && state.Current.ReportNumber == 1 &&
+			state.Current.TestWriter.State == testsCouldNotRun && state.Current.TestWriter.Step == stepOpenCopy
+	}, 10*time.Second, 20*time.Millisecond)
+	require.NoDirExists(t, copy.Dir(), "the old report must settle before the replacement folder exists")
+
+	retryRelease, err := cp.holdTargetCopies(ctx)
+	require.NoError(t, err)
+	defer retryRelease()
+	folders, err := cp.preparePublishedTargetFolders(user, updated, &saved, workspace, "", base)
+	require.NoError(t, err)
+	builders, ok := folders.(SliceBuilders)
+	require.True(t, ok, "the retry should restore the Tester's folder for the working team")
+	require.Equal(t, copy.Project(), builders.TestWriterFolder)
+	require.DirExists(t, copy.Dir())
+	require.Equal(t, base, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+}
+
 // TestTesterCheckRetryRejectsEarlierConfirmation verifies that retrying the
 // same saved report starts a distinct check and keeps that check's evidence
 // until the owner confirms the new operation.
