@@ -2,6 +2,7 @@ package testwriter
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -370,12 +371,13 @@ func TestMakeCopyRecreatesADeletedCopy(t *testing.T) {
 
 // TestOpeningACopyChecksItsFolderLinksBack moves the copy's folder away with
 // the file system, so Git's registration still names the copy's path, and puts
-// a folder there. OpenCopy, InspectCopy and MakeCopy refuse every folder whose
-// .git file does not link back to that registration and leave the project and
-// the moved copy as they were. The original moved back opens, also when Git
-// moved it and when its registration links by relative paths, and so does a
-// copy of it: the link shows a checkout of the registration is there, not
-// which folder it is.
+// an entry there. OpenCopy, InspectCopy and MakeCopy refuse a file, a link,
+// and every folder whose .git file does not link back to that registration,
+// with the step that puts the original copy back to keep the registration's
+// staged changes, and leave the project and the moved copy as they were. The
+// original moved back opens, also when Git moved it and when its registration
+// links by relative paths, and so does a copy of it: the link shows a checkout
+// of the registration is there, not which folder it is.
 func TestOpeningACopyChecksItsFolderLinksBack(t *testing.T) {
 	t.Parallel()
 	branch := TestsRole.Branch(1)
@@ -383,13 +385,36 @@ func TestOpeningACopyChecksItsFolderLinksBack(t *testing.T) {
 		name string
 		// relative sets worktree.useRelativePaths before the copy is made.
 		relative bool
-		// occupy puts a folder at dir, the copy's path, while the copy is at
+		// occupy puts an entry at dir, the copy's path, while the copy is at
 		// moved.
 		occupy func(t *testing.T, repo, dir, moved string)
+		// notFolder is set when the entry put there is a file or a link.
+		notFolder bool
 		// opens is set when the folder put there is a checkout of the copy's
 		// registration.
 		opens bool
 	}{
+		{
+			name: "a file",
+			occupy: func(t *testing.T, _, dir, _ string) {
+				require.NoError(t, os.WriteFile(dir, []byte("mine\n"), 0o600))
+			},
+			notFolder: true,
+		},
+		{
+			name: "a dangling link",
+			occupy: func(t *testing.T, _, dir, moved string) {
+				require.NoError(t, os.Symlink(filepath.Join(filepath.Dir(moved), "nowhere"), dir))
+			},
+			notFolder: true,
+		},
+		{
+			name: "a link to the moved copy",
+			occupy: func(t *testing.T, _, dir, moved string) {
+				require.NoError(t, os.Symlink(moved, dir))
+			},
+			notFolder: true,
+		},
 		{
 			name:   "an empty folder",
 			occupy: func(t *testing.T, _, dir, _ string) { require.NoError(t, os.Mkdir(dir, 0o750)) },
@@ -492,14 +517,18 @@ func TestOpeningACopyChecksItsFolderLinksBack(t *testing.T) {
 				return
 			}
 			before, movedBefore := folderState(t, repo), folderState(t, moved)
+			detail := " does not link back to that registration"
+			if tc.notFolder {
+				detail = " is not a folder"
+			}
 			refused := func(err error) {
 				t.Helper()
 				require.ErrorIs(t, err, ErrFolderInUse)
-				assert.ErrorContains(t, err, shquote.Quote(wc.Dir())+
-					" does not link back to the working copy the project's repository registers there")
-				assert.ErrorContains(t, err, "trying again with the path empty starts the copy over from its branch "+
-					"without them. Move this folder out of the project and put the working copy you moved back in "+
-					"its place, then try again", "the step returns the copy before anything drops its registration")
+				assert.EqualError(t, err, "the project's "+TestsRole.Folder+" entry is not the working copy the "+
+					"project's repository registers there ("+shquote.Quote(wc.Dir())+detail+"), and Git still "+
+					"keeps that copy's staged changes. To keep them, move this entry out of the project, put the "+
+					"original working copy back at this path, then try again",
+					"the step puts the original copy back and promises no other way to try again")
 			}
 			_, ok, err := OpenCopy(t.Context(), repo, TestsRole)
 			refused(err)
@@ -643,8 +672,9 @@ func TestBuilderRoleFolderAndBranchRefusals(t *testing.T) {
 	})
 }
 
-// folderState returns every path under dir with its content, or "dir" for a
-// folder, including git's own files, so a test can tell that nothing changed.
+// folderState returns every path under dir with its content, "dir" for a
+// folder, or "link to" its target for a symbolic link, which is not followed,
+// including git's own files, so a test can tell that nothing changed.
 func folderState(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	state := map[string]string{}
@@ -659,6 +689,11 @@ func folderState(t *testing.T, dir string) map[string]string {
 		if d.IsDir() {
 			state[rel] = "dir"
 			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			target, err := os.Readlink(path)
+			state[rel] = "link to " + target
+			return err
 		}
 		b, err := os.ReadFile(path)
 		state[rel] = string(b)

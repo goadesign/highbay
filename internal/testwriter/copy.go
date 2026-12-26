@@ -160,7 +160,7 @@ func OpenCopy(ctx context.Context, projectDir string, role Role) (WorkingCopy, b
 	case err != nil:
 		return WorkingCopy{}, false, fmt.Errorf("inspect %s: %w", dir, err)
 	case !info.IsDir():
-		return WorkingCopy{}, false, folderInUse(role, shquote.Quote(dir)+" is not a folder")
+		return WorkingCopy{}, false, notAFolder(ctx, project, dir, role)
 	}
 	if wc.gitDir, err = linkedCopy(ctx, project, dir, role); err != nil {
 		return WorkingCopy{}, false, err
@@ -188,7 +188,7 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 	info, err := os.Lstat(dir)
 	switch {
 	case err == nil && !info.IsDir():
-		return WorkingCopy{}, false, folderInUse(role, shquote.Quote(dir)+" is not a folder")
+		return WorkingCopy{}, false, notAFolder(ctx, project, dir, role)
 	case err == nil:
 		if wc.gitDir, err = linkedCopy(ctx, project, dir, role); err != nil {
 			return WorkingCopy{}, false, err
@@ -235,7 +235,7 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 	info, err := os.Lstat(dir)
 	switch {
 	case err == nil && !info.IsDir():
-		return WorkingCopy{}, folderInUse(role, shquote.Quote(dir)+" is not a folder")
+		return WorkingCopy{}, notAFolder(ctx, project, dir, role)
 	case err == nil:
 		if wc.gitDir, err = linkedCopy(ctx, project, dir, role); err != nil {
 			return WorkingCopy{}, err
@@ -347,6 +347,37 @@ func folderInUse(role Role, detail string) error {
 	}
 }
 
+// registeredEntryInUse returns an error matching ErrFolderInUse for an entry
+// at role.Folder that is not the working copy the project's repository still
+// registers at that path, which detail explains. It does not end with
+// folderInUse's plain step: the registration holds the copy's index, so the
+// step that keeps the copy's staged changes puts the original copy back
+// after the entry moves out. It promises no other way to try again, because
+// what an empty path allows depends on whether an update is held.
+func registeredEntryInUse(role Role, detail string) error {
+	return roleError{
+		sentinel: ErrFolderInUse,
+		msg: fmt.Sprintf("the project's %s entry is not the working copy the project's repository registers there (%s), "+
+			"and Git still keeps that copy's staged changes. To keep them, move this entry out of the project, put the "+
+			"original working copy back at this path, then try again", role.Folder, detail),
+	}
+}
+
+// notAFolder refuses the entry at dir, which is a file or a link, with
+// registeredEntryInUse when the project's repository still registers a
+// working copy at dir, and with folderInUse otherwise.
+func notAFolder(ctx context.Context, project, dir string, role Role) error {
+	detail := shquote.Quote(dir) + " is not a folder"
+	_, err := registeredCopy(ctx, project, dir, role)
+	switch {
+	case errors.Is(err, ErrFolderInUse):
+		return folderInUse(role, detail)
+	case err != nil:
+		return err
+	}
+	return registeredEntryInUse(role, detail)
+}
+
 // excludeFolders adds BuilderRole's, TestsRole's, and any numbered Builder
 // slot role's folder patterns to the repository's own info/exclude file unless
 // lines already hold them. The patterns are not anchored, so they also cover a
@@ -400,13 +431,9 @@ func excludeFolders(ctx context.Context, project string, extra Role) error {
 // which runs Git with that registration as the git folder and dir as the
 // working tree, would treat what is there as the copy. So an empty folder,
 // the person's own files, a repository of its own, or another linked copy's
-// checkout is refused with ErrFolderInUse and left as it is. The refusal
-// does not end with folderInUse's plain step: the registration still holds
-// the copy's index, and making the copy again with the path empty drops that
-// registration, so it asks for the moved copy back and says what trying again
-// without it loses. The link shows that a checkout of the registration is at
-// dir now; it says nothing about whether that folder is the one Highbay
-// created.
+// checkout is refused with registeredEntryInUse and left as it is. The link
+// shows that a checkout of the registration is at dir now; it says nothing
+// about whether that folder is the one Highbay created.
 func linkedCopy(ctx context.Context, project, dir string, role Role) (string, error) {
 	admin, err := registeredCopy(ctx, project, dir, role)
 	if err != nil {
@@ -417,15 +444,7 @@ func linkedCopy(ctx context.Context, project, dir string, role Role) (string, er
 		return "", err
 	}
 	if !linked {
-		return "", roleError{
-			sentinel: ErrFolderInUse,
-			msg: fmt.Sprintf("the project's %s entry is not Highbay's working copy (%s does not link back to "+
-				"the working copy the project's repository registers there). The repository still keeps that "+
-				"copy's registration, with its staged changes, for this path; trying again with the path empty "+
-				"starts the copy over from its branch without them. Move this folder out of the project and put "+
-				"the working copy you moved back in its place, then try again",
-				role.Folder, shquote.Quote(dir)),
-		}
+		return "", registeredEntryInUse(role, shquote.Quote(dir)+" does not link back to that registration")
 	}
 	return admin, nil
 }
