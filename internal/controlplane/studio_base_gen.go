@@ -552,7 +552,7 @@ func (c *ControlPlane) stopDependencyTarget(id, step string, failure error) erro
 		return err
 	}
 	saved.TargetSetup = buildTargetSetup{
-		State: "stopped", Step: step, Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(failure.Error())),
+		State: "stopped", Step: step, Reason: stoppedBuildReason(failure),
 	}
 	return c.cards.saveOpenBuild(saved)
 }

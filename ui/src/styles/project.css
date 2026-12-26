@@ -91,6 +91,18 @@
   padding: 1px 4px;
 }
 
+/* Retry reading request titles waits while the workspace reconnects: it keeps
+   focus and looks unavailable, as Build's waiting actions do. */
+main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [aria-busy="true"]) {
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+
 .project-band {
   display: grid;
   gap: 10px;
@@ -289,6 +301,9 @@
   background: var(--warning-soft);
   color: var(--warning);
 }
+
+.recovery-notice > p,
+.recovery-banner > p { overflow-wrap: anywhere; }
 
 .recovery-notice { border-radius: var(--r-md); }
 .recovery-error { background: var(--danger-soft); color: var(--danger); }

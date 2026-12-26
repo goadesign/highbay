@@ -139,10 +139,9 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				return
 			}
 
-			advance, err := copy.NewCopyAdvance(branch, old, next)
-			require.NoError(t, err)
 			journal := cp.copyJournal(saved, testerCopySlot)
-			require.NoError(t, journal.Save(t.Context(), advance))
+			_, err = copy.BeginCopyAdvance(t.Context(), branch, old, next, journal)
+			require.NoError(t, err)
 			if name != "release coherent copy" {
 				productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
 			}
@@ -164,20 +163,37 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			update := overview.WorkingCopyUpdates[0]
 			assert.Equal(t, genhighbay.WorkingCopyUpdateID(journal.update.ID), update.ID)
 			read := &genhighbay.GetWorkingCopyUpdatePayload{UpdateID: update.ID}
+			resolve := func(resolution string, version genhighbay.WorkingCopyReviewVersion) error {
+				return cp.ResolveWorkingCopyUpdate(user, &genhighbay.ResolveWorkingCopyUpdatePayload{
+					UpdateID: update.ID, Resolution: resolution, ReviewVersion: version,
+				})
+			}
+
 			if name == "retry unverified preparation" {
+				beforePrepReview, err := cp.GetWorkingCopyUpdate(user, read)
+				require.NoError(t, err)
+				assert.Equal(t, "ready_to_recreate", beforePrepReview.Status)
+				require.NotNil(t, beforePrepReview.SetupSource)
+				assert.True(t, beforePrepReview.SetupSource.StagedEdits)
+
 				recorded, err := cp.savedCopyUpdate(journal.update.ID)
 				require.NoError(t, err)
 				previousFolder := prepareUnverifiedTestCopy(t, cp, recorded)
-				recreate := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "recreate"}
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, recreate), "conflict")
-				refused, err := cp.savedCopyUpdate(journal.update.ID)
-				require.NoError(t, err)
-				require.NotEmpty(t, refused.PreparationToPreserve)
+				// A stale review_version captured before the stopped attempt is refused.
+				_, err = cp.RestoreMissingWorkingCopy(user, &genhighbay.RestoreMissingWorkingCopyPayload{
+					UpdateID: update.ID, ReviewVersion: beforePrepReview.ReviewVersion,
+				})
+				assertRefused(t, err, "conflict")
 				assertFileContent(t, filepath.Join(previousFolder, unverifiedTestCopyFile), unverifiedTestCopyContents)
 
+				// Restarting reconciles the unpublished preparation into PreviousPreparation.
 				require.NoError(t, cp.Close())
 				cp = newBuildControlPlane(t, opts)
 				cp.buildCopyFactory = openTests
+				refused, err := cp.savedCopyUpdate(journal.update.ID)
+				require.NoError(t, err)
+				require.NotEmpty(t, refused.PreparationToPreserve)
+
 				attempt, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
 				assert.Equal(t, "ready_to_recreate", attempt.Status)
@@ -188,20 +204,25 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				worker := asCaller(owner, CallerTestWriter)
 				_, err = cp.GetWorkingCopyUpdate(worker, read)
 				assertRefused(t, err, "forbidden")
-				retry := &genhighbay.RetryWorkingCopyRecreationPayload{
-					UpdateID: update.ID, PreparationID: attempt.PreviousPreparation.ID,
+				retry := &genhighbay.RestoreMissingWorkingCopyPayload{
+					UpdateID: update.ID, ReviewVersion: attempt.ReviewVersion,
 				}
-				assertRefused(t, cp.RetryWorkingCopyRecreation(worker, retry), "forbidden")
-				wrong := *retry
-				wrong.PreparationID = genhighbay.WorkingCopyPreparationID(newOperationID())
-				assertRefused(t, cp.RetryWorkingCopyRecreation(user, &wrong), "conflict")
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, recreate), "conflict")
+				_, err = cp.RestoreMissingWorkingCopy(worker, retry)
+				assertRefused(t, err, "forbidden")
+				stale := &genhighbay.RestoreMissingWorkingCopyPayload{
+					UpdateID: update.ID, ReviewVersion: beforePrepReview.ReviewVersion,
+				}
+				_, err = cp.RestoreMissingWorkingCopy(user, stale)
+				assertRefused(t, err, "conflict")
 				stillRefused, err := cp.savedCopyUpdate(journal.update.ID)
 				require.NoError(t, err)
 				assert.Equal(t, refused, stillRefused)
 
-				require.NoError(t, cp.RetryWorkingCopyRecreation(user, retry))
-				assertRefused(t, cp.RetryWorkingCopyRecreation(user, retry), "conflict")
+				restored, err := cp.RestoreMissingWorkingCopy(user, retry)
+				require.NoError(t, err)
+				assert.Equal(t, "held", restored.Outcome)
+				_, err = cp.RestoreMissingWorkingCopy(user, retry)
+				assertRefused(t, err, "conflict")
 				result, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
 				assert.Equal(t, "ready_to_restore", result.Status)
@@ -212,23 +233,32 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				assert.Zero(t, tests.checked())
 				return
 			}
+
 			if name == "reopen recreated folder" {
 				review, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
 				assert.Equal(t, "ready_to_recreate", review.Status)
-				recreate := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "recreate"}
-				restore := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "restore"}
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(asCaller(owner, CallerTestWriter), recreate), "forbidden")
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				require.NotNil(t, review.SetupSource)
+				restoreReq := &genhighbay.RestoreMissingWorkingCopyPayload{
+					UpdateID: update.ID, ReviewVersion: review.ReviewVersion,
+				}
+				_, err = cp.RestoreMissingWorkingCopy(asCaller(owner, CallerTestWriter), restoreReq)
+				assertRefused(t, err, "forbidden")
+				assertRefused(t, resolve("restore", review.ReviewVersion), "conflict")
 
-				// Save the private identity as a real request would, then
-				// let an unrelated file appear before it can publish.
+				// Claim a preparation as a real request would, then let an
+				// unrelated file appear before publication.
 				recorded, err := cp.savedCopyUpdate(journal.update.ID)
 				require.NoError(t, err)
-				stage, err := testwriter.ClaimCopyRecreation(t.Context(), workspace, testwriter.TestsRole, recorded.Advance)
+				missingObs, err := testwriter.InspectMissingCopy(t.Context(), workspace, testwriter.TestsRole)
 				require.NoError(t, err)
+				require.Equal(t, testwriter.MissingCopyRecreatable, missingObs.State)
+				op, err := testwriter.ClaimCopyRestoration(t.Context(), workspace, testwriter.TestsRole, missingObs)
+				require.NoError(t, err)
+				defer func() { assert.NoError(t, op.Close()) }()
+				prep := op.Record()
 				prepared := recorded
-				prepared.Recreation = stage
+				prepared.Preparation = prep
 				require.NoError(t, cp.saveCopyRecreation(t.Context(), recorded, prepared))
 				const replacementContents = "unrelated file\n"
 				require.NoError(t, os.WriteFile(copy.Dir(), []byte(replacementContents), 0o600))
@@ -236,36 +266,35 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, "copy_replaced", review.Status)
 				assert.True(t, review.ComparisonAvailable)
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, recreate), "conflict")
+				_, err = cp.RestoreMissingWorkingCopy(user, &genhighbay.RestoreMissingWorkingCopyPayload{
+					UpdateID: update.ID, ReviewVersion: review.ReviewVersion,
+				})
+				assertRefused(t, err, "conflict")
 				backup := filepath.Join(t.TempDir(), "unrelated")
 				require.NoError(t, os.Rename(copy.Dir(), backup))
 				assertFileContent(t, backup, replacementContents)
 
-				// Stop after real Git publication, before ProjectBuilds
-				// acknowledges it. An editor can write immediately there.
-				published, err := testwriter.RecreateCopy(t.Context(), workspace, testwriter.TestsRole, recorded.Advance, stage)
+				// Stop right after real Git publication, before build.json
+				// records the new folder identity. An editor writes immediately.
+				published, err := op.Restore(t.Context(), func(rename func() error) error { return rename() })
 				require.NoError(t, err)
 				require.Equal(t, testwriter.CopyRecreationInstalled, published)
 				writeWorkspaceFiles(t, copy.Dir(), map[string]string{shipping: "package shipping\n// owner saved after publish\n"})
 				require.NoError(t, cp.Close())
 
+				// Startup recovery detects the installed verified folder,
+				// rebinds Advance.Folder, and clears Preparation without
+				// disturbing the editor's post-publish edits.
 				cp = newBuildControlPlane(t, opts)
 				cp.buildCopyFactory = openTests
-				review, err = cp.GetWorkingCopyUpdate(user, read)
-				require.NoError(t, err)
-				assert.Equal(t, "mixed", review.Status)
-				stillPrepared, err := cp.savedCopyUpdate(journal.update.ID)
-				require.NoError(t, err)
-				assert.Equal(t, prepared, stillPrepared, "inspection writes nothing")
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
-				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, recreate))
 				held, err := cp.savedCopyUpdate(journal.update.ID)
 				require.NoError(t, err)
-				assert.Equal(t, stage.Folder, held.Advance.Folder)
-				assert.Empty(t, held.Recreation.Stage)
+				assert.Equal(t, prep.Folder, held.Advance.Folder)
+				assert.Empty(t, held.Preparation.Stage)
 				review, err = cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
 				assert.Equal(t, "mixed", review.Status)
+				assertRefused(t, resolve("restore", review.ReviewVersion), "conflict")
 				project, err := cp.GetWorkspace(user)
 				require.NoError(t, err)
 				require.Len(t, project.WorkingCopyUpdates, 1)
@@ -278,17 +307,19 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				assert.Zero(t, tests.checked())
 				return
 			}
+
 			assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
-			finish := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "finish"}
-			release := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "release"}
-			restore := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update.ID, Resolution: "restore"}
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(asCaller(owner, CallerTestWriter), finish), "forbidden")
 			inspection, err := cp.GetWorkingCopyUpdate(user, read)
 			require.NoError(t, err)
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(asCaller(owner, CallerTestWriter), &genhighbay.ResolveWorkingCopyUpdatePayload{
+				UpdateID: update.ID, Resolution: "finish", ReviewVersion: inspection.ReviewVersion,
+			}), "forbidden")
 			if name == "release coherent copy" {
 				drop()
+				inspection, err = cp.GetWorkingCopyUpdate(user, read)
+				require.NoError(t, err)
 				assert.Equal(t, "ready_to_release", inspection.Status)
-				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, release))
+				require.NoError(t, resolve("release", inspection.ReviewVersion))
 				assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 				assert.NoFileExists(t, filepath.Join(copy.Dir(), shipping))
 				assertFileContent(t, filepath.Join(copy.Dir(), draft), "package eval\n// editor draft\n")
@@ -301,14 +332,18 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			assert.Equal(t, "ready_to_finish", inspection.Status)
 			assert.True(t, inspection.ComparisonAvailable)
 			require.Len(t, inspection.Files, 3)
-			assert.Equal(t, &genhighbay.WorkingCopyUpdateFile{Key: gitPathKey(shipping), Name: shipping}, inspection.Files[2])
-			open := &genhighbay.GetWorkingCopyUpdateFilePayload{UpdateID: update.ID, File: gitPathKey(shipping)}
+			assert.Equal(t, &genhighbay.WorkingCopyUpdateFile{
+				Key: genhighbay.WorkingCopyReviewFileKey(gitPathKey(shipping)), Name: shipping,
+			}, inspection.Files[2])
+			open := &genhighbay.GetWorkingCopyUpdateFilePayload{
+				UpdateID: update.ID, File: genhighbay.WorkingCopyReviewFileKey(gitPathKey(shipping)),
+			}
 			_, err = cp.GetWorkingCopyUpdateFile(asCaller("other@example.com", CallerUser), open)
 			assertRefused(t, err, "forbidden")
 			_, err = cp.GetWorkingCopyUpdateFile(asCaller(owner, CallerTestWriter), open)
 			assertRefused(t, err, "forbidden")
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, release), "conflict")
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+			assertRefused(t, resolve("release", inspection.ReviewVersion), "conflict")
+			assertRefused(t, resolve("restore", inspection.ReviewVersion), "conflict")
 			assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 
 			if name == "restore dropped update" {
@@ -318,34 +353,34 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				assert.Equal(t, "ready_to_restore", inspection.Status)
 				indexLock := productionBuildGit(t, copy.Dir(), "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
 				require.NoError(t, os.WriteFile(indexLock, []byte("owner lock\n"), 0o600))
-				inspection, err = cp.GetWorkingCopyUpdate(user, read)
+				lockedReview, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
-				assert.Equal(t, "git_index_locked", inspection.Status)
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				assert.Equal(t, "git_index_locked", lockedReview.Status)
+				assertRefused(t, resolve("restore", lockedReview.ReviewVersion), "conflict")
 				assertFileContent(t, indexLock, "owner lock\n")
 				require.NoError(t, os.Remove(indexLock))
 
 				writeWorkspaceFiles(t, copy.Dir(), map[string]string{retired: "owner's ignored draft\n"})
-				inspection, err = cp.GetWorkingCopyUpdate(user, read)
+				blockedReview, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
-				assert.Equal(t, "restore_blocked", inspection.Status)
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				assert.Equal(t, "restore_blocked", blockedReview.Status)
+				assertRefused(t, resolve("restore", blockedReview.ReviewVersion), "conflict")
 				ignoredBackup := filepath.Join(t.TempDir(), retired)
 				require.NoError(t, os.Rename(filepath.Join(copy.Dir(), retired), ignoredBackup))
 				assertFileContent(t, ignoredBackup, "owner's ignored draft\n")
-				for _, name := range []string{".gitignore", ignored, draft, "services/shipping"} {
+				for _, bad := range []string{".gitignore", ignored, draft, "services/shipping"} {
 					_, err := cp.GetWorkingCopyUpdateFile(user, &genhighbay.GetWorkingCopyUpdateFilePayload{
-						UpdateID: update.ID, File: gitPathKey(name),
+						UpdateID: update.ID, File: genhighbay.WorkingCopyReviewFileKey(gitPathKey(bad)),
 					})
 					assertRefused(t, err, "not_found")
 				}
-				for _, name := range []string{"../outside", "/absolute", ".git/config", "x\x00y"} {
+				for _, bad := range []string{"../outside", "/absolute", ".git/config", "x\x00y"} {
 					_, err := cp.GetWorkingCopyUpdateFile(user, &genhighbay.GetWorkingCopyUpdateFilePayload{
-						UpdateID: update.ID, File: gitPathKey(name),
+						UpdateID: update.ID, File: genhighbay.WorkingCopyReviewFileKey(gitPathKey(bad)),
 					})
 					assertRefused(t, err, "unprocessable")
 				}
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, finish), "conflict")
+				assertRefused(t, resolve("finish", inspection.ReviewVersion), "conflict")
 				assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 				assertFileContent(t, filepath.Join(copy.Dir(), shipping), "package shipping\n")
 				overview, err = cp.GetWorkspace(user)
@@ -383,17 +418,20 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 						assert.Equal(t, genhighbay.FileTextOmission("non_regular"), omitted)
 					}
 				}
-				inspection, err = cp.GetWorkingCopyUpdate(user, read)
+				mixedReview, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
-				assert.Equal(t, "mixed", inspection.Status)
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, release), "conflict")
+				assert.Equal(t, "mixed", mixedReview.Status)
+				assertRefused(t, resolve("release", mixedReview.ReviewVersion), "conflict")
 				assertFileContent(t, filepath.Join(copy.Dir(), shipping), "package shipping\n// owner draft\n")
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				assertRefused(t, resolve("restore", mixedReview.ReviewVersion), "conflict")
 				backup := filepath.Join(t.TempDir(), "shipping.go")
 				require.NoError(t, os.Rename(filepath.Join(copy.Dir(), shipping), backup))
 				writeWorkspaceFiles(t, copy.Dir(), map[string]string{shipping: "package shipping\n"})
-				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, restore))
-				assertRefused(t, cp.ResolveWorkingCopyUpdate(user, restore), "conflict")
+				readyReview, err := cp.GetWorkingCopyUpdate(user, read)
+				require.NoError(t, err)
+				assert.Equal(t, "ready_to_restore", readyReview.Status)
+				require.NoError(t, resolve("restore", readyReview.ReviewVersion))
+				assertRefused(t, resolve("restore", readyReview.ReviewVersion), "conflict")
 				assert.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 				assert.NoFileExists(t, filepath.Join(copy.Dir(), shipping))
 				assert.Empty(t, productionBuildGit(t, copy.Dir(), "ls-files", "--", shipping))
@@ -401,7 +439,7 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				assertFileContent(t, backup, "package shipping\n// owner draft\n")
 				assert.Zero(t, tests.checked())
 			} else {
-				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, finish))
+				require.NoError(t, resolve("finish", inspection.ReviewVersion))
 				accepted := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 				assert.Equal(t, saved.ReportNumber, accepted.TestWriter.Report)
 				assert.Equal(t, next, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
@@ -413,7 +451,7 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			assert.Empty(t, overview.WorkingCopyUpdates)
 			_, err = cp.GetWorkingCopyUpdateFile(user, open)
 			assertRefused(t, err, "not_found")
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, finish), "conflict")
+			assertRefused(t, resolve("finish", inspection.ReviewVersion), "conflict")
 			assertFileContent(t, filepath.Join(copy.Dir(), draft), "package eval\n// editor draft\n")
 			assert.Contains(t, productionBuildGit(t, copy.Dir(), "show", ":"+draft), "// staged")
 		})
@@ -438,12 +476,13 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 			workspace := cp.currentWorkspaceDir()
 			dir := filepath.Join(workspace, testwriter.TestsRole.Folder)
 			read := &genhighbay.GetWorkingCopyUpdatePayload{UpdateID: update}
-			resolve := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update, Resolution: "release_deleted"}
-			ordinary := &genhighbay.ResolveWorkingCopyUpdatePayload{UpdateID: update, Resolution: "release"}
+			resolve := func(resolution string, version genhighbay.WorkingCopyReviewVersion) error {
+				return cp.ResolveWorkingCopyUpdate(user, &genhighbay.ResolveWorkingCopyUpdatePayload{
+					UpdateID: update, Resolution: resolution, ReviewVersion: version,
+				})
+			}
 
 			if method == "remove" {
-				// Git can remove both parts of the copy in one command.
-				// A hold with no saved preparation clears after Drop.
 				_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
 					ChangeID: oldBuild.ChangeID, StartedAt: oldBuild.StartedAt.UTC().Format(time.RFC3339Nano),
 				})
@@ -451,7 +490,7 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 				review, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
 				require.Equal(t, "ready_to_release_deleted", review.Status)
-				require.NoError(t, cp.ResolveWorkingCopyUpdate(user, resolve))
+				require.NoError(t, resolve("release_deleted", review.ReviewVersion))
 				overview, err := cp.GetWorkspace(user)
 				require.NoError(t, err)
 				assert.Empty(t, overview.WorkingCopyUpdates)
@@ -465,8 +504,8 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, "registration_gone", review.Status)
 			assert.True(t, review.ComparisonAvailable)
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, ordinary), "conflict")
+			assertRefused(t, resolve("release_deleted", review.ReviewVersion), "conflict")
+			assertRefused(t, resolve("release", review.ReviewVersion), "conflict")
 			assert.Empty(t, newReportChecker(cp).reported(t.Context()))
 
 			target := oldBuild.newestAcceptedTarget()
@@ -483,29 +522,32 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 			review, err = cp.GetWorkingCopyUpdate(user, read)
 			require.NoError(t, err)
 			assert.Equal(t, "ready_to_release_deleted", review.Status)
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(asCaller(owner, CallerTestWriter), resolve), "forbidden")
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, ordinary), "conflict")
+			assertRefused(t, cp.ResolveWorkingCopyUpdate(asCaller(owner, CallerTestWriter), &genhighbay.ResolveWorkingCopyUpdatePayload{
+				UpdateID: update, Resolution: "release_deleted", ReviewVersion: review.ReviewVersion,
+			}), "forbidden")
+			assertRefused(t, resolve("release", review.ReviewVersion), "conflict")
 
-			// The original folder wins even after the owner opened a
-			// confirmation and Git has forgotten its staging area.
+			// Returning the original folder invalidates the earlier confirmation.
 			require.NoError(t, os.Rename(aside, dir))
-			review, err = cp.GetWorkingCopyUpdate(user, read)
+			assertRefused(t, resolve("release_deleted", review.ReviewVersion), "conflict")
+			occupiedReview, err := cp.GetWorkingCopyUpdate(user, read)
 			require.NoError(t, err)
-			assert.Equal(t, "copy_replaced", review.Status)
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
+			assert.Equal(t, "copy_replaced", occupiedReview.Status)
+			assertRefused(t, resolve("release_deleted", occupiedReview.ReviewVersion), "conflict")
 			assertFileContent(t, filepath.Join(dir, deletedCopyDraft), "package eval\n// staged draft\n")
 			require.NoError(t, os.Rename(dir, aside))
 
 			const unrelated = "owner's unrelated file\n"
 			require.NoError(t, os.WriteFile(dir, []byte(unrelated), 0o600))
-			review, err = cp.GetWorkingCopyUpdate(user, read)
+			unrelatedReview, err := cp.GetWorkingCopyUpdate(user, read)
 			require.NoError(t, err)
-			assert.Equal(t, "copy_replaced", review.Status)
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
+			assert.Equal(t, "copy_replaced", unrelatedReview.Status)
+			assertRefused(t, resolve("release_deleted", unrelatedReview.ReviewVersion), "conflict")
 			assertFileContent(t, dir, unrelated)
 			require.NoError(t, os.Rename(dir, filepath.Join(t.TempDir(), "unrelated")))
 
-			// The next build's actual setup cannot get past this hold.
+			// The next build's actual setup cannot get past this hold, while
+			// stopped-setup retry still preserves safe release_deleted.
 			next := numberedTargetFixture(t, cp, card, oldBuild.Number+1)
 			next.BaseCommits[0], next.Targets[0].BaseCommit = before, before
 			next.TargetSetup = buildTargetSetup{
@@ -529,7 +571,7 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, "ready_to_release_deleted", review.Status)
 
-			require.NoError(t, cp.ResolveWorkingCopyUpdate(user, resolve))
+			require.NoError(t, resolve("release_deleted", review.ReviewVersion))
 			assert.NoDirExists(t, dir)
 			oldBranch := testwriter.TestsRole.Branch(oldBuild.Number)
 			assert.Equal(t, before, productionBuildGit(t, workspace, "rev-parse", "refs/heads/"+oldBranch))
@@ -538,7 +580,7 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 			overview, err = cp.GetWorkspace(user)
 			require.NoError(t, err)
 			assert.Empty(t, overview.WorkingCopyUpdates)
-			assertRefused(t, cp.ResolveWorkingCopyUpdate(user, resolve), "conflict")
+			assertRefused(t, resolve("release_deleted", review.ReviewVersion), "conflict")
 			assert.Empty(t, newReportChecker(cp).reported(t.Context()))
 
 			finished, err := cp.FinishBuildSetup(user, retrySetup)
@@ -586,28 +628,29 @@ func holdDeletedTesterCopy(
 	writeWorkspaceFiles(t, copy.Dir(), map[string]string{deletedCopyDraft: "package eval\n// staged draft\n"})
 	productionBuildGit(t, copy.Dir(), "add", "--", deletedCopyDraft)
 
-	advance, err := copy.NewCopyAdvance(branch, before, after)
-	require.NoError(t, err)
 	journal := cp.copyJournal(saved, testerCopySlot)
 	func() {
 		cp.workingCopyTurn <- struct{}{}
 		defer func() { <-cp.workingCopyTurn }()
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
-		require.NoError(t, journal.Save(t.Context(), advance))
+		_, err := copy.BeginCopyAdvance(t.Context(), branch, before, after, journal)
+		require.NoError(t, err)
 		productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", before, after)
 	}()
 	id := genhighbay.WorkingCopyUpdateID(journal.update.ID)
 	if !savePreparation {
-		// Git can move a copy and keep its staged files. Missing the
-		// customary folder is insufficient to release the hold.
 		moved := filepath.Join(t.TempDir(), "moved-tester")
 		productionBuildGit(t, workspace, "worktree", "move", copy.Dir(), moved)
 		user := asCaller(cp.team.Owner, CallerUser)
 		review, err := cp.GetWorkingCopyUpdate(user, &genhighbay.GetWorkingCopyUpdatePayload{UpdateID: id})
 		require.NoError(t, err)
-		assert.Equal(t, "registration_changed", review.Status)
+		assert.Equal(t, "branch_in_use", review.Status)
+		require.NotNil(t, review.BranchInUseReason)
+		assert.Contains(t, *review.BranchInUseReason, branch)
+		assert.Contains(t, *review.BranchInUseReason, moved)
+		assert.NotContains(t, *review.BranchInUseReason, "Freeing a reserved branch held by an external working copy")
 		assertRefused(t, cp.ResolveWorkingCopyUpdate(user, &genhighbay.ResolveWorkingCopyUpdatePayload{
-			UpdateID: id, Resolution: "release_deleted",
+			UpdateID: id, Resolution: "release_deleted", ReviewVersion: review.ReviewVersion,
 		}), "conflict")
 		assert.Contains(t, productionBuildGit(t, moved, "show", ":"+deletedCopyDraft), "// staged draft")
 		productionBuildGit(t, workspace, "worktree", "move", moved, copy.Dir())
@@ -617,10 +660,15 @@ func holdDeletedTesterCopy(
 
 	aside := filepath.Join(t.TempDir(), "original-tester")
 	require.NoError(t, os.Rename(copy.Dir(), aside))
-	stage, err := testwriter.ClaimCopyRecreation(t.Context(), workspace, testwriter.TestsRole, advance)
+	missingObs, err := testwriter.InspectMissingCopy(t.Context(), workspace, testwriter.TestsRole)
 	require.NoError(t, err)
+	require.Equal(t, testwriter.MissingCopyRecreatable, missingObs.State)
+	op, err := testwriter.ClaimCopyRestoration(t.Context(), workspace, testwriter.TestsRole, missingObs)
+	require.NoError(t, err)
+	prep := op.Record()
+	require.NoError(t, op.Close())
 	prepared := journal.update
-	prepared.Recreation = stage
+	prepared.Preparation = prep
 	require.NoError(t, cp.saveCopyRecreation(t.Context(), journal.update, prepared))
 	productionBuildGit(t, workspace, "worktree", "prune")
 	return id, saved, aside, before
@@ -690,8 +738,9 @@ func TestPublishedDependencyBaseKeepsAnIgnoredDraft(t *testing.T) {
 	assert.Equal(t, 1, *review.Evidence.IgnoredPathCount)
 }
 
-// prepareUnverifiedTestCopy saves a real private preparation and adds a file
-// outside Git's index, as if the owner had saved work in it after an interruption.
+// prepareUnverifiedTestCopy claims a real restoration preparation, saves it on
+// the hold (without clearing), and adds a file outside Git's index to simulate
+// an interrupted attempt that stopped with files behind.
 func prepareUnverifiedTestCopy(t *testing.T, cp *ControlPlane, update workingCopyUpdate) string {
 	t.Helper()
 	turn := cp.copyUpdateTurn(update.Slot)
@@ -699,12 +748,18 @@ func prepareUnverifiedTestCopy(t *testing.T, cp *ControlPlane, update workingCop
 	defer func() { <-turn }()
 	ctx := t.Context()
 	workspace := cp.currentWorkspaceDir()
-	stage, err := testwriter.ClaimCopyRecreation(ctx, workspace, update.role(), update.Advance)
+	missingObs, err := testwriter.InspectMissingCopy(ctx, workspace, update.role())
 	require.NoError(t, err)
+	require.Equal(t, testwriter.MissingCopyRecreatable, missingObs.State)
+	op, err := testwriter.ClaimCopyRestoration(ctx, workspace, update.role(), missingObs)
+	require.NoError(t, err)
+	prep := op.Record()
+	require.NoError(t, op.Close())
 	prepared := update
-	prepared.Recreation = stage
+	prepared.Preparation = prep
+	prepared.PreparationToPreserve = ""
 	require.NoError(t, cp.saveCopyRecreation(ctx, update, prepared))
-	observed, err := testwriter.InspectCopyRecreation(ctx, workspace, update.role(), update.Advance, stage)
+	observed, err := testwriter.InspectCopyPreparation(ctx, workspace, update.role(), prep)
 	require.NoError(t, err)
 	require.Equal(t, testwriter.CopyRecreationPrivate, observed.State)
 	require.NotEmpty(t, observed.PrivateFolder)

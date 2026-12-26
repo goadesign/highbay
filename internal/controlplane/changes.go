@@ -647,7 +647,7 @@ func (c *ControlPlane) readProjectChanges(
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
 		architectOwesWork: architectWork,
 		testerRecovery:    c.testerCheckRecovery(ctx, projectBuild.TesterCheck),
-		copyUpdates:       c.workingCopyUpdates(projectBuild),
+		copyUpdates:       c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
 		unreadableCards:   unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}
 	if team != nil {

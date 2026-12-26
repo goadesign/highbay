@@ -3415,8 +3415,11 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     new URL(${currentResult}.href).searchParams.get("verdict") !== new URLSearchParams(location.search).get("verdict")`, 120000);
   if (newResult.timed_out) throw new Error("the new check did not appear as the current result");
   await evaluate(tab, `${currentResult}.click()`);
+  // Approve and merge keeps focus while the merge comparison loads, so it
+  // can act only once it no longer waits.
   const approvalReady = await until(tab, `Array.from(document.querySelectorAll("button"))
-    .some(button => !button.disabled && button.textContent.trim() === "Approve and merge")`, 8000);
+    .some(button => !button.disabled && button.getAttribute("aria-disabled") !== "true" &&
+      button.textContent.trim() === "Approve and merge")`, 8000);
   if (approvalReady.timed_out) throw new Error("the new result did not offer Approve and merge");
 
   const reviewChanges = `Array.from(document.querySelectorAll("button"))
@@ -3489,7 +3492,7 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
         }
       }
       const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-        !b.disabled && /approve and merge/i.test((b.textContent || "").trim())
+        !b.disabled && b.getAttribute("aria-disabled") !== "true" && /approve and merge/i.test((b.textContent || "").trim())
       );
       if (!btn) return "";
       const txt = (btn.textContent || "").trim();

@@ -125,7 +125,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		if c.serverCtx.Err() != nil && !stopped {
 			return
 		}
-		failure := buildTargetSetup{State: "stopped", Step: step, Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error()))}
+		failure := stoppedBuildSetup(next.ID, step, resultErr)
 		saveErr := c.stopTargetAfterFailure(next.ID, failure)
 		if stopped {
 			if saveErr != nil {
@@ -546,6 +546,12 @@ func transitionBuild(
 func (c *ControlPlane) preparePublishedTargetFolders(
 	ctx context.Context, updated buildFile, previous *buildFile, workspace, prefix, commit string,
 ) (BuildFolders, error) {
+	c.mu.RLock()
+	state, err := c.cards.loadProjectBuilds()
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
 	builders := make([]BuilderWorkerSlot, 0, len(updated.WorkerSlots))
 	for _, slot := range updated.WorkerSlots {
 		idx := activeSliceIndexForSlot(updated, slot.Slot)
@@ -566,21 +572,22 @@ func (c *ControlPlane) preparePublishedTargetFolders(
 			return nil, fmt.Errorf("inspect the working copy for %s: %w", slice.ServiceKey, err)
 		}
 		folder := copy.Project()
-		if !exists {
-			// An assigned but unavailable Builder keeps its previous work.
-			// Restarting the role is the project owner's explicit recovery.
-			assigned := previous != nil && slices.ContainsFunc(previous.Slices, func(earlier sliceAssignment) bool {
-				return earlier.WorkerSlot == slot.Slot
-			})
+		// An assigned but unavailable Builder keeps its previous path.
+		// Restarting the role is the project owner's explicit recovery.
+		assigned := !exists && previous != nil && slices.ContainsFunc(previous.Slices, func(earlier sliceAssignment) bool {
+			return earlier.WorkerSlot == slot.Slot
+		})
+		if exists || assigned {
+			err = state.copyUpdate(slot.Slot).setupBlock()
 			if assigned {
 				folder = filepath.Join(workspace, role.Folder, filepath.FromSlash(prefix))
-			} else {
-				copy, err = c.prepareWorkingCopy(ctx, workspace, branch, commit, role, slot.Slot)
-				if err != nil {
-					return nil, fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
-				}
-				folder = copy.Project()
 			}
+		} else {
+			copy, err = c.prepareWorkingCopy(ctx, workspace, branch, commit, role, slot.Slot, slice.ServiceKey)
+			folder = copy.Project()
+		}
+		if err != nil {
+			return nil, fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
 		}
 		builders = append(builders, BuilderWorkerSlot{Slot: slot.Slot, Folder: folder, ServiceKey: slice.ServiceKey})
 	}

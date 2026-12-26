@@ -124,7 +124,7 @@ interface BuildViewProps {
   addWaiting?: BuildWaitingAction;
   agreedDesign?: React.ReactNode;
   testFeedback?: React.ReactNode;
-  notice?: string;
+  notice?: React.ReactNode;
   checkNotice?: React.ReactNode;
   testerRecovery?: React.ReactNode;
   onRetryRead?: () => void;

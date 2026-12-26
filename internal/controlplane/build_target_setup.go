@@ -191,6 +191,9 @@ func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (
 	if saved.TargetSetup.State == "ready" {
 		return buildFile{}, "", genhighbay.MakeConflict(errors.New("Setup is already complete for this target."))
 	}
+	if saved.TargetSetup.CopyHoldID != "" || saved.TargetSetup.CopyOffer.ID != "" {
+		return buildFile{}, "", genhighbay.MakeConflict(errors.New("Review and release the working copy before retrying build setup."))
+	}
 	priorStep := saved.TargetSetup.Step
 	nextStep := "prepare_base"
 	if saved.PendingBaseGen == nil && len(saved.PendingTargets) == 0 {
@@ -289,10 +292,7 @@ func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Te
 	workspace := c.currentWorkspaceDir()
 	defer func() {
 		if resultErr != nil && c.serverCtx.Err() == nil {
-			setup := buildTargetSetup{
-				State: "stopped", Step: "prepare_workers",
-				Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error())),
-			}
+			setup := stoppedBuildSetup(target.ID, "prepare_workers", resultErr)
 			resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
 		}
 	}()
@@ -345,10 +345,7 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 		}
 		setup := buildTargetSetup{State: "ready"}
 		if resultErr != nil {
-			setup = buildTargetSetup{
-				State: "stopped", Step: step,
-				Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error())),
-			}
+			setup = stoppedBuildSetup(target.ID, step, resultErr)
 		}
 		resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
 	}()
@@ -379,7 +376,7 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 		}
 		role := testwriter.BuilderSlotRole(slice.WorkerSlot)
 		branch := testwriter.SliceBranch(saved.Number, slice.ServiceKey)
-		copy, err := c.prepareWorkingCopy(ctx, workspace, branch, commit, role, slice.WorkerSlot)
+		copy, err := c.prepareWorkingCopy(ctx, workspace, branch, commit, role, slice.WorkerSlot, slice.ServiceKey)
 		if err != nil {
 			return fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
 		}

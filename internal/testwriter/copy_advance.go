@@ -20,11 +20,17 @@ type (
 		// Registration identifies the copy's registration in the project's
 		// repository (<common git folder>/worktrees/<name>), which keeps the
 		// copy's HEAD and index. The update's checks require this
-		// registration as well as Folder, so a registration replaced under
-		// the same name is a different copy. After the folder is deleted,
-		// only this registration still holds its staged files, and
-		// RecreateCopy recreates the copy from it.
+		// registration as well as Folder. After the folder is deleted, only
+		// this registration still holds its staged files, and RecreateCopy
+		// recreates the copy from it.
 		Registration WorkingCopyFolder `json:"registration"`
+		// RegistrationID is the 128-bit lowercase hex ID BeginCopyAdvance
+		// keeps in the registration's highbay-registration-id file. A
+		// registration Git pruned and added again under the same name lacks
+		// it, even with the same device and inode numbers, so it is a
+		// different copy. Updates saved before registration IDs have none,
+		// and their checks report the registration unverified.
+		RegistrationID string `json:"registration_id"`
 		// Branch is the checked-out local branch whose ref the update moves.
 		Branch string `json:"branch"`
 		// From is the commit the branch must name before the update.
@@ -83,6 +89,11 @@ const (
 	CopyAdvanceIndexLocked
 	// CopyAdvanceEvidenceMissing means one of the commits is unavailable.
 	CopyAdvanceEvidenceMissing
+	// CopyAdvanceRegistrationUnverified means the checkout and its
+	// registration have the recorded device and inode numbers, but the
+	// update was saved without a registration ID, so Highbay cannot tell
+	// whether Git replaced the registration under the same name.
+	CopyAdvanceRegistrationUnverified
 )
 
 var (
@@ -103,11 +114,16 @@ var (
 	errBranchWriteUnknown = errors.New("Git did not report whether it moved the branch")
 )
 
-// NewCopyAdvance binds an update of branch from one commit to another to the
-// copy's folder and its registration, as they are now. beginCopyAdvance
-// saves its result before changing files; tests that seed a held update use
+// BeginCopyAdvance binds an update of branch from one commit to another to
+// the copy's folder, its registration and the registration's ID, then saves
+// it with journal before the caller cleans prepared files or installs the
+// new tree. It is the only call that gives a registration an ID, the first
+// time one of its updates is admitted; later updates reuse it. The ID is on
+// disk before journal saves the update. Tests that seed a held update call
 // it too, so they hold the same identities as production.
-func (w WorkingCopy) NewCopyAdvance(branch, from, to string) (CopyAdvance, error) {
+func (w WorkingCopy) BeginCopyAdvance(
+	ctx context.Context, branch, from, to string, journal CopyAdvanceJournal,
+) (CopyAdvance, error) {
 	if err := w.opened(); err != nil {
 		return CopyAdvance{}, err
 	}
@@ -115,21 +131,12 @@ func (w WorkingCopy) NewCopyAdvance(branch, from, to string) (CopyAdvance, error
 	if err != nil {
 		return CopyAdvance{}, err
 	}
-	registration, err := folderIdentity(w.gitDir)
-	if err != nil {
-		return CopyAdvance{}, fmt.Errorf("identify the working copy's registration: %w", err)
-	}
-	return CopyAdvance{Folder: folder, Registration: registration, Branch: branch, From: from, To: to}, nil
-}
-
-// beginCopyAdvance binds the commits to the checkout and saves the update
-// before the caller cleans prepared files or installs the new tree.
-func (w WorkingCopy) beginCopyAdvance(
-	ctx context.Context, branch, from, to string, journal CopyAdvanceJournal,
-) (CopyAdvance, error) {
-	update, err := w.NewCopyAdvance(branch, from, to)
+	registration, id, err := w.admitRegistration()
 	if err != nil {
 		return CopyAdvance{}, err
+	}
+	update := CopyAdvance{
+		Folder: folder, Registration: registration, RegistrationID: id, Branch: branch, From: from, To: to,
 	}
 	if err := journal.Save(ctx, update); err != nil {
 		return CopyAdvance{}, err
@@ -142,12 +149,15 @@ func (w WorkingCopy) beginCopyAdvance(
 func (w WorkingCopy) InspectCopyAdvance(
 	ctx context.Context, update CopyAdvance,
 ) (CopyAdvanceObservation, error) {
-	current, err := w.NewCopyAdvance(update.Branch, update.From, update.To)
+	match, err := w.recordedCopy(update)
 	if err != nil {
 		return CopyAdvanceObservation{}, err
 	}
-	if current != update {
+	switch match {
+	case recordDifferent:
 		return CopyAdvanceObservation{State: CopyAdvanceDifferentFolder}, nil
+	case recordUnverified:
+		return CopyAdvanceObservation{State: CopyAdvanceRegistrationUnverified}, nil
 	}
 	branch, facts, changes, err := w.readFactsAndChanges(ctx)
 	if err != nil {
@@ -239,8 +249,8 @@ func (w WorkingCopy) inspectCopyWithoutDelta(
 // FinishCopyAdvance moves only the recorded branch ref. Its caller authorizes
 // it only for the current assignment after inspecting the installed checkout.
 func (w WorkingCopy) FinishCopyAdvance(ctx context.Context, update CopyAdvance) error {
-	current, err := w.NewCopyAdvance(update.Branch, update.From, update.To)
-	if err != nil || current != update {
+	match, err := w.recordedCopy(update)
+	if err != nil || match != recordSame {
 		return errors.Join(errHeadMoved, err)
 	}
 	branch, err := w.git(ctx, w.dir, nil, "symbolic-ref", "--quiet", "HEAD")
@@ -328,9 +338,8 @@ func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context, changes []CopyP
 func (w WorkingCopy) installCopyAdvance(
 	ctx context.Context, update CopyAdvance, journal CopyAdvanceJournal, afterFiles func(),
 ) error {
-	current, err := w.NewCopyAdvance(update.Branch, update.From, update.To)
-	if err != nil || current != update {
-		return errors.Join(ErrCopyAdvanceInterrupted, err)
+	if err := w.requireRecordedCopy(update); err != nil {
+		return err
 	}
 	if err := w.refuseIgnoredAdvance(ctx, update.From, update.To); err != nil {
 		return errors.Join(err, clearCopyAdvance(ctx, journal))
@@ -362,6 +371,20 @@ func (w WorkingCopy) installCopyAdvance(
 		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
 	}
 	return errors.Join(refErr, clearCopyAdvance(ctx, journal))
+}
+
+// requireRecordedCopy returns ErrCopyAdvanceInterrupted, keeping the update
+// held, unless the copy's checkout, registration and registration ID are
+// still the ones update recorded. Every write between saving update and
+// moving its branch runs it first, because Git finds the registration by
+// path for each command and a registration replaced meanwhile would take
+// the write.
+func (w WorkingCopy) requireRecordedCopy(update CopyAdvance) error {
+	match, err := w.recordedCopy(update)
+	if err != nil || match != recordSame {
+		return errors.Join(ErrCopyAdvanceInterrupted, err)
+	}
+	return nil
 }
 
 // copyAdvanceRefusal records the current facts after a known Git refusal

@@ -1,12 +1,14 @@
-// This file lets the owner inspect a held working copy and explicitly resolve
-// the record after Highbay rechecks the branch, index and affected files.
+// This file lets the project owner inspect a held or offered working copy,
+// open files from either its recorded branch update or its verified staged
+// changes, and resolve the review against the exact review_version inspected.
 package controlplane
 
 import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"slices"
+	"strings"
+	"time"
 
 	"go.opentelemetry.io/otel/trace"
 	goa "goa.design/goa/v3/pkg"
@@ -15,19 +17,14 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
-// copyUpdateObservation combines the existing checkout facts with the evidence
-// needed only while its original folder is missing or a recreation is pending.
-type copyUpdateObservation struct {
-	testwriter.CopyAdvanceObservation
-	missing    testwriter.MissingCopyState
-	recreation testwriter.CopyRecreationObservation
-}
-
-// copyUpdatePageSize keeps the review's list readable in the detail pane.
+// copyUpdatePageSize keeps each file listing readable in the detail pane.
 const copyUpdatePageSize = 50
 
-// GetWorkingCopyUpdate shows the recorded update's affected tracked paths
-// and the action currently available. It leaves the checkout unchanged.
+// GetWorkingCopyUpdate shows the open review's available action, any earlier
+// committed branch-update comparison (paged by page), any verified staged
+// comparison available for restoration (paged independently by staged_page),
+// any stopped attempt folder, and the review_version required by mutations.
+// Reading never changes the working copy.
 func (c *ControlPlane) GetWorkingCopyUpdate(
 	ctx context.Context, p *genhighbay.GetWorkingCopyUpdatePayload,
 ) (*genhighbay.WorkingCopyUpdateReview, error) {
@@ -35,32 +32,45 @@ func (c *ControlPlane) GetWorkingCopyUpdate(
 	defer span.End()
 	result := &genhighbay.WorkingCopyUpdateReview{Files: []*genhighbay.WorkingCopyUpdateFile{}}
 	err := c.inspectWorkingCopyUpdate(ctx, string(p.UpdateID),
-		func(work context.Context, _ testwriter.WorkingCopy, update workingCopyUpdate, observed copyUpdateObservation) error {
-			var start int
-			if p.Offset != nil {
-				start = *p.Offset
-			}
-			if err := c.readCopyUpdateFiles(work, update, observed.Paths, start, result); err != nil {
-				return err
-			}
-			c.mu.RLock()
-			defer c.mu.RUnlock()
-			state, err := c.cards.loadProjectBuilds()
-			if err != nil {
-				return err
-			}
-			status, err := c.copyUpdateReviewStatus(work, state, update, observed)
-			if err != nil {
-				return err
-			}
-			result.Status = status
-			if status == "ready_to_recreate" && update.PreparationToPreserve != "" {
-				result.PreviousPreparation = &genhighbay.WorkingCopyPreparation{
-					ID: genhighbay.WorkingCopyPreparationID(update.PreparationToPreserve),
+		func(
+			work context.Context, _ testwriter.WorkingCopy, review copyUpdateReview,
+			inspected workingCopyInspection,
+		) error {
+			update := review.workingCopyUpdate
+			result.Status = inspected.status
+			result.ReviewVersion = inspected.reviewVersion
+			result.Reconciliation = inspected.reconciliation
+			result.PreviousPreparation = inspected.previous
+			if inspected.status == "branch_in_use" {
+				if refusal := inspected.emptySlot.Refusal(); refusal != nil {
+					result.BranchInUseReason = new(refusal.Error())
 				}
-				if path := observed.recreation.PrivateFolder; path != "" {
-					result.PreviousPreparation.Folder = &path
+			}
+
+			if update.Setup != (setupCopyRecovery{}) {
+				if p.Page != nil {
+					return copyReviewChanged()
 				}
+			} else {
+				if err := c.readBranchUpdatePage(work, update, inspected.advance.Paths, p.Page, result); err != nil {
+					return err
+				}
+			}
+			switch {
+			case inspected.showSetupSrc:
+				setupSource, err := c.readSetupSourcePage(work, review, inspected.missing, p.StagedPage)
+				if err != nil {
+					return err
+				}
+				result.SetupSource = setupSource
+			case inspected.showPresentStaged:
+				setupSource, err := c.readPresentStagedSourcePage(work, review, inspected.presentStaged, p.StagedPage)
+				if err != nil {
+					return err
+				}
+				result.SetupSource = setupSource
+			case p.StagedPage != nil:
+				return copyReviewChanged()
 			}
 			return nil
 		})
@@ -70,89 +80,75 @@ func (c *ControlPlane) GetWorkingCopyUpdate(
 	return result, nil
 }
 
-// GetWorkingCopyUpdateFile opens a changed path from the saved pair of Git
-// commits. The review remains readable after Drop until its hold is released.
+// GetWorkingCopyUpdateFile opens a listed path's two Git versions and diff.
+// Keys without a version prefix open the immutable committed branch-update
+// comparison without waiting on the copy turn; versioned keys open the
+// verified staged comparison under the copy turn and refuse stale versions.
 func (c *ControlPlane) GetWorkingCopyUpdateFile(
 	ctx context.Context, p *genhighbay.GetWorkingCopyUpdateFilePayload,
 ) (*genhighbay.FileChangeDetail, error) {
-	if err := c.requireCopyUpdateOwner(ctx); err != nil {
-		return nil, err
-	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_working_copy_update_file")
 	defer span.End()
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	update, err := c.savedCopyUpdate(string(p.UpdateID))
-	if err != nil {
-		return nil, copyUpdateReviewError(span, err)
-	}
 	raw, err := base64.RawURLEncoding.Strict().DecodeString(string(p.File))
-	path := string(raw)
-	if err != nil || !validWorkingCopyPath(path) {
-		return nil, genhighbay.MakeUnprocessable(errors.New("Select a file from the working copy update."))
-	}
-	comparison := c.copyUpdateComparison(update)
-	available, err := copyUpdateCommitsAvailable(work, comparison)
 	if err != nil {
-		return nil, copyUpdateReviewError(span, err)
+		return nil, genhighbay.MakeUnprocessable(errors.New("Select a file from the working copy review."))
 	}
-	if !available {
-		return nil, genhighbay.MakeCommitUnavailable(errors.New("A recorded commit is unavailable. Check the working copy again for its current recovery actions."))
-	}
-	file, changed, err := comparison.file(work, path)
-	if err != nil {
-		return nil, copyUpdateReviewError(span, err)
-	}
-	if !changed {
-		return nil, genhighbay.MakeNotFound(errors.New("The recorded update does not change this file."))
-	}
-	if _, err := c.savedCopyUpdate(update.ID); err != nil {
-		return nil, copyUpdateReviewError(span, err)
-	}
-	return &genhighbay.FileChangeDetail{Before: file.before, After: file.after, Patch: file.patch}, nil
+	first, second, versioned := strings.Cut(string(raw), "\x00")
+	var result *genhighbay.FileChangeDetail
+	err = c.withCopyUpdateReview(ctx, string(p.UpdateID),
+		func(work context.Context, review copyUpdateReview) error {
+			if !versioned {
+				if review.Setup != (setupCopyRecovery{}) || !validWorkingCopyPath(first) {
+					return genhighbay.MakeUnprocessable(errors.New("Select a file from the working copy review."))
+				}
+				var readErr error
+				result, readErr = c.readBranchCopyUpdateFile(work, review.workingCopyUpdate, first)
+				return readErr
+			}
+			if !cardFileDigestPattern.MatchString(first) || !validWorkingCopyPath(second) {
+				return genhighbay.MakeUnprocessable(errors.New("Select a file from the working copy review."))
+			}
+			turn := c.copyUpdateTurn(review.Slot)
+			select {
+			case turn <- struct{}{}:
+				defer func() { <-turn }()
+			default:
+				return copyReviewChanged()
+			}
+			var readErr error
+			result, readErr = c.readStagedCopyFile(work, review, first, second)
+			return readErr
+		})
+	return result, copyUpdateReviewError(span, err)
 }
 
-// ResolveWorkingCopyUpdate applies only the owner-selected effect. Finishing
-// a current update moves its branch. Restoring an obsolete update puts back
-// the affected paths. Releasing a coherent copy or confirming that a deleted
-// copy is gone clears its hold. Recreating a deleted folder installs its
-// staged files and keeps the hold for review.
+// ResolveWorkingCopyUpdate applies only the owner-selected action bound to
+// p.ReviewVersion. Finishing moves a current verified branch update's ref;
+// restoring reverses an obsolete verified update; releasing clears a verified
+// clean copy, a moved setup copy, or a legacy hold (metadata-only, settling an
+// exact matching Tester report when indicated); release_deleted clears a hold
+// whose folder and Git registration are both gone.
 func (c *ControlPlane) ResolveWorkingCopyUpdate(
 	ctx context.Context, p *genhighbay.ResolveWorkingCopyUpdatePayload,
 ) error {
-	return c.resolveWorkingCopyUpdate(ctx, string(p.UpdateID), p.Resolution, nil)
-}
-
-// RetryWorkingCopyRecreation replaces the exact ambiguous preparation the
-// owner reviewed with a new one while leaving the earlier folder in place.
-func (c *ControlPlane) RetryWorkingCopyRecreation(
-	ctx context.Context, p *genhighbay.RetryWorkingCopyRecreationPayload,
-) error {
-	return c.resolveWorkingCopyUpdate(ctx, string(p.UpdateID), "recreate", &p.PreparationID)
-}
-
-// resolveWorkingCopyUpdate keeps the working-copy turn shared by the initial
-// recreation, an explicit retry, and the actions that release a hold.
-func (c *ControlPlane) resolveWorkingCopyUpdate(
-	ctx context.Context, id, resolution string, retry *genhighbay.WorkingCopyPreparationID,
-) error {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.resolve_working_copy_update")
 	defer span.End()
-	err := c.inspectWorkingCopyUpdate(ctx, id,
-		func(ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed copyUpdateObservation) error {
-			if err := c.resolveCopyUpdate(ctx, copy, update, observed, resolution, retry); err != nil {
+	err := c.inspectWorkingCopyUpdate(ctx, string(p.UpdateID),
+		func(
+			work context.Context, copy testwriter.WorkingCopy, review copyUpdateReview,
+			inspected workingCopyInspection,
+		) error {
+			if inspected.busy || inspected.reviewVersion != p.ReviewVersion {
+				return copyReviewChanged()
+			}
+			update := review.workingCopyUpdate
+			if update.Setup != (setupCopyRecovery{}) {
+				return c.resolveSetupCopy(work, review, inspected, p.Resolution)
+			}
+			if err := c.resolveBranchCopyUpdate(work, copy, update, inspected, p.Resolution); err != nil {
 				return err
 			}
-			if resolution == "recreate" || resolution == "release_deleted" {
-				return nil
-			}
-			if update.Recreation.Stage != "" && update.PreparationToPreserve == "" &&
-				observed.recreation.State == testwriter.CopyRecreationOriginal {
-				c.cleanupUnusedCopyRecreation(ctx, span, update)
-			}
-			if update.Slot == testerCopySlot {
+			if p.Resolution != "release_deleted" && update.Slot == testerCopySlot && update.Advance.RegistrationID != "" {
 				select {
 				case c.reportWake <- struct{}{}:
 				default:
@@ -166,51 +162,59 @@ func (c *ControlPlane) resolveWorkingCopyUpdate(
 	return copyUpdateReviewError(span, err)
 }
 
-// resolveCopyUpdate checks availability under the card lock. Restore and
-// recreate release it before writing files. The copy turn protects the hold.
-func (c *ControlPlane) resolveCopyUpdate(
+// resolveBranchCopyUpdate applies finish, restore, release, or release_deleted
+// to a saved branch-update hold (verified or legacy). Legacy holds allow
+// metadata-only release or release_deleted and never touch Git or files.
+func (c *ControlPlane) resolveBranchCopyUpdate(
 	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate,
-	observed copyUpdateObservation, resolution string, retry *genhighbay.WorkingCopyPreparationID,
+	inspected workingCopyInspection, resolution string,
 ) error {
+	if update.Advance.RegistrationID == "" {
+		return c.resolveLegacyBranchUpdate(ctx, update, inspected, resolution)
+	}
+	if resolution == "restore" && inspected.status == "ready_to_restore" {
+		return c.restoreCopyUpdate(ctx, copy, update, inspected.advance.State)
+	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		c.mu.Unlock()
 		return err
 	}
-	status, err := c.copyUpdateReviewStatus(ctx, state, update, observed)
+	saved := state.copyUpdate(update.Slot)
+	if saved == nil || *saved != update {
+		return copyReviewChanged()
+	}
+	currentDep, err := c.slotBuildDependency(ctx, c.activeWorkspaceDir, state, update.Slot, update.ID)
 	if err != nil {
-		c.mu.Unlock()
 		return err
 	}
-	if resolution == "recreate" {
-		c.mu.Unlock()
-		if retry != nil {
-			if status == "ready_to_recreate" && update.PreparationToPreserve != "" &&
-				string(*retry) == update.PreparationToPreserve {
-				return c.recreateCopyUpdate(ctx, update, observed.recreation.State)
-			}
-		} else if update.PreparationToPreserve == "" {
-			installed := observed.recreation.State == testwriter.CopyRecreationInstalled &&
-				observed.State != testwriter.CopyAdvanceMissingFolder && observed.State != testwriter.CopyAdvanceDifferentFolder
-			if status == "ready_to_recreate" || installed {
-				return c.recreateCopyUpdate(ctx, update, observed.recreation.State)
-			}
-		}
-		return genhighbay.MakeConflict(errors.New("Open the current working copy review before trying to make a copy."))
+	if currentDep != inspected.dep || currentDep.testerCheckActive {
+		return copyReviewChanged()
 	}
-	if resolution == "restore" && status == "ready_to_restore" {
-		c.mu.Unlock()
-		return c.restoreCopyUpdate(ctx, copy, update, observed)
-	}
-	defer c.mu.Unlock()
 	switch {
-	case resolution == "finish" && status == "ready_to_finish":
-		if err := copy.FinishCopyAdvance(ctx, update.inspectedAdvance(observed.recreation.State)); err != nil {
+	case resolution == "finish" && inspected.status == "ready_to_finish":
+		current, err := c.copyUpdateCurrent(state, update)
+		if err != nil {
 			return err
 		}
-	case resolution == "release" && status == "ready_to_release":
-	case resolution == "release_deleted" && status == "ready_to_release_deleted":
+		if !current || state.Current.Paused || !state.Current.targetSetupAcceptsWork() {
+			return copyReviewChanged()
+		}
+		if err := copy.FinishCopyAdvance(ctx, update.Advance); err != nil {
+			return err
+		}
+	case resolution == "release" && inspected.status == "ready_to_release":
+	case resolution == "release_deleted" && inspected.status == "ready_to_release_deleted":
+		nowSlot, err := testwriter.InspectEmptySlot(
+			ctx, c.activeWorkspaceDir, update.role(), emptySlotBranch(currentDep, update),
+		)
+		if err != nil {
+			return err
+		}
+		if nowSlot != inspected.emptySlot {
+			return genhighbay.MakeConflict(errors.New("The working copy changed. Review it again before releasing it."))
+		}
 	case resolution == "release_deleted":
 		return genhighbay.MakeConflict(errors.New("Highbay kept this working copy update open."))
 	default:
@@ -219,14 +223,89 @@ func (c *ControlPlane) resolveCopyUpdate(
 	return c.clearCopyUpdate(ctx, state, update)
 }
 
-// restoreCopyUpdate completes the admitted restoration even if the browser
-// disconnects. It clears only the exact record after Git confirms the result.
+// resolveLegacyBranchUpdate clears a legacy hold (saved without a
+// RegistrationID) using metadata only, leaving Git and all earlier files
+// untouched. When status is ready_to_release_report_again, the same atomic
+// save marks only that exact pending Tester report Could not run while
+// retaining its saved coverage statements.
+func (c *ControlPlane) resolveLegacyBranchUpdate(
+	ctx context.Context, update workingCopyUpdate, inspected workingCopyInspection, resolution string,
+) error {
+	reportAgain := false
+	switch {
+	case resolution == "release" && inspected.status == "ready_to_release":
+	case resolution == "release" && inspected.status == "ready_to_release_report_again":
+		reportAgain = true
+	case resolution == "release_deleted" && inspected.status == "ready_to_release_deleted":
+	case resolution == "release_deleted":
+		return genhighbay.MakeConflict(errors.New("Highbay kept this working copy update open."))
+	default:
+		return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before choosing an action."))
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return err
+	}
+	saved := state.copyUpdate(update.Slot)
+	if saved == nil || *saved != update {
+		return copyReviewChanged()
+	}
+	currentDep, err := c.slotBuildDependency(ctx, c.activeWorkspaceDir, state, update.Slot, update.ID)
+	if err != nil {
+		return err
+	}
+	if currentDep != inspected.dep || currentDep.testerCheckActive {
+		return copyReviewChanged()
+	}
+	nowCurrent, err := testwriter.InspectCurrentCopy(ctx, c.activeWorkspaceDir, update.role())
+	if err != nil || nowCurrent != inspected.current {
+		if err != nil && !errors.Is(err, testwriter.ErrCopyInspectionIncomplete) {
+			return err
+		}
+		return genhighbay.MakeConflict(errors.New("The working copy changed. Review it again before releasing it."))
+	}
+	if nowCurrent.State == testwriter.CurrentCopyMissing {
+		nowSlot, err := testwriter.InspectEmptySlot(
+			ctx, c.activeWorkspaceDir, update.role(), emptySlotBranch(currentDep, update),
+		)
+		if err != nil {
+			return err
+		}
+		if nowSlot != inspected.emptySlot {
+			return genhighbay.MakeConflict(errors.New("The working copy changed. Review it again before releasing it."))
+		}
+	}
+	if reportAgain {
+		same, err := c.copyUpdateCurrent(state, update)
+		if err != nil {
+			return err
+		}
+		if !same || state.Current == nil || state.Current.TestWriter.State != testsReported {
+			return copyReviewChanged()
+		}
+		state.Current.TestWriter = testWriterAssignment{
+			State:              testsCouldNotRun,
+			CheckedAt:          time.Now().UTC(),
+			CoverageStatements: state.Current.TestWriter.CoverageStatements,
+			Reason:             "Highbay released the folder without proof that it was the original working copy for this report.",
+			Step:               "Review the test files in your current working copy, then report again.",
+		}
+	}
+	return c.clearCopyUpdate(ctx, state, update)
+}
+
+// restoreCopyUpdate completes the admitted reversal of an obsolete verified
+// branch update even if the browser disconnects. It clears only the exact hold
+// after Git confirms the restored files.
 func (c *ControlPlane) restoreCopyUpdate(
-	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed copyUpdateObservation,
+	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed testwriter.CopyAdvanceState,
 ) error {
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), layoutReadTimeout)
 	defer cancel()
-	if err := copy.RestoreCopyAdvance(work, update.inspectedAdvance(observed.recreation.State), observed.State); err != nil {
+	if err := copy.RestoreCopyAdvance(work, update.Advance, observed); err != nil {
 		if errors.Is(err, testwriter.ErrCopyAdvanceChanged) {
 			return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before restoring files."))
 		}
@@ -235,11 +314,10 @@ func (c *ControlPlane) restoreCopyUpdate(
 	return (&workingCopyJournal{control: c, update: update}).Clear(work)
 }
 
-// inspectWorkingCopyUpdate authorizes the owner and binds the copy turn to
-// the exact record before observing the branch's affected paths.
-func (c *ControlPlane) inspectWorkingCopyUpdate(
-	ctx context.Context, id string,
-	visit func(context.Context, testwriter.WorkingCopy, workingCopyUpdate, copyUpdateObservation) error,
+// withCopyUpdateReview authorizes the project owner and selects the open
+// review under workspaceMu.RLock.
+func (c *ControlPlane) withCopyUpdateReview(
+	ctx context.Context, id string, visit func(context.Context, copyUpdateReview) error,
 ) error {
 	if err := c.requireCopyUpdateOwner(ctx); err != nil {
 		return err
@@ -248,67 +326,116 @@ func (c *ControlPlane) inspectWorkingCopyUpdate(
 	defer cancel()
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
-	update, err := c.savedCopyUpdate(id)
+	c.mu.RLock()
+	state, err := c.cards.loadProjectBuilds()
+	var review copyUpdateReview
+	if err == nil {
+		review, err = c.findWorkingCopyReview(ctx, c.activeWorkspaceDir, state, id)
+	}
+	c.mu.RUnlock()
 	if err != nil {
 		return err
 	}
-	turn := c.copyUpdateTurn(update.Slot)
-	select {
-	case turn <- struct{}{}:
-		defer func() { <-turn }()
-	default:
-		return visit(ctx, testwriter.WorkingCopy{}, update, copyUpdateObservation{
-			CopyAdvanceObservation: testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceBusy},
-		})
-	}
-	var observed copyUpdateObservation
-	if update.Recreation.Stage != "" {
-		observed.recreation, err = testwriter.InspectCopyRecreation(
-			ctx, c.activeWorkspaceDir, update.role(), update.Advance, update.Recreation,
-		)
-		var changed *testwriter.MissingCopyError
-		if errors.As(err, &changed) {
-			observed.State = testwriter.CopyAdvanceMissingFolder
-			observed.missing = changed.State
-			// A preparation can be back at the role path even when its
-			// registration is gone. Inspect the path before admitting release.
-			if observed.missing == testwriter.MissingCopyRegistrationGone {
-				observed.missing, err = testwriter.InspectMissingCopy(ctx, c.activeWorkspaceDir, update.role(), update.Advance)
-				if err != nil {
-					return err
-				}
-			}
-			return visit(ctx, testwriter.WorkingCopy{}, update, observed)
+	return visit(ctx, review)
+}
+
+// inspectWorkingCopyUpdate authorizes the owner, acquires the slot's copy
+// turn, runs the unified review inspection, and passes its results to visit.
+func (c *ControlPlane) inspectWorkingCopyUpdate(
+	ctx context.Context, id string,
+	visit func(context.Context, testwriter.WorkingCopy, copyUpdateReview, workingCopyInspection) error,
+) error {
+	return c.withCopyUpdateReview(ctx, id, func(work context.Context, review copyUpdateReview) error {
+		turn := c.copyUpdateTurn(review.Slot)
+		select {
+		case turn <- struct{}{}:
+			defer func() { <-turn }()
+		default:
+			busy := workingCopyInspection{busy: true, status: "busy"}
+			busy.reviewVersion = buildCopyReviewVersion(review, busy)
+			return visit(work, testwriter.WorkingCopy{}, review, busy)
 		}
+		copy, inspected, err := c.inspectWorkingCopyReview(work, review)
 		if err != nil {
 			return err
 		}
-	}
-	copy, found, err := testwriter.OpenCopy(ctx, c.activeWorkspaceDir, update.role())
-	switch {
-	case errors.Is(err, testwriter.ErrFolderInUse):
-		observed.State = testwriter.CopyAdvanceDifferentFolder
-		return visit(ctx, copy, update, observed)
-	case err != nil:
-		return err
-	case !found:
-		if observed.recreation.State == testwriter.CopyRecreationInstalled {
-			return visit(ctx, copy, update, copyUpdateObservation{
-				CopyAdvanceObservation: testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceBusy},
-			})
-		}
-		observed.State = testwriter.CopyAdvanceMissingFolder
-		observed.missing, err = testwriter.InspectMissingCopy(ctx, c.activeWorkspaceDir, update.role(), update.Advance)
-	default:
-		observed.CopyAdvanceObservation, err = copy.InspectCopyAdvance(ctx, update.inspectedAdvance(observed.recreation.State))
-	}
+		return visit(work, copy, review, inspected)
+	})
+}
+
+// readBranchUpdatePage populates the earlier committed branch-update file
+// comparison on result using the independent page token.
+func (c *ControlPlane) readBranchUpdatePage(
+	ctx context.Context, update workingCopyUpdate, paths []string,
+	page *genhighbay.WorkingCopyReviewPage, result *genhighbay.WorkingCopyUpdateReview,
+) error {
+	version := copyReviewVersion("branch", update.ID, update.Advance.From, update.Advance.To)
+	offset, err := copyReviewOffset(page, version)
 	if err != nil {
 		return err
 	}
-	return visit(ctx, copy, update, observed)
+	pager := copyPageState{files: []*genhighbay.WorkingCopyUpdateFile{}, offset: offset}
+	available := false
+	if paths != nil {
+		available = true
+		for _, path := range paths {
+			pager.addPath("", path)
+		}
+	} else {
+		comparison := c.copyUpdateComparison(update)
+		var checkErr error
+		available, checkErr = copyUpdateCommitsAvailable(ctx, comparison)
+		if checkErr != nil {
+			return checkErr
+		}
+		if available {
+			if err := comparison.visitPaths(ctx, func(change committedFileChange) bool {
+				pager.addPath("", change.path)
+				return true
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	if err := pager.finish(available, version); err != nil {
+		return err
+	}
+	result.Files = pager.files
+	result.ComparisonAvailable = available
+	result.Offset = pager.offset
+	result.TotalPaths = pager.totalPaths
+	result.PreviousPage = pager.prevPage
+	result.NextPage = pager.nextPage
+	return nil
 }
 
-// requireCopyUpdateOwner protects inspection, file review, and resolution.
+// readBranchCopyUpdateFile serves the immutable committed comparison even when
+// the checkout is currently missing, busy, or replaced.
+func (c *ControlPlane) readBranchCopyUpdateFile(
+	ctx context.Context, update workingCopyUpdate, path string,
+) (*genhighbay.FileChangeDetail, error) {
+	comparison := c.copyUpdateComparison(update)
+	available, err := copyUpdateCommitsAvailable(ctx, comparison)
+	if err != nil {
+		return nil, err
+	}
+	if !available {
+		return nil, genhighbay.MakeCommitUnavailable(errors.New("A recorded commit is unavailable. Check the working copy again for its current recovery actions."))
+	}
+	file, changed, err := comparison.file(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if !changed {
+		return nil, genhighbay.MakeNotFound(errors.New("The recorded update does not change this file."))
+	}
+	if _, err := c.savedCopyUpdate(update.ID); err != nil {
+		return nil, err
+	}
+	return &genhighbay.FileChangeDetail{Before: file.before, After: file.after, Patch: file.patch}, nil
+}
+
+// requireCopyUpdateOwner protects inspection, file review, restoration, and resolution.
 func (c *ControlPlane) requireCopyUpdateOwner(ctx context.Context) error {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.Kind != CallerUser || principal.ID != c.team.Owner {
@@ -317,8 +444,7 @@ func (c *ControlPlane) requireCopyUpdateOwner(ctx context.Context) error {
 	return nil
 }
 
-// savedCopyUpdate selects the exact hold in the running project. Clearing a
-// hold ends access through this ID even if the Git objects still exist.
+// savedCopyUpdate selects the exact hold in the running project.
 func (c *ControlPlane) savedCopyUpdate(id string) (workingCopyUpdate, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -326,15 +452,15 @@ func (c *ControlPlane) savedCopyUpdate(id string) (workingCopyUpdate, error) {
 	if err != nil {
 		return workingCopyUpdate{}, err
 	}
-	index := slices.IndexFunc(state.CopyUpdates, func(update workingCopyUpdate) bool { return update.ID == id })
-	if index < 0 {
+	update := state.copyUpdateByID(id)
+	if update == nil {
 		return workingCopyUpdate{}, genhighbay.MakeNotFound(errors.New("This working copy update is no longer open."))
 	}
-	return state.CopyUpdates[index], nil
+	return *update, nil
 }
 
-// copyUpdateComparison reads the immutable objects in the project repository,
-// including when the working copy is busy, missing, or replaced.
+// copyUpdateComparison reads the immutable committed objects in the project
+// repository, including when the working copy is busy, missing, or replaced.
 func (c *ControlPlane) copyUpdateComparison(update workingCopyUpdate) committedFileComparison {
 	return committedFileComparison{
 		repo: c.activeWorkspaceDir, scratch: c.cards.dir,
@@ -350,123 +476,6 @@ func copyUpdateCommitsAvailable(ctx context.Context, comparison committedFileCom
 		}
 	}
 	return true, nil
-}
-
-// readCopyUpdateFiles reuses the comparison paths read by Git inspection.
-// When inspection could not read the trees, the project objects still provide
-// the same file evidence without opening or waiting on the role's checkout.
-func (c *ControlPlane) readCopyUpdateFiles(
-	ctx context.Context, update workingCopyUpdate, paths []string, offset int, result *genhighbay.WorkingCopyUpdateReview,
-) error {
-	visit := func(path string) {
-		if !validWorkingCopyPath(path) {
-			return
-		}
-		if result.TotalPaths >= offset && len(result.Files) < copyUpdatePageSize {
-			result.Files = append(result.Files, &genhighbay.WorkingCopyUpdateFile{
-				Key: gitPathKey(path), Name: workingCopyDisplayName(path),
-			})
-		}
-		result.TotalPaths++
-	}
-	if paths != nil {
-		result.ComparisonAvailable = true
-		for _, path := range paths {
-			visit(path)
-		}
-	} else {
-		comparison := c.copyUpdateComparison(update)
-		available, err := copyUpdateCommitsAvailable(ctx, comparison)
-		if err != nil || !available {
-			return err
-		}
-		result.ComparisonAvailable = true
-		if err := comparison.visitPaths(ctx, func(change committedFileChange) bool {
-			visit(change.path)
-			return true
-		}); err != nil {
-			return err
-		}
-	}
-	if end := offset + len(result.Files); end < result.TotalPaths {
-		result.NextOffset = &end
-	}
-	return nil
-}
-
-// copyUpdateReviewStatus derives the same readiness in the inspection and
-// each resolution. The caller holds the card lock.
-func (c *ControlPlane) copyUpdateReviewStatus(
-	ctx context.Context, state projectBuilds, update workingCopyUpdate, observed copyUpdateObservation,
-) (string, error) {
-	saved := state.copyUpdate(update.Slot)
-	if saved == nil || *saved != update {
-		return "", genhighbay.MakeNotFound(errors.New("This working copy update is no longer open."))
-	}
-	switch observed.State {
-	case testwriter.CopyAdvanceOriginal, testwriter.CopyAdvanceFinished:
-		return "ready_to_release", nil
-	case testwriter.CopyAdvanceInstalled, testwriter.CopyAdvanceRestoreBlocked:
-		current, err := c.copyUpdateCurrent(state, update)
-		if err != nil {
-			return "", err
-		}
-		if !current {
-			if observed.State == testwriter.CopyAdvanceRestoreBlocked {
-				return "restore_blocked", nil
-			}
-			return "ready_to_restore", nil
-		}
-		if state.Current.Paused || !state.Current.targetSetupAcceptsWork() {
-			return "paused", nil
-		}
-		return "ready_to_finish", nil
-	case testwriter.CopyAdvanceMissingFolder:
-		if observed.missing == testwriter.MissingCopyRegistrationGone {
-			return c.deletedCopyReviewStatus(ctx, state, update.Slot)
-		}
-		return missingCopyReviewStatus(observed.missing)
-	case testwriter.CopyAdvanceDifferentFolder:
-		return "copy_replaced", nil
-	case testwriter.CopyAdvanceBusy:
-		return "busy", nil
-	case testwriter.CopyAdvanceIndexLocked:
-		return "git_index_locked", nil
-	case testwriter.CopyAdvanceEvidenceMissing:
-		return "evidence_missing", nil
-	default:
-		return "mixed", nil
-	}
-}
-
-// deletedCopyReviewStatus allows release once Git and the filesystem have
-// confirmed the loss and no active assignment still depends on this folder.
-// The owner can also release a copy during a stopped worker setup that will
-// actually prepare it on retry. An old Tester report must stay held until its
-// build ends so the checker cannot judge that report against a fresh copy.
-// The caller holds the card lock.
-func (c *ControlPlane) deletedCopyReviewStatus(ctx context.Context, state projectBuilds, slot int) (string, error) {
-	build := state.Current
-	if build == nil {
-		return "ready_to_release_deleted", nil
-	}
-	assigned := build.Roles != buildRolesBuilderOnly && build.TestWriter.State != testsAccepted
-	if slot != testerCopySlot {
-		_, assigned = build.builderCopyDestination(slot)
-	}
-	if !assigned {
-		return "ready_to_release_deleted", nil
-	}
-	open, _, _, err := c.observeTargetsInProject(ctx, c.activeWorkspaceDir, *build)
-	if err != nil {
-		return "", err
-	}
-	retryingSetup := build.TargetSetup.State == "stopped" && build.TargetSetup.Step == "prepare_workers" &&
-		build.PendingBaseGen == nil && len(build.PendingTargets) == 0
-	if open == nil || retryingSetup && (slot != testerCopySlot || build.ReportNumber == 0) {
-		return "ready_to_release_deleted", nil
-	}
-	return "registration_gone", nil
 }
 
 // copyUpdateReviewError preserves business refusals and traces actual failures.

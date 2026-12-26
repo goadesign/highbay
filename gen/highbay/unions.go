@@ -17861,6 +17861,188 @@ func (u *WorkingCopyIndex) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyReviewSubject holds exactly one of its branch values.
+type WorkingCopyReviewSubject struct {
+	kind             WorkingCopyReviewSubjectKind
+	branchUpdate     *WorkingCopyBranchUpdate
+	missingSetupCopy *MissingSetupWorkingCopy
+}
+
+// WorkingCopyReviewSubjectKind records which WorkingCopyReviewSubject branch is selected.
+type WorkingCopyReviewSubjectKind string
+
+const (
+	// WorkingCopyReviewSubjectKindBranchUpdate identifies the branch_update branch.
+	WorkingCopyReviewSubjectKindBranchUpdate WorkingCopyReviewSubjectKind = "branch_update"
+	// WorkingCopyReviewSubjectKindMissingSetupCopy identifies the missing_setup_copy branch.
+	WorkingCopyReviewSubjectKindMissingSetupCopy WorkingCopyReviewSubjectKind = "missing_setup_copy"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyReviewSubject) Kind() WorkingCopyReviewSubjectKind {
+	return u.kind
+}
+
+// NewWorkingCopyReviewSubjectBranchUpdate constructs WorkingCopyReviewSubject with the branch_update branch set.
+func NewWorkingCopyReviewSubjectBranchUpdate(v *WorkingCopyBranchUpdate) WorkingCopyReviewSubject {
+	return WorkingCopyReviewSubject{
+		kind:         WorkingCopyReviewSubjectKindBranchUpdate,
+		branchUpdate: v,
+	}
+}
+
+// AsBranchUpdate returns the value when the branch_update branch is selected.
+func (u WorkingCopyReviewSubject) AsBranchUpdate() (_ *WorkingCopyBranchUpdate, ok bool) {
+	if u.kind != WorkingCopyReviewSubjectKindBranchUpdate {
+		return
+	}
+	return u.branchUpdate, true
+}
+
+// SetBranchUpdate selects the branch_update branch and stores v.
+func (u *WorkingCopyReviewSubject) SetBranchUpdate(v *WorkingCopyBranchUpdate) {
+	*u = WorkingCopyReviewSubject{
+		kind:         WorkingCopyReviewSubjectKindBranchUpdate,
+		branchUpdate: v,
+	}
+}
+
+// NewWorkingCopyReviewSubjectMissingSetupCopy constructs WorkingCopyReviewSubject with the missing_setup_copy branch set.
+func NewWorkingCopyReviewSubjectMissingSetupCopy(v *MissingSetupWorkingCopy) WorkingCopyReviewSubject {
+	return WorkingCopyReviewSubject{
+		kind:             WorkingCopyReviewSubjectKindMissingSetupCopy,
+		missingSetupCopy: v,
+	}
+}
+
+// AsMissingSetupCopy returns the value when the missing_setup_copy branch is selected.
+func (u WorkingCopyReviewSubject) AsMissingSetupCopy() (_ *MissingSetupWorkingCopy, ok bool) {
+	if u.kind != WorkingCopyReviewSubjectKindMissingSetupCopy {
+		return
+	}
+	return u.missingSetupCopy, true
+}
+
+// SetMissingSetupCopy selects the missing_setup_copy branch and stores v.
+func (u *WorkingCopyReviewSubject) SetMissingSetupCopy(v *MissingSetupWorkingCopy) {
+	*u = WorkingCopyReviewSubject{
+		kind:             WorkingCopyReviewSubjectKindMissingSetupCopy,
+		missingSetupCopy: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyReviewSubject) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyReviewSubject) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(WorkingCopyReviewSubjectKindBranchUpdate),
+			string(WorkingCopyReviewSubjectKindMissingSetupCopy),
+		})
+	case WorkingCopyReviewSubjectKindBranchUpdate:
+		if u.branchUpdate == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyReviewSubject")
+		}
+		return u.branchUpdate, nil
+	case WorkingCopyReviewSubjectKindMissingSetupCopy:
+		if u.missingSetupCopy == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyReviewSubject")
+		}
+		return u.missingSetupCopy, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(WorkingCopyReviewSubjectKindBranchUpdate),
+			string(WorkingCopyReviewSubjectKindMissingSetupCopy),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u WorkingCopyReviewSubject) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("WorkingCopyReviewSubject branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *WorkingCopyReviewSubject) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "WorkingCopyReviewSubject")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(WorkingCopyReviewSubjectKindBranchUpdate):
+		var v *WorkingCopyBranchUpdate
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBranchUpdate(v)
+	case string(WorkingCopyReviewSubjectKindMissingSetupCopy):
+		var v *MissingSetupWorkingCopy
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMissingSetupCopy(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "WorkingCopyReviewSubject")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(WorkingCopyReviewSubjectKindBranchUpdate),
+			string(WorkingCopyReviewSubjectKindMissingSetupCopy),
+		})
+	}
+	return nil
+}
+
 // WorkspaceActivityActor holds exactly one of its branch values.
 type WorkspaceActivityActor struct {
 	kind            WorkspaceActivityActorKind

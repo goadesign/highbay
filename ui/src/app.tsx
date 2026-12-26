@@ -9,7 +9,7 @@ import { SignedOutView } from "./features/project/session-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll,
+  Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll,
   type AgreedDiagramExport,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -29,7 +29,7 @@ import type {
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
-import { admissionNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
+import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice } from "./workspace-build-admission";
 import { buildWorkspaceAgreementLists, hasMissingAgreementTitle, settleSetAside } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
@@ -110,7 +110,7 @@ function openWorkspace(
   let testFindings: TestFindings | null = null;
   let testFindingsError: string | undefined;
   let pendingBuild: BuildOperation | undefined;
-  let buildError: string | undefined;
+  let buildError: BuildErrorNotice | undefined;
   let buildAdmission: BuildAdmissionNotice | undefined;
   let buildOutcome: string | undefined;
   let buildToPause: PausableBuild | undefined;
@@ -403,14 +403,14 @@ function openWorkspace(
             address = { ...address, proposal: { ...address.proposal, revision: saved.request_revision } };
             replaceFollowedProposalAddress(address);
           }
-        } else if (!updated.ok) buildError = updated.message;
+        } else if (!updated.ok) buildError = buildErrorNotice(updated);
       } else if (sameVisit && updated.ok && operation === "run_checks_again") {
         const target = refreshed ? open?.target_progress?.target : accepted;
         if (target !== undefined) {
           const next = addressForBuildTarget(target.agreements);
           if (workspaceURL(next) !== workspaceURL(address) || selected !== null) navigate(next);
         }
-      } else if (!updated.ok) buildError = updated.message;
+      } else if (!updated.ok) buildError = buildErrorNotice(updated);
     }
     pendingBuild = undefined;
     render(add !== undefined);
@@ -446,8 +446,8 @@ function openWorkspace(
         if (waiting()) navigate({ kind: "project" });
         buildOutcome = "The build ended.";
       } else if (outcome.kind !== "set_aside" && !waiting()) {
-        buildError = outcome.kind === "refused" ? outcome.message
-          : "Highbay couldn’t confirm whether the request was set aside. Check the build’s requests before setting it aside again.";
+        buildError = { message: outcome.kind === "refused" ? outcome.message
+          : "Highbay couldn’t confirm whether the request was set aside. Check the build’s requests before setting it aside again." };
       }
     }
     pendingBuild = undefined;
@@ -717,7 +717,7 @@ function openWorkspace(
         change_id: address.id, request_revision: selected.design.revision.request_revision,
       }, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : undefined) : undefined;
     const buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit && buildRecovery?.message === undefined
-      ? buildAdmission.message : undefined);
+      ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : undefined);
     const buildAddress = target === undefined ? { kind: "build" } as const : addressForBuildTarget(target.agreements);
     const buildVerdict = buildVerdictAddress(openBuild, waiting);
     const heading = targetProgress === undefined || openBuild === undefined
@@ -823,7 +823,7 @@ function openWorkspace(
           />
         )}
         {buildErrorForView === undefined || showBuild || address.kind === "project" ? null : (
-          <p className="recovery-banner" role="alert">{buildErrorForView}</p>
+          <p className="recovery-banner" role="alert">{buildErrorForView.message}{buildErrorForView.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</p>
         )}
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert">{proposalError}</p>
