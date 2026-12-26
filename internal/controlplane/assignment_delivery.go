@@ -74,6 +74,13 @@ func (c *ControlPlane) commitAssignmentDelivery(
 	return true, nil
 }
 
+// awaitNewBase records a newer assignment base and retires the repair notice
+// for the preceding base. The Builder still has to move the editing branch.
+func (sl *sliceAssignment) awaitNewBase(generation int) {
+	sl.PendingBaseGen = new(generation)
+	sl.RepairNoticeKind = ""
+}
+
 // markDelivered records the Studio Builder's read and retires its notices.
 func (d studioBuilderDelivery) markDelivered() bool {
 	changed := d.build.consumeBuilderCopyResume(d.before, d.slot)

@@ -74,12 +74,10 @@ func applyCommittedBaseGeneration(
 	for i := range saved.Slices {
 		sl := &saved.Slices[i]
 		sl.ConflictPaths = nil
-		sl.RepairNoticeKind = ""
 		switch sl.State {
 		case "queued":
 			if sl.PendingBaseGen != nil {
-				target := nextGen
-				sl.PendingBaseGen = &target
+				sl.awaitNewBase(nextGen)
 			} else {
 				sl.BaseGeneration = nextGen
 				sl.PendingBaseGen = nil
@@ -89,8 +87,7 @@ func applyCommittedBaseGeneration(
 				sl.BaseGeneration = nextGen
 				sl.PendingBaseGen = nil
 			} else {
-				target := nextGen
-				sl.PendingBaseGen = &target
+				sl.awaitNewBase(nextGen)
 			}
 		case "checked":
 			outcome, ok := transplanted[sl.ServiceKey]
@@ -113,8 +110,7 @@ func applyCommittedBaseGeneration(
 				sl.WorkerSlot = -1
 				sl.WorkerHandle = ""
 				sl.BaseGeneration = sl.checkedBranchSource().BaseGeneration
-				target := nextGen
-				sl.PendingBaseGen = &target
+				sl.awaitNewBase(nextGen)
 				sl.SliceCommit = ""
 				sl.SourceBranch = nil
 				sl.TreeDigest = ""

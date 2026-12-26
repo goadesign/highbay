@@ -415,16 +415,41 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		opened.Slices[0].Read = true
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &opened})
 		posted, err = cp.SendTeamMessage(owner, payload)
-		require.NoError(t, err, "opening the same repair keeps its reply address")
+		require.NoError(t, err, "adopting the same repair base keeps its reply address before delivery")
 		require.Equal(t, payload.Text, posted.Text)
+
+		// A check finishing during a dependency update reissues the work
+		// immediately, even while the server is still preparing the new base.
+		pending := opened
+		pending.Slices = slices.Clone(opened.Slices)
+		nextGen := opened.BaseGeneration + 1
+		pending.PendingBaseGen = &pendingBaseGeneration{Generation: nextGen, GoMod: baseManifest}
+		check := &genhighbay.ProjectCheckCompleted{}
+		cp.mu.Lock()
+		advanceErr := cp.advanceSlicePendingBaseGenLocked(&pending, 1, "intake", check)
+		cp.mu.Unlock()
+		require.NoError(t, advanceErr)
+		assert.Equal(t, []genhighbay.BuilderNextAction{"check_project"}, check.NextActions)
+		waiting, err := studioSliceNotice(pending, pending.Slices[0], builder.Handle)
+		require.NoError(t, err)
+		assert.True(t, waiting.Unread())
+		assert.Empty(t, waiting.NoticeKind)
+		assert.NotEqual(t, builder.Generation, waiting.Generation)
+		posted, err = cp.SendTeamMessage(owner, payload)
+		assertRefused(t, err, "conflict")
+		assert.Nil(t, posted)
 
 		// Publishing a new base changes the assignment while keeping the
 		// originating failed run, service, and registered handle.
-		reassigned := opened
-		reassigned.Slices = slices.Clone(opened.Slices)
-		reassigned.BaseCommits = maps.Clone(opened.BaseCommits)
-		applyCommittedBaseGeneration(&reassigned, opened.BaseGeneration+1, strings.Repeat("b", 40), -1, nil)
+		reassigned := pending
+		reassigned.Slices = slices.Clone(pending.Slices)
+		reassigned.BaseCommits = maps.Clone(pending.BaseCommits)
+		applyCommittedBaseGeneration(&reassigned, nextGen, strings.Repeat("b", 40), -1, nil)
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &reassigned})
+		published, err := studioSliceNotice(reassigned, reassigned.Slices[0], builder.Handle)
+		require.NoError(t, err)
+		assert.True(t, published.Unread())
+		assert.Equal(t, waiting.Generation, published.Generation)
 		current, err := cp.verificationRepairBuilder(reassigned, &recWithEval, mixedConclusive, "intake_accepts_alert")
 		require.NoError(t, err)
 		require.NotNil(t, current)

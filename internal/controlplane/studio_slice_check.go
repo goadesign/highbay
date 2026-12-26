@@ -721,8 +721,7 @@ func (c *ControlPlane) advanceSlicePendingBaseGenLocked(
 		nextGen = target.PendingBaseGen.Generation
 	}
 	if idx := activeSliceIndexForSlot(*target, slot); idx >= 0 && target.Slices[idx].ServiceKey == svc {
-		target.Slices[idx].PendingBaseGen = &nextGen
-		target.Slices[idx].RepairNoticeKind = ""
+		target.Slices[idx].awaitNewBase(nextGen)
 		target.Slices[idx].Read = false
 		if err := c.cards.saveOpenBuild(*target); err != nil {
 			return err
