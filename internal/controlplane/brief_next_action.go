@@ -1,5 +1,5 @@
 // This file derives the one action the owner can take now on a saved request
-// before its first proposal, shown on the request's page and its Designing row.
+// before its first proposal, shown on the request's page and its Work row.
 package controlplane
 
 import (

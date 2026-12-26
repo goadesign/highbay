@@ -810,45 +810,151 @@ var _ = Service("shop", func() {})
 	})
 }
 
-// TestRepositoryBriefReportsMissingDesignManifest verifies the workspace can
-// show the recovery action after saving an existing Goa repository request.
-func TestRepositoryBriefReportsMissingDesignManifest(t *testing.T) {
-	repo := realTempDir(t)
-	writeWorkspaceFiles(t, repo, map[string]string{
-		"go.mod": "module example.com/orders\n\ngo 1.27\n\nrequire goa.design/goa/v3 v3.37.1\n",
-		"design/design.go": `package design
+// TestRepositoryBriefReportsDesignManifestBlocker checks that a saved request
+// or migration can show the manifest fix after the dependency check settles.
+func TestRepositoryBriefReportsDesignManifestBlocker(t *testing.T) {
+	const goMod = "module example.com/orders\n\ngo 1.27\n\nrequire goa.design/goa/v3 v3.37.1\n"
+	const unreadableGoMod = goMod + "fixture_only_unknown_directive\n"
+	const parseDetail = "Highbay couldn’t read line 6. Commit a fix, then check again."
+
+	for _, tc := range []struct {
+		name      string
+		manifests map[string]string
+		strategy  genhighbay.RepositoryStrategy
+		detail    string
+		file      string
+	}{
+		{
+			name:      "Missing checksum file",
+			manifests: map[string]string{"go.mod": goMod},
+			strategy:  "adopt_with_request",
+			detail:    "Commit go.mod and go.sum",
+		},
+		{
+			name:      "Request with unreadable manifest",
+			manifests: map[string]string{"go.mod": unreadableGoMod, "go.sum": ""},
+			strategy:  "adopt_with_request",
+			detail:    parseDetail,
+			file:      "app/go.mod",
+		},
+		{
+			name:      "Migration with unreadable manifest",
+			manifests: map[string]string{"go.mod": unreadableGoMod, "go.sum": ""},
+			strategy:  "migrate_first",
+			detail:    parseDetail,
+			file:      "app/go.mod",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := realTempDir(t)
+			workspace := filepath.Join(repo, "app")
+			writeWorkspaceFiles(t, workspace, tc.manifests)
+			writeWorkspaceFiles(t, workspace, map[string]string{
+				"design/design.go": `package design
 import . "goa.design/goa/v3/dsl"
 var _ = API("orders", func() {})
 var _ = Service("orders", func() {})
 `,
-	})
-	require.NoError(t, initCommittedFixtureGit(repo))
-	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-	team := testTeamBinding()
-	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	cp := newControlPlane(t, Options{
-		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
-	})
-	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
-		SubmissionKey: "91fd7b28-c86b-4b8e-9fff-5b8746fa8792", Commit: commit,
-		Brief: "Add a receipt for each order.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
-		Attachments: []*genhighbay.TeamMessageAttachment{},
-	})
-	require.NoError(t, err)
-	cp.work.wait(checkWork)
+			})
+			require.NoError(t, initCommittedFixtureGit(repo))
+			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			if tc.file != "" {
+				writeWorkspaceFiles(t, workspace, map[string]string{"go.mod": goMod})
+			}
+			team := testTeamBinding()
+			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			var invocations atomic.Int32
+			helper := testCheckHelper(t)
+			opts := Options{
+				CardsDir: t.TempDir(), WorkspaceDir: workspace, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+				CheckHelper: func() *exec.Cmd {
+					invocations.Add(1)
+					return helper()
+				},
+				CheckTimeout: time.Minute,
+			}
+			cp := newControlPlane(t, opts)
+			saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+				SubmissionKey: "91fd7b28-c86b-4b8e-9fff-5b8746fa8792", Commit: commit,
+				Brief: "Add a receipt for each order.", Strategy: &tc.strategy,
+				Attachments: []*genhighbay.TeamMessageAttachment{},
+			})
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			require.NoError(t, cp.Close())
+			reopened := newControlPlane(t, opts)
 
-	overview, err := cp.GetWorkspace(user)
-	require.NoError(t, err)
-	require.NoError(t, genhighbay.ValidateWorkspaceOverviewValue(overview))
-	require.NotNil(t, overview.Adoption)
-	assert.EqualValues(t, "resolve_findings", overview.Adoption.NextAction)
-	assert.True(t, slices.ContainsFunc(overview.Adoption.Repository.Findings, func(finding *genhighbay.RepositoryFinding) bool {
-		return finding.Code == "dependency_resolution" && strings.Contains(finding.Detail, "Commit go.mod and go.sum")
-	}))
-	reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
-	require.NoError(t, err)
-	assert.Equal(t, saved.Brief, reopened.Brief)
+			overview, err := reopened.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NoError(t, genhighbay.ValidateWorkspaceOverviewValue(overview))
+			require.NotNil(t, overview.Adoption)
+			assert.EqualValues(t, "resolve_findings", overview.Adoption.NextAction)
+			assert.Nil(t, overview.Adoption.DependencyCheck)
+			findings := overview.Adoption.Repository.Findings
+			index := slices.IndexFunc(findings, func(finding *genhighbay.RepositoryFinding) bool {
+				return finding.Code == "dependency_resolution"
+			})
+			require.NotEqual(t, -1, index)
+			finding := findings[index]
+			assert.Contains(t, finding.Detail, tc.detail)
+			assert.NotContains(t, finding.Detail, "fixture_only_unknown_directive")
+			assert.NotContains(t, finding.Detail, workspace)
+			if tc.strategy == "migrate_first" {
+				require.NotNil(t, overview.Migration)
+				assert.EqualValues(t, "waiting_for_baseline", overview.Migration.State)
+				require.NotNil(t, overview.Migration.FeatureChangeID)
+				assert.Equal(t, saved.ChangeID, *overview.Migration.FeatureChangeID)
+			}
+			brief, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{
+				ChangeID: saved.ChangeID,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, saved.Brief, brief.Brief)
+			assert.Equal(t, saved.ChangeID, brief.ChangeID)
+			if tc.file == "" {
+				return
+			}
+			retry := &genhighbay.StartSavedRepositoryBriefPayload{ChangeID: saved.ChangeID, Commit: commit}
+			if tc.strategy != "migrate_first" {
+				retry.Strategy = &tc.strategy
+			}
+			_, err = reopened.StartSavedRepositoryBrief(user, retry)
+			require.NoError(t, err)
+			reopened.work.wait(checkWork)
+			assert.EqualValues(t, 1, invocations.Load(), "starting again cannot change the committed manifest")
+
+			files, ok := finding.Files.AsListed()
+			require.True(t, ok)
+			manifestPath := genhighbay.RepositoryFindingFilePath(tc.file)
+			require.Len(t, files.Preview, 1)
+			assert.Equal(t, manifestPath, files.Preview[0].Path)
+			readManifest := &genhighbay.GetRepositoryFindingFilePayload{Selection: files.Selection, Path: manifestPath}
+			file, err := reopened.GetRepositoryFindingFile(user, readManifest)
+			require.NoError(t, err)
+			version, ok := file.Version.AsCommitted()
+			require.True(t, ok)
+			assert.Equal(t, commit, version)
+			text, ok := file.Content.AsText()
+			require.True(t, ok)
+			assert.Equal(t, unreadableGoMod, string(text))
+			_, err = reopened.GetRepositoryFindingFile(user, &genhighbay.GetRepositoryFindingFilePayload{
+				Selection: files.Selection, Path: "app/design/design.go",
+			})
+			assertRefused(t, err, "not_found")
+
+			adoptionTestGit(t, repo, "add", "--", tc.file)
+			adoptionTestGit(t, repo, "commit", "--quiet", "-m", "Fix the project manifest")
+			corrected := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			current, err := reopened.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, current.Adoption)
+			require.NotNil(t, current.Adoption.Repository.Commit)
+			assert.Equal(t, corrected, *current.Adoption.Repository.Commit)
+			assert.EqualValues(t, "run_baseline", current.Adoption.NextAction)
+			_, err = reopened.GetRepositoryFindingFile(user, readManifest)
+			assertRefused(t, err, "conflict")
+		})
+	}
 }
 
 // TestRepositoryBriefRecoversAfterCheckoutChange checks that a dependency

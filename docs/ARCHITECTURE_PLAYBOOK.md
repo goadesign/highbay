@@ -1450,15 +1450,17 @@ meaning; see [the report contract](REFERENCE.md#report_tests_finished).
 
 One function, `testsChoice` in [`verification_plan.go`](../internal/controlplane/verification_plan.go), chooses which tests judge a change: the suite named in the stored verification settings, or the tests accepted for the change's build at its revision. Verification runs those tests, approval requires the approved report to have run them, and a saved approval is shown only while they stay the same; `verificationPlan` builds a run's configuration from that choice. On a Studio build the Builder names only the change, the revision and the assembled commit.
 
-In Discover, the project owner opens the files that the current repository
-inspection names. The [repository classifier](../internal/repoclass/inspect.go)
-records the named paths and whether each is a regular file. The
-[control plane](../internal/controlplane/repository_finding_files.go) uses that
-same list for previews, path search, paging, and permission to open regular files. It
-rechecks the selection in the bound workspace, then reads the exact Git tree
-for a committed inspection or a regular file under the selected folder before
-its first commit. For a service boundary check, the control plane reads the
-saved findings to derive distinct paths and rule counts across the check. Both
+In Discover, the project owner opens files named by current repository
+findings. The [repository classifier](../internal/repoclass/inspect.go) records
+paths and whether each is a regular file. The saved dependency check can also
+name the selected module’s committed `go.mod` when the evaluator cannot parse
+it. The [control plane](../internal/controlplane/repository_finding_files.go)
+uses the current finding's paths for previews, path search, paging, and
+permission to open regular files. It rechecks the selection in the bound
+workspace, then reads the exact Git tree for a committed selection or a
+regular file under the selected folder before its first commit. For a service
+boundary check, the control plane reads the saved findings to derive distinct
+paths and rule counts across the check. Both
 lists bind their cursors to the selection and filters without storing a search
 index or reading file contents. See [the file operations](REFERENCE.md#list_repository_finding_files).
 
@@ -1709,9 +1711,12 @@ receipt whose folder recovery cannot remove keeps the project out of the
 removed-project sweep, and a reset leaves its files only when the person
 confirmed the preview that counted them.
 For the design dependency check, the helper marks the operation directory
-before Go starts and unlinks that marker first when it cleans up. A restarted
-server that finds the directory unlocked with its marker cannot confirm that
-the Go commands ended. It saves the check as unconfirmed, keeps every other
+before Go starts and unlinks that marker first when it cleans up. If the
+evaluator cannot parse the committed `go.mod`, the helper reports only the
+verified line. The project server saves the outcome for that checkout and
+derives the same finding for Discover and for opening its committed file.
+A restarted server that finds the unlocked directory with its marker cannot
+confirm that the Go commands ended. It saves the check as unconfirmed, keeps every other
 first-use check waiting, and lets only the owner's
 [confirmation](REFERENCE.md#confirm_check_stopped) remove the marker and the
 scratch. It never signals the earlier processes. While a helper from an

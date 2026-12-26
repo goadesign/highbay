@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -382,7 +383,7 @@ func savedCheckAtSlot(saved savedAdoption, op string) (adoptionTarget, string) {
 func (c *ControlPlane) adoptionForDesign(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
 ) *genhighbay.WorkspaceAdoption {
-	state := c.designReadiness(insp, target, saved, active)
+	state, _ := c.designReadiness(insp, target, saved, active)
 	c.presentRepositoryCheck(state, target, saved, active)
 	return state
 }
@@ -483,13 +484,13 @@ func (c *ControlPlane) presentUnconfirmedCheck(state *genhighbay.WorkspaceAdopti
 
 // designReadiness is the checkout's own first-use step for design: the
 // workspace readiness with the current commit's saved dependency and import
-// checks. adoptionForDesign presents it.
+// checks. It also returns the dependency finding that can authorize file reads.
 func (c *ControlPlane) designReadiness(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
-) *genhighbay.WorkspaceAdoption {
+) (*genhighbay.WorkspaceAdoption, *repoclass.ReadinessFinding) {
 	state := c.workspaceAdoption(insp, target, saved, active)
 	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" {
-		return state
+		return state, nil
 	}
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped && entry.Check == stoppedDependencies {
 		// The owner's stop outlives the check's own record, which a check of
@@ -501,7 +502,7 @@ func (c *ControlPlane) designReadiness(
 			state.RunningCheck = c.stoppingCheckProgress(c.runningCheck.Load(), entry.OpID)
 		}
 		state.DependencyCheck = check
-		return state
+		return state, nil
 	}
 	result := c.adoptionDependencyResult(saved, target)
 	if result != nil && result.OpID == active {
@@ -517,7 +518,7 @@ func (c *ControlPlane) designReadiness(
 		case "passed":
 			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "passed"}
 		}
-		return state
+		return state, nil
 	}
 	if result == nil || result.State != "passed" {
 		switch {
@@ -530,17 +531,25 @@ func (c *ControlPlane) designReadiness(
 				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &message,
 			}
 			state.NextAction = "retry_design_dependencies"
-		case result != nil && result.State == "missing_manifest":
-			state.Repository.Findings = append(state.Repository.Findings, &genhighbay.RepositoryFinding{
-				Code: "dependency_resolution", Severity: "blocker", Title: "Commit the Go module files", Detail: result.Message,
-				Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
-			})
+		case result != nil && (result.State == "missing_manifest" || result.State == "unreadable_manifest"):
+			finding := repoclass.ReadinessFinding{
+				Code: "dependency_resolution", Severity: repoclass.SeverityBlocker,
+				Title: "Commit the Go module files", Detail: result.Message,
+			}
+			if result.State == "unreadable_manifest" {
+				finding.Title = "Fix the committed go.mod"
+				finding.Paths = []repoclass.FindingPath{
+					{Path: path.Join(insp.ModulePrefix, "go.mod"), Regular: true},
+				}
+			}
+			state.Repository.Findings = append(state.Repository.Findings, repositoryFindingOverview(insp, target, finding))
 			state.NextAction = "resolve_findings"
+			return state, &finding
 		case result != nil && result.State == "checking",
 			state.NextAction == "send_request", state.NextAction == "review_service_imports":
 			state.NextAction = "check_design_dependencies"
 		}
-		return state
+		return state, nil
 	}
 	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {
 		switch {
@@ -553,7 +562,7 @@ func (c *ControlPlane) designReadiness(
 			state.NextAction = "prepare_service_imports"
 		}
 	}
-	return state
+	return state, nil
 }
 
 // adoptionVersion covers first-use facts the browser has to refresh and
@@ -727,10 +736,7 @@ func (c *ControlPlane) workspaceAdoption(
 			f.Severity = repoclass.SeverityBlocker
 			f.Detail = changesToCommit
 		}
-		repo.Findings = append(repo.Findings, &genhighbay.RepositoryFinding{
-			Code: string(f.Code), Severity: string(f.Severity), Title: f.Title, Detail: f.Detail,
-			Files: repositoryFindingFileSummary(insp, target, f),
-		})
+		repo.Findings = append(repo.Findings, repositoryFindingOverview(insp, target, f))
 	}
 	state := &genhighbay.WorkspaceAdoption{
 		Repository: repo, Baseline: baseline, NextAction: genhighbay.WorkspaceNextAction(readiness),

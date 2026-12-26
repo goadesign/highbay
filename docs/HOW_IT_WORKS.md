@@ -43,7 +43,7 @@ Commit or unstage any staged files before starting. Describe the outcome, who
 needs it, and constraints or existing systems the Architect should know
 about. You can add up to five files, each up to 5 MiB. Select **Start designing**.
 
-Highbay saves your words and files and adds the request to **Designing**. In a
+Highbay saves your words and files and adds the request to **Requests and designs**. In a
 new or established Highbay project, it then contacts the Architect and
 starts one when needed. **Discover** opens for that request and shows when the
 Architect starts, when it waits to open your request, and the checklist steps
@@ -125,9 +125,15 @@ observed repository class, module path, commit, and any readiness findings:
   it, and updates once the check ends.
   A stopped check holds the requests saved on that commit, through server
   restarts and checkouts of other commits, until you select **Restart
-  dependency check** or **Restart tests**. If Highbay cannot
-  resolve the dependencies, open the saved request and select **Retry
-  dependency check**. If the server restarted while that check's Go commands
+  dependency check** or **Restart tests**. If Discover names a line in the
+  committed `go.mod`, open the file from the finding. Fix the line, commit the
+  change, and select **Check again** in Discover. Continue with your saved
+  request on the corrected commit. For a standalone migration, see
+  [Return to a saved migration](#return-to-a-saved-migration).
+  If Highbay cannot resolve the dependencies, check that Go can load them in
+  the environment where Highbay runs. **Retry dependency check** runs the
+  check again on the same commit.
+  If the server restarted while that check's Go commands
   may still have been running, Discover asks you to check that they ended and
   select **Confirm commands stopped** before any other repository check
   starts. Highbay checks service boundaries using the committed list
@@ -163,16 +169,16 @@ observed repository class, module path, commit, and any readiness findings:
   check the commit when you start. A repository already following the
   Golden Path goes straight to the request form when its checks have no
   import findings to review.
-- **Return to a saved migration.** Discover resumes the migration on the
-  branch and commit you chose. Before the Architect frames a standalone
-  migration, use **Stop migration** to return to the opening choices. The
-  completed check results and any unsent feature draft stay available. If you
-  need to move on a different branch or commit, stop the standalone
-  migration first, then start on the current checkout. A migration saved
-  with a feature can offer **Restart migration** on a newer passing commit
-  while keeping the original feature and its files. Where a passing check
-  finds no service boundary exceptions left on a Golden Path layout,
-  Discover offers **Start designing** for the saved feature.
+- <a id="return-to-a-saved-migration"></a>**Return to a saved migration.**
+  Discover resumes the migration on the branch and commit you chose. Before
+  the Architect frames a standalone migration, use **Stop migration** to
+  return to the opening choices. The completed check results and any unsent
+  feature draft stay available. If you need to move on a different branch or
+  commit, stop the standalone migration first, then start on the current
+  checkout. A migration saved with a feature can offer **Restart migration**
+  on a newer passing commit while keeping the original feature and its files.
+  Where a passing check finds no service boundary exceptions left on a Golden
+  Path layout, Discover offers **Start designing** for the saved feature.
 - **Review cleanup after the migration merges.** Choose **Clean up legacy
   code** to see a checked removal of superseded pre-migration files in an
   isolated working copy. Highbay runs the Go module tests and replays the
@@ -848,7 +854,7 @@ files. In a document, choose **Save edits** or keep typing to resume saving.
 
 ## Going back
 
-Reopen a saved request from **Designing** or its address in the browser. You can
+Reopen a saved request from **Requests and designs** or its address in the browser. You can
 ask for another proposal for the same request or submit a separate request.
 The agreed design remains in use while a proposal waits. When you agree to a
 new proposal, Highbay builds and verifies the new design.

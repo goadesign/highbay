@@ -57,7 +57,7 @@ import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./wo
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation,
-  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type VerdictRead, type WorkspaceActionAvailability,
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
@@ -70,7 +70,7 @@ export interface WorkspaceStageBodyProps {
   address: WorkspaceAddress;
   workspace: WorkspaceOverview;
   disconnected: boolean;
-  disabled: boolean;
+  actionAvailability: WorkspaceActionAvailability;
   buildBusy: boolean;
   // buildRunPending is true while this build's Pause or Resume request is outstanding.
   buildRunPending: boolean;
@@ -161,7 +161,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, buildRunPending, showBuild, onPauseBuild,
+    mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildBusy, buildRunPending, showBuild, onPauseBuild,
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
@@ -175,6 +175,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
+  const disabled = actionAvailability !== "available";
   const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError);
 
   const { team, waiting } = workspace;
@@ -944,8 +945,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         team={team}
         roleAttention={roleAttention}
         adoption={adoption}
-        disconnected={disconnected}
-        disabled={disabled || subjectError !== null}
+        actionAvailability={subjectError === null ? actionAvailability : "unavailable"}
         requestActions={requestActions}
         savedServiceChoices={savedServiceChoices}
         savedStrategyChoices={savedStrategyChoices}

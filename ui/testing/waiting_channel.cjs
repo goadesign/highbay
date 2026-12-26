@@ -107,7 +107,7 @@ const view = `
       {detailsOpen ? <DetailPane place="side" title="Details" returnTo="project" returnFocusTo={detailOpener}
         onClose={() => { detailsOpen = false; render(); }}><p>Project details</p></DetailPane> : null}
       <WorkspaceOverlays address={address} displayedChangeID={null} backgroundWork={[]}
-        stageAgents={[]} showAgents agentsAttention={false} agentsWorking={false} disabled={false} buildBusy={false}
+        stageAgents={[]} showAgents agentsAttention={false} agentsWorking={false} actionAvailability="available" buildBusy={false}
         onClosePauseBuild={idle} onCloseVerdictSetAside={idle}
         selected={null} mergedDesign={null} session={{ draft_scope: "waiting-channel" }}
         workspace={{ ...workspace, waiting }} working={new Set()} changes={[]}

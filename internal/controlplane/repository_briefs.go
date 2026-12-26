@@ -396,7 +396,7 @@ func (c *ControlPlane) admitRepositoryBrief(
 	}
 	// The strategy answers the checkout's own readiness, which a check
 	// waiting for the owner's confirmation only covers.
-	adoption := c.designReadiness(insp, target, saved, c.activeAdoptionBaseline)
+	adoption, _ := c.designReadiness(insp, target, saved, c.activeAdoptionBaseline)
 	requiresFreshReview := saved.Rerun && c.sameAdoptionTarget(saved.BaselineTarget, target)
 	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery, importCheck, requiresFreshReview); err != nil {
 		return nil, err

@@ -21,7 +21,7 @@ import { canStartRoleSession, formatShortDateTime } from "../../domain/roles";
 import type {
   BriefCorrection, BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "../../types";
-import type { DesignNoteDraft } from "../../workspace-route";
+import type { DesignNoteDraft, WorkspaceActionAvailability } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
@@ -66,7 +66,7 @@ interface BriefViewProps {
   savedStartSummary?: string;
   startChoiceRequired?: boolean;
   team: TeamSnapshot | null;
-  disabled: boolean;
+  actionAvailability: WorkspaceActionAvailability;
   sending: boolean;
   // actionError is the error the owner's last Start or Architect notice for
   // this request left. The page shows it once, whatever the reread page still
@@ -111,7 +111,7 @@ export function BriefView({
   savedStartSummary,
   startChoiceRequired = false,
   team,
-  disabled,
+  actionAvailability,
   sending,
   actionError,
   start,
@@ -129,6 +129,7 @@ export function BriefView({
   onSendNote,
   onRefresh,
 }: BriefViewProps) {
+  const disabled = actionAvailability !== "available";
   const direction = brief.outcomes?.direction;
   const revision = brief.outcomes?.revision;
   const version: CorrectionVersion | undefined = revision === undefined ? undefined : { kind: "discover", revision };
@@ -270,6 +271,18 @@ export function BriefView({
   // The request's one action result shows in the block that offers its
   // action, or in the stage on its own once the reread page offers neither.
   const startBlock = canStartSaved && currentCommitShort !== undefined;
+  const starting = start === "starting";
+  const reconnecting = actionAvailability === "reconnecting";
+  const startButton = (
+    <Button ref={recoverFocus} variant="primary"
+      disabled={actionAvailability === "unavailable" || start === "held" || startChoiceRequired}
+      aria-disabled={starting || reconnecting || undefined}
+      busy={starting} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
+      onClick={disabled ? undefined : onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
+    >
+      {startSavedLabel}
+    </Button>
+  );
   const actionResult = actionError === null ? null : <p className="workspace-error" role="alert">{actionError}</p>;
   const sendLabel = continueNotice ? "Ask for a design"
     : retryMigrationNotice ? "Retry migration notice"
@@ -612,22 +625,12 @@ export function BriefView({
             {importReview ?? (
               check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined ? (
                 <div className="adoption-actions">
-                  <Button ref={recoverFocus} variant="primary" disabled={disabled || start === "held" || startChoiceRequired}
-                    busy={start === "starting"} busyLabel={migrationRestart ? "Restarting…" : "Starting…"} onClick={onStartSaved}
-                    aria-describedby={notice === undefined ? undefined : noticeID}>
-                    {startSavedLabel}
-                  </Button>
+                  {startButton}
                   <Button variant="ghost" disabled={disabled || start === "starting"} onClick={onRefresh}>
                     Refresh repository status
                   </Button>
                 </div>
-              ) : (
-                <Button ref={recoverFocus} variant="primary" disabled={disabled || start === "held" || startChoiceRequired}
-                  busy={start === "starting"} busyLabel={migrationRestart ? "Restarting…" : "Starting…"} onClick={onStartSaved}
-                  aria-describedby={notice === undefined ? undefined : noticeID}>
-                  {startSavedLabel}
-                </Button>
-              )
+              ) : startButton
             )}
             {landedMigrationReady && onNavigate !== undefined ? (
               <WorkspaceLink variant="quiet" address={{ kind: "change", id: migration.migration_change_id }} onNavigate={onNavigate}>
@@ -715,10 +718,11 @@ export function BriefView({
             <Button
               ref={recoverFocus}
               variant="primary"
-              disabled={disabled}
+              disabled={actionAvailability === "unavailable"}
+              aria-disabled={sending || reconnecting || undefined}
               busy={sending}
               busyLabel="Sending…"
-              onClick={onSend}
+              onClick={disabled ? undefined : onSend}
             >
               {sendLabel}
             </Button>

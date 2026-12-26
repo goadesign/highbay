@@ -1768,10 +1768,10 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
   await setViewportAndTheme(tab, viewports[0], themes[0]);
   // Read an existing brief while another change arrives. The tray is global
   // and the open brief stays the same through the mixed-request steps.
-  const savedBriefLink = `Array.from(document.querySelectorAll('section[aria-label="Designing"] a'))
+  const savedBriefLink = `Array.from(document.querySelectorAll('section[aria-label="Requests and designs"] a'))
     .find(link => link.textContent.includes("Make weekend book returns easier."))`;
   const saved = await until(tab, `Boolean(${savedBriefLink})`);
-  if (saved.timed_out) throw new Error("Needs you: the existing brief did not appear in Designing");
+  if (saved.timed_out) throw new Error("Needs you: the existing brief did not appear in Requests and designs");
   await evaluate(tab, `(${savedBriefLink}).click()`);
   const brief = await until(tab, `document.querySelector('main[data-view="brief"]') !== null`);
   if (brief.timed_out) throw new Error("Needs you: the saved brief did not open");

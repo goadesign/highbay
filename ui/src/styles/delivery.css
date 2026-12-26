@@ -103,6 +103,16 @@
   color: var(--muted);
 }
 
+.brief-delivery .ui-button[data-primary-action="true"][aria-disabled="true"]:not([aria-busy="true"]) {
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+
 /* The sent sentence wraps on phones. Keep the words in place when the Architect reads it. */
 @media (max-width: 600px) {
   .brief-delivery-status { min-block-size: 2lh; }

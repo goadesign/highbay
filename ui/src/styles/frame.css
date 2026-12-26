@@ -309,16 +309,21 @@
   font: 600 12.5px/1 var(--font);
   cursor: pointer;
 }
-.workspace-run-stop:hover:not(:disabled) {
+.workspace-run-stop:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--surface-3);
 }
 .workspace-run-stop:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.workspace-run-stop:disabled {
-  opacity: 0.55;
+.workspace-run-stop:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
+}
+.workspace-run-stop:disabled { opacity: 0.55; }
+/* Keep the pending control's focus outline at full contrast. */
+.workspace-run-stop[aria-disabled="true"] {
+  border-inline-start-color: color-mix(in srgb, var(--border) 55%, transparent);
+  color: var(--muted);
 }
 .workspace-run-stop .icon {
   width: 12px;

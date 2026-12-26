@@ -584,7 +584,7 @@ expect(page.sent("POST", "/changes/confirm").length === 0 && page.sent("POST", "
   "postponing the review agreed to the proposal or changed the build");
 await until(() => {
   const card = page.win.document.activeElement;
-  return card?.closest('section[aria-label="Designing"]') &&
+  return card?.closest('section[aria-label="Requests and designs"]') &&
     card.textContent.includes("Kept for later · Ready to review") && card.textContent.includes(input.title);
 }, "deferral did not focus the kept proposal row in Work");
 page.close();

@@ -33,8 +33,9 @@ type (
 		// to the owner who confirms that a check's commands ended.
 		StartedAt time.Time `json:"started_at"`
 		// State is checking while the operation folder OpID may hold its
-		// running check; passed, update, missing_manifest or failed once it
-		// finished; stopped once the owner stopped it (see stoppedCheck);
+		// running check; passed, update, missing_manifest, unreadable_manifest
+		// or failed once it finished; stopped once the owner stopped it
+		// (see stoppedCheck);
 		// cleanup_failed when its Go commands were never confirmed stopped.
 		// A cleanup_failed check holds the check slot until the owner
 		// confirms its commands ended (confirm_check_stopped).
@@ -46,12 +47,13 @@ type (
 	}
 
 	// moduleFloorsOutcome is what the check helper's dependency check found
-	// in the committed module: State passed, update with Block naming the
-	// requirements below Highbay's minimums, missing_manifest, go_missing
-	// or unresolved.
+	// in the committed module. An update reports the selected versions and an
+	// unreadable manifest reports the parser's line in the committed go.mod.
 	moduleFloorsOutcome struct {
 		State string                           `json:"state"`
 		Block *genhighbay.DependencyFloorBlock `json:"block,omitempty"`
+		// ManifestLine is the one-based go.mod line only on unreadable_manifest.
+		ManifestLine int `json:"manifest_line,omitempty"`
 	}
 )
 
@@ -211,6 +213,10 @@ func validateSavedDependencyCheck(check *adoptionDependencies) error {
 				return fmt.Errorf("invalid saved dependency update: %w", err)
 			}
 		}
+	case "unreadable_manifest":
+		if strings.TrimSpace(check.Message) == "" {
+			return errors.New("saved unreadable manifest has no guidance")
+		}
 	case "passed", "missing_manifest", "stopped":
 	default:
 		return fmt.Errorf("invalid dependency check state %q", check.State)
@@ -340,12 +346,19 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 	case found.State == "missing_manifest":
 		check.State = "missing_manifest"
 		check.Message = "Commit go.mod and go.sum for the selected module, then reopen the saved request in Discover."
+	case found.State == "unreadable_manifest":
+		check.State = "unreadable_manifest"
+		check.Message = fmt.Sprintf(
+			"Highbay couldn’t read line %d. Commit a fix, then check again.",
+			found.ManifestLine,
+		)
 	case found.State == "go_missing":
 		check.State = "failed"
 		check.Message = "Highbay could not find Go. Make the project’s Go toolchain available, then retry the dependency check."
 	case found.State == "unresolved":
 		check.State = "failed"
-		check.Message = "Highbay could not resolve the committed design dependencies. Check go.mod and go.sum, then retry."
+		check.Message = "Highbay couldn’t load this commit’s Go dependencies. " +
+			"Check that Go can load them on the machine running Highbay."
 	case found.State == "update":
 		check.State, check.Block = "update", found.Block
 	default:
@@ -357,6 +370,8 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 			check.Message = "Go selected compatible design dependencies."
 		case "update":
 			check.Message = "Go selected versions below Highbay's design requirements."
+		case "unreadable_manifest":
+			check.Message = fmt.Sprintf("Highbay couldn’t read line %d of go.mod.", found.ManifestLine)
 		}
 		check.State = "failed"
 		check.Message += " " + unverifiedCheckCleanup + " Design needs a fresh dependency check."
@@ -794,9 +809,12 @@ func (op *checkOperation) checkModuleFloors(ctx context.Context, commit string) 
 	if err := op.complete(); err != nil {
 		return nil, err
 	}
+	var manifest *designeval.ModuleManifestParseError
 	switch {
 	case errors.Is(err, errCommittedModuleManifestMissing):
 		return &moduleFloorsOutcome{State: "missing_manifest"}, nil
+	case errors.As(err, &manifest):
+		return &moduleFloorsOutcome{State: "unreadable_manifest", ManifestLine: manifest.Line}, nil
 	case errors.Is(err, exec.ErrNotFound):
 		return &moduleFloorsOutcome{State: "go_missing"}, nil
 	case err != nil:
@@ -807,16 +825,19 @@ func (op *checkOperation) checkModuleFloors(ctx context.Context, commit string) 
 	return &moduleFloorsOutcome{State: "passed"}, nil
 }
 
-// validate accepts one outcome the dependency check defines: a Block exactly
-// when the state is update, and one the generated contract accepts.
+// validate requires a line only for a parse failure and version rows only
+// for an update.
 func (o *moduleFloorsOutcome) validate() error {
+	if o.ManifestLine < 0 || (o.ManifestLine > 0) != (o.State == "unreadable_manifest") {
+		return errors.New("the dependency check reported an invalid manifest line")
+	}
 	switch o.State {
 	case "update":
 		if o.Block == nil {
 			return errors.New("the dependency check reported an update without the requirements to change")
 		}
 		return genhighbay.ValidateDependencyFloorBlockValue(o.Block)
-	case "passed", "missing_manifest", "go_missing", "unresolved":
+	case "passed", "missing_manifest", "unreadable_manifest", "go_missing", "unresolved":
 		if o.Block == nil {
 			return nil
 		}

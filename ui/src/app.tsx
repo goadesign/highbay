@@ -614,11 +614,11 @@ function openWorkspace(
   function render(preserveScroll = false) {
     const mergedDesign = currentDesign.state.snapshot;
     const sessionState = sessionCtrl.state;
-    const sessionStatus = sessionState.status;
-    const session = sessionState.session;
+    const { status: sessionStatus, session } = sessionState;
     const briefState = brief.state;
     root.dataset.session = sessionStatus;
-    const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
+    const actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === true);
+    const disabled = actionAvailability !== "available";
     const { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft);
     const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
     const unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n");
@@ -778,8 +778,7 @@ function openWorkspace(
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
           subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
-          agreed={agreedSubject}
-          merged={mergedSubject}
+          agreed={agreedSubject} merged={mergedSubject}
           address={address}
           needsYouTray={
             <WorkspaceNeedsYouTray
@@ -800,6 +799,7 @@ function openWorkspace(
           buildAddress={!showBuild ? buildAddress : undefined}
           onPauseBuild={!showBuild ? pauseBuildHandler : undefined}
           pauseBuildDisabled={buildBusy || missingAgreementTitle}
+          pauseBuildPending={actionAvailability !== "unavailable" && !missingAgreementTitle && pendingBuild?.operation === "pause_build"}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           disconnected={disconnected}
           onNavigate={navigate}
@@ -848,7 +848,7 @@ function openWorkspace(
           onReplaceNavigate={replaceAddress}
           workspace={workspace}
           disconnected={disconnected}
-          disabled={disabled}
+          actionAvailability={actionAvailability}
           buildBusy={buildBusy}
           buildRunPending={buildRunPending}
           showBuild={showBuild}
@@ -938,7 +938,7 @@ function openWorkspace(
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}
           disconnected={disconnected}
-          disabled={disabled}
+          actionAvailability={actionAvailability}
           buildBusy={buildBusy}
           buildToPause={buildToPause}
           onClosePauseBuild={() => {

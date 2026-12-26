@@ -38,7 +38,7 @@ on that wording.
 | Choosing the proposal for a build | Agree, agreement |
 | Keeping a proposal for later | Not now, Kept for later |
 | Leaving one request out of a build and putting it back | Set aside, Resume |
-| Project and request navigation | Work, Current design, Discover, Design, Build, Validate, Merged |
+| Project and request navigation | Work, Requests and designs, Current design, Discover, Design, Build, Validate, Merged |
 | Parts of a design | Outcome, flow, branch, step, example, backward check, system boundary |
 | Reading the design | Overview, All flows, Walk the design, Architecture, Contracts, Goa source, Design doc, Before and after, History |
 | Editing or restoring a design | Markdown, History, Restore this version |
@@ -312,8 +312,14 @@ reader left. Select that case before restoring its focus and scroll position.
 
 A `DetailPane` with a reading header keeps Back, Close and any related
 evidence link such as **Full check log** visible while the evidence scrolls.
-Back restores the parent's reading position and opener. Close returns to the
-project opener. A side pane uses a sheet when the window cannot fit the
+Back restores the parent's reading position and opener. When the pane closes,
+focus returns to its opening control or to the heading of a pane still open
+underneath. When neither is available, the caller can pass `fallbackFocusTo`,
+such as a ref to the heading of the repository card whose check output the
+person opened.
+The pane preserves focus the person moved elsewhere.
+
+A side pane uses a sheet when the window cannot fit the
 480-pixel reader, its 24-pixel gutter, and a 320-pixel workspace. The top
 bar and any available Agents controls stay in reach when a sheet covers
 the stage. On a phone the reader and open Agents panel take turns. All agents
@@ -333,8 +339,10 @@ For a journey change, check the rendered widescreen, desktop, and phone layouts
 in both themes. Inspect each final screen at reading size before hovering.
 Check which actions are recognizable, how real values read in headings, and
 whether source and its heading are legible together. Repeat in sibling views
-that compose the same controls or content. Then use the tagged browser test to
-check focus, navigation, and session recovery.
+that compose the same controls or content. For keyboard focus, compare the
+rendered outline with adjacent pixels in both themes, including when an action
+is pending. Opacity on the control or its parent can fade the outline. Then use
+the tagged browser test to check focus, navigation, and session recovery.
 
 For a recovery instruction, compare the requested values with the starting
 state, then follow the instruction through to the next usable action on the

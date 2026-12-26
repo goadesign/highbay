@@ -2,7 +2,7 @@
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import {
   baselineEvidenceForOperation, continueError, currentServiceImports, type BaselineLogSelection,
-  type BaselineOutputState, type CheckDetails,
+  type BaselineOutputState, type CheckDetails, type FocusTargetRef,
 } from "./domain/adoption";
 import type { AffectedFilesSelection } from "./features/project/affected-files-pane";
 import { appendCheckOutput } from "./domain/check-log";
@@ -75,7 +75,7 @@ export interface ReviewFilesSelection {
 
 // Evidence is the check output or selected file open beside the workspace.
 export type Evidence =
-  | { kind: "output"; output: BaselineOutputState; opener: HTMLButtonElement }
+  | { kind: "output"; output: BaselineOutputState; opener: HTMLButtonElement; fallbackFocus?: FocusTargetRef }
   | { kind: "affected_files"; selection: AffectedFilesSelection }
   | { kind: "review_files"; finder: ReviewFilesSelection }
   | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead; finder?: ReviewFilesSelection }
@@ -319,9 +319,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     outputRead = undefined;
   }
 
-  function openOutput(opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails) {
+  function openOutput(
+    opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails, fallbackFocus?: FocusTargetRef,
+  ) {
     if (!host.canAct()) return;
-    showEvidence({ kind: "output", output: { ...newOutput(opID, title), details }, opener });
+    showEvidence({ kind: "output", output: { ...newOutput(opID, title), details }, opener, fallbackFocus });
     if (details === undefined) readOutput(undefined);
   }
 
@@ -354,14 +356,16 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   // Open the saved check and load its failure index independently of the log.
-  function openBaselineOutput(opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails) {
+  function openBaselineOutput(
+    opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails, fallbackFocus?: FocusTargetRef,
+  ) {
     if (!host.canAct()) return;
     const output = {
       ...newOutput(opID, title),
       details,
       failures: { page: null, loading: false, error: null },
     };
-    showEvidence({ kind: "output", output, opener });
+    showEvidence({ kind: "output", output, opener, fallbackFocus });
     void loadBaselineFailures();
   }
 
