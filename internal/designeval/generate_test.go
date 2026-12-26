@@ -671,7 +671,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.NoError(t, err)
 	fields := map[string]string{
 		"Module":        starterModule,
-		"SuiteModule":   TestModulePath(starterModule),
+		"SuiteModule":   gomod.TestModulePath(starterModule),
 		"ParentVersion": major + ".0.0",
 		"Name":          "shop",
 		"Pkg":           "shop",
@@ -720,7 +720,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	fullTree := renderStarterFixture(t, templates, "eval", fields, func(name string) bool {
 		return name == "go.mod" || strings.HasSuffix(name, ".go")
 	})
-	evalDir := filepath.Join(parentDir, TestModuleDir)
+	evalDir := filepath.Join(parentDir, gomod.TestModuleDir)
 	require.NoError(t, stageSnapshot(evalDir, map[string]string{
 		"go.mod": fullTree["go.mod"], "design/design.go": fullTree["design/design.go"],
 	}))
@@ -739,7 +739,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	root, err := os.OpenRoot(parentDir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	eval, err := root.OpenRoot(TestModuleDir)
+	eval, err := root.OpenRoot(gomod.TestModuleDir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, eval.Close()) })
 	generated, err := testEvaluator.GenerateSystemSuite(t.Context(), root, eval, input, starterModule)
@@ -813,7 +813,7 @@ func (s starterEvalFixture) stage(t *testing.T, files map[string]string, generat
 	t.Helper()
 	parent := t.TempDir()
 	require.NoError(t, stageSnapshot(parent, s.parent))
-	dir := filepath.Join(parent, TestModuleDir)
+	dir := filepath.Join(parent, gomod.TestModuleDir)
 	evalFiles := maps.Clone(files)
 	for name, content := range generated {
 		evalFiles[name] = string(content)

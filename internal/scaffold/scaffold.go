@@ -176,11 +176,10 @@ type (
 	}
 )
 
-// SuiteDir is the directory, relative to the project directory, where Init
-// writes the evaluator suite's module <module>/eval. The project server
-// reads that module's go.mod from there. The generator recognizes the same
-// folder (designeval.TestModuleDir) when it writes the suite's program.
-const SuiteDir = designeval.TestModuleDir
+// SuiteDir is the directory where Init writes the project's test module.
+// The project server and generator use it to read the test module's go.mod
+// and publish its evaluator.
+const SuiteDir = gomod.TestModuleDir
 
 const (
 	// quickstartGuide is the one file generation writes outside gen/:
@@ -440,7 +439,7 @@ func moduleData(modulePath, highbayVersion string) (data, error) {
 		return data{}, fmt.Errorf("parse Highbay's go.mod: %w", err)
 	}
 	d := data{
-		Module: modulePath, SuiteModule: designeval.TestModulePath(modulePath),
+		Module: modulePath, SuiteModule: gomod.TestModulePath(modulePath),
 		ParentVersion:  major + ".0.0",
 		HighbayVersion: highbayVersion, GoVersion: mod.Go.Version,
 	}

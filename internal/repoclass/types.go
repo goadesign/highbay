@@ -174,10 +174,10 @@ type (
 		HasDiagramJSON bool
 		// HasDesignDocs is true when docs/design/index.md exists.
 		HasDesignDocs bool
-		// HasEvalModule is true when eval/go.mod declares <module>/eval.
+		// HasEvalModule is true when eval/go.mod declares the test module for go.mod.
 		HasEvalModule bool
 		// HasNonHighbayEvalDir is true when eval/ contains files without a
-		// matching <module>/eval go.mod.
+		// matching Highbay test module declaration.
 		HasNonHighbayEvalDir bool
 		// MissingAssets lists human-readable names of missing Golden Path assets.
 		MissingAssets []string
@@ -278,7 +278,7 @@ const (
 	FindingCustomProtocCmd FindingCode = "custom_protoc_cmd"
 	// FindingUnmarkedGenFiles flags .go files in gen/ without a generated header.
 	FindingUnmarkedGenFiles FindingCode = "unmarked_gen_files"
-	// FindingNonHighbayEvalDir flags an eval/ directory that is not <module>/eval.
+	// FindingNonHighbayEvalDir reports files in eval/ without the expected module declaration.
 	FindingNonHighbayEvalDir FindingCode = "non_highbay_eval_dir"
 	// FindingMissingGoldenPathAssets flags missing stories, diagrams, docs, or eval.
 	FindingMissingGoldenPathAssets FindingCode = "missing_golden_path_assets"
