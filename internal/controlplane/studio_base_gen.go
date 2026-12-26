@@ -355,7 +355,7 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	status := fmt.Sprintf(" Advanced Studio base generation to %s (%s).", nextBranch, nextBaseCommit[:12])
 	if err != nil {
 		recordBuildError(trace.SpanFromContext(ctx), err, "make dependency target durable")
-		status += " A storage error prevented Highbay from confirming the saved base is durable. Read the current assignment before trying again."
+		status += " A storage error prevented Highbay from confirming the saved base is durable. Call get_builder_assignment to read the current assignment."
 	} else {
 		status += c.adoptDependencyBase(work, ready, published, changed, res)
 	}
@@ -368,7 +368,8 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 func (c *ControlPlane) adoptDependencyBase(
 	ctx context.Context, ready builderReadyCopy, published buildFile, changed []string, res *genhighbay.UpdateDependenciesResult,
 ) string {
-	const reread = " Read the current Builder assignment to continue."
+	const assignmentRead = "get_builder_assignment"
+	const reread = " Call " + assignmentRead + " to read the current assignment."
 	index := activeSliceIndexForSlot(published, ready.slot)
 	if index < 0 || published.Slices[index].ServiceKey != ready.sliceServiceKey {
 		return reread
@@ -376,17 +377,22 @@ func (c *ControlPlane) adoptDependencyBase(
 	role := testwriter.BuilderSlotRole(ready.slot)
 	copy, found, err := testwriter.OpenCopy(ctx, c.activeWorkspaceDir, role)
 	if err != nil || !found {
-		if err != nil {
+		if err != nil && !errors.Is(err, testwriter.ErrFolderInUse) {
 			recordBuildError(trace.SpanFromContext(ctx), err, "open the Builder working copy")
 		}
 		return reread
 	}
 	slice := published.Slices[index]
-	if err := c.rebaseActiveSliceCopy(ctx, copy, role, published, slice, "update_dependencies"); err != nil {
-		recordBuildError(trace.SpanFromContext(ctx), err, "adopt the published dependency base")
-		if busy, ok := requestErrorOwner(err).(*goa.ServiceError); ok && busy.Name == "working_copy_busy" {
-			return " " + busy.Message
+	if err := c.rebaseActiveSliceCopy(ctx, copy, role, published, slice, assignmentRead); err != nil {
+		switch refusal := requestErrorOwner(err).(type) {
+		case *genhighbay.CopyOffBranch:
+			return " " + refusal.Message
+		case *goa.ServiceError:
+			if refusal.Name == "working_copy_busy" {
+				return " " + refusal.Message
+			}
 		}
+		recordBuildError(trace.SpanFromContext(ctx), err, "adopt the published dependency base")
 		return reread
 	}
 	res.FilesWritten = append(res.FilesWritten, changed...)

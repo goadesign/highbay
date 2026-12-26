@@ -852,11 +852,13 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 				return card.RequestRevision
 			case "{target_id}":
 				return buildRecord.newestAcceptedTarget().ID
-			case "{run_id}", "{repair_id}", "{cleanup_id}", "{op_id}", "{review_id}":
+			case "{run_id}", "{repair_id}", "{cleanup_id}", "{op_id}", "{review_id}", "{update_id}":
 				if name == "{review_id}" && strings.HasPrefix(route.Pattern, "/verifications/") {
 					return strings.Repeat("a", 64)
 				}
 				return "0123456789abcdef0123456789abcdef"
+			case "{file}":
+				return "Z28ubW9k"
 			default:
 				return card.ChangeID
 			}

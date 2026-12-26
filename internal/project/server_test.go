@@ -616,6 +616,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 	mergeRun := strings.Repeat("b", 32)
 	mergeReview := strings.Repeat("c", 64)
 	mergeFiles := "/verifications/" + mergeRun + "/merge-reviews/" + mergeReview
+	copyUpdate := strings.Repeat("d", 32)
 	revise := fmt.Sprintf(`{"change_id":"change","request_revision":%q,"prompt":"Keep refunds bounded","revision_note":"Revise the change.","analysis":{"summary":"Bound refunds","question_edits":[],"examples":[{"prior_id":"check_01","scenario":"refund","input_summary":"refund 10","expected_outcome":"refund 10","verification_kind":"deterministic"}],"removed_example_ids":[],"preserved_behaviors":[]}}`, revision)
 	return []policyHTTPRequest{
 		{"drop_build", http.MethodPost, "/changes/change/build/drop", `{"started_at":"2026-01-02T03:04:05Z"}`},
@@ -715,6 +716,11 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_story_refresh", "GET", "/workspace/story/refresh?op_id=op", ""},
 		{"list_changes", "GET", "/changes", ""},
 		{"get_workspace", http.MethodGet, "/workspace/overview", ""},
+		{"get_working_copy_update", http.MethodGet, genhighbayhttp.GetWorkingCopyUpdateHighbayPath(copyUpdate), ""},
+		{"get_working_copy_update_file", http.MethodGet,
+			genhighbayhttp.GetWorkingCopyUpdateFileHighbayPath(copyUpdate, "Z28ubW9k"), ""},
+		{"resolve_working_copy_update", http.MethodPost, genhighbayhttp.ResolveWorkingCopyUpdateHighbayPath(copyUpdate),
+			`{"resolution":"release"}`},
 		{"run_baseline_check", http.MethodPost, "/workspace/adoption/baseline", fmt.Sprintf(`{"commit":%q}`, commit)},
 		{"rerun_baseline_check", http.MethodPost, "/workspace/adoption/baseline/rerun", `{"op_id":"0123456789abcdef0123456789abcdef"}`},
 		{"retry_check_cleanup", http.MethodPost,

@@ -22,6 +22,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -170,7 +171,13 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.CheckHelper = daemon.checkHelper(t)
+		opts.TracerProvider = provider
+	})
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
 	card := confirmStudioChange(t, cp, "chg-toctou", head, twoFiles, goMod, twoDeps, twoEval)
@@ -300,13 +307,26 @@ exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
 		}
 	})
 
+	beforeUpdate := len(recorder.Ended())
 	updRes, err := cp.UpdateDependencies(builderCtx)
 	mu.Lock()
 	mutateGoMod = nil
 	mu.Unlock()
 	require.NoError(t, err)
-	assert.Contains(t, updRes.Message, "could not rebase automatically")
+	assert.Contains(t, updRes.Message, "Changes on "+testwriter.SliceBranch(1, "alpha")+" prevent moving")
+	assert.Contains(t, updRes.Message, "then call get_builder_assignment")
+	assert.NotContains(t, updRes.Message, "call update_dependencies")
 	assert.Empty(t, updRes.FilesWritten, "dirty working copy has not received the new base")
+	assert.Equal(t, afterCommit, productionBuildGit(t, assign.WorkingFolder, "rev-parse", "HEAD"))
+	assertFileContent(t, wipPath, "package alpha\nconst WIP = true\n")
+	spans := slices.DeleteFunc(recorder.Ended()[beforeUpdate:], func(span sdktrace.ReadOnlySpan) bool {
+		return span.Name() != "highbay.controlplane.update_dependencies"
+	})
+	require.Len(t, spans, 1)
+	assert.Equal(t, codes.Unset, spans[0].Status().Code)
+	for _, event := range spans[0].Events() {
+		assert.NotEqual(t, "exception", event.Name)
+	}
 
 	afterUpdBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)

@@ -178,8 +178,9 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 		ctx, role, sliceBranch, targetBase, location.Implementation, priorBases, c.copyJournal(saved, sl.WorkerSlot),
 	)
 	if err != nil {
+		const nextAfterReview = "After the owner resolves the hold, call get_builder_assignment."
 		if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
-			return genhighbay.MakeWorkingCopyBusy(testwriter.ErrCopyAdvanceInterrupted)
+			return genhighbay.MakeWorkingCopyBusy(fmt.Errorf("%w. %s", testwriter.ErrCopyAdvanceInterrupted, nextAfterReview))
 		}
 		var collision *testwriter.IgnoredAdvanceCollision
 		if errors.As(err, &collision) {
@@ -191,7 +192,7 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 			if !recorded {
 				return builderAssignmentChanged()
 			}
-			return genhighbay.MakeWorkingCopyBusy(collision)
+			return genhighbay.MakeWorkingCopyBusy(fmt.Errorf("%w %s", collision, nextAfterReview))
 		}
 		return err
 	}

@@ -260,6 +260,8 @@ func TestPublishedDependencyBaseKeepsAnIgnoredDraft(t *testing.T) {
 	message := cp.adoptDependencyBase(builder, ready, saved, []string{draftPath}, res)
 	<-cp.builderSlotTurns[0]
 	assert.Contains(t, message, "Ignored files block the update")
+	assert.Contains(t, message, "After the owner resolves the hold, call get_builder_assignment")
+	assert.NotContains(t, message, "call update_dependencies")
 	assert.Empty(t, res.FilesWritten)
 	after := mustOpenBuildFile(t, cp)
 	require.Len(t, after.Targets, 2)
