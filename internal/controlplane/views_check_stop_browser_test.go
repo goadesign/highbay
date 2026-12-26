@@ -283,8 +283,10 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 		}
 	})
 	ps.act("release-stop", release)
-	// The person's Start sends the request to the Architect once.
+	// The person's Start sends the request to the Architect once. Start answers
+	// once the delivery is saved and sends the notice as background work.
 	ps.act("check-delivered", func() {
+		cp.work.wait(checkWork)
 		brief, found := savedRequest()
 		if !found || !assert.NotNil(t, brief.Delivery, "the person's start authorized the request") {
 			return
