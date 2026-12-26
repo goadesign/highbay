@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -70,7 +69,7 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			opts := Options{WorkspaceDir: t.TempDir(), CardsDir: t.TempDir(), Team: team}
 			cp := newBuildControlPlane(t, opts)
 			tests := &standInCopy{check: accepting}
-			openTests := func(context.Context, string, scaffold.Layout) (buildCopy, error) { return tests, nil }
+			openTests := func(context.Context, string) (buildCopy, error) { return tests, nil }
 			cp.buildCopyFactory = openTests
 			user := asCaller(owner, CallerUser)
 			card := buildableChange(t, cp, "chg")

@@ -1426,8 +1426,8 @@ assignment, and again at each report, `Checker.Prepare` and `Checker.Check` in
 [`internal/testwriter/check.go`](../internal/testwriter/check.go) read the
 contract files of the base commit, render `eval/design/story_tests.go` from the
 build's saved Story, and generate `eval/gen/` with `GenerateSuite`: the
-evaluation packages, `eval/gen/topology/cluster_gen.go` and
-`eval/gen/cmd/<system>-evals/main.go`. Prepare writes them into
+evaluation packages, `eval/gen/topology/cluster_gen.go` and the
+[evaluator command](REFERENCE.md#system-test-module). Prepare writes them into
 `.highbay-tests`; Check writes them into its private copy, so the Tester
 cannot change what is required. An accepted-tests commit records every file
 the check built, including the regenerated Story table and `eval/gen/`, so a
@@ -1537,7 +1537,7 @@ changes a design dependency's archive or the contents of a local package the
 design imports, or when the import guard reports a finding against the base
 commit's inventory. A run that uses the project's Highbay test suite builds
 the command packages recorded in the base commit's `gen/highbay_imports.json`
-and the test program `eval/gen/cmd/<system>-evals` from the tests commit.
+and the [evaluator command](REFERENCE.md#system-test-module) from the tests commit.
 For example, a service whose existing main is in `services/orders-api/cmd/run`
 keeps that command path. A configured evaluator supplies its own build and
 startup commands. Before Highbay compiles the project's test program, it

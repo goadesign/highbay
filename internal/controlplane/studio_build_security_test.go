@@ -29,7 +29,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -1525,7 +1524,7 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 
 		var checkedBase string
 		var carriedAtCheck string
-		rCP.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+		rCP.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 			return &standInCopy{
 				check: func(context.Context, int) (testwriter.Verdict, error) {
 					checkedBase = productionBuildGit(t, testsDir, "rev-parse", "HEAD")

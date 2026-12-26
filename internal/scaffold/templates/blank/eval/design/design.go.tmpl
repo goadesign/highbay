@@ -11,7 +11,7 @@ import (
 	"goa.design/goa/v3/dsl"
 )
 
-var _ = Suite("[[.Name]]_acceptance", func() {
+var _ = Suite("[[if .Adopted]]acceptance[[else]][[.Name]]_acceptance[[end]]", func() {
 	dsl.Description("Checks that the system starts and runs its designed workflows.")
 	dsl.Timeout("1m")
 [[ if not .Adopted ]]

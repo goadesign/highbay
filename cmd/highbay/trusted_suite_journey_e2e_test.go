@@ -24,6 +24,7 @@ import (
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -156,7 +157,7 @@ func writeStarterVerification(t *testing.T, workspace, dir, modulePath, suiteCom
 		"suite_repo":       dir,
 		"suite_commit":     suiteCommit,
 		"suite_module":     scaffold.SuiteDir,
-		"suite_command":    layout.GeneratedSuiteCommand(),
+		"suite_command":    designeval.SuiteCommandPackage(modulePath),
 		"timeout":          defaultProjectVerifyTimeout.String(),
 	})
 	require.NoError(t, err)

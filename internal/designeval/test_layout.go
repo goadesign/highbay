@@ -1,5 +1,5 @@
-// This file defines the module and command paths shared by the local starter
-// and the C4 evaluator generator. The generator compiles it inside its own
+// This file defines the module and command paths shared by Highbay and the
+// system's evaluator generator. The generator compiles it inside its own
 // harness, so these rules depend only on the standard library.
 package designeval
 
@@ -20,8 +20,7 @@ const (
 
 // ValidServiceName reports whether name can name a service in Highbay's layout:
 // lowercase ASCII letters and digits, starting with a letter, and neither a Go
-// keyword nor main. The service module's path ends in it, and the program the
-// generator writes for its test module is named after it.
+// keyword nor main. Existing evaluator commands also use this naming rule.
 func ValidServiceName(name string) bool {
 	if name == "main" || !token.IsIdentifier(name) {
 		return false
@@ -34,27 +33,21 @@ func ValidServiceName(name string) bool {
 	return true
 }
 
-// TestModuleService returns the service whose Highbay test module has the path
-// modulePath, <service module>/eval, and whether modulePath is one: its last
-// element is TestModuleDir and the element before it is a ValidServiceName.
-// For example, example.com/shop/eval gives shop.
-func TestModuleService(modulePath string) (string, bool) {
-	serviceModule, dir := path.Split(modulePath)
-	if dir != TestModuleDir || serviceModule == "" {
-		return "", false
-	}
-	service := path.Base(serviceModule)
-	if !ValidServiceName(service) {
-		return "", false
-	}
-	return service, true
+// TestModulePath returns the Go module declared by the adjacent test module.
+// For example, the tests for example.com/shop use example.com/shop/eval.
+func TestModulePath(parentModule string) string {
+	return parentModule + "/" + TestModuleDir
 }
 
 // SuiteCommandPackage returns the package, relative to the test module, of
-// the program the generator writes for service's test module: the suite
-// command that builds the module's evaluation suite from the generated tests
-// and the author's acceptance package. For example, shop gives
-// ./gen/cmd/shop-evals.
-func SuiteCommandPackage(service string) string {
-	return "./gen/cmd/" + service + "-evals"
+// the evaluator program for a validated parent module. Existing service-shaped
+// names keep their package (example.com/shop gives ./gen/cmd/shop-evals).
+// Other modules use ./gen/cmd/highbay-evals. The program gets the project's
+// actual services from its generated topology.
+func SuiteCommandPackage(parentModule string) string {
+	name := path.Base(parentModule)
+	if ValidServiceName(name) {
+		return "./gen/cmd/" + name + "-evals"
+	}
+	return "./gen/cmd/highbay-evals"
 }
