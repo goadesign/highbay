@@ -145,7 +145,7 @@ export interface WorkspaceOverlaysProps {
   answerHandoff?: AnswerHandoff;
   proposalArrival?: ProposalArrival;
   actionAvailability: WorkspaceActionAvailability;
-  buildBusy: boolean;
+  buildAvailability: WorkspaceActionAvailability;
   buildToPause: PausableBuild | undefined;
   onClosePauseBuild: () => void;
   verdictSetAside: SetAsideSelection | undefined;
@@ -239,7 +239,7 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
-  actionAvailability, buildBusy, buildToPause,
+  actionAvailability, buildAvailability, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
@@ -397,7 +397,7 @@ export function WorkspaceOverlays({
       <span key={proposalStatusKey} id="proposal-update-status" className="highbay-visually-hidden" role="status" />
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival}
         workspace={workspace} selected={selected} />}
-      <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
+      <PauseBuildDialog build={buildToPause} availability={buildAvailability} onClose={onClosePauseBuild} />
       {evidence?.kind === "output" ? (
         <BaselineOutputPane
           key={adoption.evidenceVersion}
@@ -456,7 +456,7 @@ export function WorkspaceOverlays({
         onClose={adoption.closeCleanupStoryReport}
         onRetry={adoption.retryCleanupStoryReport}
       />
-      <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
+      <SetAsideDialog selection={verdictSetAside} availability={buildAvailability} onClose={onCloseVerdictSetAside} />
       <CopyRecoveryDialog
         id="highbay-workspace-editable-file"
         title="Copy file path"
