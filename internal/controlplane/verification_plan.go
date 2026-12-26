@@ -336,7 +336,7 @@ func (c *ControlPlane) checkBuildCommit(
 	if ownBranch == branches[1] {
 		expectedBase = saved.testsBaseCommit()
 	}
-	return testwriter.CheckBuildCommit(work, workspace, commit, ownBranch, expectedBase, branches, recorded)
+	return testwriter.CheckBuildCommit(work, workspace, commit, ownBranch, expectedBase, saved.AttemptID, branches, recorded)
 }
 
 // candidateDesignRefusal names differing candidate files and the builder's

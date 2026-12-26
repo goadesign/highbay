@@ -1,5 +1,4 @@
-// This file tests the ownership recheck when a checked Studio slice is
-// carried onto a new base generation.
+// This file tests the Git facts used to carry service work to a new Studio base.
 package controlplane
 
 import (
@@ -11,7 +10,91 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testwriter"
 )
+
+// TestQueuedStudioBranchesSupplyEditingBases keeps existing branches on their
+// bases, recovers the base of a reintroduced service, and distinguishes a
+// never-started service from a branch whose commit Git could not read.
+func TestQueuedStudioBranchesSupplyEditingBases(t *testing.T) {
+	repo := t.TempDir()
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/shop\n"})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	g0 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	g1 := commitStudioMutation(t, repo, g0, testwriter.BaseBranch(1, 1), map[string]string{"first": "g1\n"})
+	g2 := commitStudioMutation(t, repo, g1, testwriter.BaseBranch(1, 2), map[string]string{"second": "g2\n"})
+	productionBuildGit(t, repo, "branch", testwriter.SliceBranch(1, "stock"), g0)
+	productionBuildGit(t, repo, "branch", testwriter.SliceBranch(1, "orders"), g1)
+	productionBuildGit(t, repo, "branch", testwriter.SliceBranch(2, "never_started"), g1)
+	saved := buildFile{
+		Number: 1, BaseGeneration: 2, BaseCommits: map[int]string{0: g0, 1: g1, 2: g2},
+		Slices: []sliceAssignment{
+			{ServiceKey: "stock", State: "queued"},
+			{ServiceKey: "packing", State: "queued", PendingBaseGen: new(2)},
+		},
+	}
+	next := studioSlicesForTarget(saved.Slices, []string{"stock", "packing", "orders", "never_started"})
+	bases, err := queuedEditingBaseGenerations(t.Context(), repo, saved, next)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"stock": 0, "orders": 1}, bases)
+
+	t.Run("unrelated_history", func(t *testing.T) {
+		outside := productionBuildGit(t, repo, "commit-tree", "-m", "Unrelated history", "HEAD^{tree}")
+		productionBuildGit(t, repo, "branch", testwriter.SliceBranch(1, "outside"), outside)
+		_, err := queuedEditingBaseGenerations(t.Context(), repo, saved, []sliceAssignment{
+			{ServiceKey: "outside", State: "queued"},
+		})
+		require.ErrorContains(t, err, "does not contain a saved build base")
+	})
+	t.Run("malformed_ref", func(t *testing.T) {
+		branch := testwriter.SliceBranch(1, "broken")
+		writeWorkspaceFiles(t, repo, map[string]string{".git/refs/heads/" + branch: "broken\n"})
+		_, err := queuedEditingBaseGenerations(t.Context(), repo, saved, []sliceAssignment{
+			{ServiceKey: "broken", State: "queued"},
+		})
+		require.ErrorContains(t, err, branch)
+	})
+}
+
+// TestAgreedTargetCarriesOnlyTheCheckedBranchTip checks the original editing
+// commit before carrying a separately retained result to an agreed target.
+func TestAgreedTargetCarriesOnlyTheCheckedBranchTip(t *testing.T) {
+	repo := t.TempDir()
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/shop\n"})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	source := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	branch := testwriter.SliceBranch(1, "orders")
+	productionBuildGit(t, repo, "branch", branch, source)
+	rechecked := commitStudioMutation(t, repo, source, "result", map[string]string{"go.mod": "module example.com/shop\n// g1\n"})
+	slice := sliceAssignment{
+		ServiceKey: "orders", SliceCommit: rechecked,
+		SourceBranch: &checkedSliceSource{Commit: source, BaseGeneration: 0},
+	}
+
+	available, err := checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.True(t, available, "the detached editing branch still holds the checked source")
+	copy, err := testwriter.MakeCopy(t.Context(), repo, testwriter.BuilderRole, branch, source)
+	require.NoError(t, err)
+	available, err = checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.False(t, available, "an attached branch stays with its Builder")
+
+	writeWorkspaceFiles(t, copy.Project(), map[string]string{"services/orders/later.go": "package orders\n"})
+	productionBuildGit(t, copy.Project(), "add", "--", "services/orders/later.go")
+	productionBuildGit(t, copy.Project(), "commit", "-m", "Save later Orders work")
+	later := productionBuildGit(t, copy.Project(), "rev-parse", "HEAD")
+	productionBuildGit(t, copy.Project(), "switch", "--detach", later)
+	available, err = checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.False(t, available, "the later commit is not part of the checked result")
+	assert.Equal(t, later, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+branch))
+
+	slice.ServiceKey = "missing"
+	available, err = checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.False(t, available, "the carry never invents a missing editing branch")
+}
 
 // TestStudioSliceCarriedOntoANewBaseNamesItsDisallowedPaths carries a slice
 // whose project command sits at the module root onto a new base. The edit to

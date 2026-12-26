@@ -13,6 +13,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -49,7 +51,26 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute},
 	})
 	card := buildableChange(t, cp, "chg-mixed-public-repair")
-	g0 := strings.Repeat("1", 40)
+	repo := cp.currentWorkspaceDir()
+	g0 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	const implementation = "services/intake/service.go"
+	files := map[string]string{implementation: "package intake\nconst Work = 1\n"}
+	branch := testwriter.SliceBranch(1, "intake")
+	source := commitStudioMutation(t, repo, g0, branch, files)
+	_, err := testwriter.MakeCopy(t.Context(), repo, testwriter.BuilderSlotRole(1), branch, source)
+	require.NoError(t, err)
+	baseManifest := productionBuildGit(t, repo, "show", g0+":go.mod")
+	inventory := make(importguard.Inventory)
+	for _, service := range []string{"intake", "triage", "audit"} {
+		inventory[service] = importguard.Service{ServiceLocation: importguard.HighbayServiceLocation(service),
+			ServicePackage: "gen/" + service, Generated: []string{}, Clients: []string{}}
+	}
+	imports, err := json.Marshal(inventory)
+	require.NoError(t, err)
+	g1 := commitStudioMutation(t, repo, g0, testwriter.BaseBranch(1, 1), map[string]string{
+		"go.mod": baseManifest + "\n// first dependency base\n", importguard.InventoryPath: string(imports),
+	})
+	proof := commitStudioMutation(t, repo, g1, "checked-intake", files)
 	assembled := strings.Repeat("2", 40)
 	testsCommit := strings.Repeat("3", 40)
 	startedAt := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)
@@ -112,7 +133,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		TestWriter:         testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: t1, Read: true},
 		AttemptID:          "attempt-mixed",
 		BaseGeneration:     1,
-		BaseCommits:        map[int]string{0: g0, 1: g0},
+		BaseCommits:        map[int]string{0: g0, 1: g1},
 		AssembledCommit:    assembled,
 		WorkerSlots: []savedBuilderWorkerSlot{
 			{Slot: 1, Handle: "builder-1"},
@@ -122,8 +143,9 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		Slices: []sliceAssignment{
 			{
 				ServiceKey: "intake", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
-				BaseGeneration: 1, SliceCommit: strings.Repeat("4", 40), TreeDigest: strings.Repeat("5", 40),
+				BaseGeneration: 1, SliceCommit: proof, TreeDigest: productionBuildGit(t, repo, "rev-parse", proof+"^{tree}"),
 				ProofDigest: strings.Repeat("6", 64), LastCheckAt: &t1, Read: true,
+				SourceBranch: &checkedSliceSource{Commit: source, BaseGeneration: 0},
 			},
 			{
 				ServiceKey: "triage", State: "checked", WorkerSlot: 2, WorkerHandle: "builder-2",
@@ -138,6 +160,11 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 	}
 	targetID := addVerificationTargetFixture(t, &baseSaved)
+	firstTargetID, err := newStudioAttemptID()
+	require.NoError(t, err)
+	firstTarget := baseSaved.Targets[0]
+	firstTarget.ID, firstTarget.BaseCommit = firstTargetID, g0
+	baseSaved.Targets = append([]publishedBuildTarget{firstTarget}, baseSaved.Targets...)
 
 	strPtr := func(s string) *string { return &s }
 	sysEval := &designeval.SystemEvaluation{
@@ -226,7 +253,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			Request: verifyrun.Request{
 				RunID: runID, Owner: ownerPrincipal.ID, ChangeID: card.ChangeID, AcceptedAt: accepted,
 				Plan: verify.Plan{
-					CandidateCommit: assembled, BaseCommit: g0, RequestRevision: card.RequestRevision,
+					CandidateCommit: assembled, BaseCommit: g1, RequestRevision: card.RequestRevision,
 					SuiteCommit: testsCommit, Tests: verify.TestsWritten, ReportDir: reportDir,
 				},
 				StoryContext: verifyrun.StoryContext{
@@ -301,6 +328,12 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	// record.systemEval conclusively binds intake_accepts_alert ONLY to intake.
 	// Both intake and triage reopen; clean unrelated audit stays checked.
 	saveState(baseSaved, sysEval)
+	checkedFiles, err := cp.ListServiceCommitFiles(asCaller(ownerPrincipal.ID, CallerUser), &genhighbay.ListServiceCommitFilesPayload{
+		TargetID: genhighbay.BuildTargetID(targetID), ServiceKey: "intake",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.RepositoryCommit(g1), checkedFiles.Base)
+	assert.Equal(t, genhighbay.RepositoryCommit(proof), checkedFiles.Commit)
 	mixedConclusive := makeMixedRun(strings.Repeat("2", 32), startedAt.Add(5*time.Minute), []eval.ScenarioReport{
 		{
 			ID: "triage_panic", StartedAt: startedAt.Add(5 * time.Minute), Passed: false,
@@ -328,8 +361,36 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, "active", reopenedNarrow.Slices[0].State, "intake must reopen via Story flow ownership")
+	assert.Nil(t, reopenedNarrow.Slices[0].SourceBranch, "the reopened slice no longer owns a proof")
+	require.NotNil(t, reopenedNarrow.Slices[0].PendingBaseGen, "repair must carry the source branch before delivering its assignment")
+	assert.Equal(t, reopenedNarrow.BaseGeneration, *reopenedNarrow.Slices[0].PendingBaseGen)
+	assert.Nil(t, reopenedNarrow.Slices[1].PendingBaseGen, "a direct check already used the current branch")
 	assert.Equal(t, "active", reopenedNarrow.Slices[1].State, "triage must reopen via its recorded implementation path")
 	assert.Equal(t, "checked", reopenedNarrow.Slices[2].State, "unrelated clean audit stays checked")
+
+	assertEditingBase := func(t *testing.T, latestTarget string) {
+		t.Helper()
+		owner := asCaller(ownerPrincipal.ID, CallerUser)
+		page, err := cp.ListBuildWorkingCopyFiles(owner, &genhighbay.ListBuildWorkingCopyFilesPayload{
+			TargetID: genhighbay.BuildTargetID(latestTarget), ServiceKey: "intake",
+		})
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.RepositoryCommit(g0), page.Base, "the checkout uses the original editing base")
+		assert.Equal(t, genhighbay.RepositoryCommit(source), page.Head)
+		_, compared := page.Committed.State.AsCompared()
+		assert.True(t, compared, "Build compares the committed files in the open checkout")
+		assert.True(t, slices.ContainsFunc(page.Files, func(file *genhighbay.WorkingCopyFile) bool {
+			return file.Name == implementation && file.CommittedStatus == "A"
+		}), "the work the Builder committed is listed")
+		progress := mustStartedBuild(t, cp, owner, card.ChangeID)
+		require.NotEmpty(t, progress.Slices)
+		assert.Equal(t, 0, progress.Slices[0].BaseGeneration)
+		assert.Equal(t, new(genhighbay.BuildTargetID(firstTargetID)), progress.Slices[0].AdoptedTargetID)
+		assert.Equal(t, new("waiting"), progress.Slices[0].UpdateState)
+	}
+	t.Run("repair_keeps_original_editing_base", func(t *testing.T) {
+		assertEditingBase(t, targetID)
+	})
 
 	t.Run("reply refuses a new repair generation for the same Builder", func(t *testing.T) {
 		owner := asCaller(ownerPrincipal.ID, CallerUser)
@@ -348,13 +409,47 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, payload.Text, posted.Text)
 
+		opened, err := cp.saveSliceBase(reopenedNarrow, 1, "intake", reopenedNarrow.BaseGeneration)
+		require.NoError(t, err)
+		require.Nil(t, opened.Slices[0].PendingBaseGen)
+		opened.Slices[0].Read = true
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &opened})
+		posted, err = cp.SendTeamMessage(owner, payload)
+		require.NoError(t, err, "adopting the same repair base keeps its reply address before delivery")
+		require.Equal(t, payload.Text, posted.Text)
+
+		// A check finishing during a dependency update reissues the work
+		// immediately, even while the server is still preparing the new base.
+		pending := opened
+		pending.Slices = slices.Clone(opened.Slices)
+		nextGen := opened.BaseGeneration + 1
+		pending.PendingBaseGen = &pendingBaseGeneration{Generation: nextGen, GoMod: baseManifest}
+		check := &genhighbay.ProjectCheckCompleted{}
+		cp.mu.Lock()
+		advanceErr := cp.advanceSlicePendingBaseGenLocked(&pending, 1, "intake", check)
+		cp.mu.Unlock()
+		require.NoError(t, advanceErr)
+		assert.Equal(t, []genhighbay.BuilderNextAction{"check_project"}, check.NextActions)
+		waiting, err := studioSliceNotice(pending, pending.Slices[0], builder.Handle)
+		require.NoError(t, err)
+		assert.True(t, waiting.Unread())
+		assert.Empty(t, waiting.NoticeKind)
+		assert.NotEqual(t, builder.Generation, waiting.Generation)
+		posted, err = cp.SendTeamMessage(owner, payload)
+		assertRefused(t, err, "conflict")
+		assert.Nil(t, posted)
+
 		// Publishing a new base changes the assignment while keeping the
 		// originating failed run, service, and registered handle.
-		reassigned := reopenedNarrow
-		reassigned.BaseGeneration++
-		reassigned.BaseCommits = maps.Clone(reopenedNarrow.BaseCommits)
-		reassigned.BaseCommits[reassigned.BaseGeneration] = strings.Repeat("b", 40)
+		reassigned := pending
+		reassigned.Slices = slices.Clone(pending.Slices)
+		reassigned.BaseCommits = maps.Clone(pending.BaseCommits)
+		applyCommittedBaseGeneration(&reassigned, nextGen, strings.Repeat("b", 40), -1, nil, nil)
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &reassigned})
+		published, err := studioSliceNotice(reassigned, reassigned.Slices[0], builder.Handle)
+		require.NoError(t, err)
+		assert.True(t, published.Unread())
+		assert.Equal(t, waiting.Generation, published.Generation)
 		current, err := cp.verificationRepairBuilder(reassigned, &recWithEval, mixedConclusive, "intake_accepts_alert")
 		require.NoError(t, err)
 		require.NotNil(t, current)
@@ -374,7 +469,77 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				posts++
 			}
 		}
-		assert.Equal(t, 1, posts)
+		assert.Equal(t, 2, posts)
+	})
+
+	g2 := commitStudioMutation(t, repo, g1, testwriter.BaseBranch(1, 2),
+		map[string]string{"go.mod": baseManifest + "\n// second dependency base\n"})
+	t.Run("failed_second_carry_keeps_original_editing_base", func(t *testing.T) {
+		advanced := baseSaved
+		advanced.BaseCommits = maps.Clone(baseSaved.BaseCommits)
+		advanced.Slices = slices.Clone(baseSaved.Slices)
+		applyCommittedBaseGeneration(&advanced, 2, g2, -1, map[string]transplantedSliceOutcome{
+			"intake": {finding: "Intake needs a repair on the second dependency base."},
+		}, nil)
+		latest := baseSaved.Targets[1]
+		id, err := newStudioAttemptID()
+		require.NoError(t, err)
+		latest.ID, latest.BaseCommit = id, g2
+		latest.Cause = buildTargetDependencies
+		advanced.Targets = append(slices.Clone(baseSaved.Targets), latest)
+		saveState(advanced, sysEval)
+		assertEditingBase(t, latest.ID)
+	})
+
+	t.Run("a_second_passing_carry_preserves_the_source_when_the_next_one_fails", func(t *testing.T) {
+		secondProof := commitStudioMutation(t, repo, g2, "checked-intake-again", files)
+		advanced := baseSaved
+		advanced.BaseCommits = maps.Clone(baseSaved.BaseCommits)
+		advanced.Slices = slices.Clone(baseSaved.Slices)
+		g2Proof := transplantedSliceOutcome{
+			passed: true, sliceCommit: g2, proofDigest: "second check",
+			treeDigest: productionBuildGit(t, repo, "rev-parse", g2+"^{tree}"),
+		}
+		applyCommittedBaseGeneration(&advanced, 2, g2, -1, map[string]transplantedSliceOutcome{
+			"intake": {
+				passed: true, sliceCommit: secondProof, proofDigest: "second check",
+				treeDigest: productionBuildGit(t, repo, "rev-parse", secondProof+"^{tree}"),
+			},
+			"triage": g2Proof,
+			"audit":  g2Proof,
+		}, nil)
+		require.NotNil(t, advanced.Slices[0].SourceBranch)
+		assert.Equal(t, checkedSliceSource{Commit: source, BaseGeneration: 0}, *advanced.Slices[0].SourceBranch)
+		second := baseSaved.Targets[1]
+		secondID, err := newStudioAttemptID()
+		require.NoError(t, err)
+		second.ID, second.BaseCommit, second.Cause = secondID, g2, buildTargetDependencies
+		advanced.Targets = append(slices.Clone(baseSaved.Targets), second)
+		g3 := commitStudioMutation(t, repo, g2, testwriter.BaseBranch(1, 3),
+			map[string]string{"go.mod": baseManifest + "\n// third dependency base\n"})
+		g3Proof := transplantedSliceOutcome{
+			passed: true, sliceCommit: g3, proofDigest: "third check",
+			treeDigest: productionBuildGit(t, repo, "rev-parse", g3+"^{tree}"),
+		}
+		applyCommittedBaseGeneration(&advanced, 3, g3, -1, map[string]transplantedSliceOutcome{
+			"intake": {finding: "Intake needs a repair on the third dependency base."},
+			"triage": g3Proof,
+			"audit":  g3Proof,
+		}, nil)
+		latest := baseSaved.Targets[1]
+		id, err := newStudioAttemptID()
+		require.NoError(t, err)
+		latest.ID, latest.BaseCommit = id, g3
+		latest.Cause = buildTargetDependencies
+		advanced.Targets = append(advanced.Targets, latest)
+		saveState(advanced, sysEval)
+		assertEditingBase(t, latest.ID)
+
+		assignment, err := getBuilderMaterial(cp, WithPrincipal(t.Context(), ownerPrincipal))
+		require.NoError(t, err)
+		assert.Equal(t, new(3), assignment.BaseGeneration)
+		assert.Equal(t, branch, productionBuildGit(t, assignment.WorkingFolder, "branch", "--show-current"))
+		assertFileContent(t, filepath.Join(assignment.WorkingFolder, implementation), files[implementation])
 	})
 
 	// Case 3: Unpathed failure on a Story flow that publishes a Pulse event

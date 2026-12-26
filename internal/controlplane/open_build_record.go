@@ -220,14 +220,17 @@ type (
 		WorkerSlot int `json:"worker_slot"`
 		// WorkerHandle is the Chorus handle of the Builder worker assigned to this slice.
 		WorkerHandle string `json:"worker_handle,omitempty"`
-		// BaseGeneration is the highbay/base-<n>-g<k> generation this slice targets or verified against.
+		// BaseGeneration names the editing base while working, or the checked base when finished.
 		BaseGeneration int `json:"base_generation"`
-		// PendingBaseGen is set when BaseGeneration advanced while this slice was active.
+		// PendingBaseGen names the newer base the editing branch still needs to join.
 		PendingBaseGen *int `json:"pending_base_gen,omitempty"`
 		// Read records whether the assigned Builder read this slice assignment at BaseGeneration.
 		Read bool `json:"read"`
-		// SliceCommit is the verified Git commit on highbay/build-<n>-<service_key> when State is "checked".
+		// SliceCommit is the verified Git commit when State is "checked".
 		SliceCommit string `json:"slice_commit,omitempty"`
+		// SourceBranch holds the editing commit and base when the checked
+		// work has moved to a newer base and the editing branch has stayed.
+		SourceBranch *checkedSliceSource `json:"source_branch,omitempty"`
 		// TreeDigest is the Git tree OID of SliceCommit when State is "checked".
 		TreeDigest string `json:"tree_digest,omitempty"`
 		// ProofDigest binds (AttemptID, BaseGeneration, ServiceKey, SliceCommit, TreeDigest, OpID).
@@ -247,6 +250,14 @@ type (
 		// LastCheckPassed and LastCheckAt record the latest check_project on this slice.
 		LastCheckPassed *bool      `json:"last_check_passed,omitempty"`
 		LastCheckAt     *time.Time `json:"last_check_at,omitempty"`
+	}
+
+	// checkedSliceSource identifies the original editing branch state for a carried check.
+	checkedSliceSource struct {
+		// Commit is the exact editing commit that supplied the checked work.
+		Commit string `json:"commit"`
+		// BaseGeneration is the base Highbay had recorded for that commit.
+		BaseGeneration int `json:"base_generation"`
 	}
 
 	// sliceCheckFailure records the bounded message and total findings of a
@@ -302,6 +313,22 @@ func (b buildFile) CurrentBaseCommit() string {
 		return c
 	}
 	return b.Base
+}
+
+// UnmarshalJSON requires an explicit editing base even when the generation is zero.
+func (s *checkedSliceSource) UnmarshalJSON(data []byte) error {
+	var source struct {
+		Commit         string `json:"commit"`
+		BaseGeneration *int   `json:"base_generation"`
+	}
+	if err := json.Unmarshal(data, &source); err != nil {
+		return err
+	}
+	if source.BaseGeneration == nil {
+		return errors.New("a checked slice source_branch requires base_generation")
+	}
+	*s = checkedSliceSource{Commit: source.Commit, BaseGeneration: *source.BaseGeneration}
+	return nil
 }
 
 // decodeOpenBuild rejects trailing data and inconsistent build
@@ -469,6 +496,13 @@ func validateStudioOpenBuild(saved buildFile) error {
 			(sl.State != "needs_changes" || failure.Count < 1 || failure.Message == "" ||
 				len(failure.Message) > maxSliceFailureMessageBytes) {
 			return errors.New("a failed slice check requires a needs_changes slice, a positive count, and a bounded message")
+		}
+		if source := sl.SourceBranch; source != nil && (sl.State != "checked" ||
+			!commitIDPattern.MatchString(source.Commit) || len(source.Commit) != len(sl.SliceCommit) ||
+			source.Commit == sl.SliceCommit || source.BaseGeneration < 0 ||
+			source.BaseGeneration >= sl.BaseGeneration ||
+			!commitIDPattern.MatchString(saved.BaseCommits[source.BaseGeneration])) {
+			return errors.New("a checked slice source_branch requires a distinct editing commit and an earlier saved base")
 		}
 		switch sl.State {
 		case "queued":
