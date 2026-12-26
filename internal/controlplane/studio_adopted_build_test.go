@@ -367,8 +367,8 @@ type Service = beta.Service
 	return repo, cp, files, manifests, project
 }
 
-// TestAdoptionSeedsTestModuleBeforeFirstBuild follows the saved browser brief
-// through the Architect's draft, Agreement, the first Build and Tester delivery.
+// TestAdoptionSeedsTestModuleBeforeFirstBuild follows a browser brief for an
+// existing Goa package through the draft, Agreement, Build and Tester delivery.
 func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	t.Parallel()
 	checkGo := newFakeCheckGo(t)
@@ -382,9 +382,14 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 		opts.ObserveWorkspace = ObserveLocalWorkspace
 		opts.HighbayVersion = runtimeVersion
 	})
+	const entryDir = "api/public"
+	const entry = entryDir + "/design.go"
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, entryDir), 0o700))
+	productionBuildGit(t, repo, "mv", "--", "design/design.go", entry)
 	productionBuildGit(t, repo, "rm", "-r", "--", "eval")
-	productionBuildGit(t, repo, "commit", "-m", "Adopt the system before adding a test module")
+	productionBuildGit(t, repo, "commit", "-m", "Keep the public API without a test module")
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	branch := productionBuildGit(t, repo, "symbolic-ref", "--short", "HEAD")
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
 	tester := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
@@ -405,6 +410,17 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 
+	// A different checkout cannot supply the package to the approved Start.
+	productionBuildGit(t, repo, "switch", "-c", "move-api-after-start")
+	const movedDir = "api/moved"
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, movedDir), 0o700))
+	productionBuildGit(t, repo, "mv", "--", entry, movedDir+"/design.go")
+	productionBuildGit(t, repo, "commit", "-m", "Move the API after Start")
+	_, err = cp.RefreshStory(guide)
+	require.Error(t, err)
+	assert.NoDirExists(t, filepath.Join(repo, draftFolderName))
+	productionBuildGit(t, repo, "switch", branch)
+
 	const occupied = "eval/README.md"
 	writeWorkspaceFiles(t, repo, map[string]string{occupied: "This package belongs to the project."})
 	_, err = cp.UpdateDraft(guide)
@@ -417,10 +433,15 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 
 	draft, err := cp.UpdateDraft(guide)
 	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(draft.DraftFolder, entry))
+	assert.NoFileExists(t, filepath.Join(draft.DraftFolder, "services/alpha-api/service.go"))
 	seedModule, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "go.mod"))
 	require.NoError(t, err)
 	assert.Contains(t, string(seedModule), "module "+modulePath+"/eval")
 	assert.Contains(t, string(seedModule), "github.com/goadesign/highbay "+runtimeVersion)
+	seedDesign, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "design", "design.go"))
+	require.NoError(t, err)
+	assert.Contains(t, string(seedDesign), `_ "`+modulePath+"/"+entryDir+`"`)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	const spec = "docs/design/alpha.md"
@@ -490,6 +511,9 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	startup, ok := outcome.Work.AsStartup()
 	require.True(t, ok, "Tester got %s", outcome.Work.Kind())
 	assert.Equal(t, "services/alpha-api/cmd/run", startup.Commands["alpha"])
+	_, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, entry)
+	require.NoError(t, err)
+	assert.True(t, found, "the Build base includes the selected Goa entry")
 	published, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, "eval/go.mod")
 	require.NoError(t, err)
 	require.True(t, found)

@@ -916,6 +916,9 @@ a single package declaring Goa services. Two candidate entry packages
 require an established `design/` package. Packages in nested Go modules
 have their own generation commands.
 
+[Adoption](HOW_IT_WORKS.md#existing-go-and-goa-repositories) applies the
+same selection to the committed module the project owner chose.
+
 In a system, generation also uses `services/<svc>/design/` and `diagram/`.
 Highbay replaces each file it generates and keeps other
 regular files at any depth, even in the same package as generated code.

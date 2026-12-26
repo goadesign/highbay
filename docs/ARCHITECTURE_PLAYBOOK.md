@@ -962,6 +962,11 @@ Discover groups them by policy and waits for the owner's choice. A migration
 opens a separate Change Card and keeps the feature queued. If the owner
 leaves the findings in place, the saved request identifies the passing check.
 
+The selected commit supplies the [Goa entry package](REFERENCE.md#highbay-gen)
+for the first draft and its review. A package outside the conventional design
+directories adds its Go source and declared embeds to the contract staged for
+Build and the Tester. The same package is subject to the design import rule.
+
 The project server reads that decision and the check's evidence for each
 build. It supplies the [reviewed occurrences](REFERENCE.md#existing-service-import-exceptions)
 still present in the starting commit to slice checks, rechecks of carried work,

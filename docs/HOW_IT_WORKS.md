@@ -84,6 +84,10 @@ observed repository class, module path, commit, and any readiness findings:
 - **Local Go dependencies** can live in the same repository. A root `go.mod`
   directive such as `replace example.com/shared => ./shared` uses the
   committed module in `shared/`. Discover allows independent nested modules.
+- Highbay locates the Goa entry package in the commit you select using the
+  [same package selection as `highbay gen`](REFERENCE.md#highbay-gen).
+  For example, if the API lives in `api/public/`, the Architect edits it
+  there in the draft. Build keeps that path and the evaluator imports it.
 - An authored Go design can embed files from its own package. Highbay copies
   the matching files to the Architect's draft and saves the exact bytes with
   each evaluated version. Open **Before and after** to review changed files
