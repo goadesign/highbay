@@ -13449,6 +13449,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font-size: 12.5px;
   }
+  .baseline-preview-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s2);
+    min-inline-size: 0;
+  }
+  .baseline-preview-error > .workspace-error {
+    margin: 0;
+  }
 }
 
 @layer touch {
@@ -124984,8 +124994,15 @@ host.canAct() && (showEvidence({ kind: "output", output: { ...newOutput(opID, ti
 async function loadBaselineFailures() {
 let output2 = shownOutput(), failures = output2?.failures;
 if (!host.canAct() || output2 === void 0 || failures === void 0 || failures.loading) return;
-let { opID } = output2, cursor = failures.page?.next_cursor;
-failures.loading = !0, failures.error = null, host.render();
+let { opID } = output2, shared = state.baselinePreview?.opID === opID && state.baselinePreview.list === failures;
+if (shared && failures.page === null)
+return loadFirstFailurePage(opID);
+let cursor = failures.page?.next_cursor;
+shared && (failures = {
+page: failures.page === null ? null : { ...failures.page, failures: [...failures.page.failures] },
+loading: !1,
+error: null
+}, output2.failures = failures), failures.loading = !0, failures.error = null, host.render();
 let result = await host.request("get_baseline_test_failures", {
 op_id: opID,
 cursor,
@@ -124998,32 +125015,42 @@ failures: [...failures.page?.failures ?? [], ...result.result.failures]
 } : failures.error = result.message, host.render());
 }
 function clearBaselinePreview() {
-previewRead?.abort(), previewRead = void 0, state.baselinePreview = null;
+let prior = state.baselinePreview;
+previewRead?.abort(), previewRead = void 0, state.baselinePreview = null, prior !== null && prior.list.loading && (prior.list.loading = !1, shownOutput()?.failures === prior.list && loadBaselineFailures());
 }
-async function ensureBaselinePreview(opID) {
-if (!host.canAct() || opID === "" || state.baselinePreview?.opID === opID) return;
-clearBaselinePreview();
-let controller = new AbortController();
-previewRead = controller;
-let list2 = { page: null, loading: !0, error: null }, entry = { opID, list: list2 };
-state.baselinePreview = entry;
+async function loadFirstFailurePage(opID) {
+if (!host.canAct() || opID === "") return;
+if (state.baselinePreview?.opID === opID) {
+if (state.baselinePreview.list.loading || state.baselinePreview.list.page !== null) return;
+} else
+clearBaselinePreview(), state.baselinePreview = { opID, list: { page: null, loading: !1, error: null } };
+let entry = state.baselinePreview, { list: list2 } = entry, controller = new AbortController();
+previewRead = controller, list2.loading = !0, list2.error = null, host.render();
 let result = await host.request("get_baseline_test_failures", { op_id: opID, log_details: !0 }, controller.signal);
 controller.signal.aborted || state.baselinePreview !== entry || (previewRead === controller && (previewRead = void 0), list2.loading = !1, result.ok ? list2.page = result.result : list2.error = result.message, host.render());
 }
+function ensureBaselinePreview(opID) {
+if (!(!host.canAct() || opID === "" || state.baselinePreview?.opID === opID))
+return loadFirstFailurePage(opID);
+}
+function retryBaselinePreview(opID) {
+if (!(!host.canAct() || opID === ""))
+return loadFirstFailurePage(opID);
+}
 function openBaselineOutput(opID, title, opener, details2, fallbackFocus) {
 if (!host.canAct()) return;
-let cached2 = state.baselinePreview?.opID === opID ? state.baselinePreview.list.page : null, output2 = {
+let shared = state.baselinePreview?.opID === opID ? state.baselinePreview.list : void 0, output2 = {
 ...newOutput(opID, title),
 details: details2,
-failures: { page: cached2, loading: !1, error: null }
+failures: shared ?? { page: null, loading: !1, error: null }
 };
-showEvidence({ kind: "output", output: output2, opener, fallbackFocus }), cached2 === null && loadBaselineFailures();
+showEvidence({ kind: "output", output: output2, opener, fallbackFocus }), shared === void 0 && loadBaselineFailures();
 }
 function openBaselineTestFailure(opID, title, failure2, opener, fallbackFocus) {
 if (!host.canAct()) return;
-let cached2 = state.baselinePreview?.opID === opID ? state.baselinePreview.list.page : null, output2 = {
+let shared = state.baselinePreview?.opID === opID ? state.baselinePreview.list : void 0, output2 = {
 ...newOutput(opID, title),
-failures: { page: cached2, loading: !1, error: null }
+failures: shared ?? { page: null, loading: !1, error: null }
 };
 showEvidence({ kind: "output", output: output2, opener, fallbackFocus }), openBaselineFailure(failure2);
 }
@@ -125138,9 +125165,9 @@ await host.refresh() && seq === evidenceSeq && closeEvidence();
 }
 function reconcileWorkspace(adoption, repair, cleanup, testerCheck) {
 let pendingChecks = [adoption?.unconfirmed_check?.op_id, testerCheck?.op_id];
-checks.reconcile(adoption, pendingChecks), state.baselinePreview !== null && (adoption?.next_action !== "fix_tests" || adoption.baseline?.op_id !== state.baselinePreview.opID) && clearBaselinePreview();
+checks.reconcile(adoption, pendingChecks);
 let output2 = shownOutput();
-output2?.failures !== void 0 && baselineEvidenceForOperation(output2.opID, adoption, repair) === void 0 && clearEvidence();
+output2?.failures !== void 0 && baselineEvidenceForOperation(output2.opID, adoption, repair) === void 0 && clearEvidence(), state.baselinePreview !== null && (adoption?.next_action !== "fix_tests" || adoption.baseline?.op_id !== state.baselinePreview.opID) && clearBaselinePreview();
 let guide = state.evidence;
 guide?.kind === "check_guide" && !pendingChecks.includes(guide.opID) && (clearEvidence(), host.announceStatus(changedCheckStatus(guide.subject))), reconcileAffectedFiles(adoption), reconcileRepairReview(repair), reconcileCleanupReview(cleanup), reviewDiff.reconcileWorkspace(repair, cleanup);
 let report = state.storyReport;
@@ -125335,6 +125362,7 @@ openCheckGuide,
 isCheckGuideOpen,
 openOutput,
 ensureBaselinePreview,
+retryBaselinePreview,
 openBaselineOutput,
 openBaselineTestFailure,
 returnToBaselineFailures,
@@ -126942,18 +126970,56 @@ preview,
 modulePath,
 disabled,
 onEnsure,
+onRetry,
 onOpenTest
 }) {
-(0, import_react37.useEffect)(() => {
-onEnsure?.(opID);
-}, [opID, onEnsure]);
-let page = preview?.page, failures = page?.failures ?? [];
-if (page == null || failures.length === 0) return null;
+let [retryPhase, setRetryPhase] = (0, import_react37.useState)("idle"), retryFocused = (0, import_react37.useRef)(!1), firstTestRef = (0, import_react37.useRef)(null), page = preview?.page, loading = preview?.loading ?? !1, error62 = preview?.error ?? null, failures = page?.failures ?? [];
+if ((0, import_react37.useEffect)(() => {
+setRetryPhase("idle"), retryFocused.current = !1, onEnsure?.(opID);
+}, [opID, onEnsure]), (0, import_react37.useLayoutEffect)(() => {
+if (retryPhase === "requested" && loading) {
+setRetryPhase("loading");
+return;
+}
+if (retryPhase === "loading" && !loading || retryPhase === "requested" && page !== null && page !== void 0)
+if (setRetryPhase("idle"), failures.length > 0 && retryFocused.current) {
+retryFocused.current = !1;
+let active = document.activeElement;
+(active === document.body || active === null) && firstTestRef.current?.focus();
+} else error62 === null && (retryFocused.current = !1);
+}, [retryPhase, loading, page, failures.length, error62]), page == null)
+return error62 === null && !(retryPhase !== "idle" && loading) ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "baseline-preview", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "baseline-preview-error", children: [
+error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { className: "workspace-error", role: "alert", children: [
+"Couldn\u2019t load failed tests. ",
+error62
+] }),
+onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
+LinkButton,
+{
+variant: "text",
+disabled,
+"aria-disabled": loading || void 0,
+"aria-busy": loading || void 0,
+onFocus: () => {
+retryFocused.current = !0;
+},
+onBlur: () => {
+retryFocused.current = !1;
+},
+onClick: loading ? void 0 : (event) => {
+retryFocused.current = event.currentTarget === document.activeElement, setRetryPhase("requested"), onRetry(opID);
+},
+children: loading ? "Loading\u2026" : "Try again"
+}
+)
+] }) });
+if (failures.length === 0) return null;
 let first = failures[0], shortPkg = shortBaselinePackage(first.package, modulePath), extraCount = failures.length - 1, otherPackages = new Set(failures.slice(1).map((item) => shortBaselinePackage(item.package, modulePath))), moreText = page.next_cursor !== void 0 ? extraCount > 0 ? "+ ".concat(extraCount, " or more failed tests") : "More failed tests recorded" : page.capture === "partial" ? extraCount > 0 ? "+ ".concat(extraCount, " more \xB7 other failures may not have been recorded") : "Other failures may not have been recorded" : extraCount === 0 ? void 0 : otherPackages.size === 1 && !otherPackages.has(shortPkg) ? "+ ".concat(extraCount, " more in ").concat([...otherPackages][0]) : "+ ".concat(extraCount, " more");
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "baseline-preview", children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "baseline-preview-row", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
 LinkButton,
 {
+ref: firstTestRef,
 variant: "quiet",
 disabled,
 "aria-label": "View ".concat(first.test, " in ").concat(first.package),
@@ -127697,6 +127763,7 @@ onStartRepair,
 onOpenOutput,
 onOpenBaselineOutput,
 onEnsureFailedPreview,
+onRetryFailedPreview,
 onOpenFailedTest,
 onRefresh,
 renderFindingFiles
@@ -127902,6 +127969,7 @@ preview: failedPreview,
 modulePath: repository.module_path ?? baseline.module_path,
 disabled,
 onEnsure: onEnsureFailedPreview,
+onRetry: onRetryFailedPreview,
 onOpenTest: (failure2, opener) => onOpenFailedTest(baseline.op_id, outputPaneTitle, failure2, opener, headingRef)
 }
 ) : null,
@@ -137651,6 +137719,7 @@ onStartRepair: (commit) => void adoption.startTestRepair(commit),
 onOpenOutput: adoption.openOutput,
 onOpenBaselineOutput: repairShowsCurrentOutput ? void 0 : adoption.openBaselineOutput,
 onEnsureFailedPreview: repairShowsCurrentOutput ? void 0 : adoption.ensureBaselinePreview,
+onRetryFailedPreview: repairShowsCurrentOutput ? void 0 : adoption.retryBaselinePreview,
 onOpenFailedTest: repairShowsCurrentOutput ? void 0 : adoption.openBaselineTestFailure,
 onRefresh: adoption.recheckRepositoryFindings,
 renderFindingFiles: (files, title, fallbackFocus) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(

@@ -1,28 +1,80 @@
 // Named failures and their retained output in the original baseline check.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon, LinkButton, PillSwitch } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
 import type { BaselineTestFailure } from "../../types";
 
 // FailedBaselinePreview surfaces the first named failure inline on the
 // failed-baseline card so the person can open its output and checked source
-// in one click without duplicating View test results.
+// in one click without duplicating View test results. When the page-1 read
+// fails, it surfaces an alert with an explicit Try again control that preserves
+// focus while retrying and hands focus to the recovered failure row.
 export function FailedBaselinePreview({
-  opID, preview, modulePath, disabled, onEnsure, onOpenTest,
+  opID, preview, modulePath, disabled, onEnsure, onRetry, onOpenTest,
 }: {
   opID: string;
   preview?: BaselineFailureList;
   modulePath?: string;
   disabled: boolean;
   onEnsure?: (opID: string) => void;
+  onRetry?: (opID: string) => void;
   onOpenTest: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
 }) {
+  const [retryPhase, setRetryPhase] = useState<"idle" | "requested" | "loading">("idle");
+  const retryFocused = useRef(false);
+  const firstTestRef = useRef<HTMLButtonElement>(null);
+  const page = preview?.page;
+  const loading = preview?.loading ?? false;
+  const error = preview?.error ?? null;
+  const failures = page?.failures ?? [];
+
   useEffect(() => {
+    setRetryPhase("idle");
+    retryFocused.current = false;
     onEnsure?.(opID);
   }, [opID, onEnsure]);
-  const page = preview?.page;
-  const failures = page?.failures ?? [];
-  if (page === null || page === undefined || failures.length === 0) return null;
+
+  useLayoutEffect(() => {
+    if (retryPhase === "requested" && loading) {
+      setRetryPhase("loading");
+      return;
+    }
+    if ((retryPhase === "loading" && !loading) || (retryPhase === "requested" && page !== null && page !== undefined)) {
+      setRetryPhase("idle");
+      if (failures.length > 0 && retryFocused.current) {
+        retryFocused.current = false;
+        const active = document.activeElement;
+        if (active === document.body || active === null) firstTestRef.current?.focus();
+      } else if (error === null) {
+        retryFocused.current = false;
+      }
+    }
+  }, [retryPhase, loading, page, failures.length, error]);
+
+  if (page === null || page === undefined) {
+    if (error === null && !(retryPhase !== "idle" && loading)) return null;
+    return (
+      <div className="baseline-preview">
+        <div className="baseline-preview-error">
+          {error === null ? null : <p className="workspace-error" role="alert">Couldn’t load failed tests. {error}</p>}
+          {onRetry === undefined ? null : (
+            <LinkButton variant="text" disabled={disabled} aria-disabled={loading || undefined}
+              aria-busy={loading || undefined}
+              onFocus={() => { retryFocused.current = true; }}
+              onBlur={() => { retryFocused.current = false; }}
+              onClick={loading ? undefined : (event) => {
+                retryFocused.current = event.currentTarget === document.activeElement;
+                setRetryPhase("requested");
+                onRetry(opID);
+              }}>
+              {loading ? "Loading…" : "Try again"}
+            </LinkButton>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (failures.length === 0) return null;
   const first = failures[0];
   const shortPkg = shortBaselinePackage(first.package, modulePath);
   const extraCount = failures.length - 1;
@@ -38,7 +90,7 @@ export function FailedBaselinePreview({
   return (
     <div className="baseline-preview">
       <div className="baseline-preview-row">
-        <LinkButton variant="quiet" disabled={disabled}
+        <LinkButton ref={firstTestRef} variant="quiet" disabled={disabled}
           aria-label={`View ${first.test} in ${first.package}`}
           onClick={(event) => onOpenTest(first, event.currentTarget)}>
           <span className="baseline-preview-name">

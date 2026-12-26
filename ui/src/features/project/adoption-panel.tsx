@@ -78,6 +78,7 @@ interface AdoptionPanelProps {
   onOpenOutput: OpenCheckOutput;
   onOpenBaselineOutput?: OpenCheckOutput;
   onEnsureFailedPreview?: (opID: string) => void;
+  onRetryFailedPreview?: (opID: string) => void;
   onOpenFailedTest?: OpenBaselineTestFailure;
   // onRefresh reads the workspace again, which scans the repository again. It
   // resolves true once that read, or a later read of the same page that
@@ -158,6 +159,7 @@ export function AdoptionPanel({
   onOpenOutput,
   onOpenBaselineOutput,
   onEnsureFailedPreview,
+  onRetryFailedPreview,
   onOpenFailedTest,
   onRefresh,
   renderFindingFiles,
@@ -447,6 +449,7 @@ export function AdoptionPanel({
               modulePath={repository.module_path ?? baseline.module_path}
               disabled={disabled}
               onEnsure={onEnsureFailedPreview}
+              onRetry={onRetryFailedPreview}
               onOpenTest={(failure, opener) => onOpenFailedTest(baseline.op_id, outputPaneTitle, failure, opener, headingRef)}
             />
           ) : null}

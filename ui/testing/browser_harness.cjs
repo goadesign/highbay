@@ -7568,6 +7568,10 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
     }
     const settled = (await readBrowserWorkspace(tab, input)).adoption;
     if (settled.baseline.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.baseline.state);
+    if (test.mode === "single") {
+      await checkRetryingFirstFailurePage(tab, button(test.next), button(test.open));
+      continue;
+    }
     await reload(tab);
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The saved " + test.mode + " result was not actionable after reload");
@@ -7578,10 +7582,6 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
         !(${ready})?.textContent.includes(${JSON.stringify(test.remainder ?? "read_check_output")})`)) {
         throw new Error("The " + test.mode + " result did not show just the first diagnostic line on Work");
       }
-    }
-    if (test.mode === "single") {
-      await checkRetryingFirstFailurePage(tab, button(test.open));
-      continue;
     }
     if (test.mode === "incomplete") {
       // Reopen the seeded Work list before testing how its Agents surface
@@ -7764,49 +7764,69 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
   }
 }
 
-// A failed first read has no list yet. A keyboard retry keeps its own focus
-// while reading, then offers the first result when no more pages are needed.
-async function checkRetryingFirstFailurePage(tab, opener) {
-  await evaluate(tab, `(() => {
-    const fetchPage = window.fetch;
-    let failed = false;
-    window.fetch = async (route, options) => {
-      if (new URL(route, location.origin).pathname.endsWith('/failures')) {
-        if (!failed) {
-          failed = true;
-          return new Response('{}', {status:502});
+// A failed first read has no list yet. FailedBaselinePreview and
+// BaselineOutputPane share page 1: reloading under a temporary 502 surfaces
+// the outage on the card without duplicating the failed read when opening View
+// test results, and a keyboard retry keeps focus while reading before offering
+// the first result in both the pane and card preview.
+async function checkRetryingFirstFailurePage(tab, nextAction, opener) {
+  const { identifier } = await tab.dt.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `(() => {
+      const fetchPage = window.fetch.bind(window);
+      let failureRequests = 0;
+      window.firstFailureRequests = () => failureRequests;
+      window.fetch = async (route, options) => {
+        if (new URL(route, location.origin).pathname.endsWith('/failures')) {
+          failureRequests += 1;
+          if (failureRequests === 1) {
+            return new Response('{}', { status: 502 });
+          }
+          if (failureRequests === 2) {
+            await new Promise(resolve => { window.releaseFirstFailurePage = resolve; });
+          }
         }
-        await new Promise(resolve => { window.releaseFirstFailurePage = resolve; });
-      }
-      return fetchPage(route, options);
-    };
-    window.restoreFirstFailureFetch = () => { window.fetch = fetchPage; };
-    (${opener}).click();
-    return true;
-  })()`);
+        return fetchPage(route, options);
+      };
+      window.restoreFirstFailureFetch = () => { window.fetch = fetchPage; };
+    })()`,
+  }, tab.sessionId);
+  const previewAlert = "document.querySelector('.baseline-preview [role=alert]')";
+  const previewRetry = `Array.from(document.querySelectorAll('.baseline-preview button'))
+    .find(button => button.textContent.trim() === 'Try again')`;
   const retry = `Array.from(document.querySelectorAll('[data-baseline-output] button'))
     .find(button => button.textContent.trim() === 'Try again')`;
   try {
-    if ((await until(tab, `Boolean(${retry})`)).timed_out) {
-      throw new Error("A failed first read did not offer a retry");
+    await reload(tab);
+    if ((await until(tab, `Boolean(${nextAction}) && Boolean(${opener})`)).timed_out) {
+      throw new Error("The saved single result was not actionable after reload");
+    }
+    if ((await until(tab, `Boolean((${previewAlert})?.textContent.includes('Couldn’t load failed tests.')) && Boolean(${previewRetry}) && window.firstFailureRequests?.() === 1`)).timed_out) {
+      throw new Error("A failed first preview read did not surface an explicit alert and Try again on Work");
+    }
+    await evaluate(tab, `(${opener}).click(), true`);
+    if ((await until(tab, `Boolean(${retry}) && window.firstFailureRequests?.() === 1`)).timed_out) {
+      throw new Error("A failed first read did not reuse its recorded error and offer a retry without a duplicate request");
     }
     await evaluate(tab, `(${retry}).focus(), true`);
     await pressEnter(tab);
-    if ((await until(tab, "typeof window.releaseFirstFailurePage === 'function'")).timed_out ||
+    if ((await until(tab, "typeof window.releaseFirstFailurePage === 'function' && window.firstFailureRequests?.() === 2")).timed_out ||
         !await evaluate(tab, "document.activeElement?.textContent.trim() === 'Loading…'")) {
       throw new Error("The focused retry did not show the pending first-page read");
     }
     await evaluate(tab, "window.releaseFirstFailurePage(), true");
     const first = `document.querySelector('[data-baseline-output] button[aria-label="View TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
-    if ((await until(tab, `Boolean(${first}) && document.activeElement === (${first})`)).timed_out) {
-      throw new Error("The one-page retry did not transfer focus to its first saved result");
+    const previewFirst = `document.querySelector('.baseline-preview button[aria-label="View TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
+    if ((await until(tab, `Boolean(${first}) && document.activeElement === (${first}) && (${previewAlert}) === null && Boolean(${previewFirst}) && window.firstFailureRequests?.() === 2`)).timed_out) {
+      throw new Error("The one-page retry did not transfer focus to its first saved result and recover the card preview");
     }
   } finally {
+    await tab.dt.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }, tab.sessionId);
     await evaluate(tab, `(() => {
       window.releaseFirstFailurePage?.();
-      window.restoreFirstFailureFetch();
+      window.restoreFirstFailureFetch?.();
       delete window.releaseFirstFailurePage;
       delete window.restoreFirstFailureFetch;
+      delete window.firstFailureRequests;
       return true;
     })()`);
   }
