@@ -82,6 +82,12 @@ type (
 	}
 )
 
+// reopenFilesFromBuild is how the owner reads a missing copy's files again.
+// After that not_found refusal, the Builder's file pane hides its list and
+// Refresh and offers only the way back to Build, whose Review files opens the
+// pane again.
+const reopenFilesFromBuild = "reopen the files from Build"
+
 // ListBuildWorkingCopyFiles returns a page of the paths the Builder of one
 // service changed, read from its copy now. Reopen a listing after it changes.
 func (c *ControlPlane) ListBuildWorkingCopyFiles(
@@ -137,7 +143,7 @@ func (c *ControlPlane) GetBuildWorkingCopyFile(
 // slot that moved to other work or a Builder that was replaced. The slot turn
 // prevents Highbay from moving the copy mid-read. action names the operation's
 // span; retry names the control that repeats the operation after Highbay
-// refuses it or could not read the copy.
+// could not read the copy or verify that its folder holds it.
 func (c *ControlPlane) readWorkingCopyFiles(
 	ctx context.Context, targetID, service, action, retry string,
 	read func(context.Context, workingCopyFilesRead) error,
@@ -167,7 +173,7 @@ func (c *ControlPlane) readWorkingCopyFiles(
 		))
 	}
 	folder := testwriter.BuilderSlotRole(assignment.slot).Folder
-	current, err := openWorkingCopyFiles(work, workspace, c.cards.dir, assignment, retry)
+	current, err := openWorkingCopyFiles(work, workspace, c.cards.dir, assignment)
 	if err != nil {
 		return workingCopyReadFailure(span, "Builder", folder, retry, err)
 	}
@@ -226,10 +232,9 @@ func (c *ControlPlane) workingCopyAssignment(
 }
 
 // openWorkingCopyFiles opens the verified copy without following symlinks,
-// then records its commits and NUL-delimited status entries. retry names the
-// caller's control in the missing-copy refusal.
+// then records its commits and NUL-delimited status entries.
 func openWorkingCopyFiles(
-	ctx context.Context, workspace, scratch string, assignment workingCopyAssignment, retry string,
+	ctx context.Context, workspace, scratch string, assignment workingCopyAssignment,
 ) (workingCopyFilesRead, error) {
 	role := testwriter.BuilderSlotRole(assignment.slot)
 	copy, found, err := testwriter.OpenCopy(ctx, workspace, role)
@@ -237,7 +242,7 @@ func openWorkingCopyFiles(
 		return workingCopyFilesRead{}, err
 	}
 	if !found {
-		return workingCopyFilesRead{}, genhighbay.MakeNotFound(missingWorkingCopy("Builder", role.Folder, retry))
+		return workingCopyFilesRead{}, genhighbay.MakeNotFound(missingWorkingCopy("Builder", role.Folder, reopenFilesFromBuild))
 	}
 	fd, err := openDirNoFollow(copy.Dir(), ".")
 	if err != nil {

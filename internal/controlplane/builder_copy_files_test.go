@@ -87,19 +87,24 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	require.True(t, ok, "the copy is on the person's branch")
 	assert.Equal(t, "keep-local-work", other.Name)
 	// Every read from Build answers with the role's folder in the project and
-	// the control that repeats the read, never an absolute path or Git's text.
+	// a step the page still offers, never an absolute path or Git's text. A
+	// missing copy leaves the review's Check again and the ignored list's
+	// Reopen current paths in place; for file reads it is not_found, and the
+	// file pane keeps only the way back to Build.
 	check := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID}
 	reads := []struct {
-		span, control, missing string
-		read                   func() error
+		span, control, missing, missingStep string
+		read                                func() error
 	}{{
-		span: "highbay.controlplane.working_copy_review.check", control: "Check again", missing: "unavailable",
+		span: "highbay.controlplane.working_copy_review.check", control: "Check again",
+		missing: "unavailable", missingStep: "select Check again",
 		read: func() error {
 			_, err := cp.CheckBuildWorkingCopy(user, check)
 			return err
 		},
 	}, {
-		span: "highbay.controlplane.ignored_collision_paths.list", control: "Reopen current paths", missing: "unavailable",
+		span: "highbay.controlplane.ignored_collision_paths.list", control: "Reopen current paths",
+		missing: "unavailable", missingStep: "select Reopen current paths",
 		read: func() error {
 			_, err := cp.ListBuildIgnoredCollisionPaths(user, &genhighbay.ListBuildIgnoredCollisionPathsPayload{
 				TargetID: target, ReviewID: review.ID,
@@ -107,14 +112,15 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 			return err
 		},
 	}, {
-		span: "highbay.controlplane.working_copy_files.list", control: "Refresh", missing: "not_found",
+		span: "highbay.controlplane.working_copy_files.list", control: "Refresh",
+		missing: "not_found", missingStep: "reopen the files from Build",
 		read: func() error {
 			_, err := cp.ListBuildWorkingCopyFiles(user, list)
 			return err
 		},
 	}, {
 		span: "highbay.controlplane.working_copy_files.open", control: "Back to files and open this file again",
-		missing: "not_found",
+		missing: "not_found", missingStep: "reopen the files from Build",
 		read: func() error {
 			_, err := cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
 				TargetID: target, ServiceKey: "shop", Revision: before.Revision, File: gitPathKey("rate.txt"),
@@ -132,7 +138,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 		err := missing.read()
 		assertRefused(t, err, missing.missing)
 		assert.EqualError(t, err, "Highbay can't find the Builder's working copy at .highbay-build in the project. "+
-			"If you moved that folder, return it there, then select "+missing.control+".", missing.span)
+			"If you moved that folder, return it there, then "+missing.missingStep+".", missing.span)
 		if ended := endedSpans(spans.Ended()[seen:], missing.span); assert.Len(t, ended, 1, missing.span) {
 			assert.NotEqual(t, codes.Error, ended[0].Status().Code, missing.span)
 		}

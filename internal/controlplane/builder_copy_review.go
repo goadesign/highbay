@@ -526,7 +526,7 @@ func openWorkingCopyForReview(
 	}
 	if !found {
 		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, genhighbay.MakeUnavailable(
-			missingWorkingCopy(review.workerName(), review.role().Folder, retry),
+			missingWorkingCopy(review.workerName(), review.role().Folder, "select "+retry),
 		)
 	}
 	facts, err := copy.Facts(ctx)
@@ -549,11 +549,12 @@ func openWorkingCopyForReview(
 
 // missingWorkingCopy tells the project owner that the worker's working copy is
 // not at folder, relative to the project. Highbay cannot tell a moved folder
-// from a deleted one, so the one step it names is returning a moved folder
-// before selecting retry, the control that repeats the read.
-func missingWorkingCopy(worker, folder, retry string) error {
+// from a deleted one, so the one step it names is returning a moved folder,
+// followed by next: how the owner reads the copy again from what the page
+// still shows after this refusal.
+func missingWorkingCopy(worker, folder, next string) error {
 	return fmt.Errorf("Highbay can't find the %s's working copy at %s in the project. "+
-		"If you moved that folder, return it there, then select %s.", worker, folder, retry)
+		"If you moved that folder, return it there, then %s.", worker, folder, next)
 }
 
 // workingCopyReadFailure is the project owner's answer when Highbay could not

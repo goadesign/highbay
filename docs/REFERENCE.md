@@ -4959,8 +4959,9 @@ during the read (`409`). A replaced target returns `target_changed` (`409`).
 When the copy's folder holds something Highbay can't verify as the Builder's
 copy, or Git or the file system can't read the copy, Highbay returns
 `unavailable` (`503`). Each refusal about the copy names its folder in the
-project and the control that repeats the read. The server trace of the read
-records the error Git or the file system reported.
+project and how to read it again: a missing copy's files open again from
+Build, and the other refusals name the control that repeats the read. The
+server trace of the read records the error Git or the file system reported.
 
 #### `get_build_working_copy_file`
 
