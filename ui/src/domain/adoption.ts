@@ -382,9 +382,11 @@ export function serviceCheckStep(adoption: WorkspaceAdoption | undefined, migrat
 
 export interface DesignStartNoticeOptions {
   migration?: boolean;
+  // commit names the checked commit when nothing beside the notice does.
   commit?: string;
   // carded describes checks started from an existing proposal or agreed design,
-  // avoiding promises about starting a new design draft.
+  // avoiding promises about starting a new design draft. Its card names the
+  // commit, so the notice does not.
   carded?: boolean;
 }
 
@@ -393,45 +395,50 @@ export interface DesignStartNoticeOptions {
 // checks the person's Start authorized.
 const dependencyRetryNotice = "Highbay retries the dependency check, then continues the checks you started.";
 
-// Start and retry actions name the check and why it runs before design.
+// Start and retry actions say what the click lets Highbay run on the person's
+// machine, before design: the tests, and on a Goa commit the dependency check,
+// which can download Go modules, and the design when its services must be
+// found. Plain Go commits have no design checks.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
   options?: DesignStartNoticeOptions,
 ): string | undefined {
   const migration = options?.migration === true;
   const carded = options?.carded === true;
-  const commit = options?.commit;
+  const commit = carded ? undefined : options?.commit;
+  const goa = adoption !== undefined && adoption.repository.class !== "go";
   switch (adoption?.next_action) {
     case "run_baseline":
-      return carded
-        ? commit === undefined
-          ? "Highbay runs your project tests locally."
-          : `Highbay runs your project tests locally on commit ${commit}.`
-        : "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
-    case "wait_for_baseline":
-      return adoption.baseline?.state === "stopping" ? undefined
-        : carded
-          ? "This commit waits until the running tests pass."
-          : migration && adoption.repository.class !== "go"
-            ? "Migration waits until the running tests pass."
-            : "Design waits until the running tests pass.";
+      // The tests decide whether the design must run to find its services.
+      return !goa
+        ? carded ? "Highbay runs your project tests locally."
+          : "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits."
+        : carded ? "Highbay may download Go modules, then runs your project tests and, if needed, your Goa design locally."
+          : "Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally. If tests fail, your request stays saved and design waits.";
+    case "wait_for_baseline": {
+      if (adoption.baseline?.state === "stopping") return undefined;
+      const waits = carded ? "This commit waits until the running tests pass."
+        : migration && goa ? "Migration waits until the running tests pass."
+          : "Design waits until the running tests pass.";
+      return goa ? `${waits} Then Highbay may download Go modules and run your Goa design locally if needed.` : waits;
+    }
     case "prepare_service_imports":
     case "retry_service_imports": {
-      const design = commit === undefined ? "the committed Goa design" : `the Goa design on commit ${commit}`;
-      return `Highbay runs ${design} locally to check service boundaries${migration ? " before migration" : ""}.`;
+      const design = commit === undefined ? "your Goa design" : `the Goa design on commit ${commit}`;
+      return `Highbay may download Go modules, then runs ${design} locally to check service boundaries${migration ? " before migration" : ""}.`;
     }
     case "checking_service_imports":
       return "Highbay is comparing service imports with the committed Goa design.";
     case "check_design_dependencies":
       // A Start runs an interrupted check again, then any check it was
-      // holding up, which can include the tests and the design.
+      // holding up, which can include the tests and the design. Otherwise the
+      // tests passed and the services are known, so only the dependency check
+      // runs.
       return adoption.dependency_check?.state === "interrupted"
         ? dependencyRetryNotice
-        : "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
+        : "Highbay may download Go modules. No project code runs.";
     case "retry_design_dependencies":
-      return carded
-        ? "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally."
-        : undefined;
+      return dependencyRetryNotice;
     case "checking_design_dependencies":
       // The running check's card says why it runs, and a passed check keeps
       // the slot with nothing running. Only a stop holds design meanwhile.

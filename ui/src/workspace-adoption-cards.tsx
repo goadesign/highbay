@@ -324,14 +324,15 @@ export function WorkspaceAdoptionCards({
         : {
           ...adoptionReadinessBadge(migrationCheck),
           action: migrationCheckAction,
+          // The notice below says what the service boundary check runs.
           summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" ||
             migrationCheckAction === "retry_design_dependencies"
             ? migration.feature_change_id === undefined ? "Highbay checks design dependencies before planning the migration."
               : "Your request stays saved. Highbay checks design dependencies before planning the migration."
-            : migration.feature_change_id === undefined ? `Tests passed on commit ${checkedCommit}. Highbay checks service boundaries before planning the migration.`
-              : `Tests passed on commit ${checkedCommit}. Your request stays saved. Highbay checks service boundaries before planning the migration.`,
+            : migration.feature_change_id === undefined ? `Tests passed on commit ${checkedCommit}.`
+              : `Tests passed on commit ${checkedCommit}. Your request stays saved.`,
           failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
-          notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
+          notice: designStartNotice(migrationCheck, { migration: true }),
           running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : undefined,
           start: migration.feature_change_id !== undefined ? startState(requestActions, migration.feature_change_id)
             : adoption.state.migration.pending === "resume" ? "starting" : "ready",
@@ -886,7 +887,7 @@ export function WorkspaceProposalCommitStart({
   const resolvedService = !showServiceChoice ? undefined
     : packages.length === 0 ? { type: "new_service" as const, value: {} }
     : serviceStillAvailable ? chosenService : undefined;
-  const notice = review === undefined ? designStartNotice(workspaceAdoption, { commit: currentShort, carded: true }) : undefined;
+  const notice = review === undefined ? designStartNotice(workspaceAdoption, { carded: true }) : undefined;
   const checksAlreadyPassed = review === undefined && workspaceAdoption.next_action === "send_request";
   const actionLabel = workspaceAdoption.next_action === "retry_design_dependencies"
     ? "Retry dependency check"
@@ -925,7 +926,7 @@ export function WorkspaceProposalCommitStart({
             </>
           ) : (
             <>
-              This runs project code locally on commit <code title={currentCommit}>{currentShort}</code> and lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
+              Checking commit <code title={currentCommit}>{currentShort}</code> lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
             </>
           )}
         </p>

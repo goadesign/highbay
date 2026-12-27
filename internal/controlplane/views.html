@@ -124439,23 +124439,26 @@ return action;
 }
 var dependencyRetryNotice = "Highbay retries the dependency check, then continues the checks you started.";
 function designStartNotice(adoption, options) {
-let migration = options?.migration === !0, carded = options?.carded === !0, commit = options?.commit;
+let migration = options?.migration === !0, carded = options?.carded === !0, commit = carded ? void 0 : options?.commit, goa = adoption !== void 0 && adoption.repository.class !== "go";
 switch (adoption?.next_action) {
 case "run_baseline":
-return carded ? commit === void 0 ? "Highbay runs your project tests locally." : "Highbay runs your project tests locally on commit ".concat(commit, ".") : "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
-case "wait_for_baseline":
-return adoption.baseline?.state === "stopping" ? void 0 : carded ? "This commit waits until the running tests pass." : migration && adoption.repository.class !== "go" ? "Migration waits until the running tests pass." : "Design waits until the running tests pass.";
+return goa ? carded ? "Highbay may download Go modules, then runs your project tests and, if needed, your Goa design locally." : "Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally. If tests fail, your request stays saved and design waits." : carded ? "Highbay runs your project tests locally." : "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+case "wait_for_baseline": {
+if (adoption.baseline?.state === "stopping") return;
+let waits = carded ? "This commit waits until the running tests pass." : migration && goa ? "Migration waits until the running tests pass." : "Design waits until the running tests pass.";
+return goa ? "".concat(waits, " Then Highbay may download Go modules and run your Goa design locally if needed.") : waits;
+}
 case "prepare_service_imports":
 case "retry_service_imports": {
-let design = commit === void 0 ? "the committed Goa design" : "the Goa design on commit ".concat(commit);
-return "Highbay runs ".concat(design, " locally to check service boundaries").concat(migration ? " before migration" : "", ".");
+let design = commit === void 0 ? "your Goa design" : "the Goa design on commit ".concat(commit);
+return "Highbay may download Go modules, then runs ".concat(design, " locally to check service boundaries").concat(migration ? " before migration" : "", ".");
 }
 case "checking_service_imports":
 return "Highbay is comparing service imports with the committed Goa design.";
 case "check_design_dependencies":
-return adoption.dependency_check?.state === "interrupted" ? dependencyRetryNotice : "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
+return adoption.dependency_check?.state === "interrupted" ? dependencyRetryNotice : "Highbay may download Go modules. No project code runs.";
 case "retry_design_dependencies":
-return carded ? "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally." : void 0;
+return dependencyRetryNotice;
 case "checking_design_dependencies":
 return adoption.dependency_check?.state === "stopping" ? heldDesign("dependencies") : void 0;
 case "restart_check":
@@ -139061,9 +139064,10 @@ failedBaselineCommit: checkoutSetupStep(checkAdoption) === "fix_tests" ? checkAd
 serviceCheck: migrationCheck === void 0 || migrationCheckAction === void 0 ? void 0 : {
 ...adoptionReadinessBadge(migrationCheck),
 action: migrationCheckAction,
-summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" || migrationCheckAction === "retry_design_dependencies" ? migration.feature_change_id === void 0 ? "Highbay checks design dependencies before planning the migration." : "Your request stays saved. Highbay checks design dependencies before planning the migration." : migration.feature_change_id === void 0 ? "Tests passed on commit ".concat(checkedCommit, ". Highbay checks service boundaries before planning the migration.") : "Tests passed on commit ".concat(checkedCommit, ". Your request stays saved. Highbay checks service boundaries before planning the migration."),
+// The notice below says what the service boundary check runs.
+summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" || migrationCheckAction === "retry_design_dependencies" ? migration.feature_change_id === void 0 ? "Highbay checks design dependencies before planning the migration." : "Your request stays saved. Highbay checks design dependencies before planning the migration." : migration.feature_change_id === void 0 ? "Tests passed on commit ".concat(checkedCommit, ".") : "Tests passed on commit ".concat(checkedCommit, ". Your request stays saved."),
 failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
-notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
+notice: designStartNotice(migrationCheck, { migration: !0 }),
 running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : void 0,
 start: migration.feature_change_id !== void 0 ? startState(requestActions, migration.feature_change_id) : adoption.state.migration.pending === "resume" ? "starting" : "ready",
 retryError: startError(requestActions, migration.feature_change_id),
@@ -139482,7 +139486,7 @@ preservedSubject,
 ] }) })
 ] });
 }
-let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { commit: currentShort, carded: !0 }) : void 0, checksAlreadyPassed = review === void 0 && workspaceAdoption.next_action === "send_request", actionLabel = workspaceAdoption.next_action === "retry_design_dependencies" ? "Retry dependency check" : workspaceAdoption.next_action === "retry_service_imports" ? "Retry boundary check" : checksAlreadyPassed ? "Allow current commit" : "Check current commit", actionBusyLabel = workspaceAdoption.next_action === "retry_design_dependencies" || workspaceAdoption.next_action === "retry_service_imports" ? "Retrying check\u2026" : checksAlreadyPassed ? "Saving\u2026" : "Starting check\u2026", missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0, reviewStatusLine = review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { carded: !0 }) : void 0, checksAlreadyPassed = review === void 0 && workspaceAdoption.next_action === "send_request", actionLabel = workspaceAdoption.next_action === "retry_design_dependencies" ? "Retry dependency check" : workspaceAdoption.next_action === "retry_service_imports" ? "Retry boundary check" : checksAlreadyPassed ? "Allow current commit" : "Check current commit", actionBusyLabel = workspaceAdoption.next_action === "retry_design_dependencies" || workspaceAdoption.next_action === "retry_service_imports" ? "Retrying check\u2026" : checksAlreadyPassed ? "Saving\u2026" : "Starting check\u2026", missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0, reviewStatusLine = review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 differentCommit ? "Current checkout " : "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort }),
 ": tests passed.",
@@ -139498,9 +139502,9 @@ review !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", {
 preservedSubject,
 " unchanged."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
-"This runs project code locally on commit ",
+"Checking commit ",
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort }),
-" and lets the Architect use it for pending work while keeping this ",
+" lets the Architect use it for pending work while keeping this ",
 preservedSubject,
 " unchanged."
 ] }) }),
