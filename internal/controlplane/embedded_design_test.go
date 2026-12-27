@@ -5,13 +5,90 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
 )
+
+// TestSavedAlternateEntryKeepsAuthoredLinksAndAssetChanges checks the private
+// revision comparison used for review reuse and the person's asset list.
+func TestSavedAlternateEntryKeepsAuthoredLinksAndAssetChanges(t *testing.T) {
+	t.Parallel()
+	const entryDir = "api/public"
+	const designFile = entryDir + "/contract.go"
+	const policy = entryDir + "/policy.txt"
+	const original = `package public
+
+import (
+	_ "embed"
+	. "github.com/goadesign/highbay/story/dsl"
+	goa "goa.design/goa/v3/dsl"
+)
+
+//go:embed policy.txt
+var policy string
+
+var _ = goa.API("orders", func() {})
+var _ = Story("Orders", func() {
+	Decision("notify", "Who should receive a receipt?", func() {
+		Option("Send a receipt", func() {})
+	})
+})
+`
+	linked := strings.Replace(original, "\t\tOption(", "\t\tAddressesFinding(\"review-finding\")\n\t\tOption(", 1)
+	store, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.close()) })
+	folder := t.TempDir()
+	writeWorkspaceFiles(t, folder, map[string]string{policy: "Original policy"})
+	root, err := os.OpenRoot(folder)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, root.Close()) })
+	assets := embeddedDesignInputs{names: []string{policy}, source: designeval.SourceFromRoot(root)}
+	prepare := func(text string) storedRevision {
+		t.Helper()
+		prepared, err := store.prepareDesignTree(t.Context(), map[string]string{designFile: text}, entryDir, assets)
+		require.NoError(t, err)
+		return storedRevision{designCommit: prepared.commit, madeFrom: &madeFromSnapshot{
+			Entries: map[string][]madeFromVersion{designFile: {{Version: designversion.Version(designFile, text), Entered: 1}}},
+		}}
+	}
+	before, after := prepare(original), prepare(linked)
+	reusable, err := store.sameAuthoredReviewInputs(t.Context(), before, after,
+		map[string]reviewLinkChange{"notify": {after: "review-finding"}})
+	require.NoError(t, err)
+	assert.True(t, reusable)
+
+	writeWorkspaceFiles(t, folder, map[string]string{policy: "Revised policy"})
+	revised := prepare(linked)
+	before.card, revised.card = &genhighbay.ChangeCard{}, &genhighbay.ChangeCard{}
+	cp := &ControlPlane{cards: store}
+	proposal, err := cp.proposedRevisionItem(t.Context(), storedChangeCard{
+		card: before.card, designCommit: before.designCommit, madeFrom: before.madeFrom, proposed: &revised,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{designFile}, proposal.ChangedDesignFiles)
+
+	beforeAuthored, err := store.readAuthoredDesign(t.Context(), before.designCommit)
+	require.NoError(t, err)
+	afterAuthored, err := store.readAuthoredDesign(t.Context(), revised.designCommit)
+	require.NoError(t, err)
+	changes, err := store.embeddedChanges(
+		t.Context(), before.designCommit, revised.designCommit, beforeAuthored, afterAuthored,
+	)
+	require.NoError(t, err)
+	require.NotNil(t, changes)
+	require.Len(t, changes.Files, 1)
+	assert.Equal(t, policy, changes.Files[0].Path)
+	assert.Zero(t, changes.Remaining)
+}
 
 // TestDraftEmbeddedFilesAreSavedWithTheDesign checks draft materialization,
 // new glob matches, raw binary replay, and the outside-change admission gate.
@@ -40,8 +117,9 @@ var assets embed.FS
 	productionBuildGit(t, project, "commit", "-m", "Author a design asset")
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	ws, dev, ino := cp.currentWorkspaceTarget()
-	_, original, first, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	snapshot, err := cp.readDraftSnapshot(t.Context(), draftWorkspace{directory: ws, device: dev, inode: ino})
 	require.NoError(t, err)
+	original, first := snapshot.saved, snapshot.prepared
 	require.NotEmpty(t, first.commit)
 	draft := filepath.Join(project, draftFolderName)
 	assert.NoFileExists(t, filepath.Join(draft, "design/prompt/unrelated.txt"))
@@ -52,13 +130,14 @@ var assets embed.FS
 	writeWorkspaceFiles(t, draft, map[string]string{
 		extra: "Include follow-up actions.\n", settings: "policy:\n  summary: on\n", binary: "\x00\xfe",
 	})
-	_, _, second, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	snapshot, err = cp.readDraftSnapshot(t.Context(), draftWorkspace{directory: ws, device: dev, inode: ino})
 	require.NoError(t, err)
+	second := snapshot.prepared
 	assert.NotEqual(t, first.tree, second.tree)
 	changed, err := cp.cards.changedDesignPaths(t.Context(), first.commit, second.commit)
 	require.NoError(t, err)
 	assert.Equal(t, []string{settings, extra, binary}, changed)
-	assets, err := cp.cards.embeddedChanges(t.Context(), first.commit, second.commit)
+	assets, err := cp.cards.embeddedChanges(t.Context(), first.commit, second.commit, snapshot.files, snapshot.files)
 	require.NoError(t, err)
 	require.NotNil(t, assets)
 	require.Len(t, assets.Files, 3)

@@ -392,6 +392,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	assert.Contains(t, review.Adoption.ServiceImports.Groups[0].Detail, "example.com/backend/shared")
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
 	choice := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: brief.ChangeID, Commit: current,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
@@ -413,6 +414,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 
 	// Another tab must not replace the decision for this same checked commit.
 	another := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "ae122284-039d-4a4e-ab01-8a30d386c318", Commit: current,
 		Brief: "Add an inventory report.", Service: choice.Service,
 		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
@@ -440,13 +442,13 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	// inherit the original service design's permission after a restart.
 	locations := map[string]importguard.ServiceLocation{"shop": importguard.HighbayServiceLocation("shop")}
 	draft := map[string]string{shopFile: existing + "// Edited\n"}
-	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
 	require.NoError(t, err)
 	assert.Empty(t, diagnostic)
 	assert.Empty(t, details)
 	const added = "services/shop/design/added.go"
 	draft[added] = existing
-	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
 	require.NoError(t, err)
 	assert.Contains(t, diagnostic, added)
 	assert.NotContains(t, diagnostic, shopFile)

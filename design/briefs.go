@@ -39,6 +39,7 @@ var BriefOutcomes = Type("BriefOutcomes", func() {
 	Description("The saved design direction shown on the brief before its first proposal.")
 	Attribute("revision", Int64, "Version to use when replacing this direction.", func() { Minimum(1) })
 	Attribute("direction", BriefDesignDirection, "The system's scope and the outcomes the Architect plans to cover.")
+	Attribute("planned_commit", RepositoryCommit, "The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.")
 	Required("revision", "direction")
 })
 
@@ -58,17 +59,24 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("attachments", ArrayOf(BriefAttachmentInfo), "The files saved with these words, in attachment order.")
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
 	Attribute("architect_read_at", String, "When the Architect first opened the brief at its current scope. Absent until that read succeeds.", func() { Format(FormatDateTime) })
+	Attribute("state", ChangeStage, "Where the change stands, the same value its Work row shows.")
 	Attribute("outcomes", BriefOutcomes, "The Architect's saved direction, once it has reported what the proposed design should deliver.")
 	Attribute("feedback", BriefFeedback, "Saved corrections and their results when the browser requests correction_details.")
 	Attribute("delivery", BriefDelivery, "Notification state when the owner asked Highbay to start design after a repository baseline.")
 	Attribute("action", BriefAction, "The action the workspace can offer for this request now.")
-	Required("change_id", "brief", "attachments", "submitted_at", "action")
+	Required("change_id", "brief", "attachments", "submitted_at", "state", "action")
 })
 
 // BriefAction tells the workspace which action can advance the saved request.
 var BriefAction = Type("BriefAction", String, func() {
-	Description("The next action the owner can take. Start selects scope for a current commit. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.")
-	Enum("start", "continue", "retry", "none")
+	Description("The next action the owner can take. Start selects scope for a current commit. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.")
+	Enum("start", "plan", "continue", "retry", "none")
+})
+
+// BriefProgress is how far the person lets Highbay take a request now.
+var BriefProgress = Type("BriefProgress", String, func() {
+	Description("How far the person lets Highbay take the request now. save: keep the words, files and choices; nothing runs and no agent is told until the person plans or starts the request from its page. plan: the latest baseline of this commit and checkout failed its tests; the Architect records the scope and outcomes on this commit now, Highbay runs no check or design for the request, and design waits for the person's start. start: run the request's checks and design on this commit.")
+	Enum("save", "plan", "start")
 })
 
 // BriefDelivery reports whether the Architect was notified about a queued request.
@@ -78,10 +86,11 @@ var BriefDelivery = Type("BriefDelivery", func() {
 	Attribute("kept_service_imports", Int, "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.", func() {
 		Minimum(1)
 	})
-	Attribute("state", String, "Notification progress. Retry means the server could not confirm delivery.", func() {
-		Enum("queued", "sending", "sent", "retry")
+	Attribute("state", String, "Notification progress. Saved means the person saved the request with these choices without planning or starting it: nothing runs and the Architect is not told. Queued waits for the request's checks. Retry means the server could not confirm delivery.", func() {
+		Enum("saved", "queued", "sending", "sent", "retry")
 	})
-	Required("state")
+	Attribute("planning", Boolean, "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.")
+	Required("state", "planning")
 })
 
 // DesigningChange reports a saved brief that has no evaluated proposal yet.
@@ -130,7 +139,10 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.")
 	Attribute("repository_documents", RepositoryDocumentWindow, "Committed Markdown references for the Architect, using the authorized repository scope when present.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
-	Required("change_id", "brief", "attachments")
+	Attribute("revision", Int64, "Pass as previous_revision to record_brief_outcomes and as outcomes_revision to propose_change. It changes whenever the direction or its corrections change, and whenever the request's repository scope changes, such as a start on another commit.", func() {
+		Minimum(0)
+	})
+	Required("change_id", "brief", "attachments", "revision")
 })
 
 // BegunChange identifies the new change the Architect opened from the user's chat request.
@@ -138,7 +150,7 @@ var BegunChange = Type("BegunChange", func() {
 	Description("The saved change and the current repository setup required before design can start.")
 	Attribute("change_id", String, "Server-issued identity to name in propose_change.")
 	Attribute("adoption", WorkspaceAdoption, "Current setup and next action for a first-use repository.")
-	Attribute("next_action", BriefNextActionOutcome, "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.")
+	Attribute("next_action", BriefNextActionOutcome, "Who acts next on this change and the exact step, derived like get_brief's: a repository setup step, the person's start of this same saved request, or the Architect's own step.")
 	Required("change_id")
 })
 
@@ -162,16 +174,18 @@ func briefMethods() {
 		})
 	})
 	Method("start_repository_brief", func() {
-		Description("Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.")
+		Description("Save the owner's request for the observed commit, and plan or start it as progress says. Starting design schedules the repository checks and authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory; the Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, choices and progress returns the saved brief as it stands and starts no work.")
 		Payload(func() {
 			briefSubmissionFields()
 			Extend(RepositoryScope)
 			Attribute("import_check_op_id", String, "Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.", func() {
 				Pattern("^[0-9a-f]{32}$")
 			})
+			Attribute("progress", BriefProgress, "The button the person chose. There is no default.")
+			Required("progress")
 		})
 		Result(SubmittedBrief)
-		Error("conflict", ErrorResult, "The observed commit has changed or the submission key already saved different input.")
+		Error("conflict", ErrorResult, "The observed commit has changed, the submission key already saved different input, or plan was chosen after this commit's tests stopped failing.")
 		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check a selected design client's launch options or save its preference before accepting the brief.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
@@ -185,18 +199,21 @@ func briefMethods() {
 		})
 	})
 	Method("start_saved_repository_brief", func() {
-		Description("Start design for a saved request, retry a failed dependency or service check, or choose a different commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
+		Description("Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit before the first proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
 			Extend(RepositoryScope)
 			Attribute("import_check_op_id", String, "Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.", func() {
 				Pattern("^[0-9a-f]{32}$")
 			})
-			Required("change_id")
+			Attribute("progress", BriefProgress, "The button the person chose. There is no default.", func() {
+				Enum("plan", "start")
+			})
+			Required("change_id", "progress")
 		})
 		Result(SubmittedBrief)
 		Error("not_found", ErrorResult, "The owner has no saved brief with this identifier.")
-		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.")
+		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, the request already has a proposal, or plan was chosen after this commit's tests stopped failing.")
 		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
@@ -308,7 +325,7 @@ func briefMethods() {
 		Description("Save the Architect's proposed system scope and outcomes before the first proposal. Highbay keeps earlier private source reads. An open correction, an applied correction, or an answer that cites existing wording protects the direction from a full replacement.")
 		Payload(func() {
 			Attribute("change_id", String, "The brief from get_brief.", func() { MinLength(1) })
-			Attribute("previous_revision", Int64, "The revision of the direction and corrections from get_brief, or zero before the first report.", func() { Minimum(0) })
+			Attribute("previous_revision", Int64, "The revision from get_brief, or from the last direction write result.", func() { Minimum(0) })
 			Attribute("direction", BriefDesignDirection, "The complete replacement scope and outcomes.")
 			Required("change_id", "previous_revision", "direction")
 		})

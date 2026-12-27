@@ -30,7 +30,7 @@ func evaluateMutatedIncidents(t *testing.T, mutate func(t *testing.T, model stri
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
-	authored, _, err := ReadSystemDesignFromRoot(root)
+	authored, _, err := ReadSystemDesignFromRoot(root, "design")
 	require.NoError(t, err)
 	authored["diagram/model/model.go"] = mutate(t, authored["diagram/model/model.go"])
 

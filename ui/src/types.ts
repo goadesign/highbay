@@ -207,8 +207,9 @@ export interface BriefCorrectionSubject {
 export interface BriefDelivery {
   commit: string;
   kept_service_imports?: number;
+  planning: boolean;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-  state: "queued" | "sending" | "sent" | "retry";
+  state: "saved" | "queued" | "sending" | "sent" | "retry";
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
 
@@ -228,6 +229,7 @@ export interface BriefOutcomeNumber {
 
 export interface BriefOutcomes {
   direction: BriefDesignDirection;
+  planned_commit?: string;
   revision: number;
 }
 
@@ -1500,6 +1502,7 @@ export interface StartRepositoryBriefRequestBody {
   brief: string;
   commit: string;
   import_check_op_id?: string;
+  progress: "save" | "plan" | "start";
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
@@ -1517,6 +1520,7 @@ export interface StartRepositoryMigrationRequestBody {
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
   import_check_op_id?: string;
+  progress: "plan" | "start";
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
@@ -1958,7 +1962,7 @@ export interface StudioSnapshot {
   proposal_view_key?: string;
   pulse_pools: StudioPulsePool[];
   pulse_streams: StudioPulseStream[];
-  refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
+  refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed" | "awaiting_start";
   repository_document_commit?: string;
   repository_documents?: RepositoryDocumentCatalog;
   request_revision?: string;
@@ -2041,7 +2045,7 @@ export interface SubmitDesignUpdateRequestBody {
 }
 
 export interface SubmittedBrief {
-  action: "start" | "continue" | "retry" | "none";
+  action: "start" | "plan" | "continue" | "retry" | "none";
   architect_read_at?: string;
   attachments: BriefAttachmentInfo[];
   brief: string;
@@ -2049,6 +2053,7 @@ export interface SubmittedBrief {
   delivery?: BriefDelivery;
   feedback?: BriefFeedback;
   outcomes?: BriefOutcomes;
+  state: "brief_saved" | "reading" | "recheck" | "proposal";
   submitted_at: string;
 }
 
@@ -2600,13 +2605,13 @@ export interface WorkspaceAttention {
 }
 
 export interface WorkspaceChange {
-  action?: "start" | "continue" | "retry" | "none";
+  action?: "start" | "plan" | "continue" | "retry" | "none";
   change_id: string;
   deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
   request_revision?: string;
   review_recovery?: ReviewRecovery;
-  state: "brief_saved" | "reading" | "proposal";
+  state: "brief_saved" | "reading" | "recheck" | "proposal";
   summary: string;
 }
 
@@ -5675,6 +5680,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "state",
+      "planning",
       "commit"
     ],
     "properties": {
@@ -5684,6 +5690,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kept_service_imports": {
         "type": "integer",
         "minimum": 1
+      },
+      "planning": {
+        "type": "boolean"
       },
       "service": {
         "type": "object",
@@ -5731,6 +5740,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "state": {
         "type": "string",
         "enum": [
+          "saved",
           "queued",
           "sending",
           "sent",
@@ -5810,6 +5820,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "direction": {
         "$ref": "#/$defs/BriefDesignDirection"
+      },
+      "planned_commit": {
+        "type": "string"
       },
       "revision": {
         "type": "integer",
@@ -13856,6 +13869,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "submission_key",
       "brief",
       "attachments",
+      "progress",
       "commit"
     ],
     "properties": {
@@ -13876,6 +13890,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "import_check_op_id": {
         "type": "string"
+      },
+      "progress": {
+        "type": "string",
+        "enum": [
+          "save",
+          "plan",
+          "start"
+        ]
       },
       "service": {
         "type": "object",
@@ -14008,6 +14030,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "StartSavedRepositoryBriefRequestBody": {
     "type": "object",
     "required": [
+      "progress",
       "commit"
     ],
     "properties": {
@@ -14016,6 +14039,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "import_check_op_id": {
         "type": "string"
+      },
+      "progress": {
+        "type": "string",
+        "enum": [
+          "plan",
+          "start"
+        ]
       },
       "service": {
         "type": "object",
@@ -16055,7 +16085,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "running",
           "succeeded",
           "succeeded_with_diagnostics",
-          "failed"
+          "failed",
+          "awaiting_start"
         ]
       },
       "repository_document_commit": {
@@ -16461,6 +16492,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "brief",
       "attachments",
       "submitted_at",
+      "state",
       "action"
     ],
     "properties": {
@@ -16468,6 +16500,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "plan",
           "continue",
           "retry",
           "none"
@@ -16497,6 +16530,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "outcomes": {
         "$ref": "#/$defs/BriefOutcomes"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "brief_saved",
+          "reading",
+          "recheck",
+          "proposal"
+        ]
       },
       "submitted_at": {
         "type": "string",
@@ -20332,6 +20374,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "plan",
           "continue",
           "retry",
           "none"
@@ -20357,6 +20400,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "brief_saved",
           "reading",
+          "recheck",
           "proposal"
         ]
       },

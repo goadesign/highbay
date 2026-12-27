@@ -27,7 +27,7 @@ const embeddedReviewBytes = 4 << 10
 // embeddedChanges returns the changed assets for one Studio comparison.
 // It reads a bounded set of metadata and selectively reads short text files.
 func (s *cardStore) embeddedChanges(
-	ctx context.Context, before, after string,
+	ctx context.Context, before, after string, beforeAuthored, afterAuthored map[string]string,
 ) (_ *genhighbay.EmbeddedDesignChanges, retErr error) {
 	changed, err := s.changedDesignPaths(ctx, before, after)
 	if err != nil {
@@ -37,7 +37,9 @@ func (s *cardStore) embeddedChanges(
 	var count int
 	budget := embeddedReviewBytes
 	for _, name := range changed {
-		if validProvenancePath(name) {
+		_, wasAuthored := beforeAuthored[name]
+		_, nowAuthored := afterAuthored[name]
+		if wasAuthored || nowAuthored {
 			continue
 		}
 		count++

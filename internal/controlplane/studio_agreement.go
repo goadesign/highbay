@@ -892,7 +892,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	if repo == "" {
 		return nil, preparedDesignCommit{}, nil
 	}
-	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
+	authored, entryDir, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
 	if err != nil {
 		return nil, preparedDesignCommit{}, err
 	}
@@ -916,7 +916,9 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	}
 	var eval *designeval.SystemEvaluation
 	if hasMod && hasSum {
-		eval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests, nil)
+		eval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", designeval.SystemSnapshot{
+			Authored: authored, Manifests: manifests, EntryDir: entryDir,
+		})
 		if err != nil {
 			if failure := baselineEvaluationFailure(ctx, err); failure != nil {
 				return nil, preparedDesignCommit{}, failure
@@ -926,10 +928,10 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	}
 	maps.Copy(authored, manifests)
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	names, err := designeval.EmbeddedDesignPaths(ctx, authored, source)
+	names, err := designeval.EmbeddedDesignPaths(ctx, authored, source, entryDir)
 	var prepared preparedDesignCommit
 	if err == nil {
-		prepared, err = c.cards.prepareDesignTree(ctx, authored, embeddedDesignInputs{names: names, source: source})
+		prepared, err = c.cards.prepareDesignTree(ctx, authored, entryDir, embeddedDesignInputs{names: names, source: source})
 	}
 	return eval, prepared, errors.Join(err, source.Close())
 }

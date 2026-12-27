@@ -93,13 +93,13 @@ const (
 // go.mod; it never runs the go command or reads the network. Nested modules
 // are not scanned. A symbolic link, read, parse, go.mod or cancellation
 // problem is an error, never a finding.
-func ScanServiceSources(ctx context.Context, dir string, inventory Inventory) (_ []SourceFinding, retErr error) {
+func ScanServiceSources(ctx context.Context, dir, entryDir string, inventory Inventory) (_ []SourceFinding, retErr error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open checked module: %w", err)
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	modules, err := readModuleImports(root, inventory)
+	modules, err := readModuleImports(root, inventory, entryDir)
 	if err != nil {
 		return nil, err
 	}
@@ -116,10 +116,10 @@ func ScanServiceSources(ctx context.Context, dir string, inventory Inventory) (_
 // alone reports RuleForeignGenerated. The caller owns source. Inspection
 // errors cannot be treated as reviewed imports.
 func ScanDesignImports(
-	ctx context.Context, authored map[string]string, goMod string,
+	ctx context.Context, authored map[string]string, goMod, entryDir string,
 	locations map[string]ServiceLocation, source contractSource,
 ) ([]SourceFinding, error) {
-	modules, err := parseModuleImports([]byte(goMod), locations, source)
+	modules, err := parseModuleImports([]byte(goMod), locations, source, entryDir)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,8 @@ func ScanDesignImports(
 		if !owned {
 			local, owned = serviceDesignFolder(dir)
 		}
-		if !owned || !isDesign(local) || slices.ContainsFunc(strings.Split(name, "/"), isSkippedPackageName) {
+		if !owned || !isDesign(local) && dir != entryDir ||
+			slices.ContainsFunc(strings.Split(name, "/"), isSkippedPackageName) {
 			continue
 		}
 		service := Service{ServiceLocation: locations[key]}
@@ -244,7 +245,9 @@ func RemainingSourceIssues(known []SourceIssue, data []byte) []SourceIssue {
 // not among the replacements, so it still needs review. The caller passes
 // only issues whose file has not changed since the review; a file whose bytes
 // differ from its issue is an error.
-func ReviewedDesignIssues(reviewed []SourceIssue, source contractSource) ([]SourceIssue, error) {
+func ReviewedDesignIssues(
+	reviewed []SourceIssue, source contractSource, selectEntry func() (string, error),
+) ([]SourceIssue, error) {
 	if !slices.ContainsFunc(reviewed, unownedDesignIssue) {
 		return reviewed, nil
 	}
@@ -260,7 +263,11 @@ func ReviewedDesignIssues(reviewed []SourceIssue, source contractSource) ([]Sour
 	if err != nil {
 		return nil, err
 	}
-	modules, err := parseModuleImports(mod, inventory.Locations(), source)
+	entryDir, err := selectEntry()
+	if err != nil {
+		return nil, err
+	}
+	modules, err := parseModuleImports(mod, inventory.Locations(), source, entryDir)
 	if err != nil {
 		return nil, err
 	}

@@ -114,7 +114,7 @@ func main() { var _ alerts.Service = api.Service(nil) }
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	snapshot := ModuleSnapshot{Files: files, Source: SourceFromRoot(root)}
-	output, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	output, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot, "design")
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
@@ -139,7 +139,7 @@ func main() { var _ alerts.Service = api.Service(nil) }
 	published, err := root.ReadFile(importguard.InventoryPath)
 	require.NoError(t, err)
 	assert.Equal(t, output[importguard.InventoryPath], published)
-	regenerated, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	regenerated, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot, "design")
 	require.NoError(t, err)
 	assert.Equal(t, output[importguard.InventoryPath], regenerated[importguard.InventoryPath])
 	assert.NotContains(t, regenerated, "services/intake-api/cmd/run/main.go")
@@ -149,7 +149,7 @@ func main() { var _ alerts.Service = api.Service(nil) }
 	const localFile = "services/intake-api/cmd/run/notes.txt"
 	require.NoError(t, root.MkdirAll(filepath.Dir(localFile), 0o700))
 	require.NoError(t, root.WriteFile(localFile, []byte("local notes"), 0o600))
-	_, err = testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	_, err = testEvaluator.GenerateRepository(t.Context(), root, snapshot, "design")
 	assert.ErrorContains(t, err, "would take over "+localFile)
 	contents, err := root.ReadFile(localFile)
 	require.NoError(t, err)
@@ -157,7 +157,7 @@ func main() { var _ alerts.Service = api.Service(nil) }
 }
 
 // TestGenerateRepositoryWithOnlyDesign keeps first generation available
-// when the developer starts from a C4 design and has no application yet.
+// when the developer starts from a C4 design at api/public and has no application yet.
 func TestGenerateRepositoryWithOnlyDesign(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain")
@@ -169,6 +169,8 @@ var Alerts = Service("alerts", func() {
 })`
 	intake := httpMCPFixture().design["services/intake/design/design.go"]
 	files := testmodule.Module(t, "example.com/design", "", generatedC4Design("http", "", intake, alerts))
+	files["api/public/design.go"] = files["design/design.go"]
+	delete(files, "design/design.go")
 	dir := t.TempDir()
 	for name, content := range files {
 		path := filepath.Join(dir, filepath.FromSlash(name))
@@ -178,7 +180,7 @@ var Alerts = Service("alerts", func() {
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	output, err := testEvaluator.GenerateRepository(t.Context(), root, ModuleSnapshot{Files: files})
+	output, err := testEvaluator.GenerateRepository(t.Context(), root, ModuleSnapshot{Files: files}, "api/public")
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)

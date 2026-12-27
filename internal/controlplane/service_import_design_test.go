@@ -112,7 +112,7 @@ func init() {
 	// A browser disconnect does not cancel the accepted check. An
 	// uncommitted fix cannot make the existing finding disappear.
 	require.NoError(t, os.Remove(filepath.Join(repo, source)))
-	request := &genhighbay.StartSavedRepositoryBriefPayload{ChangeID: brief.ChangeID, Commit: commit}
+	request := &genhighbay.StartSavedRepositoryBriefPayload{Progress: "start", ChangeID: brief.ChangeID, Commit: commit}
 	browser, cancel := context.WithCancel(user)
 	_, err = cp.StartSavedRepositoryBrief(browser, request)
 	cancel()
@@ -350,6 +350,7 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	assert.DirExists(t, scratch)
 
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "ffb57bdd-8918-4041-8e15-8831c563671f",
 		Brief:         "Add health reports.",
 		Commit:        commit,

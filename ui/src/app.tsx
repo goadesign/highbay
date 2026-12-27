@@ -909,7 +909,7 @@ function openWorkspace(
           onSendBrief={(changeID) => void brief.sendBrief(changeID)}
           onContinueDesign={(changeID, commit) => void brief.continueDesign(changeID, commit)}
           composer={composer}
-          hasUnsavedRequest={brief.hasUnsavedDraft()}
+          hasUnsavedRequest={brief.hasUnsavedDraft()} planningDraftReady={brief.planningDraftReady(shown)}
           adoption={adoption}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}

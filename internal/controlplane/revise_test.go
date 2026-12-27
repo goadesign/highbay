@@ -846,8 +846,9 @@ func seedStoryRefreshForTest(
 	t.Helper()
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	require.NotEmpty(t, wsDir)
-	files, madeFrom, _, err := cp.readDraftSnapshot(context.Background(), wsDir, wsDev, wsIno)
+	snapshot, err := cp.readDraftSnapshot(context.Background(), draftWorkspace{directory: wsDir, device: wsDev, inode: wsIno})
 	require.NoError(t, err)
+	files, madeFrom := snapshot.files, snapshot.saved
 	digest := designeval.SnapshotDigest(files)
 	opID, err := newStoryRefreshOpID()
 	require.NoError(t, err)
@@ -874,6 +875,7 @@ func seedStoryRefreshForTest(
 		stories:        cloneStorySummaries(stories),
 		diagnostic:     diagnostic,
 		files:          files,
+		entryDir:       snapshot.entryDir,
 		architecture:   &savedArchitecture{DesignDigest: digest},
 		madeFrom:       &madeFromSnapshot{Start: madeFrom.Start, Entries: madeFrom.Entries},
 		listWrite:      madeFrom.Write,

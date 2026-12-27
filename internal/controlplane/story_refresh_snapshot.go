@@ -75,7 +75,7 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 	if snapshot.madeFrom.Start.Write != current.Start.Write {
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance no longer matches the draft start; call refresh_story again"))
 	}
-	design, _ := splitAuthoredAndManifests(snapshot.files)
+	design, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
 	paths := map[string]bool{}
 	for file := range snapshot.madeFrom.Entries {
 		paths[file] = true

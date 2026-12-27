@@ -20,7 +20,7 @@ func saveDesignFixture(t *testing.T, cp *ControlPlane, files map[string]string) 
 	if len(files) == 0 {
 		return ""
 	}
-	prepared, err := cp.cards.prepareDesignCommit(t.Context(), files)
+	prepared, err := cp.cards.prepareDesignCommit(t.Context(), files, "design")
 	require.NoError(t, err)
 	cp.mu.Lock()
 	commit, err := cp.cards.anchorDesignCommit(t.Context(), prepared)
@@ -32,7 +32,7 @@ func saveDesignFixture(t *testing.T, cp *ControlPlane, files map[string]string) 
 // readDesignFixture lets consumers verify the exact files held by a recorded design.
 func readDesignFixture(t *testing.T, cp *ControlPlane, commit string) map[string]string {
 	t.Helper()
-	files, err := cp.cards.readDesignCommit(t.Context(), commit)
+	files, _, err := cp.cards.readDesignCommit(t.Context(), commit)
 	require.NoError(t, err)
 	return files
 }
@@ -113,7 +113,7 @@ func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
 	initial, err := openCardStore(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, initial.close()) })
-	prepared, err := initial.prepareDesignCommit(t.Context(), first)
+	prepared, err := initial.prepareDesignCommit(t.Context(), first, "design")
 	require.NoError(t, err)
 	firstCommit, err := initial.anchorDesignCommit(t.Context(), prepared)
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
 	store, err := openCardStore(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.close()) })
-	retry, err := store.prepareDesignCommit(t.Context(), first)
+	retry, err := store.prepareDesignCommit(t.Context(), first, "design")
 	require.NoError(t, err)
 	assert.Equal(t, firstCommit, retry.commit)
 	repo := filepath.Join(dir, designRepoName)
@@ -142,7 +142,7 @@ func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
 		"design/design.go":     first["design/design.go"],
 		"docs/design/index.md": "# Confirm an order\n",
 	}
-	prepared, err = store.prepareDesignCommit(t.Context(), second)
+	prepared, err = store.prepareDesignCommit(t.Context(), second, "design")
 	require.NoError(t, err)
 	secondCommit, err := store.anchorDesignCommit(t.Context(), prepared)
 	require.NoError(t, err)
@@ -153,7 +153,7 @@ func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{firstCommit, secondCommit}, strings.Fields(string(refs)))
 	for commit, want := range map[string]map[string]string{firstCommit: first, secondCommit: second} {
-		files, err := store.readDesignCommit(t.Context(), commit)
+		files, _, err := store.readDesignCommit(t.Context(), commit)
 		require.NoError(t, err)
 		assert.Equal(t, want, files)
 	}

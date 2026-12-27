@@ -6,8 +6,11 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // suiteDependencyChecksums supplements the suite's checksums with entries
@@ -38,7 +41,7 @@ func suiteDependencyChecksums(suiteSum, agreedSum []byte) []byte {
 // authoredDesignPatterns selects buildable Go packages in the staged contract.
 // The same roots are used from the system and the suite, where prefix is the
 // parent module import path. Package patterns let Go apply its build constraints.
-func authoredDesignPatterns(files map[string]string, prefix string) []string {
+func authoredDesignPatterns(files map[string]string, prefix, entryDir string) []string {
 	roots := make(map[string]bool)
 	for name := range files {
 		if !strings.HasSuffix(name, ".go") || !IsAuthoredDesignPath(name) {
@@ -54,6 +57,13 @@ func authoredDesignPatterns(files map[string]string, prefix string) []string {
 	patterns := slices.Sorted(maps.Keys(roots))
 	for i, root := range patterns {
 		patterns[i] = prefix + "/" + root + "/..."
+	}
+	if entryDir != "" && entryDir != repoclass.StandardDesignDir {
+		entry := path.Join(prefix, entryDir)
+		if prefix == "." {
+			entry = designPackagePattern(entryDir)
+		}
+		patterns = append(patterns, entry)
 	}
 	return patterns
 }

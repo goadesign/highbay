@@ -20,6 +20,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/gitenv"
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -40,12 +41,16 @@ type (
 	// harnessTarget identifies the validated module inside compiler-owned
 	// scratch. Suites compile from eval beside the staged system contract.
 	harnessTarget struct {
+		// designDir names the staged package the harness imports.
+		designDir string
 		// module is the parsed manifest of the compiled module.
 		module *modfile.File
 		// moduleDir is the module directory relative to the compiler build directory.
 		moduleDir string
 		// suiteParent is the staged system module a suite compiles beside.
 		suiteParent string
+		// suiteParentEntry is the Goa package selected in the staged system module.
+		suiteParentEntry string
 		// contractPatterns select the authored Go packages for the system dependency graph.
 		contractPatterns []string
 		// agreedDeps records the design dependencies bound to the saved system contract.
@@ -148,18 +153,19 @@ func prepareHarnessModule(
 	target := input.module
 	targetDir := filepath.Join(buildDir, input.moduleDir)
 	designModule := target.Module.Mod.Path
+	designImport := path.Join(designModule, input.designDir)
 	diagramModule := designModule
 	diagramPattern := "./diagram/..."
 	if input.suiteParent != "" {
 		diagramModule = input.suiteParent
 		diagramPattern = input.suiteParent + "/diagram/..."
 	}
-	patterns := []string{"./design/..."}
+	patterns := []string{designPackagePattern(input.designDir)}
 	if input.suiteParent == "" && requireSystemMatrix && len(input.contractPatterns) > 0 {
 		patterns = input.contractPatterns
 	}
 	loaded, err := gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-load.log"),
-		designModule, diagramModule, input.packageStage, patterns...)
+		designImport, diagramModule, input.packageStage, patterns...)
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
 	}
@@ -187,13 +193,13 @@ func prepareHarnessModule(
 		// A Model call names the diagram package without importing it.
 		// Resolve those packages with the same toolchain and module graph.
 		loaded, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-model.log"),
-			designModule, diagramModule, input.packageStage, append(patterns, diagramPattern)...)
+			designImport, diagramModule, input.packageStage, append(patterns, diagramPattern)...)
 		if err != nil {
 			return preparedHarness{}, fmt.Errorf("load the authored Model packages: %w", err)
 		}
 	}
 	for name, src := range program(loaded) {
-		src = strings.ReplaceAll(src, "{{DESIGN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/design"))
+		src = strings.ReplaceAll(src, "{{DESIGN_IMPORT}}", strconv.Quote(designImport))
 		src = strings.ReplaceAll(src, "{{GEN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/gen"))
 		if err := os.WriteFile(filepath.Join(buildDir, name), []byte(src), 0o600); err != nil {
 			return preparedHarness{}, fmt.Errorf("write evaluator %s: %w", name, err)
@@ -205,7 +211,7 @@ func prepareHarnessModule(
 	var suiteDesign designLoad
 	if input.suiteParent != "" {
 		suiteDesign, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
-			input.suiteParent, input.suiteParent, input.packageStage, input.contractPatterns...)
+			path.Join(input.suiteParent, input.suiteParentEntry), input.suiteParent, input.packageStage, input.contractPatterns...)
 		if err != nil {
 			return preparedHarness{}, fmt.Errorf("load the agreed system design from eval: %w", err)
 		}
@@ -351,12 +357,24 @@ func prepareHarnessModule(
 	}, nil
 }
 
+// designPackagePattern selects the entry package. Conventional designs also
+// load their authored subpackages, as they did before entry selection.
+func designPackagePattern(designDir string) string {
+	if designDir == repoclass.StandardDesignDir {
+		return "./" + designDir + "/..."
+	}
+	if designDir == "." {
+		return "."
+	}
+	return "./" + designDir
+}
+
 // loadDesign returns the modules that provide a package the target's
 // design packages load, directly or transitively. Loading uses -mod=readonly,
 // so a go.mod or go.sum missing a dependency or a checksum is an error. It
 // parses source and resolves imports but compiles and runs nothing.
 func (g goCommand) loadDesign(
-	ctx context.Context, targetDir, logPath, designModule, diagramModule string,
+	ctx context.Context, targetDir, logPath, designImport, diagramModule string,
 	packageStage *projectPackageStage, patterns ...string,
 ) (designLoad, error) {
 	out := logPath + ".txt"
@@ -364,7 +382,7 @@ func (g goCommand) loadDesign(
 	// The other authored packages still contribute to the dependency graph.
 	const template = "{{if .Module}}{{.Module.Path}} {{.ImportPath}} {{.Name}}" +
 		"{{if eq .ImportPath %q}}{{range .Deps}}{{if eq . %q}} model{{end}}{{end}}{{end}}{{end}}"
-	row := fmt.Sprintf(template, designModule+"/design", harnessModelPlugin)
+	row := fmt.Sprintf(template, designImport, harnessModelPlugin)
 	args := []string{"list", "-mod=readonly", "-deps", "-f", row}
 	if err := g.runTo(ctx, targetDir, logPath, out, append(args, patterns...)...); err != nil {
 		if ctx.Err() == nil && packageStage != nil {
@@ -577,8 +595,10 @@ func tail(logPath string) string {
 // Go's own hint, is withheld from callers. Any other failure is returned
 // unchanged, including one whose target already requires the Story module at
 // another version: that requirement resolves, and the evaluation uses it.
-func withStoryRequirementStep(err error, files map[string]string, target, evalMod *modfile.File) error {
-	if _, ok := requiredVersion(target, harnessStoryModule); ok || !importsStoryLanguage(files) {
+func withStoryRequirementStep(
+	err error, files map[string]string, target, evalMod *modfile.File, designPattern string,
+) error {
+	if _, ok := requiredVersion(target, harnessStoryModule); ok || !importsStoryLanguage(files, designPattern) {
 		return err
 	}
 	version, ok := requiredVersion(evalMod, harnessStoryModule)
@@ -588,14 +608,12 @@ func withStoryRequirementStep(err error, files map[string]string, target, evalMo
 	return &storyRequirementError{err: err, version: version}
 }
 
-// importsStoryLanguage reports whether a design file of the snapshot, a .go
-// file under design/ (the packages ./design/... names when the evaluator
-// loads them), imports a package of the Story module. A file Go cannot parse
-// is skipped: it fails to load for its own reason.
-func importsStoryLanguage(files map[string]string) bool {
+// importsStoryLanguage checks the entry's source packages for imports of the
+// Story module. An unparsable file retains its own Go loading diagnostic.
+func importsStoryLanguage(files map[string]string, designPattern string) bool {
 	fset := token.NewFileSet()
 	for name, src := range files {
-		if !strings.HasPrefix(name, "design/") || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+		if !snapshotGoFile(name) || !matchesPackagePatterns(path.Dir(name), []string{designPattern}) {
 			continue
 		}
 		f, err := parser.ParseFile(fset, name, src, parser.ImportsOnly)

@@ -258,7 +258,8 @@ func architectOwesWork(briefs []briefRecord, records []storedChangeCard, starts 
 // correction's own step comes first, as in the Architect's next step; a
 // follow-up owed or awaiting the owner's retry means the Architect was told
 // to wait; otherwise a request the Architect opened, or was sent, is its work.
-// A request without a delivery is the Architect's until it proposes.
+// A request without a delivery is the Architect's until it proposes, unless
+// the person only saved it.
 func (brief briefRecord) architectActsNext() bool {
 	if briefNeedsMigration(brief) {
 		return false
@@ -268,7 +269,7 @@ func (brief briefRecord) architectActsNext() bool {
 	}
 	delivery := brief.Delivery
 	if delivery == nil {
-		return true
+		return !brief.savedOnly()
 	}
 	switch delivery.Resume {
 	case "owed", "retry":

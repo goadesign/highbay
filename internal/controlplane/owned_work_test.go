@@ -129,7 +129,7 @@ func TestReplaceWhileIdleOrdersWorkAdmission(t *testing.T) {
 
 		_, _, err := cp.admitBuildStart(t.Context())
 		assertRefusalSays(t, err, "unavailable", "the server is shutting down")
-		err = cp.withDraftSnapshot(t.Context(), "", 0, 0, func(*os.Root, *os.Root, madeFromRecord) error {
+		err = cp.withDraftSnapshot(t.Context(), draftWorkspace{}, func(*os.Root, *os.Root, madeFromRecord, string) error {
 			t.Fatal("a draft edit ran after the replacement began")
 			return nil
 		})

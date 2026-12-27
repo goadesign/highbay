@@ -38,6 +38,13 @@ type (
 	// nil once the workspace has an established design.
 	adoptionReading struct {
 		adoption *genhighbay.WorkspaceAdoption
+		// checkout is the inspected folder, module, class and commit the
+		// reading describes, compared with a request's Start by authorizedOn.
+		// It is zero when the adoption is nil.
+		checkout adoptionTarget
+		// migration is the active migration, whose framed request holds the
+		// person's Start migration (authorizedOn). Zero when there is none.
+		migration migrationAuthorization
 		// stop is the owner's stop of a check on the reading's checkout, from
 		// the same saved state, or nil. Discover shows a project blocker in
 		// place of its restart, so the next action alone can hide it.
@@ -287,16 +294,16 @@ func (c *ControlPlane) requirePendingAdoption() error {
 	return nil
 }
 
-// readWorkspaceAdoption returns first-use readiness and the selected baseline outcome.
-func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+// readWorkspaceAdoption returns first-use readiness and the selected baseline
+// outcome, with the checkout it inspected.
+func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (adoptionReading, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	insp, target, err := c.inspectFirstUseRepository(ctx)
 	if err != nil {
-		return nil, err
+		return adoptionReading{}, err
 	}
-	reading, err := c.inspectedWorkspaceAdoption(insp, target)
-	return reading.adoption, err
+	return c.inspectedWorkspaceAdoption(insp, target)
 }
 
 // inspectFirstUseRepository reads the checkout before the caller locks the
@@ -324,8 +331,8 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 }
 
 // currentInspectedAdoption derives readiness from the saved checks, the check
-// slot and the owner's import choice together. The Architect reads this under
-// the same card lock that records its next step and any notice it is owed.
+// slot, the owner's import choice and the active migration together, under the
+// card lock that records the Architect's next step and any notice it is owed.
 func (c *ControlPlane) currentInspectedAdoption(
 	insp repoclass.Inspection, target adoptionTarget,
 ) (adoptionReading, error) {
@@ -336,11 +343,12 @@ func (c *ControlPlane) currentInspectedAdoption(
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)}
+	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline), checkout: target}
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped {
 		reading.stop = &entry
 	}
-	return reading, nil
+	reading.migration, err = c.loadActiveMigration()
+	return reading, err
 }
 
 // checkSlotTarget names the checkout of the first-use check whose operation
@@ -761,22 +769,6 @@ func (c *ControlPlane) workspaceAdoption(
 		}
 	}
 	return state
-}
-
-// requireAdoptionReady holds design work until the currently bound repository
-// is ready. Saving or reading the user's words remains available during setup.
-func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
-	state, err := c.readWorkspaceAdoption(ctx)
-	if errors.Is(err, errCardsClosed) {
-		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
-	}
-	if err != nil {
-		return err
-	}
-	if adoptionReady(state) {
-		return nil
-	}
-	return adoptionNotReady()
 }
 
 // adoptionNotReady tells callers where the project owner can finish setup.

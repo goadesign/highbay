@@ -32,7 +32,7 @@ func TestCommittedDesignReadsBatch(t *testing.T) {
 
 	t.Run("one blob process", func(t *testing.T) {
 		calls := traceCommittedDesignGit(t, "")
-		files, err := committedDesignAt(t.Context(), project, repo, prefix, commit)
+		files, _, err := committedDesignAt(t.Context(), project, repo, prefix, commit)
 		require.NoError(t, err)
 		assert.Equal(t, want, files)
 		log, err := os.ReadFile(calls)
@@ -47,7 +47,7 @@ func TestCommittedDesignReadsBatch(t *testing.T) {
 		traceCommittedDesignGit(t, "exec sleep 60")
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 		defer cancel()
-		files, err := committedDesignAt(ctx, project, repo, prefix, commit)
+		files, _, err := committedDesignAt(ctx, project, repo, prefix, commit)
 		require.Error(t, err)
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 		assert.ErrorContains(t, err, fmt.Sprintf("read %d committed design files at commit %s", count, commit))
@@ -84,7 +84,7 @@ func TestDesignSnapshotsWriteInBatches(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, projectRoot.Close()) })
 		calls := traceCommittedDesignGit(t, "")
-		prepared, err := store.prepareDesignTree(t.Context(), files, embeddedDesignInputs{
+		prepared, err := store.prepareDesignTree(t.Context(), files, "design", embeddedDesignInputs{
 			names: []string{asset}, source: designeval.SourceFromRoot(projectRoot),
 		})
 		require.NoError(t, err)

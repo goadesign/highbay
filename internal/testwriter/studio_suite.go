@@ -5,8 +5,6 @@
 package testwriter
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -14,38 +12,98 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
-// readBaseContractClosure reads root {go.mod, go.sum} and every regular file
-// matching designeval.IsContractClosurePath under projectRel from baseCommit in
-// wc's repository via one batched `git cat-file --batch` call without touching
-// the working tree.
+// Prepare writes the required tests for stories into the working copy on
+// branch at base: it first verifies that the copy has branch checked out with
+// no Git operation in progress, then renders the copy's
+// suite module's Story table (designeval.StoryTestsPath) from stories, runs
+// the design evaluator's generator on the module with it (comparing any
+// dependency failure against base), and writes the table and replaces the
+// module's gen/ folder (and its AGENTS_QUICKSTART.md) with the result. The
+// table is a source file of the module's design, so the test writer's own
+// regeneration of the module keeps the required tests. It returns the required
+// scenarios, one per finished flow, named as designeval.StoryScenarios names
+// them. The project folder is not touched: the module is opened one real
+// folder at a time from the project folder through the copy, and a symbolic
+// link on the way is refused, naming it, before anything is read or written.
+//
+// A failure the copy's author can fix is an *AuthorError carrying the finding
+// Check would give, worded relative to the copy (including FindingWorkingCopy
+// when the copy is off branch or has a Git operation in progress); a symbolic
+// link on the way also wraps ErrLinkedFolder. Any
+// other error is a failure the author cannot fix. Two are marked so a caller
+// can say what failed: ErrGeneration, when the generator failed (the context
+// ended, or it failed while preparing its own files), and ErrWriteGenerated,
+// when the generated folder could not be written. A third is ErrDependencies: generation failed while loading the
+// module's dependencies, and they cannot be downloaded where Highbay runs for a
+// cause outside the author's changes since base (loadFailure). A staging
+// folder that an interrupted publication left in the module is removed and
+// never a failure (publish).
+func (c *Checker) Prepare(
+	ctx context.Context, wc WorkingCopy, s Suite, branch, base string, stories []designeval.StorySummary,
+) (_ []designeval.StoryScenario, retErr error) {
+	if err := errors.Join(wc.opened(), s.validate()); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(branch) == "" {
+		return nil, errors.New("prepare: the build's tests branch is empty")
+	}
+	baseCommit, err := wc.requireCommit(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	rawBranch, facts, err := wc.readFacts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
+		return nil, &AuthorError{Finding: workingCopyFinding(branch, facts)}
+	}
+	rel, err := filepath.Rel(wc.dir, wc.project)
+	if err != nil {
+		return nil, err
+	}
+	projectRel := filepath.ToSlash(rel)
+	modulePath := path.Join(projectRel, s.Module)
+	closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
+	}
+	source := gitread.NewModuleSource(ctx, wc.gitDir, projectRel, baseCommit)
+	defer func() { retErr = errors.Join(retErr, source.Close()) }()
+	closure.Source = source
+	return c.generate(ctx, wc, baseCommit, filepath.Dir(wc.dir), filepath.Base(wc.dir), modulePath, s, closure, stories)
+}
+
+// readBaseContractClosure selects the Goa package and reads the agreed system
+// manifests and contract files from the same Git commit. One tree walk and
+// one blob reader provide both selection and contents.
 func readBaseContractClosure(
 	ctx context.Context, wc WorkingCopy, baseCommit, projectRel string, designDeps map[string]string,
-) (designeval.ContractFilesClosure, error) {
+) (_ designeval.ContractFilesClosure, retErr error) {
 	if projectRel == "." {
 		projectRel = ""
 	}
 	nested := make(map[string]bool)
-	var specs []gitread.TreeEntry
+	entries := make(map[string]gitread.TreeEntry)
 	err := gitread.WalkTree(ctx, wc.gitDir, baseCommit, projectRel, func(entry gitread.TreeEntry) {
 		rel := entry.Path
 		if rel != "go.mod" && path.Base(rel) == "go.mod" {
 			nested[path.Dir(rel)] = true
 		}
 		regular := entry.Mode == "100644" || entry.Mode == "100755"
-		if rel == "go.mod" || rel == "go.sum" || designeval.IsContractClosurePath(rel) ||
-			!regular && designeval.IsContractClosureDirPath(rel) {
-			specs = append(specs, entry)
+		if rel == "go.mod" || rel == "go.sum" || strings.HasSuffix(rel, ".go") ||
+			designeval.IsContractClosurePath(rel, "") || !regular && designeval.IsContractClosureDirPath(rel, "") {
+			entries[rel] = entry
 		}
 	})
 	if err != nil {
@@ -53,60 +111,60 @@ func readBaseContractClosure(
 	}
 	// A nested go.mod can sort after other files in the same module. Apply
 	// the boundary after the walk so those files never enter the closure.
-	specs = slices.DeleteFunc(specs, func(entry gitread.TreeEntry) bool {
-		for dir := path.Dir(entry.Path); dir != "."; dir = path.Dir(dir) {
+	maps.DeleteFunc(entries, func(name string, _ gitread.TreeEntry) bool {
+		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
 			if nested[dir] {
 				return true
 			}
 		}
 		return false
 	})
-	manifests := make(map[string]string, 2)
-	files := make(map[string]string, len(specs))
-	if len(specs) > 0 {
-		var stdin bytes.Buffer
-		for _, spec := range specs {
-			if spec.Mode != "100644" && spec.Mode != "100755" {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("base contract path %s must be a regular file", spec.Path)
-			}
-			stdin.WriteString(spec.ObjectID)
-			stdin.WriteByte('\n')
+	blobs := gitread.NewBlobReader(ctx, wc.gitDir)
+	defer func() { retErr = errors.Join(retErr, blobs.Close()) }()
+	read := func(name string) (string, error) {
+		file := entries[name]
+		if file.Mode != "100644" && file.Mode != "100755" {
+			return "", fmt.Errorf("base contract path %s must be a regular file", name)
 		}
-		args := append(slices.Clone(gitFlags), "--git-dir="+wc.gitDir, "cat-file", "--batch")
-		cmd := exec.CommandContext(ctx, "git", args...)
-		cmd.Dir = wc.dir
-		cmd.Env = gitEnv()
-		cmd.Stdin = &stdin
-		rawOut, err := cmd.Output()
+		blob, err := blobs.Open(file.ObjectID)
 		if err != nil {
-			return designeval.ContractFilesClosure{}, fmt.Errorf("read base contract closure blobs at %s: %w", baseCommit, err)
+			return "", err
 		}
-		reader := bufio.NewReader(bytes.NewReader(rawOut))
-		for _, spec := range specs {
-			header, err := reader.ReadString('\n')
-			if err != nil {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob header for %s: %w", spec.Path, err)
-			}
-			parts := strings.Fields(strings.TrimSpace(header))
-			if len(parts) < 3 || parts[1] != "blob" {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("unexpected git cat-file header for %s: %q", spec.Path, strings.TrimSpace(header))
-			}
-			size, err := strconv.Atoi(parts[2])
-			if err != nil || size < 0 {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("invalid blob size for %s: %q", spec.Path, parts[2])
-			}
-			buf := make([]byte, size)
-			if _, err := io.ReadFull(reader, buf); err != nil {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob content for %s: %w", spec.Path, err)
-			}
-			if _, err := reader.ReadByte(); err != nil {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob trailer for %s: %w", spec.Path, err)
-			}
-			if spec.Path == "go.mod" || spec.Path == "go.sum" {
-				manifests[spec.Path] = string(buf)
-			} else {
-				files[spec.Path] = string(buf)
-			}
+		raw, err := io.ReadAll(blob)
+		return string(raw), errors.Join(err, blob.Close())
+	}
+	names := slices.Sorted(maps.Keys(entries))
+	regularSources := make([]string, 0, len(names))
+	for _, name := range names {
+		file := entries[name]
+		if strings.HasSuffix(name, ".go") && (file.Mode == "100644" || file.Mode == "100755") {
+			regularSources = append(regularSources, name)
+		}
+	}
+	entryDir, err := repoclass.GoaDesignEntryFromPaths(regularSources, read)
+	if errors.Is(err, repoclass.ErrNoGoaDesignEntry) {
+		entryDir = repoclass.StandardDesignDir
+	} else if err != nil {
+		return designeval.ContractFilesClosure{}, fmt.Errorf("select the base Goa package at %s: %w", baseCommit, err)
+	}
+	manifests := make(map[string]string, 2)
+	files := make(map[string]string)
+	for _, name := range names {
+		file := entries[name]
+		manifest := name == "go.mod" || name == "go.sum"
+		regular := file.Mode == "100644" || file.Mode == "100755"
+		if !manifest && !designeval.IsContractClosurePath(name, entryDir) &&
+			(regular || !designeval.IsContractClosureDirPath(name, entryDir)) {
+			continue
+		}
+		text, err := read(name)
+		if err != nil {
+			return designeval.ContractFilesClosure{}, fmt.Errorf("read base contract %s at %s: %w", name, baseCommit, err)
+		}
+		if manifest {
+			manifests[name] = text
+		} else {
+			files[name] = text
 		}
 	}
 	if _, ok := manifests["go.mod"]; !ok {
@@ -120,6 +178,7 @@ func readBaseContractClosure(
 		Files:      files,
 		Manifests:  manifests,
 		DesignDeps: deps,
+		EntryDir:   entryDir,
 	}, nil
 }
 
@@ -180,7 +239,8 @@ func stageStrippedStudioCompileRoot(
 			return "", fmt.Errorf("stage contract file %s: %w", name, err)
 		}
 	}
-	if err := designeval.StageContractPackageInputs(ctx, parentDst, closure.Files, closure.Manifests, closure.Source); err != nil {
+	if err := designeval.StageContractPackageInputs(ctx, parentDst, closure.Files, closure.Manifests,
+		closure.Source, closure.EntryDir); err != nil {
 		return "", fmt.Errorf("stage the agreed design replacements: %w", err)
 	}
 	suiteSrc := filepath.Join(srcRoot, filepath.FromSlash(modulePath))

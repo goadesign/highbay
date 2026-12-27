@@ -68,7 +68,7 @@ func stageStudioGenFixture(t *testing.T) (parent, eval string) {
 	t.Helper()
 	root, err := os.OpenRoot("../../internal/designeval/testdata/incidents_v2")
 	require.NoError(t, err)
-	authored, _, err := designeval.ReadSystemDesignFromRoot(root)
+	authored, _, err := designeval.ReadSystemDesignFromRoot(root, "design")
 	require.NoError(t, err)
 	require.NoError(t, root.Close())
 

@@ -22,7 +22,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, sysRoot.Close()) })
 
-	authored, manifests, err := ReadSystemDesignFromRoot(sysRoot)
+	authored, manifests, err := ReadSystemDesignFromRoot(sysRoot, "design")
 	require.NoError(t, err)
 
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
@@ -34,7 +34,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	inv, err := importguard.ParseInventory(invBytes)
 	require.NoError(t, err)
-	guardFindings, err := importguard.Check(t.Context(), sysDir, inv, nil, nil)
+	guardFindings, err := importguard.Check(t.Context(), sysDir, "design", inv, nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, guardFindings)
 
@@ -42,7 +42,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	closureFiles := make(map[string]string)
 	for rel, content := range allSysFiles {
-		if IsContractClosurePath(rel) {
+		if IsContractClosurePath(rel, "design") {
 			closureFiles[rel] = content
 		}
 	}

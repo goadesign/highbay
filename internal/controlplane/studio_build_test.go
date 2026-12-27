@@ -238,6 +238,18 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.True(t, requireCheckCompleted(t, repaired).Passed)
 	require.NoError(t, os.Remove(draft))
 
+	// An added Go file in the agreed package fails before the check reads it.
+	const companion = "design/late_gen.go"
+	companionPath := filepath.Join(assign1.WorkingFolder, companion)
+	require.NoError(t, os.WriteFile(companionPath, []byte("invalid Go source\n"), 0o600))
+	refusedDesign, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, requireCheckCompleted(t, refusedDesign).Passed)
+	preflightOutput, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: &refusedDesign.OpID})
+	require.NoError(t, err)
+	assert.Contains(t, preflightOutput.Text, companion+" is part of the agreed Goa design")
+	require.NoError(t, os.Remove(companionPath))
+
 	// 1. Disallowed working-tree edit (cmd/alpha/main.go) fails CheckProject!
 	mainPath := filepath.Join(assign1.WorkingFolder, "services", "alpha", "cmd", "alpha", "main.go")
 	origMain, mainReadErr := os.ReadFile(mainPath)
@@ -1367,7 +1379,7 @@ func confirmStudioChange(
 	digest := hex.EncodeToString(sum[:])
 
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
-	_, committed, err := committedDraftDesign(t.Context(), wsDir)
+	_, _, committed, err := (draftWorkspace{directory: wsDir}).committedDesign(t.Context())
 	require.NoError(t, err)
 
 	canonicalCommitted := make(map[string]string, len(committed))
@@ -1438,9 +1450,9 @@ func confirmStudioChange(
 	require.NoError(t, err)
 	source := gitread.NewModuleSource(t.Context(), repo, prefix, baseCommit)
 	defer func() { require.NoError(t, source.Close()) }()
-	assets, err := designeval.EmbeddedDesignPaths(t.Context(), files, source)
+	assets, err := designeval.EmbeddedDesignPaths(t.Context(), files, source, "design")
 	require.NoError(t, err)
-	prepared, err := cp.cards.prepareDesignTree(t.Context(), files, embeddedDesignInputs{names: assets, source: source})
+	prepared, err := cp.cards.prepareDesignTree(t.Context(), files, "design", embeddedDesignInputs{names: assets, source: source})
 	require.NoError(t, err)
 	op := &storyRefreshOp{
 		id:             opID,

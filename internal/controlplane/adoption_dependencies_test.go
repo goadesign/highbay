@@ -79,7 +79,8 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		assert.Equal(t, s.pending.OpID, s.slot())
 		saved := s.load(t)
 		assert.Equal(t, s.pending, *saved.Dependencies)
-		shown, err := s.cp.readWorkspaceAdoption(s.user)
+		reading, err := s.cp.readWorkspaceAdoption(s.user)
+		shown := reading.adoption
 		require.NoError(t, err)
 		assert.EqualValues(t, "checking_design_dependencies", shown.NextAction)
 		if assert.NotNil(t, shown.RunningCheck) {
@@ -261,7 +262,8 @@ func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
 			assert.Equal(t, op, s.slot())
 			// The restarted server reports its own save retry, not a check
 			// an earlier server still runs, and refuses Stop for it.
-			shown, err := s.cp.readWorkspaceAdoption(s.user)
+			reading, err := s.cp.readWorkspaceAdoption(s.user)
+			shown := reading.adoption
 			require.NoError(t, err)
 			if assert.NotNil(t, shown.RunningCheck) {
 				_, unsaved := shown.RunningCheck.Progress.AsUnsaved()
@@ -939,6 +941,7 @@ func TestDependencyCheckKeepsObservedVersionsUntilRetry(t *testing.T) {
 			})
 			hold.Store(false)
 			_, err = s.cp.StartSavedRepositoryBrief(s.user, &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start",
 				ChangeID: brief.ChangeID, Commit: s.target.Commit,
 				Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 			})
@@ -1080,6 +1083,7 @@ func (s savedDependencyCheck) saveRequest(
 ) *genhighbay.SubmittedBrief {
 	t.Helper()
 	brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: key, Commit: commit,
 		Brief: "Add an order lookup.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		Attachments: []*genhighbay.TeamMessageAttachment{},

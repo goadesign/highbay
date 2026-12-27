@@ -27,20 +27,20 @@ import (
 // links or modifying hard-linked aliases. A failure can leave an already
 // written part of the agreed design; calling again finishes the same work.
 // Test files, testdata, nested modules and other excluded files are retained.
-func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]string) (retErr error) {
+func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]string, entryDir string) (retErr error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	for name := range design {
-		if !validProvenancePath(name) {
+		if !validScopedProvenancePath(name, entryDir) {
 			return fmt.Errorf("saved design file %q is outside the design walk", name)
 		}
 	}
-	current, err := designeval.ReadDesignFilesFromRoot(root.Name(), root)
+	current, err := designeval.ReadDesignFilesFromRoot(root.Name(), root, entryDir)
 	if err != nil {
 		return err
 	}
-	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root, "design")
 	if err != nil {
 		return err
 	}
@@ -48,7 +48,7 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 		current = make(map[string]string, len(authoredExtra))
 	}
 	for rel, content := range authoredExtra {
-		if strings.HasPrefix(rel, "design/") || !validProvenancePath(rel) {
+		if entryDir == "design" && strings.HasPrefix(rel, "design/") || !validProvenancePath(rel) {
 			continue
 		}
 		current[rel] = content
@@ -119,9 +119,9 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 // writeDesignAssets materializes the root package's selected embeds from
 // their original source. The caller holds an isolated draft or build tree.
 func writeDesignAssets(
-	ctx context.Context, root *os.Root, design map[string]string, source designeval.ModuleSource,
+	ctx context.Context, root *os.Root, design map[string]string, source designeval.ModuleSource, entryDir string,
 ) (retErr error) {
-	names, err := designeval.EmbeddedDesignPaths(ctx, design, source)
+	names, err := designeval.EmbeddedDesignPaths(ctx, design, source, entryDir)
 	if err != nil || len(names) == 0 {
 		return err
 	}
@@ -145,13 +145,13 @@ func writeDesignAssets(
 // the agreement never saw. Only former design inputs can be removed here.
 func removeUnagreedBuildEmbeds(
 	ctx context.Context, root *os.Root, design map[string]string,
-	agreement designeval.ModuleSource, previous []string,
+	agreement designeval.ModuleSource, previous []string, entryDir string,
 ) error {
-	agreed, err := designeval.EmbeddedDesignPaths(ctx, design, agreement)
+	agreed, err := designeval.EmbeddedDesignPaths(ctx, design, agreement, entryDir)
 	if err != nil {
 		return err
 	}
-	actual, err := designeval.EmbeddedDesignPaths(ctx, design, designeval.SourceFromRoot(root))
+	actual, err := designeval.EmbeddedDesignPaths(ctx, design, designeval.SourceFromRoot(root), entryDir)
 	if err != nil {
 		return err
 	}

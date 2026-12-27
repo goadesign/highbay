@@ -66,7 +66,7 @@ func TestSystemContractPathClassification(t *testing.T) {
 		{"go.mod", false},
 	}
 	for _, tc := range closureCases {
-		assert.Equal(t, tc.want, IsContractClosurePath(tc.path), "IsContractClosurePath(%q)", tc.path)
+		assert.Equal(t, tc.want, IsContractClosurePath(tc.path, "design"), "IsContractClosurePath(%q)", tc.path)
 	}
 }
 
@@ -81,7 +81,7 @@ func TestReadSystemDesignFromRootRejectsFileAndDirectorySymlinks(t *testing.T) {
 	r1, err := os.OpenRoot(dir1)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, r1.Close()) })
-	_, _, err = ReadSystemDesignFromRoot(r1)
+	_, _, err = ReadSystemDesignFromRoot(r1, "design")
 	require.ErrorContains(t, err, "cannot be a symlink")
 
 	// 2. Directory symlink at services/intake/design is rejected.
@@ -92,7 +92,7 @@ func TestReadSystemDesignFromRootRejectsFileAndDirectorySymlinks(t *testing.T) {
 	r2, err := os.OpenRoot(dir2)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, r2.Close()) })
-	_, _, err = ReadSystemDesignFromRoot(r2)
+	_, _, err = ReadSystemDesignFromRoot(r2, "design")
 	require.ErrorContains(t, err, "cannot be a symlink")
 }
 

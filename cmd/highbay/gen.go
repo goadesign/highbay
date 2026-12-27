@@ -17,6 +17,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // quickstartGuide names Goa-AI's generated guide at the module root.
@@ -29,7 +30,7 @@ const quickstartGuide = "AGENTS_QUICKSTART.md"
 func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err error) {
 	fs := flag.NewFlagSet("gen", flag.ContinueOnError)
 	yes := fs.Bool("yes", false, "Install missing pinned protobuf tools if the design requires them")
-	dir := fs.String("dir", ".", "root directory of the design module (holding go.mod, go.sum and design/)")
+	dir := fs.String("dir", ".", "root directory of the Go module containing the design")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -62,7 +63,13 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 
 	parent := localSuiteParent(files["go.mod"])
 	roots := []string{cleanDir}
-	if parent != "" {
+	var designDir string
+	if parent == "" {
+		designDir, err = repoclass.GoaDesignEntry(files)
+		if err != nil {
+			return err
+		}
+	} else {
 		roots = append(roots, filepath.Dir(cleanDir))
 	}
 	ev, err := runtime.newLocalEvaluator(roots...)
@@ -78,7 +85,8 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 	}()
 	var generated map[string][]byte
 	if parent == "" {
-		generated, err = ev.GenerateRepository(ctx, root, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)})
+		snapshot := designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)}
+		generated, err = ev.GenerateRepository(ctx, root, snapshot, designDir)
 	} else {
 		generated, err = generateStudioSuite(ctx, ev, cleanDir, root, files, parent)
 	}

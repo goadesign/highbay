@@ -350,7 +350,7 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	require.ErrorContains(t, err, "already included this request in a saved proposal")
 	saved := loadMetadataRecord(t, cp, card.ChangeID)
 	assert.Equal(t, genhighbay.DesignUpdateStateKindApplied, saved.designUpdate(replacement.UpdateID).Item.Status.Kind())
-	savedFiles, err := cp.cards.readDesignCommit(t.Context(), saved.designCommit)
+	savedFiles, _, err := cp.cards.readDesignCommit(t.Context(), saved.designCommit)
 	require.NoError(t, err)
 	assert.Contains(t, savedFiles[path], "The service receives overlapping requests independently.")
 	assert.NoDirExists(t, nextWork.InputDirectory)
@@ -371,8 +371,8 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, provenance.Request)
 	require.Equal(t, revised.RequestRevision, provenance.Request.Revision)
-	before := requestDraftVersion(path, requestDraftFile{text: string(draftText), found: true})
-	afterVersion := requestDraftVersion(path, requestDraftFile{text: savedFiles[path], found: true})
+	before := requestDraftVersion(path, requestDraftFile{text: string(draftText), found: true}, true)
+	afterVersion := requestDraftVersion(path, requestDraftFile{text: savedFiles[path], found: true}, true)
 	provenance.Write++
 	provenance.Pending = &pendingDraftWrite{File: path, Before: before, OutsideVersion: afterVersion, Result: afterVersion}
 	require.NoError(t, cp.cards.saveMadeFrom(provenance))
@@ -454,7 +454,7 @@ func TestRequestDraftEditMergesIndependentLines(t *testing.T) {
 	base := requestDraftFile{text: "# Intake\n\nRecord the time.\n\n## Notices\n\nSend a notice.\n", found: true}
 	after := requestDraftFile{text: strings.Replace(base.text, "Send a notice.", "Send one notice.", 1), found: true}
 	local := requestDraftFile{text: strings.Replace(base.text, "Record the time.", "Record the local time.", 1), found: true}
-	edit, err := prepareRequestDraftEdit(t.Context(), path, local, base, after, nil)
+	edit, err := prepareRequestDraftEdit(t.Context(), path, "design", local, base, after, nil)
 	require.NoError(t, err)
 	require.Empty(t, edit.problem)
 	assert.True(t, edit.merged)
@@ -462,7 +462,7 @@ func TestRequestDraftEditMergesIndependentLines(t *testing.T) {
 	assert.Contains(t, edit.next.text, "Send one notice.")
 
 	local.text = strings.Replace(base.text, "Send a notice.", "Record the notice.", 1)
-	edit, err = prepareRequestDraftEdit(t.Context(), path, local, base, after, nil)
+	edit, err = prepareRequestDraftEdit(t.Context(), path, "design", local, base, after, nil)
 	require.NoError(t, err)
 	assert.Contains(t, edit.problem, "changed the same lines")
 	assert.Contains(t, edit.next.text, "Record the notice.")

@@ -373,7 +373,7 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 // ProposeChange calls the "propose_change" endpoint of the "highbay" service.
 // ProposeChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.
-//   - "conflict" (type *goa.ServiceError): A Change Card already exists, or a brief correction is open or the analysis does not use the current outcomes revision.
+//   - "conflict" (type *goa.ServiceError): A Change Card already exists; the person saved the request or asked only for a plan, and has not started design; a brief correction is open; the direction must be recorded again on the request's commit; or the analysis does not use the brief's current revision.
 //   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -1534,7 +1534,7 @@ func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *S
 // StartRepositoryBrief calls the "start_repository_brief" endpoint of the
 // "highbay" service.
 // StartRepositoryBrief may return the following errors:
-//   - "conflict" (type *goa.ServiceError): The observed commit has changed or the submission key already saved different input.
+//   - "conflict" (type *goa.ServiceError): The observed commit has changed, the submission key already saved different input, or plan was chosen after this commit's tests stopped failing.
 //   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
@@ -1553,7 +1553,7 @@ func (c *Client) StartRepositoryBrief(ctx context.Context, p *StartRepositoryBri
 // of the "highbay" service.
 // StartSavedRepositoryBrief may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The owner has no saved brief with this identifier.
-//   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.
+//   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, the request already has a proposal, or plan was chosen after this commit's tests stopped failing.
 //   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

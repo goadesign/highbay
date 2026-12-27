@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/goadesign/highbay/internal/designeval"
 	"golang.org/x/mod/semver"
 )
 
@@ -68,11 +67,11 @@ func changedReviewLinks(before, after storedRevision) map[string]reviewLinkChang
 // sameAuthoredReviewInputs compares byte-for-byte after removing only the
 // verified link statements from existing Story Decision bodies.
 func (s *cardStore) sameAuthoredReviewInputs(
-	ctx context.Context, before, after string, links map[string]reviewLinkChange,
+	ctx context.Context, before, after storedRevision, links map[string]reviewLinkChange,
 ) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	paths, err := s.changedDesignCommitPaths(ctx, before, after)
+	paths, err := s.changedDesignCommitPaths(ctx, before.designCommit, after.designCommit)
 	if err != nil {
 		return false, err
 	}
@@ -87,14 +86,14 @@ func (s *cardStore) sameAuthoredReviewInputs(
 	}
 	repo := filepath.Join(s.dir, designRepoName)
 	for _, name := range paths {
-		if !strings.HasSuffix(name, ".go") || !designeval.IsAuthoredDesignPath(name) {
+		if !strings.HasSuffix(name, ".go") || !authoredRevisionPath(name, before.madeFrom, after.madeFrom) {
 			return false, nil
 		}
-		oldSource, oldFound, err := readGitBlob(ctx, repo, before, name)
+		oldSource, oldFound, err := readGitBlob(ctx, repo, before.designCommit, name)
 		if err != nil || !oldFound {
 			return false, err
 		}
-		newSource, newFound, err := readGitBlob(ctx, repo, after, name)
+		newSource, newFound, err := readGitBlob(ctx, repo, after.designCommit, name)
 		if err != nil || !newFound {
 			return false, err
 		}

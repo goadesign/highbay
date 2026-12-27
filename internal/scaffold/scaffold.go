@@ -122,6 +122,8 @@ type (
 		Pkg string
 		// Module is the candidate's module path.
 		Module string
+		// DesignImport is the package the suite loads for the system's Goa DSL.
+		DesignImport string
 		// SuiteModule is the module path declared in eval/go.mod.
 		SuiteModule string
 		// ParentVersion lets eval/go.mod require the locally replaced system.
@@ -416,7 +418,7 @@ func newData(o Options) (data, error) {
 	if err != nil {
 		return data{}, fmt.Errorf("-module %w", err)
 	}
-	d, err := moduleData(o.Module, o.HighbayVersion)
+	d, err := moduleData(o.Module, "design", o.HighbayVersion)
 	if err != nil {
 		return data{}, err
 	}
@@ -426,7 +428,7 @@ func newData(o Options) (data, error) {
 
 // moduleData validates the system module path and release, then selects the
 // versions that starter and adopted suites use for local and Go dependencies.
-func moduleData(modulePath, highbayVersion string) (data, error) {
+func moduleData(modulePath, entryDir, highbayVersion string) (data, error) {
 	major, err := gomod.LocalModuleMajor(modulePath)
 	if err != nil {
 		return data{}, err
@@ -439,7 +441,8 @@ func moduleData(modulePath, highbayVersion string) (data, error) {
 		return data{}, fmt.Errorf("parse Highbay's go.mod: %w", err)
 	}
 	d := data{
-		Module: modulePath, SuiteModule: gomod.TestModulePath(modulePath),
+		Module: modulePath, DesignImport: path.Join(modulePath, entryDir),
+		SuiteModule:    gomod.TestModulePath(modulePath),
 		ParentVersion:  major + ".0.0",
 		HighbayVersion: highbayVersion, GoVersion: mod.Go.Version,
 	}

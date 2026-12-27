@@ -60,7 +60,7 @@ func TestBuildTestSourceUsesPinnedFiles(t *testing.T) {
 			if tt.seed {
 				prepared, err := cp.cards.prepareDesignCommit(ctx, map[string]string{
 					"go.mod": testSourceRootManifest, "eval/go.mod": testSourceSuiteManifest,
-				})
+				}, "design")
 				require.NoError(t, err)
 				agreement = prepared.commit
 			}

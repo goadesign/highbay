@@ -116,9 +116,9 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	ps.act("lose-check-today", func() { holdCheck(target, time.Now(), "cleanup_failed") })
 	ps.act("lose-check-again", func() { holdCheck(target, time.Now(), "cleanup_failed") })
 	// checkSavedRequest reports, under the control plane's lock, that the one
-	// request the page saved still waits on the checked-out commit with the
-	// default strategy, that holder holds the check slot, and that no
-	// Architect was woken.
+	// request the page saved is kept without a start on the checked-out
+	// commit with the default strategy, that holder holds the check slot, and
+	// that no Architect was woken.
 	checkSavedRequest := func(holder, step string) {
 		cp.mu.RLock()
 		defer cp.mu.RUnlock()
@@ -127,13 +127,14 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 			return
 		}
 		brief, found, err := cp.cards.loadBriefDirectory(entries[0].Name())
-		if !assert.NoError(t, err) || !assert.True(t, found) || !assert.NotNil(t, brief.Delivery) {
+		if !assert.NoError(t, err) || !assert.True(t, found) ||
+			!assert.True(t, brief.savedOnly(), step+" keeps the request saved without a start") {
 			return
 		}
-		assert.Equal(t, target.Commit, brief.Delivery.Commit)
-		assert.Equal(t, "queued", brief.Delivery.State)
-		if assert.NotNil(t, brief.Delivery.Strategy) {
-			assert.Equal(t, genhighbay.RepositoryStrategy("adopt_with_request"), *brief.Delivery.Strategy)
+		scope := brief.OriginalSubmission.Scope
+		assert.Equal(t, target.Commit, scope.Commit)
+		if assert.NotNil(t, scope.Strategy) {
+			assert.Equal(t, genhighbay.RepositoryStrategy("adopt_with_request"), *scope.Strategy)
 		}
 		assert.Equal(t, holder, cp.activeAdoptionBaseline, step+" leaves the check slot to its holder")
 		team.mu.Lock()
@@ -196,7 +197,7 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	})
 	ps.act("restore-flush", func() { restoreFlush() })
 	// The unflushed confirmation still freed the slot, only the person's
-	// retry starts the dependency check again, and the request stays queued.
+	// retry starts the dependency check again, and the request stays saved.
 	ps.act("check-request-after-confirm", func() {
 		cp.work.wait(checkWork)
 		checkSavedRequest("", "an unflushed confirmation")

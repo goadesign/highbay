@@ -178,7 +178,7 @@ func readDraft(t *testing.T, dir string) (map[string]string, error) {
 	cleanDir, root, err := designeval.OpenModuleRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	return ReadDraft(cleanDir, root)
+	return ReadDraft(cleanDir, root, "design")
 }
 
 // writeFiles writes each text of files at its slash-separated path in dir.
@@ -229,4 +229,27 @@ func TestReadDraftReadsFourLayerSystemPaths(t *testing.T) {
 	assert.Equal(t, "goa.design/goa/v3", missing[0].Path)
 	assert.Empty(t, findings)
 
+}
+
+// TestReadDraftPreservesNonstandardEntry keeps the selected package in the
+// authored snapshot without admitting a neighboring application package.
+func TestReadDraftPreservesNonstandardEntry(t *testing.T) {
+	dir := t.TempDir()
+	const entry = "api/public/design.go"
+	const runtime = "api/private/runtime.go"
+	writeFiles(t, dir, map[string]string{
+		"go.mod":                   "module example.com/orders\n",
+		entry:                      "package public\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"orders\", func() {})\n",
+		runtime:                    "package private\nfunc run() {}\n",
+		"design/stories/orders.go": "package stories\n",
+	})
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+
+	files, err := ReadDraft(dir, root, "api/public")
+	require.NoError(t, err)
+	assert.Contains(t, files[entry], `API("orders"`)
+	assert.Contains(t, files, "design/stories/orders.go")
+	assert.NotContains(t, files, runtime)
 }

@@ -580,7 +580,7 @@ func TestSliceOwnsItsProjectCommand(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run("working tree "+tc.name, func(t *testing.T) {
-			_, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, "", base, tc.location)
+			_, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, "", base, "design", tc.location)
 			require.NoError(t, err)
 			assert.ElementsMatch(t, tc.disallowed, disallowed)
 		})
@@ -590,7 +590,7 @@ func TestSliceOwnsItsProjectCommand(t *testing.T) {
 	tip := runGit(t, repo, "rev-parse", "HEAD")
 	for _, tc := range cases {
 		t.Run("commit "+tc.name, func(t *testing.T) {
-			_, disallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, "", base, tip, tc.location)
+			_, disallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, "", base, tip, "design", tc.location)
 			require.NoError(t, err)
 			assert.ElementsMatch(t, tc.disallowed, disallowed)
 		})
@@ -603,6 +603,9 @@ func TestSliceOwnsItsProjectCommand(t *testing.T) {
 func TestCheckSliceOwnedPaths(t *testing.T) {
 	t.Parallel()
 
+	const entryDir = "services/intake/api"
+	const entry = entryDir + "/contract.go"
+	const extraGo = entryDir + "/extra_gen.go"
 	repo, _ := newProject(t, map[string]string{
 		".gitmodules":                                      "[submodule \"lib\"]\n path = services/intake/lib\n ignore = all\n",
 		"gen/highbay_manifest.json":                        `{"services/intake/clients/correlator/client_gen.go":""}`,
@@ -613,6 +616,7 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/clients/correlator/client_gen.go": "package correlator\n",
 		"services/intake/service.go":                       "package intake\n",
 		"services/correlator/service.go":                   "package correlator\n",
+		entry:                                              "package api\n",
 	})
 	base := runGit(t, repo, "rev-parse", "HEAD")
 
@@ -628,7 +632,7 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 	runGit(t, repo, "commit", "-m", "Implement intake slice")
 	validTip := runGit(t, repo, "rev-parse", "HEAD")
 
-	owned, disallowed, treeDigest, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, validTip, importguard.HighbayServiceLocation("intake"))
+	owned, disallowed, treeDigest, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, validTip, entryDir, importguard.HighbayServiceLocation("intake"))
 	require.NoError(t, err)
 	assert.Empty(t, disallowed)
 	assert.NotEmpty(t, treeDigest)
@@ -650,12 +654,14 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/clients/orphanext/mocks/mock_gen.go": "package mocks\n",
 		"services/correlator/service.go":                      "package correlator\n// mutated\n",
 		"go.mod":                                              "module example.com/incidents\n\ngo 1.24\n// mutated\n",
+		entry:                                                 "package api // mutated\n",
+		extraGo:                                               "package api\n",
 	})
 	runGit(t, repo, "add", ".")
 	runGit(t, repo, "commit", "-m", "Mutate disallowed paths")
 	badTip := runGit(t, repo, "rev-parse", "HEAD")
 
-	_, badDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, badTip, importguard.HighbayServiceLocation("intake"))
+	_, badDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, badTip, entryDir, importguard.HighbayServiceLocation("intake"))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{
 		"go.mod",
@@ -665,6 +671,8 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/cmd/intake/main.go",
 		"services/intake/dependencies_gen.go",
 		"services/intake/design/design.go",
+		entry,
+		extraGo,
 	}, badDisallowed)
 
 	// Committed symlink (mode 120000) and internal-client decoy client.go +
@@ -680,7 +688,7 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 	runGit(t, repo, "commit", "-m", "Attempt symlink, submodule and internal client decoy")
 	escapeTip := runGit(t, repo, "rev-parse", "HEAD")
 
-	_, escapeDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, escapeTip, importguard.HighbayServiceLocation("intake"))
+	_, escapeDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, escapeTip, "design", importguard.HighbayServiceLocation("intake"))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{
 		"services/intake/escape_link.go",
@@ -705,7 +713,7 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{library}, facts.Uncommitted)
 	assert.Equal(t, 1, facts.UncommittedCount)
-	changed, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, wc.Dir(), ".", escapeTip, importguard.HighbayServiceLocation("intake"))
+	changed, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, wc.Dir(), ".", escapeTip, "design", importguard.HighbayServiceLocation("intake"))
 	require.NoError(t, err)
 	assert.Equal(t, []string{library}, changed)
 	assert.Equal(t, []string{library}, disallowed)
@@ -723,15 +731,19 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/clients/correlator/client.go":         "package correlator\n",
 		"services/intake/clients/correlator/mocks/mock_gen.go": "package mocks\n",
 		"services/correlator/z_escape.go":                      "package correlator\n",
+		entry:                                                  "package api // mutated\n",
+		extraGo:                                                "package api\n",
 	})
 	require.NoError(t, os.Symlink("../../go.mod", filepath.Join(repo, "services/intake/z_link.go")))
-	_, dirtyDisallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, ".", base, importguard.HighbayServiceLocation("intake"))
+	_, dirtyDisallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, ".", base, entryDir, importguard.HighbayServiceLocation("intake"))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{
 		"services/correlator/z_escape.go",
 		"services/intake/clients/correlator/client.go",
 		"services/intake/clients/correlator/mocks/mock_gen.go",
 		"services/intake/z_link.go",
+		entry,
+		extraGo,
 	}, dirtyDisallowed)
 }
 
@@ -754,7 +766,7 @@ func TestSliceChecksPreserveGitDirectory(t *testing.T) {
 	})
 	location := importguard.HighbayServiceLocation("intake")
 
-	changed, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, prefix, base, location)
+	changed, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, prefix, base, "design", location)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{mock, sibling}, changed)
 	assert.Equal(t, []string{sibling}, disallowed)
@@ -762,7 +774,7 @@ func TestSliceChecksPreserveGitDirectory(t *testing.T) {
 	runGit(t, repo, "add", "--", prefix+mock, sibling)
 	runGit(t, repo, "commit", "-m", "Update a mock and the sibling module")
 	tip := runGit(t, repo, "rev-parse", "HEAD")
-	changed, disallowed, _, err = CheckSliceOwnedPaths(t.Context(), repo, prefix, base, tip, location)
+	changed, disallowed, _, err = CheckSliceOwnedPaths(t.Context(), repo, prefix, base, tip, "design", location)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{mock, sibling}, changed)
 	assert.Equal(t, []string{sibling}, disallowed)

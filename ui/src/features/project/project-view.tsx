@@ -130,6 +130,7 @@ interface ProjectHomeProps {
 const changeStates: Record<WorkspaceChange["state"], string> = {
   brief_saved: "Starting the Architect",
   reading: "Being drafted",
+  recheck: "Recheck plan",
   proposal: "Design",
 };
 

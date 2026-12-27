@@ -13,11 +13,14 @@ import (
 // checks still run, or the follow-up that its checks passed. A delivery state
 // of "retry" names the first; any other state with this action names the
 // follow-up. Continue sends a notice the request's checks left due; see
-// awaitsReadinessNotice.
+// awaitsReadinessNotice. A Start that authorized no design on the reading's
+// checkout (authorizedOn) offers Start again on the same commit, except on the
+// request the Architect framed for the migration: the person's Start migration
+// covers it, and Discover's migration names the way back to its checkout.
 func (c *ControlPlane) briefNextAction(
-	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration *genhighbay.RepositoryMigration,
+	brief briefRecord, reading adoptionReading, migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
-	delivery := brief.Delivery
+	adoption, delivery := reading.adoption, brief.Delivery
 	if delivery != nil && delivery.Resume == "sending" {
 		// A claimed notice still names the current scope until the post settles.
 		return "none"
@@ -31,6 +34,9 @@ func (c *ControlPlane) briefNextAction(
 		return "none"
 	}
 	if adoption != nil && adoption.NextAction == "wait_for_baseline" && adoption.PreviousBaseline != nil {
+		return "none"
+	}
+	if reading.migration.frames(brief) && !c.authorizedOn(brief, reading.migration, reading.checkout) {
 		return "none"
 	}
 	if adoption != nil && (adoption.NextAction == "check_design_dependencies" ||
@@ -59,15 +65,24 @@ func (c *ControlPlane) briefNextAction(
 	if adoption == nil || adoption.NextAction == "write_request" {
 		// A request without a delivery has no notice record; the Architect's
 		// read or report shows it already holds the request.
-		if delivery == nil && brief.ArchitectReadAt == nil && brief.Outcomes == nil ||
+		if delivery == nil && !brief.savedOnly() && brief.ArchitectReadAt == nil && brief.Outcomes == nil ||
 			delivery != nil && brief.firstNoticeUnconfirmed() {
 			return "retry"
 		}
 		return "none"
 	}
-	// A failed or held baseline is settled on its own card in Discover.
+	// A failed or held baseline is settled on its own card in Discover. While
+	// the tests fail, the Architect can plan the request meanwhile.
 	switch checkoutSetupStep(adoption) {
-	case "fix_tests", "retry_check_cleanup", "rerun_baseline":
+	case "fix_tests":
+		switch {
+		case brief.canPlan(adoption):
+			return "plan"
+		case delivery != nil && brief.firstNoticeUnconfirmed() && briefCheckState(adoption, delivery) == "tests_failed":
+			return "retry"
+		}
+		return "none"
+	case "retry_check_cleanup", "rerun_baseline":
 		return "none"
 	}
 	if !c.adoptionAllowsBriefStart(adoption) {
@@ -88,8 +103,17 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
+	if !c.authorizedOn(brief, reading.migration, reading.checkout) {
+		// Planning authorized nothing more, and a Start saved before Highbay
+		// recorded its folder, or on a folder since replaced at the same path,
+		// authorized nothing here; only the person's start continues.
+		if delivery.State == "sending" {
+			return "none"
+		}
+		return "start"
+	}
 	ready := adoption.NextAction == "send_request"
-	if brief.firstNoticeUnconfirmed() && (ready || briefChecksInProgress(adoption, delivery) != nil) {
+	if brief.firstNoticeUnconfirmed() && (ready || briefCheckState(adoption, delivery) != "") {
 		return "retry"
 	}
 	if ready && delivery.Resume == "retry" {

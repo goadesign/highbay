@@ -26,7 +26,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
-	authored, manifests, err := ReadSystemDesignFromRoot(root)
+	authored, manifests, err := ReadSystemDesignFromRoot(root, "design")
 	require.NoError(t, err)
 	assert.Contains(t, authored, "design/design.go")
 	assert.Contains(t, authored, "design/events.go")

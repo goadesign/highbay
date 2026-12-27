@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // maxModuleFileBytes bounds the read of the draft's go.mod and of its go.sum,
@@ -21,26 +22,19 @@ import (
 // project's test layout.
 const maxModuleFileBytes = 1 << 20
 
-// ReadDraft reads the guide's draft, the module folder opened as root, as a
-// refresh evaluates it, and returns it as a design snapshot keyed by
-// slash-separated path relative to the folder: go.mod, go.sum when the folder
-// has one, and the design files that designeval.ReadDesignFilesFromRoot's
-// walk of design/ finds (hidden, vendor, testdata and nested-module folders
-// skipped, test files left out), each in gofmt form (Canonical). Nothing else
-// in the folder is read. cleanDir is the folder's path; it only names files in
-// errors.
+// ReadDraft captures the module manifests, the selected design entry, the
+// service designs, the system diagram, and the design documents. The caller
+// selects designDir from the source it already authorized. File paths are
+// relative to root. cleanDir names the folder in errors.
 //
-// It refuses, naming the file: a link at go.mod, go.sum or design/, or
-// anywhere the walk goes; a go.mod or go.sum that is not a regular file or
-// holds more than 1 MiB; a design/ that is not a folder; a draft with no
-// go.mod; a path or file that is not valid UTF-8; or an invalid Go or Markdown
-// design file. The evaluator resolves imports using this snapshot, the pinned
-// project source and the Go module graph. The draft supplies authored bytes only.
+// It reports selected links, missing or invalid manifests, and invalid Go
+// or Markdown. The evaluator resolves imports from the draft's authored
+// files and the pinned project source.
 //
 // The design texts are in gofmt form, so an evaluation's diagnostics cite
 // lines of that form, which differ from the lines of a draft file that is
 // not in gofmt form.
-func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
+func ReadDraft(cleanDir string, root *os.Root, designDir string) (map[string]string, error) {
 	goMod, err := designeval.ReadRegularFile(root, "go.mod", maxModuleFileBytes)
 	if err != nil {
 		return nil, fmt.Errorf("draft %s: %w", cleanDir, err)
@@ -56,11 +50,11 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 	default:
 		files["go.sum"] = string(goSum)
 	}
-	design, err := designeval.ReadDesignFilesFromRoot(cleanDir, root)
+	design, err := designeval.ReadDesignFilesFromRoot(cleanDir, root, designDir)
 	if err != nil {
 		return nil, err
 	}
-	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root, "design")
 	if err != nil {
 		return nil, fmt.Errorf("draft %s: %w", cleanDir, err)
 	}
@@ -68,7 +62,8 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 		design = make(map[string]string, len(authoredExtra))
 	}
 	for rel, content := range authoredExtra {
-		if strings.HasPrefix(rel, "design/") || hasVendorSegment(rel) {
+		if (designDir == repoclass.StandardDesignDir && strings.HasPrefix(rel, "design/")) ||
+			hasVendorSegment(rel) {
 			continue
 		}
 		design[rel] = content

@@ -94,7 +94,7 @@ func (c *ControlPlane) studioHeadSource(
 	if wanted != commit {
 		return nil, "", genhighbay.MakeConflict(errors.New("the committed design changed; refresh the source view"))
 	}
-	files, err := committedDesignAt(ctx, dir, repo, prefix, commit)
+	files, _, err := committedDesignAt(ctx, dir, repo, prefix, commit)
 	if err != nil {
 		return nil, "", err
 	}

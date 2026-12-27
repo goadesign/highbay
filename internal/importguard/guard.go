@@ -50,9 +50,9 @@ type (
 // (see PartitionSourceFindings) is left out; nil known reports every finding.
 // Replacement, client and mock findings are always reported.
 func Check(
-	ctx context.Context, dir string, inventory Inventory, replacements []ReplacementPackage, known []SourceIssue,
+	ctx context.Context, dir, entryDir string, inventory Inventory, replacements []ReplacementPackage, known []SourceIssue,
 ) ([]Finding, error) {
-	return checkPackages(ctx, dir, gitenv.WithPackedFetches(os.Environ()), inventory, "", replacements, known)
+	return checkPackages(ctx, dir, gitenv.WithPackedFetches(os.Environ()), inventory, "", entryDir, replacements, known)
 }
 
 // CheckService enforces all Studio source import boundaries across services/
@@ -60,13 +60,13 @@ func Check(
 // to serviceKey using env without changing go.mod, go.sum, or source. known
 // leaves out matched service-source findings as for Check.
 func CheckService(
-	ctx context.Context, dir string, env []string, inventory Inventory, serviceKey string,
+	ctx context.Context, dir string, env []string, inventory Inventory, serviceKey, entryDir string,
 	replacements []ReplacementPackage, known []SourceIssue,
 ) ([]Finding, error) {
 	if _, ok := inventory[serviceKey]; !ok {
 		return nil, fmt.Errorf("unknown Studio service %q in import inventory", serviceKey)
 	}
-	return checkPackages(ctx, dir, env, inventory, serviceKey, replacements, known)
+	return checkPackages(ctx, dir, env, inventory, serviceKey, entryDir, replacements, known)
 }
 
 // checkPackages runs AST import checks across all services/ sources, leaving
@@ -74,7 +74,7 @@ func CheckService(
 // services when scopeService is empty, or only scopeService when non-empty)
 // to check external mocks and client public signatures without mutating dir.
 func checkPackages(
-	ctx context.Context, dir string, env []string, inventory Inventory, scopeService string,
+	ctx context.Context, dir string, env []string, inventory Inventory, scopeService, entryDir string,
 	replacements []ReplacementPackage, known []SourceIssue,
 ) (_ []Finding, retErr error) {
 	root, err := os.OpenRoot(dir)
@@ -83,7 +83,7 @@ func checkPackages(
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	symlinks := newSymlinkChecker(ctx, root)
-	modules, err := readModuleImports(root, inventory)
+	modules, err := readModuleImports(root, inventory, entryDir)
 	if err != nil {
 		return nil, err
 	}

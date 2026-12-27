@@ -324,6 +324,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err := cp.StartTestRepair(user, request)
 	require.ErrorContains(t, err, "run the current commit's baseline")
 	submission := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "e2f7a2f7-42e9-4e4c-b4c2-ff6e5c3d7ebb",
 		Commit:        base,
 		Strategy:      new(genhighbay.RepositoryStrategy("migrate_first")),
@@ -992,6 +993,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 
 	restart := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit, Service: submission.Service,
 	}
 	outdated := *restart

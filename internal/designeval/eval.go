@@ -9,6 +9,7 @@
 package designeval
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,7 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/procgroup"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
 )
@@ -82,6 +84,8 @@ type (
 
 	// programExecution supplies a harness's arguments and execution requirements.
 	programExecution struct {
+		// designDir is the module-relative package the harness imports.
+		designDir string
 		// args names the compiler's operation and its result files in stateDir.
 		args func(stateDir string) []string
 		// isGeneration enables generation arguments, environment, and protobuf negotiation.
@@ -495,7 +499,7 @@ func readSources(stateDir string) (_ map[string][]byte, err error) {
 func evaluate(
 	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 ) (Result, error) {
-	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, false, nil)
+	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, repoclass.StandardDesignDir, false, nil)
 	return res.Result, err
 }
 
@@ -503,8 +507,8 @@ func evaluate(
 // Studio minimum module matrix and generator API probe before compilation.
 // progress, when set, receives each SystemStep the program enters.
 func evaluateWithMatrix(
-	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string, requireSystemMatrix bool,
-	progress func(SystemStep),
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir, entryDir string,
+	requireSystemMatrix bool, progress func(SystemStep),
 ) (evaluatedDesign, map[string]string, error) {
 	var res evaluatedDesign
 	deps, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
@@ -512,6 +516,7 @@ func evaluateWithMatrix(
 			return evaluateProgram(loaded, requireSystemMatrix)
 		},
 		programExecution{
+			designDir:           entryDir,
 			requireSystemMatrix: requireSystemMatrix,
 			args: func(stateDir string) []string {
 				return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
@@ -562,7 +567,7 @@ func withPreparedHarness(
 			err = &phaseError{phase: prepared.phase, err: err}
 		}
 	}()
-	input := harnessTarget{moduleDir: "target"}
+	input := harnessTarget{moduleDir: "target", designDir: execution.designDir}
 	var parent *modfile.File
 	var packageStage *projectPackageStage
 	if execution.suiteBase != nil {
@@ -572,13 +577,14 @@ func withPreparedHarness(
 			return nil, &snapshotValidationError{err: err}
 		}
 		input.suiteParent = parent.Module.Mod.Path
+		input.suiteParentEntry = cmp.Or(execution.suiteBase.EntryDir, repoclass.StandardDesignDir)
 		input.agreedDeps = execution.suiteBase.DesignDeps
-		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent)
+		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent, input.suiteParentEntry)
 		input.moduleDir = filepath.Join("target", gomod.TestModuleDir)
 	} else {
-		input.contractPatterns = authoredDesignPatterns(files, ".")
+		input.contractPatterns = authoredDesignPatterns(files, ".", input.designDir)
 	}
-	target, err := validateModuleSnapshot(files, parent)
+	target, err := validateModuleSnapshot(files, parent, input.designDir)
 	if err != nil {
 		return nil, &snapshotValidationError{err: err}
 	}
@@ -622,11 +628,12 @@ func withPreparedHarness(
 		if err := stageSnapshot(baseDir, execution.suiteBase.Files); err != nil {
 			return nil, err
 		}
-		if err := stageRootEmbeddedFiles(ctx, baseDir, execution.suiteBase.Files, execution.suiteBase.Source); err != nil {
+		if err := stageRootEmbeddedFiles(ctx, baseDir, execution.suiteBase.Files,
+			execution.suiteBase.Source, input.suiteParentEntry); err != nil {
 			return nil, err
 		}
 		packageStage, err = stagePackageInputs(ctx, baseDir, parent, execution.suiteBase.Source,
-			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, "."))
+			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, ".", input.suiteParentEntry))
 		if err != nil {
 			return nil, err
 		}
@@ -640,11 +647,11 @@ func withPreparedHarness(
 		if embedded == nil {
 			embedded = snapshot.Source
 		}
-		if err := stageRootEmbeddedFiles(ctx, targetDir, files, embedded); err != nil {
+		if err := stageRootEmbeddedFiles(ctx, targetDir, files, embedded, input.designDir); err != nil {
 			return nil, err
 		}
 		packageStage, err = stagePackageInputs(ctx, targetDir, target, snapshot.Source,
-			files, authoredDesignPatterns(files, "."))
+			files, input.contractPatterns)
 		if err != nil {
 			return nil, err
 		}
@@ -660,7 +667,7 @@ func withPreparedHarness(
 		// A load that was canceled or timed out says nothing about the
 		// module's requirements.
 		if ctx.Err() == nil {
-			err = withStoryRequirementStep(err, files, target, evalMod)
+			err = withStoryRequirementStep(err, files, target, evalMod, designPackagePattern(input.designDir))
 		}
 		return nil, err
 	}

@@ -12,22 +12,27 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 // updateDraftEmbedded copies a project asset only when the draft has not
 // changed it independently. Repeating after interruption compares the bytes
 // already written and completes the provenance without overwriting later edits.
 func updateDraftEmbedded(
-	ctx context.Context, project, draft *os.Root, projectFiles, draftFiles map[string]string,
-	list *madeFromRecord, result *genhighbay.DraftUpdateResult,
+	ctx context.Context, project, draft *os.Root, approved *gitread.ModuleSource,
+	projectFiles, draftFiles map[string]string,
+	list *madeFromRecord, entryDir string, result *genhighbay.DraftUpdateResult,
 ) (_ bool, retErr error) {
 	projectSource := designeval.SourceFromRoot(project)
+	if approved != nil {
+		projectSource = approved
+	}
 	draftSource := designeval.SourceFromRoot(draft)
-	incoming, err := embeddedDesignHashes(ctx, projectFiles, projectSource)
+	incoming, err := embeddedDesignHashes(ctx, projectFiles, projectSource, entryDir)
 	if err != nil {
 		return false, err
 	}
-	own, err := embeddedDesignHashes(ctx, draftFiles, draftSource)
+	own, err := embeddedDesignHashes(ctx, draftFiles, draftSource, entryDir)
 	if err != nil {
 		return false, err
 	}
@@ -59,6 +64,12 @@ func updateDraftEmbedded(
 			continue
 		}
 		local := own[name]
+		if outside == "" && local == "" && !validEmbeddedDesignPath(name) {
+			// Only the current Go inputs can identify alternate-package
+			// assets to open. The old digest cannot authorize a file read.
+			delete(digests, name)
+			continue
+		}
 		if local == "" {
 			local, err = hashEmbeddedInput(draftSource, name)
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -67,7 +78,13 @@ func updateDraftEmbedded(
 		}
 		if outside == "" {
 			// Removing a directive leaves the underlying file in place.
-			if _, err := project.Lstat(name); err == nil {
+			var err error
+			if approved == nil {
+				_, err = project.Lstat(name)
+			} else {
+				_, err = approved.FileMode(name)
+			}
+			if err == nil {
 				delete(digests, name)
 				continue
 			} else if !errors.Is(err, fs.ErrNotExist) {

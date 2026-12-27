@@ -136,7 +136,7 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			t.Cleanup(func() { assert.NoError(t, ev.Close()) })
 			root, err := os.OpenRoot(dir)
 			require.NoError(t, err)
-			authored, manifests, err := designeval.ReadSystemDesignFromRoot(root)
+			authored, manifests, err := designeval.ReadSystemDesignFromRoot(root, "design")
 			assert.NoError(t, root.Close())
 			require.NoError(t, err)
 			evaluated, err := ev.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: authored, Manifests: manifests})
