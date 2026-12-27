@@ -37,6 +37,7 @@ type (
 		// stop requests the composition root's ordered shutdown.
 		stop func()
 		// shutdownWork decides with the control plane's work when this process may end.
+		// BindShutdownWork sets it once, under mu, before the server listens.
 		shutdownWork ShutdownWork
 		// mu serializes management revocation, link consumption, session issuance and idle admission.
 		mu sync.Mutex
@@ -107,11 +108,12 @@ func BuildIdentity() (string, error) { return buildIdentity() }
 // NewServer creates fresh management authority for one server lifetime.
 // The caller publishes it only after binding the listener and revokes it before closing that listener.
 // The herdr-core dialer and the Chorus connector are required but are called
-// only when the team is first used.
+// only when the team is first used. The idle window starts now, so a
+// supervisor that starts late still counts the quiet time since construction.
 func NewServer(state *State, stop func(), team TeamDependencies) (*Server, error) {
-	if team.Lifetime == nil || team.DialTerminals == nil || team.ConnectChorus == nil ||
+	if team.Lifetime == nil || team.IdleWindow <= 0 || team.DialTerminals == nil || team.ConnectChorus == nil ||
 		team.AgentCommand == nil || team.AgentEnv == nil {
-		return nil, errors.New("project server requires a team lifetime, a terminal dialer, a Chorus connector, an agent command builder and an agent environment")
+		return nil, errors.New("project server requires a team lifetime, a positive idle window, a terminal dialer, a Chorus connector, an agent command builder and an agent environment")
 	}
 	state.mu.Lock()
 	loadErr := state.loadManagedSessions()
@@ -136,6 +138,7 @@ func NewServer(state *State, stop func(), team TeamDependencies) (*Server, error
 		links:      map[string]time.Time{},
 		sessions:   map[string]string{},
 		now:        time.Now,
+		idle:       idleActivity{lastRequest: time.Now()},
 	}, nil
 }
 
@@ -350,8 +353,12 @@ func (s *Server) Stop(ctx context.Context) error {
 }
 
 // BindShutdownWork connects the control plane's work before listening. The
-// elapsed-idle stop and an in-place replacement both consult this owner.
+// elapsed-idle stop and an in-place replacement both consult this owner. The
+// assignment supervisor starts with the control plane, before this call, so
+// the idle stop reads the owner under Server.mu.
 func (s *Server) BindShutdownWork(work ShutdownWork) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.shutdownWork = work
 }
 

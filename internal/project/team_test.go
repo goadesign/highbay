@@ -150,8 +150,9 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown", LaunchOptionsStatus: "reported"},
 	}
 	return fakes, TeamDependencies{
-		Lifetime: lifetime,
-		Shell:    "/bin/zsh",
+		Lifetime:   lifetime,
+		IdleWindow: 24 * time.Hour,
+		Shell:      "/bin/zsh",
 		DialTerminals: func(context.Context) (TeamTerminals, error) {
 			return fakes.core.dial()
 		},

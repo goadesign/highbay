@@ -87,7 +87,7 @@ func TestAutomaticWorkerResume(t *testing.T) {
 
 	latest.Paused = false
 	fakes.core.runErr = errors.New("launch failed")
-	server.resumeManagedWorkers(t.Context(), read, current)
+	assert.True(t, server.resumeManagedWorkers(t.Context(), read, current), "a recorded failed attempt leaves manual recovery")
 	assert.Equal(t, map[string]workerResume{first: {generation: "repair-a"}}, server.team.observed.resumes)
 	observed, err = server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)

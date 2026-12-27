@@ -131,6 +131,7 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 	}
 	return project.TeamDependencies{
 		Lifetime:           ctx,
+		IdleWindow:         projectIdleWindow,
 		DialTerminals:      dialTerminals(loginEnv),
 		ConnectChorus:      commands.connectChorus,
 		InstalledAgents:    commands.installedAgents,

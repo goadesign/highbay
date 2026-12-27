@@ -73,8 +73,9 @@ func (t *Team) Dependencies(lifetime context.Context) project.TeamDependencies {
 		CatalogStatus: "unavailable", SignInStatus: "unknown", LaunchOptionsStatus: "reported", ModelSupported: true,
 	}}
 	return project.TeamDependencies{
-		Lifetime: lifetime,
-		Shell:    "/bin/sh",
+		Lifetime:   lifetime,
+		IdleWindow: 24 * time.Hour,
+		Shell:      "/bin/sh",
 		DialTerminals: func(context.Context) (project.TeamTerminals, error) {
 			return TerminalConnection{team: t, done: lifetime.Done()}, nil
 		},

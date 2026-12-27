@@ -310,7 +310,8 @@ func starterTeam(t *testing.T, dir string) *project.Server {
 	_, err = state.Initialize("alice@example.com")
 	require.NoError(t, errors.Join(err, lock.Close()))
 	server, err := project.NewServer(state, func() {}, project.TeamDependencies{
-		Lifetime: t.Context(),
+		Lifetime:   t.Context(),
+		IdleWindow: 24 * time.Hour,
 		DialTerminals: func(context.Context) (project.TeamTerminals, error) {
 			return nil, errors.New("the starter integration test has no herdr-core")
 		},
