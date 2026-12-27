@@ -122,8 +122,9 @@ func buildVerificationAttempt(
 	}, nil
 }
 
-// verificationFailureReasons limits the build summary to three visible reasons.
-// The saved result remains the source for all checks and their diagnostics.
+// verificationFailureReasons gives the Build summary and Builder repair up to
+// three recorded failure reasons. Missing Story tests have a separate count
+// in the Build summary. A holdout contributes only an anonymous reason.
 func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighbay.VerificationFailure, error) {
 	const maxReasons = 3
 	reasons := make([]*genhighbay.VerificationFailure, 0, maxReasons)
@@ -131,18 +132,8 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 	case verifyrun.StateNotCompleted:
 		return append(reasons, &genhighbay.VerificationFailure{Reason: conciseVerificationReason(run.State.Result.Summary)}), nil
 	case verifyrun.StateCompleted:
-		missing, err := run.MissingStoryTests()
-		if err != nil {
+		if _, err := run.MissingStoryTests(); err != nil {
 			return append(reasons, &genhighbay.VerificationFailure{Reason: requiredStoryVerification}), nil
-		}
-		if len(missing) > 0 {
-			for _, test := range missing[:min(len(missing), maxReasons)] {
-				reasons = append(reasons, &genhighbay.VerificationFailure{
-					Reason:  "No test ran for this flow.",
-					FlowKey: &test.Key,
-				})
-			}
-			return reasons, nil
 		}
 		if run.State.Report.Passed {
 			return reasons, nil
@@ -186,6 +177,10 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 	}
 	if hiddenFailure {
 		reasons = append(reasons, &genhighbay.VerificationFailure{Reason: "A private acceptance test did not pass."})
+	}
+	if len(reasons) == 0 {
+		// A suite can exit with a failure even after every scenario passes.
+		reasons = append(reasons, &genhighbay.VerificationFailure{Reason: "The test suite reported a failure."})
 	}
 	return reasons, nil
 }

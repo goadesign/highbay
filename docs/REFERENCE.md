@@ -3094,8 +3094,10 @@ project. It shows its ordinary reconnect state for a lost connection.
   `assembled_commit`, optional `auto_verify_failure`, and optional
   `verification` (`latest_attempt` and optional `repair_attempt`, each carrying
   `number`, `target_id`, `run_id`, `state`, `inputs_current`, `accepted_at`,
-  up to three bounded `failure_reasons`, and
-  [`progress`](#get_verification) while running). The workspace also returns
+  up to three `failure_reasons` from reported checks or suite execution,
+  `missing_required_test_count` when the suite omits required Story tests, and
+  [`progress`](#get_verification) while running). Open the saved result for
+  the missing flow names and the full set of checks. The workspace also returns
   `target_branch` and `target_branch_commit` when available.
 
 Each request in `waiting` identifies a saved proposal, an unanswered question

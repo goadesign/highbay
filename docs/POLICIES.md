@@ -144,10 +144,11 @@ Tester cannot mark a test the Builder can read as hidden.
 
 A build can also reuse the project’s existing suite. Highbay builds either
 suite separately against the agreed contracts and checks that it resolves the
-same design dependencies. If the reused suite omits a required Story scenario,
-Highbay assigns a Tester to update the tests when the build is active. Checks
-already completed on its services still count. A Builder cannot change the
-accepted tests to make the candidate pass.
+same design dependencies. If a reused suite reports a failure, Builders repair
+the candidate and Highbay runs the same suite again. If that suite passes but
+omits a required Story scenario, Highbay assigns a Tester to update the tests
+when the build is active. Checks already completed on its services still
+count. A Builder cannot change the accepted tests to make the candidate pass.
 
 When the project’s test suite uses project-owned service commands, approve
 their startup settings before the first run and whenever the inputs change.

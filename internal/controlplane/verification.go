@@ -270,8 +270,8 @@ func (c *ControlPlane) notifyVerificationExit(exited <-chan struct{}, reusedSuit
 }
 
 // currentVerificationRunsLocked reports whether verification exists for the
-// exact current inputs. It also names the latest run that proves the reused
-// suite omitted required tests, when no competing run is active.
+// exact current inputs. It also names the latest passing run that proves the
+// reused suite omitted required tests, when no competing run is active.
 // Callers hold c.mu.
 func (c *ControlPlane) currentVerificationRunsLocked(
 	principal Principal, current buildFile,
@@ -292,7 +292,8 @@ func (c *ControlPlane) currentVerificationRunsLocked(
 
 // currentVerificationDecision uses runs in newest-first order. Approval
 // requires the latest run for the target, so an older pass cannot hide an
-// omission in the latest result. A running attempt can still finish.
+// omission in the latest result. A running attempt can still finish, and a
+// failed report leaves the suite in place so Builders can repair the failure.
 func (c *ControlPlane) currentVerificationDecision(
 	principal Principal, current buildFile, runs []verifyrun.Run,
 ) (bool, string, error) {
@@ -321,6 +322,9 @@ func (c *ControlPlane) currentVerificationDecision(
 	}
 	if latest == nil {
 		return false, "", nil
+	}
+	if latest.State.Kind != verifyrun.StateCompleted || !latest.State.Report.Passed {
+		return true, "", nil
 	}
 	missing, err := latest.MissingStoryTests()
 	if err != nil || len(missing) == 0 {
