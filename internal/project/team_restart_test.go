@@ -132,7 +132,7 @@ func TestAttachGuideFromItsOwnManagedTerminal(t *testing.T) {
 }
 
 // TestAttachGuideFromOutsideForgetsEndedTerminals checks that an editor can
-// attach after the old Architect exits and that a kept terminal remains open.
+// attach after the old Architect exits or Core restores only its shell.
 func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	server, fakes := teamServer(t)
 	record, roles := server.currentTeam()
@@ -150,7 +150,12 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	keptLabels[labelManaged] = "true"
 	keptLabels[labelLaunchClient] = "codex"
 	keptLabels["user.workspace"] = "planning"
-	fakes.core.add(hc.Terminal{Address: "kept", State: hc.StateLive, Reason: "exited", Labels: keptLabels})
+	// Core's lost_kept_terminal_restarts_in_place_in_its_last_folder test
+	// observes a new PID on the same address after it restores a shell.
+	fakes.core.add(hc.Terminal{
+		Address: "kept", State: hc.StateLive, PID: 42, Labels: keptLabels,
+		Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+	})
 
 	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
@@ -178,6 +183,13 @@ func TestAttachGuideFromOutsideWaitsForKnownProgramState(t *testing.T) {
 		{
 			name:     "live without foreground",
 			terminal: hc.Terminal{State: hc.StateLive},
+			refusal:  "architect_active",
+		},
+		{
+			// Core's keep_off_on_a_lost_terminal_reports_it_finished test
+			// observes a live record with no PID until recovery is disabled.
+			name:     "lost while Core recovers the terminal",
+			terminal: hc.Terminal{State: hc.StateLive, Reason: "holder_lost"},
 			refusal:  "architect_active",
 		},
 		{
@@ -218,6 +230,31 @@ func TestAttachGuideFromOutsideWaitsForKnownProgramState(t *testing.T) {
 			assert.NotContains(t, server.state.Record.Agents, guide.Handle)
 		})
 	}
+}
+
+// TestAttachGuideFromAnotherTerminalWaitsForRecovery keeps the original
+// pane's role while Core can still restart its program.
+func TestAttachGuideFromAnotherTerminalWaitsForRecovery(t *testing.T) {
+	server, fakes := teamServer(t)
+	record, roles := server.currentTeam()
+	guide := server.guide(record, roles)
+	labels := roleLabels(record, guide)
+	labels[labelManaged] = "true"
+	recovering := hc.Terminal{Address: "t1", State: hc.StateLive, Reason: "holder_lost", Labels: labels}
+	fakes.core.add(recovering)
+	fakes.core.add(hc.Terminal{Address: "t2", State: hc.StateLive, PID: 42, Cwd: record.Directory})
+
+	incoming := "t2"
+	_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
+		ProgramID: attachingProgram, HcTerminalID: &incoming,
+	})
+	assert.Equal(t, "architect_active", errorName(err))
+	assert.Empty(t, fakes.core.kills)
+	assert.Empty(t, fakes.core.removes)
+	assert.Empty(t, fakes.core.labels)
+	terminal, found := fakes.core.record(recovering.Address)
+	require.True(t, found)
+	assert.Equal(t, recovering, terminal)
 }
 
 // TestEndedGuideIsNotAtWork follows a guide Highbay started after it is
@@ -560,6 +597,12 @@ func TestStartRoleRefusesTerminalThatBecameAvailable(t *testing.T) {
 	}{
 		{name: "managed", refusal: "conflict", terminal: hc.Terminal{State: hc.StateLive, PID: 42}, managed: true},
 		{name: "attached", refusal: "conflict", terminal: hc.Terminal{State: hc.StateLive, PID: 42}},
+		{name: "recovering managed", refusal: "conflict", managed: true, terminal: hc.Terminal{
+			State: hc.StateLive, Reason: "holder_lost",
+		}},
+		{name: "recovering attached", refusal: "conflict", terminal: hc.Terminal{
+			State: hc.StateLive, Reason: "signaled",
+		}},
 		{name: "pending spawn", refusal: "conflict", managed: true, terminal: hc.Terminal{
 			State: hc.StateLive, Reason: "spawn_pending", Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
 		}},

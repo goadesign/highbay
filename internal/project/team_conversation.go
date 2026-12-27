@@ -868,8 +868,10 @@ func (s *Server) runningDesignTask(
 	var existing *hc.Terminal
 	var liveCount int
 	for _, terminal := range terminals {
-		running, _ := roleTerminalProgram(terminal, s.team.dependencies.Shell)
-		if terminal.Labels[labelManaged] != "true" || !running {
+		// A recovering terminal still owns the role. Its old launch
+		// instruction belongs to the process Core lost.
+		if terminal.Labels[labelManaged] != "true" || terminal.ProgramRecovering() ||
+			!hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 			continue
 		}
 		if parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key && terminal.Turn == 0 {

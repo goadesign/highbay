@@ -401,8 +401,8 @@ func reopenTeamServer(t *testing.T, server *Server) *Server {
 	return reopened
 }
 
-// TestLostProgramCannotStayWorking follows the kept terminal's loss before
-// Herdr replaces the program. The old working report cannot hide a crash.
+// TestLostProgramCannotStayWorking follows a kept terminal between Core's
+// Lost and Restarted events. The old working report cannot stand for recovery.
 func TestLostProgramCannotStayWorking(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
@@ -416,6 +416,7 @@ func TestLostProgramCannotStayWorking(t *testing.T) {
 		Terminal: "t1", Change: hc.Lost{End: hc.CloseReason{Reason: "signaled"}},
 	}, "")
 	state := observation.roleState(now, guide, "")
-	assert.Equal(t, "error", state.State)
+	assert.Equal(t, "starting", state.State)
+	assert.EqualValues(t, "connected", state.Availability)
 	assert.Nil(t, state.ObservedActivity)
 }

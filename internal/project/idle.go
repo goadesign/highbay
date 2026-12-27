@@ -150,7 +150,8 @@ func (s *Server) finishRequest(activity *requestActivity) {
 }
 
 // managedWorkMayBeRunningLocked trusts only a connected Herdr observation and
-// checks managed processes even when their roles have no current assignment.
+// checks managed programs and recovery even when their roles have no current
+// assignment.
 // The caller holds the observation's read lock.
 func (o *teamObservation) managedWorkMayBeRunningLocked(shell string) bool {
 	if !o.terminalsKnown {
