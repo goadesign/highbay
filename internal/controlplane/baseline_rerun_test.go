@@ -429,7 +429,9 @@ func TestRerunKeepsOlderBaselineEvidence(t *testing.T) {
 }
 
 // TestBaselineCheckAfterRemountKeepsFailureEvidence uses the ordinary owner
-// action for a changed physical target with the same committed module.
+// action for a changed physical target with the same committed module. The
+// request's Start covers only the earlier target, so passing tests on the new
+// one start no dependency check.
 func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
 	t.Parallel()
 	commands := newFakeCheckGo(t)
@@ -536,9 +538,7 @@ func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, current, updated.BaselineTarget)
 	assert.False(t, updated.Rerun)
-	require.NotNil(t, updated.Dependencies)
-	assert.Equal(t, current, updated.Dependencies.Target)
-	assert.NotEqual(t, dep.OpID, updated.Dependencies.OpID)
+	assert.Nil(t, updated.Dependencies, "the earlier target's result is dropped and no Start authorizes a new check")
 	savedBrief, found, err := settled.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)
