@@ -161,6 +161,15 @@ func (brief briefRecord) savedOnly() bool {
 	return brief.Delivery == nil && brief.OriginalSubmission != nil && brief.OriginalSubmission.Progress == "save"
 }
 
+// startsEstablished reports a request the person only saved, or only let the
+// Architect plan, which can exist only from a project's first use. Once a
+// change lands, the person's Start sends it as an established request
+// (startEstablishedRequest): its page offers Start (briefNextAction) and
+// shows which earlier setup choices still apply (savedScopeRecheck).
+func (brief briefRecord) startsEstablished() bool {
+	return !briefNeedsMigration(brief) && (brief.savedOnly() || brief.Delivery != nil && brief.Delivery.Planning)
+}
+
 // canPlan is the one rule for Plan change, shared by the request's button
 // (briefNextAction) and by both entry points that accept plan: the latest
 // baseline of the checkout's current commit failed its tests, the request

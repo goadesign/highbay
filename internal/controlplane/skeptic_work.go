@@ -252,7 +252,7 @@ func (c *ControlPlane) observeSkepticBuild(
 	if err != nil {
 		return skepticBuildObservation{}, err
 	}
-	landed, err := c.observedBuildLanding(ctx, *build, runs)
+	landed, err := observedBuildLanding(ctx, c.currentWorkspaceDir(), *build, runs)
 	return skepticBuildObservation{build: build, landed: landed != nil}, err
 }
 

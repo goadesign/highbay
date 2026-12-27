@@ -650,11 +650,9 @@ func (c *ControlPlane) briefResponse(
 	if err == nil {
 		stage = brief.changeStage(proposed)
 	}
+	var reading adoptionReading
 	if err == nil && !proposed {
-		var (
-			reading   adoptionReading
-			migration *genhighbay.RepositoryMigration
-		)
+		var migration *genhighbay.RepositoryMigration
 		if briefNeedsMigration(brief) {
 			migration, err = c.readRepositoryMigrationProgress(ctx, migrationChangeID(brief))
 		}
@@ -674,11 +672,21 @@ func (c *ControlPlane) briefResponse(
 			Name: attachment.Name, MediaType: attachment.MediaType, SizeBytes: attachment.SizeBytes,
 		})
 	}
-	return &genhighbay.SubmittedBrief{
+	result := &genhighbay.SubmittedBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
 		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
 		Outcomes: brief.Outcomes, Delivery: brief.deliveryResult(), Action: action, State: stage,
 	}
+	if action == "start" && reading.established && brief.startsEstablished() {
+		// A request saved before the project's first merge shows what its
+		// Start sends now that the first-use reading no longer applies.
+		result.ScopeRecheck, err = c.readSavedScopeRecheck(ctx, brief)
+		if err != nil {
+			trace.SpanFromContext(ctx).RecordError(err)
+			result.Action = "none"
+		}
+	}
+	return result
 }
 
 // changeStage is the one derivation of where a saved change stands, shared by

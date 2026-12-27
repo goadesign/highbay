@@ -75,7 +75,7 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		return ArchitectTask{}, err
 	}
 	readAdoption := sync.OnceValues(func() (*genhighbay.WorkspaceAdoption, error) {
-		return c.architectTaskAdoption(ctx, cards)
+		return c.architectTaskAdoption(ctx)
 	})
 	nextAction := func(brief briefRecord) (*genhighbay.BriefNextActionOutcome, error) {
 		adoption, err := readAdoption()
@@ -222,14 +222,12 @@ func designUpdateTask(changeID string, update *savedDesignUpdate) ArchitectTask 
 }
 
 // architectTaskAdoption reads the repository requirements for opening a brief.
-// Before an established design the bound directory is the initial directory.
+// Until first use ends the bound directory is the initial directory.
 // Its immutable identity lets this read use the card lock without acquiring
 // the workspace lock that may already surround an initial delivery.
-func (c *ControlPlane) architectTaskAdoption(
-	ctx context.Context, cards []storedChangeCard,
-) (*genhighbay.WorkspaceAdoption, error) {
-	_, initialized, err := c.readWorkspaceRecord()
-	if err != nil || initialized || hasSavedWorkspaceDesign(cards) {
+func (c *ControlPlane) architectTaskAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+	established, err := c.firstUseEnded(ctx)
+	if err != nil || established {
 		return nil, err
 	}
 	inspection, target, err := c.inspectAdoptionDirectory(

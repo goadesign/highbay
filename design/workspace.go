@@ -346,7 +346,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")
 	Attribute("target_branch_commit", String, "Commit at the tip of the checked-out branch in this workspace read. Send it when approving or retrying a merge.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
-	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
+	Attribute("adoption", WorkspaceAdoption, "Repository setup during first use, until a change lands on the project. Absent once the project is initialized or a change has landed, and while initialization is active. A migration the first merge left pending shows its own checks in migration.recovery.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Attribute("tester_check_recovery", TesterCheckRecovery, "The acceptance-test check awaiting the owner's confirmation. It can outlive the Build that started it.")
 	Attribute("working_copy_updates", ArrayOf(WorkingCopyUpdate), "Updates holding their Builder or Tester copy. An empty list means no update holds a copy.")

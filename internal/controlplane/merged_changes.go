@@ -37,6 +37,17 @@ func (state projectBuilds) landedTargets(yield func(finishedBuild, *buildTarget)
 	}
 }
 
+// hasLanding reports whether a change has landed on the project. A project
+// Highbay did not initialize stays in first use until one lands
+// (firstUseEnded). A reader holding the held build's observed merge asks
+// the record withObservedMerge returns, so it decides as Merged lists it.
+func (state projectBuilds) hasLanding() bool {
+	for range state.landedTargets {
+		return true
+	}
+	return false
+}
+
 // withObservedMerge returns the build record as Highbay saves it once it
 // records a merge of the current build that Git already shows: the build is
 // finished and only the target proof names landed, even when a later target

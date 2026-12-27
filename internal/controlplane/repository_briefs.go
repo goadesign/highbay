@@ -99,7 +99,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 		if inspectErr != nil {
 			return nil, inspectErr
 		}
-		adoption, err := c.admitRepositoryBrief(ctx, insp, target, delivery, p.ImportCheckOpID)
+		adoption, err := c.admitRepositoryBrief(ctx, insp, target, changeID, delivery, p.ImportCheckOpID)
 		if err != nil {
 			return nil, err
 		}
@@ -160,55 +160,14 @@ func (c *ControlPlane) claimRequestedCheck(
 	return false
 }
 
-// StartSavedRepositoryBrief authorizes design for the same saved request and
-// files, or with progress plan, only the Architect's planning while the tests
-// fail (planSavedRepositoryBrief). The owner can choose a different commit
-// before the first proposal.
-func (c *ControlPlane) StartSavedRepositoryBrief(
-	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
-) (*genhighbay.SubmittedBrief, error) {
-	if err := c.requireAdoptionOwner(ctx); err != nil {
-		return nil, err
-	}
-	if p.Progress == "plan" {
-		brief, err := c.planSavedRepositoryBrief(ctx, p)
-		if err != nil {
-			return nil, err
-		}
-		return c.submittedBriefResponse(ctx, brief), nil
-	}
-	c.workspaceMu.RLock()
-	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
-	delivery.Strategy = p.Strategy
-	brief, changed, err := c.setSavedRepositoryScope(ctx, p.ChangeID, delivery, p.ImportCheckOpID)
-	if err == nil && changed {
-		if delivery.Migration != nil && !briefNeedsMigration(brief) {
-			c.work.start(checkWork, func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
-		} else {
-			c.startAcceptedBrief(ctx, brief, true)
-		}
-	}
-	c.workspaceMu.RUnlock()
-	if err != nil {
-		return nil, err
-	}
-	return c.submittedBriefResponse(ctx, brief), nil
-}
-
-// setSavedRepositoryScope saves a first or renewed scope without touching the
-// original words, attachments, or browser submission identity.
-func (c *ControlPlane) setSavedRepositoryScope(
-	ctx context.Context, changeID string, delivery *briefDelivery, importCheck *string,
+// setFirstUseScope saves the person's Start of brief while the project is in
+// first use, or restarts the one pending migration (reviewRerunMigration),
+// and reports whether it saved anything. The caller holds the workspace read
+// lock and the card lock.
+func (c *ControlPlane) setFirstUseScope(
+	ctx context.Context, brief briefRecord, delivery *briefDelivery, importCheck *string,
 ) (briefRecord, bool, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	brief, found, err := c.cards.loadBrief(changeID)
-	if err != nil {
-		return briefRecord{}, false, err
-	}
-	if !found || brief.Owner != c.team.Owner {
-		return briefRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
-	}
+	changeID := brief.ChangeID
 	migrationPending := briefNeedsMigration(brief)
 	restart := migrationPending && (brief.Delivery.Migration.Cleanup == nil || !brief.Delivery.Migration.Cleanup.settled())
 	leaving := restart && delivery.Strategy != nil && *delivery.Strategy == "leave_as_is"
@@ -276,7 +235,9 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	if _, proposed, err := c.cards.load(changeID); err != nil {
 		return briefRecord{}, false, err
 	} else if proposed {
-		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
+		if err := c.admitProposalStart(ctx, brief); err != nil {
+			return briefRecord{}, false, err
+		}
 	}
 	keepDelivery := false
 	switch {
@@ -301,7 +262,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			return briefRecord{}, false, err
 		}
 	default:
-		reading, err := c.repositoryBriefAdoption(ctx, delivery, importCheck)
+		reading, err := c.repositoryBriefAdoption(ctx, changeID, delivery, importCheck)
 		if err != nil {
 			return briefRecord{}, false, err
 		}
@@ -376,6 +337,45 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	return brief, true, c.saveAcceptedRepositoryScope(brief)
 }
 
+// admitProposalStart admits the person's Start of brief, a request that
+// already has a proposal, only when proposalStarts allows it: the proposal
+// was drafted on an earlier commit while the project is in first use. The
+// Start then takes the first-use admission on this checkout and authorizes
+// the request's next draft here; the proposal keeps its revision. The caller
+// holds the workspace read lock and the card lock.
+func (c *ControlPlane) admitProposalStart(ctx context.Context, brief briefRecord) error {
+	established, err := c.firstUseEnded(ctx)
+	if err != nil {
+		return err
+	}
+	reading := adoptionReading{established: established}
+	if !established {
+		insp, target, err := c.inspectAdoption(ctx)
+		if err != nil {
+			return err
+		}
+		if reading, err = c.currentInspectedAdoption(insp, target); err != nil {
+			return err
+		}
+	}
+	if !c.proposalStarts(brief, reading) {
+		return genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
+	}
+	return nil
+}
+
+// proposalStarts reports whether the person's Start applies to brief, a
+// request with a proposal: in first use, outside a migration, when the
+// request's own Start does not cover the checkout in reading because its
+// proposal was drafted on an earlier commit (requireOwnStart). GetWorkspace
+// offers Start on the proposal's row by it and admitProposalStart admits
+// that Start by it.
+func (c *ControlPlane) proposalStarts(brief briefRecord, reading adoptionReading) bool {
+	return reading.adoption != nil && !briefNeedsMigration(brief) &&
+		(brief.Delivery == nil || brief.Delivery.Migration == nil) &&
+		!c.authorizedOn(brief, reading.migration, reading.checkout)
+}
+
 // retrySavedRepositoryCheck resumes an interrupted check for the existing
 // scope. Renewing a service import review requires the owner's current check ID.
 // The caller holds the workspace and card locks.
@@ -385,13 +385,17 @@ func (c *ControlPlane) retrySavedRepositoryCheck(
 	if c.activeAdoptionBaseline != "" || brief.Delivery.State == "sending" {
 		return brief, false, nil
 	}
-	target, err := c.dependencyRetryTarget(ctx, brief, saved)
+	insp, observed, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return brief, false, err
+	}
+	target, err := c.dependencyRetryTarget(ctx, insp, observed, brief, saved)
 	if err != nil {
 		return brief, false, err
 	}
 	if target == nil {
 		if saved.needsDesignCheck() && saved.BaselineTarget.Commit == delivery.Commit {
-			if err := c.requirePendingAdoption(); err != nil {
+			if err := c.requireFirstUseRequest(ctx, insp, observed, brief.ChangeID); err != nil {
 				return brief, false, err
 			}
 			if err := c.requireCurrentAdoption(ctx, saved.BaselineTarget); err != nil {
@@ -401,7 +405,7 @@ func (c *ControlPlane) retrySavedRepositoryCheck(
 		} else {
 			if saved.Rerun && saved.ServiceImports != nil && saved.ImportDecision == "" &&
 				saved.Baseline != nil && saved.Baseline.Commit == delivery.Commit && saved.Baseline.State == "passed" {
-				_, err = c.repositoryBriefAdoption(ctx, delivery, nil)
+				_, err = c.repositoryBriefAdoption(ctx, brief.ChangeID, delivery, nil)
 			}
 			return brief, false, err
 		}
@@ -424,16 +428,17 @@ func (c *ControlPlane) saveAcceptedRepositoryScope(brief briefRecord) error {
 	return c.acceptDesignCheckRetry(brief.Delivery)
 }
 
-// repositoryBriefAdoption inspects the checkout and admits the scope of a
-// saved request. The caller holds the workspace and card locks across the save.
+// repositoryBriefAdoption inspects the checkout and admits the scope of
+// changeID, a saved request. The caller holds the workspace and card locks
+// across the save.
 func (c *ControlPlane) repositoryBriefAdoption(
-	ctx context.Context, delivery *briefDelivery, importCheck *string,
+	ctx context.Context, changeID string, delivery *briefDelivery, importCheck *string,
 ) (adoptionReading, error) {
 	insp, target, err := c.inspectAdoption(ctx)
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	adoption, err := c.admitRepositoryBrief(ctx, insp, target, delivery, importCheck)
+	adoption, err := c.admitRepositoryBrief(ctx, insp, target, changeID, delivery, importCheck)
 	if err != nil {
 		return adoptionReading{}, err
 	}
@@ -442,18 +447,19 @@ func (c *ControlPlane) repositoryBriefAdoption(
 }
 
 // admitRepositoryBrief checks the inspected checkout, optional service, and
-// baseline conditions before accepting scope for a new or saved request. The
-// caller holds the workspace lock across the inspection and the card lock
-// across the save; the commit recheck refuses a checkout that moved since.
+// baseline conditions before accepting scope for changeID, a new or saved
+// request or a standalone migration (requireFirstUseRequest). The caller
+// holds the workspace lock across the inspection and the card lock across
+// the save; the commit recheck refuses a checkout that moved since.
 func (c *ControlPlane) admitRepositoryBrief(
-	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, changeID string,
 	delivery *briefDelivery, importCheck *string,
 ) (*genhighbay.WorkspaceAdoption, error) {
 	scope := delivery.briefRepositoryScope
 	if c.serverCtx.Err() != nil {
 		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
-	if err := c.requirePendingAdoption(); err != nil {
+	if err := c.requireFirstUseRequest(ctx, insp, target, changeID); err != nil {
 		return nil, err
 	}
 	if err := validateAdoptionCommit(insp, target, scope.Commit); err != nil {
@@ -591,7 +597,10 @@ func (c *ControlPlane) requireProposalAdoption(ctx context.Context, brief briefR
 	if err != nil {
 		return err
 	}
-	return requireBriefAdoption(brief, reading.adoption)
+	if err := requireBriefAdoption(brief, reading.adoption); err != nil {
+		return err
+	}
+	return c.requireOwnStart(brief, reading)
 }
 
 // resumeRepositoryBriefs starts recovery after the card store has been locked

@@ -152,9 +152,9 @@ func init() {
 	stored.Delivery.State = "retry"
 	require.NoError(t, cp.cards.replaceBriefManifest(stored))
 	delivery := queuedRepositoryDelivery(request.Commit, request.Service)
-	_, changed, err := cp.setSavedRepositoryScope(user, request.ChangeID, delivery, nil)
+	_, started, err := cp.setSavedRepositoryScope(user, request.ChangeID, delivery, nil)
 	require.NoError(t, err)
-	require.True(t, changed)
+	require.Equal(t, startFirstUse, started)
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)
 	cp.work.wait(checkWork)

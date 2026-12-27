@@ -63,7 +63,7 @@ func (c *ControlPlane) admitSavedPlan(
 		// The Architect was already told about this scope on this commit.
 		return brief, false, nil
 	}
-	reading, err := c.repositoryBriefAdoption(ctx, delivery, p.ImportCheckOpID)
+	reading, err := c.repositoryBriefAdoption(ctx, p.ChangeID, delivery, p.ImportCheckOpID)
 	if err != nil {
 		return briefRecord{}, false, err
 	}

@@ -330,16 +330,23 @@ observed repository class, module path, commit, and any readiness findings:
   exceptions. If a rerun asks you to review the same commit after the Architect
   received the request, choose **Keep existing exceptions** to confirm that
   check and continue the saved request. If the repository moves to a new commit
-  before the first proposal, reopen the request in Discover to check and confirm
-  the new commit.
+  before the project's first change merges, start the request again on the new
+  commit to check and confirm it, including a request that already has a
+  proposal.
+- After the first change merges, the project no longer needs setup. A request
+  you saved earlier shows what **Start designing** sends now: the current
+  commit, and whether its saved service still applies. A migration you
+  authorized for a saved request, and that has not opened yet, runs the new
+  commit's checks on its own card. Start the request again once they pass.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
-saves its first proposal. In a project with no design of its own yet, the
-Architect can plan from the committed files but runs no design code until you
-choose **Start designing** on that saved request in Discover. It then designs
-the same request, with your words as you gave them.
+saves its first proposal. Until the project's first change merges, the
+Architect can plan each request from the committed files but runs no design
+code for it until you choose **Start designing** on that request in Discover.
+It then designs the same request, with your words as you gave them. Another
+request's Start does not stand in for it.
 
 Before starting, open **Design agents** to choose the coding client, model, and
 effort for the Architect and Skeptic. Highbay checks which clients are installed
@@ -608,7 +615,7 @@ Path design, the project header shows **Work** and **Current design** tabs.
 **Architecture**, **Contracts**, **Goa source**, and **Design doc** views. In
 its architecture view, **Arrange layout** lets you move items, and **Save
 layout** writes the arrangement to `diagram/layout.json` when the working tree
-is clean. Until the project has a design of its own, Highbay runs the
+is clean. Until the project's first change merges, Highbay runs the
 committed design only after you start a request or a migration on the current
 commit. Before that, **Goa source** and **Design doc** show the committed
 files, and the other views say what starts the check.

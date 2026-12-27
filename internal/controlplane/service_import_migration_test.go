@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -315,10 +316,18 @@ func TestRerunMigrationReviewShowsUnownedFiles(t *testing.T) {
 // TestRerunOnNewerCommitRequiresFreshMigrationChoice starts with a migration
 // notice for an older commit. A passing rerun cannot move that approval or
 // send another notice until the owner chooses against its exact evidence.
+// When another change landed before the branch moved, setup has ended: the
+// migration card alone reports and admits the new commit's checks
+// (recovery), a failed test asks for a fix and a newer head for its own
+// check, and an unrelated new request goes to the Architect at once.
 func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 	t.Parallel()
-	for _, strategy := range []genhighbay.RepositoryStrategy{"migrate_first", "leave_as_is"} {
-		t.Run(string(strategy), func(t *testing.T) {
+	for _, tc := range []struct {
+		strategy genhighbay.RepositoryStrategy
+		landed   bool
+	}{{"migrate_first", false}, {"leave_as_is", false}, {"migrate_first", true}, {"leave_as_is", true}} {
+		strategy := tc.strategy
+		t.Run(fmt.Sprintf("%s/landed=%t", strategy, tc.landed), func(t *testing.T) {
 			cp, repo, fixture := newHeldMigrationProject(t)
 			adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
 			adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
@@ -329,14 +338,67 @@ func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 			require.NoError(t, err)
 			cp.work.wait(checkWork)
 			require.Equal(t, 1, slicesCount(fixture.calls, "wake-migration"))
+			// setupStep reads the step of the checks the held feature waits
+			// for: Discover's during setup, the migration card's after a landing.
+			setupStep := func() genhighbay.WorkspaceNextAction {
+				t.Helper()
+				view, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				require.NotNil(t, view.Migration)
+				setup := view.Adoption
+				if tc.landed {
+					assert.Nil(t, view.Adoption, "setup ended with the landing")
+					setup = view.Migration.Recovery
+				} else {
+					assert.Nil(t, view.Migration.Recovery, "Discover reports setup checks")
+				}
+				require.NotNil(t, setup)
+				return setup.NextAction
+			}
+			// failTests saves a failed baseline of the checkout's commit.
+			failTests := func() (*genhighbay.BaselineCheck, adoptionTarget) {
+				t.Helper()
+				_, target, err := cp.inspectAdoption(user)
+				require.NoError(t, err)
+				failed := &genhighbay.BaselineCheck{
+					OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+				}
+				require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: failed, BaselineTarget: target}))
+				return failed, target
+			}
+			if tc.landed {
+				saveLandingFixture(t, cp, older)
+				unrelated, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+					SubmissionKey: "4f3e0d5c-7a61-4c93-8ebf-5a6b7c8d9ea4", Brief: "Add a refund report.",
+					Attachments: []*genhighbay.TeamMessageAttachment{},
+				})
+				require.NoError(t, err)
+				assert.Contains(t, fixture.calls, "wake:"+unrelated.ChangeID, "a new request waits for no setup")
+				// On another branch the card names the migration's branch,
+				// and no check of this checkout runs.
+				adoptionTestGit(t, repo, "switch", "-q", "-c", "elsewhere")
+				adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Elsewhere")
+				elsewhere, _ := failTests()
+				view, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				require.NotNil(t, view.Migration)
+				assert.Equal(t, [3]any{"checkout_changed", "main", (*genhighbay.WorkspaceAdoption)(nil)},
+					[3]any{view.Migration.State, view.Migration.TargetBranch, view.Migration.Recovery})
+				_, err = cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: elsewhere.OpID})
+				assertRefusalSays(t, err, "unprocessable", establishedWorkspaceRefusal)
+				adoptionTestGit(t, repo, "switch", "-q", "main")
+				// A failed test asks for a fix; a fix on a newer head runs
+				// that commit's check, not a rerun of the failed one.
+				adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Break a test")
+				failTests()
+				assert.Equal(t, genhighbay.WorkspaceNextAction("fix_tests"), setupStep())
+			}
 
 			adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the original branch")
-			_, target, err := cp.inspectAdoption(user)
-			require.NoError(t, err)
-			failed := &genhighbay.BaselineCheck{
-				OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+			if tc.landed {
+				assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), setupStep())
 			}
-			require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: failed, BaselineTarget: target}))
+			failed, target := failTests()
 			rerun, err := cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: failed.OpID})
 			require.NoError(t, err)
 			cp.work.wait(checkWork)
@@ -351,6 +413,7 @@ func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, view.Migration)
 			assert.Equal(t, "review_service_imports", view.Migration.State)
+			assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), setupStep())
 			assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 			missing := *choose
 			missing.Strategy, missing.ImportCheckOpID = nil, nil

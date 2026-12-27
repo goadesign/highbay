@@ -381,7 +381,8 @@ var RepositoryCheckWait = Type("RepositoryCheckWait", func() {
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
-	Description("The repository inspection and baseline evidence before the project's first design.")
+	Description("The repository inspection and check evidence of the current checkout: the project's setup during first use, until a change lands, " +
+		"and afterwards the checks of a migration the first merge left pending (RepositoryMigration.recovery).")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
 	Attribute("running_check", RunningRepositoryCheck, "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result, and when the owner stopped it while Highbay retries saving its result.")

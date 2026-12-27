@@ -30095,6 +30095,9 @@ func unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(v *Rep
 	if v.Cleanup != nil {
 		res.Cleanup = unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(v.Cleanup)
 	}
+	if v.Recovery != nil {
+		res.Recovery = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v.Recovery)
+	}
 
 	return res
 }
@@ -30599,6 +30602,77 @@ func unmarshalClosedBriefCorrectionResponseBodyToHighbayClosedBriefCorrection(v 
 	return res
 }
 
+// unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck builds a
+// value of type *highbay.SavedScopeRecheck from a value of type
+// *SavedScopeRecheckResponseBody.
+func unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(v *SavedScopeRecheckResponseBody) *highbay.SavedScopeRecheck {
+	res := &highbay.SavedScopeRecheck{
+		Commit: highbay.RepositoryCommit(*v.Commit),
+	}
+	switch string(v.Service.Kind()) {
+	case "keep":
+		actual, _ := v.Service.AsKeep()
+		var obj *highbay.SavedServiceApplies
+		if actual != nil {
+			obj = unmarshalSavedServiceAppliesResponseBodyToHighbaySavedServiceApplies(actual)
+		}
+		u := res.Service
+		u.SetKeep((*highbay.SavedServiceApplies)(obj))
+		res.Service = u
+	case "omit":
+		actual, _ := v.Service.AsOmit()
+		var obj *highbay.ServingEntrypointFound
+		if actual != nil {
+			obj = unmarshalServingEntrypointFoundResponseBodyToHighbayServingEntrypointFound(actual)
+		}
+		u := res.Service
+		u.SetOmit((*highbay.ServingEntrypointFound)(obj))
+		res.Service = u
+	case "choose":
+		actual, _ := v.Service.AsChoose()
+		var obj *highbay.ServiceChoiceRequired
+		if actual != nil {
+			obj = unmarshalServiceChoiceRequiredResponseBodyToHighbayServiceChoiceRequired(actual)
+		}
+		u := res.Service
+		u.SetChoose((*highbay.ServiceChoiceRequired)(obj))
+		res.Service = u
+	}
+
+	return res
+}
+
+// unmarshalSavedServiceAppliesResponseBodyToHighbaySavedServiceApplies builds
+// a value of type *highbay.SavedServiceApplies from a value of type
+// *SavedServiceAppliesResponseBody.
+func unmarshalSavedServiceAppliesResponseBodyToHighbaySavedServiceApplies(v *SavedServiceAppliesResponseBody) *highbay.SavedServiceApplies {
+	res := &highbay.SavedServiceApplies{}
+
+	return res
+}
+
+// unmarshalServingEntrypointFoundResponseBodyToHighbayServingEntrypointFound
+// builds a value of type *highbay.ServingEntrypointFound from a value of type
+// *ServingEntrypointFoundResponseBody.
+func unmarshalServingEntrypointFoundResponseBodyToHighbayServingEntrypointFound(v *ServingEntrypointFoundResponseBody) *highbay.ServingEntrypointFound {
+	res := &highbay.ServingEntrypointFound{}
+
+	return res
+}
+
+// unmarshalServiceChoiceRequiredResponseBodyToHighbayServiceChoiceRequired
+// builds a value of type *highbay.ServiceChoiceRequired from a value of type
+// *ServiceChoiceRequiredResponseBody.
+func unmarshalServiceChoiceRequiredResponseBodyToHighbayServiceChoiceRequired(v *ServiceChoiceRequiredResponseBody) *highbay.ServiceChoiceRequired {
+	res := &highbay.ServiceChoiceRequired{}
+	res.MainPackages = make([]string, len(v.MainPackages))
+	for i, val := range v.MainPackages {
+		res.MainPackages[i] = val
+	}
+
+	return res
+}
+
 // marshalHighbayExistingServiceToExistingServiceRequestBody builds a value of
 // type *ExistingServiceRequestBody from a value of type
 // *highbay.ExistingService.
@@ -30665,6 +30739,9 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 	}
 	if v.Delivery != nil {
 		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
+	}
+	if v.ScopeRecheck != nil {
+		res.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(v.ScopeRecheck)
 	}
 
 	return res

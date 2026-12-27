@@ -187,7 +187,7 @@ func (c *ControlPlane) admitTestRepair(
 	if c.activeAdoptionBaseline != "" {
 		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the repository check shown in Discover before starting a repair"))
 	}
-	established, err := c.workspaceHasDesign()
+	established, err := c.firstUseEnded(ctx)
 	if err != nil {
 		return testRepairRecord{}, err
 	}
@@ -236,7 +236,7 @@ func (c *ControlPlane) testRepairReason(
 		return testRepairRecord{}, err
 	}
 	repair := testRepairRecord{Repo: insp.GitRoot, Prefix: insp.ModulePrefix, Target: target}
-	refusal := "this workspace already has a Highbay design"
+	refusal := establishedWorkspaceRefusal
 	if !established {
 		refusal = "run the current commit's baseline tests before starting a test repair"
 		reading, err := c.inspectedWorkspaceAdoption(insp, target)

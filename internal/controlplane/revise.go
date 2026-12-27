@@ -84,6 +84,21 @@ func (c *ControlPlane) ReviseChange(
 	if err := checkLatestRevision(record, p.RequestRevision); err != nil {
 		return nil, err
 	}
+	if p.StoryRefreshOpID != nil {
+		// A new draft at first use needs this request's own Start on the
+		// current commit; a revision without one keeps its saved design.
+		brief, _, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
+		if err != nil {
+			return nil, err
+		}
+		reading, err := c.readWorkspaceAdoption(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.requireOwnStart(brief, reading); err != nil {
+			return nil, err
+		}
+	}
 	applying, err := designUpdateForRevision(record, p)
 	if err != nil {
 		return nil, err

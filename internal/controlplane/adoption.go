@@ -49,6 +49,10 @@ type (
 		// the same saved state, or nil. Discover shows a project blocker in
 		// place of its restart, so the next action alone can hide it.
 		stop *stoppedCheck
+		// established reports that the project left first use
+		// (firstUseEnded), so adoption is nil: a request saved or planned
+		// before then starts as an established request (startsEstablished).
+		established bool
 	}
 
 	// adoptionTarget is the immutable module a baseline check applies to.
@@ -268,55 +272,6 @@ func (c *ControlPlane) requireCurrentAdoption(ctx context.Context, target adopti
 		return genhighbay.MakeConflict(errors.New("The project commit changed. Review the current commit before continuing."))
 	}
 	return nil
-}
-
-// workspaceHasDesign checks for a published starter or a saved evaluated
-// design. Callers hold the workspace and card locks.
-func (c *ControlPlane) workspaceHasDesign() (bool, error) {
-	_, initialized, err := c.readWorkspaceRecord()
-	if err != nil || initialized {
-		return initialized, err
-	}
-	records, _, err := c.cards.scan()
-	return hasSavedWorkspaceDesign(records), err
-}
-
-// requirePendingAdoption keeps first-use mutations out of established projects.
-// Callers hold both the workspace and card locks.
-func (c *ControlPlane) requirePendingAdoption() error {
-	established, err := c.workspaceHasDesign()
-	if err != nil {
-		return err
-	}
-	if established {
-		return genhighbay.MakeUnprocessable(errors.New("this workspace already has a Highbay design"))
-	}
-	return nil
-}
-
-// readWorkspaceAdoption returns first-use readiness and the selected baseline
-// outcome, with the checkout it inspected.
-func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (adoptionReading, error) {
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	insp, target, err := c.inspectFirstUseRepository(ctx)
-	if err != nil {
-		return adoptionReading{}, err
-	}
-	return c.inspectedWorkspaceAdoption(insp, target)
-}
-
-// inspectFirstUseRepository reads the checkout before the caller locks the
-// saved checks and requests. An established workspace needs no inspection.
-// The caller holds the workspace read lock across inspection and use.
-func (c *ControlPlane) inspectFirstUseRepository(ctx context.Context) (repoclass.Inspection, adoptionTarget, error) {
-	c.mu.RLock()
-	established, err := c.workspaceHasDesign()
-	c.mu.RUnlock()
-	if err != nil || established {
-		return repoclass.Inspection{}, adoptionTarget{}, err
-	}
-	return c.inspectAdoption(ctx)
 }
 
 // inspectedWorkspaceAdoption returns first-use readiness for an inspection the

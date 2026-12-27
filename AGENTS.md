@@ -414,6 +414,12 @@ Close stdin (`</dev/null`) on all commands:
   machine, for example
   `lockf -k /tmp/highbay-full-gate.lock bash .github/scripts/test-root.sh controlplane-build </dev/null`
   on macOS. A timeout on an overloaded machine is not a test result.
+- **UX scenario checks.** Run a UX scenario only through
+  `TestUXScenariosInBrowser` with `-tags browser` or through `uxpreview`. Their
+  entry points hand the `fixture-check` and `verify-run` children that uxplayer
+  starts from `Config.Executable` to `uxplayer.RunFixtureCommand`. A plain Go
+  test that passes its own binary there has no such entry point, so each child
+  runs the whole test again.
 - **HTTP route checks.** When adding a Highbay HTTP route or changing its request
   or permissions, run `TestProjectIdentitySessionsAndRoles` in `./internal/project`.
   For a project-owner GET, also run `TestUserGETRoutesOnlyRead` in

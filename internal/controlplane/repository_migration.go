@@ -86,7 +86,11 @@ func (c *ControlPlane) BeginMigrationChange(
 	} else if found {
 		return &genhighbay.BegunChange{ChangeID: changeID}, nil
 	}
-	adoption, err := c.migrationStartingPoint(ctx, start)
+	insp, observed, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
+	adoption, err := c.migrationStartingPoint(ctx, start, insp, observed)
 	if err != nil {
 		return nil, err
 	}
@@ -179,16 +183,13 @@ func recordImportReview(
 	return nil
 }
 
-// migrationStartingPoint returns readiness only for the saved module and
-// branch. A manually switched branch cannot inherit the migration decision.
-// The caller holds the workspace and card locks.
+// migrationStartingPoint returns readiness of the inspected checkout (insp,
+// target) only for the saved module and branch. A manually switched branch
+// cannot inherit the migration decision. The caller holds the workspace and
+// card locks.
 func (c *ControlPlane) migrationStartingPoint(
-	ctx context.Context, start migrationAuthorization,
+	ctx context.Context, start migrationAuthorization, insp repoclass.Inspection, target adoptionTarget,
 ) (*genhighbay.WorkspaceAdoption, error) {
-	insp, target, err := c.inspectAdoption(ctx)
-	if err != nil {
-		return nil, err
-	}
 	saved, err := c.reviewedAdoption()
 	if err != nil {
 		return nil, err
@@ -294,8 +295,11 @@ func (c *ControlPlane) reviewRerunMigration(
 	} else if started || prior.Migration.Cleanup != nil || prior.Migration.Notice == "sending" {
 		return nil, false, genhighbay.MakeConflict(errors.New("the separate migration already started; reopen the saved request"))
 	}
-	insp, err := c.migrationBaselineCheckout(ctx, *prior.Migration, saved)
+	insp, observed, err := c.inspectAdoption(ctx)
 	if err != nil {
+		return nil, false, err
+	}
+	if err := c.migrationBaselineCheckout(ctx, *prior.Migration, saved, insp, observed); err != nil {
 		return nil, false, err
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
@@ -374,10 +378,13 @@ func (c *ControlPlane) prepareMigrationRestart(
 	if delivery.Commit == migration.Target.Commit {
 		return nil, migrationHoldsFeature()
 	}
+	insp, observed, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
 	result := c.adoptionDependencyResult(saved, saved.BaselineTarget)
 	if saved.needsDesignCheck() || (saved.BaselineTarget.Class.IsGoa() && (result == nil || result.State != "passed")) {
-		insp, err := c.migrationBaselineCheckout(ctx, *migration, saved)
-		if err != nil {
+		if err := c.migrationBaselineCheckout(ctx, *migration, saved, insp, observed); err != nil {
 			return nil, err
 		}
 		adoption := c.adoptionForDesign(insp, saved.BaselineTarget, saved, c.activeAdoptionBaseline)
@@ -390,7 +397,7 @@ func (c *ControlPlane) prepareMigrationRestart(
 			return nil, migrationHoldsFeature()
 		}
 	}
-	insp, resolved, err := c.migrationRestartPoint(ctx, *migration, saved)
+	resolved, err := c.migrationRestartPoint(ctx, *migration, saved, insp, observed)
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +441,7 @@ func (c *ControlPlane) leaveHeldMigration(
 	if migration.Notice == "sending" {
 		return genhighbay.MakeConflict(errors.New("Highbay is notifying the Architect of this migration; reopen the request in Discover"))
 	}
-	reading, err := c.repositoryBriefAdoption(ctx, delivery, importCheck)
+	reading, err := c.repositoryBriefAdoption(ctx, feature.ChangeID, delivery, importCheck)
 	if err != nil {
 		return err
 	}
@@ -448,60 +455,57 @@ func (c *ControlPlane) leaveHeldMigration(
 // the original module and branch. It reports resolved when that commit is a
 // Golden Path project whose completed import scan found no service import
 // findings: nothing is left to migrate, so the held feature can start there as
-// it is. The caller holds the workspace and card locks.
+// it is. insp and observed are the caller's inspection of the checkout. The
+// caller holds the workspace and card locks.
 func (c *ControlPlane) migrationRestartPoint(
 	ctx context.Context, migration repositoryMigration, saved savedAdoption,
-) (_ repoclass.Inspection, resolved bool, _ error) {
+	insp repoclass.Inspection, observed adoptionTarget,
+) (resolved bool, _ error) {
 	target := saved.BaselineTarget
 	if target.Commit == migration.Target.Commit {
-		return repoclass.Inspection{}, false, migrationHoldsFeature()
+		return false, migrationHoldsFeature()
 	}
-	insp, err := c.migrationBaselineCheckout(ctx, migration, saved)
-	if err != nil {
-		return repoclass.Inspection{}, false, err
+	if err := c.migrationBaselineCheckout(ctx, migration, saved, insp, observed); err != nil {
+		return false, err
 	}
 	goldenPath := target.Class == repoclass.ClassGoaGoldenPath
 	if goldenPath && saved.ImportScan != importsChecked {
-		return repoclass.Inspection{}, false, migrationHoldsFeature()
+		return false, migrationHoldsFeature()
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
 	if adoption.NextAction != "send_request" && adoption.NextAction != "review_service_imports" {
-		return repoclass.Inspection{}, false, migrationHoldsFeature()
+		return false, migrationHoldsFeature()
 	}
 	if err := migrationBlocker(adoption.ServiceImports); err != nil {
-		return repoclass.Inspection{}, false, err
+		return false, err
 	}
-	return insp, goldenPath && saved.ServiceImports == nil, nil
+	return goldenPath && saved.ServiceImports == nil, nil
 }
 
 // migrationBaselineCheckout binds the passing check and owner action to the
-// original migration module and branch.
+// original migration module and branch, on the caller's inspection (insp,
+// observed) of the checkout. After first use it admits only the recovery of
+// the pending migration (requireFirstUseCheck).
 func (c *ControlPlane) migrationBaselineCheckout(
 	ctx context.Context, migration repositoryMigration, saved savedAdoption,
-) (repoclass.Inspection, error) {
+	insp repoclass.Inspection, observed adoptionTarget,
+) error {
 	target := saved.BaselineTarget
 	if saved.Baseline == nil || saved.Baseline.State != "passed" ||
 		migration.Notice == "sending" || c.serverCtx.Err() != nil {
-		return repoclass.Inspection{}, migrationHoldsFeature()
+		return migrationHoldsFeature()
 	}
-	if err := c.requirePendingAdoption(); err != nil {
-		return repoclass.Inspection{}, err
-	}
-	insp, observed, err := c.inspectAdoption(ctx)
-	if err != nil {
-		return repoclass.Inspection{}, err
+	if err := c.requireFirstUseCheck(ctx, insp, observed); err != nil {
+		return err
 	}
 	if !c.sameAdoptionTarget(target, observed) || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
 		target.Module != migration.Target.Module || !target.Class.IsGo() {
 		if observed.Directory != "" && !c.sameAdoptionWorkspace(migration.Target, observed) {
-			return repoclass.Inspection{}, migrationFolderRequired()
+			return migrationFolderRequired()
 		}
-		return repoclass.Inspection{}, migrationHoldsFeature()
+		return migrationHoldsFeature()
 	}
-	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
-		return repoclass.Inspection{}, err
-	}
-	return insp, nil
+	return c.requireMigrationCheckout(ctx, migration, target.Commit)
 }
 
 // deliverMigrationNotice sends the Architect a separate request after the
@@ -616,7 +620,11 @@ func (c *ControlPlane) claimMigrationNoticeLocked(
 	if _, framed, err := c.cards.loadBrief(changeID); err != nil || framed {
 		return ArchitectNotice{}, err
 	}
-	if _, err := c.migrationStartingPoint(ctx, start); err != nil {
+	insp, observed, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return ArchitectNotice{}, err
+	}
+	if _, err := c.migrationStartingPoint(ctx, start, insp, observed); err != nil {
 		return ArchitectNotice{}, err
 	}
 	notice := ArchitectNotice{
@@ -679,20 +687,62 @@ func (c *ControlPlane) renderRepositoryMigration(
 	if err != nil {
 		return nil, err
 	}
-	if saved.Baseline == nil || saved.Baseline.State != "passed" || saved.needsImportScan() {
+	// After the first merge, a migration held for a feature reads the checks
+	// its feature waits for on the current checkout (addMigrationRecovery).
+	recovering := false
+	if start.holdsFeature() {
+		if recovering, err = c.firstUseEnded(ctx); err != nil {
+			return nil, err
+		}
+	}
+	checked := saved.Baseline != nil && saved.Baseline.State == "passed" && !saved.needsImportScan()
+	if !checked && !recovering {
 		if !c.matchesBoundAdoption(migration.Target) {
 			result.State = migrationOriginalFolderRequired
 		}
 		return result, nil
+	}
+	// The card's step and its recovery read the checkout once.
+	insp, observed, err := c.inspectAdoption(ctx)
+	if errors.Is(err, ErrWorkspaceReplaced) {
+		result.State = migrationOriginalFolderRequired
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := c.unframedMigrationStep(ctx, start, result, saved, checked, insp, observed); err != nil {
+		return nil, err
+	}
+	if recovering {
+		c.addMigrationRecovery(start, result, insp, observed, saved)
+	}
+	return result, nil
+}
+
+// unframedMigrationStep sets result's state for a migration whose card has
+// not begun, from the saved checks (saved, with checked reporting a passing
+// baseline whose import scan finished) and the caller's inspection (insp,
+// observed) of the checkout. The caller holds the workspace and card locks.
+func (c *ControlPlane) unframedMigrationStep(
+	ctx context.Context, start migrationAuthorization, result *genhighbay.RepositoryMigration,
+	saved savedAdoption, checked bool, insp repoclass.Inspection, observed adoptionTarget,
+) error {
+	migration := start.binding
+	if !checked {
+		if !c.matchesBoundAdoption(migration.Target) {
+			result.State = migrationOriginalFolderRequired
+		}
+		return nil
 	}
 	var unowned unownedFilesError
 	step := c.rerunMigrationStep(migration, start.importCheck(), saved)
 	if !c.sameAdoptionTarget(saved.BaselineTarget, migration.Target) {
 		if start.standalone != nil {
 			result.State = "checkout_changed"
-			return result, nil
+			return nil
 		}
-		if _, resolved, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil && resolved {
+		if resolved, err := c.migrationRestartPoint(ctx, *migration, saved, insp, observed); err == nil && resolved {
 			result.State, result.FeatureCommit = "ready", &saved.BaselineTarget.Commit
 		} else if step == migrationImportReviewRequired && (err == nil || errors.As(err, &unowned)) {
 			result.State = step
@@ -702,28 +752,28 @@ func (c *ControlPlane) renderRepositoryMigration(
 			result.State = "unowned_files"
 		} else if errors.Is(err, ErrWorkspaceReplaced) {
 			result.State = migrationOriginalFolderRequired
-			return result, nil
+			return nil
 		} else if errors.Is(err, errMigrationCheckoutMoved) {
 			result.State = "checkout_changed"
 		} else if !expectedRequestRefusal(err) {
-			return nil, err
+			return err
 		} else {
-			return result, nil
+			return nil
 		}
 		result.CheckoutCommit = saved.BaselineTarget.Commit
-		return result, nil
+		return nil
 	}
 	// The last baseline checked the migration's own commit. A checkout that
 	// left that branch needs it back; a newer commit on it needs a baseline.
 	if step != "" {
-		if insp, err := c.migrationBaselineCheckout(ctx, *migration, saved); err == nil {
+		if err := c.migrationBaselineCheckout(ctx, *migration, saved, insp, observed); err == nil {
 			adoption := c.adoptionForDesign(insp, saved.BaselineTarget, saved, c.activeAdoptionBaseline)
 			if step == "ready" && adoption.NextAction == "send_request" && start.feature != nil {
 				result.State, result.FeatureCommit = step, &saved.BaselineTarget.Commit
 			} else if step == migrationImportReviewRequired && adoption.NextAction == "review_service_imports" {
 				result.State, result.CheckoutCommit = step, saved.BaselineTarget.Commit
 			}
-			return result, nil
+			return nil
 		}
 	}
 	pendingDesign := saved.needsDesignCheck()
@@ -731,24 +781,25 @@ func (c *ControlPlane) renderRepositoryMigration(
 	if pendingDesign {
 		startErr = c.requireMigrationCheckout(ctx, *migration, saved.BaselineTarget.Commit)
 	} else {
-		_, startErr = c.migrationStartingPoint(ctx, start)
+		_, startErr = c.migrationStartingPoint(ctx, start, insp, observed)
 	}
 	switch {
 	case errors.As(startErr, &unowned):
 		result.State = "unowned_files"
-		return result, nil
+		return nil
 	case errors.Is(startErr, ErrWorkspaceReplaced):
 		result.State = migrationOriginalFolderRequired
-		return result, nil
+		return nil
 	case errors.Is(startErr, errMigrationCheckoutMoved):
-		if ref, refErr := existingStarterBranch(ctx, migration.Repo); refErr != nil || ref != migration.Ref {
+		// The inspection read the branch: empty at a detached HEAD.
+		if "refs/heads/"+insp.Git.Branch != migration.Ref {
 			result.State = "checkout_changed"
 		}
-		return result, nil
+		return nil
 	case startErr != nil && !expectedRequestRefusal(startErr):
-		return nil, startErr
+		return startErr
 	case startErr != nil || pendingDesign:
-		return result, nil
+		return nil
 	}
 	result.State = "waiting_for_architect"
 	switch {
@@ -761,7 +812,7 @@ func (c *ControlPlane) renderRepositoryMigration(
 	case migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil:
 		result.State = "retry_architect"
 	}
-	return result, nil
+	return nil
 }
 
 // landedMigrationView keeps the required checkout and any evidence visible

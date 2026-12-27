@@ -1,5 +1,6 @@
-// This file derives the one action the owner can take now on a saved request
-// before its first proposal, shown on the request's page and its Work row.
+// This file derives the one action the owner can take now on a saved request,
+// shown on the request's page and its Work row. A proposal's row uses it only
+// for the Start of a proposal drafted on an earlier commit (proposalStarts).
 package controlplane
 
 import (
@@ -17,16 +18,25 @@ import (
 // checkout (authorizedOn) offers Start again on the same commit, except on the
 // request the Architect framed for the migration: the person's Start migration
 // covers it, and Discover's migration names the way back to its checkout.
+// After the first merge the checks a held feature waits for report on its
+// migration's card (recovery), so its steps offer what Discover's reading of
+// the same checks offered in first use.
 func (c *ControlPlane) briefNextAction(
 	brief briefRecord, reading adoptionReading, migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
 	adoption, delivery := reading.adoption, brief.Delivery
+	if reading.established && migration != nil && migration.Recovery != nil {
+		adoption = migration.Recovery
+	}
 	if delivery != nil && delivery.Resume == "sending" {
 		// A claimed notice still names the current scope until the post settles.
 		return "none"
 	}
 	if migration != nil && migration.State == migrationOriginalFolderRequired {
 		return "none"
+	}
+	if reading.established && brief.startsEstablished() {
+		return "start"
 	}
 	if adoption != nil && (adoption.NextAction == "confirm_check_stopped" || checkoutSetupStep(adoption) == "restart_check") {
 		// Discover's confirmation or restart is the one action until the

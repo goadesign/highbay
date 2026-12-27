@@ -857,19 +857,13 @@ func (s *cardStore) hasWorkspaceCardsWithFiles() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return hasSavedWorkspaceDesign(records), nil
-}
-
-// hasSavedWorkspaceDesign reports an evaluated design in readable cards. An
-// intent-only card can exist before initialization and proves no design setup.
-func hasSavedWorkspaceDesign(records []storedChangeCard) bool {
 	for _, rec := range records {
 		if strings.TrimSpace(rec.designCommit) != "" ||
 			(rec.proposed != nil && strings.TrimSpace(rec.proposed.designCommit) != "") {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // isHexCardFilename reports whether name is <64 lowercase hex>.json.

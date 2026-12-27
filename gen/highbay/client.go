@@ -1551,8 +1551,8 @@ func (c *Client) StartRepositoryBrief(ctx context.Context, p *StartRepositoryBri
 // of the "highbay" service.
 // StartSavedRepositoryBrief may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The owner has no saved brief with this identifier.
-//   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, the request already has a proposal, or plan was chosen after this commit's tests stopped failing.
-//   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.
+//   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, the request's proposal was drafted on this commit or the project's first change has merged, or plan was chosen after this commit's tests stopped failing.
+//   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request, a strategy was chosen after the project's first merge, or migrate_first was chosen while Go files that no service owns prevent a migration.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

@@ -341,10 +341,10 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				chosen := queuedRepositoryDelivery(choice.Commit, choice.Service)
 				chosen.Strategy = choice.Strategy
 				p.cp.workspaceMu.RLock()
-				_, changed, err := p.cp.setSavedRepositoryScope(p.user, id, chosen, &opID)
+				_, started, err := p.cp.setSavedRepositoryScope(p.user, id, chosen, &opID)
 				p.cp.workspaceMu.RUnlock()
 				require.NoError(t, err)
-				require.True(t, changed)
+				require.Equal(t, startFirstUse, started)
 			}
 			if tc.proposed {
 				saveProposedCardFixture(t, p.cp, brief.Owner, id, original.Brief, &genhighbay.CP1Analysis{
