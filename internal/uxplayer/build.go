@@ -92,13 +92,26 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 func (ws *workspace) proposeLibraryChange(
 	ctx context.Context, draft *genhighbay.StoryRefresh, summary string,
 ) (*genhighbay.ChangeCard, error) {
-	brief, err := ws.beginStartedChange(ctx, summary)
+	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("begin library change: %w", err)
+	}
+	// During first use (before the first change merges), each additional
+	// request must also be authorized on the current commit through Start.
+	if begun.NextAction != nil && begun.NextAction.Actor == "person" {
+		if err := ws.startSavedBrief(ctx, begun.ChangeID, true); err != nil {
+			return nil, err
+		}
+	}
+	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(),
+		&genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
+	if err != nil {
+		return nil, fmt.Errorf("read library brief %s: %w", begun.ChangeID, err)
 	}
 	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
 		&genhighbay.ProposeChangePayload{
-			ChangeID: brief.ChangeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: brief.Revision,
+			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: brief.Revision,
 			Analysis: &genhighbay.CP1Analysis{
 				Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 				Examples:           []*genhighbay.CP1AnalysisExample{},

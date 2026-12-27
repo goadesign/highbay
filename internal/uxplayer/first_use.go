@@ -83,9 +83,9 @@ func (ws *workspace) requireAwaitingStart(ctx context.Context) (genhighbay.Works
 // startSavedBrief authorizes first-use design for changeID on the current
 // checkout commit through the same StartSavedRepositoryBrief endpoint Discover
 // uses, then waits until the checks the Start authorized settle. Design must
-// then be ready on the commit (designReady); without waitForReady the service
-// boundary check may instead have failed, as it does for a design that does
-// not compile. Any other settled step fails with startCheckFailure.
+// then be ready on the commit; without waitForReady the service boundary check
+// may instead have failed, as it does for a design that does not compile. Any
+// other settled step fails with startCheckFailure.
 func (ws *workspace) startSavedBrief(ctx context.Context, changeID string, waitForReady bool) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
@@ -117,39 +117,10 @@ func (ws *workspace) startSavedBrief(ctx context.Context, changeID string, waitF
 	if settled == nil {
 		return errors.New("the workspace reports no repository readiness after Start")
 	}
-	if designReady(settled.NextAction) || !waitForReady && settled.NextAction == "retry_service_imports" {
+	if settled.NextAction == "send_request" || !waitForReady && settled.NextAction == "retry_service_imports" {
 		return nil
 	}
 	return startCheckFailure(settled)
-}
-
-// beginStartedChange begins a change as the Architect and, while first use
-// requires each request's own Start before a proposal, takes that Start as the
-// person does. It returns the brief the proposal must cite.
-func (ws *workspace) beginStartedChange(ctx context.Context, summary string) (*genhighbay.ArchitectBrief, error) {
-	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: summary})
-	if err != nil {
-		return nil, fmt.Errorf("begin change %q: %w", summary, err)
-	}
-	if begun.NextAction != nil && begun.NextAction.Actor == "person" {
-		if err := ws.startSavedBrief(ctx, begun.ChangeID, true); err != nil {
-			return nil, err
-		}
-	}
-	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(),
-		&genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
-	if err != nil {
-		return nil, fmt.Errorf("read brief %s: %w", begun.ChangeID, err)
-	}
-	return brief, nil
-}
-
-// designReady mirrors the server's readiness rule (adoptionReady): no check
-// remains, either because the checks passed or because a new project has
-// nothing to check.
-func designReady(next genhighbay.WorkspaceNextAction) bool {
-	return next == "send_request" || next == "write_request"
 }
 
 // startCheckFailure explains why the checks a Start authorized settled without

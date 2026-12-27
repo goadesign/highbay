@@ -84,7 +84,7 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 		return errors.New("answer scenario is missing repository readiness")
 	}
 	switch next := view.Adoption.NextAction; {
-	case designReady(next):
+	case next == "send_request":
 	case slices.Contains(startCheckSteps, next):
 		return errAwaitInput
 	default:

@@ -351,17 +351,17 @@ func postQueueTerminalRequest(ctx context.Context, ws *workspace) error {
 	})
 }
 
-// postQueueProposalQuestion proposes a second change, started as the person
-// does, with one decision for the owner.
+// postQueueProposalQuestion saves a second change with one decision for the owner.
 func postQueueProposalQuestion(ctx context.Context, ws *workspace) error {
 	const summary = "Reserve seats for library events"
 	const question = "Should members be able to reserve more than one seat?"
-	brief, err := ws.beginStartedChange(ctx, summary)
+	brief, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary})
 	if err != nil {
 		return err
 	}
 	if _, err := ws.guide.ProposeChange()(ctx, &genhighbay.ProposeChangePayload{
-		ChangeID: brief.ChangeID, OutcomesRevision: brief.Revision,
+		ChangeID: brief.ChangeID, OutcomesRevision: 0,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: summary,
 			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{
