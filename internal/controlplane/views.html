@@ -138382,25 +138382,72 @@ let currentCommit = workspaceAdoption.repository.commit;
 if (currentCommit === void 0) return null;
 let isConfirmed = snapshot.subject_kind === "confirmed";
 if (!isConfirmed && snapshot.subject_kind !== "proposal") return null;
-let canStart = brief.action === "start", designCommit = snapshot.repository_document_commit ?? snapshot.base_commit, codeChanged = designCommit !== void 0 && designCommit !== currentCommit, setupStep = canStart || !codeChanged || workspaceAdoption.next_action === "send_request" || workspaceAdoption.next_action === "write_request" ? void 0 : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
-if (!canStart && setupStep === void 0) return null;
-let reviewed = snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family", heading = codeChanged ? isConfirmed ? "The code changed since this design was agreed." : reviewed ? "The code changed since this proposal was reviewed." : "The code changed since this proposal was drafted." : "Update for the current checkout", preservedSubject = isConfirmed ? "agreed design" : "proposal";
+let canStart = brief.action === "start", designCommit = snapshot.repository_document_commit, differentCommit = designCommit !== void 0 && designCommit !== currentCommit;
+if (!canStart && !differentCommit) return null;
+let heading = differentCommit ? isConfirmed ? "This agreed design is based on a different commit." : "This proposal is based on a different commit." : "Update for the current checkout", preservedSubject = isConfirmed ? "agreed design" : "proposal", untilNext = isConfirmed ? "you agree to a newer revision" : "a newer revision is ready", designShort = shortCommit(designCommit), setupStep = canStart || workspaceAdoption.next_action === "send_request" || workspaceAdoption.next_action === "write_request" ? void 0 : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
 if (!canStart && setupStep !== void 0)
-return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "brief-delivery", "aria-label": heading, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "brief-delivery", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("strong", { children: heading }),
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("p", { children: [
 "Highbay keeps this ",
 preservedSubject,
+" from commit",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { title: designCommit, children: designShort }),
 ". Next in Work: ",
 setupStep,
 "."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: leadAction ? "primary" : "accent", address: { kind: "project" }, onNavigate, children: "Open in Work" }) })
 ] });
-let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), currentShort = shortCommit(currentCommit) ?? currentCommit, showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, review = workspaceAdoption.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { commit: currentShort }) : void 0, missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0;
-return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "brief-delivery", "aria-label": heading, children: [
+if (!canStart) {
+let startedCurrent = brief.delivery !== void 0 && brief.delivery.commit === currentCommit && !brief.delivery.planning && brief.delivery.state !== "saved";
+return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "brief-delivery", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("strong", { children: heading }),
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: isConfirmed ? "Starting an update for the current checkout keeps this agreed design until you agree to a newer revision." : "Starting an update for the current checkout keeps this proposal until a newer revision is ready." }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: startedCurrent ? brief.delivery?.state === "sending" ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
+"Starting an update for the current checkout. This view still shows the ",
+preservedSubject,
+" from commit ",
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { title: designCommit, children: designShort }),
+" until ",
+untilNext,
+"."
+] }) : brief.delivery?.state === "retry" ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
+"Highbay could not confirm the update notice for the current checkout. This view still shows the ",
+preservedSubject,
+" from commit ",
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { title: designCommit, children: designShort }),
+"."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
+"An update for the current checkout has started. This view still shows the ",
+preservedSubject,
+" from commit ",
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { title: designCommit, children: designShort }),
+" until ",
+untilNext,
+"."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
+"This view shows the ",
+preservedSubject,
+" from commit ",
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { title: designCommit, children: designShort }),
+" while the repository is on another checkout."
+] }) })
+] });
+}
+let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), currentShort = shortCommit(currentCommit) ?? currentCommit, showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, review = workspaceAdoption.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { commit: currentShort }) : void 0, missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0;
+return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "brief-delivery", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("strong", { children: heading }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: differentCommit ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
+"This view shows the ",
+preservedSubject,
+" from commit",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { title: designCommit, children: designShort }),
+". Starting an update for the current checkout keeps it until ",
+untilNext,
+"."
+] }) : "Starting an update for the current checkout keeps this ".concat(preservedSubject, " until ").concat(untilNext, ".") }),
 !showServiceChoice && brief.delivery?.service !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "The current checkout has a serving entry point, so the earlier service choice no longer applies." }) : null,
 missingSavedPackage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("p", { children: [
 "The earlier package ",

@@ -767,9 +767,10 @@ export function WorkspaceBriefStage({
 
 export interface WorkspaceProposalCommitStartProps {
   brief: SubmittedBrief;
-  // snapshot supplies the shown revision's own subject kind, review status,
-  // and base commit rather than assuming brief.delivery.commit matches it.
-  snapshot: Pick<StudioSnapshot, "subject_kind" | "skeptic_status" | "repository_document_commit" | "base_commit">;
+  // snapshot supplies the shown revision's own subject kind and committed
+  // repository baseline (repository_document_commit), never brief.delivery.commit
+  // or the Changes tab's comparison target (base_commit).
+  snapshot: Pick<StudioSnapshot, "subject_kind" | "repository_document_commit">;
   // leadAction is true only when no proposal or build action remains and
   // updating for the current code is the next step.
   leadAction: boolean;
@@ -784,9 +785,10 @@ export interface WorkspaceProposalCommitStartProps {
 }
 
 // WorkspaceProposalCommitStart orients the owner when a proposal or agreed
-// design was created on a different checkout, and offers starting an update
-// for the current checkout (or links directly to Work's actual setup step)
-// without replacing the existing version or stacking a second warning Alert.
+// design is based on a different commit than the current checkout, keeping
+// which commit is in view visible across Start and refresh, and offering Start
+// or Work's actual next setup step without replacing the shown revision or
+// stacking a second warning Alert.
 export function WorkspaceProposalCommitStart({
   brief, snapshot, leadAction, workspaceAdoption, adoption, actionAvailability, requestActions, savedServiceChoices,
   onChangeSavedService, onStartSavedBrief, onNavigate,
@@ -796,36 +798,57 @@ export function WorkspaceProposalCommitStart({
   const isConfirmed = snapshot.subject_kind === "confirmed";
   if (!isConfirmed && snapshot.subject_kind !== "proposal") return null;
   const canStart = brief.action === "start";
-  const designCommit = snapshot.repository_document_commit ?? snapshot.base_commit;
-  const codeChanged = designCommit !== undefined && designCommit !== currentCommit;
-  const setupStep = canStart || !codeChanged ||
+  const designCommit = snapshot.repository_document_commit;
+  const differentCommit = designCommit !== undefined && designCommit !== currentCommit;
+  if (!canStart && !differentCommit) return null;
+
+  const heading = differentCommit
+    ? isConfirmed
+      ? "This agreed design is based on a different commit."
+      : "This proposal is based on a different commit."
+    : "Update for the current checkout";
+  const preservedSubject = isConfirmed ? "agreed design" : "proposal";
+  const untilNext = isConfirmed ? "you agree to a newer revision" : "a newer revision is ready";
+  const designShort = shortCommit(designCommit);
+  const setupStep = canStart ||
     workspaceAdoption.next_action === "send_request" ||
     workspaceAdoption.next_action === "write_request"
     ? undefined
     : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
-  if (!canStart && setupStep === undefined) return null;
-
-  const reviewed = snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family";
-  const heading = codeChanged
-    ? isConfirmed
-      ? "The code changed since this design was agreed."
-      : reviewed
-        ? "The code changed since this proposal was reviewed."
-        : "The code changed since this proposal was drafted."
-    : "Update for the current checkout";
-  const preservedSubject = isConfirmed ? "agreed design" : "proposal";
 
   if (!canStart && setupStep !== undefined) {
     return (
-      <section className="brief-delivery" aria-label={heading}>
+      <div className="brief-delivery">
         <strong>{heading}</strong>
-        <p>Highbay keeps this {preservedSubject}. Next in Work: {setupStep}.</p>
+        <p>
+          Highbay keeps this {preservedSubject} from commit{" "}
+          <code title={designCommit}>{designShort}</code>. Next in Work: {setupStep}.
+        </p>
         <div className="workspace-actions">
           <WorkspaceLink variant={leadAction ? "primary" : "accent"} address={{ kind: "project" }} onNavigate={onNavigate}>
             Open in Work
           </WorkspaceLink>
         </div>
-      </section>
+      </div>
+    );
+  }
+
+  if (!canStart) {
+    const startedCurrent = brief.delivery !== undefined && brief.delivery.commit === currentCommit &&
+      !brief.delivery.planning && brief.delivery.state !== "saved";
+    return (
+      <div className="brief-delivery">
+        <strong>{heading}</strong>
+        <p>
+          {startedCurrent
+            ? brief.delivery?.state === "sending"
+              ? <>Starting an update for the current checkout. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code> until {untilNext}.</>
+              : brief.delivery?.state === "retry"
+                ? <>Highbay could not confirm the update notice for the current checkout. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code>.</>
+                : <>An update for the current checkout has started. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code> until {untilNext}.</>
+            : <>This view shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code> while the repository is on another checkout.</>}
+        </p>
+      </div>
     );
   }
 
@@ -851,12 +874,17 @@ export function WorkspaceProposalCommitStart({
     ? brief.delivery.service.value.package_dir : undefined;
 
   return (
-    <section className="brief-delivery" aria-label={heading}>
+    <div className="brief-delivery">
       <strong>{heading}</strong>
       <p>
-        {isConfirmed
-          ? "Starting an update for the current checkout keeps this agreed design until you agree to a newer revision."
-          : "Starting an update for the current checkout keeps this proposal until a newer revision is ready."}
+        {differentCommit ? (
+          <>
+            This view shows the {preservedSubject} from commit{" "}
+            <code title={designCommit}>{designShort}</code>. Starting an update for the current checkout keeps it until {untilNext}.
+          </>
+        ) : (
+          `Starting an update for the current checkout keeps this ${preservedSubject} until ${untilNext}.`
+        )}
       </p>
       {!showServiceChoice && brief.delivery?.service !== undefined ? (
         <p>The current checkout has a serving entry point, so the earlier service choice no longer applies.</p>
@@ -909,6 +937,6 @@ export function WorkspaceProposalCommitStart({
         </div>
       )}
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-    </section>
+    </div>
   );
 }
