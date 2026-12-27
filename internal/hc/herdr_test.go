@@ -24,10 +24,8 @@ import (
 // TestHCClient takes one shell through its whole life over a single framed
 // "hc connect": run, the created event, lookup by label, a typing viewer, an
 // observing viewer, labels, kill, removal, and the error kinds for each
-// state. It needs the real core because the wire contract with it is what is
-// under test; the unit tests cover the client's own logic against a fake.
-// Cost: about two seconds: starting and stopping the core, and the quiet
-// period the core waits before typing a message.
+// state. It also follows a kept terminal through loss and recovery. It needs
+// the real core because the wire contract with it is what is under test.
 //
 // The name stays short on purpose: it is part of the scratch folder's path,
 // and the core's socket path there must fit the operating system's limit
@@ -168,10 +166,94 @@ func TestHCClient(t *testing.T) {
 	_, err = c.Get(ctx, shell.Address)
 	assert.ErrorIs(t, err, ErrNotFound)
 
+	t.Run("kept terminal recovers in place", func(t *testing.T) {
+		checkKeptTerminalRecovery(t, ctx, c, hc, workspace, labels, updates)
+	})
+
 	stop()
 	_, err = await(t, followed)
 	assert.ErrorIs(t, err, context.Canceled)
 	assert.NoError(t, c.Err(), "leaving the subscription keeps the connection")
+}
+
+// checkKeptTerminalRecovery uses a disposable shell on the existing isolated
+// Core. It needs keep only in this fixture; Highbay launches omit it.
+func checkKeptTerminalRecovery(
+	t *testing.T, ctx context.Context, c *Client, hc, workspace string,
+	labels map[string]string, updates <-chan StreamUpdate,
+) {
+	t.Helper()
+	req := struct {
+		RunRequest
+		Keep bool `json:"keep"`
+	}{
+		RunRequest: RunRequest{
+			Argv: []string{"/bin/sh", "-c", `printf 'ready to simulate loss\n'; read -r trigger && kill -KILL "$$"`},
+			Name: "kept-lifecycle", Cwd: workspace, Labels: labels, NoParent: true, NoNotify: true,
+		},
+		Keep: true,
+	}
+	var terminal Terminal
+	t.Cleanup(func() {
+		address := terminal.Address
+		if address == "" {
+			// The isolated Core may have started it before an error reply.
+			address = req.Name
+		}
+		removeTerminal(t, hc, address)
+	})
+	require.NoError(t, c.call(ctx, "terminal.run", req, &terminal))
+	awaitChange[Created](t, updates, terminal.Address)
+
+	// As in Core's keep_off_on_a_lost_terminal_reports_it_finished test, hold
+	// recovery with an empty shell setting so the Lost record can be read.
+	configDir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "herdr-core")
+	require.NoError(t, os.MkdirAll(configDir, 0o700))
+	config := filepath.Join(configDir, "config.toml")
+	require.NoError(t, os.WriteFile(config, []byte("shell = []\n"), 0o600))
+	viewer, err := c.Attach(ctx, AttachRequest{Terminal: terminal.Address, Cols: 80, Rows: 24, History: 20})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, viewer.Close()) })
+	readUntil(t, ctx, viewer, "ready to simulate loss")
+	require.NoError(t, viewer.WriteAutoInput([]byte("lose program\r")))
+	lost := awaitChange[Lost](t, updates, terminal.Address)
+	assert.Equal(t, "signaled", lost.End.Reason)
+	pending, err := c.Get(ctx, terminal.Address)
+	require.NoError(t, err)
+	assert.Equal(t, StateLive, pending.State)
+	assert.Equal(t, lost.End.Reason, pending.Reason)
+	assert.Zero(t, pending.PID)
+	assert.Nil(t, pending.Foreground)
+	assert.True(t, pending.ProgramRecovering())
+	assert.True(t, RoleRunning(pending, "/bin/sh"), "the pane retains its role during recovery")
+
+	require.NoError(t, os.WriteFile(config, []byte("shell = [\"/bin/sh\"]\n"), 0o600))
+	recovered := awaitChange[Restarted](t, updates, terminal.Address).Terminal
+	assert.Equal(t, terminal.Address, recovered.Address)
+	assert.Equal(t, labels, recovered.Labels)
+	require.NotZero(t, recovered.PID)
+	assert.NotEqual(t, terminal.PID, recovered.PID)
+	assert.Empty(t, recovered.Reason)
+	assert.False(t, recovered.ProgramStarting())
+	for recovered.Foreground == nil || int64(recovered.Foreground.PID) != int64(recovered.PID) {
+		recovered.Foreground = awaitChange[ForegroundChanged](t, updates, terminal.Address).Foreground
+	}
+	assert.False(t, RoleRunning(recovered, "/bin/sh"), "the returned idle shell releases the role")
+
+	recoveredViewer, err := c.Attach(ctx, AttachRequest{Terminal: terminal.Address, Cols: 80, Rows: 24})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, recoveredViewer.Close()) })
+	require.NoError(t, recoveredViewer.WriteAutoInput([]byte("exit 3\r")))
+	finished := awaitChange[Finished](t, updates, terminal.Address)
+	assert.Equal(t, "exited", finished.End.Reason)
+	require.NotNil(t, finished.End.ExitCode)
+	assert.EqualValues(t, 3, *finished.End.ExitCode)
+	final, err := c.Get(ctx, terminal.Address)
+	require.NoError(t, err)
+	assert.Equal(t, StateFinished, final.State)
+	assert.False(t, final.ProgramRecovering())
+	assert.False(t, RoleRunning(final, "/bin/sh"))
+	require.NoError(t, c.Remove(ctx, terminal.Address))
 }
 
 // isolateHerdr points this test at a herdr-core session of its own inside

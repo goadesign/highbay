@@ -827,6 +827,11 @@ func (s *Server) replaceWorkerTerminals(
 	if role.Role == "skeptic" {
 		return removeFinishedReviewerTerminals(ctx, client, terminals)
 	}
+	if keep != "" && slices.ContainsFunc(terminals, hc.Terminal.ProgramRecovering) {
+		// Attaching from another pane must wait for Core. Explicit
+		// Restart has no pane to keep and ends a managed one first.
+		return &occupiedRoleStart{availability: "running"}
+	}
 	for _, terminal := range terminals {
 		switch {
 		case terminal.Address == keep:

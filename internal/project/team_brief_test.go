@@ -230,6 +230,29 @@ func TestWakeArchitect(t *testing.T) {
 	}
 }
 
+// TestWakeArchitectDuringRecovery keeps the old pane and posts the saved
+// request. The old first instruction belongs to the process Core lost.
+func TestWakeArchitectDuringRecovery(t *testing.T) {
+	server, fakes := teamServer(t)
+	user := userContext(server.state)
+	notice := controlplane.ArchitectNotice{
+		Task: controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"},
+	}
+	require.NoError(t, server.WakeArchitect(user, notice, nil))
+	require.Len(t, fakes.core.runs, 1)
+	terminal, found := fakes.core.record(fakes.core.runs[0].address)
+	require.True(t, found)
+	terminal.PID, terminal.Reason = 0, "holder_lost"
+	fakes.core.add(terminal)
+
+	require.NoError(t, server.WakeArchitect(user, notice, nil))
+	assert.Len(t, fakes.core.runs, 1)
+	assert.Empty(t, fakes.core.labels)
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 1)
+	assert.Contains(t, posts[0].Text, "Call get_brief for change `change-1`.")
+}
+
 // TestWakeArchitectAfterFirstTurn proves a delayed initial wake recognizes
 // the launch during its first turn, and later tasks can reach that terminal.
 func TestWakeArchitectAfterFirstTurn(t *testing.T) {

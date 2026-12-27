@@ -61,8 +61,8 @@ type (
 		Terminal Terminal
 	}
 
-	// Restarted replaces a terminal's record: a kept terminal got a new
-	// shell after losing its program. Streams attached to it have closed.
+	// Restarted replaces a terminal's record after Core starts a program
+	// or shell in the same pane. The previous streams have closed.
 	Restarted struct {
 		Terminal Terminal
 	}

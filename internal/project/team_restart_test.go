@@ -131,12 +131,11 @@ func TestAttachGuideFromItsOwnManagedTerminal(t *testing.T) {
 	assert.False(t, found, "the earlier guide terminal is gone")
 }
 
-// TestAttachGuideFromOutsideForgetsEndedTerminals checks that a guide that
-// attaches from an editor is not shadowed by guide terminals whose program
-// ended.
+// TestAttachGuideFromOutsideForgetsEndedTerminals checks that an editor can
+// attach after the old Architect exits or Core restores only its shell.
 func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	server, fakes := teamServer(t)
-	record, _ := server.currentTeam()
+	record, roles := server.currentTeam()
 	labels := func(managed bool) map[string]string {
 		labels := map[string]string{labelProject: record.ID, labelRole: "guide"}
 		if managed {
@@ -146,6 +145,17 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	}
 	fakes.core.add(hc.Terminal{Address: "ended-managed", State: hc.StateFinished, Labels: labels(true)})
 	fakes.core.add(hc.Terminal{Address: "ended-attached", State: hc.StateFinished, Labels: labels(false)})
+	guide := server.guide(record, roles)
+	keptLabels := roleLabels(record, guide)
+	keptLabels[labelManaged] = "true"
+	keptLabels[labelLaunchClient] = "codex"
+	keptLabels["user.workspace"] = "planning"
+	// Core's lost_kept_terminal_restarts_in_place_in_its_last_folder test
+	// observes a new PID on the same address after it restores a shell.
+	fakes.core.add(hc.Terminal{
+		Address: "kept", State: hc.StateLive, PID: 42, Labels: keptLabels,
+		Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+	})
 
 	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
@@ -155,7 +165,96 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	theirs, found := fakes.core.record("ended-attached")
 	require.True(t, found, "the user's ended terminal is not removed")
 	assert.NotContains(t, theirs.Labels, labelRole, "it only stops standing for the guide")
+	kept, found := fakes.core.record("kept")
+	require.True(t, found, "the kept pane stays open")
+	assert.Equal(t, hc.StateLive, kept.State)
+	assert.Equal(t, map[string]string{"user.workspace": "planning"}, kept.Labels)
 	assert.Empty(t, fakes.core.kills)
+}
+
+// TestAttachGuideFromOutsideWaitsForKnownProgramState uses the same attach
+// entry point while Core may still have an Architect in the managed pane.
+func TestAttachGuideFromOutsideWaitsForKnownProgramState(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		terminal hc.Terminal
+		refusal  string
+	}{
+		{
+			name:     "live without foreground",
+			terminal: hc.Terminal{State: hc.StateLive},
+			refusal:  "architect_active",
+		},
+		{
+			// Core's keep_off_on_a_lost_terminal_reports_it_finished test
+			// observes a live record with no PID until recovery is disabled.
+			name:     "lost while Core recovers the terminal",
+			terminal: hc.Terminal{State: hc.StateLive, Reason: "holder_lost"},
+			refusal:  "architect_active",
+		},
+		{
+			name: "starting with a foreground shell",
+			terminal: hc.Terminal{
+				State: hc.StateLive, Reason: "spawn_pending", Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+			},
+			refusal: "architect_active",
+		},
+		{
+			name:     "unknown state",
+			terminal: hc.Terminal{State: "unknown"},
+			refusal:  "team_unavailable",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			record, roles := server.currentTeam()
+			guide := server.guide(record, roles)
+			terminal := tc.terminal
+			terminal.Address = "managed"
+			terminal.Labels = roleLabels(record, guide)
+			terminal.Labels[labelManaged] = "true"
+			fakes.core.add(terminal)
+
+			attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
+				ProgramID: attachingProgram,
+			})
+			require.Error(t, err)
+			assert.Equal(t, tc.refusal, errorName(err))
+			assert.Nil(t, attached)
+			remaining, found := fakes.core.record(terminal.Address)
+			require.True(t, found)
+			assert.Equal(t, terminal, remaining)
+			assert.Empty(t, fakes.core.labels)
+			assert.Empty(t, fakes.core.kills)
+			assert.Empty(t, fakes.core.removes)
+			assert.NotContains(t, server.state.Record.Agents, guide.Handle)
+		})
+	}
+}
+
+// TestAttachGuideFromAnotherTerminalWaitsForRecovery keeps the original
+// pane's role while Core can still restart its program.
+func TestAttachGuideFromAnotherTerminalWaitsForRecovery(t *testing.T) {
+	server, fakes := teamServer(t)
+	record, roles := server.currentTeam()
+	guide := server.guide(record, roles)
+	labels := roleLabels(record, guide)
+	labels[labelManaged] = "true"
+	recovering := hc.Terminal{Address: "t1", State: hc.StateLive, Reason: "holder_lost", Labels: labels}
+	fakes.core.add(recovering)
+	fakes.core.add(hc.Terminal{Address: "t2", State: hc.StateLive, PID: 42, Cwd: record.Directory})
+
+	incoming := "t2"
+	_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
+		ProgramID: attachingProgram, HcTerminalID: &incoming,
+	})
+	assert.Equal(t, "architect_active", errorName(err))
+	assert.Empty(t, fakes.core.kills)
+	assert.Empty(t, fakes.core.removes)
+	assert.Empty(t, fakes.core.labels)
+	terminal, found := fakes.core.record(recovering.Address)
+	require.True(t, found)
+	assert.Equal(t, recovering, terminal)
 }
 
 // TestEndedGuideIsNotAtWork follows a guide Highbay started after it is
@@ -498,6 +597,12 @@ func TestStartRoleRefusesTerminalThatBecameAvailable(t *testing.T) {
 	}{
 		{name: "managed", refusal: "conflict", terminal: hc.Terminal{State: hc.StateLive, PID: 42}, managed: true},
 		{name: "attached", refusal: "conflict", terminal: hc.Terminal{State: hc.StateLive, PID: 42}},
+		{name: "recovering managed", refusal: "conflict", managed: true, terminal: hc.Terminal{
+			State: hc.StateLive, Reason: "holder_lost",
+		}},
+		{name: "recovering attached", refusal: "conflict", terminal: hc.Terminal{
+			State: hc.StateLive, Reason: "signaled",
+		}},
 		{name: "pending spawn", refusal: "conflict", managed: true, terminal: hc.Terminal{
 			State: hc.StateLive, Reason: "spawn_pending", Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
 		}},

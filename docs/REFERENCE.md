@@ -440,8 +440,21 @@ shell* when both hold:
 - Neither of the first two arguments after the program is `-c` or a
   single-dash flag group containing `c`, such as `-lic`.
 
-A shell started with such a command flag counts as running. A live terminal that
-reports no foreground program also counts as running.
+A shell started with such a command flag counts as running. By default, a live
+terminal that reports no foreground program also counts as running.
+
+When you choose **Start** for an agent or attach the Architect from an editor,
+Highbay also checks Herdr Core's program state. A program that is starting or
+recovering holds its role. Wait for Herdr Core to finish recovering the pane
+before starting a replacement. Core can resume the agent or open an idle shell.
+An unknown terminal state also prevents a new session from taking the role.
+
+A finished terminal releases the role. If the Architect's pane recovers to an
+idle shell, you can start another Architect or attach from an editor. Highbay
+leaves the shell open and releases the old role labels after saving an editor
+attachment. For the Skeptic, Highbay needs confirmation that the previous
+session ended. If its pane is still open at a shell, close that terminal in
+Herdr or reconnect the existing Skeptic to Project channel.
 
 <a id="project-state-folder"></a>
 

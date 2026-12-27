@@ -12,21 +12,20 @@ import (
 // foreground without a command to run, mean no agent is running there.
 var idleShells = []string{"sh", "bash", "zsh", "fish", "dash", "ksh", "csh", "tcsh", "nu", "pwsh", "xonsh", "elvish"}
 
-// RoleRunning reports whether a terminal is running an agent rather than
-// sitting at an idle shell prompt. shell is the user's login shell, normally
-// the SHELL environment variable.
+// RoleRunning reports whether a terminal still holds a role because its
+// program is running, starting, or recovering. shell is the user's login
+// shell, normally the SHELL environment variable.
 //
-// A live terminal for which the core reports no foreground program counts as
-// running; only a reported foreground that is an idle shell makes it not
-// running. An idle shell has the base name of argv[0] (leading dashes
-// removed) among idleShells or equal to the base name of shell, and neither
-// argv[1] nor argv[2] is -c or a single-dash flag group containing c (such as
-// -lic), which would mean the shell is running a command.
+// A live terminal without a known foreground holds the role. Once its
+// program starts, a reported idle shell releases the role. An idle shell's
+// argv[0] base name, with leading dashes removed, matches a known shell or the
+// configured login shell. A -c or single-dash flag group containing c (such
+// as -lic) in argv[1] or argv[2] means the shell is running a command.
 func RoleRunning(t Terminal, shell string) bool {
 	if t.State != StateLive {
 		return false
 	}
-	if t.Foreground == nil {
+	if t.ProgramStarting() || t.Foreground == nil {
 		return true
 	}
 	argv := t.Foreground.Argv
@@ -56,6 +55,19 @@ func IsShell(program, shell string) bool {
 		}
 	}
 	return false
+}
+
+// ProgramStarting reports that Core may still start the program at this
+// live address. It covers both an initial spawn and recovery after a loss.
+func (t Terminal) ProgramStarting() bool {
+	return t.State == StateLive && t.Reason == "spawn_pending" || t.ProgramRecovering()
+}
+
+// ProgramRecovering reports the live record Core keeps between Lost and
+// Restarted. The old process ended, but its terminal may resume the agent
+// or start a shell. A finished terminal never recovers.
+func (t Terminal) ProgramRecovering() bool {
+	return t.State == StateLive && t.PID == 0 && t.Reason != "" && t.Reason != "spawn_pending"
 }
 
 // shellName reduces a program path or a login shell's argv[0] ("-zsh") to its
