@@ -87,7 +87,10 @@ func TestPrepareHarnessScopesBothModuleLists(t *testing.T) {
 			require.NoError(t, err)
 			evalMod, err := evaluatorGoMod()
 			require.NoError(t, err)
-			input := harnessTarget{module: target, moduleDir: "target", contractPatterns: []string{"./design/...", "./diagram/..."}}
+			input := harnessTarget{
+				module: target, moduleDir: "target", designDir: "design",
+				contractPatterns: []string{"./design/...", "./diagram/..."},
+			}
 			prepared, err := prepareHarnessModule(t.Context(), goCommand{bin: filepath.Join(runtime.GOROOT(), "bin", "go")},
 				buildDir, logDir, input, evalMod, func(loaded designLoad) (map[string]string, error) {
 					assert.True(t, loaded.modules[diagram])
@@ -177,8 +180,11 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 			evalMod, err := evaluatorGoMod()
 			require.NoError(t, err)
 			agreed := map[string]string{diagram: agreedVersion + "#" + diagramSum}
-			input := harnessTarget{module: target, moduleDir: moduleDir, suiteParent: parent, suiteParentEntry: "design", agreedDeps: agreed,
-				contractPatterns: []string{parent + "/design/...", parent + "/diagram/..."}}
+			input := harnessTarget{
+				module: target, moduleDir: moduleDir, designDir: "design",
+				suiteParent: parent, suiteParentEntry: "design", agreedDeps: agreed,
+				contractPatterns: []string{parent + "/design/...", parent + "/diagram/..."},
+			}
 			prepared, err := prepareHarnessModule(t.Context(), goCommand{bin: filepath.Join(runtime.GOROOT(), "bin", "go")},
 				buildDir, logDir, input, evalMod, func(designLoad) (map[string]string, error) {
 					return map[string]string{"main.go": fmt.Sprintf("package main\nimport ( _ %q; _ %q; _ %q )\nfunc main() {}\n",
