@@ -13,6 +13,15 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// startCheckSteps are the workspace steps between a request's Start and the
+// settled result of the checks it authorizes. The Start's worker begins them
+// after its reply, so the step that offered the Start can still show; before
+// the person's Start in the browser, the same steps wait for that click.
+var startCheckSteps = []genhighbay.WorkspaceNextAction{
+	"check_design_dependencies", "checking_design_dependencies",
+	"prepare_service_imports", "checking_service_imports",
+}
+
 // requirePersonStartAction verifies that a brief next action hands off to the
 // person before first-use design runs on the current commit.
 func requirePersonStartAction(
@@ -72,7 +81,11 @@ func (ws *workspace) requireAwaitingStart(ctx context.Context) (genhighbay.Works
 }
 
 // startSavedBrief authorizes first-use design for changeID on the current
-// checkout commit through the same StartSavedRepositoryBrief endpoint Discover uses.
+// checkout commit through the same StartSavedRepositoryBrief endpoint Discover
+// uses, then waits until the checks the Start authorized settle. Design must
+// then be ready on the commit; without waitForReady the service boundary check
+// may instead have failed, as it does for a design that does not compile. Any
+// other settled step fails with startCheckFailure.
 func (ws *workspace) startSavedBrief(ctx context.Context, changeID string, waitForReady bool) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
@@ -94,14 +107,34 @@ func (ws *workspace) startSavedBrief(ctx context.Context, changeID string, waitF
 	if _, err := invoke[genhighbay.SubmittedBrief](ctx, ws.user.StartSavedRepositoryBrief(), payload); err != nil {
 		return fmt.Errorf("start saved repository brief %s: %w", changeID, err)
 	}
-	if !waitForReady {
-		return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-			return view.Adoption == nil || view.Adoption.NextAction != "checking_service_imports"
-		})
+	var settled *genhighbay.WorkspaceAdoption
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		settled = view.Adoption
+		return settled == nil || !slices.Contains(startCheckSteps, settled.NextAction)
+	}); err != nil {
+		return err
 	}
-	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-		return view.Adoption == nil || view.Adoption.NextAction == "send_request"
-	})
+	if settled == nil {
+		return errors.New("the workspace reports no repository readiness after Start")
+	}
+	if settled.NextAction == "send_request" || !waitForReady && settled.NextAction == "retry_service_imports" {
+		return nil
+	}
+	return startCheckFailure(settled)
+}
+
+// startCheckFailure explains why the checks a Start authorized settled without
+// design becoming ready: the failed check's own message, or the step the
+// workspace offers instead.
+func startCheckFailure(adoption *genhighbay.WorkspaceAdoption) error {
+	switch adoption.NextAction {
+	case "retry_design_dependencies":
+		return fmt.Errorf("the design dependency check failed: %s", textOrEmpty(adoption.DependencyCheck.Message))
+	case "retry_service_imports":
+		return fmt.Errorf("the service boundary check failed: %s", adoption.ImportCheckFailure.Message)
+	default:
+		return fmt.Errorf("design cannot start while the workspace offers %s", adoption.NextAction)
+	}
 }
 
 // startFirstUseDesign verifies the pre-Start gate (awaiting_start, draft
