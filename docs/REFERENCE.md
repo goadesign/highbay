@@ -443,6 +443,13 @@ shell* when both hold:
 A shell started with such a command flag counts as running. A live terminal that
 reports no foreground program also counts as running.
 
+When an Architect attaches from outside a terminal, Highbay also checks the
+terminal's program state. A program that is starting prevents another session
+from attaching, even when its foreground looks like an idle shell. Highbay also
+refuses the attach if it cannot interpret the terminal's state. If Herdr Core
+confirms that the program in a kept pane exited, the Architect can attach from
+an editor. Highbay clears the pane's old role labels and leaves it open.
+
 <a id="project-state-folder"></a>
 
 **The project and its state folder.** A project is a folder, with or without

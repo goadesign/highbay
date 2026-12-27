@@ -131,12 +131,11 @@ func TestAttachGuideFromItsOwnManagedTerminal(t *testing.T) {
 	assert.False(t, found, "the earlier guide terminal is gone")
 }
 
-// TestAttachGuideFromOutsideForgetsEndedTerminals checks that a guide that
-// attaches from an editor is not shadowed by guide terminals whose program
-// ended.
+// TestAttachGuideFromOutsideForgetsEndedTerminals checks that an editor can
+// attach after the old Architect exits and that a kept terminal remains open.
 func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	server, fakes := teamServer(t)
-	record, _ := server.currentTeam()
+	record, roles := server.currentTeam()
 	labels := func(managed bool) map[string]string {
 		labels := map[string]string{labelProject: record.ID, labelRole: "guide"}
 		if managed {
@@ -146,6 +145,12 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	}
 	fakes.core.add(hc.Terminal{Address: "ended-managed", State: hc.StateFinished, Labels: labels(true)})
 	fakes.core.add(hc.Terminal{Address: "ended-attached", State: hc.StateFinished, Labels: labels(false)})
+	guide := server.guide(record, roles)
+	keptLabels := roleLabels(record, guide)
+	keptLabels[labelManaged] = "true"
+	keptLabels[labelLaunchClient] = "codex"
+	keptLabels["user.workspace"] = "planning"
+	fakes.core.add(hc.Terminal{Address: "kept", State: hc.StateLive, Reason: "exited", Labels: keptLabels})
 
 	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
@@ -155,7 +160,64 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	theirs, found := fakes.core.record("ended-attached")
 	require.True(t, found, "the user's ended terminal is not removed")
 	assert.NotContains(t, theirs.Labels, labelRole, "it only stops standing for the guide")
+	kept, found := fakes.core.record("kept")
+	require.True(t, found, "the kept pane stays open")
+	assert.Equal(t, hc.StateLive, kept.State)
+	assert.Equal(t, map[string]string{"user.workspace": "planning"}, kept.Labels)
 	assert.Empty(t, fakes.core.kills)
+}
+
+// TestAttachGuideFromOutsideWaitsForKnownProgramState uses the same attach
+// entry point while Core may still have an Architect in the managed pane.
+func TestAttachGuideFromOutsideWaitsForKnownProgramState(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		terminal hc.Terminal
+		refusal  string
+	}{
+		{
+			name:     "live without foreground",
+			terminal: hc.Terminal{State: hc.StateLive},
+			refusal:  "architect_active",
+		},
+		{
+			name: "starting with a foreground shell",
+			terminal: hc.Terminal{
+				State: hc.StateLive, Reason: "spawn_pending", Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+			},
+			refusal: "architect_active",
+		},
+		{
+			name:     "unknown state",
+			terminal: hc.Terminal{State: "unknown"},
+			refusal:  "team_unavailable",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			record, roles := server.currentTeam()
+			guide := server.guide(record, roles)
+			terminal := tc.terminal
+			terminal.Address = "managed"
+			terminal.Labels = roleLabels(record, guide)
+			terminal.Labels[labelManaged] = "true"
+			fakes.core.add(terminal)
+
+			attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
+				ProgramID: attachingProgram,
+			})
+			require.Error(t, err)
+			assert.Equal(t, tc.refusal, errorName(err))
+			assert.Nil(t, attached)
+			remaining, found := fakes.core.record(terminal.Address)
+			require.True(t, found)
+			assert.Equal(t, terminal, remaining)
+			assert.Empty(t, fakes.core.labels)
+			assert.Empty(t, fakes.core.kills)
+			assert.Empty(t, fakes.core.removes)
+			assert.NotContains(t, server.state.Record.Agents, guide.Handle)
+		})
+	}
 }
 
 // TestEndedGuideIsNotAtWork follows a guide Highbay started after it is
