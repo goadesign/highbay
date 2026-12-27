@@ -18450,8 +18450,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed", verification: {
       latest_attempt: { missing_required_test_count: 1 },
     } }, savedBuildFixture, [], new Set())),
-    { label: "Required tests missing", attention: false, pulse: false },
-    "an omitted test reports the gap while the saved target has no repair work",
+    { label: "Required tests missing", attention: true, pulse: false },
+    "an omitted test warns without suggesting a worker is active",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "repairing" }, savedBuildFixture, [
@@ -24349,7 +24349,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     ...missingTestView,
     address: { ...missingTestView.address, tab: "evidence" },
   }));
-  assert.match(missingTestEvidence, /No test ran for [\s\S]*Export audit log/);
+  assert.match(missingTestEvidence, /<h3>[\s\S]*Export audit log[\s\S]*<\/h3>[\s\S]*>No test ran<\/span>/);
   assert.match(missingTestEvidence, /Approve refund[\s\S]*>Passed<\/span>/);
 
   const approvedResult = {

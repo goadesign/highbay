@@ -767,7 +767,7 @@ export function BuildDetailPane({
       <VerificationAttemptSummary
         attempt={latest}
         label={latest.missing_required_test_count !== undefined
-          ? "Required Story tests are missing" : latest.state === "not_completed"
+          ? "Required tests are missing" : latest.state === "not_completed"
           ? `Verification did not finish · Run #${latest.number}`
           : `Run #${latest.number} failed`}
         tone="failed"
@@ -781,7 +781,7 @@ export function BuildDetailPane({
     {!paused && phase === "verification_failed" ? (
       <p className="build-detail-note">
         {latest?.missing_required_test_count !== undefined
-          ? "Highbay keeps the checked service work. Verification needs tests for the missing Story flows."
+          ? "Highbay keeps the checked service work. Verification needs tests for the missing agreed flows."
           : "Highbay sends these failures to the Builders for repair."}
         {waitingNote === undefined ? null : ` ${waitingNote}`}
         {waitingActions}

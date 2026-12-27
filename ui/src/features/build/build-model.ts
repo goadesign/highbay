@@ -405,9 +405,8 @@ export function buildStageStatus(openBuild: WorkspaceOpenBuild | undefined, chan
 }
 
 // buildBarStatus computes the top-bar build pill label, tone, and live-pulse
-// eligibility from the server-computed target phase and blockers. Raises amber
-// attention only when human action is actually required (worker blockers or
-// blocked verification); autonomous verification failure/repair stays calm.
+// eligibility from the server-computed target phase and blockers. Amber marks
+// a step the person can address or a gap in required verification evidence.
 export function buildBarStatus(
   openBuild: WorkspaceOpenBuild | undefined,
   targetProgress: BuildTargetProgress | undefined,
@@ -428,7 +427,7 @@ export function buildBarStatus(
   }
   if (phase === "verification_failed" &&
       targetProgress.verification?.latest_attempt?.missing_required_test_count !== undefined) {
-    return { label: "Required tests missing", attention: false, pulse: false };
+    return { label: "Required tests missing", attention: true, pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
   const currentDetails = buildDetailsForTarget(targetProgress.target.id, saved);

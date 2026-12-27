@@ -39821,7 +39821,7 @@ return;
 if (buildHasStageAttention(targetProgress))
 return { label: "Build needs attention", attention: !0, pulse: !1 };
 if (phase === "verification_failed" && targetProgress.verification?.latest_attempt?.missing_required_test_count !== void 0)
-return { label: "Required tests missing", attention: !1, pulse: !1 };
+return { label: "Required tests missing", attention: !0, pulse: !1 };
 let buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(targetProgress.target.id, saved), slices = currentDetails?.slices ?? [], unresolvedBuilderKeys = new Set(
 slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.length > 0 || slice.update_state !== void 0).map((slice) => slice.service_key)
 ), testerUnresolved = currentDetails === null ? !0 : currentDetails.test_writer.tests.state !== "not_used" && currentDetails.test_writer.tests.state !== "accepted", allSlicesCheckedSummary = openBuild.total_slices !== void 0 && openBuild.total_slices > 0 && openBuild.checked_slices === openBuild.total_slices, relevantWorkers = roles.filter((role) => role.role !== "builder" && role.role !== "test_writer" || !roleMatchesChangeScope(role, void 0, buildChangeIDs) ? !1 : role.role === "test_writer" ? testerUnresolved : slices.length === 0 ? !allSlicesCheckedSummary : role.service_key === void 0 || unresolvedBuilderKeys.has(role.service_key)), hasLiveManagedWorker = hasLiveManagedWork(relevantWorkers, working), checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported", pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
@@ -130657,7 +130657,7 @@ singleServiceKey
 VerificationAttemptSummary,
 {
 attempt: latest,
-label: latest.missing_required_test_count !== void 0 ? "Required Story tests are missing" : latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Run #".concat(latest.number, " failed"),
+label: latest.missing_required_test_count !== void 0 ? "Required tests are missing" : latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Run #".concat(latest.number, " failed"),
 tone: "failed",
 nowMs,
 serviceTitles,
@@ -130667,7 +130667,7 @@ singleServiceKey
 }
 ) : null,
 !paused && phase === "verification_failed" ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("p", { className: "build-detail-note", children: [
-latest?.missing_required_test_count !== void 0 ? "Highbay keeps the checked service work. Verification needs tests for the missing Story flows." : "Highbay sends these failures to the Builders for repair.",
+latest?.missing_required_test_count !== void 0 ? "Highbay keeps the checked service work. Verification needs tests for the missing agreed flows." : "Highbay sends these failures to the Builders for repair.",
 waitingNote === void 0 ? null : " ".concat(waitingNote),
 waitingActions
 ] }) : null,
@@ -142955,13 +142955,17 @@ history.unreadable_runs.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_run
 run.accepted_at === void 0 ? "" : " \xB7 ".concat(verificationTime(run.accepted_at))
 ] }) }, run.run_id)) }),
 result.state.type === "not_completed" ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { role: "status", children: result.state.value.summary }) : null,
-missing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Missing required tests", children: missing.map((test) => {
+missing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("div", { className: "verification-groups", "aria-label": "Missing required tests", children: missing.map((test) => {
 let flow = flows.find((item) => item.story === test.story && item.flowKey === test.flow_key);
-return /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "close", tone: "danger", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("span", { children: [
-"No test ran for ",
-flow === void 0 ? test.flow_key : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { address: flow.address, onNavigate, children: flow.title }),
-" \xB7 ",
-test.story
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("section", { className: "verification-group", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "evidence-case-row", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("span", { className: "evidence-case-icon", "data-outcome": "failed", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Icon, { name: "close" }) }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "evidence-case-line", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "evidence-group-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h3", { children: flow === void 0 ? test.flow_key : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { address: flow.address, onNavigate, children: flow.title }) }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("span", { className: "evidence-group-story", children: test.story })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("span", { className: "evidence-case-meta", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Badge, { variant: "destructive", children: "No test ran" }) })
+] })
 ] }) }, JSON.stringify([test.story, test.flow_key]));
 }) }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(

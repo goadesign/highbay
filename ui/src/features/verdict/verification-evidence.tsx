@@ -153,18 +153,27 @@ export function VerificationEvidencePanel({
       )}
       {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
       {missing.length === 0 ? null : (
-        <Ledger label="Missing required tests">
+        <div className="verification-groups" aria-label="Missing required tests">
           {missing.map((test) => {
             const flow = flows.find((item) => item.story === test.story && item.flowKey === test.flow_key);
             return (
-              <LedgerRow key={JSON.stringify([test.story, test.flow_key])} icon="close" tone="danger">
-                <span>No test ran for {flow === undefined ? test.flow_key : (
-                  <WorkspaceLink address={flow.address} onNavigate={onNavigate}>{flow.title}</WorkspaceLink>
-                )} · {test.story}</span>
-              </LedgerRow>
+              <section key={JSON.stringify([test.story, test.flow_key])} className="verification-group">
+                <div className="evidence-case-row">
+                  <span className="evidence-case-icon" data-outcome="failed" aria-hidden="true"><Icon name="close" /></span>
+                  <div className="evidence-case-line">
+                    <div className="evidence-group-head">
+                      <h3>{flow === undefined ? test.flow_key : (
+                        <WorkspaceLink address={flow.address} onNavigate={onNavigate}>{flow.title}</WorkspaceLink>
+                      )}</h3>
+                      <span className="evidence-group-story">{test.story}</span>
+                    </div>
+                    <span className="evidence-case-meta"><Badge variant="destructive">No test ran</Badge></span>
+                  </div>
+                </div>
+              </section>
             );
           })}
-        </Ledger>
+        </div>
       )}
       <VerificationGroups result={result} onNavigate={onNavigate}
         selectedCheck={address.checkLink?.kind === "check" ? address.checkLink.location : undefined}
