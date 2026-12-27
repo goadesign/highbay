@@ -45,17 +45,19 @@ interface AdditionalVerificationSummary extends VerificationSummary {
 }
 
 // verificationHeading describes the recorded result, including a run that could not finish.
+// A failed report leads, because Builders repair it before the Tester adds missing tests.
 export function verificationHeading(run: VerificationRun): string {
   if (run.state.type === "running") return "Verification is running";
   if (run.state.type === "not_completed") return "Verification did not finish";
   const { report, missing_required_tests: missing } = run.state.value;
-  if (missing.length > 0) {
-    return missing.length === 1 ? "1 required test missing" : `${missing.length} required tests missing`;
+  const missingLabel = missing.length === 1 ? "1 required test missing" : `${missing.length} required tests missing`;
+  if (report.passed) {
+    if (missing.length > 0) return missingLabel;
+    return report.counts.required === 0 ? "Existing checks passed" : `${scenarioCountLabel(report.counts.passed)} passed`;
   }
-  if (report.passed && report.counts.required === 0) return "Existing checks passed";
-  if (report.passed) return `${scenarioCountLabel(report.counts.passed)} passed`;
   const failures = report.counts.failed;
-  return failures > 0 ? `${scenarioCountLabel(failures)} failed` : "Verification did not pass";
+  const failed = failures > 0 ? `${scenarioCountLabel(failures)} failed` : "Verification did not pass";
+  return missing.length > 0 ? `${failed} · ${missingLabel}` : failed;
 }
 
 // The verifier's checkout and declaration are part of preparing the build and tests.
@@ -124,7 +126,7 @@ export function earlierRunBannerText(
       ? "Earlier verification run — the current check on this build did not finish."
       : "Earlier run from an outdated commit — the current check on the current build did not finish.";
   }
-  if (currentRun.state.value.missing_required_tests.length > 0) {
+  if (currentRun.state.value.report.passed && currentRun.state.value.missing_required_tests.length > 0) {
     return "Earlier verification run — the current check is missing required tests.";
   }
   return sameCommit

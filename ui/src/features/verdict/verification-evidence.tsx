@@ -79,6 +79,32 @@ export function VerificationEvidencePanel({
   const replyKeys = recovery?.keysByRun.get(result.run_id);
   const missing = result.state.type === "completed" ? result.state.value.missing_required_tests : [];
   const flows = missing.length > 0 ? verificationAgreedFlows(result) : [];
+  // A failed report lists its failed cases first: Builders repair them before
+  // the Tester adds the missing tests.
+  const reportFailed = result.state.type === "completed" && !result.state.value.report.passed;
+  const missingTests = missing.length === 0 ? null : (
+    <div className="verification-groups" aria-label="Missing required tests">
+      {missing.map((test) => {
+        const flow = flows.find((item) => item.story === test.story && item.flowKey === test.flow_key);
+        return (
+          <section key={JSON.stringify([test.story, test.flow_key])} className="verification-group">
+            <div className="evidence-case-row">
+              <span className="evidence-case-icon" data-outcome="failed" aria-hidden="true"><Icon name="close" /></span>
+              <div className="evidence-case-line">
+                <div className="evidence-group-head">
+                  <h3>{flow === undefined ? test.flow_key : (
+                    <WorkspaceLink address={flow.address} onNavigate={onNavigate}>{flow.title}</WorkspaceLink>
+                  )}</h3>
+                  <span className="evidence-group-story">{test.story}</span>
+                </div>
+                <span className="evidence-case-meta"><Badge variant="destructive">No test ran</Badge></span>
+              </div>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
 
   function forgetReply(key: string) {
     setReplyLookup((current) => {
@@ -152,34 +178,13 @@ export function VerificationEvidencePanel({
         </Ledger>
       )}
       {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
-      {missing.length === 0 ? null : (
-        <div className="verification-groups" aria-label="Missing required tests">
-          {missing.map((test) => {
-            const flow = flows.find((item) => item.story === test.story && item.flowKey === test.flow_key);
-            return (
-              <section key={JSON.stringify([test.story, test.flow_key])} className="verification-group">
-                <div className="evidence-case-row">
-                  <span className="evidence-case-icon" data-outcome="failed" aria-hidden="true"><Icon name="close" /></span>
-                  <div className="evidence-case-line">
-                    <div className="evidence-group-head">
-                      <h3>{flow === undefined ? test.flow_key : (
-                        <WorkspaceLink address={flow.address} onNavigate={onNavigate}>{flow.title}</WorkspaceLink>
-                      )}</h3>
-                      <span className="evidence-group-story">{test.story}</span>
-                    </div>
-                    <span className="evidence-case-meta"><Badge variant="destructive">No test ran</Badge></span>
-                  </div>
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      )}
+      {reportFailed ? null : missingTests}
       <VerificationGroups result={result} onNavigate={onNavigate}
         selectedCheck={address.checkLink?.kind === "check" ? address.checkLink.location : undefined}
         savedReplies={scope === undefined || replyKeys === undefined ? undefined : {
           scope, keys: replyKeys, forget: forgetReply,
         }} />
+      {reportFailed ? missingTests : null}
       <VerificationRecord result={result} />
     </div>
   );

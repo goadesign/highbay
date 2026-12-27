@@ -1,6 +1,7 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import { agentReportStep } from "../../domain/activity";
 import { startupAttention } from "../../domain/service-startup";
+import { attemptMissingTestsOnly } from "../../domain/verification";
 import {
   ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork, needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
@@ -425,8 +426,8 @@ export function buildBarStatus(
   if (buildHasStageAttention(targetProgress)) {
     return { label: "Build needs attention", attention: true, pulse: false };
   }
-  if (phase === "verification_failed" &&
-      targetProgress.verification?.latest_attempt?.missing_required_test_count !== undefined) {
+  const latestAttempt = targetProgress.verification?.latest_attempt;
+  if (phase === "verification_failed" && latestAttempt !== undefined && attemptMissingTestsOnly(latestAttempt)) {
     return { label: "Required tests missing", attention: true, pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
@@ -454,8 +455,9 @@ export function buildBarStatus(
   if (phase === "repairing") {
     return { label: "Repairing", attention: false, pulse };
   }
+  // A failed run is repairing only once a Builder has taken the repair.
   if (phase === "verification_failed") {
-    return { label: "Repairing", attention: false, pulse };
+    return { label: "Verification failed", attention: false, pulse };
   }
   const label = openBuild.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
     ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}`
@@ -599,7 +601,7 @@ export function buildVerifySummary(
     return { status: "attention", summary: "Could not start", pulse: false, settled: false };
   }
   if (phase === "verification_failed") {
-    const label = latest?.missing_required_test_count !== undefined
+    const label = latest !== undefined && attemptMissingTestsOnly(latest)
       ? "Required tests missing" : latest?.state === "not_completed"
       ? `Did not finish · #${latest.number}`
       : latest !== undefined ? `Failed · Run #${latest.number}` : "Failed";

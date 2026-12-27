@@ -186,8 +186,13 @@ export function VerdictView({
 
   const { approval, story_context: story } = result.review;
   const passed = verificationPassed(result);
-  const missingRequiredTests = result.state.type === "completed" &&
-    result.state.value.missing_required_tests.length > 0;
+  // A suite with missing required tests goes to the Tester. When its declared
+  // checks also failed, Builders repair those first.
+  const missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0;
+  const missingTests = result.state.type !== "completed" || missingCount === 0 ? undefined : {
+    label: missingCount === 1 ? "the missing test" : `the ${missingCount} missing tests`,
+    afterRepair: !result.state.value.report.passed,
+  };
   const environment = result.state.type === "completed" ? result.state.value.environment : undefined;
   const environmentNote = environment === "scripted-model"
     ? "These tests used scripted model replies. A live trial can show how the configured model responds."
@@ -652,17 +657,22 @@ export function VerdictView({
         </div>
         {repairing ? (
           <ul className="verdict-next-steps" aria-label="What happens next">
-            {missingRequiredTests ? (
-              <>
-                <li>Highbay keeps the checked service work on this build.</li>
-                <li>The suite needs the required tests before verification can pass.</li>
-              </>
-            ) : (
+            {missingTests === undefined ? (
               <>
                 <li>Builders repair the failing services.</li>
                 <li>{result.state.type === "completed" && result.state.value.report.counts.required > 1
                   ? `Highbay re-runs all ${result.state.value.report.counts.required} scenarios.`
                   : "Highbay runs verification again."}</li>
+              </>
+            ) : missingTests.afterRepair ? (
+              <>
+                <li>Builders repair the failing services.</li>
+                <li>After these checks pass, the Tester adds {missingTests.label}.</li>
+              </>
+            ) : (
+              <>
+                <li>Highbay keeps the checked service work on this build.</li>
+                <li>The Tester adds {missingTests.label}, then Highbay checks the build again.</li>
               </>
             )}
             <li>This failed result stays on record for comparison.</li>

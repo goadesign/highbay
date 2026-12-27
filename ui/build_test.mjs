@@ -10101,6 +10101,95 @@ test("a Set aside that removes its request's row hands focus to the next request
   window.close();
 });
 
+test("Check again and Validate's next steps follow the current build's latest attempt, whichever run is open", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  // A static render has no document, so dialogs render in place.
+  const { WorkspaceStageBody } = bundleChannelModule("src/workspace-stage-body.tsx", new Map(), { document: undefined });
+  const { buildWorkspaceAgreementLists } = bundleChannelModule("src/workspace-build-agreements.ts");
+  const refunds = { change_id: "chg-refunds", request_revision: "rev-1" };
+  const run = (runID, failed, missing) => ({
+    run_id: runID, ...refunds, target_id: "tgt-1", agreements: [{ ...refunds, summary: "Cap refunds at $500." }],
+    accepted_at: runID === "run-2" ? "2026-12-27T12:05:00Z" : "2026-12-27T12:01:00Z",
+    candidate_commit: "c".repeat(40), suite_commit: "d".repeat(40), inputs_current: true, test_source: { source: "evaluator" },
+    state: { type: "completed", value: {
+      suite_id: "suite", environment: "sim",
+      missing_required_tests: missing ? [{ story: "refunds", flow_key: "audit_export" }] : [],
+      report: {
+        report_digest: "e".repeat(64), passed: !failed,
+        counts: { required: 1, passed: failed ? 0 : 1, failed: failed ? 1 : 0, not_run: 0, harness_error: 0 },
+        scenarios: [{ id: "refund_cap", outcome: failed ? "failed" : "passed" }],
+      },
+    } },
+    review: {
+      approval: { state: "blocked", reason: "The check did not pass." }, binary_digests: {}, independent_reviews: [],
+      story_context: { state: "not_recorded" },
+    },
+  });
+  const earlier = run("run-1", true, false);
+  const render = (latest, opened, tab) => {
+    const workspace = {
+      version: "v1",
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
+        dismissed_notices: [], recent_messages: [], roles: [] },
+      open_build: {
+        ...refunds, started_at: "2026-12-27T12:00:00Z", total_slices: 1, checked_slices: 1,
+        target_progress: {
+          target: { id: "tgt-1", agreements: [refunds] }, paused: false, phase: "verification_failed",
+          setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit: "a".repeat(40),
+          verification: { latest_attempt: {
+            number: 2, run_id: "run-2", target_id: "tgt-1", state: "failed", inputs_current: true,
+            accepted_at: "2026-12-27T12:05:00Z", failure_reasons: latest.state.value.report.passed ? [] : [{ reason: "Cap exceeded." }],
+            missing_required_test_count: 1,
+          } },
+        },
+      },
+      designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
+      agreement_summaries: [{ ...refunds, summary: "Cap refunds at $500." }],
+      checkable_merges: [], working_copy_updates: [],
+    };
+    const titles = new Map([["chg-refunds\u0000rev-1", "Cap refunds at $500."]]);
+    const lists = buildWorkspaceAgreementLists(workspace, titles, false, async () => {}, () => {});
+    const noop = () => {};
+    return renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+      draftScope: "scope-test", projectName: "Shop",
+      address: { kind: "verdict", id: refunds.change_id, runID: opened.run_id, ...(tab === undefined ? {} : { tab }) },
+      showBuild: false, workspace, disconnected: false, actionAvailability: "available", buildAvailability: "available",
+      subjectError: null, heading: "Verification failed", buildAddress: { kind: "build" }, building: true,
+      buildVerdict: { kind: "verdict", id: refunds.change_id, runID: "run-2" }, missingAgreementTitle: false, ...lists,
+      verdict: {
+        runKey: opened.run_id, result: opened, evidenceResult: opened,
+        history: { runs: [latest, earlier], current_target_id: "tgt-1", unreadable_runs: [], unreadable_holds_approval: false },
+      },
+      verdictError: null, verdictPending: false, onSelectSetAside: noop, onCheckTargetAgain: noop,
+      request: async (op) => { throw new Error(`unexpected request ${op}`); },
+      onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
+      adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
+      companion: { state: {}, trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }), setTrialDraft: noop },
+    }));
+  };
+  const checkAction = (html) => html.match(/>(Check again|Check current build)<\/button>/)?.[1];
+
+  // Missing tests alone: checking the same build again would only repeat the omission.
+  const missingOnly = run("run-2", false, true);
+  assert.equal(checkAction(render(missingOnly, missingOnly, "evidence")), undefined);
+  assert.equal(checkAction(render(missingOnly, earlier, "evidence")), undefined,
+    "an earlier run without omissions does not offer a check the current build cannot use");
+
+  // A failed check with a missing test can still be retried on the assembled build.
+  const mixed = run("run-2", true, true);
+  assert.equal(checkAction(render(mixed, mixed, "evidence")), "Check again");
+  assert.equal(checkAction(render(mixed, earlier, "evidence")), "Check current build",
+    "an earlier run names the build the check runs on");
+
+  assert.match(render(mixed, mixed), /What happens next/);
+  assert.doesNotMatch(render(mixed, earlier), /What happens next/,
+    "an earlier failed run describes no next step for the current build");
+});
+
 test("a failed verdict keeps Set aside, named by its run, while a request title is unread, and through a reconnect", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -17485,6 +17574,14 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   assert.ok(verificationModel.earlierRunBannerText(earlierPass, currentIncomplete).includes("did not finish"));
   assert.ok(verificationModel.earlierRunBannerText(earlierPass, currentRunning).includes("newer check is running"));
   assert.ok(verificationModel.earlierRunBannerText(earlierPass, undefined).includes("latest build check"));
+  const withMissingTest = (run) => ({
+    ...run, state: { ...run.state, value: { ...run.state.value, missing_required_tests: [{ story: "refunds", flow_key: "audit_export" }] } },
+  });
+  assert.equal(verificationModel.earlierRunBannerText(earlierPass, withMissingTest(currentPassSameCommit)),
+    "Earlier verification run — the current check is missing required tests.");
+  assert.equal(verificationModel.earlierRunBannerText(earlierPass, withMissingTest(currentFailSameCommit)),
+    "Earlier verification run — the current check on this build did not pass.",
+    "a current failure with a missing test reports the failure Builders repair first");
 
   const evidenceHtml = renderToStaticMarkup(React.createElement(evidenceMod.VerificationEvidencePanel, {
     address: { kind: "verdict", id: "chg-1", runID: "passed-old", tab: "evidence", evidenceRunID: "passed-old" },
@@ -19100,6 +19197,68 @@ test("a Set aside menu open when Build becomes unavailable stays open and offers
     Object.assign(globalThis, previous);
     window.close();
   }
+});
+
+test("a failed check with a missing test goes to Builders first, and missing tests alone go to the Tester", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { createElement } = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { buildBarStatus, buildVerifySummary } = bundleChannelModule("src/features/build/build-model.ts");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const attempt = (failures, missing) => ({
+    number: 2, run_id: "run-2", target_id: "tgt-1", state: "failed", inputs_current: true,
+    accepted_at: "2026-12-27T12:00:00Z", failure_reasons: failures,
+    ...(missing === undefined ? {} : { missing_required_test_count: missing }),
+  });
+  const failedCheck = [{ reason: "Expected the refund to be capped at $500." }];
+  const render = (phase, latest, paused = false) => {
+    const verification = { latest_attempt: latest };
+    const target = {
+      target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] }, paused, phase,
+      setup: { progress: { state: "ready" } }, worker_blockers: [], verification,
+    };
+    const open = { change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-27T11:00:00Z", target_progress: target };
+    const summary = buildVerifySummary(phase, verification, undefined, false, paused);
+    const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
+      selectedRow: { kind: "verify", ...summary }, phase, paused, verification, services: [],
+      onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
+    }));
+    return { bar: buildBarStatus(open, target, null, [], new Set())?.label, row: summary.summary, detail };
+  };
+
+  // No Builder has taken the repair yet: the failure leads and no repair is claimed.
+  const mixed = render("verification_failed", attempt(failedCheck, 1));
+  assert.deepEqual([mixed.bar, mixed.row], ["Verification failed", "Failed · Run #2"]);
+  assert.match(mixed.detail, />Run #2 failed</);
+  assert.match(mixed.detail, /Expected the refund to be capped at \$500\./);
+  assert.match(mixed.detail, />1 required test is also missing\.</);
+  assert.match(mixed.detail,
+    /Highbay sends these failures to the Builders for repair\. After these checks pass, the Tester adds the missing tests\./);
+  assert.doesNotMatch(mixed.detail, /required tests? (is|are) missing<|keeps the checked service work/);
+
+  const repairing = render("repairing", attempt(failedCheck, 1));
+  assert.deepEqual([repairing.bar, repairing.row], ["Repairing", "Run #2 failed"]);
+  assert.match(repairing.detail,
+    /once the updated services are checked\. After these checks pass, the Tester adds the missing tests\./);
+
+  // Every reported check passed: only the Tester has work.
+  const missingOnly = render("verification_failed", attempt([], 2));
+  assert.deepEqual([missingOnly.bar, missingOnly.row], ["Required tests missing", "Required tests missing"]);
+  assert.match(missingOnly.detail, />2 required tests are missing</);
+  assert.doesNotMatch(missingOnly.detail, /also missing/, "the card label already states the count");
+  assert.match(missingOnly.detail,
+    /Highbay keeps the checked service work\. The Tester adds the missing tests, then Highbay checks the build again\./);
+  assert.doesNotMatch(missingOnly.detail, /Builders for repair/);
+
+  // A failure with no missing test keeps its existing copy.
+  const failedOnly = render("verification_failed", attempt(failedCheck));
+  assert.equal(failedOnly.bar, "Verification failed");
+  assert.doesNotMatch(failedOnly.detail, /no test|Tester adds/);
+
+  // A paused build states the result and promises no automatic next step.
+  const paused = render("verification_failed", attempt(failedCheck, 1), true);
+  assert.match(paused.detail, />1 required test is also missing\.</);
+  assert.doesNotMatch(paused.detail, /Tester adds|Builders for repair/);
 });
 
 test("Verify and Needs you offer the same current service startup action", () => {
@@ -20901,12 +21060,12 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed" }, savedBuildFixture, [], new Set())),
-    { label: "Repairing", attention: false, pulse: false },
-    "autonomous verification failure stays calm in top-bar pill instead of raising amber attention",
+    { label: "Verification failed", attention: false, pulse: false },
+    "a failure no Builder has taken yet stays calm and claims no repair",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed", verification: {
-      latest_attempt: { missing_required_test_count: 1 },
+      latest_attempt: { state: "failed", failure_reasons: [], missing_required_test_count: 1 },
     } }, savedBuildFixture, [], new Set())),
     { label: "Required tests missing", attention: true, pulse: false },
     "an omitted test warns without suggesting a worker is active",
@@ -26973,6 +27132,44 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   }));
   assert.match(missingTestEvidence, /<h3>[\s\S]*Export audit log[\s\S]*<\/h3>[\s\S]*>No test ran<\/span>/);
   assert.match(missingTestEvidence, /Approve refund[\s\S]*>Passed<\/span>/);
+  assert.match(missingTestHtml, /<li>The Tester adds the missing test, then Highbay checks the build again\.<\/li>/,
+    "passing checks with a missing test name the Tester as the next actor");
+  assert.ok(missingTestEvidence.indexOf('aria-label="Missing required tests"') < missingTestEvidence.indexOf(">Passed</span>"),
+    "a missing test leads when every reported check passed");
+
+  // A failed check and a missing test: Builders repair first, then the Tester adds the test.
+  const mixedResult = {
+    ...missingTestResult,
+    state: {
+      ...missingTestResult.state,
+      value: {
+        ...missingTestResult.state.value,
+        report: {
+          ...missingTestResult.state.value.report,
+          passed: false,
+          counts: { required: 2, passed: 1, failed: 1, not_run: 0, harness_error: 0 },
+          scenarios: [{ id: "refund_flow_ok", outcome: "failed" }, { id: "audit_export_ok", outcome: "passed" }],
+        },
+      },
+    },
+  };
+  const mixedView = {
+    ...missingTestView, result: mixedResult,
+    history: { ...missingTestView.history, runs: [mixedResult] },
+  };
+  const mixedHtml = renderToStaticMarkup(React.createElement(VerdictView, mixedView));
+  assert.match(mixedHtml, /<h1>1 scenario failed · 1 required test missing<\/h1>/);
+  assert.match(mixedHtml,
+    /<li>Builders repair the failing services\.<\/li><li>After these checks pass, the Tester adds the missing test\.<\/li>/);
+  assert.doesNotMatch(mixedHtml, /Highbay keeps the checked service work|re-runs all/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(VerdictView, { ...mixedView, repairing: false })),
+    /What happens next/, "Validate describes next steps only for the build that is still working on this run");
+  const mixedEvidence = renderToStaticMarkup(React.createElement(VerdictView, {
+    ...mixedView, address: { ...mixedView.address, tab: "evidence" },
+  }));
+  assert.ok(mixedEvidence.indexOf(">Failed</span>") > 0 &&
+    mixedEvidence.indexOf(">Failed</span>") < mixedEvidence.indexOf('aria-label="Missing required tests"'),
+    "the failed check leads the missing test");
 
   const approvedResult = {
     ...passedResult,

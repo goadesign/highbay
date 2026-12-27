@@ -10,6 +10,7 @@ import {
   agentActivityIsWorking, formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
+import { attemptMissingTestsOnly } from "../../domain/verification";
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure, WorkspaceActivity, WorkspaceAgentActivity,
@@ -684,6 +685,19 @@ export function BuildDetailPane({
       : []),
   ];
   const waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles);
+  // The failed attempt shown below can also count required tests the suite
+  // left out. The Tester adds them, after Builders repair any reported failure.
+  const failedAttempt = phase === "review_ready" ? undefined
+    : repair ?? (blocked === undefined && latest?.state === "failed" ? latest : undefined);
+  const missingCount = failedAttempt?.missing_required_test_count;
+  const missingOnly = failedAttempt !== undefined && attemptMissingTestsOnly(failedAttempt);
+  const missingLabel = missingCount === 1 ? "1 required test is missing" : `${missingCount} required tests are missing`;
+  const missingFact = missingCount === undefined || missingOnly ? null : (
+    <p className="build-detail-note">
+      {missingCount === 1 ? "1 required test is also missing." : `${missingCount} required tests are also missing.`}
+    </p>
+  );
+  const testerAfterRepair = missingCount === undefined || missingOnly ? "" : " After these checks pass, the Tester adds the missing tests.";
   const waitingActions = onOpenRow === undefined ? null : waits.map(({ key, title }) => (
     <React.Fragment key={key}>
       {" "}<LinkButton variant="text" onClick={() => onOpenRow(key)}>Open {title}</LinkButton>
@@ -766,8 +780,8 @@ export function BuildDetailPane({
         (latest.state === "failed" || latest.state === "not_completed") ? (
       <VerificationAttemptSummary
         attempt={latest}
-        label={latest.missing_required_test_count !== undefined
-          ? "Required tests are missing" : latest.state === "not_completed"
+        label={missingOnly
+          ? missingLabel : latest.state === "not_completed"
           ? `Verification did not finish · Run #${latest.number}`
           : `Run #${latest.number} failed`}
         tone="failed"
@@ -778,11 +792,12 @@ export function BuildDetailPane({
         singleServiceKey={singleServiceKey}
       />
     ) : null}
+    {missingFact}
     {!paused && phase === "verification_failed" ? (
       <p className="build-detail-note">
-        {latest?.missing_required_test_count !== undefined
-          ? "Highbay keeps the checked service work. Verification needs tests for the missing agreed flows."
-          : "Highbay sends these failures to the Builders for repair."}
+        {missingOnly
+          ? "Highbay keeps the checked service work. The Tester adds the missing tests, then Highbay checks the build again."
+          : `Highbay sends these failures to the Builders for repair.${testerAfterRepair}`}
         {waitingNote === undefined ? null : ` ${waitingNote}`}
         {waitingActions}
       </p>
@@ -790,7 +805,7 @@ export function BuildDetailPane({
     {!paused && phase === "repairing" ? (
       <p className="build-detail-note">
         {waitingNote === undefined ? null : `${waitingNote} `}
-        Highbay will run verification again once the updated services are checked.
+        Highbay will run verification again once the updated services are checked.{testerAfterRepair}
         {waitingActions}
       </p>
     ) : null}

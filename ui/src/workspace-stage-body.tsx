@@ -19,7 +19,7 @@ import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, Work
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
-import { verificationCanMerge, verificationPassed } from "./domain/verification";
+import { attemptMissingTestsOnly, verificationCanMerge, verificationPassed } from "./domain/verification";
 import { unsentAnswerMessage, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
 import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
@@ -406,11 +406,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const waitingProposal = workspace.ready_proposals.find((proposal) => !deferredProposals.has(changeRevisionKey(proposal)));
     const checkableTarget = targetProgress !== undefined && targetProgress.target.id === history.current_target_id &&
       assembledCommit !== undefined && !targetProgress.paused && targetProgress.setup.progress.state === "ready" &&
-      latestRun?.state !== "running" && (!completed?.missing_required_tests.length || targetProgress.target.id !== run.target_id)
+      latestRun?.state !== "running" && (latestRun === undefined || !attemptMissingTestsOnly(latestRun))
       ? targetProgress.target.id : undefined;
     const currentResult = target?.id !== undefined && target.id === history.current_target_id ? buildVerdict : undefined;
+    // What happens next describes only the current target's latest attempt.
     const repairingCurrentTarget = !passed && markedMerged === undefined &&
-      openBuild !== undefined && target?.id === run.target_id && building;
+      openBuild !== undefined && target?.id === run.target_id && latestRun?.run_id === run.run_id && building;
     const builderServices = team.roles.flatMap((item) =>
       item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
     const trialMatchesRun = companionState.trialCommit === run.candidate_commit;
