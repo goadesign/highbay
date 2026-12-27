@@ -700,12 +700,12 @@ export function BuildView({
             <BuildScopeCard
               requests={included.slice(0, 3).map((item) => ({
                 ...item,
-                action: availability === "unavailable" || included.length === 1 ? null :
-                  <BuildChangeAction item={item} onSelect={onSetAside} />,
+                action: included.length === 1 ? null :
+                  <BuildChangeAction item={item} disabled={availability === "unavailable"} onSelect={onSetAside} />,
               }))}
               onNavigate={onNavigate}
-              headerAction={included.length === 1 && availability !== "unavailable" ? (
-                <BuildChangeAction item={included[0]} onSelect={onSetAside} />
+              headerAction={included.length === 1 ? (
+                <BuildChangeAction item={included[0]} disabled={availability === "unavailable"} onSelect={onSetAside} />
               ) : null}
             >
               {included.length <= 3 ? null : (
@@ -872,7 +872,10 @@ function BuildChangeAction({ item, description, disabled, onSelect }: {
   return <SetAsideMenu label={label} disabled={disabled} onSelect={() => onSelect(selection)} />;
 }
 
-// SetAsideMenu waits for focus to return to the trigger before opening the confirmation.
+// SetAsideMenu waits for focus to return to the trigger before opening the
+// confirmation. While disabled, its trigger and its Set aside item are both
+// disabled, so a menu already open when Build became unavailable stays in
+// place but offers nothing to choose.
 function SetAsideMenu({ label, disabled, onSelect }: {
   label: string; disabled?: boolean; onSelect: () => void;
 }) {
@@ -883,7 +886,7 @@ function SetAsideMenu({ label, disabled, onSelect }: {
       pending.current = undefined;
       if (!disabled) selected?.();
     }}>
-    <DropdownItem onSelect={() => { pending.current = onSelect; }}>Set aside</DropdownItem>
+    <DropdownItem disabled={disabled} onSelect={() => { pending.current = onSelect; }}>Set aside</DropdownItem>
   </DropdownMenu>;
 }
 

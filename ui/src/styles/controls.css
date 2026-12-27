@@ -43,6 +43,11 @@
   background: var(--accent-soft);
 }
 
+.workspace-option[data-disabled] {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
 .ui-textarea,
 .ui-text-input {
   min-block-size: 36px;

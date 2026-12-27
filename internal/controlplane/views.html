@@ -1604,6 +1604,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: none;
     background: var(--accent-soft);
   }
+  .workspace-option[data-disabled] {
+    color: var(--faint);
+    cursor: not-allowed;
+  }
   .ui-textarea,
   .ui-text-input {
     min-block-size: 36px;
@@ -131175,10 +131179,10 @@ BuildScopeCard,
 {
 requests: included.slice(0, 3).map((item) => ({
 ...item,
-action: availability === "unavailable" || included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(BuildChangeAction, { item, onSelect: onSetAside })
+action: included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(BuildChangeAction, { item, disabled: availability === "unavailable", onSelect: onSetAside })
 })),
 onNavigate,
-headerAction: included.length === 1 && availability !== "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(BuildChangeAction, { item: included[0], onSelect: onSetAside }) : null,
+headerAction: included.length === 1 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(BuildChangeAction, { item: included[0], disabled: availability === "unavailable", onSelect: onSetAside }) : null,
 children: [
 included.length <= 3 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(WorkspaceLink, { variant: "quiet", address: { kind: "build-requests" }, onNavigate, children: [
 "All ",
@@ -131354,7 +131358,7 @@ onClosed: () => {
 let selected = pending.current;
 pending.current = void 0, disabled || selected?.();
 },
-children: /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(DropdownItem, { onSelect: () => {
+children: /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(DropdownItem, { disabled, onSelect: () => {
 pending.current = onSelect;
 }, children: "Set aside" })
 }

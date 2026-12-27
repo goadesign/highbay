@@ -16297,6 +16297,22 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.equal(activeServiceHtml.includes(">Channel<"), false,
     "healthy Build detail omits raw Channel buttons once agent name focuses channel");
 
+  // A pending Build request leaves each Set aside menu of the In this build
+  // card in place, natively disabled: on the card's heading for one request,
+  // on each row for several.
+  const scopeRow = (id, title) => ({ id, title, address: { kind: "change", id: "chg-" + id },
+    setAside: { kind: "included", id, title, targetID: "tgt-1", endsBuild: id === "a", hasDependentChanges: false, confirm: () => {} } });
+  for (const included of [[scopeRow("a", "First agreement")], [scopeRow("a", "First agreement"), scopeRow("b", "Second agreement")]]) {
+    const scopeMenus = (availability) => Array.from(renderToStaticMarkup(React.createElement(BuildView, {
+      heading: "Building the service", phase: "implementing",
+      services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: validMemberBuilder }],
+      workChangeIDs: twoAgreements, included, waiting: [], proposals: [], onNavigate: () => {}, onSetAside: () => {}, availability,
+    })).matchAll(/<button[^>]*aria-label="Actions for [^"]*"[^>]*>/g), ([tag]) => tag.includes(' disabled=""')).join();
+    assert.deepEqual([scopeMenus("available"), scopeMenus("unavailable")],
+      [included.map(() => false).join(), included.map(() => true).join()],
+      `the Set aside menus of ${included.length} request(s) stay on Build while it is unavailable, natively disabled`);
+  }
+
   const waitingForTestsHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
     phase: "implementing",
@@ -16436,6 +16452,64 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   }));
   assert.equal(offlineHtml.includes('data-animated="true"'), false,
     "offline BuildView disables pulsing pipeline animation");
+});
+
+test("a Set aside menu open when Build becomes unavailable stays open and offers nothing to choose", async () => {
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = localRequire("jsdom");
+  const React = localRequire("react");
+  const { createRoot } = localRequire("react-dom/client");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
+  const { document } = window;
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  class ResizeObserver { observe() {} unobserve() {} disconnect() {} }
+  const runtime = { window, document, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const key of ["HTMLElement", "Element", "Node", "DocumentFragment", "CustomEvent", "Event", "MutationObserver",
+    "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
+    runtime[key] = window[key];
+  }
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const { BuildView } = bundleChannelModule("src/features/build/build-view.tsx", new Map(), runtime);
+  const root = createRoot(document.getElementById("root"));
+  const selected = [];
+  const row = (id, title) => ({ id, title, address: { kind: "change", id: "chg-" + id },
+    setAside: { kind: "included", id, title, targetID: "tgt-1", endsBuild: false, hasDependentChanges: false, confirm: () => {} } });
+  const included = [row("a", "First agreement"), row("b", "Second agreement")];
+  const render = (availability) => React.act(() => root.render(React.createElement(BuildView, {
+    heading: "Building the service", phase: "implementing",
+    services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [] }],
+    included, waiting: [], proposals: [], onNavigate: () => {}, availability,
+    onSetAside: (selection) => { selected.push(selection.id); },
+  })));
+  const key = (target, name) => React.act(() => target.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true })));
+  try {
+    render("available");
+    const trigger = document.querySelector('button[aria-label="Actions for First agreement"]');
+    trigger.focus();
+    key(trigger, "Enter");
+    await React.act(() => nextTurn());
+    const item = () => document.querySelector('[role="menuitem"]');
+    assert.equal(item()?.textContent === "Set aside" && !item().hasAttribute("data-disabled"), true, "Enter opens the request's Set aside menu");
+
+    render("unavailable");
+    await React.act(() => nextTurn());
+    assert.equal(document.querySelector('button[aria-label="Actions for First agreement"]') === trigger && trigger.disabled &&
+      item()?.getAttribute("data-disabled") === "" && item().getAttribute("aria-disabled") === "true", true,
+    "Build becoming unavailable keeps the open menu and its trigger in place, with Set aside disabled");
+    item().focus();
+    key(item(), "Enter");
+    await React.act(() => nextTurn());
+    React.act(() => item()?.click());
+    await React.act(() => nextTurn());
+    key(document.activeElement, "Escape");
+    await React.act(() => nextTurn());
+    assert.equal(item() === null && selected.length === 0, true, "a disabled Set aside closes on Escape without opening its confirmation");
+  } finally {
+    React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
 });
 
 test("Verify and Needs you offer the same current service startup action", () => {
