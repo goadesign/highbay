@@ -276,6 +276,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 				operation == "pending_answers" || operation == "worked_example" ||
 				operation == "change_id" || operation == "outcomes_revision" ||
 				operation == "proposed_revision" || operation == "request_revision" ||
+				operation == "previous_revision" ||
 				operation == "needs_decision" || operation == "last_merge" ||
 				operation == "reply_to" || operation == "input_directory" ||
 				operation == "next_action" ||
