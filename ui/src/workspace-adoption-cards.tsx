@@ -19,7 +19,7 @@ import {
 import {
   checkRecoveryOffered, serviceCheckRequest, serviceCheckRetryable, type ServiceCheckRequest,
 } from "./domain/checkout-recovery";
-import type { WorkspaceAddress } from "./domain/journey";
+import type { DiscoverIntent, WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
 import { Alert, Button, LinkButton, WorkspaceLink } from "./ui";
@@ -64,7 +64,8 @@ export interface AdoptionCardsOptions {
 // projectDiscoverEntry chooses the opening for the current repository and
 // places its check evidence. The composer retains its browser-owned draft.
 export function projectDiscoverEntry({
-  scope, projectName, workspace, activeRepair, controller, disabled, composer, hasUnsavedRequest, planningDraftReady, renderAdoptionPanel,
+  scope, projectName, workspace, activeRepair, controller, disabled, composer, hasUnsavedRequest, planningDraftReady,
+  discoverIntent, onClearDiscoverIntent, renderAdoptionPanel,
 }: {
   scope: string;
   projectName: string;
@@ -75,6 +76,8 @@ export function projectDiscoverEntry({
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean;
   planningDraftReady?: boolean;
+  discoverIntent?: DiscoverIntent;
+  onClearDiscoverIntent?: () => void;
   renderAdoptionPanel: (options: AdoptionCardsOptions) => React.ReactNode;
 }): { entry: React.ReactNode; adoptionFirst: boolean; adoptionPanel: React.ReactNode } {
   const { adoption, migration } = workspace;
@@ -100,7 +103,9 @@ export function projectDiscoverEntry({
   };
   const entry = discoverOpening ? (
     <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
-      adoption={adoption} controller={controller} disabled={disabled} review={review} renderComposer={composer}
+      adoption={adoption} controller={controller} disabled={disabled} review={review}
+      discoverIntent={discoverIntent} onClearDiscoverIntent={onClearDiscoverIntent}
+      renderComposer={composer}
       recoveryOffered={checkRecoveryOffered(workspace)}
       renderReadiness={review === undefined ? undefined : (importReviewEvidence) =>
         renderAdoptionPanel({ ...options, importReviewEvidence })} />
@@ -802,14 +807,25 @@ export function WorkspaceProposalCommitStart({
   const differentCommit = designCommit !== undefined && designCommit !== currentCommit;
   if (!canStart && !differentCommit) return null;
 
+  const subjectKind: "proposal" | "confirmed" = isConfirmed ? "confirmed" : "proposal";
+  const preservedSubject = isConfirmed ? "agreed design" : "proposal";
+  const designShort = shortCommit(designCommit);
+  const currentShort = shortCommit(currentCommit) ?? currentCommit;
+  const review = canStart && workspaceAdoption.next_action === "review_service_imports"
+    ? currentServiceImports(workspaceAdoption) : undefined;
   const heading = differentCommit
     ? isConfirmed
       ? "This agreed design is based on a different commit."
       : "This proposal is based on a different commit."
-    : "Update for the current checkout";
-  const preservedSubject = isConfirmed ? "agreed design" : "proposal";
-  const untilNext = isConfirmed ? "you agree to a newer revision" : "a newer revision is ready";
-  const designShort = shortCommit(designCommit);
+    : review !== undefined
+      ? "Service boundary exceptions"
+      : workspaceAdoption.next_action === "retry_design_dependencies"
+        ? "Dependency check failed"
+        : workspaceAdoption.next_action === "retry_service_imports"
+          ? "Service boundary check failed"
+          : workspaceAdoption.next_action === "send_request"
+            ? "Current checkout"
+            : "Project checks for this checkout";
   const setupStep = canStart ||
     workspaceAdoption.next_action === "send_request" ||
     workspaceAdoption.next_action === "write_request"
@@ -842,10 +858,10 @@ export function WorkspaceProposalCommitStart({
         <p>
           {startedCurrent
             ? brief.delivery?.state === "sending"
-              ? <>Starting an update for the current checkout. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code> until {untilNext}.</>
+              ? <>Saving permission to use commit <code title={currentCommit}>{currentShort}</code> for pending work. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code>.</>
               : brief.delivery?.state === "retry"
-                ? <>Highbay could not confirm the update notice for the current checkout. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code>.</>
-                : <>An update for the current checkout has started. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code> until {untilNext}.</>
+                ? <>Highbay could not confirm permission for commit <code title={currentCommit}>{currentShort}</code>. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code>.</>
+                : <>The Architect can use commit <code title={currentCommit}>{currentShort}</code> for pending work. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code>.</>
             : <>This view shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code> while the repository is on another checkout.</>}
         </p>
       </div>
@@ -856,7 +872,6 @@ export function WorkspaceProposalCommitStart({
   const disabled = actionAvailability !== "available";
   const start = startState(requestActions, changeID);
   const error = startError(requestActions, changeID);
-  const currentShort = shortCommit(currentCommit) ?? currentCommit;
   const showServiceChoice = needsServiceChoice(workspaceAdoption);
   const packages = workspaceAdoption.repository.main_packages;
   const chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service;
@@ -866,9 +881,21 @@ export function WorkspaceProposalCommitStart({
   const resolvedService = !showServiceChoice ? undefined
     : packages.length === 0 ? { type: "new_service" as const, value: {} }
     : serviceStillAvailable ? chosenService : undefined;
-  const review = workspaceAdoption.next_action === "review_service_imports"
-    ? currentServiceImports(workspaceAdoption) : undefined;
-  const notice = review === undefined ? designStartNotice(workspaceAdoption, { commit: currentShort }) : undefined;
+  const notice = review === undefined ? designStartNotice(workspaceAdoption, { commit: currentShort, carded: true }) : undefined;
+  const checksAlreadyPassed = review === undefined && workspaceAdoption.next_action === "send_request";
+  const actionLabel = workspaceAdoption.next_action === "retry_design_dependencies"
+    ? "Retry dependency check"
+    : workspaceAdoption.next_action === "retry_service_imports"
+      ? "Retry boundary check"
+      : checksAlreadyPassed
+        ? "Allow current commit"
+        : "Check current commit";
+  const actionBusyLabel = workspaceAdoption.next_action === "retry_design_dependencies" ||
+    workspaceAdoption.next_action === "retry_service_imports"
+    ? "Retrying check…"
+    : checksAlreadyPassed
+      ? "Saving…"
+      : "Starting check…";
   const missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" &&
     !packages.includes(brief.delivery.service.value.package_dir)
     ? brief.delivery.service.value.package_dir : undefined;
@@ -880,10 +907,22 @@ export function WorkspaceProposalCommitStart({
         {differentCommit ? (
           <>
             This view shows the {preservedSubject} from commit{" "}
-            <code title={designCommit}>{designShort}</code>. Starting an update for the current checkout keeps it until {untilNext}.
+            <code title={designCommit}>{designShort}</code>.{" "}
+          </>
+        ) : null}
+        {review !== undefined ? (
+          <>
+            Confirming exceptions keeps this {preservedSubject} unchanged and lets the Architect use commit{" "}
+            <code title={currentCommit}>{currentShort}</code> for pending work.
+          </>
+        ) : checksAlreadyPassed ? (
+          <>
+            Checks on commit <code title={currentCommit}>{currentShort}</code> passed. Allowing it lets the Architect use this commit for pending work while keeping this {preservedSubject} unchanged.
           </>
         ) : (
-          `Starting an update for the current checkout keeps this ${preservedSubject} until ${untilNext}.`
+          <>
+            This runs project code locally on commit <code title={currentCommit}>{currentShort}</code> and lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
+          </>
         )}
       </p>
       {!showServiceChoice && brief.delivery?.service !== undefined ? (
@@ -907,11 +946,13 @@ export function WorkspaceProposalCommitStart({
         <ServiceBoundaryReview
           review={review}
           continuingRequest
+          subjectKind={subjectKind}
           omitHeading
           secondary={!leadAction}
           disabled={disabled || start === "held" || needServiceChoice}
           starting={start === "starting"}
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)}
+          onNavigate={onNavigate}
           onOpenFiles={adoption.openAffectedFiles}
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(
@@ -925,14 +966,14 @@ export function WorkspaceProposalCommitStart({
             availability={actionAvailability}
             disabled={start === "held" || needServiceChoice}
             busy={start === "starting"}
-            busyLabel="Starting…"
+            busyLabel={actionBusyLabel}
             onClick={() => {
               if (!needServiceChoice) {
                 onStartSavedBrief(changeID, currentCommit, resolvedService, undefined, "start");
               }
             }}
           >
-            Start update for current code
+            {actionLabel}
           </Button>
         </div>
       )}

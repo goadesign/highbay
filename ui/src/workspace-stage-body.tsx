@@ -269,6 +269,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }));
     const discover = projectDiscoverEntry({
       scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest, planningDraftReady,
+      discoverIntent: address.discover,
+      onClearDiscoverIntent: address.discover === undefined ? undefined : () => onNavigate({ kind: "project" }),
       renderAdoptionPanel,
     });
     return (

@@ -60,9 +60,6 @@ func (ws *workspace) requireAwaitingStart(ctx context.Context) (genhighbay.Works
 			len(snapshot.Flows), len(snapshot.ServiceContracts))
 	}
 	wantRefusal := "design has not started on this commit"
-	if nextAction != "" && nextAction != "send_request" {
-		wantRefusal = "finish repository setup in Discover"
-	}
 	if _, err := ws.guide.UpdateDraft()(ctx, nil); err == nil || !strings.Contains(err.Error(), wantRefusal) {
 		return "", fmt.Errorf("expected update_draft refusal (%q) before Start (next_action=%q), got: %v",
 			wantRefusal, nextAction, err)

@@ -356,6 +356,9 @@ export function serviceCheckStep(adoption: WorkspaceAdoption | undefined, migrat
 export interface DesignStartNoticeOptions {
   migration?: boolean;
   commit?: string;
+  // carded describes checks started from an existing proposal or agreed design,
+  // avoiding promises about starting a new design draft.
+  carded?: boolean;
 }
 
 // Start and retry actions name the check and why it runs before design.
@@ -364,15 +367,22 @@ export function designStartNotice(
   options?: DesignStartNoticeOptions,
 ): string | undefined {
   const migration = options?.migration === true;
+  const carded = options?.carded === true;
   const commit = options?.commit;
   switch (adoption?.next_action) {
     case "run_baseline":
-      return "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+      return carded
+        ? commit === undefined
+          ? "Highbay runs your project tests locally."
+          : `Highbay runs your project tests locally on commit ${commit}.`
+        : "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
     case "wait_for_baseline":
       return adoption.baseline?.state === "stopping" ? undefined
-        : migration && adoption.repository.class !== "go"
-          ? "Migration waits until the running tests pass."
-          : "Design waits until the running tests pass.";
+        : carded
+          ? "This commit waits until the running tests pass."
+          : migration && adoption.repository.class !== "go"
+            ? "Migration waits until the running tests pass."
+            : "Design waits until the running tests pass.";
     case "prepare_service_imports":
     case "retry_service_imports": {
       const design = commit === undefined ? "the committed Goa design" : `the Goa design on commit ${commit}`;
@@ -382,6 +392,10 @@ export function designStartNotice(
       return "Highbay is comparing service imports with the committed Goa design.";
     case "check_design_dependencies":
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
+    case "retry_design_dependencies":
+      return carded
+        ? "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally."
+        : undefined;
     case "checking_design_dependencies":
       // The running check's card says why it runs, and a passed check keeps
       // the slot with nothing running. Only a stop holds design meanwhile.
@@ -930,65 +944,4 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   }
 }
 
-// deliveryRowLabel returns the row label shown in Requests and designs for a
-// saved brief, or for a first-use proposal whose checkout commit moved,
-// aligned with the server's projected action.
-export function deliveryRowLabel(
-  change: Pick<WorkspaceChange, "change_id" | "state" | "delivery" | "action">,
-  adoption: WorkspaceAdoption | undefined,
-  testRepair?: TestRepair,
-  migration?: RepositoryMigration,
-): string | undefined {
-  if (change.state === "proposal") return change.action === "start" ? "Commit changed" : undefined;
-  const held = migration?.feature_change_id === change.change_id ? migration : undefined;
-  const checkAdoption = adoption ?? held?.recovery;
-  if (baselineAwaitsCleanup(checkAdoption) && change.delivery?.commit === checkAdoption?.repository.commit) {
-    return repositorySetupHeading(checkAdoption);
-  }
-  // A check that waits for the owner's confirmation holds every request,
-  // migrations included, until the owner confirms its commands ended.
-  if (checkAdoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(checkAdoption);
-  if (checkAdoption !== undefined && hasServiceCheck(checkAdoption, held) &&
-    (change.delivery?.commit === checkAdoption.repository.commit || held !== undefined)) {
-    return runningCheckWaitLabel("dependencies", runningCheckFor(checkAdoption, checkAdoption.dependency_check?.op_id))
-      ?? adoptionReadinessBadge(checkAdoption).label;
-  }
-  if (held !== undefined) {
-    if (held.state === "waiting_for_baseline" && !isActiveTestRepair(testRepair)) {
-      const hold = migrationBaselineHold(checkAdoption);
-      if (hold !== undefined) return hold;
-    }
-    return migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(checkAdoption) === "fix_tests");
-  }
-  const currentCommit = adoption?.repository.commit;
-  if (change.action === "start") {
-    if (adoption?.next_action === "review_service_imports") return "Review existing service boundaries";
-    if (change.delivery !== undefined && currentCommit !== undefined && change.delivery.commit !== currentCommit) {
-      return "Commit changed";
-    }
-    if (needsServiceChoice(adoption)) return "Choose service";
-    return "Ready to start";
-  }
-  // The Architect may already be reading; only the owner's Continue moves it on.
-  if (change.action === "continue") return "Ready to continue";
-  const setupHeading = repositorySetupHeading(adoption);
-  if (change.state === "recheck" && setupHeading === undefined) {
-    return change.action === "retry" ? "Needs retry" : "Recheck plan";
-  }
-  if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
-  if (change.delivery === undefined) return repairRowLabel(testRepair) ?? setupHeading ?? "Starting the Architect";
-  if (change.action === "retry") return "Needs retry";
-  if (setupHeading !== undefined || change.delivery.state === "queued") {
-    return repairRowLabel(testRepair) ?? setupHeading ?? "Waiting for baseline";
-  }
-  switch (change.delivery.state) {
-    case "saved":
-      return "Saved";
-    case "sending":
-      return "Sending to Architect";
-    case "sent":
-      return "Sent to Architect";
-    case "retry":
-      return "Needs retry";
-  }
-}
+export { deliveryRowLabel } from "./adoption-rows";

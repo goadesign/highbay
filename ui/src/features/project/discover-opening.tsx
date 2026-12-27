@@ -5,6 +5,7 @@ import {
   checkoutSetupStep, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview,
 } from "../../domain/adoption";
 import { checkoutOwnerStep, stoppedCheckName } from "../../domain/checkout-recovery";
+import type { DiscoverIntent } from "../../domain/journey";
 import type { WorkspaceAdoption } from "../../types";
 import type { AdoptionController } from "../../workspace-adoption-controller";
 import { Button, DetailPane, Icon, LinkButton } from "../../ui";
@@ -19,7 +20,8 @@ type DiscoverGoal = "start" | "feature" | "migration";
 // this commit, which is then the page's main action: the migration's start
 // stays available with less emphasis.
 export function ExistingRepositoryOpening({
-  scope, projectName, adoption, controller, disabled, review, renderComposer, renderReadiness, recoveryOffered,
+  scope, projectName, adoption, controller, disabled, review, discoverIntent, onClearDiscoverIntent,
+  renderComposer, renderReadiness, recoveryOffered,
 }: {
   scope: string;
   projectName: string;
@@ -27,12 +29,17 @@ export function ExistingRepositoryOpening({
   controller: AdoptionController;
   disabled: boolean;
   review?: BoundaryReview;
+  discoverIntent?: DiscoverIntent;
+  onClearDiscoverIntent?: () => void;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
   renderReadiness?: (importEvidence?: React.ReactNode) => React.ReactNode;
   recoveryOffered: boolean;
 }) {
   const viewKey = draftKey(scope, "discover-goal");
+  // An addressed Discover intent opens in this tab without reading or
+  // overwriting another tab's stored discover-goal preference.
   const [goal, setGoal] = useState<DiscoverGoal>(() => {
+    if (discoverIntent !== undefined) return "start";
     const saved = storedValue(viewKey);
     return saved === "feature" || saved === "migration" ? saved : "start";
   });
@@ -47,8 +54,15 @@ export function ExistingRepositoryOpening({
   const plain = repository.class === "go";
   const layoutChoice = plain || repository.class === "goa_off_path";
   const canOfferMigration = review === undefined ? layoutChoice : review.findings.migration.type === "available";
+  const importFixesAvailable = review !== undefined && review.findings.migration.type === "available";
+  const activeImportIntent = discoverIntent === "import-fixes" && importFixesAvailable;
+  const staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable;
   const direct = !layoutChoice && review === undefined;
-  const view = direct ? "feature" : goal === "migration" && !canOfferMigration ? "start" : goal;
+  const view: DiscoverGoal = direct ? "feature"
+    : activeImportIntent ? "migration"
+    : staleImportIntent ? "start"
+    : goal === "migration" && !canOfferMigration ? "start"
+    : goal;
   const serviceChoice = needsServiceChoice(adoption);
   const commit = repository.commit;
   const branch = repository.branch;
@@ -87,6 +101,12 @@ export function ExistingRepositoryOpening({
   function show(next: DiscoverGoal) {
     focus.current = next === "start" ? view : next;
     setGoal(next);
+    if (discoverIntent !== undefined) {
+      // Leaving an addressed Discover intent clears the URL intent for this
+      // tab without overwriting another tab's stored discover-goal.
+      onClearDiscoverIntent?.();
+      return;
+    }
     saveStoredValue(viewKey, next);
   }
 
@@ -104,7 +124,10 @@ export function ExistingRepositoryOpening({
     if (result?.ok || result?.status === 400 || result?.status === 422) {
       if (storedValue(key) === submissionKey) saveStoredValue(key, null);
     }
-    if (result?.ok && result.result.state !== "stopped") saveStoredValue(viewKey, null);
+    if (result?.ok && result.result.state !== "stopped") {
+      if (discoverIntent !== undefined) onClearDiscoverIntent?.();
+      else saveStoredValue(viewKey, null);
+    }
   }
 
   const example = outside === undefined ? undefined : outside.example_dir === "." ? "the module root" : <code>{outside.example_dir}/</code>;
@@ -134,6 +157,12 @@ export function ExistingRepositoryOpening({
         <div className="discover-return"><LinkButton variant="text" onClick={() => show("start")}>
           ← Back
         </LinkButton>{layoutChoice && review === undefined ? compare : null}</div>
+      ) : null}
+      {staleImportIntent && review === undefined ? (
+        <p className="discover-goals-note" role="status">
+          There is no pending service import review on{" "}
+          {commit === undefined ? "this checkout" : <>commit <code title={commit}>{shortCommit(commit)}</code></>}.
+        </p>
       ) : null}
       {view === "start" ? (
         <section className="discover-choices" aria-label="Choose how to start">
@@ -193,7 +222,7 @@ export function ExistingRepositoryOpening({
           </div>
         </section>
       )}
-      {renderReadiness?.(view === "start" && review !== undefined ? (
+      {renderReadiness?.((view === "start" || view === "migration") && review !== undefined ? (
         <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading
           disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
           onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
