@@ -2,7 +2,7 @@
 import {
   checkedSourceRead, reviewReadFailure, type RepairDiffState, type ReviewedFile, type ReviewDiffProblem,
 } from "./domain/test-repair";
-import type { Failure, Outcome } from "./transport";
+import { replyUnconfirmed, serverDeclaresUnavailable, type Outcome } from "./transport";
 import type { LegacyCleanup, Operations, TestRepair } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -84,11 +84,6 @@ function sameCheckedDiff(
 
 function checkedDiffRequest(kind: DiffKind, subjectID: string, commit: string, checkOpID: string): RestoreDiffRequest {
   return { review: { type: kind, value: subjectID }, candidate_commit: commit, check_op_id: checkOpID };
-}
-
-function serverDeclaresUnavailable(result: Failure): boolean {
-  return result.status === 503 && result.body !== undefined && "name" in result.body &&
-    result.body.name === "unavailable";
 }
 
 export function createReviewDiffController(host: ReviewDiffHost) {
@@ -231,9 +226,7 @@ export function createReviewDiffController(host: ReviewDiffHost) {
       return;
     }
     if (!result.ok) {
-      const replyLost = result.kind === "network" || result.kind === "aborted" ||
-        (result.status >= 500 && !serverDeclaresUnavailable(result));
-      diffRecoveries[kind] = replyLost
+      diffRecoveries[kind] = replyUnconfirmed(result)
         ? { request, state: "restore_unconfirmed", message: "Highbay couldn’t confirm whether the restore finished. Check whether the diff is ready." }
         : { request, state: result.status === 422 ? "unprocessable" : "missing", message: result.message };
       host.render();

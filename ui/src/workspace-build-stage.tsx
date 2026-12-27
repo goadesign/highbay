@@ -12,6 +12,7 @@ import {
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type BuildWaitingAction,
 } from "./features/build/build-view";
+import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import { ServiceFilesPane } from "./features/build/service-files";
 import type {
   BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -25,7 +26,7 @@ import type {
 import { ExternalBranchRecoveryLink, WorkspaceLink, WorkspaceStage } from "./ui";
 import type { BuildErrorNotice } from "./workspace-build-admission";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import { WorkspaceCopyUpdates, type OpenBuildExit } from "./workspace-copy-updates";
+import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
@@ -56,20 +57,27 @@ export interface WorkspaceBuildStageProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
-  endOpenBuild?: OpenBuildExit;
+  // openCopyReview opens the page's working copy review, which stays open
+  // when the build ends under it.
+  openCopyReview: OpenCopyUpdateReview;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
   adoption: AdoptionController;
   request: WorkspaceRequest;
   onUpdateBuild: (operation: BuildOperation) => void;
+  // onSetAside opens the page's Set aside confirmation for a request's row.
+  onSetAside: (selection: SetAsideSelection) => void;
 }
 
+// WorkspaceBuildStage shows the open build, the build being prepared, or
+// that the build ended. Its copy update notices open the page's review.
 export function WorkspaceBuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
-  serviceTitles, singleServiceKey, onPauseBuild, endOpenBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
+  serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
+  openCopyReview, onSetAside,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
@@ -95,9 +103,8 @@ export function WorkspaceBuildStage({
   const checkAnswer = adoption.checkNotice();
   const checkNotice = checkAnswer === null ? undefined : <CheckNotice message={checkAnswer} adoption={adoption} />;
   const copyUpdates = (updates: WorkspaceOverview["working_copy_updates"], withinDetail = false) =>
-    updates.length === 0 ? undefined : <WorkspaceCopyUpdates workspace={workspace} updates={updates}
-      withinDetail={withinDetail} availability={actionAvailability} endOpenBuild={endOpenBuild}
-      request={request} onRefresh={onRefresh} />;
+    updates.length === 0 ? undefined : <WorkspaceCopyUpdates updates={updates}
+      withinDetail={withinDetail} availability={actionAvailability} onOpenReview={openCopyReview} />;
   const combinedNotice = (updates: WorkspaceOverview["working_copy_updates"]) =>
     checkNotice === undefined ? copyUpdates(updates) : <>{copyUpdates(updates)}{checkNotice}</>;
 
@@ -126,6 +133,7 @@ export function WorkspaceBuildStage({
           checkNotice={combinedNotice(workspace.working_copy_updates)}
           testerRecovery={testerCheckNotice}
           notice={buildNotice}
+          onSetAside={onSetAside}
         />
       );
     }
@@ -362,6 +370,7 @@ export function WorkspaceBuildStage({
       discarded={discarded}
       included={included}
       waiting={waitingAgreements}
+      onSetAside={onSetAside}
       onNavigate={onNavigate}
       offline={disconnected}
       activityFocusHandle={agents.state.activityFocusHandle ?? undefined}

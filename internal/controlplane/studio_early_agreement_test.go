@@ -206,10 +206,12 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	skeptic := asCaller(studioOwner, CallerSkeptic)
 	user := asCaller(studioOwner, CallerUser)
 	aside := &genhighbay.BuildAgreement{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}
-	placed, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+	_, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
 		Agreement: aside,
 		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 	})
+	require.NoError(t, err)
+	placed, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{aside}, placed.SetAsideAgreements)
 	assignment, err := cp.GetSkepticAssignment(skeptic)

@@ -113,10 +113,12 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	agreement := &genhighbay.BuildAgreement{
 		ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision,
 	}
-	setAside, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+	_, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
 		Agreement: agreement,
 		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 	})
+	require.NoError(t, err)
+	setAside, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{agreement}, setAside.SetAsideAgreements)
 	assert.Empty(t, setAside.ReadyAgreements)
@@ -239,7 +241,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	// Once its build is dropped the status follows the adopted agreement,
 	// which is set aside and asks nothing.
 	check("build", "", adopted)
-	assert.Len(t, team.calls, 27)
+	assert.Len(t, team.calls, 26)
 	for _, call := range team.calls {
 		assert.Equal(t, "read", call)
 	}
