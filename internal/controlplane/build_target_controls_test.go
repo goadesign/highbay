@@ -411,6 +411,130 @@ func TestReconcileMissingStoryTestsKeepsCheckedWork(t *testing.T) {
 	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, newReview.Review.Approval.Kind())
 }
 
+// TestUnpublishedStoryTestReplacementRetriesOnResume checks that an owner
+// can recover from an unwritable staging file without replacing the old suite.
+func TestUnpublishedStoryTestReplacementRetriesOnResume(t *testing.T) {
+	t.Parallel()
+	cp, build, _, _ := existingStorySuiteBuild(t)
+	user := asCaller("alice@example.com", CallerUser)
+	target := genhighbay.BuildTargetID(build.Targets[0].ID)
+	report := passingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: build.existingSuiteCommit(), Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	writeTargetVerificationFixture(t, cp, build, report)
+
+	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
+	require.NoError(t, os.Mkdir(staging, 0o700))
+	cp.reconcileAutoVerification(t.Context())
+
+	assert.Equal(t, build.Targets, mustOpenBuildFile(t, cp).Targets)
+	progress := mustStartedBuild(t, cp, user, build.ChangeID).TargetProgress
+	require.NotNil(t, progress)
+	require.NotNil(t, progress.Verification)
+	require.NotNil(t, progress.Verification.LatestAttempt.MissingRequiredTestCount)
+	assert.Equal(t, 1, *progress.Verification.LatestAttempt.MissingRequiredTestCount)
+	assert.Equal(t, target, progress.Target.ID)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
+	assigned, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, assigned.TestWriterHasWork)
+
+	require.NoError(t, os.Remove(staging))
+	paused, err := cp.PauseBuild(user, &genhighbay.PauseBuildPayload{TargetID: target})
+	require.NoError(t, err)
+	assert.True(t, paused.Paused)
+	resumed, resumeErr := cp.ResumeBuild(user, &genhighbay.ResumeBuildPayload{TargetID: target})
+	cp.work.wait(checkWork)
+	replacement := mustOpenBuildFile(t, cp)
+	require.Len(t, replacement.Targets, 2)
+	assert.Equal(t, build.Targets[0], replacement.Targets[0])
+	assert.Equal(t, build.AssembledCommit, replacement.AssembledCommit)
+	assert.False(t, replacement.Paused)
+	assert.Equal(t, "ready", replacement.TargetSetup.State, replacement.TargetSetup.Reason)
+	// Resume returns the unpaused target, or names the successor if the
+	// scheduled reconciliation publishes it before Resume's final read.
+	if resumeErr != nil {
+		var changed *genhighbay.BuildTargetChanged
+		require.ErrorAs(t, resumeErr, &changed)
+		require.NotNil(t, changed.Target)
+		assert.Equal(t, genhighbay.BuildTargetID(replacement.Targets[1].ID), changed.Target.ID)
+	} else {
+		assert.Equal(t, target, resumed.Target.ID)
+		assert.False(t, resumed.Paused)
+	}
+	assigned, err = cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, assigned.TestWriterHasWork)
+}
+
+// TestPublishedStoryTestReplacementOffersSetupRetry checks that a failed
+// directory flush leaves the visible successor stopped and retryable.
+func TestPublishedStoryTestReplacementOffersSetupRetry(t *testing.T) {
+	t.Parallel()
+	cp, build, _, _ := existingStorySuiteBuild(t)
+	user := asCaller("alice@example.com", CallerUser)
+	principal, ok := PrincipalFromContext(user)
+	require.True(t, ok)
+	report := passingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: build.existingSuiteCommit(), Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	run := writeTargetVerificationFixture(t, cp, build, report)
+	syncFailure := errors.New("fixture could not flush the replacement target")
+	cp.mu.Lock()
+	syncBuildDir := cp.cards.syncBuildDir
+	failSync := true
+	cp.cards.syncBuildDir = func(dir *os.File) error {
+		if failSync {
+			failSync = false
+			return syncFailure
+		}
+		return syncBuildDir(dir)
+	}
+	cp.mu.Unlock()
+
+	err := cp.prepareMissingStoryTests(user, principal, build, run.RunID)
+	require.ErrorIs(t, err, syncFailure)
+	replacement := mustOpenBuildFile(t, cp)
+	require.Len(t, replacement.Targets, 2)
+	assert.Equal(t, build.Targets[0], replacement.Targets[0])
+	assert.Equal(t, build.AssembledCommit, replacement.AssembledCommit)
+	target := genhighbay.BuildTargetID(replacement.Targets[1].ID)
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.OpenBuild)
+	progress := workspace.OpenBuild.TargetProgress
+	require.NotNil(t, progress)
+	assert.Equal(t, target, progress.Target.ID)
+	stopped, ok := progress.Setup.Progress.AsStopped()
+	require.True(t, ok, "the published target exposes Retry build setup")
+	assert.Equal(t, "prepare_workers", stopped.Step)
+	assert.Contains(t, stopped.Reason, "could not finish saving")
+	team := cp.team.Service.(*teamServiceFixture)
+	team.mu.Lock()
+	beforeRetry := slices.Clone(team.calls)
+	team.mu.Unlock()
+	assert.NotContains(t, beforeRetry, "register")
+	assert.NotContains(t, beforeRetry, "start")
+
+	cp.reconcileAutoVerification(t.Context())
+	assert.Equal(t, replacement.Targets, mustOpenBuildFile(t, cp).Targets)
+	retried, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{TargetID: target})
+	require.NoError(t, err)
+	assert.Equal(t, target, retried.Target.ID)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, retried.Setup.Progress.Kind())
+	assigned, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, assigned.TestWriterHasWork)
+	team.mu.Lock()
+	registrations := slices.DeleteFunc(slices.Clone(team.calls), func(call string) bool {
+		return call != "register"
+	})
+	team.mu.Unlock()
+	assert.Equal(t, []string{"register"}, registrations)
+}
+
 // coveringRefundReport records the named Story test on the same bound suite
 // and candidate used by the fixture.
 func coveringRefundReport(t *testing.T, report verify.Report) verify.Report {

@@ -115,8 +115,18 @@ func (c *ControlPlane) saveStoryTestTarget(
 	saved.ReportNumber = 0
 	saved.LastRepairedRunID = ""
 	saved.AutoVerifyFailure = nil
-	if err := c.cards.saveOpenBuild(saved); err != nil {
-		return buildFile{}, err
+	if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
+		if !savePublished(saveErr) {
+			return buildFile{}, saveErr
+		}
+		// A failed directory flush can leave the replacement visible.
+		// Keep the same target retryable before starting any workers.
+		saved.TargetSetup = buildTargetSetup{
+			State:  "stopped",
+			Step:   "prepare_workers",
+			Reason: "Highbay could not finish saving the Tester setup. Check that Highbay can write to project storage.",
+		}
+		return buildFile{}, errors.Join(saveErr, c.cards.saveOpenBuild(saved))
 	}
 	return saved, nil
 }

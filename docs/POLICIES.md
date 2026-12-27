@@ -150,6 +150,12 @@ omits a required Story scenario, Highbay assigns a Tester to update the tests
 when the build is active. Checks already completed on its services still
 count. A Builder cannot change the accepted tests to make the candidate pass.
 
+If Build offers **Retry build setup**, choose it once project storage is
+writable. Highbay resumes the same saved setup. If the build still shows
+missing tests because Highbay could not save the Tester setup, pause and
+resume the build after storage recovers. Highbay checks the saved result
+again.
+
 When the project’s test suite uses project-owned service commands, approve
 their startup settings before the first run and whenever the inputs change.
 **Try it live** uses the same approval. An optional
