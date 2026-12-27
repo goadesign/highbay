@@ -13323,9 +13323,21 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-block: var(--s2);
   }
   @media (max-width: 660px) {
+    .discover-opening {
+      gap: var(--s3);
+    }
+    .discover-repository {
+      padding-block-end: var(--s2);
+    }
     .discover-evidence {
       padding: var(--s3);
       margin-block: var(--s2) var(--s3);
+    }
+    .discover-evidence > .adoption-boundary-review {
+      gap: var(--s2);
+    }
+    .discover-evidence .adoption-actions > .ui-button {
+      padding-inline: var(--s3);
     }
     .discover-goals {
       grid-template-columns: minmax(0, 1fr);
@@ -128552,7 +128564,20 @@ onNavigate,
 onOpenOutput,
 onOpenFiles
 }) {
-let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions", keepLabel = total === 1 ? "Keep existing exception" : "Keep existing exceptions", keepBusyLabel = total === 1 ? "Confirming exception\u2026" : "Confirming exceptions\u2026", carded = subjectKind !== void 0, [pressed, setPressed] = (0, import_react44.useState)(null), [expandedOpID, setExpandedOpID] = (0, import_react44.useState)(null), orderedGroups = prioritizeBoundaryGroups(groups, unowned), canCollapse = previewGroups !== void 0 && orderedGroups.length > previewGroups, expanded = expandedOpID === baseline.op_id, visibleGroups = canCollapse && !expanded ? orderedGroups.slice(0, previewGroups) : orderedGroups, hiddenGroups = canCollapse && !expanded ? orderedGroups.slice(previewGroups) : [], hiddenFindings = hiddenGroups.reduce((sum, group) => sum + group.count, 0), compactHead = omitHeading && omitCommit && statusLine === void 0, choice = (option, busyLabel) => ({
+let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions", keepLabel = total === 1 ? "Keep existing exception" : "Keep existing exceptions", keepBusyLabel = total === 1 ? "Confirming exception\u2026" : "Confirming exceptions\u2026", carded = subjectKind !== void 0, [pressed, setPressed] = (0, import_react44.useState)(null), [expandedOpID, setExpandedOpID] = (0, import_react44.useState)(null), orderedGroups = prioritizeBoundaryGroups(groups, unowned), canCollapse = previewGroups !== void 0 && orderedGroups.length > previewGroups, expanded = expandedOpID === baseline.op_id, visibleGroups = canCollapse && !expanded ? orderedGroups.slice(0, previewGroups) : orderedGroups, hiddenGroups = canCollapse && !expanded ? orderedGroups.slice(previewGroups) : [], hiddenFindings = hiddenGroups.reduce((sum, group) => sum + group.count, 0), unownedLinkedAbove = unowned !== void 0 && visibleGroups.some((group) => group.file === unowned.file), unownedExampleLink = unowned === void 0 || unownedLinkedAbove ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+LinkButton,
+{
+variant: "text",
+onClick: (event) => onOpenFiles({
+kind: "imports",
+opID: baseline.op_id,
+commit: baseline.commit,
+opening: { kind: "file", path: unowned.file },
+opener: event.currentTarget
+}),
+children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(unowned.file) })
+}
+), compactHead = omitHeading && omitCommit && statusLine === void 0, choice = (option, busyLabel) => ({
 disabled: disabled || starting && pressed !== option,
 busy: starting && pressed === option,
 busyLabel,
@@ -128658,11 +128683,11 @@ children: "See which policies Highbay enforces"
 )
 ] }),
 unowned === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { className: "adoption-baseline-copy", children: [
-"Highbay can\u2019t plan fixes until every file has a service owner.",
+"Highbay needs a service owner for each file to plan a migration.",
 " ",
 unowned.count === 1 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
 "Move ",
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(unowned.file) }),
+unownedExampleLink ?? "the unassigned file",
 " into a service or update the design, commit, then choose ",
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Check commit" }),
 onChoose !== void 0 ? " in Discover" : "",
@@ -128670,9 +128695,13 @@ onChoose !== void 0 ? " in Discover" : "",
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
 "Move all ",
 unowned.count,
-" unowned files (including ",
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(unowned.file) }),
-") into a service or update the design, commit, then choose ",
+" unassigned files",
+unownedExampleLink === null ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
+" (including ",
+unownedExampleLink,
+")"
+] }),
+" into a service or update the design, commit, then choose ",
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Check commit" }),
 onChoose !== void 0 ? " in Discover" : "",
 "."

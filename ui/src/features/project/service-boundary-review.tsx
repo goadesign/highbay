@@ -91,6 +91,16 @@ export function ServiceBoundaryReview({
   const visibleGroups = canCollapse && !expanded ? orderedGroups.slice(0, previewGroups) : orderedGroups;
   const hiddenGroups = canCollapse && !expanded ? orderedGroups.slice(previewGroups) : [];
   const hiddenFindings = hiddenGroups.reduce((sum, group) => sum + group.count, 0);
+  // Avoid repeating an unowned file path already linked in a visible finding
+  // card; when the unowned example is distinct, render it as an actionable link.
+  const unownedLinkedAbove = unowned !== undefined && visibleGroups.some((group) => group.file === unowned.file);
+  const unownedExampleLink = unowned === undefined || unownedLinkedAbove ? null : (
+    <LinkButton variant="text"
+      onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
+        opening: { kind: "file", path: unowned.file }, opener: event.currentTarget })}>
+      <code>{displayFilePath(unowned.file)}</code>
+    </LinkButton>
+  );
   const compactHead = omitHeading && omitCommit && statusLine === undefined;
   const choice = (option: BoundaryChoice, busyLabel: string) => ({
     disabled: disabled || (starting && pressed !== option),
@@ -170,10 +180,10 @@ export function ServiceBoundaryReview({
       </div>
       {unowned === undefined ? null : (
         <p className="adoption-baseline-copy">
-          Highbay can’t plan fixes until every file has a service owner.{" "}
+          Highbay needs a service owner for each file to plan a migration.{" "}
           {unowned.count === 1
-            ? <>Move <code>{displayFilePath(unowned.file)}</code> into a service or update the design, commit, then choose <strong>Check commit</strong>{onChoose !== undefined ? " in Discover" : ""}.</>
-            : <>Move all {unowned.count} unowned files (including <code>{displayFilePath(unowned.file)}</code>) into a service or update the design, commit, then choose <strong>Check commit</strong>{onChoose !== undefined ? " in Discover" : ""}.</>}{" "}
+            ? <>Move {unownedExampleLink ?? "the unassigned file"} into a service or update the design, commit, then choose <strong>Check commit</strong>{onChoose !== undefined ? " in Discover" : ""}.</>
+            : <>Move all {unowned.count} unassigned files{unownedExampleLink === null ? null : <> (including {unownedExampleLink})</>} into a service or update the design, commit, then choose <strong>Check commit</strong>{onChoose !== undefined ? " in Discover" : ""}.</>}{" "}
           <a className="adoption-policies"
             href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#starting-a-project"
             target="_blank" rel="noopener noreferrer">How to assign a file</a>
