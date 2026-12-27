@@ -558,6 +558,10 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   // (1) Hidden-tab external update: tab hides, server updates to v0.5.0 with a
   // new UI digest, tab resumes, wait_for_changes succeeds, and Reload appears.
   const hiddenTab = await openPage(origin, { link: input.first });
+  const loadedBuild = hiddenTab.$('meta[name="highbay-ui-build"]').content;
+  const updateFixture = (body) => fetch(origin + "/__test/external-update", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
   await until(() => hiddenTab.$("#highbay-update-install"), "initial UpdateBanner did not render");
   hiddenTab.setHidden(true);
   const updateHidden = await fetch(origin + "/__test/external-update", {
@@ -583,6 +587,9 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   expect(hiddenTab.$("#highbay-update-reload"), "renewing the credential hid the changed page build");
   hiddenTab.close();
 
+  // Return the fixture to the served build before opening a new terminal.
+  expect((await updateFixture({ version: "v0.5.0", ui_build: loadedBuild })).status === 204,
+    "the fixture could not restore the served build");
   // The selected agent alone supplies the terminal shown in the workspace.
   const visibleTab = await openPage(origin, { link: input.second });
   await until(() => visibleTab.$(".workspace-bar"), "visible tab did not finish initial load");
@@ -635,14 +642,13 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   visibleTab.close();
 
   // (4) A server updated past the page: its change wait fails and every
-  // workspace answer fails the page's check, yet the tab finds the new build
-  // and asks for a reload instead of promising to reconnect.
+  // workspace answer fails the page's check, yet the tab finds the new build.
+  // Reload explains that a new page is needed to read the updated workspace.
+  expect((await updateFixture({ version: "v0.6.0", ui_build: loadedBuild })).status === 204,
+    "the fixture could not start the third tab on the served build");
   const outdatedTab = await openPage(origin, { link: input.third });
   await until(() => outdatedTab.$(".workspace-bar"), "the third tab did not finish initial load");
-  const updateFixture = (body) => fetch(origin + "/__test/external-update", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  expect((await updateFixture({ version: "v0.6.0", ui_build: "external-visible-ui-build", unreadable: true })).status === 204,
+  expect((await updateFixture({ version: "v0.6.0", ui_build: loadedBuild, unreadable: true })).status === 204,
     "the server could not start answering what the page cannot read");
   outdatedTab.setHidden(true);
   outdatedTab.setHidden(false);
@@ -651,20 +657,23 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", unreadable: true })).status === 204,
     "the server could not change its build");
   await until(() => outdatedTab.$("#highbay-update-reload"), "a tab that cannot read the workspace never found the new build");
-  expect(outdatedTab.text("#highbay-update-message") === "Highbay was updated. Reload this page to continue.",
-    "the outdated tab did not ask for a reload: " + outdatedTab.text("#highbay-update-message"));
-  expect(!outdatedTab.$(".recovery-banner"), "the outdated tab still promised to reconnect");
+  const recovery = outdatedTab.$(".workspace-top .recovery-banner");
+  expect(recovery?.getAttribute("data-tone") === "reload" &&
+    outdatedTab.text(".workspace-top #highbay-update-message") === "Highbay was updated. Reload this page to continue." &&
+    recovery.contains(outdatedTab.$("#highbay-update-reload")) && !recovery.textContent.includes("Reconnecting"),
+    "the outdated tab still promised to reconnect instead of asking to reload: " + recovery?.textContent);
+  expect(outdatedTab.$$("#highbay-update-reload").length === 1, "the outdated tab offered multiple reload actions");
   outdatedTab.close();
 
   // (5) A visible tab while the server switches builds: its change wait gets
   // no answer, and its next workspace read succeeds. That answer checks the
   // build once: the same build asks for nothing, another build offers a reload.
-  expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build" })).status === 204,
+  expect((await updateFixture({ version: "v0.7.0", ui_build: loadedBuild })).status === 204,
     "the server could not answer readably again");
   const switchedTab = await openPage(origin, { link: input.fourth });
   await until(() => switchedTab.$(".workspace-bar"), "the fourth tab did not finish initial load");
   const buildChecks = () => switchedTab.sent("GET", "/project/browser-session").length;
-  expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", wait_lost: true })).status === 204,
+  expect((await updateFixture({ version: "v0.7.0", ui_build: loadedBuild, wait_lost: true })).status === 204,
     "the server could not drop the change wait");
   await until(() => switchedTab.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting")),
     "the tab never lost its change wait");
@@ -676,7 +685,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => switchedTab.$("#highbay-update-reload"), "a visible tab that reached another build never offered a reload");
   expect((await updateFixture({ version: "v0.7.0", ui_build: "switched-ui-build" })).status === 204,
     "the server could not keep the change wait open again");
-  await until(() => switchedTab.text("#highbay-update-message") === "The workspace has updated. Reload when you are ready.",
+  await until(() => switchedTab.text(".workspace-top #highbay-update-message") === "Reload this page before sending changes.",
     "the switched tab did not settle on a reload offer: " + switchedTab.text("#highbay-update-message"));
   switchedTab.close();
 

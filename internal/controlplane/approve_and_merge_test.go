@@ -224,7 +224,7 @@ func TestApproveAndMerge(t *testing.T) {
 		record.rememberDesign(reviewed)
 		saveMetadataRecord(t, f.cp, record)
 
-		_, err = f.cp.DeferProposal(f.ctx, &genhighbay.ChangeRevision{
+		err = f.cp.DeferProposal(f.ctx, &genhighbay.ChangeRevision{
 			ChangeID: f.payload.ChangeID, RequestRevision: revision,
 		})
 		require.NoError(t, err)
@@ -340,7 +340,7 @@ func TestApproveAndMerge(t *testing.T) {
 		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
 		requireMergeRefusal(t, err, "conflict", reason)
 
-		_, err = f.cp.RestoreSetAsideChange(f.ctx, older)
+		err = f.cp.RestoreSetAsideChange(f.ctx, older)
 		require.NoError(t, err)
 		later, err := setAside(fix)
 		require.NoError(t, err)
@@ -354,7 +354,9 @@ func TestApproveAndMerge(t *testing.T) {
 		assert.Equal(t, genhighbay.RunApprovalObservationKindAvailable, review.Review.Approval.Kind())
 		assert.Empty(t, f.savedApprovalDigest(t))
 
-		restored, err := f.cp.RestoreSetAsideChange(f.ctx, fix)
+		err = f.cp.RestoreSetAsideChange(f.ctx, fix)
+		require.NoError(t, err)
+		restored, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
 		require.NotNil(t, restored.WaitingAgreementDetails)
 		assert.Equal(t, []*genhighbay.BuildAgreement{fix}, restored.WaitingAgreementDetails.ApprovalBlockers)
@@ -859,7 +861,7 @@ func waitingFixMergeFixture(
 	fixRecord := loadMetadataRecord(t, f.cp, fix.ChangeID)
 	fixRecord.draftSeq = loadMetadataRecord(t, f.cp, older.ChangeID).agreementOrder() + 1
 	saveMetadataRecord(t, f.cp, fixRecord)
-	_, err = f.cp.RestoreSetAsideChange(f.ctx, older)
+	err = f.cp.RestoreSetAsideChange(f.ctx, older)
 	require.NoError(t, err)
 	return f, included, older, fix
 }

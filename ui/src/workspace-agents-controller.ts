@@ -915,6 +915,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     rememberChannelReading,
     hasUnsavedDraft,
     agentDraftWords,
+    channelTextAtRisk: channel.channelTextAtRisk,
     mergedMessages,
     rememberAcceptedMessage,
     deliveryTracker,

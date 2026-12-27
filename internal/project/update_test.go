@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -292,6 +293,35 @@ func TestApplyUpdate(t *testing.T) {
 				"the release is kept, with the installer's lock, for the replacement")
 		})
 	}
+
+	t.Run("the update route checks the browser build before installing", func(t *testing.T) {
+		server, _ := teamServer(t)
+		updates := &fakeUpdates{}
+		updates.bind(server, "v0.5.0")
+		page := browserSession(t, server)
+		handler := server.Handler(http.NotFoundHandler())
+		request := func(token string) *http.Request {
+			r := httptest.NewRequest(http.MethodPost, server.state.Origin()+"/project/update",
+				strings.NewReader(`{"version":"0.5.1"}`))
+			r.Header.Set("Authorization", "Bearer "+token)
+			r.Header.Set("Content-Type", "application/json")
+			return r
+		}
+		fromEarlierPage := request(page.Session)
+		fromEarlierPage.Header.Set("Sec-Fetch-Site", "same-origin")
+		fromEarlierPage.Header.Set("Origin", server.state.Origin())
+		fromEarlierPage.Header.Set("Highbay-UI-Build", "earlier-page")
+		refused := httptest.NewRecorder()
+		handler.ServeHTTP(refused, fromEarlierPage)
+		assert.Equal(t, http.StatusConflict, refused.Code)
+		assert.Contains(t, refused.Body.String(), "ui_build_changed")
+		assert.Empty(t, updates.calls)
+
+		accepted := httptest.NewRecorder()
+		handler.ServeHTTP(accepted, request(server.management))
+		assert.Equal(t, http.StatusOK, accepted.Code)
+		assert.Equal(t, []string{"install 0.5.1", "prepare", "replace"}, updates.calls)
+	})
 
 	t.Run("replaces while the highbay update command holds the start lock", func(t *testing.T) {
 		updates := &fakeUpdates{startHeld: true}

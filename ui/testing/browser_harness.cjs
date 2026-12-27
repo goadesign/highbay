@@ -7386,9 +7386,11 @@ async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineB
   })`;
   const before = await evaluate(tab, readingPlace);
   if (!before.focused || before.words !== words) throw new Error("Could not establish the request draft");
+  const build = await evaluate(tab, `document.querySelector('meta[name="highbay-ui-build"]').content`);
   const added = await fetch(input.origin + "/changes/briefs", {
     method: "POST",
-    headers: { Authorization: tab.session, Origin: input.origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    headers: { Authorization: tab.session, Origin: input.origin, "Sec-Fetch-Site": "same-origin",
+      "Content-Type": "application/json", "Highbay-UI-Build": build },
     body: JSON.stringify({
       submission_key: "bfa08ea4-0134-412a-a293-000000000016",
       brief: "A different saved request arrived.",
@@ -7883,7 +7885,11 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     service: { type: "existing", value: { package_dir: "cmd/worker" } },
   };
   const refused = await evaluate(tab, `fetch(${JSON.stringify(startPath)}, {
-    method: "POST", headers: ${JSON.stringify({ Authorization: tab.session, "Content-Type": "application/json" })},
+    method: "POST", headers: {
+      Authorization: ${JSON.stringify(tab.session)},
+      "Content-Type": "application/json",
+      "Highbay-UI-Build": document.querySelector('meta[name="highbay-ui-build"]').content,
+    },
     body: JSON.stringify(${JSON.stringify(startPayload)}),
   }).then(async (response) => ({ status: response.status, message: await response.text() }))`);
   if (refused.status !== 422 || !refused.message.includes("fix the baseline tests")) {

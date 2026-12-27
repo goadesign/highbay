@@ -225,6 +225,7 @@ function workBriefPage() {
     adoption: { isOutputOpen: () => false, openImportPath: () => undefined },
     agents: { state: { installedChoices: options, options: null } },
     canAct: () => true,
+    needsReload: () => false,
     render() {},
     refresh: async () => true,
     rereadAfterAction: async () => true,
@@ -1083,7 +1084,7 @@ test("only the latest valid link can change the active project session or open a
     text: async () => JSON.stringify({ session, project_name: "orders", ui_build: "build", version: "(devel)", ...extra }),
   });
   const scopes = [];
-  const controller = module.exports.createSessionController(() => {}, (scope) => {
+  const controller = module.exports.createSessionController({ digest: "build", readPosts: new Set() }, () => {}, (scope) => {
     scopes.push(scope);
     return {
       render() {}, follow() {}, onSessionChanged() {}, pauseDocumentSaves() {},
@@ -1134,6 +1135,80 @@ test("only the latest valid link can change the active project session or open a
   assert.equal(remembered, "newer-sibling");
   assert.deepEqual(scopes, [original]);
   assert.equal(controller.state.session.session, "rotated");
+});
+
+test("an open page keeps reading after the server changes builds", async () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-session-controller.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const saved = new Map();
+  const window = {
+    localStorage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value),
+    },
+  };
+  const calls = [];
+  const module = { exports: {} };
+  const error = {
+    name: "ui_build_changed", id: "build-refusal", message: "Reload this page before sending changes.",
+    temporary: false, timeout: false, fault: false,
+  };
+  let serverBuild;
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports, window, URL, URLSearchParams,
+    fetch: async (path, input) => {
+      calls.push({ path, input });
+      if (path === "/project/browser-session") {
+        return {
+          status: 201,
+          headers: new Headers({ "Highbay-Draft-Scope": "a".repeat(64) }),
+          text: async () => JSON.stringify({
+            session: "same-session", project_name: "orders", ui_build: serverBuild, version: "v0.5.0",
+          }),
+        };
+      }
+      return {
+        status: path.endsWith("/defer") ? 409 : 404,
+        text: async () => JSON.stringify(error),
+      };
+    },
+  });
+  const createController = () => module.exports.createSessionController(
+    { digest: "document-build", readPosts: new Set(["get_studio_source_index"]) },
+    () => {},
+    () => ({
+      render() {}, follow() {}, onSessionChanged() {}, pauseDocumentSaves() {},
+      refresh: async () => false,
+    }),
+  );
+  const defer = { change_id: "request", request_revision: "revision" };
+
+  const rollback = createController();
+  serverBuild = "earlier-server";
+  await rollback.signIn("link");
+  assert.equal(rollback.state.buildChanged, true, "the first session answer cannot identify the loaded document");
+  const beforeBlockedWrite = calls.length;
+  assert.equal((await rollback.request("defer_proposal", defer)).status, 409);
+  assert.equal(calls.length, beforeBlockedWrite, "a known older server does not receive the change");
+  await rollback.request("get_studio_source_index", { target: { type: "head_commit", value: "commit" } });
+  await rollback.request("recover_brief_submission", { submission_key: "prior-attempt" });
+  assert.deepEqual(calls.slice(beforeBlockedWrite).map(({ input }) => input.method), ["POST", "GET"]);
+  assert.ok(calls.every(({ input }) => input.headers["Highbay-UI-Build"] === "document-build"));
+
+  const replaced = createController();
+  serverBuild = "document-build";
+  await replaced.signIn("link");
+  assert.equal(replaced.state.buildChanged, false);
+  const refused = await replaced.request("defer_proposal", defer);
+  assert.equal(refused.message, error.message);
+  assert.equal(refused.kind, "reload", "a compatibility refusal is distinct from an edit conflict");
+  assert.equal(replaced.state.buildChanged, true, "the server's refusal precedes any session probe");
+  assert.equal(replaced.state.session.session, "same-session");
+  const afterRefusal = calls.length;
+  await replaced.request("defer_proposal", defer);
+  assert.equal(calls.length, afterRefusal, "the earlier request was not sent again");
 });
 
 test("document autosaves retry the same input and chain later words to the saved edit", async () => {
@@ -1259,11 +1334,12 @@ test("document autosaves retry the same input and chain later words to the saved
   await settled();
   original.status(change, file).retry();
   original.pause();
-  answer(expired);
+  answer({ ok: false, kind: "reload", status: 409, message: "Reload before sending changes" });
   await settled();
+  assert.deepEqual(Array.from(original.documentTextAtRisk()), [], "the newer page can restore the saved edit and its key");
   active.write("Continue after recovery.");
   tick();
-  assert.deepEqual(sent.at(-1), uncertain, "a refused retry leaves the first delivery unknown");
+  assert.deepEqual(sent.at(-1), uncertain, "a refused retry from an earlier build leaves the first delivery unknown");
   answer({ ok: true, result: { update_id: "recovered" } });
   await settled();
   tick();
@@ -8644,6 +8720,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         rereadAfterAction: async () => true,
         render: () => renderNow(),
         canAct: () => true,
+        needsReload: () => false,
         visit: () => 1,
         announceStatus: () => {},
         onBriefAccepted: () => {},
@@ -9583,6 +9660,22 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
     await render({ availability: "available" });
     await React.act(() => held.click());
     assert.deepEqual([button() === held, events], [true, ["press", "submit"]]);
+
+    const { WorkspaceReloadContext, WorkspaceWriteButton } = bundleChannelModule("src/ui/workspace-recovery.tsx", new Map(), runtime);
+    const renderWorkspaceActions = (reload) => React.act(() => root.render(React.createElement(WorkspaceReloadContext.Provider, {
+      value: reload ? { message: "Reload before sending changes.", run() {} } : undefined,
+    },
+    React.createElement(WorkspaceWriteButton, { onClick: () => events.push("start") }, "Start"),
+    React.createElement(Button, { onClick: () => events.push("read") }, "View test results"))));
+    await renderWorkspaceActions(true);
+    const [start, evidence] = window.document.querySelectorAll("button");
+    events.length = 0;
+    await React.act(() => { start.click(); evidence.click(); });
+    assert.equal(start.disabled, true, "an old page cannot offer Start as an available action");
+    assert.deepEqual(events, ["read"], "an old page can still open saved evidence");
+    await renderWorkspaceActions(false);
+    await React.act(() => start.click());
+    assert.deepEqual(events, ["read", "start"], "the current page can start work");
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -14038,9 +14131,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  // An entry is a source path, or { contents } that re-exports several modules
+  // from one bundle so they share module state such as a React context.
   const bundleModule = (entry, globals = {}) => {
     const built = buildSync({
-      entryPoints: [path.join(dirname, entry)],
+      ...(typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
+        : { stdin: { contents: entry.contents, resolveDir: dirname, loader: "ts" } }),
       bundle: true,
       format: "cjs",
       platform: "node",
@@ -14193,13 +14289,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
-  const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const { WorkspaceActivity, WorkspaceReloadContext } = bundleModule({ contents: [
+    `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
+    `export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";`,
+  ].join("\n") });
   const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
-  const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const stoppedActivity = {
     showAgents: true,
     stageAgents: [],
     working: new Set(),
@@ -14215,10 +14314,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
-    agents: { state: idleActivity },
+    // An idle controller has no model action in flight, so Start is offered.
+    agents: { state: { ...idleActivity, pendingModelAction: null } },
     disabled: false,
     disconnected: false,
-  }));
+  };
+  const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, stoppedActivity));
   assert.match(stopped, /data-tone="stopped"/);
   assert.match(stopped, />Start</);
   // Beside its Start the line names only the agent: the grey dot and Start
@@ -14226,6 +14327,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(stopped, /class="activity-panel-line"><strong id="highbay-agents-subject">Architect<\/strong><\/span>/);
   assert.match(stopped, /aria-describedby="highbay-agents-subject"[^>]*>Start</, "Start names the agent it starts");
   assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
+  // On a page from an earlier build, Start sends a change, so it waits for Reload.
+  const staleStopped = renderToStaticMarkup(React.createElement(WorkspaceReloadContext.Provider, {
+    value: { message: "Reload this page before sending changes.", run() {} },
+  }, React.createElement(WorkspaceActivity, stoppedActivity)));
+  const startButton = (markup) => markup.match(/<button[^>]*>Start<\/button>/)?.[0] ?? "";
+  assert.deepEqual([startButton(stopped).includes(' disabled=""'), startButton(staleStopped).includes(' disabled=""')], [false, true],
+    "Start is available on the current page and waits for Reload on a page from an earlier build");
 
   // "New messages" ends the Agents box. With nobody working the box is a
   // quiet "Agents" toggle that never says that nobody is working.
@@ -14572,15 +14680,15 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const readUnknownReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: readUnknown }));
   assert.match(readUnknownReceipt, /Sent · Read status unavailable/);
 
-  // WorkspaceNotices keeps UpdateBanner and reload-required notices in normal
-  // flow without rendering the temporary reconnect strip (which WorkspaceBar
-  // owns inside sticky .workspace-top).
+  // Before the workspace loads, WorkspaceNotices keeps the reload instruction
+  // in normal flow. A loaded WorkspaceBar owns the sticky status strip.
   const noticeProps = {
     sessionStatus: "active", unsavedLines: [], fileNames: [], readError: { workspaceReplaced: false },
+    placements: [],
     openFailed: false, replacementLinkRejected: false,
     onOpenPendingLink: () => {}, onStayOnPage: () => {}, updateStatus: null, updateProgress: null,
-    selectedFileNames: [], disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
-    onReloadPage: () => {},
+    reloadInBar: false, disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
+    draftRecovery: { state: { dialog: null }, offerReload: () => {}, dismissReload: () => {}, confirmReload: () => {} },
   };
   const noticesWhenReconnecting = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: false }));
   assert.doesNotMatch(noticesWhenReconnecting, /Reconnecting to Highbay/,
@@ -14592,7 +14700,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     project: "Demo", disconnected: true, reconnecting: true, address: { kind: "project" },
     onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
   }));
-  assert.match(stickyBarReconnecting, /class="workspace-top" data-reconnecting="true"/);
+  assert.match(stickyBarReconnecting, /class="workspace-top"[\s\S]*recovery-banner" data-tone="reconnecting"/);
   assert.match(stickyBarReconnecting, /Reconnecting to Highbay/);
 
   // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
@@ -19581,7 +19689,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     id: "orders-dialog", open: true, title: "Set aside?", availability: "reconnecting", onClose: () => {},
     footer: React.createElement("button", null, "Set aside"),
   }, React.createElement("p", null, "Details")));
-  assert.match(reconnectingHtml, /<p class="highbay-modal-status" role="status"><strong>Reconnecting to Highbay…<\/strong> <span>Some actions are unavailable\.<\/span><\/p>/);
+  assert.match(reconnectingHtml, /<div class="highbay-modal-status" role="status"><strong>Reconnecting to Highbay…<\/strong> <span>Some actions are unavailable\.<\/span><\/div>/);
   assert.ok(
     reconnectingHtml.indexOf("highbay-modal-status") < reconnectingHtml.indexOf("highbay-modal-footer"),
     "ModalDialog renders reconnect status above the action footer",
@@ -25869,7 +25977,6 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(barHost.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]'), null);
           renderWorkspaceBar(true);
           assert.equal(observerCount, 1, "toggling reconnecting reuses WorkspaceBar's single ResizeObserver");
-          assert.equal(barHost.querySelector(".workspace-top")?.getAttribute("data-reconnecting"), "true");
           assert.match(barHost.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]')?.textContent ?? "",
             /Reconnecting to Highbay…[\s\S]*Some actions are unavailable\./);
           // Focused draft inside main covered by arriving reconnect strip is nudged into view once; recovery never jumps.
@@ -25919,15 +26026,21 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         try {
           React.act(() => noticesRoot.render(React.createElement(WorkspaceNotices, {
             sessionStatus: "active", unsavedLines: [], fileNames: [], readError: {},
+            placements: [{
+              operation: "defer_proposal", message: "Highbay kept the proposal for later.", dismiss: () => {},
+            }],
             openFailed: false, replacementLinkRejected: false, onOpenOtherProject: () => {},
             onStayOnPage: () => {}, updateStatus: {
               current_version: "v1.0.0", latest_version: "v1.1.0", update_available: true,
               can_auto_update: true, release_url: "https://example.invalid/v1.1.0",
             }, updateProgress: null, uiBuildChanged: false,
-            selectedFileNames: [], disabled: true, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {}, onReloadPage: () => {},
+            reloadInBar: false, disabled: true, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
+            draftRecovery: { state: { dialog: null }, offerReload: () => {}, dismissReload: () => {}, confirmReload: () => {} },
           })));
           assert.ok(barHost.querySelector("#highbay-update-banner"),
             "unrelated notices such as UpdateBanner remain in WorkspaceNotices");
+          assert.equal(barHost.querySelector("#placement-defer_proposal")?.textContent,
+            "Highbay kept the proposal for later.", "a confirmed save stays visible while Workspace reconnects");
           assert.equal(barHost.querySelector('[data-tone="reconnecting"]'), null,
             "WorkspaceNotices never renders the sticky reconnect strip");
         } finally {
@@ -29131,7 +29244,7 @@ test("person-facing copy removes internal plumbing words", () => {
 test("answers posted for the Architect quote its words and keep only typed words live", () => {
   const plain = (value) => JSON.parse(JSON.stringify(value));
   const { reviseAnswersMessage } = bundleForTest("src/workspace-route.ts");
-  const { unsentAnswerMessage } = bundleForTest("src/features/proposal/proposal-answer-drafts.ts");
+  const { proposalAnswerTextAtRisk, unsentAnswerMessage } = bundleForTest("src/features/proposal/proposal-answer-drafts.ts");
   const option = "Email @all waitlisted patrons";
   assert.deepEqual(plain(reviseAnswersMessage("holds", "rev-4", "q1", { type: "selected_option", value: option })), {
     to: "guide", text: "I chose this option.",
@@ -29146,6 +29259,9 @@ test("answers posted for the Architect quote its words and keep only typed words
     choice: "custom", words: "Yes, 48 hours, then release to the waitlist.",
   };
   const reference = "Earlier proposal question: /views?change=holds&revision=rev-3&version=saved&decision=hold_notice";
+  assert.equal(proposalAnswerTextAtRisk(draft.key, { ...draft,
+    attempt: { decision_key: draft.decisionKey, answer: { type: "selected_option", value: option } },
+  }), [question, option, draft.words].join("\n"), "draft recovery keeps the staged choice and the person's words");
   assert.deepEqual(plain(unsentAnswerMessage("holds", draft)), {
     to: "guide", text: draft.words,
     context: { type: "design_note", value: { reference, quotation: question } },

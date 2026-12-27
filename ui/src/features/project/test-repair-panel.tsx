@@ -2,7 +2,7 @@
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
 import {
-  Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, TechnicalDetails, useFocusOnRemoval, type ActionAvailability,
+  Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, TechnicalDetails, WorkspaceWriteButton, useFocusOnRemoval, type ActionAvailability,
 } from "../../ui";
 import type { RepairCheck, TestRepair } from "../../types";
 import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
@@ -256,7 +256,7 @@ export function TestRepairPanel({
             </Button>
           )}
           {showTopResume ? (
-            <Button
+            <WorkspaceWriteButton
               variant="secondary"
               disabled={busy}
               onClick={() => onResume(repair.base_commit)}
@@ -266,7 +266,7 @@ export function TestRepairPanel({
                 : repair.worker_action === "retry"
                   ? `Retry ${workName}`
                   : `Resume ${workName}`}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
           {canReviewFiles ? (
             <Button
@@ -279,13 +279,13 @@ export function TestRepairPanel({
             </Button>
           ) : null}
           {showTopDiscard ? (
-            <Button
+            <WorkspaceWriteButton
               variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
               {pending === "discard" ? "Discarding…" : `Discard ${workName}`}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
         </div>
       ) : null}
@@ -383,21 +383,21 @@ export function TestRepairPanel({
 
       {canApproveNow ? (
         <div className="adoption-actions">
-          <Button
+          <WorkspaceWriteButton
             variant="primary"
             disabled={busy || (needsConfirmation && !confirmed)}
             onClick={() => onApprove(repair.repair_id, candidate.commit, candidate.candidate_check.op_id)}
           >
             {pending === "approve" ? `Merging ${mergeName}…` : `Approve and merge ${mergeName}`}
-          </Button>
+          </WorkspaceWriteButton>
           {showDiscard ? (
-            <Button
+            <WorkspaceWriteButton
               variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
               {pending === "discard" ? "Discarding…" : `Discard ${workName}`}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
         </div>
       ) : null}
@@ -441,10 +441,10 @@ export function ReviewDiffNotice({ ref, problem, availability, hideBehindDiff, c
       <div className="repair-alert-row" ref={ref}>
         <span>{message}{action === "restore" && canReviewFiles ? " You can still review individual files." : null}</span>
         {action === "restore" || restoring ? (
-          <Button variant="secondary" availability={availability} busy={restoring} busyLabel="Restoring diff…"
+          <WorkspaceWriteButton variant="secondary" availability={availability} busy={restoring} busyLabel="Restoring diff…"
             data-checked-diff-action onClick={onRestore}>
             Restore diff
-          </Button>
+          </WorkspaceWriteButton>
         ) : action === "read" ? (
           <Button variant="secondary" availability={availability} data-checked-diff-action onClick={onRead}>
             Check restored diff

@@ -26,7 +26,7 @@ import { ServiceStartupReviewCard } from "./service-startup-review";
 import { VerificationFailureReply, type VerificationReplyActions } from "./verification-failure-reply";
 import {
   Alert, Badge, Button, CopyRecoveryDialog, FileReviewRows, Icon, LinkButton, ProgressChecklist, RoleAvatar,
-  WorkspaceLink, canFocusCopyRecovery, useCheckSettling, useFocusOnRemoval, writeClipboardText,
+  WorkspaceLink, WorkspaceWriteButton, canFocusCopyRecovery, useCheckSettling, useFocusOnRemoval, writeClipboardText,
 } from "../../ui";
 
 // BuildServiceDetailRow carries the data required to render one service slice detail pane.
@@ -384,14 +384,14 @@ export function BuildCopyReview({
       {instructions === "" ? null : <p>{instructions}{paused ? "" : " Then check again to resume."}</p>}
       {paused ? <p id={resumeHintID}>Resume the build before checking again.</p> : null}
       <div className="workspace-actions">
-        <Button variant={paused ? "secondary" : "primary"} busy={checking} aria-disabled={paused || busy || undefined}
+        <WorkspaceWriteButton variant={paused ? "secondary" : "primary"} busy={checking} aria-disabled={paused || busy || undefined}
           aria-describedby={paused ? resumeHintID : undefined} aria-label={checkLabel} data-copy-review-check=""
           onClick={() => {
             setCheckAttempt((attempt) => attempt + 1);
             onCheck();
           }}>
           {checking ? "Checking…" : "Check again"}
-        </Button>
+        </WorkspaceWriteButton>
         {onBrowse === undefined ? null : <Button variant="secondary" disabled={offline}
           onClick={(event) => onBrowse(event.currentTarget)}>
           {pathCount > paths.length ? "Browse changed files" : "Browse current files"}
@@ -826,7 +826,7 @@ export function BuildDetailPane({
       <Alert variant="warning" role="alert">
         <p>Automatic verification could not start: {autoVerifyFailure.reason}</p>
         {onVerifyNow === undefined ? null : (
-          <Button variant="primary" disabled={busy} onClick={onVerifyNow}>Run verification now</Button>
+          <WorkspaceWriteButton variant="primary" disabled={busy} onClick={onVerifyNow}>Run verification now</WorkspaceWriteButton>
         )}
       </Alert>
     ) : null}
@@ -867,7 +867,7 @@ function StartupRecovery({ failure, approved, serviceTitles, disabled, retry, me
         <strong>Start {failure.resource_kind === "dependency" ? "local " : ""}{resource}</strong>
         <Alert variant="warning" role="alert">
           <p>{startupFailureText(failure, resource)}</p>
-          {retry === undefined ? null : <Button variant="primary" disabled={disabled} onClick={retry}>Retry startup</Button>}
+          {retry === undefined ? null : <WorkspaceWriteButton variant="primary" disabled={disabled} onClick={retry}>Retry startup</WorkspaceWriteButton>}
         </Alert>
       </li>
       {failure.resource_kind === "dependency" && serviceNames.length > 0 ? <li>
@@ -931,8 +931,8 @@ function BuildWorkerControls({ role, activity, actions, wait, offline, busy, ser
         {role === undefined || actions === undefined ? null : <>
           <Button variant="secondary" disabled={disabled} onClick={() => actions.message(role)}>Message</Button>
           {restart !== undefined ? (
-            <Button variant="secondary" disabled={disabled || actions.restarting}
-              data-activity-recovery="" onClick={() => actions.restart(role)}>{restart}</Button>
+            <WorkspaceWriteButton variant="secondary" disabled={disabled || actions.restarting}
+              data-activity-recovery="" onClick={() => actions.restart(role)}>{restart}</WorkspaceWriteButton>
           ) : null}
         </>}
         {onReviewFiles === undefined ? null : (

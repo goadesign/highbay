@@ -10,9 +10,9 @@ import {
 import type { Outcome } from "../../transport";
 import { isAnswerChangeConflict } from "../../types";
 import type { AcceptedDecisionAnswer, AnswerChangeConflict, AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
-import { Button, Icon, ModalDialog, Popover, Textarea, WorkspaceLink, renderMessageMarkdown, type ActionAvailability } from "../../ui";
-import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel, reviewableUpdateAnswers, savedUpdateAnswers } from "../../workspace-route";
+import { Button, Icon, ModalDialog, Popover, Textarea, WorkspaceLink, WorkspaceWriteButton, renderMessageMarkdown, type ActionAvailability } from "../../ui";
+import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel, submittedAnswerLabel } from "../../review-labels";
+import { reviewableUpdateAnswers, savedUpdateAnswers } from "../../workspace-route";
 
 export interface ReceiptChoice {
   key: string;
@@ -50,21 +50,6 @@ export function proposalAnswerReview(
     ? draftConflict?.current_answer ?? (changedWhileEditing || previous === undefined ? saved : undefined)
     : undefined;
   return { attempted, draftConflict, pendingAnswerConflict, changedWhileEditing, currentAnswer };
-}
-
-// submittedAnswerLabel displays the choice that the person is about to send.
-export function submittedAnswerLabel(answer: DecisionSubmission["answer"]): string {
-  switch (answer.type) {
-    case "selected_option":
-    case "custom_answer":
-      return answer.value;
-    case "resolve_removal":
-      return decisionRemovalLabel[answer.value.action];
-    case "resolve_example":
-      return exampleReviewLabel[answer.value.action];
-    case "resolve_preserved":
-      return preservedReviewLabel[answer.value.action];
-  }
 }
 
 // receiptChoiceSelected marks a staged choice or the exact accepted choice
@@ -528,11 +513,11 @@ export function AnswerReceipt({
           ) : draft.check.state !== "current" ? null : draft.value.conflict !== undefined ? (
             <Button variant="primary" onClick={reviewDraftConflict}>Review saved answer</Button>
           ) : (
-            <Button variant="primary" availability={draftAvailability} busy={draft.sending}
+            <WorkspaceWriteButton variant="primary" availability={draftAvailability} busy={draft.sending}
               disabled={draft.value.words.trim() === "" && draft.value.attempt === undefined}
               onClick={() => void sendDraft()}>
               {draft.sending ? "Sending…" : "Send as a new answer"}
-            </Button>
+            </WorkspaceWriteButton>
           )}
           {hasProposalAnswerDraft(draft.value) || draft.value.saveProblem === "clear_storage" ? (
             <Button variant="ghost" disabled={draft.check.state === "checking" || draft.sending} onClick={discardDraft}>Discard draft</Button>

@@ -1,7 +1,7 @@
 // Stop and Restart for a first-use repository check, which Discover shows
 // beside the check they affect: the design dependency check or the tests.
 import React, { useId, useRef } from "react";
-import { Button, useFocusOnRemoval } from "../../ui";
+import { WorkspaceWriteButton, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
   dependencyCheckPurpose, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
@@ -65,7 +65,7 @@ export function RepositoryCheckButtons({
   return (
     <>
       {stop === undefined || onStop === undefined ? null : (
-        <Button
+        <WorkspaceWriteButton
           ref={recoverFocus}
           variant="secondary"
           disabled={disabled || (stopping ?? null) !== null}
@@ -73,10 +73,10 @@ export function RepositoryCheckButtons({
           onClick={() => onStop(stop)}
         >
           {stopping === "stop" ? "Stopping…" : checkActionLabels[stop.check].stop}
-        </Button>
+        </WorkspaceWriteButton>
       )}
       {restart === undefined || onRestart === undefined ? null : (
-        <Button
+        <WorkspaceWriteButton
           ref={(button) => {
             // A read can show the stopped check while its Stop is still in
             // flight: the focus waits until Restart can take it.
@@ -97,7 +97,7 @@ export function RepositoryCheckButtons({
           }}
         >
           {restarting === "restart" ? "Restarting…" : checkActionLabels[restart.check].restart}
-        </Button>
+        </WorkspaceWriteButton>
       )}
     </>
   );

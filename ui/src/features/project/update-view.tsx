@@ -1,9 +1,9 @@
 // update-banner.tsx renders Highbay's non-intrusive release update and UI-reload
 // banner at the top of the workspace and warns before selected files are lost.
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import type { UpdateStatusResult } from "../../types";
-import { Alert, Badge, Button, ModalDialog } from "../../ui";
+import { Alert, Badge, Button, WorkspaceWriteButton, canFocusCopyRecovery, CopyRecoveryText, ModalDialog, writeClipboardText } from "../../ui";
 
 // UpdateProgress tracks an explicit user-initiated self-update across install,
 // in-place server restart, readiness, conflict, and recoverable errors.
@@ -24,7 +24,6 @@ export interface UpdateBannerProps {
   // readBlocked is true while this page cannot read the workspace. After a
   // build change that usually means the server sends data this page predates.
   readBlocked: boolean;
-  selectedFileNames: string[];
   disabled: boolean;
   onInstall: () => void;
   onCheckRestart: (targetVersion: string) => void;
@@ -45,7 +44,7 @@ function safeHttpsUrl(url: string | undefined): string | null {
 }
 
 // formatVersion ensures release version labels start with a single leading "v".
-function formatVersion(version: string): string {
+export function formatVersion(version: string): string {
   return version.startsWith("v") ? version : "v" + version;
 }
 
@@ -57,13 +56,11 @@ export function UpdateBanner({
   progress,
   uiBuildChanged,
   readBlocked,
-  selectedFileNames,
   disabled,
   onInstall,
   onCheckRestart,
   onReload,
 }: UpdateBannerProps) {
-  const [confirmReload, setConfirmReload] = useState(false);
   const offerAvailable = available !== null && available.update_available ? available : null;
   if (progress === null && !uiBuildChanged && offerAvailable === null) {
     return null;
@@ -71,8 +68,7 @@ export function UpdateBanner({
 
   const busy = progress?.kind === "installing" || progress?.kind === "restarting";
   const ready = progress?.kind === "ready";
-  const showReload =
-    ready || progress?.kind === "conflict" || (progress === null && uiBuildChanged);
+  const showReload = !busy && (ready || progress?.kind === "conflict" || uiBuildChanged);
   const canAutoUpdate = offerAvailable?.can_auto_update ?? false;
   const releaseHref = safeHttpsUrl(offerAvailable?.release_url);
 
@@ -87,13 +83,14 @@ export function UpdateBanner({
   } else if (progress?.kind === "restarting") {
     message = "Waiting for Highbay " + formatVersion(progress.targetVersion) + " to restart…";
   } else if (progress?.kind === "ready") {
-    message = "Highbay " + formatVersion(progress.version) + " is running. Reload when you are ready.";
-  } else if (progress !== null) {
-    message = progress.message;
+    message = "Highbay " + formatVersion(progress.version) + " is running. " +
+      (uiBuildChanged ? "Reload this page before sending changes." : "Reload when you are ready.");
   } else if (uiBuildChanged) {
     message = readBlocked
       ? "Highbay was updated. Reload this page to continue."
-      : "The workspace has updated. Reload when you are ready.";
+      : "The workspace has updated. Reload this page before sending changes.";
+  } else if (progress !== null) {
+    message = progress.message;
   } else if (offerAvailable !== null) {
     const targetLabel = formatVersion(offerAvailable.latest_version);
     message = canAutoUpdate ? (
@@ -117,7 +114,7 @@ export function UpdateBanner({
     message = null;
   }
 
-  return <>
+  return (
     <Alert
       id="highbay-update-banner"
       variant={variant}
@@ -144,10 +141,7 @@ export function UpdateBanner({
         </div>
         <div className="highbay-toolbar-actions">
           {showReload ? (
-            <Button id="highbay-update-reload" variant="secondary" onClick={() => {
-              if (selectedFileNames.length > 0) setConfirmReload(true);
-              else onReload();
-            }}>
+            <Button id="highbay-update-reload" variant="secondary" onClick={onReload}>
               Reload
             </Button>
           ) : progress?.kind === "restart_failed" ? (
@@ -160,7 +154,7 @@ export function UpdateBanner({
               Check again
             </Button>
           ) : progress?.kind === "error" || canAutoUpdate ? (
-            <Button
+            <WorkspaceWriteButton
               id="highbay-update-install"
               variant="secondary"
               disabled={disabled || busy}
@@ -171,19 +165,63 @@ export function UpdateBanner({
                 : busy
                 ? "Updating…"
                 : "Update and restart"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
         </div>
       </div>
     </Alert>
-    <ModalDialog id="highbay-update-reload-confirmation" open={showReload && confirmReload && selectedFileNames.length > 0}
-      title="Reload with selected files?" description="Your draft text will be here after reload. Attach these files again before sending."
-      onClose={() => setConfirmReload(false)}
+  );
+}
+
+// ReloadDraft names the work that the draft owners cannot recover
+// from browser storage after this tab reloads.
+export interface ReloadDraft {
+  words: string;
+  files: string[];
+  checkRequest: boolean;
+}
+
+// ReloadDraftDialog keeps at-risk words available for copying and reminds
+// the person which selected files to attach when the new page opens.
+export function ReloadDraftDialog({ draft, onClose, onReload }: {
+  draft: ReloadDraft;
+  onClose: () => void;
+  onReload: () => void;
+}) {
+  const draftField = useRef<HTMLTextAreaElement>(null);
+  const [copyStatus, setCopyStatus] = useState<{ words: string; message: string }>();
+  const description = [
+    draft.checkRequest ? "Check whether Highbay saved your last request before you reload." : "",
+    draft.words === "" ? "" : "Copy the selected text before reloading.",
+    draft.files.length === 0 ? "" : "Attach these files again before sending.",
+  ].filter(Boolean).join(" ");
+  const title = draft.files.length > 0 ? "Reload with selected files?"
+    : draft.checkRequest ? "Reload before checking your request?" : "Reload with unsent text?";
+
+  async function copyDraft(opener: HTMLButtonElement) {
+    const previousFocus = opener.ownerDocument.activeElement;
+    const copied = await writeClipboardText(draft.words);
+    if (!opener.isConnected) return;
+    setCopyStatus({ words: draft.words, message: copied ? "Copied." : "Copy the text with your keyboard or browser controls." });
+    if (!copied && canFocusCopyRecovery(opener, previousFocus)) draftField.current?.focus();
+  }
+
+  return (
+    <ModalDialog id="highbay-update-reload-confirmation" open title={title} description={description}
+      initialFocus={draft.words === "" ? undefined : draftField}
+      onClose={onClose}
       footer={<>
-        <Button variant="primary" onClick={() => setConfirmReload(false)}>Keep editing</Button>
+        <Button variant="primary" onClick={onClose}>Keep editing</Button>
         <Button variant="secondary" onClick={onReload}>Reload</Button>
       </>}>
-      <ul>{selectedFileNames.map((name, index) => <li key={index}>{name}</li>)}</ul>
+      {draft.words === "" ? null : <>
+        <CopyRecoveryText label="Unsent text" text={draft.words} fieldRef={draftField} />
+        <div className="workspace-actions">
+          <Button variant="secondary" onClick={(event) => void copyDraft(event.currentTarget)}>Copy unsent text</Button>
+          <span role="status">{copyStatus?.words === draft.words ? copyStatus.message : ""}</span>
+        </div>
+      </>}
+      {draft.files.length === 0 ? null : <ul>{draft.files.map((name, index) => <li key={index}>{name}</li>)}</ul>}
     </ModalDialog>
-  </>;
+  );
 }

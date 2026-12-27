@@ -23,8 +23,6 @@ export type WorkspaceActionAvailability = ActionAvailability;
 export type AgentsTab = "activity" | "channel";
 export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 
-export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
-
 export type DesignNoteContext =
   | { kind: "correction"; version: Extract<CorrectionVersion, { kind: "discover" }>;
       target: DiscoverCorrectionTarget; replaces?: string }
@@ -131,14 +129,13 @@ export function proposalReviewArrival(proposal?: ChangeRevision): ProposalArriva
     { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision };
 }
 
-// completedProposalArrival names a saved deferral or the discard receipt for this Build visit.
+// completedProposalArrival tells this Build visit which update was discarded.
 export function completedProposalArrival(
   operation: OperationName, before: WorkspaceAddress, next: WorkspaceAddress,
   proposal: SelectedChangeContent["design"], openBuild: WorkspaceOverview["open_build"], from?: DOMRect,
 ): ProposalArrival | undefined {
   if (before.kind !== "change" || proposal === undefined) return;
   const { request_revision: revision, summary: title } = proposal.revision;
-  if (operation === "defer_proposal") return { kind: "deferred", changeID: before.id, revision, from };
   if (operation === "decline_revision" && openBuild !== undefined && showsOpenBuild(next, openBuild)) {
     return { kind: "discarded", changeID: before.id, revision, from, title, buildStartedAt: openBuild.started_at };
   }

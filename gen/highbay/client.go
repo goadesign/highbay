@@ -2190,13 +2190,9 @@ func (c *Client) ReportTestsFinished(ctx context.Context, p *ReportTestsFinished
 //   - "conflict" (type *goa.ServiceError): The proposed revision changed or has already been confirmed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) DeferProposal(ctx context.Context, p *ChangeRevision) (res *WorkspaceOverview, err error) {
-	var ires any
-	ires, err = c.DeferProposalEndpoint(ctx, p)
-	if err != nil {
-		return
-	}
-	return ires.(*WorkspaceOverview), nil
+func (c *Client) DeferProposal(ctx context.Context, p *ChangeRevision) (err error) {
+	_, err = c.DeferProposalEndpoint(ctx, p)
+	return
 }
 
 // AddToBuild calls the "add_to_build" endpoint of the "highbay" service.
@@ -2440,13 +2436,9 @@ func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (
 //   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RestoreSetAsideChange(ctx context.Context, p *BuildAgreement) (res *WorkspaceOverview, err error) {
-	var ires any
-	ires, err = c.RestoreSetAsideChangeEndpoint(ctx, p)
-	if err != nil {
-		return
-	}
-	return ires.(*WorkspaceOverview), nil
+func (c *Client) RestoreSetAsideChange(ctx context.Context, p *BuildAgreement) (err error) {
+	_, err = c.RestoreSetAsideChangeEndpoint(ctx, p)
+	return
 }
 
 // VerifyBuildTarget calls the "verify_build_target" endpoint of the "highbay"

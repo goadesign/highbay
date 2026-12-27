@@ -282,6 +282,7 @@ func (s *Server) Handler(application http.Handler) http.Handler {
 	mux := goahttp.NewMuxer()
 	endpoints := genproject.NewEndpoints(s)
 	server := genprojectserver.New(endpoints, mux, controlplane.StrictJSONRequestDecoder, goahttp.ResponseEncoder, nil, nil)
+	server.ApplyUpdate = controlplane.RequireBrowserPageBuild(server.ApplyUpdate)
 	genprojectserver.Mount(mux, server)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

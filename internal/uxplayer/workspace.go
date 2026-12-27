@@ -334,6 +334,7 @@ func (auth requestAuth) Do(req *http.Request) (*http.Response, error) {
 	if auth.origin != "" {
 		req.Header.Set("Origin", auth.origin)
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.Header.Set(controlplane.BrowserBuildHeader, controlplane.ViewsPageScriptSHA256)
 	}
 	if auth.program != "" {
 		req.Header.Set(project.ProgramHeader, auth.program)

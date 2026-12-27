@@ -2,7 +2,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Badge, Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
-  StageLead, StageRail, WorkspaceLink, WorkspaceStage, useFocusOnRemoval,
+  StageLead, StageRail, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, useFocusOnRemoval,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
@@ -288,13 +288,13 @@ export function BriefView({
   const planBlock = canPlanSaved && currentCommitShort !== undefined;
   const starting = start === "starting";
   const startButton = (
-    <Button ref={recoverFocus} variant="primary" availability={actionAvailability}
+    <WorkspaceWriteButton ref={recoverFocus} variant="primary" availability={actionAvailability}
       disabled={start === "held" || startChoiceRequired}
       busy={starting} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
       onClick={onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
     >
       {startSavedLabel}
-    </Button>
+    </WorkspaceWriteButton>
   );
   const actionResult = actionError === null ? null : <p className="workspace-error" role="alert">{actionError}</p>;
   const sendLabel = continueNotice ? "Ask for a design"
@@ -649,13 +649,13 @@ export function BriefView({
               )}
             </p>
             {savedServiceSelector}
-            <Button ref={recoverFocus} variant="secondary" availability={actionAvailability}
+            <WorkspaceWriteButton ref={recoverFocus} variant="secondary" availability={actionAvailability}
               disabled={start === "held" || startChoiceRequired}
               busy={starting} busyLabel="Planning…"
               onClick={onStartSaved}
             >
               {startSavedLabel}
-            </Button>
+            </WorkspaceWriteButton>
             {actionResult}
           </div>
         ) : null}
@@ -840,7 +840,7 @@ export function BriefView({
             ) : continueNotice ? (
               <p>Checks passed. The Architect can now draft a design for your review.</p>
             ) : null}
-            <Button
+            <WorkspaceWriteButton
               ref={recoverFocus}
               variant={blockedByTests ? "secondary" : "primary"}
               availability={actionAvailability}
@@ -849,7 +849,7 @@ export function BriefView({
               onClick={onSend}
             >
               {sendLabel}
-            </Button>
+            </WorkspaceWriteButton>
             {startBlock ? null : actionResult}
           </div>
         ) : null}

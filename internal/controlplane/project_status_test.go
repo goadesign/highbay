@@ -126,7 +126,9 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	team.personQuestions = questions
 	check("build", "The Architect needs your attention.", confirmed)
 	team.personQuestions = nil
-	restored, err := cp.RestoreSetAsideChange(user, agreement)
+	err = cp.RestoreSetAsideChange(user, agreement)
+	require.NoError(t, err)
+	restored, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, restored.SetAsideAgreements)
 	assert.Equal(t, []*genhighbay.BuildAgreement{agreement}, restored.ReadyAgreements)
@@ -157,7 +159,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	// build's step, and postponing that review gives the build's step back.
 	revision := proposeRevision(t, cp, confirmed.ChangeID, confirmed.RequestRevision, "Add a receipt after the refund.")
 	check("approve", "Answer the proposal’s questions.", confirmed)
-	_, err = cp.DeferProposal(user, &genhighbay.ChangeRevision{
+	err = cp.DeferProposal(user, &genhighbay.ChangeRevision{
 		ChangeID: confirmed.ChangeID, RequestRevision: revision.ProposedRevision.RequestRevision,
 	})
 	require.NoError(t, err)
@@ -241,7 +243,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	// Once its build is dropped the status follows the adopted agreement,
 	// which is set aside and asks nothing.
 	check("build", "", adopted)
-	assert.Len(t, team.calls, 26)
+	assert.Len(t, team.calls, 25)
 	for _, call := range team.calls {
 		assert.Equal(t, "read", call)
 	}

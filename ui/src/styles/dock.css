@@ -437,7 +437,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
 @media (max-width: 600px) {
   #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"][data-terminal]:not([hidden])) > #highbay-workspace-notices,
-  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > :not(.ui-dock, .workspace-top[data-reconnecting], dialog, [role="dialog"]) {
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > :not(.ui-dock, .workspace-top:has(> .recovery-banner), dialog, [role="dialog"]) {
     --dp-visibility: hidden;
     visibility: hidden;
   }
@@ -474,10 +474,9 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
     max-block-size: none;
   }
 
-  /* Only the temporary reconnect strip offsets the full-screen phone terminal;
-     frame.css pins .workspace-top[data-reconnecting] with its bar hidden so
-     --topbar-h equals the strip height and unrelated notices never offset it. */
-  #highbay-workspace-view:has(> .workspace-top[data-reconnecting]) .ui-dock[data-state="open"][data-terminal] {
+  /* The workspace status strip stays above the full-screen phone terminal.
+     frame.css hides the navigation bar there, so --topbar-h measures only the strip. */
+  #highbay-workspace-view:has(> .workspace-top > .recovery-banner) .ui-dock[data-state="open"][data-terminal] {
     position: fixed;
     inset: var(--topbar-h) 0 0;
     block-size: auto;

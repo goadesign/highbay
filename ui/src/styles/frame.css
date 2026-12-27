@@ -711,8 +711,8 @@ body {
 }
 
 @media (max-width: 600px) {
-  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > .workspace-top[data-reconnecting] { position: fixed; inset: 0 0 auto; z-index: 34; margin-inline-end: 0; }
-  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > .workspace-top[data-reconnecting] > .workspace-bar { display: none; }
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > .workspace-top:has(> .recovery-banner) { position: fixed; inset: 0 0 auto; z-index: 34; margin-inline-end: 0; }
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > .workspace-top:has(> .recovery-banner) > .workspace-bar { display: none; }
 }
 
 @media (max-width: 480px) {

@@ -36,6 +36,7 @@ export interface BriefControllerHost {
   rereadAfterAction: () => Promise<boolean | "outdated">;
   render: () => void;
   canAct: () => boolean;
+  needsReload: () => boolean;
   // visit names the page the person has open; it changes whenever they open
   // another page. A reply announces its success only on the visit that
   // pressed its action.
@@ -192,11 +193,22 @@ export function createBriefController(host: BriefControllerHost) {
   // shifts cleanly to secondary without moving controls.
   function planningDraftReady(workspace: WorkspaceOverview): boolean {
     const adoption = workspace.adoption;
-    if (adoption === undefined || adoptionBlocksStart(adoption)) return false;
+    if (adoption === undefined || adoptionBlocksStart(adoption) || host.needsReload()) return false;
     const decision = composerSubmissionDecision(adoption, state.draft.strategy, migrationHoldsComposer(workspace));
     if (!decision.planningOnFailed) return false;
     if (state.draft.attempted || state.draft.words.trim() === "" || state.files.length < state.draft.fileNames.length) return false;
     return launchPlan().unavailableRole === undefined;
+  }
+
+  // Reopening must restore this request's exact key and words. A prior
+  // uncertain submission also needs its attempted marker for lookup.
+  function briefDraftAtRisk() {
+    const saved = restoreBriefDraft(storageKey);
+    const same = saved.key === state.draft.key && saved.words === state.draft.words;
+    return {
+      words: same ? "" : state.draft.words,
+      checkRequest: state.draft.attempted && (!same || !saved.attempted),
+    };
   }
 
   // clearRequestErrors drops the failed replies when the person opens another
@@ -346,7 +358,7 @@ export function createBriefController(host: BriefControllerHost) {
     shown: WorkspaceAdoption | undefined,
     decision?: { strategy: BoundaryChoice; importCheckOpID: string },
   ) {
-    if (action !== null || !host.canAct()) return;
+    if (action !== null || !host.canAct() || (!state.draft.attempted && host.needsReload())) return;
     const adoption = host.getAdoption();
     // Only authorize the commit, action, and exact boundary check shown with
     // this button. Checking a previous submission never starts design or
@@ -391,6 +403,7 @@ export function createBriefController(host: BriefControllerHost) {
       const progress: BriefProgress = decision !== undefined
         ? "start"
         : composerSubmissionDecision(adoption, state.draft.strategy, false).progress;
+      if (host.needsReload()) return;
       const attempt = markAttempted(true);
       const result = useAdoptionStart
         ? await host.request("start_repository_brief", {
@@ -422,7 +435,7 @@ export function createBriefController(host: BriefControllerHost) {
     progress: SavedBriefProgress,
     importCheckOpID?: string,
   ) {
-    if (startPending(state.requestActions) || !host.canAct()) return;
+    if (startPending(state.requestActions) || !host.canAct() || host.needsReload()) return;
     const action = beginRequestAction(changeID, "start");
     if (action === undefined) return;
     const adoption = host.getAdoption() ?? host.getMigrationRecovery?.();
@@ -502,7 +515,7 @@ export function createBriefController(host: BriefControllerHost) {
     changeID: string, send: () => Promise<Outcome<unknown>>,
     settle?: (failure: Failure, reread: boolean) => string | null,
   ) {
-    if (!host.canAct()) return;
+    if (!host.canAct() || host.needsReload()) return;
     const action = beginRequestAction(changeID, "notify");
     if (action === undefined) return;
     const visit = host.visit();
@@ -588,7 +601,7 @@ export function createBriefController(host: BriefControllerHost) {
         draft={state.draft}
         files={state.files}
         saving={saving}
-        disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked))}
+        disabled={disabled || (!state.draft.attempted && (host.needsReload() || launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         savingForRepair={savingForRepair}
         existingRepository={adoption?.repository.commit !== undefined}
@@ -597,7 +610,7 @@ export function createBriefController(host: BriefControllerHost) {
         submittingLabel={submission.submittingLabel}
         startNotice={startNotice}
         startNoticeAction={startNoticeAction}
-        submitHint={submitHint}
+        submitHint={host.needsReload() && !state.draft.attempted ? "Reload before sending this request." : submitHint}
         reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}
             outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
@@ -660,6 +673,7 @@ export function createBriefController(host: BriefControllerHost) {
     state,
     hasUnsavedDraft,
     planningDraftReady,
+    briefDraftAtRisk,
     clearRequestErrors,
     setSavedServiceChoice,
     setSavedStrategyChoice,

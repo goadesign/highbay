@@ -1,5 +1,5 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, type PausableBuild } from "./features/build/build-view";
 import { SetAsideDialog, type SetAsideOutcome, type SetAsideSelection } from "./features/build/set-aside-dialog";
 import { SetAsideNotices, type SetAsideNotice } from "./features/build/set-aside-notice";
@@ -13,7 +13,7 @@ import { CheckedFileSourceContent } from "./features/project/checked-file-source
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
-import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
+import { ReloadDraftDialog, UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
@@ -21,7 +21,7 @@ import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
-  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
+  Select, TerminalPane, Textarea, WorkspaceReloadContext, WorkspaceWriteButton, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
 import { activeRepositoryChecks, baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
@@ -38,7 +38,9 @@ import type { Transport } from "./transport";
 import { phoneQuery, WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
+import type { createWorkspaceDraftRecovery } from "./workspace-draft-recovery";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
+import { PlacementNotices, type PlacementNotice } from "./workspace-placement-actions";
 import {
   proposalReviewArrival, stageKeyFor,
   type ProposalArrival, type SelectedChangeContent, type SessionStatus, type WorkspaceActionAvailability,
@@ -49,6 +51,7 @@ export interface WorkspaceNoticesProps {
   unsavedLines: string[];
   fileNames: string[];
   readError: { workspaceReplaced?: boolean } | null;
+  placements: readonly PlacementNotice[];
   otherProject?: string;
   openFailed: boolean;
   replacementLinkRejected: boolean;
@@ -57,19 +60,19 @@ export interface WorkspaceNoticesProps {
   updateStatus: UpdateStatusResult | null;
   updateProgress: UpdateProgress | null;
   uiBuildChanged: boolean;
-  selectedFileNames: string[];
+  reloadInBar: boolean;
   disabled: boolean;
   onInstallUpdate: () => void;
   onCheckUpdateRestart: (targetVersion: string) => void;
-  onReloadPage: () => void;
+  draftRecovery: Pick<ReturnType<typeof createWorkspaceDraftRecovery>, "state" | "offerReload" | "dismissReload" | "confirmReload">;
 }
 
 // WorkspaceNotices shows how to recover the workspace above the current view.
 export function WorkspaceNotices({
-  sessionStatus, unsavedLines, fileNames, readError, otherProject, openFailed,
+  sessionStatus, unsavedLines, fileNames, readError, placements, otherProject, openFailed,
   replacementLinkRejected, onOpenOtherProject, onStayOnPage,
-  updateStatus, updateProgress, uiBuildChanged, selectedFileNames, disabled,
-  onInstallUpdate, onCheckUpdateRestart, onReloadPage,
+  updateStatus, updateProgress, uiBuildChanged, reloadInBar, disabled,
+  onInstallUpdate, onCheckUpdateRestart, draftRecovery,
 }: WorkspaceNoticesProps) {
   const copyUnsent = useRef<HTMLButtonElement>(null);
   const readBlocked = sessionStatus === "active" && readError !== null;
@@ -91,6 +94,7 @@ export function WorkspaceNotices({
             Restore the original folder if prompted.</p>
         </div>
       ) : null}
+      <PlacementNotices notices={placements} />
       {otherProject !== undefined ? (
         <section id="highbay-pending-link" className="recovery-notice recovery-stack" role="status">
           <p>This link opens a different project, <strong>{otherProject}</strong>. Your work stays in this tab.</p>
@@ -112,17 +116,18 @@ export function WorkspaceNotices({
           <Button variant="ghost" onClick={onStayOnPage}>Dismiss</Button>
         </div>
       ) : null}
-      <UpdateBanner
+      {reloadInBar ? null : <UpdateBanner
         available={updateStatus}
         progress={updateProgress}
         uiBuildChanged={uiBuildChanged}
         readBlocked={readBlocked}
-        selectedFileNames={selectedFileNames}
         disabled={disabled}
         onInstall={onInstallUpdate}
         onCheckRestart={onCheckUpdateRestart}
-        onReload={onReloadPage}
-      />
+        onReload={draftRecovery.offerReload}
+      />}
+      {draftRecovery.state.dialog === null ? null : <ReloadDraftDialog draft={draftRecovery.state.dialog}
+        onClose={draftRecovery.dismissReload} onReload={draftRecovery.confirmReload} />}
     </>
   );
 }
@@ -352,7 +357,9 @@ export function WorkspaceOverlays({
     : session.draft_scope;
   const canSendInspectionLocally = newerProposal === undefined && (designNote?.words.trim() ?? "") !== "";
   const sendingInspectionQuestion = companionState.sendingDesignNote;
-  const canSubmitInspectionNow = actionAvailability === "available" && canSendInspectionLocally && !sendingInspectionQuestion;
+  // A page from an earlier build keeps the question and sends nothing until Reload.
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const canSubmitInspectionNow = actionAvailability === "available" && !requiresReload && canSendInspectionLocally && !sendingInspectionQuestion;
   const evidence = adoption.state.evidence;
   const finder = evidence !== null && "finder" in evidence ? evidence.finder : undefined;
   const reviewed = finder === undefined ? undefined : adoption.currentReviewFiles(finder);
@@ -531,7 +538,7 @@ export function WorkspaceOverlays({
         dismissible={!sendingInspectionQuestion}
         onClose={companion.closeDesignNote}
         footer={
-          <Button
+          <WorkspaceWriteButton
             variant="primary"
             type="submit"
             form="workspace-design-note-form"
@@ -540,7 +547,7 @@ export function WorkspaceOverlays({
             disabled={!canSendInspectionLocally}
           >
             {sendingInspectionQuestion ? "Sending…" : "Send to Architect"}
-          </Button>
+          </WorkspaceWriteButton>
         }
       >
         {designNote?.context.kind !== "inspection" ? null : (

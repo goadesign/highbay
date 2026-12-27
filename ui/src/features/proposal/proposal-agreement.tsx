@@ -2,7 +2,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Alert, Button, DesignCheckLocation, DetailPane, ExternalBranchRecoveryLink, Ledger, LedgerRow, LinkButton, ModalDialog,
-  WorkspaceLink, type DocumentEdits,
+  WorkspaceLink, WorkspaceWriteButton, type DocumentEdits,
 } from "../../ui";
 import { designCheckLines } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
@@ -192,23 +192,23 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const earlyConfirmLabel = buildEffect === "update_build" ? "Update build"
     : buildEffect === "agree_only" ? "Agree without review"
     : "Start build";
-  const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
+  const hold = !ready || onHold === undefined ? null : <WorkspaceWriteButton variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
     availability={availability} aria-describedby={describesAgree} onClick={onHold}>
     Agree for after this build
-  </Button>;
+  </WorkspaceWriteButton>;
   const preferHold = holdFirst && hold !== null;
   const agree = blocker !== undefined ? (
     <Button variant={prominent ? "primary" : "secondary"} disabled aria-describedby={blockerID}>
       {agreeLabel}
     </Button>
-  ) : ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
+  ) : ready ? <WorkspaceWriteButton variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     availability={availability} disabled={pending === undefined && launchUnavailable} busy={pending !== undefined}
     aria-describedby={describesAgree} onClick={() => onAgree()}>
     {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…" : agreeLabel}
-  </Button> : reviewing && reviewID !== undefined ? <Button variant="secondary" availability={availability} aria-describedby={describesAgree}
+  </WorkspaceWriteButton> : reviewing && reviewID !== undefined ? <WorkspaceWriteButton variant="secondary" availability={availability} aria-describedby={describesAgree}
     onClick={() => setControls({ ...controls, early: true, expanded: false })}>
     Agree without review
-  </Button> : null;
+  </WorkspaceWriteButton> : null;
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
   const walkFirst = !prominent && !preferHold;
@@ -222,8 +222,8 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     <div className="workspace-actions">
       {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate} variant={prominent ? "primary" : "accent"}>
         {admission.label}
-      </WorkspaceLink> : <Button variant="primary" availability={admission.availability}
-        busy={admission.retrying} busyLabel="Adding to build…" onClick={admission.onRetry}>Retry build now</Button>}
+      </WorkspaceLink> : <WorkspaceWriteButton variant="primary" availability={admission.availability}
+        busy={admission.retrying} busyLabel="Adding to build…" onClick={admission.onRetry}>Retry build now</WorkspaceWriteButton>}
       {admission.onAskArchitect === undefined ? null : <Button variant="ghost" onClick={admission.onAskArchitect}>Ask Architect</Button>}
     </div>
     {walkAction}
@@ -281,8 +281,8 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       title={earlyTitle}
       availability={availability}
       onClose={closeEarlyAgreement} footer={<>
-        <Button variant="secondary" availability={availability} disabled={launchUnavailable} aria-describedby={describesCoverage}
-          onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID); } }}>{earlyConfirmLabel}</Button>
+        <WorkspaceWriteButton variant="secondary" availability={availability} disabled={launchUnavailable} aria-describedby={describesCoverage}
+          onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID); } }}>{earlyConfirmLabel}</WorkspaceWriteButton>
         <Button variant="primary" onClick={closeEarlyAgreement}>Back to proposal</Button>
       </>}>
       <p>This accepts the proposal now. If the Skeptic reports findings later, you can read them in Validate.</p>

@@ -1,8 +1,7 @@
 // The current design question and a separate preview of each option’s effects.
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useContext, useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
-import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel } from "../../workspace-route";
+import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { sentenceEnd } from "../../domain/roles";
 import type {
@@ -11,7 +10,7 @@ import type {
   StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
-  Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink,
+  Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink, WorkspaceReloadContext,
   type QuestionDraft,
 } from "../../ui";
 
@@ -208,6 +207,8 @@ export function DecisionStepper({
   snapshot, questions, questionIdentity, activeKey, draft, draftSaveNotice, draftSource, answerField, edit, submissionNotice, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const cannotSend = disabled || (requiresReload && edit === undefined);
   const index = questions.findIndex((item) => item.key === activeKey);
   const active = questions[index];
   if (active === undefined) {
@@ -264,10 +265,10 @@ export function DecisionStepper({
                       ? " This proposal changes how it is checked." : ""}</>}
               </p>
               <div className="workspace-actions">
-                <Button variant="secondary" disabled={disabled}
+                <Button variant="secondary" disabled={cannotSend}
                   onClick={() => onAnswer({ ...active, key: review.previous.example_id },
                     { type: "resolve_example", value: { action: "keep" } })}>{exampleReviewLabel.keep}</Button>
-                <Button variant="secondary" disabled={disabled}
+                <Button variant="secondary" disabled={cannotSend}
                   onClick={() => onAnswer({ ...active, key: review.previous.example_id },
                     { type: "resolve_example", value: { action: "accept" } })}>
                   {review.change === "removed" ? exampleReviewLabel.acceptRemoval : exampleReviewLabel.accept}
@@ -289,10 +290,10 @@ export function DecisionStepper({
                 <strong>This proposal drops:</strong>{" "}{review.previous.text}
               </p>
               <div className="workspace-actions">
-                <Button variant="secondary" disabled={disabled}
+                <Button variant="secondary" disabled={cannotSend}
                   onClick={() => onAnswer({ ...active, key: review.previous.text },
                     { type: "resolve_preserved", value: { action: "keep" } })}>{preservedReviewLabel.keep}</Button>
-                <Button variant="secondary" disabled={disabled}
+                <Button variant="secondary" disabled={cannotSend}
                   onClick={() => onAnswer({ ...active, key: review.previous.text },
                     { type: "resolve_preserved", value: { action: "accept" } })}>{preservedReviewLabel.accept}</Button>
               </div>
@@ -331,7 +332,7 @@ export function DecisionStepper({
             <div className="workspace-actions">
               {responses.map((response) => <Button key={response.value.action}
                 variant={edit === undefined && response.value.action === "keep" ? "primary" : "secondary"}
-                aria-pressed={edit?.selected(response)} data-answer-choice disabled={disabled}
+                aria-pressed={edit?.selected(response)} data-answer-choice disabled={cannotSend}
                 onClick={() => onAnswer(active, response)}>{decisionRemovalLabel[response.value.action]}</Button>)}
             </div>
           </div>

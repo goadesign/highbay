@@ -1,8 +1,8 @@
 // A reply stays attached to the failed check and the Builder the person saw.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { attachmentError, encodeAttachments } from "../../domain/attachments";
 import type { TeamMessage, VerificationCheckLocation, VerificationRepairBuilder } from "../../types";
-import { Button, FileInput, Icon, LinkButton, SavedVerificationReply, Textarea } from "../../ui";
+import { Button, FileInput, Icon, LinkButton, SavedVerificationReply, Textarea, WorkspaceReloadContext } from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
 import {
   discardVerificationReplyDraft, hasVerificationReplyContent, readVerificationReplyDraft, verificationReplyDraftKey,
@@ -144,7 +144,9 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   const assigned = builder !== undefined && reply !== undefined && reply.builder.handle === builder.handle &&
     reply.builder.service_key === builder.service_key && reply.builder.generation === builder.generation;
   const recover = draft !== undefined && !sending && (!assigned || discarding);
-  const canSend = !actions.disabled && !sending && assigned &&
+  // A page from an earlier build keeps the reply and sends nothing until Reload.
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const canSend = !actions.disabled && !requiresReload && !sending && assigned &&
     draft !== undefined && (draft.words.trim() !== "" || draft.files.length > 0);
 
   // There is no composer without content or a current Builder. Close the empty

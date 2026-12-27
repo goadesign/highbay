@@ -29,7 +29,11 @@ func TestOpenViewsKeepsBrowserAuthorityPrivate(t *testing.T) {
 				}})
 				handler := NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return Principal{ID: "alice@example.com", Kind: kind}, nil })
 				response := httptest.NewRecorder()
-				handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/views/open", nil))
+				request := httptest.NewRequest(http.MethodPost, "/views/open", nil)
+				if kind == CallerUser {
+					request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+				}
+				handler.ServeHTTP(response, request)
 				allowed := kind == CallerUser || kind == CallerGuide
 				assert.Equal(t, allowed, called)
 				assert.NotContains(t, response.Body.String(), "private-browser-authority")

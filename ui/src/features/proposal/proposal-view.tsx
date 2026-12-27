@@ -1,10 +1,10 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useCallback, useId, useRef, useState } from "react";
+import React, { useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown, useNarrowViewport,
+  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
+  renderMessageMarkdown, useNarrowViewport, workspaceWriteAvailability,
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
@@ -33,7 +33,7 @@ import { ProposalCarriedAnswers } from "./proposal-carried-answers";
 import { ProposalFlows, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
 import { ProposalReviewRecovery, type ProposalReviewRecoveryProps } from "./proposal-review-recovery";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./review-record";
-import { finishInlineAnswer, proposalAnswerDrafts } from "./proposal-answer-drafts";
+import { finishInlineAnswer, proposalAnswerDrafts, type ReadInlineAnswerDrafts } from "./proposal-answer-drafts";
 import { AnswerReceipt, ReceiptEditorActions, ReceiptEditorNotice, proposalAnswerReview, receiptChoiceSelected,
   reviewSavedAnswerNotice, savedReceiptChoices, useAnswerEditorFocus, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
@@ -82,6 +82,7 @@ interface ProposalViewProps {
   // errorDetails is a server's own output for error, behind Technical details.
   errorDetails?: string;
   draft: StoredProposalAnswer;
+  observeInlineDrafts?: (read: ReadInlineAnswerDrafts) => () => void;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   onDraft: (draft: QuestionDraft, question: string, source?: SubmittedAnswerDraft) => StoredProposalAnswer | undefined;
@@ -120,12 +121,14 @@ export function ProposalView({
   draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
   questionsToAnswer, deferred, original, feedback,
   updateNotice, commitStart, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
-  availability, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
+  availability, error, errorDetails, draft, observeInlineDrafts, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, prominentAgreement = true, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
   const disabled = availability !== "available";
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const writes = workspaceWriteAvailability(availability, requiresReload);
   const [declining, setDeclining] = useState(false);
   // The one reading detail open beside the work, if any. Each detail link
   // toggles its kind; the rail pane replaces the rail's own content. The
@@ -200,6 +203,14 @@ export function ProposalView({
   const receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot);
   const answerStorage = (key: string, updateID?: string) =>
     proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, key, updateID);
+  useLayoutEffect(() => observeInlineDrafts?.((activeChange, activeRevision) => {
+    if (activeChange !== changeID || activeRevision !== revision.request_revision) return [];
+    const keys = new Set(questions.flatMap(({ key }) => {
+      const updateID = receiptChoices.get(key)?.updateID;
+      return updateID === undefined ? [answerStorage(key)] : [answerStorage(key), answerStorage(key, updateID)];
+    }));
+    return Object.entries(inlineDrafts).flatMap(([key, value]) => keys.has(key) ? [{ key, value }] : []);
+  }), [observeInlineDrafts, changeID, revision.request_revision, questions, receiptChoices, inlineDrafts, draftScope]);
   const loadDraft = (key: string) => inlineDrafts[key] ?? readProposalAnswer(key);
   const conflictedReceipts = [...receiptChoices.values()].filter(({ key, updateID }) =>
     updateID !== undefined && loadDraft(answerStorage(key, updateID)).conflict?.decision_key === key);
@@ -360,6 +371,7 @@ export function ProposalView({
       draftChoice(question.key, exactDraft, { ...activeDraft, attempt, previous: openEdit?.previous }, editingUpdate);
       return;
     }
+    if (requiresReload) return;
     const key = answerStorage(question.key);
     const saved = draftChoice(question.key, exactDraft, { ...activeDraft, attempt }, undefined, carriedDraft ?? exactDraft.earlier);
     const result = await onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key),
@@ -410,7 +422,7 @@ export function ProposalView({
   }
 
   async function saveEditedAnswer(against: AcceptedDecisionAnswer | undefined) {
-    if (disabled || attempted === undefined || activeQuestion === undefined || editingAnswer === undefined) return;
+    if (disabled || requiresReload || attempted === undefined || activeQuestion === undefined || editingAnswer === undefined) return;
     if (editingUpdate !== undefined && against === undefined) return;
     const submittedFrom = document.activeElement?.closest(".answer-receipt-editor") != null ? document.activeElement : null;
     if (openEdit !== undefined) setAnswerEdit(openEdit);
@@ -455,7 +467,7 @@ export function ProposalView({
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
     : onDefer === undefined ? undefined : (
       <div className="proposal-defer">
-        <Button variant="ghost" availability={availability} aria-describedby={deferNoteID} onClick={onDefer.run}>Not now</Button>
+        <Button variant="ghost" availability={writes} aria-describedby={deferNoteID} onClick={onDefer.run}>Not now</Button>
         <p id={deferNoteID} className="proposal-agreement-note">
           {replacingBuild ? "This update stays in Build" : "This proposal stays in Work"}{onDefer.leavesNeedsYou ? " and leaves Needs you." : "."}
         </p>
@@ -507,7 +519,7 @@ export function ProposalView({
         actions: <ReceiptEditorActions save={() => void saveEditedAnswer(currentAnswer ?? previous)} cancel={keepSavedAnswer}
           discard={activeDraftKey !== undefined && (hasProposalAnswerDraft(activeDraft) || activeDraft.saveProblem === "clear_storage")
             ? () => discardDraft(activeDraftKey) : undefined}
-          saveDisabled={disabled || attempted === undefined} taken={laterAnswer !== undefined}
+          saveDisabled={disabled || requiresReload || attempted === undefined} taken={laterAnswer !== undefined}
           replacing={currentAnswer !== undefined} pending={pendingAnswerConflict !== undefined || activeQuestion === undefined} />,
       }) }}
       onChange={(key) => {
@@ -550,7 +562,7 @@ export function ProposalView({
     <ModalDialog id="workspace-decline-proposal" open={declining && canDecline}
       title={replacingBuild ? "Discard this update?" : "Decline this proposal?"}
       availability={availability}
-      onClose={() => setDeclining(false)} footer={<Button variant="primary" availability={availability}
+      onClose={() => setDeclining(false)} footer={<Button variant="primary" availability={writes}
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
       <p>Continue with the design you already agreed to.</p>
     </ModalDialog>
@@ -743,7 +755,7 @@ export function ProposalView({
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
         {questionCard === null ? reviewLater : null}
-        {canDecline ? <Button variant="ghost" availability={availability} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
+        {canDecline ? <Button variant="ghost" availability={writes} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
       </>} />}
   </ProposalCarriedAnswers>;
   const decision = <>

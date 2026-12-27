@@ -1277,7 +1277,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	}))
 	defer server.Close()
 	transport := genhighbayhttp.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
-		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+		currentPageTestClient{server.Client()}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{
 		StartRepositoryBriefEndpoint:      transport.StartRepositoryBrief(),
 		StartSavedRepositoryBriefEndpoint: transport.StartSavedRepositoryBrief(),

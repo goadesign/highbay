@@ -311,7 +311,7 @@ paths:
             tags:
                 - highbay
             summary: restore_set_aside_change highbay
-            description: Return an agreement that was set aside to the waiting designs. The Architect checks it with earlier changes before it becomes eligible to enter a build.
+            description: Return an agreement that was set aside to the waiting designs. Success confirms that the exact agreement was restored. The Architect checks it with earlier changes before it becomes eligible to enter a build.
             operationId: highbay#restore_set_aside_change
             parameters:
                 - name: restore_set_aside_change_request_body
@@ -323,28 +323,8 @@ paths:
                         - change_id
                         - request_revision
             responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/WorkspaceOverview'
-                        required:
-                            - version
-                            - team
-                            - activity
-                            - designing
-                            - ready_proposals
-                            - ready_agreements
-                            - waiting_agreements
-                            - preparing_agreements
-                            - waiting_agreement_details
-                            - set_aside_agreements
-                            - checkable_merges
-                            - agreement_summaries
-                            - merged
-                            - has_current_design
-                            - waiting
-                            - unreadable
-                            - working_copy_updates
+                "204":
+                    description: No Content response.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -2276,7 +2256,7 @@ paths:
             tags:
                 - highbay
             summary: defer_proposal highbay
-            description: Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.
+            description: Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to. Success confirms that the requested deferral was saved.
             operationId: highbay#defer_proposal
             parameters:
                 - name: change_id
@@ -2294,28 +2274,8 @@ paths:
                     required:
                         - request_revision
             responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/WorkspaceOverview'
-                        required:
-                            - version
-                            - team
-                            - activity
-                            - designing
-                            - ready_proposals
-                            - ready_agreements
-                            - waiting_agreements
-                            - preparing_agreements
-                            - waiting_agreement_details
-                            - set_aside_agreements
-                            - checkable_merges
-                            - agreement_summaries
-                            - merged
-                            - has_current_design
-                            - waiting
-                            - unreadable
-                            - working_copy_updates
+                "204":
+                    description: No Content response.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:

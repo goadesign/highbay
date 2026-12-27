@@ -1,7 +1,7 @@
 // Anchored Needs you tray (Radix Popover) and 7 s auto-tucking Arrival Toast.
 // Both consume GetWorkspace.Waiting without duplicating eligibility rules
 // or pushing down the active screen (CLS = 0, DeltaX = 0).
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
 import { describeActivitySubject, questionActivitySubject } from "../domain/activity";
 import {
@@ -18,6 +18,7 @@ import { Icon } from "./icon";
 import { isNarrowEditableFocused } from "./motion";
 import { useOpenListOrder } from "./open-list-order";
 import { Badge, Button, LinkButton } from "./primitives";
+import { WorkspaceReloadContext, WorkspaceWriteButton } from "./workspace-recovery";
 import { renderProseWithMentions, RoleAvatar } from "./team-activity";
 import { WorkspaceLink } from "./workspace-bar";
 
@@ -88,6 +89,7 @@ export function NeedsYouTray({
   onRetry,
 }: NeedsYouTrayProps) {
   const portalContainer = useDialogPortalContainer();
+  const reload = useContext(WorkspaceReloadContext);
   const [bumping, setBumping] = useState(false);
   const prevCountRef = useRef<number | null>(null);
   const suppressCloseFocusRef = useRef(false);
@@ -179,8 +181,8 @@ export function NeedsYouTray({
           <div className="needs-you-tray-body">
             {reviewCount === 0 && unreadable.length === 0 ? (
               <div className="needs-you-tray-empty">
-                <strong>All caught up</strong>
-                {disconnected ? <p>Reconnect to check for new requests.</p> : null}
+                <strong>{disconnected && reload !== undefined ? "No pending requests when last checked" : "All caught up"}</strong>
+                {disconnected && reload === undefined ? <p>Reconnect to check for new requests.</p> : null}
               </div>
             ) : null}
             {reviewCount > 0 ? (
@@ -265,14 +267,14 @@ export function NeedsYouTray({
                           >
                             Reply
                           </Button>
-                          <Button
+                          <WorkspaceWriteButton
                             variant="ghost"
                             aria-label="Dismiss from Needs you"
                             disabled={disabled || disconnected || dismissing}
                             onClick={() => onDismissQuestion(question.question_id)}
                           >
                             {dismissing ? "Dismissing…" : "Dismiss"}
-                          </Button>
+                          </WorkspaceWriteButton>
                         </div>
                         {dismissal?.state === "failed" ? (
                           <p className="workspace-error needs-you-tray-error" role="alert">{dismissal.message}</p>
@@ -571,14 +573,14 @@ export function ArrivalToast({
           <Button variant="primary" disabled={disabled} onClick={() => onReply(request)}>
             Reply
           </Button>
-          <Button
+          <WorkspaceWriteButton
             variant="ghost"
             aria-label="Remove from Needs you"
             disabled={disabled || dismissal?.state === "pending"}
             onClick={() => onDismiss(request.question_id)}
           >
             {dismissal?.state === "pending" ? "Removing…" : "Remove from Needs you"}
-          </Button>
+          </WorkspaceWriteButton>
         </div>
         {extraCount > 0 ? (
           <LinkButton variant="quiet" onClick={onOpenTray}>

@@ -884,6 +884,7 @@ func httpCall(t *testing.T, base, token, method, path, body string) (int, string
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	raw, err := io.ReadAll(resp.Body)

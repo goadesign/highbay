@@ -54,7 +54,7 @@
 /* While an open modal renders its own reconnect status strip, keep the bar's
    reconnect strip height so --topbar-h never shifts on close, without visually
    repeating the notice behind the dialog. */
-body:has(dialog.highbay-modal[open] .highbay-modal-status) .workspace-top > .recovery-banner[data-tone="reconnecting"] { visibility: hidden; }
+body:has(dialog.highbay-modal[open] .highbay-modal-status) .workspace-top > .recovery-banner { visibility: hidden; }
 #highbay-workspace-view { display: flex; flex: 1 1 auto; flex-direction: column; min-block-size: 0; }
 
 /* Status & Role Dots and Circular Role Avatars (DDD .hb-who) */

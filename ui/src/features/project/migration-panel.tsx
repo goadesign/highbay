@@ -2,7 +2,7 @@
 // and exact accepted-migration Story verification report sheet for Discover.
 import React, { useId, useRef } from "react";
 import {
-  Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink, useFocusOnRemoval, type ActionAvailability,
+  Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink, WorkspaceWriteButton, useFocusOnRemoval, type ActionAvailability,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
@@ -366,7 +366,7 @@ export function RepositoryMigrationPanel({
             </WorkspaceLink>
           ) : null}
           {showServiceAction && serviceCheck?.onRetry !== undefined ? (
-            <Button
+            <WorkspaceWriteButton
               variant="primary"
               aria-describedby={serviceCheck.notice === undefined ? undefined : serviceNoticeID}
               disabled={busy || serviceCheck.start !== "ready"}
@@ -377,10 +377,10 @@ export function RepositoryMigrationPanel({
                 : serviceCheck.action === "retry_design_dependencies" ? "Retry dependency check"
                   : serviceCheck.action === "check_design_dependencies" ? "Check design dependencies"
                     : serviceCheck.action === "retry_service_imports" ? "Retry boundary check" : "Check service boundaries"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
           {showStop && serviceCheck.onStop !== undefined ? (
-            <Button
+            <WorkspaceWriteButton
               ref={recoverFocus}
               variant="secondary"
               aria-describedby={serviceCheck.running !== undefined ? runningCheckStopDescription(serviceNoticeID)
@@ -389,7 +389,7 @@ export function RepositoryMigrationPanel({
               onClick={serviceCheck.onStop}
             >
               {serviceCheck.stopping === true ? "Stopping…" : "Stop dependency check"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
           {showFeatureLink ? (
             <WorkspaceLink
@@ -403,7 +403,7 @@ export function RepositoryMigrationPanel({
             </WorkspaceLink>
           ) : null}
           {showRetryButton ? (
-            <Button
+            <WorkspaceWriteButton
               ref={recoverFocus}
               variant="primary"
               disabled={busy || (migrationActionPending != null && migrationActionPending !== "resume")}
@@ -412,10 +412,10 @@ export function RepositoryMigrationPanel({
               onClick={() => onRetryArchitect(migration.migration_change_id)}
             >
               Send to Architect
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
           {readyToPlan ? (
-            <Button
+            <WorkspaceWriteButton
               ref={recoverFocus}
               variant="primary"
               disabled={busy || (migrationActionPending != null && migrationActionPending !== "continue")}
@@ -424,33 +424,33 @@ export function RepositoryMigrationPanel({
               onClick={() => onContinue(migration.feature_change_id ?? migration.migration_change_id, migration.starting_commit)}
             >
               Request migration plan
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
           {migration.can_stop ? (
-            <Button ref={recoverFocus} variant="secondary" disabled={busy || (migrationActionPending != null && migrationActionPending !== "stop")}
+            <WorkspaceWriteButton ref={recoverFocus} variant="secondary" disabled={busy || (migrationActionPending != null && migrationActionPending !== "stop")}
               busy={migrationActionPending === "stop"} busyLabel="Stopping…"
-              onClick={() => onStopMigration(migration.migration_change_id)}>Stop migration</Button>
+              onClick={() => onStopMigration(migration.migration_change_id)}>Stop migration</WorkspaceWriteButton>
           ) : null}
           {showCleanupChoice ? (
             <>
-              <Button
+              <WorkspaceWriteButton
                 variant="primary"
                 disabled={busy}
                 onClick={() => onStartCleanup(migration.migration_change_id)}
               >
                 {pending === "start" ? "Starting cleanup…" : "Clean up legacy code"}
-              </Button>
-              <Button
+              </WorkspaceWriteButton>
+              <WorkspaceWriteButton
                 variant="secondary"
                 disabled={busy}
                 onClick={() => onSkipCleanup(migration.migration_change_id)}
               >
                 {pending === "skip" ? "Keeping legacy code…" : "Keep legacy code"}
-              </Button>
+              </WorkspaceWriteButton>
             </>
           ) : null}
           {showTopResume && activeCleanup !== undefined ? (
-            <Button
+            <WorkspaceWriteButton
               variant="secondary"
               disabled={busy}
               onClick={() => onStartCleanup(migration.migration_change_id)}
@@ -460,7 +460,7 @@ export function RepositoryMigrationPanel({
                 : activeCleanup.worker_action === "retry"
                   ? "Retry cleanup"
                   : "Resume cleanup"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
           {canReviewFiles && retainedCleanup !== undefined ? (
             <Button
@@ -473,13 +473,13 @@ export function RepositoryMigrationPanel({
             </Button>
           ) : null}
           {showTopDiscard && activeCleanup !== undefined ? (
-            <Button
+            <WorkspaceWriteButton
               variant="ghost"
               disabled={busy}
               onClick={() => onDiscardCleanup(activeCleanup.cleanup_id)}
             >
               {pending === "discard" ? "Discarding…" : "Discard cleanup"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
         </div>
       ) : null}
@@ -563,21 +563,21 @@ export function RepositoryMigrationPanel({
 
       {canApproveCleanup && activeCleanup !== undefined ? (
         <div className="adoption-actions">
-          <Button
+          <WorkspaceWriteButton
             variant="primary"
             disabled={busy || (needsConfirmation && !confirmed)}
             onClick={() => onApproveCleanup(activeCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
           >
             {pending === "approve" ? "Applying cleanup…" : "Approve and apply cleanup"}
-          </Button>
+          </WorkspaceWriteButton>
           {showCleanupDiscard ? (
-            <Button
+            <WorkspaceWriteButton
               variant="ghost"
               disabled={busy}
               onClick={() => onDiscardCleanup(activeCleanup.cleanup_id)}
             >
               {pending === "discard" ? "Discarding…" : "Discard cleanup"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
         </div>
       ) : null}

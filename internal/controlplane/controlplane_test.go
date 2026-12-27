@@ -1067,6 +1067,7 @@ func TestUnchangedConfirmationFromAnotherSessionKeepsRevision(t *testing.T) {
 		require.NoError(t, err)
 		request.Header.Set("Authorization", "Bearer "+token)
 		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 		response, err := srv.Client().Do(request)
 		require.NoError(t, err)
 		defer response.Body.Close()

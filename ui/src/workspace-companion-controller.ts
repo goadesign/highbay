@@ -209,6 +209,12 @@ export function createCompanionController(host: CompanionControllerHost) {
     host.render();
   }
 
+  // A reload can reopen the note's words only from its own design address.
+  function designNoteTextAtRisk(): string {
+    const note = state.designNote;
+    return note === null || storedValue(note.key) === note.words ? "" : note.words;
+  }
+
   async function sendDesignNote() {
     const note = state.designNote;
     if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
@@ -485,6 +491,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     openDesignNote,
     draftDesignNote,
     closeDesignNote,
+    designNoteTextAtRisk,
     sendDesignNote,
     showDesignUpdates,
     toggleDesignUpdates,

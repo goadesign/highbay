@@ -3,11 +3,11 @@
 // check reads as quiet, a late answer as late, and a lost connection as lost.
 // Only these parts subscribe to the contact, so its updates render nothing
 // else.
-import React, { useCallback, useLayoutEffect, useRef } from "react";
+import React, { useCallback, useContext, useLayoutEffect, useRef } from "react";
 import { adoptionReadinessBadge, runningCheckFor, type RepositoryCheck } from "../../domain/adoption";
 import { runningCheckBadge, runningCheckReport, staleCheckWait } from "../../domain/check-progress";
 import type { RunningRepositoryCheck, WorkspaceAdoption } from "../../types";
-import { Badge } from "../../ui";
+import { Badge, WorkspaceReloadContext } from "../../ui";
 import { contactTime, useCheckContactState, useServerContact, type ServerContact } from "../../server-contact";
 
 // RepositoryReadinessBadge shows the readiness of the current checkout.
@@ -33,8 +33,10 @@ export function RunningCheckBadge({ running, label = "Running" }: {
   running: RunningRepositoryCheck;
   label?: string;
 }) {
-  const badge = runningCheckBadge(running, useCheckContactState(running.op_id), label);
-  return <Badge variant={badge.variant}>{badge.label}</Badge>;
+  const reload = useContext(WorkspaceReloadContext);
+  const contact = useCheckContactState(running.op_id);
+  const badge = runningCheckBadge(running, contact, label);
+  return <Badge variant={badge.variant}>{reload !== undefined && contact === "reconnecting" ? "Last known" : badge.label}</Badge>;
 }
 
 // RunningCheckNotice says what Highbay observed of the running check, kept
@@ -81,8 +83,10 @@ export function RunningCheckNotice({
   const contact = checkContact(useServerContact(), running);
   const reconnecting = contact?.state === "reconnecting";
   const progress = running === undefined ? undefined : runningCheckReport(running, reconnecting).sentence;
-  const wait = reconnecting ? holds === undefined ? "Reconnecting to Highbay." : "Stop is available after reconnecting."
-    : contact?.state === "stale" ? staleCheckWait : undefined;
+  const reload = useContext(WorkspaceReloadContext);
+  const wait = contact?.state === "stale" ? staleCheckWait
+    : !reconnecting || reload !== undefined ? undefined
+    : holds === undefined ? "Reconnecting to Highbay." : "Stop is available after reconnecting.";
   const status = outdated ?? [label, progress, wait].filter(Boolean).join(" ");
   // The time is the page's last answer from Highbay that confirmed what it
   // shows, not the check's last report: a quiet check keeps its count.

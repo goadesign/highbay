@@ -928,7 +928,7 @@ func NewHTTPHandler(svc ObservedService, auth RequestAuthenticator) http.Handler
 	)
 	httpServer.AttachRoleTerminal = terminalUpgradeOnly(httpServer.AttachRoleTerminal)
 	httpServer.ReadCheckOutput = browserCheckOutput(httpServer.ReadCheckOutput)
-	genhighbayhttp.Mount(mux, httpServer)
+	genhighbayhttp.Mount(browserChangeMounts{Muxer: mux, routes: httpServer.Mounts}, httpServer)
 
 	mcpAdapter := genmcpadapter.NewMCPAdapter(endpoints, &genmcpadapter.MCPAdapterOptions{
 		ErrorMapper: mapMCPRefusal,

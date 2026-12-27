@@ -38,6 +38,10 @@ var viewsPageScriptSource = viewsPageScriptSourceOf(viewsPageHTML)
 // replaced the one it was loaded from.
 var ViewsPageScriptSHA256 = strings.TrimSuffix(strings.TrimPrefix(viewsPageScriptSource, "'sha256-"), "'")
 
+// viewsPageStart holds the small document prefix with its build information.
+// viewsPageRest shares the embedded bytes, including the untouched script.
+var viewsPageStart, viewsPageRest = viewsPageDocument(viewsPageHTML)
+
 // ViewsPage returns the handler for the views page. The composition root
 // mounts it at exact GET /views without a credential, behind the project
 // server's address and browser-mark checks, which also mark every response
@@ -47,10 +51,26 @@ func ViewsPage() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", viewsPagePolicy(r.Host))
-		if _, err := io.WriteString(w, viewsPageHTML); err != nil {
+		if _, err := io.WriteString(w, viewsPageStart); err != nil {
+			otel.Handle(err)
+			return
+		}
+		if _, err := io.WriteString(w, viewsPageRest); err != nil {
 			otel.Handle(err)
 		}
 	})
+}
+
+// viewsPageDocument stamps the exact script's digest outside that script
+// and gives the page the server's read POST operations, once at startup.
+func viewsPageDocument(page string) (string, string) {
+	start, rest, ok := strings.Cut(page, "<head>\n")
+	if !ok {
+		panic("controlplane: views.html does not hold its generated head")
+	}
+	return start + "<head>\n" +
+		`  <meta name="highbay-ui-build" content="` + ViewsPageScriptSHA256 +
+		`" data-read-posts="` + strings.Join(browserReadPosts, " ") + `" />` + "\n", rest
 }
 
 // viewsPageScriptSourceOf returns the Content-Security-Policy source for

@@ -3,7 +3,8 @@ export {
   Alert, Badge, Button, Checkbox, ExternalBranchRecoveryLink, FileInput, LinkButton, RECONNECTING_NOTICE, Textarea, TextInput,
   type ActionAvailability,
 } from "./primitives";
-export { CopyRecoveryDialog, canFocusCopyRecovery, writeClipboardText } from "./clipboard-recovery";
+export { CopyRecoveryDialog, CopyRecoveryText, canFocusCopyRecovery, writeClipboardText } from "./clipboard-recovery";
+export { WorkspaceReloadContext, WorkspaceWriteButton, workspaceWriteAvailability } from "./workspace-recovery";
 export { Select, type SelectOption } from "./select";
 export { useOpenListOrder } from "./open-list-order";
 export { useFocusOnRemoval } from "./focus-on-removal";

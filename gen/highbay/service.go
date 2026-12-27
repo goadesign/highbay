@@ -872,8 +872,8 @@ type Service interface {
 	ReportTestsFinished(context.Context, *ReportTestsFinishedPayload) (res *TestWriterAssignmentOutcome, err error)
 	// Take the exact proposal and its open questions out of Needs you so the owner
 	// can review it later. The proposal stays available to read, answer, and agree
-	// to.
-	DeferProposal(context.Context, *ChangeRevision) (res *WorkspaceOverview, err error)
+	// to. Success confirms that the requested deferral was saved.
+	DeferProposal(context.Context, *ChangeRevision) (err error)
 	// Add an ordered prefix of the waiting agreements to the build. Highbay checks
 	// the exact agreements and the newest accepted target, then saves the new
 	// target before carrying work to it. Starting without an open build takes the
@@ -931,9 +931,10 @@ type Service interface {
 	// return to the Architect for reconciliation. Setting aside the last agreement
 	// ends the build and keeps its working copies and commits.
 	SetAsideChange(context.Context, *SetAsideChangePayload) (res *SetAsideChangeResult, err error)
-	// Return an agreement that was set aside to the waiting designs. The Architect
-	// checks it with earlier changes before it becomes eligible to enter a build.
-	RestoreSetAsideChange(context.Context, *BuildAgreement) (res *WorkspaceOverview, err error)
+	// Return an agreement that was set aside to the waiting designs. Success
+	// confirms that the exact agreement was restored. The Architect checks it with
+	// earlier changes before it becomes eligible to enter a build.
+	RestoreSetAsideChange(context.Context, *BuildAgreement) (err error)
 	// Start a new verification of the exact current assembled target selected by
 	// the owner. Highbay chooses the candidate and accepted tests, records the
 	// run, and continues it if the browser disconnects.

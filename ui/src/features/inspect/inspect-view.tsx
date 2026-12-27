@@ -10,7 +10,7 @@ import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown, type AgreedDiagramExport,
+  WorkspaceWriteButton, renderMessageMarkdown, type AgreedDiagramExport,
 } from "../../ui";
 import type { Transport } from "../../transport";
 import type { EmbeddedDesignChanges, StudioChange, StudioDesignDiagnostic, StudioSnapshot } from "../../types";
@@ -372,9 +372,9 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                 {editing ? "Finish arranging" : "Arrange layout"}
               </Button>
               {draft === null && !snapshot.baseline_layout_dirty ? null : (
-                <Button variant="primary" disabled={editor.saving} onClick={() => editor.onSave(view.view_key)}>
+                <WorkspaceWriteButton variant="primary" disabled={editor.saving} onClick={() => editor.onSave(view.view_key)}>
                   {editor.saving ? "Saving…" : "Save layout"}
-                </Button>
+                </WorkspaceWriteButton>
               )}
               {editor.error === null ? null : <p role="alert">{editor.error}</p>}
             </div>

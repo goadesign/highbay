@@ -1517,7 +1517,7 @@ func NewReportTestsFinishedEndpoint(s Service) goa.Endpoint {
 func NewDeferProposalEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ChangeRevision)
-		return s.DeferProposal(ctx, p)
+		return nil, s.DeferProposal(ctx, p)
 	}
 }
 
@@ -1634,7 +1634,7 @@ func NewSetAsideChangeEndpoint(s Service) goa.Endpoint {
 func NewRestoreSetAsideChangeEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*BuildAgreement)
-		return s.RestoreSetAsideChange(ctx, p)
+		return nil, s.RestoreSetAsideChange(ctx, p)
 	}
 }
 

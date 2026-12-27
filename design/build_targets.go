@@ -347,14 +347,13 @@ var SetAsideChangeResult = Type("SetAsideChangeResult", func() {
 // buildTargetMethods declares the owner's entry point into a continuous build.
 func buildTargetMethods() {
 	Method("defer_proposal", func() {
-		Description("Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.")
+		Description("Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to. Success confirms that the requested deferral was saved.")
 		Payload(ChangeRevision)
-		Result(WorkspaceOverview)
 		Error("not_found", ErrorResult, "The named Change Card does not exist.")
 		Error("conflict", ErrorResult, "The proposed revision changed or has already been confirmed.")
 		HTTP(func() {
 			POST("/changes/{change_id}/defer")
-			Response(StatusOK)
+			Response(StatusNoContent)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 		})
@@ -702,14 +701,13 @@ func buildTargetMethods() {
 	})
 
 	Method("restore_set_aside_change", func() {
-		Description("Return an agreement that was set aside to the waiting designs. The Architect checks it with earlier changes before it becomes eligible to enter a build.")
+		Description("Return an agreement that was set aside to the waiting designs. Success confirms that the exact agreement was restored. The Architect checks it with earlier changes before it becomes eligible to enter a build.")
 		Payload(BuildAgreement)
-		Result(WorkspaceOverview)
 		Error("not_found", ErrorResult, "The agreement could not be found.")
 		Error("conflict", ErrorResult, "The named agreement is no longer set aside.")
 		HTTP(func() {
 			POST("/build/set-aside/restore")
-			Response(StatusOK)
+			Response(StatusNoContent)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 		})

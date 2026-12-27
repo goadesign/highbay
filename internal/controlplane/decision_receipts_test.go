@@ -65,7 +65,7 @@ func TestPendingDecisionAnswersKeepTheirUpdate(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	client := genhighbayclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
-		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+		currentPageTestClient{server.Client()}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	_, err = client.AnswerDecisions()(t.Context(), &genhighbay.AnswerDecisionsPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{

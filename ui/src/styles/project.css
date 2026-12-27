@@ -308,7 +308,7 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
 .recovery-notice { border-radius: var(--r-md); }
 .recovery-error { background: var(--danger-soft); color: var(--danger); }
 .recovery-banner { padding-inline: clamp(16px, 5vw, 72px); }
-.recovery-banner[data-tone="reconnecting"] {
+.recovery-banner:is([data-tone="reconnecting"], [data-tone="reload"]) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -319,7 +319,7 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   border-block-end: 1px solid var(--warning);
 }
 @media (max-width: 680px) {
-  .recovery-banner[data-tone="reconnecting"] { padding-inline: 12px; }
+  .recovery-banner:is([data-tone="reconnecting"], [data-tone="reload"]) { padding-inline: 12px; }
 }
 .workspace-reopen { max-inline-size: 64ch; }
 .workspace-reopen code { white-space: nowrap; }

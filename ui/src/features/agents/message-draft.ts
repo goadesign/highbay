@@ -137,6 +137,15 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
   }
 
+  // Only copy the visible reply when its own storage slot cannot restore it.
+  function activityTextAtRisk(): string[] {
+    return [...state.agentMessageDrafts.values()].flatMap((draft) => {
+      if (draft.words === "") return [];
+      const saved = restoreAgentMessage(draft.storageKey, draft.parent?.channel ?? "");
+      return saved !== undefined && storedAgentReply(saved) === storedAgentReply(draft) ? [] : [draft.words];
+    });
+  }
+
   // Closing or sending this message cannot remove another tab's next reply.
   function clearAgentMessage(key: string, draft: AgentMessageDraft) {
     if (storedValue(draft.storageKey) === storedAgentReply(draft)) saveStoredValue(draft.storageKey, null);
@@ -194,6 +203,6 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
 
   return {
     restorePersonReplies, openAgentMessage, openPersonReply, closeAgentMessage, discardAgentMessage,
-    setAgentMessageWords, sendAgentMessage, sendPersonReply,
+    setAgentMessageWords, sendAgentMessage, sendPersonReply, activityTextAtRisk,
   };
 }

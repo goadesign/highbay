@@ -24,7 +24,7 @@ import {
 import type { DiscoverIntent, WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
-import { Alert, Button, LinkButton, WorkspaceLink } from "./ui";
+import { Alert, Button, LinkButton, WorkspaceLink, WorkspaceWriteButton } from "./ui";
 import {
   describeRoleAttention, describeRoleError, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -969,7 +969,7 @@ export function WorkspaceProposalCommitStart({
         />
       ) : (
         <div className="workspace-actions">
-          <Button
+          <WorkspaceWriteButton
             variant={leadAction ? "primary" : "secondary"}
             availability={actionAvailability}
             disabled={start === "held" || needServiceChoice}
@@ -982,7 +982,7 @@ export function WorkspaceProposalCommitStart({
             }}
           >
             {actionLabel}
-          </Button>
+          </WorkspaceWriteButton>
         </div>
       )}
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}

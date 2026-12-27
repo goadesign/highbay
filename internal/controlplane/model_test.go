@@ -120,6 +120,7 @@ func TestConfigureModelValidationTelemetryAndLiveEnv(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/cp1/model", strings.NewReader(string(reqBodyJSON)))
 		req.Header.Set("Authorization", "Bearer alice-token")
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)

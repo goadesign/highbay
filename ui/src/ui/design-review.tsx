@@ -1,6 +1,6 @@
 // These components show design items and let the person ask the Architect to
 // change a specific outcome, flow step, or assumption directly inline.
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { storedValue } from "../browser-storage";
 import { ProjectChannelAudience } from "./project-channel-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
@@ -10,6 +10,7 @@ import { Icon } from "./icon";
 import { Badge, Button, Textarea, type ActionAvailability } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
 import { Select, type SelectOption } from "./select";
+import { WorkspaceReloadContext, workspaceWriteAvailability } from "./workspace-recovery";
 
 // Ledger groups separate items inside an elevated card surface that the person can read and correct individually.
 export function Ledger({ label, children }: { label: string; children: React.ReactNode }) {
@@ -160,7 +161,9 @@ export function RowRequest({
   const audienceID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const canSend = availability === "available" && !saving && words.trim() !== "";
+  // A page from an earlier build keeps the words and sends nothing until Reload.
+  const writes = workspaceWriteAvailability(availability, useContext(WorkspaceReloadContext) !== undefined);
+  const canSend = writes === "available" && !saving && words.trim() !== "";
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -213,7 +216,7 @@ export function RowRequest({
       {intent === "ask" ? <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" /> : null}
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
-        <Button variant="secondary" type="submit" availability={availability} busy={saving}
+        <Button variant="secondary" type="submit" availability={writes} busy={saving}
           disabled={!saving && words.trim() === ""}>
           {intent === "correction" || intent === "replacement"
             ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
@@ -287,10 +290,11 @@ export function QuestionCard({
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const audienceID = channelNotify === undefined ? undefined : `${id}-audience`;
   const words = draft.words.trim();
   function submit() {
-    if (disabled) return;
+    if (disabled || requiresReload) return;
     if (edit !== undefined) edit.submit();
     else if (words !== "") onAnswer({ type: "custom_answer", value: words });
   }
@@ -337,7 +341,7 @@ export function QuestionCard({
             const selected = edit?.selected(item.answer);
             return (
               <div className="ui-question-option" key={item.answer.type + ":" + item.label} data-preview={item.previewOpen || undefined}>
-                <button className="ui-question-pick" type="button" disabled={disabled} aria-labelledby={labelID}
+                <button className="ui-question-pick" type="button" disabled={disabled || (requiresReload && edit === undefined)} aria-labelledby={labelID}
                   aria-pressed={selected}
                   aria-describedby={[item.detail === undefined ? undefined : labelID + "-detail", audienceID]
                     .filter((value) => value !== undefined).join(" ") || undefined}
@@ -376,7 +380,7 @@ export function QuestionCard({
                 submit();
               }
             }} />
-          {edit === undefined ? <Button type="submit" variant="primary" disabled={disabled || words === ""}
+          {edit === undefined ? <Button type="submit" variant="primary" disabled={disabled || requiresReload || words === ""}
             aria-describedby={audienceID}>Send</Button> : null}
         </div>
         {edit?.actions}

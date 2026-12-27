@@ -2,7 +2,7 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
 import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
@@ -24,8 +24,8 @@ import { focusLeftPage, useBuildRowFocus } from "./build-row-focus";
 import type { SetAsideSelection } from "./set-aside-dialog";
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
-  StageLead, WorkspaceLink, WorkspaceStage,
-  animateLiveLayout, renderMessageMarkdown,
+  StageLead, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
+  WorkspaceWriteButton, animateLiveLayout, renderMessageMarkdown, workspaceWriteAvailability,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -276,7 +276,7 @@ export function ProjectBuildBand({
         )}
         <BuildAgreementList label={title} agreements={agreements} onNavigate={onNavigate}
           onSetAside={onSetAside} disabled={lasting} />
-        {start === undefined ? null : <Button variant="primary" onClick={start} availability={availability}>Start build</Button>}
+        {start === undefined ? null : <WorkspaceWriteButton variant="primary" onClick={start} availability={availability}>Start build</WorkspaceWriteButton>}
       </section>
     ))}
   </>;
@@ -327,8 +327,8 @@ export function ProjectSetAside({ agreements, onNavigate, availability }: {
     <ul id="project-set-aside" className="workspace-rows" hidden={!open}>
       {agreements.map((item) => <li key={item.id} className="project-build-agreement">
         <WorkspaceLink address={item.address} onNavigate={onNavigate}><strong>{item.title}</strong></WorkspaceLink>
-        {item.restore === undefined ? null : <Button variant="ghost" availability={availability} onClick={item.restore}
-          aria-label={`Resume ${item.title}`}>Resume</Button>}
+        {item.restore === undefined ? null : <WorkspaceWriteButton variant="ghost" availability={availability} onClick={item.restore}
+          aria-label={`Resume ${item.title}`}>Resume</WorkspaceWriteButton>}
       </li>)}
     </ul>
   </section>;
@@ -340,10 +340,12 @@ export function PauseBuildDialog({ build, availability, onClose }: {
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const writes = workspaceWriteAvailability(availability, requiresReload);
   return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" availability={availability} onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>Keep building</Button>
-      <Button variant="secondary" availability={availability} onClick={() => {
+      <Button variant="secondary" availability={writes} onClick={() => {
         onClose();
         build?.pause();
       }}>Pause build</Button>
@@ -694,9 +696,9 @@ export function BuildView({
             <section className="build-waiting" aria-label="Waiting requests">
               <h2 ref={waitingHeading} tabIndex={-1}>Waiting requests</h2>
               {addWaiting === undefined ? null : (
-                <Button ref={addWaitingButton} variant="secondary" availability={availability} onClick={addWaiting.run}>
+                <WorkspaceWriteButton ref={addWaitingButton} variant="secondary" availability={availability} onClick={addWaiting.run}>
                   {addWaiting.count === 1 ? "Add to this build now" : `Add ${addWaiting.count} requests to this build`}
-                </Button>
+                </WorkspaceWriteButton>
               )}
               <BuildAgreementList label="Waiting requests" agreements={waiting} onNavigate={onNavigate}
                 onSetAside={onSetAside} disabled={availability === "unavailable"} focusArrival />
@@ -821,7 +823,7 @@ export function BuildView({
           {recovery === undefined ? null : (
             <Alert variant="warning" role="alert">
               <p>{recovery.reason}</p>
-              <Button variant="primary" availability={availability} onClick={recovery.recover}>{recovery.action}</Button>
+              <WorkspaceWriteButton variant="primary" availability={availability} onClick={recovery.recover}>{recovery.action}</WorkspaceWriteButton>
             </Alert>
           )}
         </section>

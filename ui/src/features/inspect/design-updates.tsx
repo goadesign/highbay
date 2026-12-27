@@ -8,9 +8,9 @@ import type { DesignChangeSubject, Operations, DesignUpdate, DesignUpdates as Sa
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
-import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel, reviewableUpdateAnswers } from "../../workspace-route";
-import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown, useNarrowViewport, type ActionAvailability } from "../../ui";
+import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
+import { reviewableUpdateAnswers } from "../../workspace-route";
+import { DetailPane, LinkButton, WorkspaceLink, WorkspaceWriteButton, renderMessageMarkdown, useNarrowViewport, type ActionAvailability } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
 
@@ -325,7 +325,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
             } }} onNavigate={openUpdateLink}>Review answers</WorkspaceLink>
           ) : null}
           {canCancel ? (
-            <Button variant="secondary" availability={controls.availability} disabled={actionBusy}
+            <WorkspaceWriteButton variant="secondary" availability={controls.availability} disabled={actionBusy}
               aria-label={request === undefined ? undefined : `Withdraw request for ${subjectLabel}`}
               onClick={(event) => {
               if (request !== undefined && document.activeElement === event.currentTarget) {
@@ -334,7 +334,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
               controls.onCancel(id);
             }}>
               {request === undefined ? "Cancel update" : "Withdraw request"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
           {!showAppliedActions ? null : (
             <>
@@ -342,10 +342,10 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
                 onNavigate={request === undefined ? viewVersion : openUpdateLink}>
                 {request === undefined ? "View this version" : "View resulting version"}
               </WorkspaceLink>
-              <Button variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>Undo</Button>
+              <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>Undo</WorkspaceWriteButton>
               {status.request_revision === controls.revision ? null : (
-                <Button variant="ghost" availability={controls.availability} disabled={actionBusy}
-                  onClick={() => controls.onRestore(status.request_revision)}>Restore this version</Button>
+                <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy}
+                  onClick={() => controls.onRestore(status.request_revision)}>Restore this version</WorkspaceWriteButton>
               )}
             </>
           )}
@@ -389,9 +389,9 @@ function UpdateAttention({ attention, id, controls }: {
           <div><strong>Your edit</strong>{renderMessageMarkdown(attention.user_text, { softBreak: "space" })}</div>
           <div><strong>Architect</strong>{renderMessageMarkdown(attention.architect_text, { softBreak: "space" })}</div>
           <div className="request-actions">
-            <Button variant="secondary" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</Button>
-            <Button variant="ghost" availability={controls.availability} disabled={actionBusy}
-              onClick={() => controls.onResolve(id, "keep_architect_version")}>Keep Architect’s version</Button>
+            <WorkspaceWriteButton variant="secondary" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</WorkspaceWriteButton>
+            <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy}
+              onClick={() => controls.onResolve(id, "keep_architect_version")}>Keep Architect’s version</WorkspaceWriteButton>
           </div>
         </section>
       );

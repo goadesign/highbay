@@ -75,6 +75,15 @@ func TestViewsPageScriptSourceDigestsTheServedScript(t *testing.T) {
 		"the policy does not name the digest of the served script")
 	assert.Equal(t, encoded, ViewsPageScriptSHA256,
 		"the reported page digest is not the digest of the served script")
+	response := httptest.NewRecorder()
+	ViewsPage().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/views", nil))
+	served := response.Body.String()
+	head, scriptAndRest, ok := strings.Cut(served, "<script>")
+	require.True(t, ok)
+	assert.Contains(t, head, `<meta name="highbay-ui-build" content="`+encoded+`"`)
+	assert.Contains(t, head, `data-read-posts="`+strings.Join(browserReadPosts, " ")+`"`)
+	assert.True(t, viewsPageHTML[open+len("<script>"):] == scriptAndRest,
+		"stamping the document leaves the inline script and its policy intact")
 }
 
 // TestViewsPageScriptSourceOfRequiresOneInlineScript checks the extractor

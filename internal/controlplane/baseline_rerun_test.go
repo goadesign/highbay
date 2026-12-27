@@ -61,7 +61,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return owner, nil }))
 	t.Cleanup(server.Close)
 	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
-		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+		currentPageTestClient{server.Client()}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{
 		GetWorkspaceEndpoint:       transport.GetWorkspace(),
 		RerunBaselineCheckEndpoint: transport.RerunBaselineCheck(),

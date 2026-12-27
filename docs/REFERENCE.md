@@ -1459,10 +1459,31 @@ reload or when a second tab opens, `GET /project/browser-session`
 (`get_browser_session`) validates that credential and returns the same
 fields. Both successful responses include the `Highbay-Draft-Scope` header,
 an opaque 64-character lowercase hexadecimal value that identifies the
-project's browser drafts across restarts. It grants no access. The page
-compares `ui_build` to notice a new page after a restart. An invalid
-credential returns `401`. Coding agents authenticate with their own
-role's bearer credential.
+project's browser drafts across restarts. It grants no access. An invalid
+credential returns `401`. Coding agents authenticate with their own role's
+bearer credential.
+
+The page sends the digest of the script it loaded in `Highbay-UI-Build`.
+For a change the signed-in person can make, including installing a release
+or opening a new terminal connection, the server compares that header with
+its own page's digest before decoding the request. If the header is missing
+or differs, the server returns `409` (`ui_build_changed`) before applying the
+change. The digest only checks compatibility. The existing session, request
+origin, and caller role determine access. Signing in, reading saved work
+and checking an earlier request submission by key remain available. The
+page's read operations can use GET or send structured input with POST.
+Open terminal connections follow their normal server and terminal lifetimes.
+
+Reload to send changes with the serving build. The workspace bar and the open
+action dialog offer Reload while the page has confirmed the build changed.
+The reload confirmation lists selected files to attach again and offers to copy
+text only when the browser cannot restore that exact draft.
+If the browser could not save a submission key, choose **Check saved request**
+in the same tab before reloading. Highbay uses that key to read the outcome.
+The page compares its script digest with session replies and pauses changes
+when it sees a different build. Servers that predate this check ignore the
+header, so after a rollback an older server still handles a request it receives
+before the page detects the rollback.
 
 <a id="get_update_status-and-apply_update"></a>
 
@@ -6006,7 +6027,7 @@ compares it with the latest accepted target, including one still in setup.
 | `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
-| `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | Workspace with the agreement waiting again. |
+| `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. Read `/workspace/overview` to see its current placement. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 
 If an earlier target or dependency update stopped during setup, adding or
@@ -6035,6 +6056,8 @@ the preparation and runs its Go commands again.
 ### `defer_proposal`
 
 `POST /changes/{change_id}/defer` with the exact proposal's `request_revision`.
+`204 No Content` confirms the proposal was kept for later. Read
+`/workspace/overview` to see its current state.
 After **Not now**, the proposal and its questions leave **Needs you**. The
 proposal stays in `designing` with its exact revision and `deferral`.
 Review readiness is still reported by `ready_proposals`. Saving an answer

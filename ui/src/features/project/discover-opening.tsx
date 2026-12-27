@@ -9,7 +9,7 @@ import { checkoutOwnerStep, stoppedCheckName } from "../../domain/checkout-recov
 import type { DiscoverIntent } from "../../domain/journey";
 import type { WorkspaceAdoption } from "../../types";
 import type { AdoptionController } from "../../workspace-adoption-controller";
-import { Button, DetailPane, Icon, LinkButton } from "../../ui";
+import { Button, DetailPane, Icon, LinkButton, WorkspaceWriteButton } from "../../ui";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./adoption-panel";
 
 // DiscoverGoal selects the inputs shown before the owner authorizes work.
@@ -306,9 +306,9 @@ export function ExistingRepositoryOpening({
             {action.error === null ? null : <p className="workspace-error" role="alert">{action.error}</p>}
             {branch === undefined ? <p>Switch to a local Git branch to start migration.</p> : null}
             <div className="discover-preview-start">
-              <Button type="button" variant={recoveryOffered ? "secondary" : "primary"}
+              <WorkspaceWriteButton type="button" variant={recoveryOffered ? "secondary" : "primary"}
                 disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
-                onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</Button>
+                onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</WorkspaceWriteButton>
             </div>
           </div>
         </section>

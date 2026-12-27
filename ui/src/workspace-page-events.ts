@@ -1,7 +1,8 @@
 // Page events connect the open workspace to the browser tab around it: the
 // skip link, the quick-message shortcut, the tab being hidden or shown,
 // leaving with unsent words, and Back or Forward.
-import { browserLink } from "./workspace-route";
+import { browserLink, sessionKey } from "./workspace-route";
+import type { SessionController } from "./workspace-session-controller";
 
 // PageEventsHost is what the open workspace does when the tab around it
 // changes.
@@ -19,6 +20,19 @@ export interface PageEventsHost {
   asksBeforeLeaving: () => boolean;
   // followHistory opens the address that Back or Forward selected.
   followHistory: () => void;
+}
+
+// startBrowserSession opens the tab's initial session and relays later links
+// and credential changes to the same session controller.
+export function startBrowserSession(session: Pick<SessionController, "signIn" | "resumeFromStorage">) {
+  window.addEventListener("storage", (event) => {
+    if (event.key === sessionKey) void session.resumeFromStorage();
+  });
+  window.addEventListener("hashchange", () => {
+    const link = readBrowserSessionLink();
+    if (link !== null) void session.signIn(link);
+  });
+  void session.signIn(readBrowserSessionLink());
 }
 
 // listenForPageEvents adds the open workspace's listeners to the page for
@@ -48,4 +62,13 @@ export function listenForPageEvents(host: PageEventsHost) {
   window.addEventListener("popstate", () => {
     if (browserLink() === null) host.followHistory();
   });
+}
+
+// readBrowserSessionLink clears the fragment after reading the one-use link.
+function readBrowserSessionLink(): string | null {
+  const link = browserLink();
+  if (window.location.hash !== "") {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  return link;
 }
