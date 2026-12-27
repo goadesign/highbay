@@ -686,10 +686,16 @@ type Service interface {
 	// way does not mark it as opened by the Architect.
 	ReadSubmittedBrief(context.Context, *ReadSubmittedBriefPayload) (res *SubmittedBrief, err error)
 	// Wake the Architect for a change the user already saved, or retry an
-	// unconfirmed wake. A request authorized during repository setup must match
-	// the current passing commit. The owner can start the saved request again in
-	// Discover if the commit changed. A confirmed or active notification for the
-	// same scope is reused.
+	// unconfirmed wake. During repository setup Highbay retries a notice only
+	// where the request's actions offer it (actions.notice is retry), always on
+	// the request's own commit: a first notice while that commit's checks run or
+	// its tests fail, and a plan's notice beside the request's Start, before or
+	// after the commit's checks, which sends only the plan's notice and starts
+	// nothing. Otherwise the request must match the current passing commit, and a
+	// confirmed or active notification for the same scope is reused. An
+	// unconfirmed notice the request no longer offers to retry, for example after
+	// HEAD moved, is refused and wakes no one; the owner reopens the request and
+	// plans or starts it on the current commit.
 	SendBriefToArchitect(context.Context, *SendBriefToArchitectPayload) (err error)
 	// Save the user's request directly from an Architect coding session and return
 	// the state of first-use repository setup. Reusing the same words in the same
@@ -7608,9 +7614,10 @@ type StartRepositoryMigrationPayload struct {
 	Service AdoptionService
 }
 
-// The person starts this saved request in Highbay with Start designing, or
-// with Plan change before design starts. Highbay then tells the Architect on
-// the same change_id; the Architect drafts nothing for it before that.
+// Draft nothing for this saved request yet: design waits for the person's
+// Start designing in Highbay, and Highbay then tells the Architect on the same
+// change_id. A Plan change only asks for the request's scope and outcomes
+// (plan_request); it does not end this wait.
 type StartRequest struct {
 }
 

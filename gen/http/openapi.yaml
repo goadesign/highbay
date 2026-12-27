@@ -4715,7 +4715,7 @@ paths:
             tags:
                 - highbay
             summary: send_brief_to_architect highbay
-            description: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.
+            description: 'Wake the Architect for a change the user already saved, or retry an unconfirmed wake. During repository setup Highbay retries a notice only where the request''s actions offer it (actions.notice is retry), always on the request''s own commit: a first notice while that commit''s checks run or its tests fail, and a plan''s notice beside the request''s Start, before or after the commit''s checks, which sends only the plan''s notice and starts nothing. Otherwise the request must match the current passing commit, and a confirmed or active notification for the same scope is reused. An unconfirmed notice the request no longer offers to retry, for example after HEAD moved, is refused and wakes no one; the owner reopens the request and plans or starts it on the current commit.'
             operationId: highbay#send_brief_to_architect
             parameters:
                 - name: change_id
@@ -4752,7 +4752,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
+                    description: 'unprocessable: Highbay sent nothing: the repository commit changed, the request no longer offers Retry, the service to design must be chosen, repository setup must finish in Discover first, the bound folder was replaced or removed, the request waits for its migration, or the Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
                     schema:
                         $ref: '#/definitions/HighbaySendBriefToArchitectUnprocessableResponseBody'
                     examples:
@@ -65633,7 +65633,7 @@ definitions:
     StartRequest:
         title: StartRequest
         type: object
-        description: The person starts this saved request in Highbay with Start designing, or with Plan change before design starts. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.
+        description: 'Draft nothing for this saved request yet: design waits for the person''s Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request''s scope and outcomes (plan_request); it does not end this wait.'
         example: {}
     StartedBuild:
         title: StartedBuild

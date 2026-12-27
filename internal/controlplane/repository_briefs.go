@@ -545,7 +545,7 @@ func requireBriefAdoption(brief briefRecord, adoption *genhighbay.WorkspaceAdopt
 	}
 	switch outcome.Action.Kind() {
 	case genhighbay.BriefNextActionKindRestartForCurrentCommit:
-		return genhighbay.MakeUnprocessable(errors.New("the repository commit changed; reopen this request in Discover and start design for the new commit"))
+		return genhighbay.MakeUnprocessable(errors.New("The repository commit changed. The project owner can reopen this request in Discover and choose how to continue on the new commit."))
 	case genhighbay.BriefNextActionKindChooseService:
 		return repositoryServiceRequired()
 	case genhighbay.BriefNextActionKindWorkspace:
