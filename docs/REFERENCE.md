@@ -5947,7 +5947,7 @@ compares it with the latest accepted target, including one still in setup.
 | `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved and the design still applies, Highbay accepts a successor for the new project commit. |
 | `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
-| `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | Workspace with the agreement set aside and any dependent designs awaiting reconciliation. |
+| `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | Workspace with the agreement waiting again. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 

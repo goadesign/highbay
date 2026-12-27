@@ -10,10 +10,15 @@ import (
 )
 
 // SetAsideChange retains the exact agreed revision while removing it from
-// the waiting design order or the build that includes it.
+// the waiting design order or the build that includes it. It returns what
+// that save did to the build and reads nothing afterward. A declared refusal
+// (not_found, target_changed, conflict, unavailable) saved nothing. Any other
+// error can follow a save that published the new record: when savePublished
+// accepts it, that save's follow-up work still runs before the error returns,
+// and the error leaves the outcome unconfirmed to the page.
 func (c *ControlPlane) SetAsideChange(
 	ctx context.Context, p *genhighbay.SetAsideChangePayload,
-) (*genhighbay.WorkspaceOverview, error) {
+) (*genhighbay.SetAsideChangeResult, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return nil, err
@@ -24,12 +29,12 @@ func (c *ControlPlane) SetAsideChange(
 	if err != nil {
 		return nil, err
 	}
-	transition, ended, err := c.setAsideAgreement(accepted, principal, agreement, p.From)
-	if err != nil {
+	build, prepare, ended, err := c.setAsideAgreement(accepted, principal, agreement, p.From)
+	if !savePublished(err) {
 		finish()
 		return nil, err
 	}
-	if transition {
+	if prepare {
 		go c.prepareAcceptedTargets(accepted, finish, team)
 	} else {
 		defer finish()
@@ -37,7 +42,10 @@ func (c *ControlPlane) SetAsideChange(
 			c.stopFinishedBuildWorkers(accepted, team, *ended)
 		}
 	}
-	return c.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.SetAsideChangeResult{Build: build}, nil
 }
 
 // RestoreSetAsideChange returns the exact saved agreement to the design list.
@@ -58,53 +66,62 @@ func (c *ControlPlane) RestoreSetAsideChange(
 
 // setAsideAgreement writes the placement and any successor to the same record.
 // A removed prerequisite sends its dependent suffix back for reconciliation.
+// build is what the write did to the build (SetAsideChangeResult.build),
+// prepare reports that the queued target can start preparing now, and ended
+// names the build the write finished. They describe the saved record when
+// savePublished accepts err. A declared refusal leaves the record unchanged;
+// any other error can follow its publication.
 func (c *ControlPlane) setAsideAgreement(
 	ctx context.Context, principal Principal, agreement buildAgreement, from genhighbay.AgreementPlacement,
-) (bool, *BuildIdentity, error) {
+) (build string, prepare bool, ended *BuildIdentity, err error) {
 	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	record, err := c.ownedCard(principal, agreement.ChangeID)
 	if err != nil {
-		return false, nil, err
+		return "", false, nil, err
 	}
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return false, nil, err
+		return "", false, nil, err
 	}
+	// A repeated request finds its earlier write and claims no build effect.
 	if slices.Contains(state.SetAside, agreement) {
-		return false, nil, nil
+		return "unchanged", false, nil, nil
 	}
 	if _, exists := record.agreementSummary(agreement.RequestRevision); !exists {
-		return false, nil, genhighbay.MakeConflict(errors.New("The named revision is no longer an agreement in this placement."))
+		return "", false, nil, genhighbay.MakeConflict(errors.New("The named revision is no longer an agreement in this placement."))
 	}
 	var target, observedMerge *buildTarget
 	if state.Current != nil {
 		target, observedMerge, _, err = c.observeTargetsInProject(ctx, workspace, *state.Current)
 		if err != nil {
-			return false, nil, err
+			return "", false, nil, err
 		}
 	}
-	var ended *BuildIdentity
-	transition := false
+	build = "unchanged"
 	if base, included := from.AsCurrentTarget(); included {
 		if target == nil || target.ID != string(base.TargetID) || !slices.Contains(target.Agreements, agreement) {
-			return false, nil, buildTargetChanged(target)
+			return "", false, nil, buildTargetChanged(target)
 		}
 		keep := target.Agreements[:slices.Index(target.Agreements, agreement)]
 		if len(keep) == 0 {
+			build = "ended"
 			ended = &BuildIdentity{ChangeID: state.Current.ChangeID, StartedAt: state.Current.StartedAt}
 			state.finishCurrentBuild(nil)
 		} else {
+			// The build stays open with the earlier agreements whether or
+			// not its setup can start preparing them now.
+			build = "stays_open"
 			_, last, err := c.agreementRevision(keep[len(keep)-1])
 			if err != nil {
-				return false, nil, err
+				return "", false, nil, err
 			}
 			id, err := newStudioAttemptID()
 			if err != nil {
-				return false, nil, err
+				return "", false, nil, err
 			}
-			transition = state.Current.queueTarget(buildTargetTransition{
+			prepare = state.Current.queueTarget(buildTargetTransition{
 				PredecessorID: target.ID,
 				buildTarget: buildTarget{
 					ID: id, Agreements: slices.Clone(keep), DesignCommit: last.designCommit,
@@ -114,21 +131,21 @@ func (c *ControlPlane) setAsideAgreement(
 		}
 	} else {
 		if target != nil && slices.Contains(target.Agreements, agreement) {
-			return false, nil, buildTargetChanged(target)
+			return "", false, nil, buildTargetChanged(target)
 		}
 		if (observedMerge != nil && slices.Contains(observedMerge.Agreements, agreement)) ||
 			slices.ContainsFunc(state.Finished, func(build finishedBuild) bool {
 				merged := build.mergedTarget()
 				return merged != nil && slices.Contains(merged.Agreements, agreement)
 			}) {
-			return false, nil, genhighbay.MakeConflict(errors.New("This request revision has already merged."))
+			return "", false, nil, genhighbay.MakeConflict(errors.New("This request revision has already merged."))
 		}
 		if record.agreedRevision() != agreement.RequestRevision {
-			return false, nil, genhighbay.MakeConflict(errors.New("Review the current agreement before setting it aside."))
+			return "", false, nil, genhighbay.MakeConflict(errors.New("Review the current agreement before setting it aside."))
 		}
 	}
 	state.SetAside = append(state.SetAside, agreement)
-	return transition, ended, c.cards.saveProjectBuilds(state)
+	return build, prepare, ended, c.cards.saveProjectBuilds(state)
 }
 
 // restoreAgreement releases the same saved placement the owner saw.

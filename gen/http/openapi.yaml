@@ -255,25 +255,9 @@ paths:
                 "200":
                     description: OK response.
                     schema:
-                        $ref: '#/definitions/WorkspaceOverview'
+                        $ref: '#/definitions/SetAsideChangeResult'
                         required:
-                            - version
-                            - team
-                            - activity
-                            - designing
-                            - ready_proposals
-                            - ready_agreements
-                            - waiting_agreements
-                            - preparing_agreements
-                            - waiting_agreement_details
-                            - set_aside_agreements
-                            - checkable_merges
-                            - agreement_summaries
-                            - merged
-                            - has_current_design
-                            - waiting
-                            - unreadable
-                            - working_copy_updates
+                            - build
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -65201,6 +65185,23 @@ definitions:
         type: object
         description: The repository now has a serving entry point, so the start sends no service. A service saved with the request no longer applies.
         example: {}
+    SetAsideChangeResult:
+        title: SetAsideChangeResult
+        type: object
+        properties:
+            build:
+                type: string
+                description: 'ended: no earlier agreement stayed in the build, so the build ended and kept its working copies and commits. stays_open: the build stays open with its earlier agreements; this does not say whether its agents are working. unchanged: the agreement was waiting or already set aside, so this request changed no build.'
+                example: ended
+                enum:
+                    - ended
+                    - stays_open
+                    - unchanged
+        description: What setting the agreement aside did to the open build, decided when Highbay saved it. The page reads the workspace separately for the requests and builds shown now.
+        example:
+            build: ended
+        required:
+            - build
     SeveralRecipients:
         title: SeveralRecipients
         type: object

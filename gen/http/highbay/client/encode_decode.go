@@ -19146,7 +19146,7 @@ func DecodeSetAsideChangeResponse(decoder func(*http.Response) goahttp.Decoder, 
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "set_aside_change", err)
 			}
-			res := NewSetAsideChangeWorkspaceOverviewOK(&body)
+			res := NewSetAsideChangeResultOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (

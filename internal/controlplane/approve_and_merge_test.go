@@ -321,10 +321,14 @@ func TestApproveAndMerge(t *testing.T) {
 			),
 		})
 		requireMergeRefusal(t, err, "conflict", "choose their first changes in order")
+		// setAside sets a waiting agreement aside and reads the workspace after it.
 		setAside := func(agreement *genhighbay.BuildAgreement) (*genhighbay.WorkspaceOverview, error) {
-			return f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
+			if _, err := f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
 				Agreement: agreement, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
-			})
+			}); err != nil {
+				return nil, err
+			}
+			return f.cp.GetWorkspace(f.ctx)
 		}
 		_, err = setAside(included)
 		var changed *genhighbay.BuildTargetChanged
@@ -750,13 +754,13 @@ func TestWaitingFixesBeforeApproval(t *testing.T) {
 		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 	})
 	requireMergeRefusal(t, err, "conflict", "The named revision is no longer an agreement")
-	result, err := f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
+	_, err = f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
 		Agreement: secondRef, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 	})
 	require.NoError(t, err)
-	require.NotNil(t, result.WaitingAgreementDetails)
-	assert.Equal(t, []*genhighbay.BuildAgreement{firstRef}, result.WaitingAgreementDetails.ApprovalBlockers)
 	after := readWaiting(firstRef)
+	require.NotNil(t, after.WaitingAgreementDetails)
+	assert.Equal(t, []*genhighbay.BuildAgreement{firstRef}, after.WaitingAgreementDetails.ApprovalBlockers)
 	assert.NotEqual(t, before.Version, after.Version)
 	assert.Equal(t, []*genhighbay.BuildAgreement{secondRef}, after.SetAsideAgreements)
 	_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
