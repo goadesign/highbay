@@ -129020,7 +129020,7 @@ children: stopping === "stop" ? "Stopping\u2026" : checkActionLabels[stop.check]
 }
 ),
 restart === void 0 || onRestart === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 ref: (button) => {
 button !== null && !button.disabled && takeRestartFocus(restart.opID) && document.activeElement === document.body && button.focus({ preventScroll: !0 });
@@ -136322,7 +136322,7 @@ function onStorage(event) {
 }
 return window.addEventListener("storage", onStorage), () => window.removeEventListener("storage", onStorage);
 }, [props.agents]);
-let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id), repoCheckContact = useCheckContactState(repositoryCheckOpID), repairCheckContact = useCheckContactState(repairCheckOpID), { open: expanded, tab } = agents.state, terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
+let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, requiresReload = (0, import_react71.useContext)(WorkspaceReloadContext) !== void 0, { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id), repoCheckContact = useCheckContactState(repositoryCheckOpID), repairCheckContact = useCheckContactState(repairCheckOpID), { open: expanded, tab } = agents.state, terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
 (0, import_react71.useEffect)(() => {
 let handoff2 = props.answerHandoff;
 if (handoff2 === void 0) return;
@@ -136356,7 +136356,7 @@ let suffix = address.kind === "project" || onPage || subject.type === "project" 
 return suffix === void 0 ? item : { ...item, row: { ...item.row, detail: [item.row.detail, suffix].filter(Boolean).join(" \xB7 ") } };
 };
 if (actor.type === "agent") {
-let agent = describeAgent(props, subject, actor.role, actor.value), onOpen = (event) => agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget);
+let agent = describeAgent(props, requiresReload, subject, actor.role, actor.value), onOpen = (event) => agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget);
 agent.role.onOpen = onOpen;
 let count3 = questionsByWork.get(workKey(actor.role.handle, subject))?.length ?? 0;
 if (count3 > 0) {
@@ -136447,7 +136447,7 @@ actions: [{ id: "questions", label: questionActionLabel(count3), onClick: onOpen
 }
 let visibleIndex = groups.findIndex((group) => group.id === visible);
 visibleIndex > 0 && groups.unshift(...groups.splice(visibleIndex, 1));
-let deliveryOnly = !props.disconnected && delivery !== void 0 && !delivery.readByAgent && !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle)) ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
+let deliveryOnly = !props.disconnected && delivery !== void 0 && !delivery.readByAgent && !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle)) ? describeAgent(props, requiresReload, { type: "project", value: {} }, delivery.agent, {
 handle: delivery.agent.handle,
 state: { type: "current", value: { status: "waiting_to_open", steps: [] } }
 }) : void 0;
@@ -136638,13 +136638,13 @@ function questionActionLabel(count3) {
 return count3 === 1 ? "Open question" : "Open ".concat(questionCountLabel(count3));
 }
 function SelectedAgentActivity({ selection, props, questions, active, unsent }) {
-let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react71.useRef)(null), channelOpener = (0, import_react71.useRef)(null), replyReceipt = (0, import_react71.useRef)(null), replyFocus = (0, import_react71.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, openedQuestionID = openedQuestion?.question_id, postedReplyID = openedQuestion?.postedReplyID, sendingReply = openedQuestion !== void 0 && agents.state.agentMessageDrafts.get(personReplyKey(openedQuestion))?.sending === !0, scopedQuestions = questions.filter((question) => {
+let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, requiresReload = (0, import_react71.useContext)(WorkspaceReloadContext) !== void 0, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react71.useRef)(null), channelOpener = (0, import_react71.useRef)(null), replyReceipt = (0, import_react71.useRef)(null), replyFocus = (0, import_react71.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, openedQuestionID = openedQuestion?.question_id, postedReplyID = openedQuestion?.postedReplyID, sendingReply = openedQuestion !== void 0 && agents.state.agentMessageDrafts.get(personReplyKey(openedQuestion))?.sending === !0, scopedQuestions = questions.filter((question) => {
 if (question.handle !== identity.handle || postedReplyID !== void 0 && question.question_id === openedQuestion?.question_id) return !1;
 let saved = questionActivitySubject(question);
 return describeActivitySubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
 }), openedIndex = scopedQuestions.findIndex(({ question_id }) => question_id === openedQuestion?.question_id);
 openedIndex > 0 && scopedQuestions.unshift(...scopedQuestions.splice(openedIndex, 1));
-let observed = role !== void 0 && work?.type === "agent" ? describeAgent(props, subject, role, work.value).role : void 0, composing = observed?.composer !== void 0 || scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey), primaryAction = composing ? void 0 : observed?.primaryAction, actions = observed?.actions ?? (role?.has_terminal ? [terminalAction(props, role, "Open terminal")] : []), card = {
+let observed = role !== void 0 && work?.type === "agent" ? describeAgent(props, requiresReload, subject, role, work.value).role : void 0, composing = observed?.composer !== void 0 || scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey), primaryAction = composing ? void 0 : observed?.primaryAction, actions = observed?.actions ?? (role?.has_terminal ? [terminalAction(props, role, "Open terminal")] : []), card = {
 subjectID: id,
 title,
 role: {
@@ -136770,18 +136770,18 @@ question.context === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)(
 }
 );
 }
-function describeAgent(props, subject, role, work) {
+function describeAgent(props, requiresReload, subject, role, work) {
 let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
 id: "recovery",
 label: "Start",
-disabled: disabled || agents.state.pendingModelAction !== null,
+disabled: disabled || requiresReload || agents.state.pendingModelAction !== null,
 onClick: () => void agents.startModelRole(roleKind, role.service_key)
 } : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = !agents.state.modelsOpen && !agentStartResolved(role) && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError;
 restartFailure?.handle === role.handle && (restartFailure.source === "workspace" ? restartError = restartFailure.message : showStart && (restartError = "Couldn't restart ".concat(name, ". ").concat(restartFailure.message)));
 let firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools", restartLabel = agentActivityRestartLabel(role, state, name), restart = restartLabel !== void 0 ? {
 id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
-disabled: disabled || agents.state.restartRole,
+disabled: disabled || requiresReload || agents.state.restartRole,
 onClick: () => void agents.restartTerminal(role)
 } : void 0, detail = state.type === "stopped" ? state.value.reason === "before_open" && role.state === "ended" ? "Stopped before opening your request" : describeRoleChip(role, roleKind, props.changes).statusLabel : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !1, props.changes, serviceTitles) : {
 starting: "Starting\u2026",
@@ -140370,11 +140370,13 @@ let restorationOpen = confirmRestoration !== void 0, resolutionConfirmOpen = con
 get current() {
 return document.getElementById(reviewOpenerID(update.id)) ?? document.getElementById("highbay-workspace-view");
 }
-}), [update.id]), restoreLabel = canRestoreMissing ? previousPreparation === void 0 ? "Recreate copy" : retryRestoreLabel : void 0, primaryAction = review === void 0 || error62 !== void 0 && loading ? void 0 : canRestoreMissing && restoreLabel !== void 0 ? {
+}), [update.id]), restoreLabel = canRestoreMissing ? previousPreparation === void 0 ? "Recreate copy" : retryRestoreLabel : void 0, requiresReload = (0, import_react80.useContext)(WorkspaceReloadContext) !== void 0, primaryAction = review === void 0 || error62 !== void 0 && loading ? void 0 : canRestoreMissing && restoreLabel !== void 0 ? {
 label: restoreLabel,
+writes: !1,
 onClick: () => setConfirmRestoration({ review, previous: previousPreparation })
 } : action !== void 0 ? {
 label: action.label,
+writes: action.resolution !== "release_deleted" && previousPreparation === void 0,
 onClick: () => {
 action.resolution === "release_deleted" ? setConfirmReleaseDeleted({ review, previous: previousPreparation }) : previousPreparation !== void 0 ? setConfirmResolution({
 resolution: action.resolution,
@@ -140522,13 +140524,13 @@ children: "Set aside\u2026"
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(Button, { variant: "secondary", availability, busy, onClick: checkAgain, children: "Check again" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)(import_jsx_runtime109.Fragment, { children: [
 primaryAction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(
-WorkspaceWriteButton,
+Button,
 {
 variant: "primary",
-availability,
 busy,
 "aria-describedby": effectID,
 onClick: primaryAction.onClick,
+availability: primaryAction.writes ? workspaceWriteAvailability(availability, requiresReload) : availability,
 children: primaryAction.label
 }
 ) : null,
@@ -144620,7 +144622,7 @@ function trialBuilder(service) {
 return service === void 0 ? "Builder" : "Builder \xB7 " + service;
 }
 function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure }) {
-let saved = model.connection, setDraft = onChangeDraft, choice = draft ?? (saved.kind === "gateway" ? { kind: "gateway", address: saved.gateway_addr } : { kind: "direct", provider: saved.kind === "direct" ? saved.provider : "anthropic", model: saved.kind === "direct" ? saved.model_name : "" }), current = active?.connection, savedLabel = saved.kind === "none" ? "No model configured" : saved.kind === "gateway" ? saved.gateway_addr : "".concat(formatProviderName(saved.provider), " \xB7 ").concat(saved.model_name), currentLabel = current === void 0 ? void 0 : current.kind === "none" ? "No model configured" : current.kind === "gateway" ? current.gateway_addr : "".concat(formatProviderName(current.provider), " \xB7 ").concat(current.model_name), valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
+let saved = model.connection, setDraft = onChangeDraft, choice = draft ?? (saved.kind === "gateway" ? { kind: "gateway", address: saved.gateway_addr } : { kind: "direct", provider: saved.kind === "direct" ? saved.provider : "anthropic", model: saved.kind === "direct" ? saved.model_name : "" }), current = active?.connection, savedLabel = saved.kind === "none" ? "No model configured" : saved.kind === "gateway" ? saved.gateway_addr : "".concat(formatProviderName(saved.provider), " \xB7 ").concat(saved.model_name), currentLabel = current === void 0 ? void 0 : current.kind === "none" ? "No model configured" : current.kind === "gateway" ? current.gateway_addr : "".concat(formatProviderName(current.provider), " \xB7 ").concat(current.model_name), valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "", requiresReload = import_react91.default.useContext(WorkspaceReloadContext) !== void 0, canSave = valid && !pending && !requiresReload;
 return /* @__PURE__ */ (0, import_jsx_runtime122.jsxs)("section", { className: "trial-model", "aria-label": "Model for agents in your app", children: [
 /* @__PURE__ */ (0, import_jsx_runtime122.jsx)("h3", { className: "trial-model-heading", children: "Model for agents in your app" }),
 /* @__PURE__ */ (0, import_jsx_runtime122.jsxs)("div", { className: "trial-model-body", children: [
@@ -144633,7 +144635,7 @@ currentLabel === savedLabel ? null : /* @__PURE__ */ (0, import_jsx_runtime122.j
 savedLabel
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime122.jsxs)("form", { className: "trial-form", onSubmit: (event) => {
-event.preventDefault(), !(!valid || pending) && onConfigure(choice.kind === "gateway" ? { gateway_addr: choice.address.trim() } : { provider: choice.provider, model_name: choice.model.trim() });
+event.preventDefault(), canSave && onConfigure(choice.kind === "gateway" ? { gateway_addr: choice.address.trim() } : { provider: choice.provider, model_name: choice.model.trim() });
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime122.jsxs)("div", { className: "trial-connection-group", children: [
 /* @__PURE__ */ (0, import_jsx_runtime122.jsx)("span", { children: "Connection" }),
@@ -144712,7 +144714,7 @@ onChange: (event) => setDraft({ ...choice, model: event.target.value })
 /* @__PURE__ */ (0, import_jsx_runtime122.jsx)("small", { className: "highbay-muted", children: "Uses the API key in Highbay\u2019s environment; keys are never entered or shown here." })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime122.jsx)(WorkspaceWriteButton, { type: "submit", variant: "secondary", disabled: pending || !valid, children: pending ? "Saving\u2026" : "Use for next start" })
+/* @__PURE__ */ (0, import_jsx_runtime122.jsx)(WorkspaceWriteButton, { type: "submit", variant: "secondary", disabled: !canSave, children: pending ? "Saving\u2026" : "Use for next start" })
 ] })
 ] })
 ] });

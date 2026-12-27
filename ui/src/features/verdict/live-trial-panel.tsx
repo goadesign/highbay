@@ -242,6 +242,9 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
   const currentLabel = current === undefined ? undefined : current.kind === "none" ? "No model configured"
     : current.kind === "gateway" ? current.gateway_addr : `${formatProviderName(current.provider)} · ${current.model_name}`;
   const valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
+  // A page from an earlier build keeps the choice and saves nothing until Reload.
+  const requiresReload = React.useContext(WorkspaceReloadContext) !== undefined;
+  const canSave = valid && !pending && !requiresReload;
   return (
     <section className="trial-model" aria-label="Model for agents in your app">
       <h3 className="trial-model-heading">Model for agents in your app</h3>
@@ -252,7 +255,7 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
         {currentLabel === savedLabel ? null : <p>Next start · {savedLabel}</p>}
         <form className="trial-form" onSubmit={(event) => {
           event.preventDefault();
-          if (!valid || pending) return;
+          if (!canSave) return;
           onConfigure(choice.kind === "gateway" ? { gateway_addr: choice.address.trim() }
             : { provider: choice.provider, model_name: choice.model.trim() });
         }}>
@@ -325,7 +328,7 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
               </label>
             </>
           )}
-          <WorkspaceWriteButton type="submit" variant="secondary" disabled={pending || !valid}>
+          <WorkspaceWriteButton type="submit" variant="secondary" disabled={!canSave}>
             {pending ? "Saving…" : "Use for next start"}
           </WorkspaceWriteButton>
         </form>
