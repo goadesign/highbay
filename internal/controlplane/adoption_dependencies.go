@@ -225,15 +225,13 @@ func validateSavedDependencyCheck(check *adoptionDependencies) error {
 }
 
 // dependencyRetryTarget identifies the unchanged repository authorized by
-// Start when its dependency check is missing, failed or interrupted. The
-// caller holds the card lock and has confirmed that no check is live.
+// Start when its dependency check is missing, failed or interrupted, on the
+// caller's inspection (insp, target) of the checkout. The caller holds the
+// card lock and has confirmed that no check is live.
 func (c *ControlPlane) dependencyRetryTarget(
-	ctx context.Context, brief briefRecord, saved savedAdoption,
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
+	brief briefRecord, saved savedAdoption,
 ) (*adoptionTarget, error) {
-	insp, target, err := c.inspectAdoption(ctx)
-	if err != nil {
-		return nil, err
-	}
 	if !insp.Class.IsGoa() || !insp.ScanComplete || target.Commit != brief.Delivery.Commit {
 		return nil, nil
 	}
@@ -241,7 +239,7 @@ func (c *ControlPlane) dependencyRetryTarget(
 		!result.retriedByPerson() && result.State != "checking" {
 		return nil, nil
 	}
-	if err := c.requirePendingAdoption(); err != nil {
+	if err := c.requireFirstUseRequest(ctx, insp, target, brief.ChangeID); err != nil {
 		return nil, err
 	}
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {

@@ -122,15 +122,16 @@ func (c *ControlPlane) requireReadableBuildRuns(
 }
 
 // observedBuildLanding checks whether an eligible passing run has reached the
-// current checkout. The caller supplies readable history and holds no card lock.
-func (c *ControlPlane) observedBuildLanding(
-	ctx context.Context, build buildFile, history []verifyrun.Run,
+// current checkout of the workspace directory. The caller supplies readable
+// history; it takes no lock.
+func observedBuildLanding(
+	ctx context.Context, workspace string, build buildFile, history []verifyrun.Run,
 ) (*verifyrun.Run, error) {
 	passed := eligibleBuildRuns(build, history)
 	if len(passed) == 0 {
 		return nil, nil
 	}
-	return c.projectBuildTaken(ctx, build, passed)
+	return projectBuildTaken(ctx, workspace, build, passed)
 }
 
 // eligibleBuildRuns keeps earlier matching passes eligible even if a later

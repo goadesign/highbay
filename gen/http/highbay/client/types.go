@@ -2488,9 +2488,10 @@ type GetWorkspaceResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
-	// Repository setup before the first design. Absent once the project is
-	// initialized or has established design work, and while initialization is
-	// active.
+	// Repository setup during first use, until a change lands on the project.
+	// Absent once the project is initialized or a change has landed, and while
+	// initialization is active. A migration the first merge left pending shows its
+	// own checks in migration.recovery.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
@@ -2654,6 +2655,10 @@ type SubmitBriefResponseBody struct {
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for this request now.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Present only for a request the person saved, or let the Architect only plan,
+	// before the project's first merge, read after that merge: the commit and
+	// service its start sends now. delivery keeps the earlier choices.
+	ScopeRecheck *SavedScopeRecheckResponseBody `form:"scope_recheck,omitempty" json:"scope_recheck,omitempty" xml:"scope_recheck,omitempty"`
 }
 
 // StartRepositoryBriefResponseBody is the type of the "highbay" service
@@ -2683,6 +2688,10 @@ type StartRepositoryBriefResponseBody struct {
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for this request now.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Present only for a request the person saved, or let the Architect only plan,
+	// before the project's first merge, read after that merge: the commit and
+	// service its start sends now. delivery keeps the earlier choices.
+	ScopeRecheck *SavedScopeRecheckResponseBody `form:"scope_recheck,omitempty" json:"scope_recheck,omitempty" xml:"scope_recheck,omitempty"`
 }
 
 // StartSavedRepositoryBriefResponseBody is the type of the "highbay" service
@@ -2712,6 +2721,10 @@ type StartSavedRepositoryBriefResponseBody struct {
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for this request now.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Present only for a request the person saved, or let the Architect only plan,
+	// before the project's first merge, read after that merge: the commit and
+	// service its start sends now. delivery keeps the earlier choices.
+	ScopeRecheck *SavedScopeRecheckResponseBody `form:"scope_recheck,omitempty" json:"scope_recheck,omitempty" xml:"scope_recheck,omitempty"`
 }
 
 // RecoverBriefSubmissionResponseBody is the type of the "highbay" service
@@ -2748,6 +2761,10 @@ type ReadSubmittedBriefResponseBody struct {
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for this request now.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Present only for a request the person saved, or let the Architect only plan,
+	// before the project's first merge, read after that merge: the commit and
+	// service its start sends now. delivery keeps the earlier choices.
+	ScopeRecheck *SavedScopeRecheckResponseBody `form:"scope_recheck,omitempty" json:"scope_recheck,omitempty" xml:"scope_recheck,omitempty"`
 }
 
 // BeginChangeResponseBody is the type of the "highbay" service "begin_change"
@@ -2881,6 +2898,10 @@ type StartRepositoryMigrationResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
@@ -2895,6 +2916,22 @@ type StartRepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
+	// The checks of the current checkout that the held feature waits for after the
+	// project's first merge: the baseline, its service import review and the
+	// design dependency check, with their running, stopped and failed states and
+	// the operation IDs that open their output. Present only once a change has
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
+	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
 	// been asked to plan the migration yet, for example because another commit was
@@ -2903,9 +2940,15 @@ type StartRepositoryMigrationResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -2922,6 +2965,10 @@ type StopRepositoryMigrationResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
@@ -2936,6 +2983,22 @@ type StopRepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
+	// The checks of the current checkout that the held feature waits for after the
+	// project's first merge: the baseline, its service import review and the
+	// design dependency check, with their running, stopped and failed states and
+	// the operation IDs that open their output. Present only once a change has
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
+	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
 	// been asked to plan the migration yet, for example because another commit was
@@ -2944,9 +3007,15 @@ type StopRepositoryMigrationResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -2976,6 +3045,10 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
@@ -2990,6 +3063,22 @@ type SkipLegacyCleanupResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
+	// The checks of the current checkout that the held feature waits for after the
+	// project's first merge: the baseline, its service import review and the
+	// design dependency check, with their running, stopped and failed states and
+	// the operation IDs that open their output. Present only once a change has
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
+	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
 	// been asked to plan the migration yet, for example because another commit was
@@ -2998,9 +3087,15 @@ type SkipLegacyCleanupResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -3500,9 +3595,10 @@ type DeferProposalResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
-	// Repository setup before the first design. Absent once the project is
-	// initialized or has established design work, and while initialization is
-	// active.
+	// Repository setup during first use, until a change lands on the project.
+	// Absent once the project is initialized or a change has landed, and while
+	// initialization is active. A migration the first merge left pending shows its
+	// own checks in migration.recovery.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
@@ -3873,9 +3969,10 @@ type SetAsideChangeResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
-	// Repository setup before the first design. Absent once the project is
-	// initialized or has established design work, and while initialization is
-	// active.
+	// Repository setup during first use, until a change lands on the project.
+	// Absent once the project is initialized or a change has landed, and while
+	// initialization is active. A migration the first merge left pending shows its
+	// own checks in migration.recovery.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
@@ -3952,9 +4049,10 @@ type RestoreSetAsideChangeResponseBody struct {
 	TargetBranchCommit *string `form:"target_branch_commit,omitempty" json:"target_branch_commit,omitempty" xml:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `form:"initializing_phase,omitempty" json:"initializing_phase,omitempty" xml:"initializing_phase,omitempty"`
-	// Repository setup before the first design. Absent once the project is
-	// initialized or has established design work, and while initialization is
-	// active.
+	// Repository setup during first use, until a change lands on the project.
+	// Absent once the project is initialized or a change has landed, and while
+	// initialization is active. A migration the first merge left pending shows its
+	// own checks in migration.recovery.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
@@ -20158,6 +20256,10 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
@@ -20172,6 +20274,22 @@ type RepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
+	// The checks of the current checkout that the held feature waits for after the
+	// project's first merge: the baseline, its service import review and the
+	// design dependency check, with their running, stopped and failed states and
+	// the operation IDs that open their output. Present only once a change has
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
+	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
 	// been asked to plan the migration yet, for example because another commit was
@@ -20180,9 +20298,15 @@ type RepositoryMigrationResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -20496,6 +20620,33 @@ type RemovedBriefOutcomeResponseBody struct {
 type ClosedBriefCorrectionResponseBody struct {
 }
 
+// SavedScopeRecheckResponseBody is used to define fields on response body
+// types.
+type SavedScopeRecheckResponseBody struct {
+	// The checkout's current commit, which the start sends.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Whether the service saved with the request still applies on this commit.
+	Service *SavedServiceRecheckResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// SavedServiceAppliesResponseBody is used to define fields on response body
+// types.
+type SavedServiceAppliesResponseBody struct {
+}
+
+// ServingEntrypointFoundResponseBody is used to define fields on response body
+// types.
+type ServingEntrypointFoundResponseBody struct {
+}
+
+// ServiceChoiceRequiredResponseBody is used to define fields on response body
+// types.
+type ServiceChoiceRequiredResponseBody struct {
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module. Empty when only a new service applies.
+	MainPackages []string `form:"main_packages,omitempty" json:"main_packages,omitempty" xml:"main_packages,omitempty"`
+}
+
 // SubmittedBriefResponseBody is used to define fields on response body types.
 type SubmittedBriefResponseBody struct {
 	// Stable identifier the server assigned when it accepted the brief.
@@ -20522,6 +20673,10 @@ type SubmittedBriefResponseBody struct {
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for this request now.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Present only for a request the person saved, or let the Architect only plan,
+	// before the project's first merge, read after that merge: the commit and
+	// service its start sends now. delivery keeps the earlier choices.
+	ScopeRecheck *SavedScopeRecheckResponseBody `form:"scope_recheck,omitempty" json:"scope_recheck,omitempty" xml:"scope_recheck,omitempty"`
 }
 
 // UnsubmittedBriefResponseBody is used to define fields on response body types.
@@ -38700,6 +38855,205 @@ func (u *RunTestCoverageEvidenceResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// SavedServiceRecheckResponseBody holds exactly one of its branch values.
+type SavedServiceRecheckResponseBody struct {
+	kind   SavedServiceRecheckResponseBodyKind
+	keep   *SavedServiceAppliesResponseBody
+	omit   *ServingEntrypointFoundResponseBody
+	choose *ServiceChoiceRequiredResponseBody
+}
+
+// SavedServiceRecheckResponseBodyKind records which SavedServiceRecheckResponseBody branch is selected.
+type SavedServiceRecheckResponseBodyKind string
+
+const (
+	// SavedServiceRecheckResponseBodyKindKeep identifies the keep branch.
+	SavedServiceRecheckResponseBodyKindKeep SavedServiceRecheckResponseBodyKind = "keep"
+	// SavedServiceRecheckResponseBodyKindOmit identifies the omit branch.
+	SavedServiceRecheckResponseBodyKindOmit SavedServiceRecheckResponseBodyKind = "omit"
+	// SavedServiceRecheckResponseBodyKindChoose identifies the choose branch.
+	SavedServiceRecheckResponseBodyKindChoose SavedServiceRecheckResponseBodyKind = "choose"
+)
+
+// Kind returns the selected branch.
+func (u SavedServiceRecheckResponseBody) Kind() SavedServiceRecheckResponseBodyKind {
+	return u.kind
+}
+
+// NewSavedServiceRecheckResponseBodyKeep constructs SavedServiceRecheckResponseBody with the keep branch set.
+func NewSavedServiceRecheckResponseBodyKeep(v *SavedServiceAppliesResponseBody) SavedServiceRecheckResponseBody {
+	return SavedServiceRecheckResponseBody{
+		kind: SavedServiceRecheckResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u SavedServiceRecheckResponseBody) AsKeep() (_ *SavedServiceAppliesResponseBody, ok bool) {
+	if u.kind != SavedServiceRecheckResponseBodyKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *SavedServiceRecheckResponseBody) SetKeep(v *SavedServiceAppliesResponseBody) {
+	*u = SavedServiceRecheckResponseBody{
+		kind: SavedServiceRecheckResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// NewSavedServiceRecheckResponseBodyOmit constructs SavedServiceRecheckResponseBody with the omit branch set.
+func NewSavedServiceRecheckResponseBodyOmit(v *ServingEntrypointFoundResponseBody) SavedServiceRecheckResponseBody {
+	return SavedServiceRecheckResponseBody{
+		kind: SavedServiceRecheckResponseBodyKindOmit,
+		omit: v,
+	}
+}
+
+// AsOmit returns the value when the omit branch is selected.
+func (u SavedServiceRecheckResponseBody) AsOmit() (_ *ServingEntrypointFoundResponseBody, ok bool) {
+	if u.kind != SavedServiceRecheckResponseBodyKindOmit {
+		return
+	}
+	return u.omit, true
+}
+
+// SetOmit selects the omit branch and stores v.
+func (u *SavedServiceRecheckResponseBody) SetOmit(v *ServingEntrypointFoundResponseBody) {
+	*u = SavedServiceRecheckResponseBody{
+		kind: SavedServiceRecheckResponseBodyKindOmit,
+		omit: v,
+	}
+}
+
+// NewSavedServiceRecheckResponseBodyChoose constructs SavedServiceRecheckResponseBody with the choose branch set.
+func NewSavedServiceRecheckResponseBodyChoose(v *ServiceChoiceRequiredResponseBody) SavedServiceRecheckResponseBody {
+	return SavedServiceRecheckResponseBody{
+		kind:   SavedServiceRecheckResponseBodyKindChoose,
+		choose: v,
+	}
+}
+
+// AsChoose returns the value when the choose branch is selected.
+func (u SavedServiceRecheckResponseBody) AsChoose() (_ *ServiceChoiceRequiredResponseBody, ok bool) {
+	if u.kind != SavedServiceRecheckResponseBodyKindChoose {
+		return
+	}
+	return u.choose, true
+}
+
+// SetChoose selects the choose branch and stores v.
+func (u *SavedServiceRecheckResponseBody) SetChoose(v *ServiceChoiceRequiredResponseBody) {
+	*u = SavedServiceRecheckResponseBody{
+		kind:   SavedServiceRecheckResponseBodyKindChoose,
+		choose: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u SavedServiceRecheckResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u SavedServiceRecheckResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(SavedServiceRecheckResponseBodyKindKeep),
+			string(SavedServiceRecheckResponseBodyKindOmit),
+			string(SavedServiceRecheckResponseBodyKindChoose),
+		})
+	case SavedServiceRecheckResponseBodyKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "SavedServiceRecheckResponseBody")
+		}
+		return u.keep, nil
+	case SavedServiceRecheckResponseBodyKindOmit:
+		if u.omit == nil {
+			return nil, goa.MissingFieldError("value", "SavedServiceRecheckResponseBody")
+		}
+		return u.omit, nil
+	case SavedServiceRecheckResponseBodyKindChoose:
+		if u.choose == nil {
+			return nil, goa.MissingFieldError("value", "SavedServiceRecheckResponseBody")
+		}
+		return u.choose, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(SavedServiceRecheckResponseBodyKindKeep),
+			string(SavedServiceRecheckResponseBodyKindOmit),
+			string(SavedServiceRecheckResponseBodyKindChoose),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u SavedServiceRecheckResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *SavedServiceRecheckResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "SavedServiceRecheckResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(SavedServiceRecheckResponseBodyKindKeep):
+		var v *SavedServiceAppliesResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(SavedServiceRecheckResponseBodyKindOmit):
+		var v *ServingEntrypointFoundResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmit(v)
+	case string(SavedServiceRecheckResponseBodyKindChoose):
+		var v *ServiceChoiceRequiredResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChoose(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "SavedServiceRecheckResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(SavedServiceRecheckResponseBodyKindKeep),
+			string(SavedServiceRecheckResponseBodyKindOmit),
+			string(SavedServiceRecheckResponseBodyKindChoose),
+		})
+	}
+	return nil
+}
+
 // ServiceImportRefusalResponseBody holds exactly one of its branch values.
 type ServiceImportRefusalResponseBody struct {
 	kind      ServiceImportRefusalResponseBodyKind
@@ -52759,6 +53113,9 @@ func NewSubmitBriefSubmittedBriefCreated(body *SubmitBriefResponseBody) *highbay
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
 	}
+	if body.ScopeRecheck != nil {
+		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
+	}
 
 	return v
 }
@@ -52850,6 +53207,9 @@ func NewStartRepositoryBriefSubmittedBriefAccepted(body *StartRepositoryBriefRes
 	}
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
+	}
+	if body.ScopeRecheck != nil {
+		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
 	}
 
 	return v
@@ -52958,6 +53318,9 @@ func NewStartSavedRepositoryBriefSubmittedBriefAccepted(body *StartSavedReposito
 	}
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
+	}
+	if body.ScopeRecheck != nil {
+		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
 	}
 
 	return v
@@ -53183,6 +53546,9 @@ func NewReadSubmittedBriefSubmittedBriefOK(body *ReadSubmittedBriefResponseBody)
 	}
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
+	}
+	if body.ScopeRecheck != nil {
+		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
 	}
 
 	return v
@@ -53868,6 +54234,7 @@ func NewStartRepositoryMigrationRepositoryMigrationAccepted(body *StartRepositor
 		MigrationChangeID: *body.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
 		TargetBranch:      *body.TargetBranch,
+		ModulePath:        *body.ModulePath,
 		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
 		CanStop:           *body.CanStop,
 		State:             *body.State,
@@ -53882,6 +54249,9 @@ func NewStartRepositoryMigrationRepositoryMigrationAccepted(body *StartRepositor
 	}
 	if body.Cleanup != nil {
 		v.Cleanup = unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(body.Cleanup)
+	}
+	if body.Recovery != nil {
+		v.Recovery = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Recovery)
 	}
 
 	return v
@@ -53955,6 +54325,7 @@ func NewStopRepositoryMigrationRepositoryMigrationOK(body *StopRepositoryMigrati
 		MigrationChangeID: *body.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
 		TargetBranch:      *body.TargetBranch,
+		ModulePath:        *body.ModulePath,
 		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
 		CanStop:           *body.CanStop,
 		State:             *body.State,
@@ -53969,6 +54340,9 @@ func NewStopRepositoryMigrationRepositoryMigrationOK(body *StopRepositoryMigrati
 	}
 	if body.Cleanup != nil {
 		v.Cleanup = unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(body.Cleanup)
+	}
+	if body.Recovery != nil {
+		v.Recovery = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Recovery)
 	}
 
 	return v
@@ -54178,6 +54552,7 @@ func NewSkipLegacyCleanupRepositoryMigrationOK(body *SkipLegacyCleanupResponseBo
 		MigrationChangeID: *body.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
 		TargetBranch:      *body.TargetBranch,
+		ModulePath:        *body.ModulePath,
 		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
 		CanStop:           *body.CanStop,
 		State:             *body.State,
@@ -54192,6 +54567,9 @@ func NewSkipLegacyCleanupRepositoryMigrationOK(body *SkipLegacyCleanupResponseBo
 	}
 	if body.Cleanup != nil {
 		v.Cleanup = unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(body.Cleanup)
+	}
+	if body.Recovery != nil {
+		v.Recovery = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Recovery)
 	}
 
 	return v
@@ -65628,6 +66006,11 @@ func ValidateSubmitBriefResponseBody(body *SubmitBriefResponseBody) (err error) 
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
 		}
 	}
+	if body.ScopeRecheck != nil {
+		if err2 := validateSavedScopeRecheckResponseBody(body.ScopeRecheck, "body.scope_recheck"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -65690,6 +66073,11 @@ func ValidateStartRepositoryBriefResponseBody(body *StartRepositoryBriefResponse
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
 		}
 	}
+	if body.ScopeRecheck != nil {
+		if err2 := validateSavedScopeRecheckResponseBody(body.ScopeRecheck, "body.scope_recheck"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -65750,6 +66138,11 @@ func ValidateStartSavedRepositoryBriefResponseBody(body *StartSavedRepositoryBri
 	if body.Action != nil {
 		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+		}
+	}
+	if body.ScopeRecheck != nil {
+		if err2 := validateSavedScopeRecheckResponseBody(body.ScopeRecheck, "body.scope_recheck"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -65838,6 +66231,11 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 	if body.Action != nil {
 		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+		}
+	}
+	if body.ScopeRecheck != nil {
+		if err2 := validateSavedScopeRecheckResponseBody(body.ScopeRecheck, "body.scope_recheck"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -66163,6 +66561,9 @@ func ValidateStartRepositoryMigrationResponseBody(body *StartRepositoryMigration
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
 	if body.CheckoutCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
 	}
@@ -66189,9 +66590,14 @@ func ValidateStartRepositoryMigrationResponseBody(body *StartRepositoryMigration
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Recovery != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Recovery, "body.recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "module_changed" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 		}
 	}
 	return
@@ -66209,6 +66615,9 @@ func ValidateStopRepositoryMigrationResponseBody(body *StopRepositoryMigrationRe
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
 	if body.CheckoutCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
 	}
@@ -66235,9 +66644,14 @@ func ValidateStopRepositoryMigrationResponseBody(body *StopRepositoryMigrationRe
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Recovery != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Recovery, "body.recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "module_changed" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 		}
 	}
 	return
@@ -66274,6 +66688,9 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
 	if body.CheckoutCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
 	}
@@ -66300,9 +66717,14 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Recovery != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Recovery, "body.recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "module_changed" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 		}
 	}
 	return
@@ -100835,6 +101257,9 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
 	if body.CheckoutCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
 	}
@@ -100861,9 +101286,14 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Recovery != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Recovery, "body.recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "module_changed" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 		}
 	}
 	return
@@ -100880,6 +101310,9 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	}
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", path))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", path))
 	}
 	if body.CheckoutCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", path))
@@ -100907,9 +101340,14 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Recovery != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Recovery, path+".recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "module_changed" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 		}
 	}
 	return
@@ -102249,6 +102687,88 @@ func validateRevisedBriefWordingResponseBody(body *RevisedBriefWordingResponseBo
 	return
 }
 
+// ValidateSavedScopeRecheckResponseBody runs the validations defined on
+// SavedScopeRecheck
+func ValidateSavedScopeRecheckResponseBody(body *SavedScopeRecheckResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Service == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "choose":
+				actual, _ := body.Service.AsChoose()
+				if actual != nil {
+					if err2 := validateServiceChoiceRequiredResponseBody(actual, "body.service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateSavedScopeRecheckResponseBody checks SavedScopeRecheck and reports
+// errors using the path supplied by its caller
+func validateSavedScopeRecheckResponseBody(body *SavedScopeRecheckResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.Service == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Service != nil {
+
+		if err2 := body.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Service.Kind()) {
+			case "choose":
+				actual, _ := body.Service.AsChoose()
+				if actual != nil {
+					if err2 := validateServiceChoiceRequiredResponseBody(actual, path+".service.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateServiceChoiceRequiredResponseBody runs the validations defined on
+// ServiceChoiceRequired
+func ValidateServiceChoiceRequiredResponseBody(body *ServiceChoiceRequiredResponseBody) (err error) {
+	if body.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
+	}
+	return
+}
+
+// validateServiceChoiceRequiredResponseBody checks ServiceChoiceRequired and
+// reports errors using the path supplied by its caller
+func validateServiceChoiceRequiredResponseBody(body *ServiceChoiceRequiredResponseBody, path string) (err error) {
+	if body.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", path))
+	}
+	return
+}
+
 // ValidateSubmittedBriefResponseBody runs the validations defined on
 // SubmittedBrief
 func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err error) {
@@ -102306,6 +102826,11 @@ func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err e
 	if body.Action != nil {
 		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+		}
+	}
+	if body.ScopeRecheck != nil {
+		if err2 := validateSavedScopeRecheckResponseBody(body.ScopeRecheck, "body.scope_recheck"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -102368,6 +102893,11 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 	if body.Action != nil {
 		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+		}
+	}
+	if body.ScopeRecheck != nil {
+		if err2 := validateSavedScopeRecheckResponseBody(body.ScopeRecheck, path+".scope_recheck"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return

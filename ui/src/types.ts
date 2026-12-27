@@ -1203,8 +1203,10 @@ export interface RepositoryMigration {
   feature_commit?: string;
   migration_change_id: string;
   migration_commit?: string;
+  module_path: string;
+  recovery?: WorkspaceAdoption;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "module_changed" | "ready" | "stopped";
   target_branch: string;
 }
 
@@ -1326,6 +1328,13 @@ export interface SavedAgentChoice {
   thinking?: string;
 }
 
+export interface SavedScopeRecheck {
+  commit: string;
+  service: ({ "type": "keep"; "value": SavedServiceApplies } | { "type": "omit"; "value": ServingEntrypointFound } | { "type": "choose"; "value": ServiceChoiceRequired });
+}
+
+export type SavedServiceApplies = Record<string, never>;
+
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
   context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef } | { "type": "verification_failure"; "value": VerificationFailureReply });
@@ -1343,6 +1352,10 @@ export interface ServerError {
   name: string;
   temporary: boolean;
   timeout: boolean;
+}
+
+export interface ServiceChoiceRequired {
+  main_packages: string[];
 }
 
 export interface ServiceCommitFile {
@@ -1454,6 +1467,8 @@ export interface ServiceStartupSetup {
 export interface ServiceStartupStatus {
   progress: ({ "state": "preparing" } | { "proposal": ServiceStartupReview; "state": "first_review" } | { "previous": ServiceStartupReview; "previous_approved_at": string; "proposal": ServiceStartupReview; "state": "update_review" } | { "approved_at": string; "review": ServiceStartupReview; "state": "approved" });
 }
+
+export type ServingEntrypointFound = Record<string, never>;
 
 export interface SetAsideChangeRequestBody {
   agreement: BuildAgreement;
@@ -2053,6 +2068,7 @@ export interface SubmittedBrief {
   delivery?: BriefDelivery;
   feedback?: BriefFeedback;
   outcomes?: BriefOutcomes;
+  scope_recheck?: SavedScopeRecheck;
   state: "brief_saved" | "reading" | "recheck" | "proposal";
   submitted_at: string;
 }
@@ -12144,6 +12160,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "migration_change_id",
       "starting_commit",
       "target_branch",
+      "module_path",
       "checkout_commit",
       "state",
       "can_stop"
@@ -12170,6 +12187,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "migration_commit": {
         "type": "string"
       },
+      "module_path": {
+        "type": "string"
+      },
+      "recovery": {
+        "$ref": "#/$defs/WorkspaceAdoption"
+      },
       "starting_commit": {
         "type": "string"
       },
@@ -12187,6 +12210,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "cleanup",
           "checkout_changed",
           "original_folder_required",
+          "module_changed",
           "ready",
           "stopped"
         ]
@@ -12798,6 +12822,85 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SavedScopeRecheck": {
+    "type": "object",
+    "required": [
+      "commit",
+      "service"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "service": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "keep"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/SavedServiceApplies"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omit"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServingEntrypointFound"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "choose"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServiceChoiceRequired"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "SavedServiceApplies": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "SendTeamMessagePayload": {
     "type": "object",
     "required": [
@@ -13003,6 +13106,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "timeout": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceChoiceRequired": {
+    "type": "object",
+    "required": [
+      "main_packages"
+    ],
+    "properties": {
+      "main_packages": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "additionalProperties": false
@@ -13678,6 +13796,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       }
     },
+    "additionalProperties": false
+  },
+  "ServingEntrypointFound": {
+    "type": "object",
     "additionalProperties": false
   },
   "SetAsideChangeRequestBody": {
@@ -16530,6 +16652,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "outcomes": {
         "$ref": "#/$defs/BriefOutcomes"
+      },
+      "scope_recheck": {
+        "$ref": "#/$defs/SavedScopeRecheck"
       },
       "state": {
         "type": "string",

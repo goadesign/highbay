@@ -132,7 +132,7 @@ func (c *ControlPlane) currentRepositoryFinding(
 	ctx context.Context, selection genhighbay.RepositoryFindingFileSelection,
 ) (repoclass.Inspection, adoptionTarget, repoclass.ReadinessFinding, error) {
 	c.mu.RLock()
-	established, err := c.workspaceHasDesign()
+	established, err := c.firstUseEnded(ctx)
 	c.mu.RUnlock()
 	if err != nil {
 		return repoclass.Inspection{}, adoptionTarget{}, repoclass.ReadinessFinding{},

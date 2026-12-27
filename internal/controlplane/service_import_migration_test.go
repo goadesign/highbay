@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -315,10 +316,18 @@ func TestRerunMigrationReviewShowsUnownedFiles(t *testing.T) {
 // TestRerunOnNewerCommitRequiresFreshMigrationChoice starts with a migration
 // notice for an older commit. A passing rerun cannot move that approval or
 // send another notice until the owner chooses against its exact evidence.
+// When another change landed before the branch moved, setup has ended: the
+// migration card alone reports and admits the new commit's checks
+// (recovery), a failed test asks for a fix and a newer head for its own
+// check, and an unrelated new request goes to the Architect at once.
 func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 	t.Parallel()
-	for _, strategy := range []genhighbay.RepositoryStrategy{"migrate_first", "leave_as_is"} {
-		t.Run(string(strategy), func(t *testing.T) {
+	for _, tc := range []struct {
+		strategy genhighbay.RepositoryStrategy
+		landed   bool
+	}{{"migrate_first", false}, {"leave_as_is", false}, {"migrate_first", true}, {"leave_as_is", true}} {
+		strategy := tc.strategy
+		t.Run(fmt.Sprintf("%s/landed=%t", strategy, tc.landed), func(t *testing.T) {
 			cp, repo, fixture := newHeldMigrationProject(t)
 			adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
 			adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
@@ -329,14 +338,98 @@ func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 			require.NoError(t, err)
 			cp.work.wait(checkWork)
 			require.Equal(t, 1, slicesCount(fixture.calls, "wake-migration"))
+			// setupStep reads the step of the checks the held feature waits
+			// for: Discover's during setup, the migration card's after a landing.
+			setupStep := func() genhighbay.WorkspaceNextAction {
+				t.Helper()
+				view, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				require.NotNil(t, view.Migration)
+				setup := view.Adoption
+				if tc.landed {
+					assert.Nil(t, view.Adoption, "setup ended with the landing")
+					setup = view.Migration.Recovery
+				} else {
+					assert.Nil(t, view.Migration.Recovery, "Discover reports setup checks")
+				}
+				require.NotNil(t, setup)
+				return setup.NextAction
+			}
+			// failTests saves a failed baseline of the checkout's commit.
+			failTests := func() (*genhighbay.BaselineCheck, adoptionTarget) {
+				t.Helper()
+				_, target, err := cp.inspectAdoption(user)
+				require.NoError(t, err)
+				failed := &genhighbay.BaselineCheck{
+					OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+				}
+				require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: failed, BaselineTarget: target}))
+				return failed, target
+			}
+			if tc.landed {
+				saveLandingFixture(t, cp, older)
+				unrelated, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+					SubmissionKey: "4f3e0d5c-7a61-4c93-8ebf-5a6b7c8d9ea4", Brief: "Add a refund report.",
+					Attachments: []*genhighbay.TeamMessageAttachment{},
+				})
+				require.NoError(t, err)
+				assert.Contains(t, fixture.calls, "wake:"+unrelated.ChangeID, "a new request waits for no setup")
+				// On another branch the card names the migration's branch,
+				// and no check of this checkout runs.
+				adoptionTestGit(t, repo, "switch", "-q", "-c", "elsewhere")
+				adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Elsewhere")
+				elsewhere, _ := failTests()
+				view, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				require.NotNil(t, view.Migration)
+				assert.Equal(t, [3]any{"checkout_changed", "main", (*genhighbay.WorkspaceAdoption)(nil)},
+					[3]any{view.Migration.State, view.Migration.TargetBranch, view.Migration.Recovery})
+				_, err = cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: elsewhere.OpID})
+				assertRefusalSays(t, err, "unprocessable", establishedWorkspaceRefusal)
+				adoptionTestGit(t, repo, "switch", "-q", "main")
+				// A failed test asks for a fix; a fix on a newer head runs
+				// that commit's check, not a rerun of the failed one.
+				adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Break a test")
+				failTests()
+				assert.Equal(t, genhighbay.WorkspaceNextAction("fix_tests"), setupStep())
+			}
+			// Another module on the migration's branch holds the feature and
+			// names the approved module, in first use as after a landing: no
+			// Start runs for it, and restoring the module brings back the
+			// checks. After a landing no check runs there, and other requests
+			// go on.
+			writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/renamed\n\ngo 1.27\n"})
+			adoptionTestGit(t, repo, "commit", "-q", "-am", "Rename the module")
+			renamed := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			held, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, held.Migration)
+			assert.Equal(t, [3]any{"module_changed", "example.com/migration", (*genhighbay.WorkspaceAdoption)(nil)},
+				[3]any{held.Migration.State, held.Migration.ModulePath, held.Migration.Recovery})
+			assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+			_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start", ChangeID: feature.ChangeID, Commit: renamed, Service: request.Service,
+			})
+			assertRefusalSays(t, err, "conflict", "use the current commit that passed its baseline")
+			if tc.landed {
+				_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: renamed})
+				assertRefusalSays(t, err, "unprocessable", establishedWorkspaceRefusal)
+				other, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+					SubmissionKey: "9b2d4c6e-8f10-4a2b-9c3d-4e5f6a7b8c9d", Brief: "Add a stock report.",
+					Attachments: []*genhighbay.TeamMessageAttachment{},
+				})
+				require.NoError(t, err)
+				assert.Contains(t, fixture.calls, "wake:"+other.ChangeID)
+			}
+			writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/migration\n\ngo 1.27\n"})
+			adoptionTestGit(t, repo, "commit", "-q", "-am", "Restore the module")
+			assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), setupStep())
 
 			adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the original branch")
-			_, target, err := cp.inspectAdoption(user)
-			require.NoError(t, err)
-			failed := &genhighbay.BaselineCheck{
-				OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+			if tc.landed {
+				assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), setupStep())
 			}
-			require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: failed, BaselineTarget: target}))
+			failed, target := failTests()
 			rerun, err := cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: failed.OpID})
 			require.NoError(t, err)
 			cp.work.wait(checkWork)
@@ -351,6 +444,7 @@ func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, view.Migration)
 			assert.Equal(t, "review_service_imports", view.Migration.State)
+			assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), setupStep())
 			assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 			missing := *choose
 			missing.Strategy, missing.ImportCheckOpID = nil, nil
@@ -472,6 +566,80 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 	replay, err := cp.BeginMigrationChange(guide, begin)
 	require.NoError(t, err)
 	assert.Equal(t, opened.ChangeID, replay.ChangeID)
+}
+
+// TestHeldMigrationRestartAfterALandingKeepsItsChecks lands a change while a
+// migration holds a saved feature, then checks a newer commit of the
+// migration's branch. The card's restart keeps the passing check beside it,
+// with the operation that opens its output and the service import findings
+// with their files, and its Start is the feature's only action. A Start of a
+// commit whose check a newer one replaced is refused. The Start of the
+// current check moves the migration to it and records no import review.
+func TestHeldMigrationRestartAfterALandingKeepsItsChecks(t *testing.T) {
+	t.Parallel()
+	cp, repo, fixture := newHeldMigrationProject(t)
+	adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
+	owned := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide, CallerID: "architect"})
+	request := heldMigrationRequest(owned)
+	feature, err := cp.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.Contains(t, fixture.calls, "wake-migration")
+	saveLandingFixture(t, cp, owned)
+
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the original branch")
+	advanced := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	check, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: advanced})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, view.Adoption)
+	require.NotNil(t, view.Migration)
+	assert.Equal(t, [2]any{"restart", advanced}, [2]any{view.Migration.State, view.Migration.CheckoutCommit})
+	recovery := view.Migration.Recovery
+	require.NotNil(t, recovery, "the passing check stays beside the restart")
+	assert.Equal(t, genhighbay.WorkspaceNextAction("send_request"), recovery.NextAction)
+	require.NotNil(t, recovery.Baseline)
+	assert.Equal(t, [3]any{check.OpID, advanced, "passed"},
+		[3]any{recovery.Baseline.OpID, recovery.Baseline.Commit, recovery.Baseline.State})
+	require.NotNil(t, recovery.ServiceImports, "the findings the migration covers stay")
+	assert.Positive(t, recovery.ServiceImports.Total)
+	require.NotEmpty(t, recovery.ServiceImports.Groups)
+	assert.NotEmpty(t, recovery.ServiceImports.Groups[0].File)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+
+	// A check of a newer commit replaces the one the card showed.
+	before, _, err := cp.cards.loadBrief(feature.ChangeID)
+	require.NoError(t, err)
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance again")
+	newest := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: newest})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	restart := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start", ChangeID: feature.ChangeID, Commit: advanced, Service: request.Service,
+	}
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	assertRefusalSays(t, err, "conflict", "use the current commit that passed its baseline")
+	restart.Commit = newest
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	after, _, err := cp.cards.loadBrief(feature.ChangeID)
+	require.NoError(t, err)
+	require.NotNil(t, after.Delivery.Migration)
+	assert.Equal(t, newest, after.Delivery.Migration.Target.Commit)
+	assert.Equal(t, [2]any{before.Delivery.ImportCheck, before.Delivery.KeptServiceImports},
+		[2]any{after.Delivery.ImportCheck, after.Delivery.KeptServiceImports}, "a restart records no import review")
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+		ChangeID: view.Migration.MigrationChangeID, StartingCommit: newest,
+		Brief: "Move existing behavior onto designed services.",
+	})
+	require.NoError(t, err, "the restarted migration starts on the checked commit")
 }
 
 // heldMigrationStray is a Go file in a service folder that the inventory does not declare.

@@ -2320,6 +2320,19 @@ request on its original commit while checking the newer commit. Once the check
 completes, the owner starts the request or chooses a migration based on the
 result.
 
+After the first change lands on the project, a request the person only
+saved, or let the Architect only plan, before that merge starts here with
+`progress: "start"`, the current `commit` and no `strategy`. The saved
+strategies, `migrate_first` included, no longer apply, and sending one returns
+`unprocessable` (`422`). Its `SubmittedBrief.scope_recheck` names the commit
+and what happens to its service: `keep` the saved service, `omit` it because
+the repository now has a serving entry point, or `choose` one of
+`main_packages`. Highbay checks that service on the current commit and sends
+the request to the Architect with no first-use checks. Its first submission
+keeps its original choices. During first use, a request whose proposal was
+drafted on an earlier commit also starts here on the current commit when its
+Work row offers `start`.
+
 The method attaches or updates
 the repository scope on an existing unproposed brief (such as a request saved
 with `progress: "save"`, a request saved through `begin_change` in an attached
@@ -2898,8 +2911,11 @@ project. It shows its ordinary reconnect state for a lost connection.
   without a review waiver.
   Saved briefs carry `delivery` (during repository setup, including `state:
   "saved"` and required `planning`) and server-computed `action` (`start`,
-  `plan`, `continue`, `retry`, or `none`).
-- Before the project has a published starter or a saved evaluated design,
+  `plan`, `continue`, `retry`, or `none`). During first use a `proposal` row
+  also carries its request's `delivery`. It carries `action: "start"` only
+  when the proposal was drafted on an earlier commit than the one checked out
+  now, so the request's own Start no longer covers the checkout.
+- During first use, until a change lands on the project,
   `adoption` (`WorkspaceAdoption`) reports the observed `repository`
   classification (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, or
   `goa_golden_path`) and readiness findings, optional latest `baseline` check,
@@ -2938,6 +2954,9 @@ project. It shows its ordinary reconnect state for a lost connection.
   `review_service_imports` until a pending brief for that commit records
   `migrate_first` or `leave_as_is` (after which `next_action` becomes
   `send_request` while `service_imports` remains readable).
+  `send_request` means that no step of these checks remains, so the request
+  that owns the reading comes next: in Discover during first use, sending a
+  request; in a migration's `recovery`, the step its `state` names.
 - When the owner has a saved baseline repair record, `test_repair` reports its
   `TestRepair` state, server-computed `worker_action` (`none`, `resume`, or
   `retry`), candidate evidence (`changed_files`, `candidate_check`, and
@@ -2946,11 +2965,12 @@ project. It shows its ordinary reconnect state for a lost connection.
   started.
 - When the owner authorized a migration, `migration` reports the
   `RepositoryMigration` workflow (`migration_change_id`, optional
-  `feature_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, `can_stop`, optional
-  `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
+  `feature_change_id`, `starting_commit`, `target_branch`, `module_path`, `checkout_commit`, `can_stop`, optional
+  `migration_commit` and `feature_commit`, optional `cleanup`, optional
+  `recovery`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
   `ready_to_plan`, `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
-  `original_folder_required`, or `ready`) even after `adoption` clears when
+  `original_folder_required`, `module_changed`, or `ready`) even after `adoption` clears when
   the migration opens its design.
   For `checkout_changed`, `target_branch` and `checkout_commit` identify
   the branch and commit where the saved request can continue. The commit
@@ -2973,6 +2993,35 @@ project. It shows its ordinary reconnect state for a lost connection.
   that commit, and `start_saved_repository_brief` with it and no `strategy`
   sends the same request to the Architect as an ordinary request. Its first
   submission keeps the original `migrate_first` choice.
+  After a change lands on the project, a migration held for a saved feature
+  whose own card has not opened needs the checks of the branch's new commit.
+  `adoption` is then absent, and `recovery` (`WorkspaceAdoption`) reports
+  those checks while the checkout is the migration's original folder,
+  repository, branch and module: the baseline with its failures and output,
+  the service import review, the design dependency check, and a running or
+  stopped check. The owner runs, reruns, stops and restarts them with the
+  same operations as in first use, and only for this migration. Failed tests
+  read `fix_tests`: rerun them after a fix on the same commit, or check the
+  new commit after committing one. Highbay offers no test repair here. A
+  rerun that needs a fresh choice reads `review_service_imports`, as in first
+  use. Once the checks pass with no step left, `recovery` keeps the passing
+  baseline, its output and the service import findings of that check with
+  `next_action` `send_request`, and `state` is `restart` or `ready` with the
+  passing commit. The person has not reviewed those findings: a restart keeps
+  the `migrate_first` choice, so the separate migration covers them on that
+  commit, and it records no import review and accepts no exception. The
+  feature then restarts only through the owner's
+  `start_saved_repository_brief` with no `strategy`, for the commit of the
+  check the card showed: after a check of a newer commit replaced it, that
+  Start returns `conflict` (409). On another branch `state` is `checkout_changed`;
+  `target_branch` names the branch to check out, and `checkout_commit` keeps
+  the commit recorded earlier. When the original folder no longer holds
+  `module_path` in its original repository (`go.mod` names another module,
+  there is no `go.mod`, or the folder belongs to another Git repository),
+  `state` is `module_changed`, in first use too: no check of that checkout
+  serves the migration, and the feature waits until that module is back on
+  `target_branch`, which brings back its checks. Other requests continue
+  meanwhile.
 - When a build is open, `open_build` identifies its exact revision, start time,
   optional checked and total service slice counts (`checked_slices`,
   `total_slices`), and `target_progress` (`BuildTargetProgress`).
@@ -3410,7 +3459,7 @@ If evaluation of the checked-out commit times out, the method returns
 
 | Input | Subject (`subject_kind`) |
 | --- | --- |
-| No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. Before the project has a design of its own, Highbay runs that design only on a commit the person started a request or a migration on; until then the source files and documents stay readable and `refresh_state` is `awaiting_start`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
+| No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. Until a change lands on the project, Highbay runs that design only on a commit the person started a request or a migration on; until then the source files and documents stay readable and `refresh_state` is `awaiting_start`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
 | `change_id` | The latest revision: `proposal` while the card waits for agreement or a proposed revision waits beside it, `confirmed` otherwise. |
 | `change_id` and `request_revision` | The named revision. The card's current revision is `confirmed` once agreed and `proposal` before. A waiting draft is `proposal`. The `early_agreement_review.proposal_revision` returns the accepted design as `confirmed`, using the proposal ID the Skeptic needs to report. |
 
@@ -4038,12 +4087,13 @@ such as after the user merges a passed build, and whenever a design file
 changed in the project folder outside Highbay (after committing an outside design
 change when a build or verification reports `design_changed_outside`).
 
-Before the project has a design of its own, `update_draft` and
+Until a change lands on the project, `update_draft` and
 [`refresh_story`](#refresh_story) run only once the person has started a
-request or a migration on the project's current commit. Before the first
-proposal, Highbay reads the project's Goa package, module manifests and
-embedded files from the commit the person started. Until the person starts
-a request or migration on that commit, both operations return
+request or a migration on the project's current commit, and Highbay reads the
+project's Goa package, module manifests and embedded files from the commit the
+person started. A proposal, or a revision with a new draft, also needs the
+person's Start of that request on that commit; another request's Start does
+not cover it. Until then both return
 `unprocessable` ("design has not started on this commit"), and the Architect
 plans from the committed files. When the person starts a request on a new
 commit, `refresh_story` returns `conflict` for a draft made from the earlier

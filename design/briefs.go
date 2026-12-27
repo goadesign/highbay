@@ -64,12 +64,43 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("feedback", BriefFeedback, "Saved corrections and their results when the browser requests correction_details.")
 	Attribute("delivery", BriefDelivery, "Notification state when the owner asked Highbay to start design after a repository baseline.")
 	Attribute("action", BriefAction, "The action the workspace can offer for this request now.")
+	Attribute("scope_recheck", SavedScopeRecheck, "Present only for a request the person saved, or let the Architect only plan, before the project's first merge, read after that merge: the commit and service its start sends now. delivery keeps the earlier choices.")
 	Required("change_id", "brief", "attachments", "submitted_at", "state", "action")
+})
+
+// SavedScopeRecheck tells the owner how a request saved before the project's first merge starts now.
+var SavedScopeRecheck = Type("SavedScopeRecheck", func() {
+	Description("How a request the person saved, or let the Architect only plan, before the project's first merge starts on the current checkout. The project is established, so the start runs no repository check or baseline and sends no strategy: the earlier strategy no longer applies. The start sends commit and the service the service field names.")
+	Attribute("commit", RepositoryCommit, "The checkout's current commit, which the start sends.")
+	OneOf("service", "Whether the service saved with the request still applies on this commit.", func() {
+		TypeName("SavedServiceRecheck")
+		Attribute("keep", SavedServiceApplies)
+		Attribute("omit", ServingEntrypointFound)
+		Attribute("choose", ServiceChoiceRequired)
+	})
+	Required("commit", "service")
+})
+
+// SavedServiceApplies means the saved service choice still fits the current commit.
+var SavedServiceApplies = Type("SavedServiceApplies", func() {
+	Description("The service saved with the request still applies on this commit; the start sends it unchanged.")
+})
+
+// ServingEntrypointFound means the current commit needs no service choice.
+var ServingEntrypointFound = Type("ServingEntrypointFound", func() {
+	Description("The repository now has a serving entry point, so the start sends no service. A service saved with the request no longer applies.")
+})
+
+// ServiceChoiceRequired lists the choices for a commit that still needs a service.
+var ServiceChoiceRequired = Type("ServiceChoiceRequired", func() {
+	Description("The repository still has no serving entry point, and the request saved no service or an existing package this commit no longer has. The start sends one of main_packages as an existing service, or a new service.")
+	Attribute("main_packages", ArrayOf(String), "Directories of main packages in this module that the owner can select, relative to the module. Empty when only a new service applies.")
+	Required("main_packages")
 })
 
 // BriefAction tells the workspace which action can advance the saved request.
 var BriefAction = Type("BriefAction", String, func() {
-	Description("The next action the owner can take. Start selects scope for a current commit. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.")
+	Description("The next action the owner can take. Start selects scope for a current commit; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.")
 	Enum("start", "plan", "continue", "retry", "none")
 })
 
@@ -199,7 +230,7 @@ func briefMethods() {
 		})
 	})
 	Method("start_saved_repository_brief", func() {
-		Description("Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit before the first proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
+		Description("Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project's first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request's next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project's first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.")
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
 			Extend(RepositoryScope)
@@ -213,8 +244,8 @@ func briefMethods() {
 		})
 		Result(SubmittedBrief)
 		Error("not_found", ErrorResult, "The owner has no saved brief with this identifier.")
-		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, the request already has a proposal, or plan was chosen after this commit's tests stopped failing.")
-		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.")
+		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, the request's proposal was drafted on this commit or the project's first change has merged, or plan was chosen after this commit's tests stopped failing.")
+		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request, a strategy was chosen after the project's first merge, or migrate_first was chosen while Go files that no service owns prevent a migration.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
 			POST("/workspace/adoption/briefs/{change_id}/start")

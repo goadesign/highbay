@@ -154,7 +154,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
-	Description("The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit's dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout. retry_check_cleanup: the baseline is cleanup_pending; retry_check_cleanup confirms its files were removed, and rerun_baseline_check replaces it with a fresh check. rerun_baseline: the baseline is cleanup_unverified; only rerun_baseline_check replaces it with a fresh check. A saved request on the checkout waits in both and starts no check.")
+	Description("The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit's dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout. retry_check_cleanup: the baseline is cleanup_pending; retry_check_cleanup confirms its files were removed, and rerun_baseline_check replaces it with a fresh check. rerun_baseline: the baseline is cleanup_unverified; only rerun_baseline_check replaces it with a fresh check. A saved request on the checkout waits in both and starts no check. send_request: no step of these checks remains, and the step of the request that owns this reading comes next: in Discover's reading during first use, sending a request; in a migration's recovery, the step the migration's state names.")
 	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
 		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check",
 		"retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
@@ -381,7 +381,8 @@ var RepositoryCheckWait = Type("RepositoryCheckWait", func() {
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
-	Description("The repository inspection and baseline evidence before the project's first design.")
+	Description("The repository inspection and check evidence of the current checkout: the project's setup during first use, until a change lands, " +
+		"and afterwards the checks of a migration the first merge left pending (RepositoryMigration.recovery).")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
 	Attribute("running_check", RunningRepositoryCheck, "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result, and when the owner stopped it while Highbay retries saving its result.")

@@ -45,15 +45,20 @@ type projectChanges struct {
 	workspaceTeam      WorkspaceTeam
 	terminalRequests   []*genhighbay.WorkspaceAgentRequest
 	architectOwesWork  bool
-	activity           []*genhighbay.WorkspaceActivity
-	testRepair         *genhighbay.TestRepair
-	testerRecovery     *genhighbay.TesterCheckRecovery
-	copyUpdates        []*genhighbay.WorkingCopyUpdate
-	migration          *genhighbay.RepositoryMigration
-	storyEvaluation    storyEvaluationVersion
-	unreadableCards    []unreadableChangeFile
-	unreadableBriefs   []unreadableChangeFile
-	unknown            []*genhighbay.UnreadableWorkspaceChange
+	// landed reports that a change has landed on the project, as Merged
+	// lists landings, which ends a first use (firstUseEnded). With an
+	// unreadable build history it is false, and each first-use step then
+	// refuses with that read failure.
+	landed           bool
+	activity         []*genhighbay.WorkspaceActivity
+	testRepair       *genhighbay.TestRepair
+	testerRecovery   *genhighbay.TesterCheckRecovery
+	copyUpdates      []*genhighbay.WorkingCopyUpdate
+	migration        *genhighbay.RepositoryMigration
+	storyEvaluation  storyEvaluationVersion
+	unreadableCards  []unreadableChangeFile
+	unreadableBriefs []unreadableChangeFile
+	unknown          []*genhighbay.UnreadableWorkspaceChange
 }
 
 // briefSubmissionTimes orders the changes in one read by their original submission.
@@ -404,6 +409,11 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		items = append(items, item)
 	}
+	// A merge Git already shows closes the held build here as recording it
+	// will: first use, Merged, placement and Run checks again count only its
+	// target. The Change Card's last merge stays the one Highbay recorded.
+	placed := projectBuild.withObservedMerge(heldMerge)
+	landed := placed.hasLanding()
 	// init_project holds the workspace for as long as it prepares the
 	// starter, which takes minutes. The two reads below look at the
 	// workspace and would wait for it, so the list would stop answering
@@ -426,7 +436,9 @@ func (c *ControlPlane) readProjectChanges(
 				return nil, err
 			}
 		}
-		if !hasSavedWorkspaceDesign(records) {
+		// The checks follow first use, and after it the recovery of a migration
+		// held for a feature (addMigrationRecovery), which the page also shows.
+		if !landed || currentMigration.holdsFeature() {
 			adoption, slotCheck, err = c.adoptionVersion(ctx)
 			if err != nil {
 				return nil, err
@@ -590,10 +602,6 @@ func (c *ControlPlane) readProjectChanges(
 	var migration *genhighbay.RepositoryMigration
 	var waitingEnhancement *genhighbay.WorkspaceProposal
 	var requiredFixes []*genhighbay.WorkspaceProposal
-	// A merge Git already shows closes the held build here as recording it
-	// will: Merged, placement and Run checks again count only its target.
-	// The Change Card's last merge stays the one Highbay recorded.
-	placed := projectBuild.withObservedMerge(heldMerge)
 	recorded := projectBuild.mergedAgreements()
 	landings := placed.mergedAgreements()
 	for i, record := range records {
@@ -647,10 +655,10 @@ func (c *ControlPlane) readProjectChanges(
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
-		architectOwesWork: architectWork,
-		testerRecovery:    c.testerCheckRecovery(ctx, projectBuild.TesterCheck),
-		copyUpdates:       c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
-		unreadableCards:   unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
+		architectOwesWork: architectWork, landed: landed,
+		testerRecovery:  c.testerCheckRecovery(ctx, projectBuild.TesterCheck),
+		copyUpdates:     c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
+		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}
 	if team != nil {
 		state.terminalRequests = workspaceTerminalRequests(state)

@@ -93,9 +93,9 @@ func (c *ControlPlane) requireDraftCheckout(
 // startCoversCheckout reports whether a saved request's Start covers
 // checkout (authorizedOn), including the request the active migration
 // framed. It is the one test that lets Highbay run a first-use project's
-// design code. It reads saved requests only: a request keeps its Start after
-// it becomes a change, and first use ends with the first proposal. The
-// caller holds the card lock.
+// design code. It reads every saved request, proposed ones included: a
+// request keeps its Start after it becomes a change, and first use lasts
+// until a change lands (firstUseEnded). The caller holds the card lock.
 func (c *ControlPlane) startCoversCheckout(checkout adoptionTarget) (bool, error) {
 	active, err := c.loadActiveMigration()
 	if err != nil {

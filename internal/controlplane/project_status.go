@@ -236,7 +236,7 @@ func (c *ControlPlane) observeProjectStatusBuild(
 		default:
 			selected.history = history
 			if passed := eligibleBuildRuns(*build, history); len(passed) > 0 {
-				taken, err := c.projectBuildTaken(ctx, *build, passed)
+				taken, err := projectBuildTaken(ctx, c.currentWorkspaceDir(), *build, passed)
 				if err != nil {
 					return err
 				}
@@ -454,14 +454,15 @@ func (c *ControlPlane) projectStatusBuildStep(
 	return "Start a build for " + scope + order + ".", nil
 }
 
-// projectBuildTaken returns the eligible pass the current branch already
-// contains, if any. One read deadline bounds the branch and commit checks.
-func (c *ControlPlane) projectBuildTaken(
-	ctx context.Context, build buildFile, passed []verifyrun.Run,
+// projectBuildTaken returns the eligible pass the current branch of the
+// workspace directory already contains, if any. One read deadline bounds the
+// branch and commit checks. It takes no lock.
+func projectBuildTaken(
+	ctx context.Context, workspace string, build buildFile, passed []verifyrun.Run,
 ) (*verifyrun.Run, error) {
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	repo, _, err := resolveStarterRepo(work, c.currentWorkspaceDir())
+	repo, _, err := resolveStarterRepo(work, workspace)
 	if err != nil {
 		return nil, err
 	}

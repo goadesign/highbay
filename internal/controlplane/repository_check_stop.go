@@ -162,7 +162,7 @@ func (c *ControlPlane) RetryRepositoryCheck(ctx context.Context, p *genhighbay.R
 		_, err := c.admitBaselineCheck(ctx, insp, target, target.Commit, true, entry.OpID)
 		return err
 	}
-	if err := c.requirePendingAdoption(); err != nil {
+	if err := c.requireFirstUseCheck(ctx, insp, target); err != nil {
 		return err
 	}
 	// The checkout's own step keeps blockers ahead of the restart, as they

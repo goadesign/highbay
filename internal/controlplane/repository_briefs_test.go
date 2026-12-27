@@ -1599,4 +1599,30 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 			}
 		})
 	}
+	// After the first merge, a feature held for its migration reads the
+	// checks it waits for on the migration's card (state) and offers the
+	// action Discover's reading of the same checks offered in first use.
+	held := briefRecord{Delivery: queuedRepositoryDelivery(current, existing)}
+	held.Delivery.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
+	for _, tc := range []struct {
+		next   genhighbay.WorkspaceNextAction
+		state  string
+		action genhighbay.BriefAction
+	}{
+		{"check_design_dependencies", "waiting_for_baseline", "start"},
+		{"retry_design_dependencies", "waiting_for_baseline", "start"},
+		{"prepare_service_imports", "waiting_for_baseline", "start"},
+		{"run_baseline", "waiting_for_baseline", "none"}, {"fix_tests", "waiting_for_baseline", "none"},
+		{"send_request", "restart", "start"}, {"send_request", "ready", "start"},
+	} {
+		checks := &genhighbay.WorkspaceAdoption{
+			NextAction: tc.next, Repository: &genhighbay.RepositoryInspection{Commit: new(current)},
+		}
+		card := &genhighbay.RepositoryMigration{State: tc.state}
+		firstUse := cp.briefNextAction(held, adoptionReading{adoption: checks, checkout: checkout}, card)
+		recovering := &genhighbay.RepositoryMigration{State: tc.state, Recovery: checks}
+		landed := cp.briefNextAction(held, adoptionReading{established: true, checkout: checkout}, recovering)
+		assert.Equal(t, [2]genhighbay.BriefAction{tc.action, tc.action}, [2]genhighbay.BriefAction{firstUse, landed},
+			"held feature at %s on %s", tc.next, tc.state)
+	}
 }

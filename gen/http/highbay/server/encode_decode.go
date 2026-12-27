@@ -23890,6 +23890,7 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 		MigrationChangeID: v.MigrationChangeID,
 		StartingCommit:    string(v.StartingCommit),
 		TargetBranch:      v.TargetBranch,
+		ModulePath:        v.ModulePath,
 		CheckoutCommit:    string(v.CheckoutCommit),
 		CanStop:           v.CanStop,
 		State:             v.State,
@@ -23904,6 +23905,9 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 	}
 	if v.Cleanup != nil {
 		res.Cleanup = marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(v.Cleanup)
+	}
+	if v.Recovery != nil {
+		res.Recovery = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v.Recovery)
 	}
 
 	return res
@@ -24445,6 +24449,83 @@ func marshalHighbayClosedBriefCorrectionToClosedBriefCorrectionResponseBody(v *h
 	return res
 }
 
+// marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody builds a
+// value of type *SavedScopeRecheckResponseBody from a value of type
+// *highbay.SavedScopeRecheck.
+func marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(v *highbay.SavedScopeRecheck) *SavedScopeRecheckResponseBody {
+	res := &SavedScopeRecheckResponseBody{
+		Commit: string(v.Commit),
+	}
+	if v.Service.Kind() != "" {
+		switch string(v.Service.Kind()) {
+		case "keep":
+			actual, _ := v.Service.AsKeep()
+			var obj *SavedServiceAppliesResponseBody
+			if actual != nil {
+				obj = marshalHighbaySavedServiceAppliesToSavedServiceAppliesResponseBody(actual)
+			}
+			u := res.Service
+			u.SetKeep((*SavedServiceAppliesResponseBody)(obj))
+			res.Service = u
+		case "omit":
+			actual, _ := v.Service.AsOmit()
+			var obj *ServingEntrypointFoundResponseBody
+			if actual != nil {
+				obj = marshalHighbayServingEntrypointFoundToServingEntrypointFoundResponseBody(actual)
+			}
+			u := res.Service
+			u.SetOmit((*ServingEntrypointFoundResponseBody)(obj))
+			res.Service = u
+		case "choose":
+			actual, _ := v.Service.AsChoose()
+			var obj *ServiceChoiceRequiredResponseBody
+			if actual != nil {
+				obj = marshalHighbayServiceChoiceRequiredToServiceChoiceRequiredResponseBody(actual)
+			}
+			u := res.Service
+			u.SetChoose((*ServiceChoiceRequiredResponseBody)(obj))
+			res.Service = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbaySavedServiceAppliesToSavedServiceAppliesResponseBody builds a
+// value of type *SavedServiceAppliesResponseBody from a value of type
+// *highbay.SavedServiceApplies.
+func marshalHighbaySavedServiceAppliesToSavedServiceAppliesResponseBody(v *highbay.SavedServiceApplies) *SavedServiceAppliesResponseBody {
+	res := &SavedServiceAppliesResponseBody{}
+
+	return res
+}
+
+// marshalHighbayServingEntrypointFoundToServingEntrypointFoundResponseBody
+// builds a value of type *ServingEntrypointFoundResponseBody from a value of
+// type *highbay.ServingEntrypointFound.
+func marshalHighbayServingEntrypointFoundToServingEntrypointFoundResponseBody(v *highbay.ServingEntrypointFound) *ServingEntrypointFoundResponseBody {
+	res := &ServingEntrypointFoundResponseBody{}
+
+	return res
+}
+
+// marshalHighbayServiceChoiceRequiredToServiceChoiceRequiredResponseBody
+// builds a value of type *ServiceChoiceRequiredResponseBody from a value of
+// type *highbay.ServiceChoiceRequired.
+func marshalHighbayServiceChoiceRequiredToServiceChoiceRequiredResponseBody(v *highbay.ServiceChoiceRequired) *ServiceChoiceRequiredResponseBody {
+	res := &ServiceChoiceRequiredResponseBody{}
+	if v.MainPackages != nil {
+		res.MainPackages = make([]string, len(v.MainPackages))
+		for i, val := range v.MainPackages {
+			res.MainPackages[i] = val
+		}
+	} else {
+		res.MainPackages = []string{}
+	}
+
+	return res
+}
+
 // unmarshalExistingServiceRequestBodyToHighbayExistingService builds a value
 // of type *highbay.ExistingService from a value of type
 // *ExistingServiceRequestBody.
@@ -24496,6 +24577,9 @@ func marshalHighbaySubmittedBriefToSubmittedBriefResponseBody(v *highbay.Submitt
 	}
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
+	}
+	if v.ScopeRecheck != nil {
+		res.ScopeRecheck = marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(v.ScopeRecheck)
 	}
 
 	return res

@@ -75,7 +75,7 @@ func (c *ControlPlane) RerunBaselineCheck(
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.requirePendingAdoption(); err != nil {
+	if err := c.requireFirstUseCheck(ctx, insp, target); err != nil {
 		return nil, err
 	}
 	saved, err := c.cards.loadAdoption()
@@ -125,7 +125,7 @@ func (c *ControlPlane) admitBaselineCheck(
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return nil, err
 	}
-	if err := c.requirePendingAdoption(); err != nil {
+	if err := c.requireFirstUseCheck(ctx, insp, target); err != nil {
 		return nil, err
 	}
 	saved, err := c.cards.loadAdoption()

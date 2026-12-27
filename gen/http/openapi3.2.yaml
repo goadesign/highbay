@@ -896,8 +896,132 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
+                                    recovery:
+                                        baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        dependency_check:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            message: "0"
+                                            op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                            state: running
+                                        import_check_failure:
+                                            message: f
+                                        next_action: send_request
+                                        previous_baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        repository:
+                                            branch: Laborum deleniti natus.
+                                            class: not_go
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            dependency_floor_block:
+                                                modules:
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                            dirty: true
+                                            findings:
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                            main_packages:
+                                                - Ex ea molestiae.
+                                                - Ducimus non quis.
+                                            module_path: Aut eos porro magni ullam suscipit.
+                                            outside_service_design_packages:
+                                                count: 3204172623371764624
+                                                example_dir: i
+                                            source: committed_tree
+                                        repository_check_wait:
+                                            accepts_requests: true
+                                            blocked_step: prepare_dependency_update
+                                            reason:
+                                                type: reading_saved_check
+                                                value: {}
+                                        running_check:
+                                            op_id: Deserunt tenetur nesciunt est minus architecto.
+                                            progress:
+                                                type: unsaved
+                                                value:
+                                                    reason: storage
+                                        service_imports:
+                                            groups:
+                                                - count: 1240408091808089644
+                                                  detail: Et voluptates fugiat est sunt.
+                                                  file: Animi omnis.
+                                                  policy: Rem ducimus delectus ex a est aut.
+                                            migration:
+                                                type: unowned_files
+                                                value:
+                                                    count: 8792869416836647322
+                                                    file: Et pariatur iure eligendi.
+                                            total: 7672735837828766138
+                                        unconfirmed_check:
+                                            accepts_requests: false
+                                            check: dependencies
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            module_path: Ut quam.
+                                            op_id: 057333205aeaf1816bf252defd871348
+                                            started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -1991,8 +2115,132 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
+                                    recovery:
+                                        baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        dependency_check:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            message: "0"
+                                            op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                            state: running
+                                        import_check_failure:
+                                            message: f
+                                        next_action: send_request
+                                        previous_baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        repository:
+                                            branch: Laborum deleniti natus.
+                                            class: not_go
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            dependency_floor_block:
+                                                modules:
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                            dirty: true
+                                            findings:
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                            main_packages:
+                                                - Ex ea molestiae.
+                                                - Ducimus non quis.
+                                            module_path: Aut eos porro magni ullam suscipit.
+                                            outside_service_design_packages:
+                                                count: 3204172623371764624
+                                                example_dir: i
+                                            source: committed_tree
+                                        repository_check_wait:
+                                            accepts_requests: true
+                                            blocked_step: prepare_dependency_update
+                                            reason:
+                                                type: reading_saved_check
+                                                value: {}
+                                        running_check:
+                                            op_id: Deserunt tenetur nesciunt est minus architecto.
+                                            progress:
+                                                type: unsaved
+                                                value:
+                                                    reason: storage
+                                        service_imports:
+                                            groups:
+                                                - count: 1240408091808089644
+                                                  detail: Et voluptates fugiat est sunt.
+                                                  file: Animi omnis.
+                                                  policy: Rem ducimus delectus ex a est aut.
+                                            migration:
+                                                type: unowned_files
+                                                value:
+                                                    count: 8792869416836647322
+                                                    file: Et pariatur iure eligendi.
+                                            total: 7672735837828766138
+                                        unconfirmed_check:
+                                            accepts_requests: false
+                                            check: dependencies
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            module_path: Ut quam.
+                                            op_id: 057333205aeaf1816bf252defd871348
+                                            started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -9848,8 +10096,132 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
+                                    recovery:
+                                        baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        dependency_check:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            message: "0"
+                                            op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                            state: running
+                                        import_check_failure:
+                                            message: f
+                                        next_action: send_request
+                                        previous_baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        repository:
+                                            branch: Laborum deleniti natus.
+                                            class: not_go
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            dependency_floor_block:
+                                                modules:
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                            dirty: true
+                                            findings:
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                            main_packages:
+                                                - Ex ea molestiae.
+                                                - Ducimus non quis.
+                                            module_path: Aut eos porro magni ullam suscipit.
+                                            outside_service_design_packages:
+                                                count: 3204172623371764624
+                                                example_dir: i
+                                            source: committed_tree
+                                        repository_check_wait:
+                                            accepts_requests: true
+                                            blocked_step: prepare_dependency_update
+                                            reason:
+                                                type: reading_saved_check
+                                                value: {}
+                                        running_check:
+                                            op_id: Deserunt tenetur nesciunt est minus architecto.
+                                            progress:
+                                                type: unsaved
+                                                value:
+                                                    reason: storage
+                                        service_imports:
+                                            groups:
+                                                - count: 1240408091808089644
+                                                  detail: Et voluptates fugiat est sunt.
+                                                  file: Animi omnis.
+                                                  policy: Rem ducimus delectus ex a est aut.
+                                            migration:
+                                                type: unowned_files
+                                                value:
+                                                    count: 8792869416836647322
+                                                    file: Et pariatur iure eligendi.
+                                            total: 7672735837828766138
+                                        unconfirmed_check:
+                                            accepts_requests: false
+                                            check: dependencies
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            module_path: Ut quam.
+                                            op_id: 057333205aeaf1816bf252defd871348
+                                            started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -15284,6 +15656,11 @@ paths:
                                         system_scope: foo
                                     planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     revision: 9195167714726826265
+                                scope_recheck:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: omit
+                                        value: {}
                                 state: proposal
                                 submitted_at: "1987-11-01T16:24:02Z"
                 "403":
@@ -15468,6 +15845,11 @@ paths:
                                         system_scope: foo
                                     planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     revision: 9195167714726826265
+                                scope_recheck:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: omit
+                                        value: {}
                                 state: proposal
                                 submitted_at: "1999-09-21T06:56:49Z"
                 "403":
@@ -31832,6 +32214,11 @@ paths:
                                         system_scope: foo
                                     planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     revision: 9195167714726826265
+                                scope_recheck:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: omit
+                                        value: {}
                                 state: proposal
                                 submitted_at: "1985-08-22T07:11:24Z"
                 "403":
@@ -31904,7 +32291,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit before the first proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
+            description: 'Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project''s first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request''s next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner''s file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project''s first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.'
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -32042,6 +32429,11 @@ paths:
                                         system_scope: foo
                                     planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     revision: 9195167714726826265
+                                scope_recheck:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    service:
+                                        type: omit
+                                        value: {}
                                 state: proposal
                                 submitted_at: "2006-03-10T05:10:41Z"
                 "403":
@@ -32071,7 +32463,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, the request already has a proposal, or plan was chosen after this commit''s tests stopped failing.'
+                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, the request''s proposal was drafted on this commit or the project''s first change has merged, or plan was chosen after this commit''s tests stopped failing.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -32084,7 +32476,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.'
+                    description: 'unprocessable: The repository or its service selection cannot be used for this request, a strategy was chosen after the project''s first merge, or migrate_first was chosen while Go files that no service owns prevent a migration.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -33188,8 +33580,132 @@ paths:
                                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 migration_change_id: Ex quia.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: In consequuntur.
+                                recovery:
+                                    baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: running
+                                        verdict: tests_failed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: running
+                                        verdict: tests_failed
+                                    repository:
+                                        branch: Laborum deleniti natus.
+                                        class: not_go
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        dependency_floor_block:
+                                            modules:
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                        dirty: true
+                                        findings:
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                        main_packages:
+                                            - Ex ea molestiae.
+                                            - Ducimus non quis.
+                                        module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
+                                        source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: prepare_dependency_update
+                                        reason:
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
+                                            value:
+                                                reason: storage
+                                    service_imports:
+                                        groups:
+                                            - count: 1240408091808089644
+                                              detail: Et voluptates fugiat est sunt.
+                                              file: Animi omnis.
+                                              policy: Rem ducimus delectus ex a est aut.
+                                        migration:
+                                            type: unowned_files
+                                            value:
+                                                count: 8792869416836647322
+                                                file: Et pariatur iure eligendi.
+                                        total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: dependencies
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: original_folder_required
+                                state: review_service_imports
                                 target_branch: Et mollitia iure rerum at.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33309,8 +33825,132 @@ paths:
                                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 migration_change_id: Aliquam dolores sapiente perspiciatis.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: Et dicta sed sit.
+                                recovery:
+                                    baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: running
+                                        verdict: tests_failed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: running
+                                        verdict: tests_failed
+                                    repository:
+                                        branch: Laborum deleniti natus.
+                                        class: not_go
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        dependency_floor_block:
+                                            modules:
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                        dirty: true
+                                        findings:
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                        main_packages:
+                                            - Ex ea molestiae.
+                                            - Ducimus non quis.
+                                        module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
+                                        source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: prepare_dependency_update
+                                        reason:
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
+                                            value:
+                                                reason: storage
+                                    service_imports:
+                                        groups:
+                                            - count: 1240408091808089644
+                                              detail: Et voluptates fugiat est sunt.
+                                              file: Animi omnis.
+                                              policy: Rem ducimus delectus ex a est aut.
+                                        migration:
+                                            type: unowned_files
+                                            value:
+                                                count: 8792869416836647322
+                                                file: Et pariatur iure eligendi.
+                                        total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: dependencies
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: waiting_for_baseline
+                                state: restart
                                 target_branch: Illum at similique eos et sed.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33615,8 +34255,132 @@ paths:
                                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 migration_change_id: Veniam qui unde.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: Exercitationem sed culpa aut magnam.
+                                recovery:
+                                    baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: running
+                                        verdict: tests_failed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: running
+                                        verdict: tests_failed
+                                    repository:
+                                        branch: Laborum deleniti natus.
+                                        class: not_go
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        dependency_floor_block:
+                                            modules:
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                                - floor: cs1
+                                                  module: "35"
+                                                  resolved_version: o
+                                        dirty: true
+                                        findings:
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                            - code: local_replace
+                                              detail: Dolores dolorem nesciunt dicta.
+                                              files:
+                                                type: listed
+                                                value:
+                                                    preview:
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
+                                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                    total: 1130493473495954790
+                                              severity: info
+                                              title: Labore sed voluptatum et.
+                                        main_packages:
+                                            - Ex ea molestiae.
+                                            - Ducimus non quis.
+                                        module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
+                                        source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: prepare_dependency_update
+                                        reason:
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
+                                            value:
+                                                reason: storage
+                                    service_imports:
+                                        groups:
+                                            - count: 1240408091808089644
+                                              detail: Et voluptates fugiat est sunt.
+                                              file: Animi omnis.
+                                              policy: Rem ducimus delectus ex a est aut.
+                                        migration:
+                                            type: unowned_files
+                                            value:
+                                                count: 8792869416836647322
+                                                file: Et pariatur iure eligendi.
+                                        total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: dependencies
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: ready
+                                state: module_changed
                                 target_branch: Aut occaecati.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -35664,7 +36428,7 @@ paths:
             tags:
                 - highbay
             summary: update_draft highbay
-            description: 'The Architect updates its draft before drafting a new change or after the project folder changes. Highbay first brings in the exact before-and-after edits of a saved Design change request whose proposal is still current. It preserves independent draft edits and reports conflicts. It then brings in changes from the project. Before the first proposal, the project inputs come from the commit the person started. In an established workspace they come from the project folder. Highbay compares each draft file with its project version over a recorded base. The history base is the latest recorded version present in the project''s committed history since the draft''s start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A project version equal to the comparison base brings nothing. If the project''s committed history gained a recorded version since the last take, Highbay takes and reports the project version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project''s go.mod requires at another version or with another replace directive than the draft''s, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user''s to correct there and the guide never edits it. When the relevant proposal, draft or project changes during preparation, call update_draft again. Highbay resumes any file write it recorded before the interruption. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.'
+            description: 'The Architect updates its draft before drafting a new change or after the project folder changes. Highbay first brings in the exact before-and-after edits of a saved Design change request whose proposal is still current. It preserves independent draft edits and reports conflicts. It then brings in changes from the project. Until a change lands on the project, the project inputs come from the commit the person started. In an established workspace they come from the project folder. Highbay compares each draft file with its project version over a recorded base. The history base is the latest recorded version present in the project''s committed history since the draft''s start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A project version equal to the comparison base brings nothing. If the project''s committed history gained a recorded version since the last take, Highbay takes and reports the project version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project''s go.mod requires at another version or with another replace directive than the draft''s, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user''s to correct there and the guide never edits it. When the relevant proposal, draft or project changes during preparation, call update_draft again. Highbay resumes any file write it recorded before the interruption. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.'
             operationId: highbay#update_draft
             responses:
                 "200":
@@ -36294,8 +37058,132 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
+                                    recovery:
+                                        baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        dependency_check:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            message: "0"
+                                            op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                            state: running
+                                        import_check_failure:
+                                            message: f
+                                        next_action: send_request
+                                        previous_baseline:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            failure_reason: dependency_preparation
+                                            message: Provident ullam consequatur quos non ullam.
+                                            module_path: A suscipit dolores minus.
+                                            op_id: Perferendis iste suscipit error et magni tenetur.
+                                            state: running
+                                            verdict: tests_failed
+                                        repository:
+                                            branch: Laborum deleniti natus.
+                                            class: not_go
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            dependency_floor_block:
+                                                modules:
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                                    - floor: cs1
+                                                      module: "35"
+                                                      resolved_version: o
+                                            dirty: true
+                                            findings:
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                                - code: local_replace
+                                                  detail: Dolores dolorem nesciunt dicta.
+                                                  files:
+                                                    type: listed
+                                                    value:
+                                                        preview:
+                                                            - path: qk
+                                                              regular: true
+                                                            - path: qk
+                                                              regular: true
+                                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                                        total: 1130493473495954790
+                                                  severity: info
+                                                  title: Labore sed voluptatum et.
+                                            main_packages:
+                                                - Ex ea molestiae.
+                                                - Ducimus non quis.
+                                            module_path: Aut eos porro magni ullam suscipit.
+                                            outside_service_design_packages:
+                                                count: 3204172623371764624
+                                                example_dir: i
+                                            source: committed_tree
+                                        repository_check_wait:
+                                            accepts_requests: true
+                                            blocked_step: prepare_dependency_update
+                                            reason:
+                                                type: reading_saved_check
+                                                value: {}
+                                        running_check:
+                                            op_id: Deserunt tenetur nesciunt est minus architecto.
+                                            progress:
+                                                type: unsaved
+                                                value:
+                                                    reason: storage
+                                        service_imports:
+                                            groups:
+                                                - count: 1240408091808089644
+                                                  detail: Et voluptates fugiat est sunt.
+                                                  file: Animi omnis.
+                                                  policy: Rem ducimus delectus ex a est aut.
+                                            migration:
+                                                type: unowned_files
+                                                value:
+                                                    count: 8792869416836647322
+                                                    file: Et pariatur iure eligendi.
+                                            total: 7672735837828766138
+                                        unconfirmed_check:
+                                            accepts_requests: false
+                                            check: dependencies
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                            module_path: Ut quam.
+                                            op_id: 057333205aeaf1816bf252defd871348
+                                            started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -40669,7 +41557,7 @@ components:
                 - head_commit
         BriefAction:
             type: string
-            description: The next action the owner can take. Start selects scope for a current commit. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.
+            description: The next action the owner can take. Start selects scope for a current commit; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.
             example: start
             enum:
                 - start
@@ -58511,7 +59399,7 @@ components:
                           required:
                             - type
                             - value
-            description: The first-use repository check that holds Highbay's check slot, read in the same step as the slot itself. During first-use setup one check at a time holds the slot, and it can belong to an earlier checkout than the one Discover shows, which then waits for it. A check waiting for the owner to confirm that its commands ended has no entry.
+            description: 'The repository check that holds Highbay''s check slot, read in the same step as the slot itself: a first-use setup check, or after the first merge a check of the pending migration''s recovery. One check at a time holds the slot, and it can belong to an earlier checkout than the one Discover or the migration shows, which then waits for it. A check waiting for the owner to confirm that its commands ended has no entry.'
             example:
                 state:
                     type: dependencies_passed
@@ -59202,12 +60090,18 @@ components:
                     example: Consectetur consectetur sit vel voluptas.
                 migration_commit:
                     $ref: '#/components/schemas/RepositoryCommit'
+                module_path:
+                    type: string
+                    description: The Go module path the person approved this migration for, saved with the approval. Every check and design step of the migration runs only on a checkout of this module in the original repository on target_branch.
+                    example: Eos sit voluptas assumenda itaque suscipit omnis.
+                recovery:
+                    $ref: '#/components/schemas/WorkspaceAdoption'
                 starting_commit:
                     $ref: '#/components/schemas/RepositoryCommit'
                 state:
                     type: string
-                    description: Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
-                    example: waiting_for_baseline
+                    description: Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. module_changed means the original folder no longer holds module_path in its original repository, because go.mod names another module, there is no go.mod, or the folder now belongs to another Git repository. No check of that checkout serves this migration, and a feature it holds keeps waiting, until the owner restores that module in the original repository on target_branch; a standalone migration can still be stopped. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
+                    example: module_changed
                     enum:
                         - waiting_for_baseline
                         - waiting_for_architect
@@ -59220,6 +60114,7 @@ components:
                         - cleanup
                         - checkout_changed
                         - original_folder_required
+                        - module_changed
                         - ready
                         - stopped
                 target_branch:
@@ -59268,13 +60163,138 @@ components:
                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_path: Eos sit voluptas assumenda itaque suscipit omnis.
+                recovery:
+                    baseline:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
+                        message: Provident ullam consequatur quos non ullam.
+                        module_path: A suscipit dolores minus.
+                        op_id: Perferendis iste suscipit error et magni tenetur.
+                        state: running
+                        verdict: tests_failed
+                    dependency_check:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        message: "0"
+                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                        state: running
+                    import_check_failure:
+                        message: f
+                    next_action: send_request
+                    previous_baseline:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
+                        message: Provident ullam consequatur quos non ullam.
+                        module_path: A suscipit dolores minus.
+                        op_id: Perferendis iste suscipit error et magni tenetur.
+                        state: running
+                        verdict: tests_failed
+                    repository:
+                        branch: Laborum deleniti natus.
+                        class: not_go
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        dependency_floor_block:
+                            modules:
+                                - floor: cs1
+                                  module: "35"
+                                  resolved_version: o
+                                - floor: cs1
+                                  module: "35"
+                                  resolved_version: o
+                                - floor: cs1
+                                  module: "35"
+                                  resolved_version: o
+                        dirty: true
+                        findings:
+                            - code: local_replace
+                              detail: Dolores dolorem nesciunt dicta.
+                              files:
+                                type: listed
+                                value:
+                                    preview:
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
+                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                    total: 1130493473495954790
+                              severity: info
+                              title: Labore sed voluptatum et.
+                            - code: local_replace
+                              detail: Dolores dolorem nesciunt dicta.
+                              files:
+                                type: listed
+                                value:
+                                    preview:
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
+                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                    total: 1130493473495954790
+                              severity: info
+                              title: Labore sed voluptatum et.
+                            - code: local_replace
+                              detail: Dolores dolorem nesciunt dicta.
+                              files:
+                                type: listed
+                                value:
+                                    preview:
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
+                                    selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                    total: 1130493473495954790
+                              severity: info
+                              title: Labore sed voluptatum et.
+                        main_packages:
+                            - Ex ea molestiae.
+                            - Ducimus non quis.
+                        module_path: Aut eos porro magni ullam suscipit.
+                        outside_service_design_packages:
+                            count: 3204172623371764624
+                            example_dir: i
+                        source: committed_tree
+                    repository_check_wait:
+                        accepts_requests: true
+                        blocked_step: prepare_dependency_update
+                        reason:
+                            type: reading_saved_check
+                            value: {}
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: unsaved
+                            value:
+                                reason: storage
+                    service_imports:
+                        groups:
+                            - count: 1240408091808089644
+                              detail: Et voluptates fugiat est sunt.
+                              file: Animi omnis.
+                              policy: Rem ducimus delectus ex a est aut.
+                        migration:
+                            type: unowned_files
+                            value:
+                                count: 8792869416836647322
+                                file: Et pariatur iure eligendi.
+                        total: 7672735837828766138
+                    unconfirmed_check:
+                        accepts_requests: false
+                        check: dependencies
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Ut quam.
+                        op_id: 057333205aeaf1816bf252defd871348
+                        started_at: "1976-10-29T07:15:57Z"
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: waiting_for_baseline
+                state: module_changed
                 target_branch: Id id a.
             required:
                 - migration_change_id
                 - starting_commit
                 - target_branch
+                - module_path
                 - checkout_commit
                 - state
                 - can_stop
@@ -60585,6 +61605,64 @@ components:
                 change_id: Voluptatem nihil et debitis illo voluptatem.
             required:
                 - change_id
+        SavedScopeRecheck:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                service:
+                    type: object
+                    description: Whether the service saved with the request still applies on this commit.
+                    example:
+                        type: omit
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - keep
+                            value:
+                                $ref: '#/components/schemas/SavedServiceApplies'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omit
+                            value:
+                                $ref: '#/components/schemas/ServingEntrypointFound'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - choose
+                            value:
+                                $ref: '#/components/schemas/ServiceChoiceRequired'
+                          required:
+                            - type
+                            - value
+            description: 'How a request the person saved, or let the Architect only plan, before the project''s first merge starts on the current checkout. The project is established, so the start runs no repository check or baseline and sends no strategy: the earlier strategy no longer applies. The start sends commit and the service the service field names.'
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                service:
+                    type: omit
+                    value: {}
+            required:
+                - commit
+                - service
+        SavedServiceApplies:
+            type: object
+            description: The service saved with the request still applies on this commit; the start sends it unchanged.
+            example: {}
         SendTeamMessagePayload:
             type: object
             properties:
@@ -60751,6 +61829,27 @@ components:
             required:
                 - to
                 - text
+        ServiceChoiceRequired:
+            type: object
+            properties:
+                main_packages:
+                    type: array
+                    items:
+                        type: string
+                        example: Quis ipsum natus eos et nihil dicta.
+                    description: Directories of main packages in this module that the owner can select, relative to the module. Empty when only a new service applies.
+                    example:
+                        - Quis ipsum natus eos et nihil dicta.
+                        - Maxime nobis sunt in.
+                        - Nesciunt aliquam eos veritatis sed velit quis.
+            description: The repository still has no serving entry point, and the request saved no service or an existing package this commit no longer has. The start sends one of main_packages as an existing service, or a new service.
+            example:
+                main_packages:
+                    - Quis ipsum natus eos et nihil dicta.
+                    - Maxime nobis sunt in.
+                    - Nesciunt aliquam eos veritatis sed velit quis.
+            required:
+                - main_packages
         ServiceCommitFile:
             type: object
             properties:
@@ -62369,6 +63468,10 @@ components:
             description: Highbay's identifier for one immutable proposed service startup setup.
             example: 6b7808ca0c3083edbf856a04ede255f2
             pattern: ^[0-9a-f]{32}$
+        ServingEntrypointFound:
+            type: object
+            description: The repository now has a serving entry point, so the start sends no service. A service saved with the request no longer applies.
+            example: {}
         SetAsideChangeRequestBody:
             type: object
             properties:
@@ -77321,6 +78424,8 @@ components:
                     $ref: '#/components/schemas/BriefFeedback'
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
+                scope_recheck:
+                    $ref: '#/components/schemas/SavedScopeRecheck'
                 state:
                     $ref: '#/components/schemas/ChangeStage'
                 submitted_at:
@@ -77431,6 +78536,11 @@ components:
                         system_scope: foo
                     planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     revision: 9195167714726826265
+                scope_recheck:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    service:
+                        type: omit
+                        value: {}
                 state: proposal
                 submitted_at: "1987-11-01T16:24:02Z"
             required:
@@ -88453,7 +89563,7 @@ components:
                     $ref: '#/components/schemas/ServiceImportReview'
                 unconfirmed_check:
                     $ref: '#/components/schemas/UnconfirmedCheck'
-            description: The repository inspection and baseline evidence before the project's first design.
+            description: 'The repository inspection and check evidence of the current checkout: the project''s setup during first use, until a change lands, and afterwards the checks of a migration the first merge left pending (RepositoryMigration.recovery).'
             example:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -88987,7 +90097,7 @@ components:
                 - has_answers
         WorkspaceNextAction:
             type: string
-            description: 'The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit''s dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout. retry_check_cleanup: the baseline is cleanup_pending; retry_check_cleanup confirms its files were removed, and rerun_baseline_check replaces it with a fresh check. rerun_baseline: the baseline is cleanup_unverified; only rerun_baseline_check replaces it with a fresh check. A saved request on the checkout waits in both and starts no check.'
+            description: 'The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit''s dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout. retry_check_cleanup: the baseline is cleanup_pending; retry_check_cleanup confirms its files were removed, and rerun_baseline_check replaces it with a fresh check. rerun_baseline: the baseline is cleanup_unverified; only rerun_baseline_check replaces it with a fresh check. A saved request on the checkout waits in both and starts no check. send_request: no step of these checks remains, and the step of the request that owns this reading comes next: in Discover''s reading during first use, sending a request; in a migration''s recovery, the step the migration''s state names.'
             example: send_request
             enum:
                 - write_request
@@ -89215,7 +90325,7 @@ components:
                 - started_at
         WorkspaceOperationActivity:
             type: string
-            description: An observed Highbay operation, including a passing verification result that does not require action. The first-use check holding Highbay's check slot is a repository_check entry instead.
+            description: An observed Highbay operation, including a passing verification result that does not require action. The repository check holding Highbay's check slot is a repository_check entry instead.
             example: build_setup
             enum:
                 - initializing
@@ -89862,8 +90972,132 @@ components:
                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     migration_change_id: Consectetur consectetur sit vel voluptas.
                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
+                    recovery:
+                        baseline:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            failure_reason: dependency_preparation
+                            message: Provident ullam consequatur quos non ullam.
+                            module_path: A suscipit dolores minus.
+                            op_id: Perferendis iste suscipit error et magni tenetur.
+                            state: running
+                            verdict: tests_failed
+                        dependency_check:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            message: "0"
+                            op_id: 174cf681173e4cefb3c5682b4ef56f48
+                            state: running
+                        import_check_failure:
+                            message: f
+                        next_action: send_request
+                        previous_baseline:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            failure_reason: dependency_preparation
+                            message: Provident ullam consequatur quos non ullam.
+                            module_path: A suscipit dolores minus.
+                            op_id: Perferendis iste suscipit error et magni tenetur.
+                            state: running
+                            verdict: tests_failed
+                        repository:
+                            branch: Laborum deleniti natus.
+                            class: not_go
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            dependency_floor_block:
+                                modules:
+                                    - floor: cs1
+                                      module: "35"
+                                      resolved_version: o
+                                    - floor: cs1
+                                      module: "35"
+                                      resolved_version: o
+                                    - floor: cs1
+                                      module: "35"
+                                      resolved_version: o
+                            dirty: true
+                            findings:
+                                - code: local_replace
+                                  detail: Dolores dolorem nesciunt dicta.
+                                  files:
+                                    type: listed
+                                    value:
+                                        preview:
+                                            - path: qk
+                                              regular: true
+                                            - path: qk
+                                              regular: true
+                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                        total: 1130493473495954790
+                                  severity: info
+                                  title: Labore sed voluptatum et.
+                                - code: local_replace
+                                  detail: Dolores dolorem nesciunt dicta.
+                                  files:
+                                    type: listed
+                                    value:
+                                        preview:
+                                            - path: qk
+                                              regular: true
+                                            - path: qk
+                                              regular: true
+                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                        total: 1130493473495954790
+                                  severity: info
+                                  title: Labore sed voluptatum et.
+                                - code: local_replace
+                                  detail: Dolores dolorem nesciunt dicta.
+                                  files:
+                                    type: listed
+                                    value:
+                                        preview:
+                                            - path: qk
+                                              regular: true
+                                            - path: qk
+                                              regular: true
+                                        selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
+                                        total: 1130493473495954790
+                                  severity: info
+                                  title: Labore sed voluptatum et.
+                            main_packages:
+                                - Ex ea molestiae.
+                                - Ducimus non quis.
+                            module_path: Aut eos porro magni ullam suscipit.
+                            outside_service_design_packages:
+                                count: 3204172623371764624
+                                example_dir: i
+                            source: committed_tree
+                        repository_check_wait:
+                            accepts_requests: true
+                            blocked_step: prepare_dependency_update
+                            reason:
+                                type: reading_saved_check
+                                value: {}
+                        running_check:
+                            op_id: Deserunt tenetur nesciunt est minus architecto.
+                            progress:
+                                type: unsaved
+                                value:
+                                    reason: storage
+                        service_imports:
+                            groups:
+                                - count: 1240408091808089644
+                                  detail: Et voluptates fugiat est sunt.
+                                  file: Animi omnis.
+                                  policy: Rem ducimus delectus ex a est aut.
+                            migration:
+                                type: unowned_files
+                                value:
+                                    count: 8792869416836647322
+                                    file: Et pariatur iure eligendi.
+                            total: 7672735837828766138
+                        unconfirmed_check:
+                            accepts_requests: false
+                            check: dependencies
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            module_path: Ut quam.
+                            op_id: 057333205aeaf1816bf252defd871348
+                            started_at: "1976-10-29T07:15:57Z"
                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    state: waiting_for_baseline
+                    state: module_changed
                     target_branch: Id id a.
                 open_build:
                     change_id: Velit autem assumenda minima odit omnis sint.

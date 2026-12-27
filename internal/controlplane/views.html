@@ -112924,6 +112924,7 @@ required: [
 "migration_change_id",
 "starting_commit",
 "target_branch",
+"module_path",
 "checkout_commit",
 "state",
 "can_stop"
@@ -112950,6 +112951,12 @@ type: "string"
 migration_commit: {
 type: "string"
 },
+module_path: {
+type: "string"
+},
+recovery: {
+$ref: "#/$defs/WorkspaceAdoption"
+},
 starting_commit: {
 type: "string"
 },
@@ -112967,6 +112974,7 @@ enum: [
 "cleanup",
 "checkout_changed",
 "original_folder_required",
+"module_changed",
 "ready",
 "stopped"
 ]
@@ -113578,6 +113586,85 @@ type: "string"
 },
 additionalProperties: !1
 },
+SavedScopeRecheck: {
+type: "object",
+required: [
+"commit",
+"service"
+],
+properties: {
+commit: {
+type: "string"
+},
+service: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"keep"
+]
+},
+value: {
+$ref: "#/$defs/SavedServiceApplies"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"omit"
+]
+},
+value: {
+$ref: "#/$defs/ServingEntrypointFound"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"choose"
+]
+},
+value: {
+$ref: "#/$defs/ServiceChoiceRequired"
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
+SavedServiceApplies: {
+type: "object",
+additionalProperties: !1
+},
 SendTeamMessagePayload: {
 type: "object",
 required: [
@@ -113783,6 +113870,21 @@ type: "boolean"
 },
 timeout: {
 type: "boolean"
+}
+},
+additionalProperties: !1
+},
+ServiceChoiceRequired: {
+type: "object",
+required: [
+"main_packages"
+],
+properties: {
+main_packages: {
+type: "array",
+items: {
+type: "string"
+}
 }
 },
 additionalProperties: !1
@@ -114458,6 +114560,10 @@ additionalProperties: !1
 ]
 }
 },
+additionalProperties: !1
+},
+ServingEntrypointFound: {
+type: "object",
 additionalProperties: !1
 },
 SetAsideChangeRequestBody: {
@@ -117310,6 +117416,9 @@ $ref: "#/$defs/BriefFeedback"
 },
 outcomes: {
 $ref: "#/$defs/BriefOutcomes"
+},
+scope_recheck: {
+$ref: "#/$defs/SavedScopeRecheck"
 },
 state: {
 type: "string",

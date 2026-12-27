@@ -102,17 +102,17 @@ var EmptyAgentReport = Type("EmptyAgentReport", func() {
 // WorkspaceOperationActivity identifies a project operation the server owns.
 var WorkspaceOperationActivity = Type("WorkspaceOperationActivity", String, func() {
 	Description("An observed Highbay operation, including a passing verification result that does not require action. " +
-		"The first-use check holding Highbay's check slot is a repository_check entry instead.")
+		"The repository check holding Highbay's check slot is a repository_check entry instead.")
 	Enum("initializing", "repair_check", "build_setup", "verification_running", "verification_passed")
 })
 
-// RepositoryCheckActivity is what the first-use repository check holding
-// Highbay's check slot is doing, read together with the slot.
+// RepositoryCheckActivity is what the repository check holding Highbay's
+// check slot is doing, read together with the slot.
 var RepositoryCheckActivity = Type("RepositoryCheckActivity", func() {
-	Description("The first-use repository check that holds Highbay's check slot, read in the same step as the slot " +
-		"itself. During first-use setup one check at a time holds the slot, and it can belong to an earlier checkout " +
-		"than the one Discover shows, which then waits for it. A check waiting for the owner to confirm that its " +
-		"commands ended has no entry.")
+	Description("The repository check that holds Highbay's check slot, read in the same step as the slot itself: a " +
+		"first-use setup check, or after the first merge a check of the pending migration's recovery. One check at a " +
+		"time holds the slot, and it can belong to an earlier checkout than the one Discover or the migration shows, " +
+		"which then waits for it. A check waiting for the owner to confirm that its commands ended has no entry.")
 	OneOf("state", "What the check holding the slot is doing.", func() {
 		TypeName("RepositoryCheckActivityState")
 		Attribute("progress", ObservedRepositoryCheck, "Highbay's latest observation of the check: what it reported last, that this server cannot follow it, or that Highbay keeps trying to save its result, also after the owner stopped it.")

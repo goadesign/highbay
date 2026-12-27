@@ -14594,6 +14594,205 @@ func (u *RunTestCoverageEvidence) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// SavedServiceRecheck holds exactly one of its branch values.
+type SavedServiceRecheck struct {
+	kind   SavedServiceRecheckKind
+	keep   *SavedServiceApplies
+	omit   *ServingEntrypointFound
+	choose *ServiceChoiceRequired
+}
+
+// SavedServiceRecheckKind records which SavedServiceRecheck branch is selected.
+type SavedServiceRecheckKind string
+
+const (
+	// SavedServiceRecheckKindKeep identifies the keep branch.
+	SavedServiceRecheckKindKeep SavedServiceRecheckKind = "keep"
+	// SavedServiceRecheckKindOmit identifies the omit branch.
+	SavedServiceRecheckKindOmit SavedServiceRecheckKind = "omit"
+	// SavedServiceRecheckKindChoose identifies the choose branch.
+	SavedServiceRecheckKindChoose SavedServiceRecheckKind = "choose"
+)
+
+// Kind returns the selected branch.
+func (u SavedServiceRecheck) Kind() SavedServiceRecheckKind {
+	return u.kind
+}
+
+// NewSavedServiceRecheckKeep constructs SavedServiceRecheck with the keep branch set.
+func NewSavedServiceRecheckKeep(v *SavedServiceApplies) SavedServiceRecheck {
+	return SavedServiceRecheck{
+		kind: SavedServiceRecheckKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u SavedServiceRecheck) AsKeep() (_ *SavedServiceApplies, ok bool) {
+	if u.kind != SavedServiceRecheckKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *SavedServiceRecheck) SetKeep(v *SavedServiceApplies) {
+	*u = SavedServiceRecheck{
+		kind: SavedServiceRecheckKindKeep,
+		keep: v,
+	}
+}
+
+// NewSavedServiceRecheckOmit constructs SavedServiceRecheck with the omit branch set.
+func NewSavedServiceRecheckOmit(v *ServingEntrypointFound) SavedServiceRecheck {
+	return SavedServiceRecheck{
+		kind: SavedServiceRecheckKindOmit,
+		omit: v,
+	}
+}
+
+// AsOmit returns the value when the omit branch is selected.
+func (u SavedServiceRecheck) AsOmit() (_ *ServingEntrypointFound, ok bool) {
+	if u.kind != SavedServiceRecheckKindOmit {
+		return
+	}
+	return u.omit, true
+}
+
+// SetOmit selects the omit branch and stores v.
+func (u *SavedServiceRecheck) SetOmit(v *ServingEntrypointFound) {
+	*u = SavedServiceRecheck{
+		kind: SavedServiceRecheckKindOmit,
+		omit: v,
+	}
+}
+
+// NewSavedServiceRecheckChoose constructs SavedServiceRecheck with the choose branch set.
+func NewSavedServiceRecheckChoose(v *ServiceChoiceRequired) SavedServiceRecheck {
+	return SavedServiceRecheck{
+		kind:   SavedServiceRecheckKindChoose,
+		choose: v,
+	}
+}
+
+// AsChoose returns the value when the choose branch is selected.
+func (u SavedServiceRecheck) AsChoose() (_ *ServiceChoiceRequired, ok bool) {
+	if u.kind != SavedServiceRecheckKindChoose {
+		return
+	}
+	return u.choose, true
+}
+
+// SetChoose selects the choose branch and stores v.
+func (u *SavedServiceRecheck) SetChoose(v *ServiceChoiceRequired) {
+	*u = SavedServiceRecheck{
+		kind:   SavedServiceRecheckKindChoose,
+		choose: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u SavedServiceRecheck) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u SavedServiceRecheck) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(SavedServiceRecheckKindKeep),
+			string(SavedServiceRecheckKindOmit),
+			string(SavedServiceRecheckKindChoose),
+		})
+	case SavedServiceRecheckKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "SavedServiceRecheck")
+		}
+		return u.keep, nil
+	case SavedServiceRecheckKindOmit:
+		if u.omit == nil {
+			return nil, goa.MissingFieldError("value", "SavedServiceRecheck")
+		}
+		return u.omit, nil
+	case SavedServiceRecheckKindChoose:
+		if u.choose == nil {
+			return nil, goa.MissingFieldError("value", "SavedServiceRecheck")
+		}
+		return u.choose, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(SavedServiceRecheckKindKeep),
+			string(SavedServiceRecheckKindOmit),
+			string(SavedServiceRecheckKindChoose),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u SavedServiceRecheck) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *SavedServiceRecheck) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "SavedServiceRecheck")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(SavedServiceRecheckKindKeep):
+		var v *SavedServiceApplies
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(SavedServiceRecheckKindOmit):
+		var v *ServingEntrypointFound
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmit(v)
+	case string(SavedServiceRecheckKindChoose):
+		var v *ServiceChoiceRequired
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChoose(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "SavedServiceRecheck")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(SavedServiceRecheckKindKeep),
+			string(SavedServiceRecheckKindOmit),
+			string(SavedServiceRecheckKindChoose),
+		})
+	}
+	return nil
+}
+
 // ServiceImportRefusal holds exactly one of its branch values.
 type ServiceImportRefusal struct {
 	kind      ServiceImportRefusalKind

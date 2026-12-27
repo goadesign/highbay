@@ -58,13 +58,15 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	}
 	overview := c.workspaceOverview(ctx, state)
 	overview.ConversationActivity = state.workspaceTeam.ConversationActivity
-	// reading is the first-use readiness each row's action uses; it is empty
-	// for an established design.
-	var reading adoptionReading
-	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
+	// reading is the first-use readiness each row's action uses; once first
+	// use ends it only says so. The change list already read the held
+	// build's evidence, so only an initialization can still end first use
+	// here.
+	reading := adoptionReading{established: state.landed}
+	if state.list.InitializingPhase == nil && !state.landed {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			reading, err = c.readWorkspaceAdoption(ctx)
+			reading, err = c.readUnlandedAdoption(ctx)
 			overview.Adoption = reading.adoption
 		}
 		c.initGate.RUnlock()
@@ -82,6 +84,12 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	}
 	for _, row := range overview.Designing {
 		if row.State == "proposal" {
+			if reading.adoption != nil && err == nil && c.initPhase.Load() == nil {
+				if rowErr := c.addProposalStart(row, reading); rowErr != nil {
+					span.RecordError(rowErr)
+					span.SetStatus(codes.Error, "read proposal request")
+				}
+			}
 			continue
 		}
 		action := genhighbay.BriefAction("none")
@@ -95,6 +103,22 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		row.Action = &action
 	}
 	return overview, err
+}
+
+// addProposalStart gives a proposal's Work row in first use its request's
+// delivery and, when the proposal was drafted on an earlier commit
+// (proposalStarts), the Start that the request's own page also offers.
+func (c *ControlPlane) addProposalStart(row *genhighbay.WorkspaceChange, reading adoptionReading) error {
+	brief, found, err := c.lookupOwnedBrief(c.team.Owner, row.ChangeID)
+	if err != nil || !found {
+		return err
+	}
+	row.Delivery = brief.deliveryResult()
+	if c.proposalStarts(brief, reading) && c.briefNextAction(brief, reading, nil) == "start" {
+		action := genhighbay.BriefAction("start")
+		row.Action = &action
+	}
+	return nil
 }
 
 // waitingAgreementDetails exposes required fixes only when their exact

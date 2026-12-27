@@ -129,6 +129,74 @@ func TestStandaloneMigrationStopsWithoutLosingEvidence(t *testing.T) {
 	assert.Equal(t, framed.ChangeID, workspace.Designing[0].ChangeID)
 }
 
+// TestStandaloneMigrationStopsAfterTheFirstMerge stops a migration the
+// Architect has not framed, after another change landed and the migration's
+// branch moved on. Stop reads no checkout. A notice being sent when the
+// server stopped holds Stop only until the restart, which leaves the notice
+// for the owner's retry, and a stopped migration stays stopped.
+func TestStandaloneMigrationStopsAfterTheFirstMerge(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod": "module example.com/migrate\n\ngo 1.27\n", "main.go": "package main\nfunc main() {}\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", ".")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing Go program")
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	daemon := newFakeCheckGo(t)
+	daemon.setOnRun(func(*checkGoCommand) (string, string, int) { return "ok", "", 0 })
+	team := &teamServiceFixture{}
+	opts := Options{
+		WorkspaceDir: repo, CardsDir: t.TempDir(), ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
+		Team: &TeamBinding{Owner: "owner", Service: team},
+	}
+	cp := newControlPlane(t, opts)
+	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+	started, err := cp.StartRepositoryMigration(user, &genhighbay.StartRepositoryMigrationPayload{
+		SubmissionKey: "5a4f1e6d-8b72-4da4-9fc0-6b7c8d9eafb5", Commit: commit, Branch: "main",
+		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.Equal(t, 1, slicesCount(team.calls, "wake-migration"))
+
+	// Another change lands and the branch moves on. The server then stops
+	// while it notifies the Architect again.
+	saveLandingFixture(t, cp, commit)
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the branch")
+	cp.mu.Lock()
+	start, err := cp.cards.loadStandaloneMigration(started.MigrationChangeID)
+	if err == nil {
+		start.Migration.Notice = "sending"
+		err = cp.cards.saveStandaloneMigration(*start, false)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	stop := &genhighbay.StopRepositoryMigrationPayload{ChangeID: started.MigrationChangeID}
+	_, err = cp.StopRepositoryMigration(user, stop)
+	assert.Equal(t, "conflict", goaErrorName(err), "a notice being sent may reach the Architect")
+
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Migration)
+	assert.True(t, view.Migration.CanStop, "the restart leaves the interrupted notice for a retry")
+	stopped, err := cp.StopRepositoryMigration(user, stop)
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", stopped.State)
+
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, view.Migration, "a restart does not revive a stopped migration")
+	assert.Equal(t, 1, slicesCount(team.calls, "wake-migration"), "nothing sends the notice again")
+}
+
 // migrationNoticeGate holds delivery after the control plane has claimed it.
 type migrationNoticeGate struct {
 	*teamServiceFixture

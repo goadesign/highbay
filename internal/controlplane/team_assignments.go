@@ -170,7 +170,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		if landingErr == nil {
 			landingErr = c.requireReadableBuildRuns(ctx, saved, runs, damaged)
 			if landingErr == nil {
-				taken, err := c.observedBuildLanding(ctx, saved, runs)
+				taken, err := observedBuildLanding(ctx, c.currentWorkspaceDir(), saved, runs)
 				if err != nil && workerWork {
 					return TeamAssignments{}, err
 				}

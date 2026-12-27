@@ -364,18 +364,18 @@ type Service interface {
 	// project folder changes. Highbay first brings in the exact before-and-after
 	// edits of a saved Design change request whose proposal is still current. It
 	// preserves independent draft edits and reports conflicts. It then brings in
-	// changes from the project. Before the first proposal, the project inputs come
-	// from the commit the person started. In an established workspace they come
-	// from the project folder. Highbay compares each draft file with its project
-	// version over a recorded base. The history base is the latest recorded
-	// version present in the project's committed history since the draft's start,
-	// or the starting folder version when that history supplies none. The
-	// comparison base is whichever of that history base and the outside version
-	// the draft last took was recorded later; with no previous take, it is the
-	// history base. A project version equal to the comparison base brings nothing.
-	// If the project's committed history gained a recorded version since the last
-	// take, Highbay takes and reports the project version without merging it.
-	// Otherwise an outside change is taken when the draft did not change that
+	// changes from the project. Until a change lands on the project, the project
+	// inputs come from the commit the person started. In an established workspace
+	// they come from the project folder. Highbay compares each draft file with its
+	// project version over a recorded base. The history base is the latest
+	// recorded version present in the project's committed history since the
+	// draft's start, or the starting folder version when that history supplies
+	// none. The comparison base is whichever of that history base and the outside
+	// version the draft last took was recorded later; with no previous take, it is
+	// the history base. A project version equal to the comparison base brings
+	// nothing. If the project's committed history gained a recorded version since
+	// the last take, Highbay takes and reports the project version without merging
+	// it. Otherwise an outside change is taken when the draft did not change that
 	// file, merged with git merge-file when both changed it, and listed to correct
 	// when both changed the same lines or one side removed what the other changed.
 	// A draft file Go cannot parse, and a module the project's go.mod requires at
@@ -655,15 +655,20 @@ type Service interface {
 	// returns the saved brief as it stands and starts no work.
 	StartRepositoryBrief(context.Context, *StartRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Start or plan a saved request as progress says, retry a failed dependency or
-	// service check, or choose a different commit before the first proposal. Plan
-	// tells the Architect to record the scope and outcomes on the current commit
-	// while its tests fail and runs nothing; a request already started keeps that
-	// start. Starting design authorizes Highbay to run the committed design with
-	// the owner's file and network access to check services without a committed
-	// inventory. Highbay retains the words and files. To restart a saved migration
-	// before the Architect opens its separate request, pass the current commit
-	// with a passing baseline and omit strategy. Highbay keeps the original
-	// migrate-first choice and notifies the Architect only about the migration.
+	// service check, or choose a different commit until the project's first merge,
+	// including for a request whose proposal was drafted on an earlier commit:
+	// that Start authorizes the request's next draft on this commit and keeps its
+	// proposal. Plan tells the Architect to record the scope and outcomes on the
+	// current commit while its tests fail and runs nothing; a request already
+	// started keeps that start. Starting design authorizes Highbay to run the
+	// committed design with the owner's file and network access to check services
+	// without a committed inventory. Highbay retains the words and files. To
+	// restart a saved migration before the Architect opens its separate request,
+	// pass the current commit with a passing baseline and omit strategy. Highbay
+	// keeps the original migrate-first choice and notifies the Architect only
+	// about the migration. After the project's first merge, a request saved or
+	// planned before it starts with the commit and service its scope_recheck names
+	// and no strategy; Highbay runs no repository check and notifies the Architect.
 	StartSavedRepositoryBrief(context.Context, *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Send the Architect the notification a saved request or migration waits for
 	// once its checks pass on the observed commit. Highbay sends it itself when
@@ -1740,11 +1745,13 @@ type BranchCommit struct {
 }
 
 // The next action the owner can take. Start selects scope for a current
-// commit. Plan lets the Architect record the scope and outcomes on the current
-// commit while its tests fail; it runs nothing, and a request already started
-// keeps that start. Continue sends the Architect the notification the request
-// waits for after its checks passed while the checkout was on another commit.
-// Retry sends an unsent or unconfirmed notification.
+// commit; after the project's first merge it sends a request saved or planned
+// before then, with the choices scope_recheck names. Plan lets the Architect
+// record the scope and outcomes on the current commit while its tests fail; it
+// runs nothing, and a request already started keeps that start. Continue sends
+// the Architect the notification the request waits for after its checks passed
+// while the checkout was on another commit. Retry sends an unsent or
+// unconfirmed notification.
 type BriefAction string
 
 // A file the person attached to a submitted brief.
@@ -6179,10 +6186,11 @@ type ReportedSkepticRecheck struct {
 	Observation string
 }
 
-// The first-use repository check that holds Highbay's check slot, read in the
-// same step as the slot itself. During first-use setup one check at a time
-// holds the slot, and it can belong to an earlier checkout than the one
-// Discover shows, which then waits for it. A check waiting for the owner to
+// The repository check that holds Highbay's check slot, read in the same step
+// as the slot itself: a first-use setup check, or after the first merge a
+// check of the pending migration's recovery. One check at a time holds the
+// slot, and it can belong to an earlier checkout than the one Discover or the
+// migration shows, which then waits for it. A check waiting for the owner to
 // confirm that its commands ended has no entry.
 type RepositoryCheckActivity struct {
 	// What the check holding the slot is doing.
@@ -6376,6 +6384,10 @@ type RepositoryMigration struct {
 	StartingCommit RepositoryCommit
 	// The original local branch the owner selected for migration.
 	TargetBranch string
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath string
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit RepositoryCommit
@@ -6390,6 +6402,22 @@ type RepositoryMigration struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop bool
+	// The checks of the current checkout that the held feature waits for after the
+	// project's first merge: the baseline, its service import review and the
+	// design dependency check, with their running, stopped and failed states and
+	// the operation IDs that open their output. Present only once a change has
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
+	Recovery *WorkspaceAdoption
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
 	// been asked to plan the migration yet, for example because another commit was
@@ -6398,9 +6426,15 @@ type RepositoryMigration struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State string
 }
 
@@ -6885,6 +6919,23 @@ type SavedBrief struct {
 	ChangeID string
 }
 
+// How a request the person saved, or let the Architect only plan, before the
+// project's first merge starts on the current checkout. The project is
+// established, so the start runs no repository check or baseline and sends no
+// strategy: the earlier strategy no longer applies. The start sends commit and
+// the service the service field names.
+type SavedScopeRecheck struct {
+	// The checkout's current commit, which the start sends.
+	Commit RepositoryCommit
+	// Whether the service saved with the request still applies on this commit.
+	Service SavedServiceRecheck
+}
+
+// The service saved with the request still applies on this commit; the start
+// sends it unchanged.
+type SavedServiceApplies struct {
+}
+
 // SendBriefToArchitectPayload is the payload type of the highbay service
 // send_brief_to_architect method.
 type SendBriefToArchitectPayload struct {
@@ -6917,6 +6968,15 @@ type SendTeamMessagePayload struct {
 	// Optional structured workspace context formatted into the Chorus message by
 	// the server.
 	Context TeamMessageSubject
+}
+
+// The repository still has no serving entry point, and the request saved no
+// service or an existing package this commit no longer has. The start sends
+// one of main_packages as an existing service, or a new service.
+type ServiceChoiceRequired struct {
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module. Empty when only a new service applies.
+	MainPackages []string
 }
 
 // A path the commits of a finished service changed, from the commit the
@@ -7210,6 +7270,11 @@ type ServiceStartupUpdateReview struct {
 
 // Highbay's identifier for one immutable proposed service startup setup.
 type ServiceStartupVersion string
+
+// The repository now has a serving entry point, so the start sends no service.
+// A service saved with the request no longer applies.
+type ServingEntrypointFound struct {
+}
 
 // SetAsideChangePayload is the payload type of the highbay service
 // set_aside_change method.
@@ -8764,6 +8829,10 @@ type SubmittedBrief struct {
 	Delivery *BriefDelivery
 	// The action the workspace can offer for this request now.
 	Action BriefAction
+	// Present only for a request the person saved, or let the Architect only plan,
+	// before the project's first merge, read after that merge: the commit and
+	// service its start sends now. delivery keeps the earlier choices.
+	ScopeRecheck *SavedScopeRecheck
 }
 
 // TakeDesignUpdatePayload is the payload type of the highbay service
@@ -10449,8 +10518,10 @@ type WorkspaceActivityWork struct {
 	Actor WorkspaceActivityActor
 }
 
-// The repository inspection and baseline evidence before the project's first
-// design.
+// The repository inspection and check evidence of the current checkout: the
+// project's setup during first use, until a change lands, and afterwards the
+// checks of a migration the first merge left pending
+// (RepositoryMigration.recovery).
 type WorkspaceAdoption struct {
 	// Facts about the currently bound workspace.
 	Repository *RepositoryInspection
@@ -10579,7 +10650,10 @@ type WorkspaceDesignUpdateActivity struct {
 // confirms its files were removed, and rerun_baseline_check replaces it with a
 // fresh check. rerun_baseline: the baseline is cleanup_unverified; only
 // rerun_baseline_check replaces it with a fresh check. A saved request on the
-// checkout waits in both and starts no check.
+// checkout waits in both and starts no check. send_request: no step of these
+// checks remains, and the step of the request that owns this reading comes
+// next: in Discover's reading during first use, sending a request; in a
+// migration's recovery, the step the migration's state names.
 type WorkspaceNextAction string
 
 // The exact open build, its accepted target and progress on its service slices.
@@ -10602,8 +10676,8 @@ type WorkspaceOpenBuild struct {
 }
 
 // An observed Highbay operation, including a passing verification result that
-// does not require action. The first-use check holding Highbay's check slot is
-// a repository_check entry instead.
+// does not require action. The repository check holding Highbay's check slot
+// is a repository_check entry instead.
 type WorkspaceOperationActivity string
 
 // WorkspaceOverview is the result type of the highbay service get_workspace
@@ -10668,9 +10742,10 @@ type WorkspaceOverview struct {
 	TargetBranchCommit *string
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string
-	// Repository setup before the first design. Absent once the project is
-	// initialized or has established design work, and while initialization is
-	// active.
+	// Repository setup during first use, until a change lands on the project.
+	// Absent once the project is initialized or a change has landed, and while
+	// initialization is active. A migration the first merge left pending shows its
+	// own checks in migration.recovery.
 	Adoption *WorkspaceAdoption
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepair
@@ -25655,6 +25730,10 @@ type jsonRepositoryMigrationTransport struct {
 	StartingCommit *jsonRepositoryCommitTransport `json:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `json:"target_branch"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath *string `json:"module_path"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *jsonRepositoryCommitTransport `json:"checkout_commit"`
@@ -25669,6 +25748,22 @@ type jsonRepositoryMigrationTransport struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `json:"can_stop"`
+	// The checks of the current checkout that the held feature waits for after the
+	// project's first merge: the baseline, its service import review and the
+	// design dependency check, with their running, stopped and failed states and
+	// the operation IDs that open their output. Present only once a change has
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
+	Recovery *jsonWorkspaceAdoptionTransport `json:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
 	// been asked to plan the migration yet, for example because another commit was
@@ -25677,9 +25772,15 @@ type jsonRepositoryMigrationTransport struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State *string `json:"state"`
 }
 
@@ -25696,6 +25797,9 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 	}
 	if value.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
 	if value.CheckoutCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
@@ -25723,9 +25827,14 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.Recovery != nil {
+		if err2 := validatejsonWorkspaceAdoptionTransport(value.Recovery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "ready_to_plan" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready" || *value.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "ready_to_plan" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "module_changed" || *value.State == "ready" || *value.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 		}
 	}
 	return err
@@ -26700,6 +26809,61 @@ func validatejsonSavedBriefTransport(value *jsonSavedBriefTransport) (err error)
 	return err
 }
 
+// jsonSavedScopeRecheckTransport stores JSON fields until they have been validated.
+type jsonSavedScopeRecheckTransport struct {
+	// The checkout's current commit, which the start sends.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Whether the service saved with the request still applies on this commit.
+	Service *jsonSavedServiceRecheckTransport `json:"service"`
+}
+
+// validatejsonSavedScopeRecheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonSavedScopeRecheckTransport(value *jsonSavedScopeRecheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Service == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Service != nil {
+
+		if err2 := value.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Service.Kind()) {
+			case "choose":
+				actual, _ := value.Service.AsChoose()
+				if actual != nil {
+					if err2 := validatejsonServiceChoiceRequiredTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonSavedServiceAppliesTransport stores JSON fields until they have been validated.
+type jsonSavedServiceAppliesTransport struct {
+}
+
+// validatejsonSavedServiceAppliesTransport checks decoded JSON before it becomes a service value.
+func validatejsonSavedServiceAppliesTransport(value *jsonSavedServiceAppliesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonSendTeamMessagePayloadTransport stores JSON fields until they have been validated.
 type jsonSendTeamMessagePayloadTransport struct {
 	// Recipient target: team posts to the primary #channel; guide, skeptic,
@@ -26830,6 +26994,24 @@ func validatejsonSendTeamMessagePayloadTransport(value *jsonSendTeamMessagePaylo
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonServiceChoiceRequiredTransport stores JSON fields until they have been validated.
+type jsonServiceChoiceRequiredTransport struct {
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module. Empty when only a new service applies.
+	MainPackages []string `json:"main_packages"`
+}
+
+// validatejsonServiceChoiceRequiredTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceChoiceRequiredTransport(value *jsonServiceChoiceRequiredTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
 	}
 	return err
 }
@@ -27864,6 +28046,19 @@ type jsonServiceStartupVersionTransport string
 // validatejsonServiceStartupVersionTransport checks decoded JSON before it becomes a service value.
 func validatejsonServiceStartupVersionTransport(value jsonServiceStartupVersionTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// jsonServingEntrypointFoundTransport stores JSON fields until they have been validated.
+type jsonServingEntrypointFoundTransport struct {
+}
+
+// validatejsonServingEntrypointFoundTransport checks decoded JSON before it becomes a service value.
+func validatejsonServingEntrypointFoundTransport(value *jsonServingEntrypointFoundTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -32025,6 +32220,10 @@ type jsonSubmittedBriefTransport struct {
 	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
 	// The action the workspace can offer for this request now.
 	Action *jsonBriefActionTransport `json:"action"`
+	// Present only for a request the person saved, or let the Architect only plan,
+	// before the project's first merge, read after that merge: the commit and
+	// service its start sends now. delivery keeps the earlier choices.
+	ScopeRecheck *jsonSavedScopeRecheckTransport `json:"scope_recheck,omitempty"`
 }
 
 // validatejsonSubmittedBriefTransport checks decoded JSON before it becomes a service value.
@@ -32086,6 +32285,11 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 	if value.Action != nil {
 		if !(string(*value.Action) == "start" || string(*value.Action) == "plan" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "plan", "continue", "retry", "none"}))
+		}
+	}
+	if value.ScopeRecheck != nil {
+		if err2 := validatejsonSavedScopeRecheckTransport(value.ScopeRecheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -38010,9 +38214,10 @@ type jsonWorkspaceOverviewTransport struct {
 	TargetBranchCommit *string `json:"target_branch_commit,omitempty"`
 	// What project initialization is doing now, absent when it is idle.
 	InitializingPhase *string `json:"initializing_phase,omitempty"`
-	// Repository setup before the first design. Absent once the project is
-	// initialized or has established design work, and while initialization is
-	// active.
+	// Repository setup during first use, until a change lands on the project.
+	// Absent once the project is initialized or a change has landed, and while
+	// initialization is active. A migration the first merge left pending shows its
+	// own checks in migration.recovery.
 	Adoption *jsonWorkspaceAdoptionTransport `json:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *jsonTestRepairTransport `json:"test_repair,omitempty"`
@@ -40892,6 +41097,43 @@ func validateSubmittedBriefOriginal(value *SubmittedBrief) (err error) {
 	}
 	if !(string(value.Action) == "start" || string(value.Action) == "plan" || string(value.Action) == "continue" || string(value.Action) == "retry" || string(value.Action) == "none") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"start", "plan", "continue", "retry", "none"}))
+	}
+	if value.ScopeRecheck != nil {
+		if err2 := validateSavedScopeRecheckOriginal(value.ScopeRecheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateSavedScopeRecheckOriginal checks the original typed value before JSON conversion.
+func validateSavedScopeRecheckOriginal(value *SavedScopeRecheck) (err error) {
+	if value.Service.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+
+	if err2 := value.Service.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Service.Kind()) {
+		case "choose":
+			actual, _ := value.Service.AsChoose()
+			if actual != nil {
+				if err2 := validateServiceChoiceRequiredOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateServiceChoiceRequiredOriginal checks the original typed value before JSON conversion.
+func validateServiceChoiceRequiredOriginal(value *ServiceChoiceRequired) (err error) {
+	if value.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "value"))
 	}
 	return err
 }
@@ -46256,8 +46498,13 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "ready_to_plan" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready" || value.State == "stopped") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+	if value.Recovery != nil {
+		if err2 := validateWorkspaceAdoptionOriginal(value.Recovery); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "ready_to_plan" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "module_changed" || value.State == "ready" || value.State == "stopped") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 	}
 	return err
 }
@@ -62900,6 +63147,192 @@ func (u *jsonRunTestCoverageEvidenceTransport) UnmarshalJSON(data []byte) error 
 		u.NotRecorded = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonRunTestCoverageEvidenceTransportKindRecorded), string(jsonRunTestCoverageEvidenceTransportKindNotRecorded)})
+	}
+	return u.Validate()
+}
+
+// jsonSavedServiceRecheckTransport stores exactly one selected Goa OneOf branch.
+type jsonSavedServiceRecheckTransport struct {
+	kind   jsonSavedServiceRecheckTransportKind
+	Keep   *jsonSavedServiceAppliesTransport
+	Omit   *jsonServingEntrypointFoundTransport
+	Choose *jsonServiceChoiceRequiredTransport
+}
+
+// jsonSavedServiceRecheckTransportKind identifies the selected branch of jsonSavedServiceRecheckTransport.
+type jsonSavedServiceRecheckTransportKind string
+
+const (
+	jsonSavedServiceRecheckTransportKindKeep   jsonSavedServiceRecheckTransportKind = "keep"
+	jsonSavedServiceRecheckTransportKindOmit   jsonSavedServiceRecheckTransportKind = "omit"
+	jsonSavedServiceRecheckTransportKindChoose jsonSavedServiceRecheckTransportKind = "choose"
+)
+
+// Kind returns the selected branch.
+func (u jsonSavedServiceRecheckTransport) Kind() jsonSavedServiceRecheckTransportKind {
+	return u.kind
+}
+
+// newjsonSavedServiceRecheckTransportKeep creates jsonSavedServiceRecheckTransport with its keep branch selected.
+func newjsonSavedServiceRecheckTransportKeep(value *jsonSavedServiceAppliesTransport) jsonSavedServiceRecheckTransport {
+	return jsonSavedServiceRecheckTransport{kind: jsonSavedServiceRecheckTransportKindKeep, Keep: value}
+}
+
+// AsKeep returns the keep branch when it is selected.
+func (u jsonSavedServiceRecheckTransport) AsKeep() (_ *jsonSavedServiceAppliesTransport, ok bool) {
+	if u.kind != jsonSavedServiceRecheckTransportKindKeep {
+		return
+	}
+	return u.Keep, true
+}
+
+// SetKeep selects the keep branch.
+func (u *jsonSavedServiceRecheckTransport) SetKeep(value *jsonSavedServiceAppliesTransport) {
+	u.kind = jsonSavedServiceRecheckTransportKindKeep
+	u.Keep = value
+}
+
+// newjsonSavedServiceRecheckTransportOmit creates jsonSavedServiceRecheckTransport with its omit branch selected.
+func newjsonSavedServiceRecheckTransportOmit(value *jsonServingEntrypointFoundTransport) jsonSavedServiceRecheckTransport {
+	return jsonSavedServiceRecheckTransport{kind: jsonSavedServiceRecheckTransportKindOmit, Omit: value}
+}
+
+// AsOmit returns the omit branch when it is selected.
+func (u jsonSavedServiceRecheckTransport) AsOmit() (_ *jsonServingEntrypointFoundTransport, ok bool) {
+	if u.kind != jsonSavedServiceRecheckTransportKindOmit {
+		return
+	}
+	return u.Omit, true
+}
+
+// SetOmit selects the omit branch.
+func (u *jsonSavedServiceRecheckTransport) SetOmit(value *jsonServingEntrypointFoundTransport) {
+	u.kind = jsonSavedServiceRecheckTransportKindOmit
+	u.Omit = value
+}
+
+// newjsonSavedServiceRecheckTransportChoose creates jsonSavedServiceRecheckTransport with its choose branch selected.
+func newjsonSavedServiceRecheckTransportChoose(value *jsonServiceChoiceRequiredTransport) jsonSavedServiceRecheckTransport {
+	return jsonSavedServiceRecheckTransport{kind: jsonSavedServiceRecheckTransportKindChoose, Choose: value}
+}
+
+// AsChoose returns the choose branch when it is selected.
+func (u jsonSavedServiceRecheckTransport) AsChoose() (_ *jsonServiceChoiceRequiredTransport, ok bool) {
+	if u.kind != jsonSavedServiceRecheckTransportKindChoose {
+		return
+	}
+	return u.Choose, true
+}
+
+// SetChoose selects the choose branch.
+func (u *jsonSavedServiceRecheckTransport) SetChoose(value *jsonServiceChoiceRequiredTransport) {
+	u.kind = jsonSavedServiceRecheckTransportKindChoose
+	u.Choose = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonSavedServiceRecheckTransport) Validate() error {
+	switch u.kind {
+	case jsonSavedServiceRecheckTransportKindKeep:
+		if u.Keep == nil {
+			return goa.MissingFieldError("value", "jsonSavedServiceRecheckTransport")
+		}
+		return nil
+	case jsonSavedServiceRecheckTransportKindOmit:
+		if u.Omit == nil {
+			return goa.MissingFieldError("value", "jsonSavedServiceRecheckTransport")
+		}
+		return nil
+	case jsonSavedServiceRecheckTransportKindChoose:
+		if u.Choose == nil {
+			return goa.MissingFieldError("value", "jsonSavedServiceRecheckTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonSavedServiceRecheckTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonSavedServiceRecheckTransportKindKeep), string(jsonSavedServiceRecheckTransportKindOmit), string(jsonSavedServiceRecheckTransportKindChoose)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonSavedServiceRecheckTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonSavedServiceRecheckTransportKindKeep:
+		value = u.Keep
+	case jsonSavedServiceRecheckTransportKindOmit:
+		value = u.Omit
+	case jsonSavedServiceRecheckTransportKindChoose:
+		value = u.Choose
+	default:
+		return nil, fmt.Errorf("unexpected jsonSavedServiceRecheckTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonSavedServiceRecheckTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonSavedServiceRecheckTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonSavedServiceRecheckTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonSavedServiceRecheckTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonSavedServiceRecheckTransportKindKeep):
+		var value *jsonSavedServiceAppliesTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSavedServiceRecheckTransportKindKeep
+		u.Keep = value
+	case string(jsonSavedServiceRecheckTransportKindOmit):
+		var value *jsonServingEntrypointFoundTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSavedServiceRecheckTransportKindOmit
+		u.Omit = value
+	case string(jsonSavedServiceRecheckTransportKindChoose):
+		var value *jsonServiceChoiceRequiredTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSavedServiceRecheckTransportKindChoose
+		u.Choose = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonSavedServiceRecheckTransportKindKeep), string(jsonSavedServiceRecheckTransportKindOmit), string(jsonSavedServiceRecheckTransportKindChoose)})
 	}
 	return u.Validate()
 }
@@ -104343,6 +104776,7 @@ func EncodeRepositoryMigration(in *RepositoryMigration) ([]byte, error) {
 			FeatureChangeID:   in.FeatureChangeID,
 			MigrationChangeID: &in.MigrationChangeID,
 			TargetBranch:      &in.TargetBranch,
+			ModulePath:        &in.ModulePath,
 			CanStop:           &in.CanStop,
 			State:             &in.State,
 		}
@@ -104360,6 +104794,9 @@ func EncodeRepositoryMigration(in *RepositoryMigration) ([]byte, error) {
 		}
 		if in.Cleanup != nil {
 			body.Cleanup = encodeLegacyCleanupToLegacyCleanupTransport(in.Cleanup)
+		}
+		if in.Recovery != nil {
+			body.Recovery = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(in.Recovery)
 		}
 	}
 	if err := validatejsonRepositoryMigrationTransport(body); err != nil {
@@ -104393,6 +104830,7 @@ func ValidateRepositoryMigrationValue(in *RepositoryMigration) error {
 			FeatureChangeID:   in.FeatureChangeID,
 			MigrationChangeID: &in.MigrationChangeID,
 			TargetBranch:      &in.TargetBranch,
+			ModulePath:        &in.ModulePath,
 			CanStop:           &in.CanStop,
 			State:             &in.State,
 		}
@@ -104410,6 +104848,9 @@ func ValidateRepositoryMigrationValue(in *RepositoryMigration) error {
 		}
 		if in.Cleanup != nil {
 			body.Cleanup = encodeLegacyCleanupToLegacyCleanupTransport(in.Cleanup)
+		}
+		if in.Recovery != nil {
+			body.Recovery = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(in.Recovery)
 		}
 	}
 	if err := validatejsonRepositoryMigrationTransport(body); err != nil {
@@ -104448,6 +104889,7 @@ func DecodeRepositoryMigration(data []byte) (out *RepositoryMigration, err error
 			MigrationChangeID: *body.MigrationChangeID,
 			StartingCommit:    RepositoryCommit(*body.StartingCommit),
 			TargetBranch:      *body.TargetBranch,
+			ModulePath:        *body.ModulePath,
 			CheckoutCommit:    RepositoryCommit(*body.CheckoutCommit),
 			CanStop:           *body.CanStop,
 			State:             *body.State,
@@ -104462,6 +104904,9 @@ func DecodeRepositoryMigration(data []byte) (out *RepositoryMigration, err error
 		}
 		if body.Cleanup != nil {
 			out.Cleanup = decodeLegacyCleanupTransportToLegacyCleanup(body.Cleanup)
+		}
+		if body.Recovery != nil {
+			out.Recovery = decodeWorkspaceAdoptionTransportToWorkspaceAdoption(body.Recovery)
 		}
 	}
 	return out, nil
@@ -107622,6 +108067,251 @@ func DecodeSavedBrief(data []byte) (out *SavedBrief, err error) {
 	return out, nil
 }
 
+// EncodeSavedScopeRecheck turns a service value into JSON using the field names in the Goa design.
+func EncodeSavedScopeRecheck(in *SavedScopeRecheck) ([]byte, error) {
+	if err := checkSavedScopeRecheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode SavedScopeRecheck JSON: %w", err)
+	}
+	if err := validateSavedScopeRecheckOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SavedScopeRecheck value: %w", err)
+	}
+	var body *jsonSavedScopeRecheckTransport
+	{
+		body = &jsonSavedScopeRecheckTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		var serviceValue jsonSavedServiceRecheckTransport
+		switch string(in.Service.Kind()) {
+		case "keep":
+			actual, _ := in.Service.AsKeep()
+			var obj *jsonSavedServiceAppliesTransport
+			if actual != nil {
+				obj = encodeSavedServiceAppliesToSavedServiceAppliesTransport(actual)
+			}
+			u := serviceValue
+			u.SetKeep((*jsonSavedServiceAppliesTransport)(obj))
+			serviceValue = u
+		case "omit":
+			actual, _ := in.Service.AsOmit()
+			var obj *jsonServingEntrypointFoundTransport
+			if actual != nil {
+				obj = encodeServingEntrypointFoundToServingEntrypointFoundTransport(actual)
+			}
+			u := serviceValue
+			u.SetOmit((*jsonServingEntrypointFoundTransport)(obj))
+			serviceValue = u
+		case "choose":
+			actual, _ := in.Service.AsChoose()
+			var obj *jsonServiceChoiceRequiredTransport
+			if actual != nil {
+				obj = encodeServiceChoiceRequiredToServiceChoiceRequiredTransport(actual)
+			}
+			u := serviceValue
+			u.SetChoose((*jsonServiceChoiceRequiredTransport)(obj))
+			serviceValue = u
+		}
+		body.Service = &serviceValue
+	}
+	if err := validatejsonSavedScopeRecheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SavedScopeRecheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SavedScopeRecheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSavedScopeRecheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSavedScopeRecheckValue(in *SavedScopeRecheck) error {
+	if err := checkSavedScopeRecheckValue(in); err != nil {
+		return fmt.Errorf("validate SavedScopeRecheck value: %w", err)
+	}
+	if err := validateSavedScopeRecheckOriginal(in); err != nil {
+		return fmt.Errorf("validate SavedScopeRecheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SavedScopeRecheck")
+	}
+
+	var body *jsonSavedScopeRecheckTransport
+	{
+		body = &jsonSavedScopeRecheckTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		var serviceValue jsonSavedServiceRecheckTransport
+		switch string(in.Service.Kind()) {
+		case "keep":
+			actual, _ := in.Service.AsKeep()
+			var obj *jsonSavedServiceAppliesTransport
+			if actual != nil {
+				obj = encodeSavedServiceAppliesToSavedServiceAppliesTransport(actual)
+			}
+			u := serviceValue
+			u.SetKeep((*jsonSavedServiceAppliesTransport)(obj))
+			serviceValue = u
+		case "omit":
+			actual, _ := in.Service.AsOmit()
+			var obj *jsonServingEntrypointFoundTransport
+			if actual != nil {
+				obj = encodeServingEntrypointFoundToServingEntrypointFoundTransport(actual)
+			}
+			u := serviceValue
+			u.SetOmit((*jsonServingEntrypointFoundTransport)(obj))
+			serviceValue = u
+		case "choose":
+			actual, _ := in.Service.AsChoose()
+			var obj *jsonServiceChoiceRequiredTransport
+			if actual != nil {
+				obj = encodeServiceChoiceRequiredToServiceChoiceRequiredTransport(actual)
+			}
+			u := serviceValue
+			u.SetChoose((*jsonServiceChoiceRequiredTransport)(obj))
+			serviceValue = u
+		}
+		body.Service = &serviceValue
+	}
+	if err := validatejsonSavedScopeRecheckTransport(body); err != nil {
+		return fmt.Errorf("validate SavedScopeRecheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSavedScopeRecheck checks JSON field names from the Goa design and returns a service value.
+func DecodeSavedScopeRecheck(data []byte) (out *SavedScopeRecheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SavedScopeRecheck JSON: %w", err)
+	}
+	if err := validateBriefSubmissionRecordJSONValue6("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SavedScopeRecheck JSON: %w", err)
+	}
+	var body *jsonSavedScopeRecheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SavedScopeRecheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SavedScopeRecheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SavedScopeRecheck JSON after first value: %w", err)
+	}
+	if err := validatejsonSavedScopeRecheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate SavedScopeRecheck JSON: %w", err)
+	}
+	{
+		out = &SavedScopeRecheck{
+			Commit: RepositoryCommit(*body.Commit),
+		}
+		switch string(body.Service.Kind()) {
+		case "keep":
+			actual, _ := body.Service.AsKeep()
+			var obj *SavedServiceApplies
+			if actual != nil {
+				obj = decodeSavedServiceAppliesTransportToSavedServiceApplies(actual)
+			}
+			u := out.Service
+			u.SetKeep((*SavedServiceApplies)(obj))
+			out.Service = u
+		case "omit":
+			actual, _ := body.Service.AsOmit()
+			var obj *ServingEntrypointFound
+			if actual != nil {
+				obj = decodeServingEntrypointFoundTransportToServingEntrypointFound(actual)
+			}
+			u := out.Service
+			u.SetOmit((*ServingEntrypointFound)(obj))
+			out.Service = u
+		case "choose":
+			actual, _ := body.Service.AsChoose()
+			var obj *ServiceChoiceRequired
+			if actual != nil {
+				obj = decodeServiceChoiceRequiredTransportToServiceChoiceRequired(actual)
+			}
+			u := out.Service
+			u.SetChoose((*ServiceChoiceRequired)(obj))
+			out.Service = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeSavedServiceApplies turns a service value into JSON using the field names in the Goa design.
+func EncodeSavedServiceApplies(in *SavedServiceApplies) ([]byte, error) {
+	if err := checkSavedServiceAppliesValue(in); err != nil {
+		return nil, fmt.Errorf("encode SavedServiceApplies JSON: %w", err)
+	}
+	var body *jsonSavedServiceAppliesTransport
+	{
+		body = &jsonSavedServiceAppliesTransport{}
+	}
+	if err := validatejsonSavedServiceAppliesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SavedServiceApplies JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SavedServiceApplies JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSavedServiceAppliesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSavedServiceAppliesValue(in *SavedServiceApplies) error {
+	if err := checkSavedServiceAppliesValue(in); err != nil {
+		return fmt.Errorf("validate SavedServiceApplies value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SavedServiceApplies")
+	}
+
+	var body *jsonSavedServiceAppliesTransport
+	{
+		body = &jsonSavedServiceAppliesTransport{}
+	}
+	if err := validatejsonSavedServiceAppliesTransport(body); err != nil {
+		return fmt.Errorf("validate SavedServiceApplies value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSavedServiceApplies checks JSON field names from the Goa design and returns a service value.
+func DecodeSavedServiceApplies(data []byte) (out *SavedServiceApplies, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SavedServiceApplies JSON: %w", err)
+	}
+	if err := validateBriefSubmissionRecordJSONValue8("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SavedServiceApplies JSON: %w", err)
+	}
+	var body *jsonSavedServiceAppliesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SavedServiceApplies JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SavedServiceApplies JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SavedServiceApplies JSON after first value: %w", err)
+	}
+	if err := validatejsonSavedServiceAppliesTransport(body); err != nil {
+		return out, fmt.Errorf("validate SavedServiceApplies JSON: %w", err)
+	}
+	{
+		out = &SavedServiceApplies{}
+	}
+	return out, nil
+}
+
 // EncodeSendTeamMessagePayload turns a service value into JSON using the field names in the Goa design.
 func EncodeSendTeamMessagePayload(in *SendTeamMessagePayload) ([]byte, error) {
 	if err := checkSendTeamMessagePayloadValue(in); err != nil {
@@ -107962,6 +108652,95 @@ func DecodeSendTeamMessagePayload(data []byte) (out *SendTeamMessagePayload, err
 				u.SetVerificationFailure((*VerificationFailureReply)(obj))
 				out.Context = u
 			}
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceChoiceRequired turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceChoiceRequired(in *ServiceChoiceRequired) ([]byte, error) {
+	if err := checkServiceChoiceRequiredValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceChoiceRequired JSON: %w", err)
+	}
+	if err := validateServiceChoiceRequiredOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceChoiceRequired value: %w", err)
+	}
+	var body *jsonServiceChoiceRequiredTransport
+	{
+		body = &jsonServiceChoiceRequiredTransport{}
+		body.MainPackages = make([]string, len(in.MainPackages))
+		for i, val := range in.MainPackages {
+			body.MainPackages[i] = val
+		}
+	}
+	if err := validatejsonServiceChoiceRequiredTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceChoiceRequired JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceChoiceRequired JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceChoiceRequiredValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceChoiceRequiredValue(in *ServiceChoiceRequired) error {
+	if err := checkServiceChoiceRequiredValue(in); err != nil {
+		return fmt.Errorf("validate ServiceChoiceRequired value: %w", err)
+	}
+	if err := validateServiceChoiceRequiredOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceChoiceRequired value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceChoiceRequired")
+	}
+
+	var body *jsonServiceChoiceRequiredTransport
+	{
+		body = &jsonServiceChoiceRequiredTransport{}
+		body.MainPackages = make([]string, len(in.MainPackages))
+		for i, val := range in.MainPackages {
+			body.MainPackages[i] = val
+		}
+	}
+	if err := validatejsonServiceChoiceRequiredTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceChoiceRequired value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceChoiceRequired checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceChoiceRequired(data []byte) (out *ServiceChoiceRequired, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceChoiceRequired JSON: %w", err)
+	}
+	if err := validateBriefSubmissionRecordJSONValue10("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceChoiceRequired JSON: %w", err)
+	}
+	var body *jsonServiceChoiceRequiredTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceChoiceRequired JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceChoiceRequired JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceChoiceRequired JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceChoiceRequiredTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceChoiceRequired JSON: %w", err)
+	}
+	{
+		out = &ServiceChoiceRequired{}
+		out.MainPackages = make([]string, len(body.MainPackages))
+		for i, val := range body.MainPackages {
+			out.MainPackages[i] = val
 		}
 	}
 	return out, nil
@@ -110799,6 +111578,77 @@ func DecodeServiceStartupVersion(data []byte) (out ServiceStartupVersion, err er
 	}
 	{
 		out = ServiceStartupVersion(body)
+	}
+	return out, nil
+}
+
+// EncodeServingEntrypointFound turns a service value into JSON using the field names in the Goa design.
+func EncodeServingEntrypointFound(in *ServingEntrypointFound) ([]byte, error) {
+	if err := checkServingEntrypointFoundValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServingEntrypointFound JSON: %w", err)
+	}
+	var body *jsonServingEntrypointFoundTransport
+	{
+		body = &jsonServingEntrypointFoundTransport{}
+	}
+	if err := validatejsonServingEntrypointFoundTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServingEntrypointFound JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServingEntrypointFound JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServingEntrypointFoundValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServingEntrypointFoundValue(in *ServingEntrypointFound) error {
+	if err := checkServingEntrypointFoundValue(in); err != nil {
+		return fmt.Errorf("validate ServingEntrypointFound value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServingEntrypointFound")
+	}
+
+	var body *jsonServingEntrypointFoundTransport
+	{
+		body = &jsonServingEntrypointFoundTransport{}
+	}
+	if err := validatejsonServingEntrypointFoundTransport(body); err != nil {
+		return fmt.Errorf("validate ServingEntrypointFound value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServingEntrypointFound checks JSON field names from the Goa design and returns a service value.
+func DecodeServingEntrypointFound(data []byte) (out *ServingEntrypointFound, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServingEntrypointFound JSON: %w", err)
+	}
+	if err := validateBriefSubmissionRecordJSONValue9("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServingEntrypointFound JSON: %w", err)
+	}
+	var body *jsonServingEntrypointFoundTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServingEntrypointFound JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServingEntrypointFound JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServingEntrypointFound JSON after first value: %w", err)
+	}
+	if err := validatejsonServingEntrypointFoundTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServingEntrypointFound JSON: %w", err)
+	}
+	{
+		out = &ServingEntrypointFound{}
 	}
 	return out, nil
 }
@@ -120700,6 +121550,9 @@ func EncodeSubmittedBrief(in *SubmittedBrief) ([]byte, error) {
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
 		}
+		if in.ScopeRecheck != nil {
+			body.ScopeRecheck = encodeSavedScopeRecheckToSavedScopeRecheckTransport(in.ScopeRecheck)
+		}
 	}
 	if err := validatejsonSubmittedBriefTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SubmittedBrief JSON: %w", err)
@@ -120755,6 +121608,9 @@ func ValidateSubmittedBriefValue(in *SubmittedBrief) error {
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
 		}
+		if in.ScopeRecheck != nil {
+			body.ScopeRecheck = encodeSavedScopeRecheckToSavedScopeRecheckTransport(in.ScopeRecheck)
+		}
 	}
 	if err := validatejsonSubmittedBriefTransport(body); err != nil {
 		return fmt.Errorf("validate SubmittedBrief value: %w", err)
@@ -120768,7 +121624,7 @@ func DecodeSubmittedBrief(data []byte) (out *SubmittedBrief, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode SubmittedBrief JSON: %w", err)
 	}
-	if err := validateBriefSubmissionRecordJSONValue3("", root, ""); err != nil {
+	if err := validateBriefSubmissionRecordJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode SubmittedBrief JSON: %w", err)
 	}
 	var body *jsonSubmittedBriefTransport
@@ -120811,6 +121667,9 @@ func DecodeSubmittedBrief(data []byte) (out *SubmittedBrief, err error) {
 		}
 		if body.Delivery != nil {
 			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
+		}
+		if body.ScopeRecheck != nil {
+			out.ScopeRecheck = decodeSavedScopeRecheckTransportToSavedScopeRecheck(body.ScopeRecheck)
 		}
 	}
 	return out, nil
@@ -128229,7 +129088,7 @@ func DecodeUnsubmittedBrief(data []byte) (out *UnsubmittedBrief, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode UnsubmittedBrief JSON: %w", err)
 	}
-	if err := validateBriefSubmissionRecordJSONValue5("", root, ""); err != nil {
+	if err := validateBriefSubmissionRecordJSONValue3("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnsubmittedBrief JSON: %w", err)
 	}
 	var body *jsonUnsubmittedBriefTransport
@@ -135888,7 +136747,7 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 			body.OpenBuild = encodeWorkspaceOpenBuildToWorkspaceOpenBuildTransport(in.OpenBuild)
 		}
 		if in.Adoption != nil {
-			body.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(in.Adoption)
+			body.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport4(in.Adoption)
 		}
 		if in.TestRepair != nil {
 			body.TestRepair = encodeTestRepairToTestRepairTransport(in.TestRepair)
@@ -136050,7 +136909,7 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 			body.OpenBuild = encodeWorkspaceOpenBuildToWorkspaceOpenBuildTransport(in.OpenBuild)
 		}
 		if in.Adoption != nil {
-			body.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(in.Adoption)
+			body.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport4(in.Adoption)
 		}
 		if in.TestRepair != nil {
 			body.TestRepair = encodeTestRepairToTestRepairTransport(in.TestRepair)
@@ -140923,6 +141782,7 @@ func decodeRepositoryMigrationTransportToRepositoryMigration(v *jsonRepositoryMi
 		MigrationChangeID: *v.MigrationChangeID,
 		StartingCommit:    RepositoryCommit(*v.StartingCommit),
 		TargetBranch:      *v.TargetBranch,
+		ModulePath:        *v.ModulePath,
 		CheckoutCommit:    RepositoryCommit(*v.CheckoutCommit),
 		CanStop:           *v.CanStop,
 		State:             *v.State,
@@ -140937,6 +141797,9 @@ func decodeRepositoryMigrationTransportToRepositoryMigration(v *jsonRepositoryMi
 	}
 	if v.Cleanup != nil {
 		res.Cleanup = decodeLegacyCleanupTransportToLegacyCleanup(v.Cleanup)
+	}
+	if v.Recovery != nil {
+		res.Recovery = decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v.Recovery)
 	}
 
 	return res
@@ -141317,6 +142180,59 @@ func decodeSavedBriefTransportToSavedBrief(v *jsonSavedBriefTransport) *SavedBri
 	return res
 }
 
+func decodeSavedScopeRecheckTransportToSavedScopeRecheck(v *jsonSavedScopeRecheckTransport) *SavedScopeRecheck {
+	res := &SavedScopeRecheck{
+		Commit: RepositoryCommit(*v.Commit),
+	}
+	switch string(v.Service.Kind()) {
+	case "keep":
+		actual, _ := v.Service.AsKeep()
+		var obj *SavedServiceApplies
+		if actual != nil {
+			obj = decodeSavedServiceAppliesTransportToSavedServiceApplies(actual)
+		}
+		u := res.Service
+		u.SetKeep((*SavedServiceApplies)(obj))
+		res.Service = u
+	case "omit":
+		actual, _ := v.Service.AsOmit()
+		var obj *ServingEntrypointFound
+		if actual != nil {
+			obj = decodeServingEntrypointFoundTransportToServingEntrypointFound(actual)
+		}
+		u := res.Service
+		u.SetOmit((*ServingEntrypointFound)(obj))
+		res.Service = u
+	case "choose":
+		actual, _ := v.Service.AsChoose()
+		var obj *ServiceChoiceRequired
+		if actual != nil {
+			obj = decodeServiceChoiceRequiredTransportToServiceChoiceRequired(actual)
+		}
+		u := res.Service
+		u.SetChoose((*ServiceChoiceRequired)(obj))
+		res.Service = u
+	}
+
+	return res
+}
+
+func decodeSavedServiceAppliesTransportToSavedServiceApplies(v *jsonSavedServiceAppliesTransport) *SavedServiceApplies {
+	res := &SavedServiceApplies{}
+
+	return res
+}
+
+func decodeServiceChoiceRequiredTransportToServiceChoiceRequired(v *jsonServiceChoiceRequiredTransport) *ServiceChoiceRequired {
+	res := &ServiceChoiceRequired{}
+	res.MainPackages = make([]string, len(v.MainPackages))
+	for i, val := range v.MainPackages {
+		res.MainPackages[i] = val
+	}
+
+	return res
+}
+
 func decodeServiceCommitFileTransportToServiceCommitFile(v *jsonServiceCommitFileTransport) *ServiceCommitFile {
 	res := &ServiceCommitFile{
 		Key:    GitPathKey(*v.Key),
@@ -141649,6 +142565,12 @@ func decodeServiceStartupUpdateReviewTransportToServiceStartupUpdateReview(v *js
 	}
 	res.Proposal = decodeServiceStartupReviewTransportToServiceStartupReview(v.Proposal)
 	res.Previous = decodeServiceStartupReviewTransportToServiceStartupReview(v.Previous)
+
+	return res
+}
+
+func decodeServingEntrypointFoundTransportToServingEntrypointFound(v *jsonServingEntrypointFoundTransport) *ServingEntrypointFound {
+	res := &ServingEntrypointFound{}
 
 	return res
 }
@@ -143000,6 +143922,9 @@ func decodeSubmittedBriefTransportToSubmittedBrief(v *jsonSubmittedBriefTranspor
 	}
 	if v.Delivery != nil {
 		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
+	}
+	if v.ScopeRecheck != nil {
+		res.ScopeRecheck = decodeSavedScopeRecheckTransportToSavedScopeRecheck(v.ScopeRecheck)
 	}
 
 	return res
@@ -151164,6 +152089,7 @@ func encodeRepositoryMigrationToRepositoryMigrationTransport(v *RepositoryMigrat
 		FeatureChangeID:   v.FeatureChangeID,
 		MigrationChangeID: &v.MigrationChangeID,
 		TargetBranch:      &v.TargetBranch,
+		ModulePath:        &v.ModulePath,
 		CanStop:           &v.CanStop,
 		State:             &v.State,
 	}
@@ -151181,6 +152107,9 @@ func encodeRepositoryMigrationToRepositoryMigrationTransport(v *RepositoryMigrat
 	}
 	if v.Cleanup != nil {
 		res.Cleanup = encodeLegacyCleanupToLegacyCleanupTransport(v.Cleanup)
+	}
+	if v.Recovery != nil {
+		res.Recovery = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(v.Recovery)
 	}
 
 	return res
@@ -151740,6 +152669,61 @@ func encodeSavedBriefToSavedBriefTransport(v *SavedBrief) *jsonSavedBriefTranspo
 	return res
 }
 
+func encodeSavedScopeRecheckToSavedScopeRecheckTransport(v *SavedScopeRecheck) *jsonSavedScopeRecheckTransport {
+	res := &jsonSavedScopeRecheckTransport{}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	var serviceValue jsonSavedServiceRecheckTransport
+	switch string(v.Service.Kind()) {
+	case "keep":
+		actual, _ := v.Service.AsKeep()
+		var obj *jsonSavedServiceAppliesTransport
+		if actual != nil {
+			obj = encodeSavedServiceAppliesToSavedServiceAppliesTransport(actual)
+		}
+		u := serviceValue
+		u.SetKeep((*jsonSavedServiceAppliesTransport)(obj))
+		serviceValue = u
+	case "omit":
+		actual, _ := v.Service.AsOmit()
+		var obj *jsonServingEntrypointFoundTransport
+		if actual != nil {
+			obj = encodeServingEntrypointFoundToServingEntrypointFoundTransport(actual)
+		}
+		u := serviceValue
+		u.SetOmit((*jsonServingEntrypointFoundTransport)(obj))
+		serviceValue = u
+	case "choose":
+		actual, _ := v.Service.AsChoose()
+		var obj *jsonServiceChoiceRequiredTransport
+		if actual != nil {
+			obj = encodeServiceChoiceRequiredToServiceChoiceRequiredTransport(actual)
+		}
+		u := serviceValue
+		u.SetChoose((*jsonServiceChoiceRequiredTransport)(obj))
+		serviceValue = u
+	}
+	res.Service = &serviceValue
+
+	return res
+}
+
+func encodeSavedServiceAppliesToSavedServiceAppliesTransport(v *SavedServiceApplies) *jsonSavedServiceAppliesTransport {
+	res := &jsonSavedServiceAppliesTransport{}
+
+	return res
+}
+
+func encodeServiceChoiceRequiredToServiceChoiceRequiredTransport(v *ServiceChoiceRequired) *jsonServiceChoiceRequiredTransport {
+	res := &jsonServiceChoiceRequiredTransport{}
+	res.MainPackages = make([]string, len(v.MainPackages))
+	for i, val := range v.MainPackages {
+		res.MainPackages[i] = val
+	}
+
+	return res
+}
+
 func encodeServiceCommitFileToServiceCommitFileTransport(v *ServiceCommitFile) *jsonServiceCommitFileTransport {
 	res := &jsonServiceCommitFileTransport{
 		Name:   &v.Name,
@@ -152171,6 +153155,12 @@ func encodeServiceStartupUpdateReviewToServiceStartupUpdateReviewTransport(v *Se
 	}
 	res.Proposal = encodeServiceStartupReviewToServiceStartupReviewTransport2(v.Proposal)
 	res.Previous = encodeServiceStartupReviewToServiceStartupReviewTransport3(v.Previous)
+
+	return res
+}
+
+func encodeServingEntrypointFoundToServingEntrypointFoundTransport(v *ServingEntrypointFound) *jsonServingEntrypointFoundTransport {
+	res := &jsonServingEntrypointFoundTransport{}
 
 	return res
 }
@@ -154459,6 +155449,9 @@ func encodeSubmittedBriefToSubmittedBriefTransport(v *SubmittedBrief) *jsonSubmi
 	if v.Delivery != nil {
 		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(v.Delivery)
 	}
+	if v.ScopeRecheck != nil {
+		res.ScopeRecheck = encodeSavedScopeRecheckToSavedScopeRecheckTransport(v.ScopeRecheck)
+	}
 
 	return res
 }
@@ -156563,6 +157556,39 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport2(v *WorkspaceAdoption) 
 }
 
 func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(v *WorkspaceAdoption) *jsonWorkspaceAdoptionTransport {
+	res := &jsonWorkspaceAdoptionTransport{}
+	nextAction := jsonWorkspaceNextActionTransport(v.NextAction)
+	res.NextAction = &nextAction
+	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
+	if v.Baseline != nil {
+		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v.RunningCheck)
+	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(v.PreviousBaseline)
+	}
+	if v.DependencyCheck != nil {
+		res.DependencyCheck = encodeDependencyCheckToDependencyCheckTransport(v.DependencyCheck)
+	}
+	if v.ImportCheckFailure != nil {
+		res.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v.ImportCheckFailure)
+	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = encodeServiceImportReviewToServiceImportReviewTransport(v.ServiceImports)
+	}
+	if v.UnconfirmedCheck != nil {
+		res.UnconfirmedCheck = encodeUnconfirmedCheckToUnconfirmedCheckTransport(v.UnconfirmedCheck)
+	}
+	if v.RepositoryCheckWait != nil {
+		res.RepositoryCheckWait = encodeRepositoryCheckWaitToRepositoryCheckWaitTransport(v.RepositoryCheckWait)
+	}
+
+	return res
+}
+
+func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport4(v *WorkspaceAdoption) *jsonWorkspaceAdoptionTransport {
 	res := &jsonWorkspaceAdoptionTransport{}
 	nextAction := jsonWorkspaceNextActionTransport(v.NextAction)
 	res.NextAction = &nextAction
@@ -164151,16 +165177,16 @@ func validateBriefSubmissionRecordJSONValue2(path string, value any, description
 	}
 	switch discriminator {
 	case "saved":
-		return validateBriefSubmissionRecordJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateBriefSubmissionRecordJSONValue4(generatedJSONChildPath(path, "value", false), branch, "")
 	case "unsubmitted":
-		return validateBriefSubmissionRecordJSONValue5(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateBriefSubmissionRecordJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBriefSubmissionRecordJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBriefSubmissionRecordJSONValue3(path string, value any, description string) error {
+// validateBriefSubmissionRecordJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -164194,7 +165220,7 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 				return err
 			}
 		case "attachments":
-			if err := validateBriefSubmissionRecordJSONValue4(
+			if err := validateBriefSubmissionRecordJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The files saved with these words, in attachment order.",
 			); err != nil {
@@ -164235,6 +165261,13 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 			); err != nil {
 				return err
 			}
+		case "scope_recheck":
+			if err := validateBriefSubmissionRecordJSONValue6(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Present only for a request the person saved, or let the Architect only plan, before the project's first merge, read after that merge: the commit and service its start sends now. delivery keeps the earlier choices.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -164259,6 +165292,7 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 				"delivery",
 				"feedback",
 				"outcomes",
+				"scope_recheck",
 				"state",
 				"submitted_at",
 			})
@@ -164267,8 +165301,8 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 	return nil
 }
 
-// validateBriefSubmissionRecordJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBriefSubmissionRecordJSONValue4(path string, value any, description string) error {
+// validateBriefSubmissionRecordJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -164294,8 +165328,204 @@ func validateBriefSubmissionRecordJSONValue4(path string, value any, description
 	return nil
 }
 
-// validateBriefSubmissionRecordJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBriefSubmissionRecordJSONValue5(path string, value any, description string) error {
+// validateBriefSubmissionRecordJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The checkout's current commit, which the start sends.",
+			); err != nil {
+				return err
+			}
+		case "service":
+			if err := validateBriefSubmissionRecordJSONValue7(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the service saved with the request still applies on this commit.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"service",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBriefSubmissionRecordJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "keep":
+		return validateBriefSubmissionRecordJSONValue8(generatedJSONChildPath(path, "value", false), branch, "")
+	case "omit":
+		return validateBriefSubmissionRecordJSONValue9(generatedJSONChildPath(path, "value", false), branch, "")
+	case "choose":
+		return validateBriefSubmissionRecordJSONValue10(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateBriefSubmissionRecordJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateBriefSubmissionRecordJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateBriefSubmissionRecordJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "main_packages":
+			if err := validateBriefSubmissionRecordJSONValue11(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Directories of main packages in this module that the owner can select, relative to the module. Empty when only a new service applies.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"main_packages",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBriefSubmissionRecordJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue11(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBriefSubmissionRecordJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefSubmissionRecordJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -186158,6 +187388,20 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "module_path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Go module path the person approved this migration for, saved with the approval. Every check and design step of the migration runs only on a checkout of this module in the original repository on target_branch.",
+			); err != nil {
+				return err
+			}
+		case "recovery":
+			if err := validateArchitectBriefJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The checks of the current checkout that the held feature waits for after the project's first merge: the baseline, its service import review and the design dependency check, with their running, stopped and failed states and the operation IDs that open their output. Present only once a change has landed, while this migration, held for a saved feature, has not begun and the checkout is its original folder, module and branch. next_action is the next step of these checks, review_service_imports included when a rerun needs a fresh choice. Once they pass with no step left it is send_request: the passing tests, their output and the service import findings of that check, which the person has not reviewed, stay here while state (restart or ready) with checkout_commit or feature_commit names the only step, the person's Start of the feature. A restart keeps the migrate-first choice, so the separate migration covers these findings on that commit; it records no import review and accepts no exception. Highbay starts no test repair or new request from these checks.",
+			); err != nil {
+				return err
+			}
 		case "starting_commit":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -186168,7 +187412,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
+				typed[key], "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. module_changed means the original folder no longer holds module_path in its original repository, because go.mod names another module, there is no go.mod, or the folder now belongs to another Git repository. No check of that checkout serves this migration, and a feature it holds keeps waiting, until the owner restores that module in the original repository on target_branch; a standalone migration can still be stopped. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
 			); err != nil {
 				return err
 			}
@@ -186188,6 +187432,8 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 				"feature_commit",
 				"migration_change_id",
 				"migration_commit",
+				"module_path",
+				"recovery",
 				"starting_commit",
 				"state",
 				"target_branch",
@@ -200572,7 +201818,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "adoption":
 			if err := validateArchitectBriefJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.",
+				typed[key], "Repository setup during first use, until a change lands on the project. Absent once the project is initialized or a change has landed, and while initialization is active. A migration the first merge left pending shows its own checks in migration.recovery.",
 			); err != nil {
 				return err
 			}
@@ -205316,6 +206562,9 @@ func checkBriefSubmissionRecordSubmittedBriefValue(in *SubmittedBrief, active ma
 		if suffix, err := checkBriefActionBriefActionValue(in.Action, active); err != nil {
 			return generatedJSONChildPath("", "action", false) + suffix, err
 		}
+		if suffix, err := checkBriefSubmissionRecordSavedScopeRecheckValue(in.ScopeRecheck, active); err != nil {
+			return generatedJSONChildPath("", "scope_recheck", false) + suffix, err
+		}
 	}
 	return "", nil
 }
@@ -205324,6 +206573,94 @@ func checkBriefSubmissionRecordSubmittedBriefValue(in *SubmittedBrief, active ma
 func checkBriefSubmissionRecordChangeStageValue(in ChangeStage, active map[any]bool) (string, error) {
 	if !utf8.ValidString(string(in)) {
 		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkBriefSubmissionRecordSavedScopeRecheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefSubmissionRecordSavedScopeRecheckValue(in *SavedScopeRecheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if branch1, ok := in.Service.AsKeep(); ok {
+			_ = branch1
+			if suffix, err := checkBriefSubmissionRecordSavedServiceAppliesValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "service", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Service.AsOmit(); ok {
+			_ = branch1
+			if suffix, err := checkBriefSubmissionRecordServingEntrypointFoundValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "service", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Service.AsChoose(); ok {
+			_ = branch1
+			if suffix, err := checkBriefSubmissionRecordServiceChoiceRequiredValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "service", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkBriefSubmissionRecordSavedServiceAppliesValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefSubmissionRecordSavedServiceAppliesValue(in *SavedServiceApplies, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkBriefSubmissionRecordServingEntrypointFoundValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefSubmissionRecordServingEntrypointFoundValue(in *ServingEntrypointFound, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkBriefSubmissionRecordServiceChoiceRequiredValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefSubmissionRecordServiceChoiceRequiredValue(in *ServiceChoiceRequired, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.MainPackages {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "main_packages", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
 	}
 	return "", nil
 }
@@ -218120,6 +219457,9 @@ func checkRepositoryMigrationRepositoryMigrationValue(in *RepositoryMigration, a
 		if !utf8.ValidString(string(in.TargetBranch)) {
 			return generatedJSONChildPath("", "target_branch", false), fmt.Errorf("invalid UTF-8")
 		}
+		if !utf8.ValidString(string(in.ModulePath)) {
+			return generatedJSONChildPath("", "module_path", false), fmt.Errorf("invalid UTF-8")
+		}
 		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.CheckoutCommit, active); err != nil {
 			return generatedJSONChildPath("", "checkout_commit", false) + suffix, err
 		}
@@ -218135,6 +219475,9 @@ func checkRepositoryMigrationRepositoryMigrationValue(in *RepositoryMigration, a
 		}
 		if suffix, err := checkLegacyCleanupLegacyCleanupValue(in.Cleanup, active); err != nil {
 			return generatedJSONChildPath("", "cleanup", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefWorkspaceAdoptionValue(in.Recovery, active); err != nil {
+			return generatedJSONChildPath("", "recovery", false) + suffix, err
 		}
 		if !utf8.ValidString(string(in.State)) {
 			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
@@ -218971,6 +220314,30 @@ func checkSavedBriefValue(in *SavedBrief) error {
 	return nil
 }
 
+// checkSavedScopeRecheckValue checks text and cycles before conversion.
+func checkSavedScopeRecheckValue(in *SavedScopeRecheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBriefSubmissionRecordSavedScopeRecheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkSavedServiceAppliesValue checks text and cycles before conversion.
+func checkSavedServiceAppliesValue(in *SavedServiceApplies) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBriefSubmissionRecordSavedServiceAppliesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkSendTeamMessagePayloadValue checks text and cycles before conversion.
 func checkSendTeamMessagePayloadValue(in *SendTeamMessagePayload) error {
 	if in == nil {
@@ -219132,6 +220499,18 @@ func checkSendTeamMessagePayloadVerificationFailureReplyValue(in *VerificationFa
 		}
 	}
 	return "", nil
+}
+
+// checkServiceChoiceRequiredValue checks text and cycles before conversion.
+func checkServiceChoiceRequiredValue(in *ServiceChoiceRequired) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBriefSubmissionRecordServiceChoiceRequiredValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkServiceCommitFileValue checks text and cycles before conversion.
@@ -219744,6 +221123,18 @@ func checkServiceStartupUpdateReviewValue(in *ServiceStartupUpdateReview) error 
 func checkServiceStartupVersionValue(in ServiceStartupVersion) error {
 	active := make(map[any]bool)
 	if suffix, err := checkBuildTargetProgressServiceStartupVersionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServingEntrypointFoundValue checks text and cycles before conversion.
+func checkServingEntrypointFoundValue(in *ServingEntrypointFound) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBriefSubmissionRecordServingEntrypointFoundValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
