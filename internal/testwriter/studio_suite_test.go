@@ -101,13 +101,16 @@ func TestReadBaseContractClosurePreservesGitDirectory(t *testing.T) {
 func TestStudioSuitePrepareAndCheckEnforcesIsolation(t *testing.T) {
 	skipInShortMode(t)
 	localHighbayVer, highbaySum := configureLocalHighbayProxy(t)
+	// The Goa API lives outside design/, as highbay gen allows. Prepare must
+	// select it from the pinned copy's commit, as the evaluation below does.
+	const entryDir = "api/public"
 
 	// The root module's manifests are the committed studio-build-design
 	// fixture, renamed to example.com/studiotw below; the synthetic local
 	// Highbay version is pinned only in the eval module so the suite cannot
 	// advance its dependencies.
 	rootFiles := map[string]string{
-		"design/design.go": `package design
+		entryDir + "/design.go": `package public
 
 import (
 	_ "example.com/studiotw/design/stories"
@@ -195,17 +198,24 @@ var _ = Story("Ping", func() {
 
 	authored := make(map[string]string)
 	for rel, content := range rootFiles {
-		if designeval.IsAuthoredDesignPath(rel) {
+		if designeval.IsAuthoredDesignPath(rel) || designeval.IsGoaEntrySourcePath(rel, entryDir) {
 			authored[rel] = content
 		}
 	}
-	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: authored, Manifests: manifests})
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
+		Authored: authored, Manifests: manifests, EntryDir: entryDir,
+	})
 	require.NoError(t, err)
 	require.NotEmpty(t, sysEval.DesignDeps)
 
+	// Goa's generated code does not depend on where the API package lives,
+	// so the committed gen/ comes from the same design at design/.
 	genInput := make(map[string]string, len(rootFiles))
 	for rel, content := range rootFiles {
-		if strings.HasSuffix(rel, ".go") {
+		switch {
+		case rel == entryDir+"/design.go":
+			genInput["design/design.go"] = strings.Replace(content, "package public", "package design", 1)
+		case strings.HasSuffix(rel, ".go"):
 			genInput[rel] = content
 		}
 	}
@@ -224,7 +234,7 @@ var _ = Story("Ping", func() {
 	evalDesign := `package design
 
 import (
-	_ "example.com/studiotw/design"
+	_ "example.com/studiotw/api/public"
 	. "goa.design/goa-ai/eval/dsl"
 	. "goa.design/goa/v3/dsl"
 )
@@ -235,6 +245,8 @@ var _ = Suite("studiotw_acceptance", func() {
 })
 `
 	fixtureTree := maps.Clone(genInput)
+	delete(fixtureTree, "design/design.go")
+	fixtureTree[entryDir+"/design.go"] = rootFiles[entryDir+"/design.go"]
 	for rel, b := range generatedRoot {
 		fixtureTree[rel] = string(b)
 	}
@@ -277,9 +289,10 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 		Files:      map[string]string{},
 		Manifests:  manifests,
 		DesignDeps: maps.Clone(sysEval.DesignDeps),
+		EntryDir:   entryDir,
 	}
 	for rel, content := range fixtureTree {
-		if designeval.IsContractClosurePath(rel, "design") {
+		if designeval.IsContractClosurePath(rel, entryDir) {
 			closure.Files[rel] = content
 		}
 	}
