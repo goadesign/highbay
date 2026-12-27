@@ -2329,9 +2329,15 @@ and what happens to its service: `keep` the saved service, `omit` it because
 the repository now has a serving entry point, or `choose` one of
 `main_packages`. Highbay checks that service on the current commit and sends
 the request to the Architect with no first-use checks. Its first submission
-keeps its original choices. During first use, a request whose proposal was
-drafted on an earlier commit also starts here on the current commit when its
-Work row offers `start`.
+keeps its original choices. During first use, a request with a proposal or
+agreement also starts here when its Work row or its page offers `start`: on
+a commit its proposal was drafted before, or, on a commit its Start already
+covers, to retry a check or to keep the imports a new check found with
+`leave_as_is`. Such a request cannot choose `migrate_first`; that returns
+`conflict` (`409`) naming
+[**Fix imports first**](HOW_IT_WORKS.md#existing-go-and-goa-repositories) in
+Discover, which starts the same migration without a request when every
+finding is in a file a designed service owns.
 
 The method attaches or updates
 the repository scope on an existing unproposed brief (such as a request saved

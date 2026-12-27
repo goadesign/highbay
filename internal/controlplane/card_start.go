@@ -10,14 +10,20 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// cardKeepsImports refuses a migrate-first Start of a request with a Change
+// Card. The card can keep the imports the person reviewed on the check's
+// result; Discover offers the migration that needs no request.
+const cardKeepsImports = "A request with a proposal or agreement can only keep the imports this check found. " +
+	"To fix them first, choose Fix imports first in Discover."
+
 // admitCardStart admits the person's Start of brief, a request that already
-// has a Change Card, proposed or agreed, only when cardStarts allows it: the
-// card was drafted on an earlier commit while the project is in first use.
-// setFirstUseScope then refuses the Start, with the step the checks need,
-// unless briefNextAction offers it, so a Start is admitted exactly when
-// cardStartAction offers it. The Start takes the first-use admission on this
-// checkout and authorizes the request's next draft here; the card keeps its
-// revision. The caller holds the workspace read lock and the card lock.
+// has a Change Card, proposed or agreed, only when cardStarts allows it: in
+// first use and outside a migration. setFirstUseScope then refuses the Start,
+// with the step the checks need, unless briefNextAction offers it, so a
+// Start is admitted exactly when cardStartAction offers it. The Start takes
+// the first-use admission on this checkout and authorizes the request's next
+// draft here; the card keeps its revision. The caller holds the workspace
+// read lock and the card lock.
 func (c *ControlPlane) admitCardStart(ctx context.Context, brief briefRecord) error {
 	established, err := c.firstUseEnded(ctx)
 	if err != nil {
@@ -53,12 +59,13 @@ func (c *ControlPlane) cardStartAction(brief briefRecord, reading adoptionReadin
 	return "none"
 }
 
-// cardStarts reports whether the person's Start applies to brief, a request
-// with a Change Card: in first use, outside a migration, when the request's
-// own Start does not cover the checkout in reading because its card was
-// drafted on an earlier commit (requireOwnStart).
+// cardStarts reports whether the person's Start can apply to brief, a request
+// with a Change Card: in first use and outside a migration. briefNextAction
+// then decides whether the checks on the checkout offer a Start: one that
+// covers a checkout the card was drafted before (requireOwnStart), or, on a
+// checkout the request's Start already covers, the retry of a check or the
+// review of its findings.
 func (c *ControlPlane) cardStarts(brief briefRecord, reading adoptionReading) bool {
 	return reading.adoption != nil && !briefNeedsMigration(brief) &&
-		(brief.Delivery == nil || brief.Delivery.Migration == nil) &&
-		!c.authorizedOn(brief, reading.migration, reading.checkout)
+		(brief.Delivery == nil || brief.Delivery.Migration == nil)
 }

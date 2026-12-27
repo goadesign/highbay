@@ -232,9 +232,11 @@ func (c *ControlPlane) setFirstUseScope(
 	}
 	// A new check can require its own decision even when the owner keeps
 	// the same scope. Validate it along with the other explicit choices.
-	if _, proposed, err := c.cards.load(changeID); err != nil {
+	_, carded, err := c.cards.load(changeID)
+	if err != nil {
 		return briefRecord{}, false, err
-	} else if proposed {
+	}
+	if carded {
 		if err := c.admitCardStart(ctx, brief); err != nil {
 			return briefRecord{}, false, err
 		}
@@ -265,6 +267,12 @@ func (c *ControlPlane) setFirstUseScope(
 		reading, err := c.repositoryBriefAdoption(ctx, changeID, delivery, importCheck)
 		if err != nil {
 			return briefRecord{}, false, err
+		}
+		if carded && delivery.Migration != nil {
+			// The migration may change the code the proposal or agreement
+			// was made on. Discover starts the same migration without a
+			// request once its blockers, refused above, are clear.
+			return briefRecord{}, false, genhighbay.MakeConflict(errors.New(cardKeepsImports))
 		}
 		adoption := reading.adoption
 		if c.briefNextAction(brief, reading, nil) != "start" {

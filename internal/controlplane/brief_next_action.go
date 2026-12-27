@@ -1,7 +1,8 @@
 // This file derives the one action the owner can take now on a saved request,
 // shown on the request's page and its Work row. A request with a Change Card
-// uses it only for the Start of a card drafted on an earlier commit
-// (cardStartAction).
+// uses it only for its Start (cardStartAction): on a checkout the card was
+// drafted before, or to retry a check or review its findings on a checkout
+// its Start covers.
 package controlplane
 
 import (

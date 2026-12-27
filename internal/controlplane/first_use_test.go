@@ -2,6 +2,8 @@ package controlplane
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -49,15 +53,20 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	adoptionTestGit(t, repo, "add", ".")
 	adoptionTestGit(t, repo, "commit", "-m", "Existing service")
 	team := testTeamBinding()
-	cp := newControlPlane(t, Options{
-		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
+	// Each first-use check records one span, so the spans count the checks run.
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, TracerProvider: tracer,
 		CheckHelper: commands.checkHelper(t), CheckTimeout: time.Minute,
 		ObserveWorkspace: func(ctx context.Context, root string) (WorkspaceObservation, error) {
 			view, err := ObserveLocalWorkspace(ctx, root)
 			view.Inspection.Class = repoclass.ClassGoaGoldenPath
 			return view, err
 		},
-	})
+	}
+	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
 	// ready saves passing setup checks for the checkout's commit.
@@ -242,6 +251,105 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(c2), draft.started, "A's Start lets drafts read C2")
 
+	// On C3 the design's services have no committed inventory, so the
+	// design-import check is due, and only a Start runs it. The agreed A's
+	// Start runs it and then offers each step the checks need on C3. The
+	// Architect read A after its notice on C2.
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: a})
+	require.NoError(t, err)
+	writeTree(t, repo, map[string]string{"NOTES.md": "Report notes\n"})
+	adoptionTestGit(t, repo, "add", "NOTES.md")
+	adoptionTestGit(t, repo, "commit", "-m", "Add notes")
+	_, checkout, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	c3 := checkout.Commit
+	passedDependencies := func() *adoptionDependencies {
+		return &adoptionDependencies{Target: checkout, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed"}
+	}
+	scanOp := newOperationID()
+	scanDir := filepath.Join(cp.checkWorkDir, scanOp)
+	require.NoError(t, os.MkdirAll(scanDir, 0o700))
+	require.NoError(t, (serviceImportScan{Outcome: needsDesignInventory}).save(openTestEvidenceRoot(t, scanDir)))
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: scanOp, Commit: c3, ModulePath: checkout.Module, State: "passed",
+		},
+		BaselineTarget: checkout, ImportScan: needsDesignInventory, Dependencies: passedDependencies(),
+	}))
+	// step returns the checkout's next setup step and A's page action.
+	step := func() [2]string {
+		t.Helper()
+		workspace, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		return [2]string{string(workspace.Adoption.NextAction), string(pageAction(a))}
+	}
+	// checksRun counts the finished checks whose span is name.
+	checksRun := func(name string) int {
+		return len(slices.DeleteFunc(spans.Ended(), func(span sdktrace.ReadOnlySpan) bool {
+			return span.Name() != "highbay.controlplane."+name
+		}))
+	}
+	assert.Equal(t, [2]string{"prepare_service_imports", "start"}, step())
+	runs := checksRun("check_design_imports")
+	require.NoError(t, start(a, c3, nil), "the person starts the agreed A on C3")
+	// The fixture design generates no inventory, so the check fails.
+	assert.Equal(t, [2]string{"retry_service_imports", "start"}, step(), "A's Start ran the check")
+	assert.Equal(t, runs+1, checksRun("check_design_imports"))
+	require.NoError(t, start(a, c3, nil), "the person retries the check")
+	assert.Equal(t, runs+2, checksRun("check_design_imports"), "the retry runs the check again")
+	// A failed dependency check is retried through the same Start.
+	checks, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	checks.Dependencies = &adoptionDependencies{
+		Target: checkout, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "failed", Message: "go mod download failed",
+	}
+	require.NoError(t, cp.cards.saveAdoption(checks))
+	assert.Equal(t, [2]string{"retry_design_dependencies", "start"}, step())
+	runs = checksRun("check_design_dependencies")
+	require.NoError(t, start(a, c3, nil), "the person retries the dependency check")
+	assert.Equal(t, runs+1, checksRun("check_design_dependencies"), "the retry runs the dependency check")
+
+	// A later check finds an import of another service's package. A can keep
+	// it on that exact result; migrating first stays Discover's, without A.
+	reviewOp := saveServiceImportCheck(t, cp, checkout, []importguard.SourceFinding{{
+		SourceIssue: importguard.SourceIssue{
+			Rule: importguard.RuleOtherService, Service: "shop", File: "services/shop/shop.go",
+		},
+		Message: "imports another service's package",
+	}})
+	checks, err = cp.cards.loadAdoption()
+	require.NoError(t, err)
+	checks.Dependencies = passedDependencies()
+	require.NoError(t, cp.cards.saveAdoption(checks))
+	assert.Equal(t, [2]string{"review_service_imports", "start"}, step())
+	// review chooses strategy on the import check the person reviewed.
+	review := func(strategy genhighbay.RepositoryStrategy, check string) error {
+		t.Helper()
+		_, err := cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+			Progress: "start", ChangeID: a, Commit: c3, ImportCheckOpID: &check, Strategy: &strategy,
+		})
+		cp.work.wait(checkWork)
+		return err
+	}
+	assertRefusalSays(t, review("migrate_first", reviewOp), "conflict", cardKeepsImports)
+	assertRefusalSays(t, review("leave_as_is", scanOp), "conflict", serviceImportReviewChanged)
+	notices := len(architectNotices())
+	require.NoError(t, review("leave_as_is", reviewOp), "A keeps the reviewed import")
+	assert.Equal(t, [2]string{"send_request", "none"}, step())
+	assert.Equal(t, []string{"wake-brief-ready:" + a}, architectNotices()[notices:],
+		"the Architect is told once that A's checks on C3 passed")
+	kept := architectNotices()
+	require.NoError(t, review("leave_as_is", reviewOp), "a repeated choice is accepted")
+	assert.Equal(t, kept, architectNotices(), "a repeated choice sends no notice")
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	assert.Equal(t, [2]string{"send_request", "none"}, step(), "the choice survives a reopen")
+	assert.Equal(t, kept, architectNotices(), "a reopen sends no notice")
+	draft, err = cp.currentDraftWorkspace(guide)
+	require.NoError(t, err)
+	assert.Equal(t, string(c3), draft.started, "A's Start lets drafts read C3")
+
 	// A lands. Setup ends: D, saved before the merge, starts on the
 	// current commit with no setup strategy.
 	saveLandingFixture(t, cp, c0, buildAgreement{ChangeID: a, RequestRevision: card.RequestRevision})
@@ -252,19 +360,19 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BriefAction("start"), saved.Action)
 	require.NotNil(t, saved.ScopeRecheck)
-	assert.Equal(t, [2]any{c2, genhighbay.SavedServiceRecheckKindOmit},
+	assert.Equal(t, [2]any{c3, genhighbay.SavedServiceRecheckKindOmit},
 		[2]any{saved.ScopeRecheck.Commit, saved.ScopeRecheck.Service.Kind()})
-	assertRefusalSays(t, start(d, c2, new(genhighbay.RepositoryStrategy("adopt_with_request"))), "unprocessable", establishedStrategyRefusal)
+	assertRefusalSays(t, start(d, c3, new(genhighbay.RepositoryStrategy("adopt_with_request"))), "unprocessable", establishedStrategyRefusal)
 	assertRefusalSays(t, start(d, c0, nil), "conflict", "The project commit changed.")
 	_, err = cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
-		Progress: "start", SubmissionKey: "3e2d9c4b-6f50-4b82-9dae-4f5a6b7c8d93", Commit: c2,
+		Progress: "start", SubmissionKey: "3e2d9c4b-6f50-4b82-9dae-4f5a6b7c8d93", Commit: c3,
 		Brief: "Add a returns report.", Attachments: []*genhighbay.TeamMessageAttachment{},
 	})
 	assertRefusalSays(t, err, "unprocessable", establishedWorkspaceRefusal)
 	_, err = cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: newOperationID()})
 	assertRefusalSays(t, err, "unprocessable", establishedWorkspaceRefusal)
 	before := len(architectNotices())
-	require.NoError(t, start(d, c2, nil))
+	require.NoError(t, start(d, c3, nil))
 	assert.Equal(t, []string{"wake:" + d}, architectNotices()[before:])
 	saved, err = cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: d})
 	require.NoError(t, err)

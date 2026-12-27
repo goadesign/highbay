@@ -349,17 +349,16 @@ func (c *ControlPlane) clearServiceImportGeneration(lock *os.File, opID string) 
 }
 
 // requireDesignStart checks both the current physical module and an owner
-// request naming it, before execution and again before publishing evidence.
-// The caller holds the workspace and card locks.
+// request naming it, before execution and again before publishing evidence:
+// a saved request whose own Start saved this checkout as its design target
+// (startedOn). Like startCoversCheckout it reads every saved request, those
+// with a Change Card included, since a request keeps its Start after it
+// becomes a change. The caller holds the workspace and card locks.
 func (c *ControlPlane) requireDesignStart(ctx context.Context, target adoptionTarget) error {
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return err
 	}
-	cards, unreadable, err := c.cards.scan()
-	if err != nil {
-		return err
-	}
-	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, cards, unreadable)
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
 	if err != nil {
 		return err
 	}
