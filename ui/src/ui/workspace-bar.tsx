@@ -195,7 +195,7 @@ export function WorkspaceBar({
       </nav>
     </header>
       {showsRecovery ? (
-        <div className="recovery-banner" data-tone={reconnecting ? "reconnecting" : "reload"} role="status"
+        <div className="recovery-banner" data-tone={reload === undefined ? "reconnecting" : "reload"} role="status"
           id={reload === undefined ? undefined : "highbay-update-banner"}>
           <WorkspaceRecoveryContent reconnecting={reconnecting} reload={reload}
             noticeID="highbay-update-message" reloadID="highbay-update-reload" />

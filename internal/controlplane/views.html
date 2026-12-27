@@ -40313,11 +40313,11 @@ return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { ...button, availab
 }
 function WorkspaceRecoveryContent({ reconnecting, reload, noticeID, reloadID }) {
 return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-reconnecting ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+reload !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { id: noticeID, children: reload.message }) : reconnecting ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: RECONNECTING_NOTICE.heading }),
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: RECONNECTING_NOTICE.detail })
-] }) : reload === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { id: noticeID, children: reload.message }),
+] }) : null,
 reload === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { id: reloadID, variant: "secondary", onClick: reload.run, children: "Reload" })
 ] });
 }
@@ -40711,14 +40711,14 @@ let { children, ...context } = props, value = React9.useMemo(() => context, Obje
 return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Context.Provider, { value, children });
 }, "Provider");
 Provider.displayName = rootComponentName + "Provider";
-function useContext22(consumerName, options = {}) {
+function useContext23(consumerName, options = {}) {
 let { optional: optional2 = !1 } = options, context = React9.useContext(Context);
 if (context) return context;
 if (defaultContext !== void 0) return defaultContext;
 if (!optional2)
 throw new Error("`".concat(consumerName, "` must be used within `").concat(rootComponentName, "`"));
 }
-return __name6(useContext22, "useContext"), [Provider, useContext22];
+return __name6(useContext23, "useContext"), [Provider, useContext23];
 }
 __name6(createContext22, "createContext");
 // @__NO_SIDE_EFFECTS__
@@ -40734,14 +40734,14 @@ let { scope, children, ...context } = props, Context = scope?.[scopeName]?.[inde
 return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Context.Provider, { value, children });
 }, "Provider");
 Provider.displayName = rootComponentName + "Provider";
-function useContext22(consumerName, scope, options = {}) {
+function useContext23(consumerName, scope, options = {}) {
 let { optional: optional2 = !1 } = options, Context = scope?.[scopeName]?.[index2] || BaseContext, context = React9.useContext(Context);
 if (context) return context;
 if (defaultContext !== void 0) return defaultContext;
 if (!optional2)
 throw new Error("`".concat(consumerName, "` must be used within `").concat(rootComponentName, "`"));
 }
-return __name6(useContext22, "useContext"), [Provider, useContext22];
+return __name6(useContext23, "useContext"), [Provider, useContext23];
 }
 __name6(createContext32, "createContext");
 let createScope = /* @__PURE__ */ __name6(() => {
@@ -49486,7 +49486,7 @@ showsRecovery ? /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
 "div",
 {
 className: "recovery-banner",
-"data-tone": reconnecting ? "reconnecting" : "reload",
+"data-tone": reload === void 0 ? "reconnecting" : "reload",
 role: "status",
 id: reload === void 0 ? void 0 : "highbay-update-banner",
 children: /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
@@ -96255,7 +96255,7 @@ onReplyPersonQuestion,
 onDismissQuestion,
 onRetry
 }) {
-let portalContainer = useDialogPortalContainer(), [bumping, setBumping] = (0, import_react32.useState)(!1), prevCountRef = (0, import_react32.useRef)(null), suppressCloseFocusRef = (0, import_react32.useRef)(!1), trayContentRef = (0, import_react32.useRef)(null), buildTarget = build?.target_progress, startup = buildTarget === void 0 ? void 0 : startupAttention(
+let portalContainer = useDialogPortalContainer(), reload = (0, import_react32.useContext)(WorkspaceReloadContext), [bumping, setBumping] = (0, import_react32.useState)(!1), prevCountRef = (0, import_react32.useRef)(null), suppressCloseFocusRef = (0, import_react32.useRef)(!1), trayContentRef = (0, import_react32.useRef)(null), buildTarget = build?.target_progress, startup = buildTarget === void 0 ? void 0 : startupAttention(
 buildTarget.phase,
 buildTarget.paused,
 buildTarget.service_startup,
@@ -96324,8 +96324,8 @@ children: /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Icon, { name: "close" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "needs-you-tray-body", children: [
 reviewCount === 0 && unreadable.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "needs-you-tray-empty", children: [
-/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("strong", { children: "All caught up" }),
-disconnected ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: "Reconnect to check for new requests." }) : null
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("strong", { children: disconnected && reload !== void 0 ? "No pending requests when last checked" : "All caught up" }),
+disconnected && reload === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: "Reconnect to check for new requests." }) : null
 ] }) : null,
 reviewCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("ul", { className: "needs-you-tray-list", children: [
 orderedWaiting.map((item) => {
@@ -128952,8 +128952,8 @@ let badge = adoptionReadinessBadge(adoption), running = runningCheckFor(adoption
 return running !== void 0 ? showsDependencyCheck ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(RunningCheckBadge, { running, label: badge.label }) : null : requestSaved && badge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: badge.variant, children: badge.label });
 }
 function RunningCheckBadge({ running, label = "Running" }) {
-let badge = runningCheckBadge(running, useCheckContactState(running.op_id), label);
-return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: badge.variant, children: badge.label });
+let reload = (0, import_react43.useContext)(WorkspaceReloadContext), contact2 = useCheckContactState(running.op_id), badge = runningCheckBadge(running, contact2, label);
+return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: badge.variant, children: reload !== void 0 && contact2 === "reconnecting" ? "Last known" : badge.label });
 }
 function RunningCheckNotice({
 running,
@@ -128974,7 +128974,7 @@ localRef.current = node2, typeof noticeRef == "function" ? noticeRef(node2) : no
 (0, import_react43.useLayoutEffect)(() => {
 focusCheck === void 0 || runningOpID === void 0 || takeRestartedNoticeFocus === void 0 || takeRestartedNoticeFocus(focusCheck, runningOpID) && document.activeElement === document.body && localRef.current?.focus({ preventScroll: !0 });
 }, [focusCheck, runningOpID, takeRestartedNoticeFocus]);
-let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? staleCheckWait : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [...outdated === void 0 ? [] : [progress, wait], contactLine].filter(Boolean).join(" ");
+let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, reload = (0, import_react43.useContext)(WorkspaceReloadContext), wait = contact2?.state === "stale" ? staleCheckWait : !reconnecting || reload !== void 0 ? void 0 : holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting.", status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [...outdated === void 0 ? [] : [progress, wait], contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { ref: setNoticeRef, id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
 purpose === void 0 || outdated !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-baseline-copy", children: purpose }),
@@ -136518,7 +136518,7 @@ if (terminalEntries.length === 0 && rowTerminals.size === 0) {
 let entry = props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal);
 entry !== void 0 && terminalEntries.push(entry);
 }
-let stageNames = props.stageAgents.map((role) => formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey)), stageWorkMessage = props.disconnected ? "Reconnecting to Highbay." : stageNames.length === 0 ? void 0 : stageNames.length === 1 ? "The ".concat(stageNames[0], "\u2019s work is on this page.") : "This page shows work from ".concat(new Intl.ListFormat("en").format(stageNames), ".");
+let stageNames = props.stageAgents.map((role) => formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey)), stageWorkMessage = props.disconnected ? requiresReload ? "Live activity is unavailable." : "Reconnecting to Highbay." : stageNames.length === 0 ? void 0 : stageNames.length === 1 ? "The ".concat(stageNames[0], "\u2019s work is on this page.") : "This page shows work from ".concat(new Intl.ListFormat("en").format(stageNames), ".");
 (0, import_react71.useLayoutEffect)(() => {
 let question = document.querySelector("[data-activity-question]")?.dataset.activityQuestion, newVisit = questionVisit.address !== url2 || question !== void 0 && question !== questionVisit.question;
 if (newVisit && setQuestionVisit({ address: url2, question }), newVisit && question !== void 0 && (expanded || restoreActivity.current) && tab === "activity" && !terminalSelected && focusHandle === null && window.matchMedia(phoneQuery).matches) {
@@ -145122,7 +145122,7 @@ availability,
 busy: pending,
 disabled: preparation.message !== void 0,
 "aria-disabled": review === void 0 || void 0
-}, preparingDestination = preparation.loading && reviewOpener === void 0, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
+}, preparingDestination = preparation.loading && reviewOpener === void 0, reload = import_react94.default.useContext(WorkspaceReloadContext), destinationStatus = offline ? reload === void 0 ? "Reconnect to check the merge destination." : "The merge destination is unavailable." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
 function closeReview() {
 setReviewPane(void 0), preparation.loading && window.requestAnimationFrame(() => {
 document.activeElement === document.body && (reviewAction.current ?? destination.current)?.focus({ preventScroll: !0 });
@@ -149928,7 +149928,7 @@ selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_prop
 viewRoot.render(
 /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)(WorkspaceReloadContext.Provider, { value: reloadInBar ? {
 run: drafts.offerReload,
-message: updated + "Reload this page before sending changes."
+message: showReconnectBanner ? (updated || "Highbay was updated. ") + "Reload this page to continue." : updated + "Reload this page before sending changes."
 } : void 0, children: [
 noticesPortal,
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(

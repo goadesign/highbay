@@ -642,8 +642,8 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   visibleTab.close();
 
   // (4) A server updated past the page: its change wait fails and every
-  // workspace answer fails the page's check, yet the tab finds the new build
-  // and offers Reload alongside its connection status.
+  // workspace answer fails the page's check, yet the tab finds the new build.
+  // Reload explains that a new page is needed to read the updated workspace.
   expect((await updateFixture({ version: "v0.6.0", ui_build: loadedBuild })).status === 204,
     "the fixture could not start the third tab on the served build");
   const outdatedTab = await openPage(origin, { link: input.third });
@@ -657,9 +657,11 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", unreadable: true })).status === 204,
     "the server could not change its build");
   await until(() => outdatedTab.$("#highbay-update-reload"), "a tab that cannot read the workspace never found the new build");
-  const recovery = outdatedTab.$(".workspace-top .recovery-banner[data-tone=reconnecting]");
-  expect(recovery?.textContent.includes("Reconnecting") && recovery.contains(outdatedTab.$("#highbay-update-reload")),
-    "the workspace did not keep its connection status and Reload together");
+  const recovery = outdatedTab.$(".workspace-top .recovery-banner");
+  expect(recovery?.getAttribute("data-tone") === "reload" &&
+    outdatedTab.text(".workspace-top #highbay-update-message") === "Highbay was updated. Reload this page to continue." &&
+    recovery.contains(outdatedTab.$("#highbay-update-reload")) && !recovery.textContent.includes("Reconnecting"),
+    "the outdated tab still promised to reconnect instead of asking to reload: " + recovery?.textContent);
   expect(outdatedTab.$$("#highbay-update-reload").length === 1, "the outdated tab offered multiple reload actions");
   outdatedTab.close();
 

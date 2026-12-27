@@ -768,7 +768,9 @@ function openWorkspace(
 
     viewRoot.render(
       <WorkspaceReloadContext.Provider value={reloadInBar ? {
-        run: drafts.offerReload, message: updated + "Reload this page before sending changes.",
+        run: drafts.offerReload,
+        message: showReconnectBanner ? (updated || "Highbay was updated. ") + "Reload this page to continue."
+          : updated + "Reload this page before sending changes.",
       } : undefined}>
         {noticesPortal}
         <WorkspaceBar

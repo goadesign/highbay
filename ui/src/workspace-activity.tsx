@@ -386,7 +386,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }
   const stageNames = props.stageAgents.map((role) =>
     formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey));
-  const stageWorkMessage = props.disconnected ? "Reconnecting to Highbay."
+  const stageWorkMessage = props.disconnected ? (requiresReload ? "Live activity is unavailable." : "Reconnecting to Highbay.")
     : stageNames.length === 0 ? undefined : stageNames.length === 1
       ? `The ${stageNames[0]}’s work is on this page.`
       : `This page shows work from ${new Intl.ListFormat("en").format(stageNames)}.`;
