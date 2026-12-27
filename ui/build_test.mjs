@@ -169,37 +169,50 @@ test("indentation strip proof rejects a multi-line template literal", async () =
     "stripping indentation between statements changes nothing");
 });
 
-test("the Work brief shows saved Models choices and submits only draft overrides", async () => {
+// briefAgents are the coding agents the Work brief tests install.
+const briefAgents = {
+  codex: { client: "codex", program: "/agents/codex" },
+  cursor: { client: "cursor", program: "/agents/cursor", model: "default" },
+  claude: { client: "claude", program: "/agents/claude" },
+};
+
+// baselinePurpose is the note beside Start when Highbay runs the tests first.
+const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+
+// briefControllerSource is workspace-brief-controller.tsx, built once for the
+// Work brief tests.
+let briefControllerSource;
+
+// workBriefPage loads the Work brief controller into a fresh context with
+// empty draft storage, as one open page. Its host implements the whole
+// BriefControllerHost contract: it shows no repository, refuses every request
+// with a 422 and records it in calls, and its other callbacks do nothing. A
+// test replaces the callbacks its state needs.
+function workBriefPage() {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
-  const built = buildSync({
+  briefControllerSource ??= buildSync({
     entryPoints: [path.join(dirname, "src/workspace-brief-controller.tsx")],
     bundle: true, format: "cjs", platform: "node", write: false,
     external: ["react", "react-dom", "react/jsx-runtime", "radix-ui", "@xterm/*", "@goadesign/model-viewer"],
-  });
+  }).outputFiles[0].text;
   const module = { exports: {} };
   const stored = new Map();
   const window = { localStorage: {
     getItem: (key) => stored.get(key) ?? null,
     setItem: (key, value) => stored.set(key, value),
   } };
-  vm.runInNewContext(built.outputFiles[0].text, {
+  vm.runInNewContext(briefControllerSource, {
     module, exports: module.exports, window, document: { getElementById: () => null }, crypto: webcrypto,
     require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
   });
-  const codex = { client: "codex", program: "/agents/codex" };
-  const cursor = { client: "cursor", program: "/agents/cursor", model: "default" };
-  const claude = { client: "claude", program: "/agents/claude" };
-  // A saved choice always carries its permission; a model pick never does.
-  const saved = (choice, permission = { type: "project_default", value: {} }) => ({ ...choice, permission });
-  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const { codex, cursor, claude } = briefAgents;
   const installed = [codex, cursor, claude].map(({ client, program }) => ({
     client, program, yolo_supported: true, launch_options_status: client === "cursor" ? "unavailable" : "reported",
   }));
   const options = { agents: installed, suggested_choices: { guide: { ...codex, yolo: true }, skeptic: { ...claude, yolo: true } } };
   const team = { roles: [], saved_choices: {} };
   const calls = [];
-  // visit is the page the person has open; a test opens another page by
-  // counting it up.
+  // visit is the page the person has open; leave opens another one.
   let visit = 0;
   const host = {
     draftScope: "first",
@@ -210,22 +223,50 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     agents: { state: { installedChoices: options, options: null } },
     canAct: () => true,
     render() {},
+    refresh: async () => true,
+    rereadAfterAction: async () => true,
+    announceStatus: () => {},
+    onBriefAccepted: () => {},
+    onBriefUpdated: () => {},
     request: async (operation, payload) => {
       calls.push({ operation, payload });
       return { ok: false, kind: "server", status: 422, message: "Try the request again." };
     },
   };
-  let controller = module.exports.createBriefController(host);
-  const composer = (designing = []) => controller.renderComposer({ migration: undefined, test_repair: undefined,
-    adoption: host.getAdoption(), designing }, false).props;
-  const picker = () => composer().launchOptions.props;
-  const submit = async () => {
-    composer().onSubmit();
-    await new Promise(setImmediate);
+  const page = {
+    exports: module.exports, uiRequire, stored, installed, options, team, calls, host,
+    controller: module.exports.createBriefController(host),
+    // reload rebuilds the page's controller from storage, as a reload does.
+    reload: () => { page.controller = module.exports.createBriefController(host); },
+    // controllerWith opens another controller on the same storage, with some
+    // host callbacks replaced.
+    controllerWith: (overrides) => module.exports.createBriefController({ ...host, ...overrides }),
+    composer: (designing = []) => page.controller.renderComposer({ migration: undefined, test_repair: undefined,
+      adoption: host.getAdoption(), designing }, false).props,
+    picker: () => page.composer().launchOptions.props,
+    submit: async () => {
+      page.composer().onSubmit();
+      await new Promise(setImmediate);
+    },
+    // chooseMigrateFirst sets the form's first strategy option, migrate first.
+    chooseMigrateFirst: (checked) => {
+      page.composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked } });
+    },
+    leave: () => { visit++; },
   };
+  return page;
+}
+
+test("the Work brief shows saved Models choices and submits only draft overrides", async () => {
+  const page = workBriefPage();
+  const { host, calls, team, options, installed, stored, composer, picker, submit } = page;
+  const { codex, cursor, claude } = briefAgents;
+  // A saved choice always carries its permission; a model pick never does.
+  const saved = (choice, permission = { type: "project_default", value: {} }) => ({ ...choice, permission });
+  const plain = (value) => JSON.parse(JSON.stringify(value));
 
   composer().onWords("Let staff look up an order by its number.");
-  const other = module.exports.createBriefController({ ...host, draftScope: "other" });
+  const other = page.controllerWith({ draftScope: "other" });
   assert.equal(other.state.draft.words, "");
   assert.deepEqual(plain(picker().choices.guide), codex);
   team.saved_choices = { guide: saved(cursor), skeptic: saved(codex) };
@@ -236,12 +277,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls[0].payload.architect_choice, undefined, "submitting words must leave the server's Architect preference alone");
   assert.equal(calls[0].payload.skeptic_choice, undefined, "submitting words must leave the server's Skeptic preference alone");
 
-  const sibling = module.exports.createBriefController(host);
+  const sibling = page.controllerWith({});
   picker().onChoice("guide", claude);
   picker().onChoice("skeptic", cursor);
-  assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a choice edited in one tab needs its own submission");
+  assert.notEqual(sibling.state.draft.key, page.controller.state.draft.key, "a choice edited in one tab needs its own submission");
   team.saved_choices = { ...team.saved_choices, guide: saved(claude, { type: "checks_on", value: {} }) };
-  controller = module.exports.createBriefController(host);
+  page.reload();
   assert.equal(picker().choices.guide.client, "claude", "reopening retains an explicit Architect");
   assert.equal(picker().choices.skeptic.client, "cursor", "reopening retains an explicit Skeptic");
   await submit();
@@ -262,9 +303,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.length, 3, "a missing explicit choice cannot silently disappear from the request");
   stored.clear();
   team.saved_choices = { guide: saved(cursor), skeptic: saved(codex) };
-  controller = module.exports.createBriefController(host);
+  page.reload();
   assert.deepEqual(plain(picker().choices.guide), codex, "a missing inherited choice uses the server suggestion");
+});
 
+test("only a choice made on the shown commit settles its service boundary review", async () => {
+  const { host, calls, composer, submit } = workBriefPage();
   // A checked commit needs its own decision. Neither a normal submit nor a
   // choice from a previously displayed commit can authorize a fresh review.
   const adoption = importReviewFixture("a".repeat(40));
@@ -273,29 +317,29 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().strategySelector, undefined);
   const review = composer().reviewActions(false);
   await submit();
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 0, "a normal submit cannot settle the review");
   review.props.onChoose("leave_as_is");
   await new Promise(setImmediate);
-  assert.equal(calls[3].operation, "start_repository_brief");
-  assert.equal(calls[3].payload.commit, adoption.repository.commit);
-  assert.equal(calls[3].payload.strategy, "leave_as_is");
-  assert.equal(calls[3].payload.import_check_op_id, adoption.baseline.op_id);
+  assert.equal(calls[0].operation, "start_repository_brief");
+  assert.equal(calls[0].payload.commit, adoption.repository.commit);
+  assert.equal(calls[0].payload.strategy, "leave_as_is");
+  assert.equal(calls[0].payload.import_check_op_id, adoption.baseline.op_id);
   host.getAdoption = () => importReviewFixture("b".repeat(40));
   review.props.onChoose("migrate_first");
   await new Promise(setImmediate);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 1, "a choice from the previous commit's review sends nothing");
   assert.equal(composer().draft.words, "Add an order search.");
   composer().reviewActions(false).props.onChoose("migrate_first");
   await new Promise(setImmediate);
-  assert.equal(calls[4].payload.commit, "b".repeat(40));
-  assert.equal(calls[4].payload.strategy, "migrate_first");
+  assert.equal(calls[1].payload.commit, "b".repeat(40));
+  assert.equal(calls[1].payload.strategy, "migrate_first");
 
   host.getAdoption = () => ({ ...adoption, next_action: "send_request" });
   composer().onWords("Add a second report on the reviewed commit.");
   assert.equal(composer().strategySelector, undefined, "another tab already settled this commit");
   await submit();
-  assert.equal(calls[5].payload.strategy, undefined);
-  assert.equal(calls[5].payload.import_check_op_id, undefined);
+  assert.equal(calls[2].payload.strategy, undefined);
+  assert.equal(calls[2].payload.import_check_op_id, undefined);
   assert.equal(composer().startNotice, undefined);
   const earlierStart = composer().onSubmit;
   host.getAdoption = () => ({
@@ -303,10 +347,14 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   });
   earlierStart();
   await new Promise(setImmediate);
-  assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
-  const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+  assert.equal(calls.length, 3, "a previous Start cannot authorize code from a newer commit");
   assert.equal(composer().startNotice, baselinePurpose, "plain Go explains why tests run before design");
+});
 
+test("Start designing binds the request to the shown commit and names the check it runs", async () => {
+  const { host, calls, composer, submit } = workBriefPage();
+  const adoption = importReviewFixture("a".repeat(40));
+  composer().onWords("Add an order search.");
   // Starting binds the request to the observed commit. Dedicated service
   // boundary checks explain when they run the committed design code.
   for (const next_action of [
@@ -332,9 +380,16 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(calls.at(-1).operation, "start_repository_brief");
     assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
   }
+});
+
+test("migrating first names both steps, and a running migration holds the draft", () => {
+  const page = workBriefPage();
+  const { host, composer } = page;
+  const adoption = importReviewFixture("a".repeat(40));
+  composer().onWords("Add an order search.");
   // Reviewing migration first names both steps on the submit action.
   host.getAdoption = () => ({ repository: { ...adoption.repository, class: "goa_off_path" }, next_action: "run_baseline" });
-  composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked: true } });
+  page.chooseMigrateFirst(true);
   assert.equal(composer().submitLabel, "Migrate first, then design");
   assert.equal(composer().startNotice, baselinePurpose);
   assert.equal(composer().submitHint, undefined);
@@ -348,7 +403,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     can_stop: false, checkout_commit: adoption.repository.commit, migration_change_id: "chg-migration",
     module_path: "example.com/orders", starting_commit: adoption.repository.commit, state: "designing", target_branch: "main",
   };
-  const besideRunning = controller.renderComposer({ migration: runningMigration, test_repair: undefined, designing: [],
+  const besideRunning = page.controller.renderComposer({ migration: runningMigration, test_repair: undefined, designing: [],
     adoption: host.getAdoption() }, false).props;
   assert.equal(besideRunning.disabled, true, "a running migration holds the draft");
   assert.equal(besideRunning.strategySelector, undefined, "the running migration takes the choice's place");
@@ -357,7 +412,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(besideRunning.startNotice, undefined, "the hint beside the action is the form's only note");
   assert.equal(composer().submitLabel, "Start Goa design", "the draft keeps the choice once the migration ends");
   assert.equal(composer().submitVariant, "primary", "with no check to recover, the form's action leads");
+});
 
+test("while tests fail, Save request keeps migrating first and Plan change plans without a check", async () => {
+  const page = workBriefPage();
+  const { host, calls, composer, submit } = page;
+  const adoption = importReviewFixture("a".repeat(40));
   // Saving on a failed commit keeps migrate_first as Save request (secondary),
   // while non-migration planning offers Plan change (secondary while empty,
   // primary as soon as valid feature text is entered, with no extra helper).
@@ -366,17 +426,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     next_action: "fix_tests",
     baseline: { ...adoption.baseline, state: "tests_failed" },
   });
+  composer().onWords("Add an order search once the tests pass.");
+  page.chooseMigrateFirst(true);
   assert.equal(composer().submitLabel, "Save request");
   assert.equal(composer().submitVariant, "secondary", "migrate_first on failed tests yields lead to test results");
   assert.equal(composer().submitHint, "Saves your request only. Start migration once tests pass.");
   assert.equal(composer().startNotice, undefined);
-  const plainGoFailed = controller.renderComposer({
+  const plainGoFailed = page.controller.renderComposer({
     migration: undefined,
     adoption: { ...host.getAdoption(), repository: { ...adoption.repository, class: "go" } },
     designing: [],
   }, false).props;
   assert.equal(plainGoFailed.submitHint, "Saves your request only. Start the Goa design once tests pass.");
-  const repairComposer = controller.renderComposer({ migration: undefined, adoption: host.getAdoption(), test_repair: {
+  const repairComposer = page.controller.renderComposer({ migration: undefined, adoption: host.getAdoption(), test_repair: {
     state: "working", base_commit: adoption.repository.commit, worker_action: "none",
     reason: { type: "failed_baseline", value: { ...adoption.baseline, state: "tests_failed" } },
   } }, false).props;
@@ -391,20 +453,18 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   // Switching off migrate_first enables early planning on failed tests, and
   // submits explicit progress: "plan" derived from the same UI decision.
   // A 409 conflict when checks moved out of fix_tests keeps the draft and refreshes.
-  composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked: false } });
+  page.chooseMigrateFirst(false);
   composer().onWords("");
   assert.equal(composer().submitLabel, "Plan change");
   assert.equal(composer().submittingLabel, "Planning…", "Plan change uses Planning… while submitting, not Starting…");
   assert.equal(composer().submitVariant, "secondary", "empty Plan change leaves View test results primary");
   assert.equal(composer().submitHint, undefined, "no redundant helper line under Plan change");
-  assert.equal(controller.planningDraftReady({ migration: undefined, adoption: host.getAdoption(), designing: [] }), false);
+  assert.equal(page.controller.planningDraftReady({ migration: undefined, adoption: host.getAdoption(), designing: [] }), false);
   composer().onWords("Show each order's refund eligibility.");
   assert.equal(composer().submitLabel, "Plan change");
   assert.equal(composer().submitVariant, "primary", "typing valid feature text prioritizes Plan change");
-  assert.equal(controller.planningDraftReady({ migration: undefined, adoption: host.getAdoption(), designing: [] }), true);
+  assert.equal(page.controller.planningDraftReady({ migration: undefined, adoption: host.getAdoption(), designing: [] }), true);
   let planRefreshes = 0;
-  const savedRequest = host.request;
-  const savedRefresh = host.refresh;
   host.refresh = async () => { planRefreshes++; return true; };
   host.request = async (operation, payload) => {
     calls.push({ operation, payload });
@@ -416,11 +476,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().draft.words, "Show each order's refund eligibility.", "409 keeps the draft editable");
   assert.equal(composer().draft.attempted, false, "409 clears attempted so the owner can choose again");
   assert.equal(planRefreshes, 1, "409 refreshes the workspace to show the new check state");
-  host.request = savedRequest;
-  host.refresh = savedRefresh;
-  // Restore migrate_first for subsequent paused-check assertions below.
-  composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked: true } });
+});
 
+test("while an earlier check waits for its stop to be confirmed, a request whose answer was lost is checked by its key after a reload", async () => {
+  const page = workBriefPage();
+  const { host, calls, composer, submit } = page;
+  const adoption = importReviewFixture("a".repeat(40));
   // While an earlier check waits for the owner's confirmation, the server
   // says whether this checkout accepts a request to wait for it. Save keeps
   // the commit and choices; otherwise the draft stays editable and unsent,
@@ -447,10 +508,9 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(calls.length, count, `${name}: nothing is sent`);
     assert.equal(composer().draft.words, "Add an order search while the check is paused.", `${name}: the draft stays`);
   }
-  const refusing = host.request;
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, true);
   assert.notEqual(composer().strategySelector, undefined, "the paused step still asks how to treat a custom layout");
-  composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked: true } });
+  page.chooseMigrateFirst(true);
   assert.equal(composer().disabled, false);
   assert.equal(composer().submitLabel, "Save request", "migrating first still only saves");
   assert.equal(composer().submittingLabel, "Saving…");
@@ -470,8 +530,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   // Rebuilding the controller from storage after a lost 503 reply (as across a
   // reload or upgrade) restores attempted=true and checks the saved submission
   // via recover_brief_submission instead of resending start_repository_brief.
-  controller = module.exports.createBriefController(host);
-  assert.equal(controller.state.draft.attempted, true, "reload restores attempted flag from storage after 503");
+  page.reload();
+  assert.equal(page.controller.state.draft.attempted, true, "reload restores attempted flag from storage after 503");
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, false);
   assert.equal(composer().disabled, false, "a submission whose answer was lost can still be checked");
   assert.equal(composer().submitHint, undefined);
@@ -483,7 +543,6 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const announced = [];
   Object.assign(host, {
     announceStatus: (text) => announced.push(text),
-    onBriefAccepted: () => {},
     request: async (operation, payload) => {
       calls.push({ operation, payload });
       return operation === "recover_brief_submission"
@@ -498,7 +557,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   // The saved request's page names the check and the confirmation, so the
   // announcement says only what happened.
   assert.deepEqual(announced, ["Request saved."]);
+});
 
+test("Save keeps a request for the Restart or Retry of a stopping, stopped or failed check", async () => {
+  const { host, calls, composer, submit, controller } = workBriefPage();
+  const adoption = importReviewFixture("a".repeat(40));
+  const announced = [];
+  Object.assign(host, {
+    announceStatus: (text) => announced.push(text),
+    request: async (operation, payload) => {
+      calls.push({ operation, payload });
+      return { ok: true, result: { change_id: "change-1", delivery: { state: "queued", commit: adoption.repository.commit } } };
+    },
+  });
   // On a commit whose check the owner is stopping or stopped, or whose check
   // failed, Save keeps the request for that check's restart or Retry, which
   // the hint beside Save names as the only note: a stop holds every request
@@ -579,10 +650,11 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   composer().onWords("Add an order search while the tests run.");
   await submit();
   assert.equal(announced.at(-1), "Request saved. Design waits for the checks on this commit.");
-  host.request = refusing;
+});
 
-  host.getAdoption = () => undefined;
-
+test("words typed while a blocker replaces the Work form survive a reload", () => {
+  const page = workBriefPage();
+  const { host, composer } = page;
   // While a blocker takes the place of the request form, the words typed
   // before it survive a reload and fill the form that returns after the fix.
   composer().onWords("Add an order search before the fix.");
@@ -591,11 +663,14 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     repository: { ...goRepository, commit: "c".repeat(40), findings: [{ code: "go_work_present", severity: "blocker", title: "t", detail: "d", files: noFindingFiles }] },
     next_action: "resolve_findings",
   });
-  controller = module.exports.createBriefController(host);
-  assert.equal(controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
+  page.reload();
+  assert.equal(page.controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
   host.getAdoption = () => ({ repository: { ...goRepository, commit: "d".repeat(40), findings: [] }, next_action: "run_baseline" });
   assert.equal(composer().draft.words, "Add an order search before the fix.", "the returning form holds the same words");
+});
 
+test("the Work brief's Models picker says when it is looking for agents, could not check them, or found none", () => {
+  const { host, options, composer, uiRequire } = workBriefPage();
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const launchNotice = () => renderToStaticMarkup(composer().launchOptions);
   Object.assign(host.agents.state, { installedChoices: null, waitingForInstalledChoices: true, installedChoicesError: null });
@@ -605,7 +680,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
   Object.assign(host.agents.state, { installedChoices: { ...options, agents: [] }, installedChoicesError: null });
   assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
+});
 
+test("a saved request's Start begins its first check or retry, and a request waiting on a running check begins none", async () => {
+  const { host, controllerWith } = workBriefPage();
   // The saved request starts both first checks and retries through the same
   // action. A request still waiting for a running check starts neither.
   for (const [step, canAct, beginsCheck] of [
@@ -619,8 +697,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     ["retry_design_dependencies", false, false],
   ]) {
     const actions = [];
-    const saved = module.exports.createBriefController({
-      ...host,
+    const saved = controllerWith({
       getAdoption: () => ({ next_action: step }),
       canAct: () => canAct,
       adoption: { ...host.adoption, beginCheckAction: () => actions.push("check") },
@@ -637,6 +714,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(saved.state.requestActions.get("change")?.error ?? null,
       canAct ? "The workspace cannot start this check." : null);
   }
+});
+
+test("Plan change on failed tests announces what happened to the Architect notice", async () => {
+  const { host, controllerWith } = workBriefPage();
   // Planning a saved request on failed tests sends explicit progress: "plan"
   // and never starts a repository check, announcing the actual returned delivery state
   // (saying the Architect was notified only when state is "sent").
@@ -652,14 +733,11 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     const planActions = [];
     const planPayloads = [];
     const planAnnouncements = [];
-    const planner = module.exports.createBriefController({
-      ...host,
+    const planner = controllerWith({
       getAdoption: () => ({ next_action: "fix_tests" }),
       canAct: () => true,
       adoption: { ...host.adoption, beginCheckAction: () => planActions.push("check") },
       announceStatus: (text) => planAnnouncements.push(text),
-      onBriefUpdated: () => {},
-      rereadAfterAction: async () => true,
       request: async (operation, payload) => {
         planActions.push(operation);
         planPayloads.push(payload);
@@ -686,16 +764,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       baseline: { op_id: "1".repeat(32), commit: "c".repeat(40), state: "tests_failed", module_path: "example.com/shop" },
       next_action: "fix_tests",
     };
-    const planner = module.exports.createBriefController({
-      ...host,
+    const planner = controllerWith({
       draftScope: `new-plan-${delivery?.state ?? "none"}`,
-      getTeam: () => ({ roles: [], saved_choices: {} }),
       getAdoption: () => failedAdoption,
-      agents: { state: { installedChoices: options, options: null } },
       canAct: () => true,
       adoption: { ...host.adoption, beginCheckAction: () => {} },
       announceStatus: (text) => planAnnouncements.push(text),
-      onBriefAccepted: () => {},
       request: async () => ({
         ok: true,
         result: { change_id: "chg-new-plan", delivery },
@@ -707,7 +781,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     await new Promise(setImmediate);
     assert.deepEqual(planAnnouncements, [expectedAnnouncement]);
   }
+});
 
+test("each saved request owns its Start or Architect notice until the server replies", async () => {
+  const { host, exports, controllerWith } = workBriefPage();
   // Each saved request owns its Start or Architect notice until the server
   // replies: a second Continue, an earlier Retry or a Start on that request
   // sends nothing, and a Start waits while another request's Start does. A
@@ -718,20 +795,17 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const sent = [];
   const notified = [];
   const opened = [];
-  const scoped = module.exports.createBriefController({
-    ...host,
+  const scoped = controllerWith({
     getAdoption: () => ({ next_action: "check_design_dependencies" }),
     adoption: { ...host.adoption, beginCheckAction: () => {} },
     announceStatus: (text) => notified.push(text),
     onBriefAccepted: (brief) => opened.push(brief.change_id),
-    onBriefUpdated: () => {},
-    rereadAfterAction: async () => true,
     request: (operation, payload) => {
       sent.push(`${operation} ${payload.change_id}`);
       return new Promise((resolve) => replies.set(payload.change_id, resolve));
     },
   });
-  const { startError, startState } = module.exports;
+  const { startError, startState } = exports;
   const actions = scoped.state.requestActions;
   const commitA = "a".repeat(40);
   const continuedA = scoped.continueDesign("chg-a", commitA);
@@ -763,7 +837,11 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(actions.size, 0, "a successful reply leaves nothing behind");
   assert.deepEqual(notified, [`Design waits for the checks on commit ${commitA.slice(0, 7)}.`]);
   assert.deepEqual(opened, [], "no reply opens another request's page");
+});
 
+test("a Start or Architect notice stays pending until the page has reread what its reply changed", async () => {
+  const { host, controllerWith } = workBriefPage();
+  const commitA = "a".repeat(40);
   // A Start or notice stays pending until the page has reread what its reply
   // changed, so the stale page never offers that action again and a second
   // press sends nothing. Only an accepted reply is announced; a refused one
@@ -776,13 +854,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const replyFor = new Map();
   const posts = [];
   const announcements = [];
-  const lifecycle = module.exports.createBriefController({
-    ...host,
+  const lifecycle = controllerWith({
     getAdoption: () => ({ next_action: "check_design_dependencies" }),
     adoption: { ...host.adoption, beginCheckAction: () => {} },
     announceStatus: (text) => announcements.push(text),
-    onBriefAccepted: () => {},
-    onBriefUpdated: () => {},
     rereadAfterAction: () => new Promise((resolve) => rereads.push(resolve)),
     request: async (operation, payload) => {
       posts.push(`${operation} ${payload.change_id}`);
@@ -841,18 +916,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     }
     assert.deepEqual(announcements, announcement, `${name}: announcement`);
   }
+});
 
+test("a reply that arrives after the person opened another page is not announced there", async () => {
+  const { host, controllerWith, leave } = workBriefPage();
+  const commitA = "a".repeat(40);
   // A reply that arrives after the person opened another page is not
   // announced there, and still settles once its reread returns.
   let releaseReply;
-  const away = module.exports.createBriefController({
-    ...host,
+  const announcements = [];
+  const away = controllerWith({
     getAdoption: () => ({ next_action: "check_design_dependencies" }),
     adoption: { ...host.adoption, beginCheckAction: () => {} },
     announceStatus: (text) => announcements.push(text),
-    onBriefAccepted: () => {},
-    onBriefUpdated: () => {},
-    rereadAfterAction: async () => true,
     request: () => new Promise((resolve) => { releaseReply = resolve; }),
   });
   for (const [name, changeID, press, reply] of [
@@ -863,13 +939,18 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     announcements.length = 0;
     const pressed = press(changeID);
     await nextTurn();
-    visit++;
+    leave();
     releaseReply(reply);
     await pressed;
     assert.deepEqual(announcements, [], `${name}: not announced on the page opened since`);
     assert.equal(away.state.requestActions.has(changeID), false, `${name}: settled`);
   }
+});
 
+test("after the first landing, a migration's recovery checks keep the Work form open for other requests", async () => {
+  const { host, controllerWith } = workBriefPage();
+  const adoption = importReviewFixture("a".repeat(40));
+  const commitA = "a".repeat(40);
   // Once the project has merged its first change (adoption absent), a pending
   // unframed migration with recovery checks keeps the established composer open
   // for unrelated submit_brief requests while startSavedBrief reads recovery.
@@ -880,16 +961,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     next_action: "fix_tests",
   };
   let recoveryStarts = 0;
-  const established = module.exports.createBriefController({
-    ...host,
-    draftScope: "established-with-recovery",
-    agents: { state: { installedChoices: options, options: null } },
+  const established = controllerWith({
     getAdoption: () => undefined,
     getMigrationRecovery: () => ({ ...recoveryChecks, next_action: "run_baseline", baseline: undefined }),
     adoption: { ...host.adoption, beginCheckAction: () => { recoveryStarts++; } },
-    onBriefAccepted: () => {},
-    onBriefUpdated: () => {},
-    rereadAfterAction: async () => true,
     request: async (operation, payload) => {
       establishedOps.push(operation);
       return { ok: true, result: { change_id: "chg-est", brief: payload.brief ?? "", attachments: [], submitted_at: "2026-12-08T12:00:00Z", state: "brief_saved", action: "none" } };
