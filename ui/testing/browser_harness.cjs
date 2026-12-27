@@ -2253,8 +2253,8 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   // A new request on the passed commit offers Start designing beside Plan
   // change. In a 640×410 window (1280×820 at 200% zoom), scrolled to where
   // the request's choices first show whole, each choice takes a press at its
-  // center and edges, and Agents takes a press. A full-width bar along the
-  // bottom is the fold; otherwise the window's bottom edge is. From there, Tab
+  // center and edges, and Agents takes a press. A bar across the page's width
+  // is the fold; otherwise the window's bottom edge is. From there, Tab
   // shows each choice whole and uncovered, with visible focus.
   await navigate(tab, input.origin + "/views");
   const field = `document.querySelector('form[data-brief-form] textarea')`;
@@ -2302,9 +2302,13 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
       /auto|scroll/.test(getComputedStyle(scrolling).overflowY))) scrolling = scrolling.parentElement;
     scrolling ??= document.scrollingElement;
     const toggle = document.getElementById('highbay-agents-toggle');
+    // The bar is the fold when it spans the width the page scrolls in, which
+    // a classic scrollbar narrows below the window's.
     const fold = () => {
       const bar = toggle?.closest('section')?.getBoundingClientRect();
-      return bar !== undefined && bar.left <= 1 && bar.right >= innerWidth - 1 ? bar.top : innerHeight;
+      const left = scrolling.getBoundingClientRect().left;
+      return bar !== undefined && bar.left <= left + 1 && bar.right >= left + scrolling.clientWidth - 1
+        ? bar.top : innerHeight;
     };
     const bottom = () => Math.max(...${choices}.map((item) => item.getBoundingClientRect().bottom));
     scrolling.scrollTop = 0;
@@ -6472,6 +6476,23 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     document.querySelector("main")?.textContent.includes("The Architect hasn’t opened this request")`)).timed_out) {
     throw new Error("The first turn without Highbay tools did not ask for recovery");
   }
+  // workingShelf measures a hidden copy of the collapsed Agents box showing a
+  // working agent's long status, beside the width the page has for it. Below
+  // 1360 px the box is a bar across that width; wider, it floats at 384 px.
+  const workingShelf = `(() => {
+    const shelf = document.querySelector(".workspace-activity-panel");
+    const working = shelf.cloneNode(true);
+    working.dataset.tone = "working";
+    working.style.visibility = "hidden";
+    working.querySelector(".activity-panel-header").removeAttribute("data-compact-action");
+    working.querySelector(".activity-panel-compact-action").closest("button").remove();
+    working.querySelector(".activity-panel-line").textContent =
+      "Architect · Reviewing the pickup questions and recovery choices for the next design revision";
+    shelf.after(working);
+    const width = working.getBoundingClientRect().width;
+    working.remove();
+    return { width, available: document.body.clientWidth };
+  })()`;
   for (const [width, height, textScale] of [[1280, 820, 1], [390, 844, 1], [1280, 820, 1.25]]) {
     await setViewport(tab, width, height, width === 390);
     const shelf = ".workspace-activity-panel";
@@ -6519,27 +6540,19 @@ async function checkFirstManagedTurnRecovery(tab, input) {
       throw new Error(`The shelf lost the named Restart action at ${width}px: ${JSON.stringify(label)}`);
     }
     if (width === 1280 && textScale === 1) {
-      const ordinaryWidth = await evaluate(tab, `(() => {
-        const shelf = document.querySelector(".workspace-activity-panel");
-        const working = shelf.cloneNode(true);
-        working.dataset.tone = "working";
-        working.style.visibility = "hidden";
-        working.querySelector(".activity-panel-header").removeAttribute("data-compact-action");
-        working.querySelector(".activity-panel-compact-action").closest("button").remove();
-        working.querySelector(".activity-panel-line").textContent =
-          "Architect · Reviewing the pickup questions and recovery choices for the next design revision";
-        shelf.after(working);
-        const width = working.getBoundingClientRect().width;
-        working.remove();
-        return width;
-      })()`);
-      if (ordinaryWidth > 385) {
-        throw new Error(`A working agent's long status widened the 384 px shelf to ${ordinaryWidth}px`);
+      const working = await evaluate(tab, workingShelf);
+      if (Math.abs(working.width - working.available) > 1) {
+        throw new Error(`At 1280px a working agent's long status made the Agents bar ${working.width}px wide ` +
+          `in a ${working.available}px page`);
       }
     }
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-shelf");
   await setViewport(tab, 1440, 900);
+  const floating = await evaluate(tab, workingShelf);
+  if (floating.width > 385) {
+    throw new Error(`A working agent's long status widened the 384 px Agents box to ${floating.width}px`);
+  }
   await openTray();
   await captureBriefScreens(tab, input.capture_directory, "first-turn-needs-you", openTray);
   const beforeReload = await evaluate(tab, "performance.timeOrigin");
