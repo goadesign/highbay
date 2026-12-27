@@ -61,8 +61,8 @@ func TestSnapshotAndRecordUseTheProjectsRepository(t *testing.T) {
 
 			snapshot := t.TempDir()
 			index, src := filepath.Join(snapshot, "index"), filepath.Join(snapshot, "src")
-			tip := runGit(t, repo, "rev-parse", branch)
-			require.NoError(t, stageCopy(t.Context(), wc, tip, index, src))
+			tip, _, err := stageOnBranch(t.Context(), wc, branch, index, src)
+			require.NoError(t, err)
 			tree, err := writeTree(t.Context(), wc, index, src)
 			require.NoError(t, err)
 			assert.NoFileExists(t, marker, "no program named inside the copy runs while snapshotting")
@@ -136,8 +136,8 @@ func TestRecordHoldsEveryCompiledFile(t *testing.T) {
 			})
 			snapshot := t.TempDir()
 			index, src := filepath.Join(snapshot, "index"), filepath.Join(snapshot, "src")
-			tip := runGit(t, repo, "rev-parse", branch)
-			require.NoError(t, stageCopy(t.Context(), wc, tip, index, src))
+			tip, _, err := stageOnBranch(t.Context(), wc, branch, index, src)
+			require.NoError(t, err)
 			writeFiles(t, src, map[string]string{
 				"eval/gen/evals/shop_acceptance/suite.go": "package shopacceptance\n",
 				"eval/AGENTS_QUICKSTART.md":               "# Quickstart\n",

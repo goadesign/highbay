@@ -307,10 +307,10 @@ func snapshotVerdict(t *testing.T, wc WorkingCopy) Verdict {
 	t.Helper()
 	dir := t.TempDir()
 	index, src := filepath.Join(dir, "index"), filepath.Join(dir, "src")
-	tip, err := wc.requireCommit(t.Context(), "HEAD")
+	branch := strings.TrimPrefix(runGit(t, wc.Dir(), "symbolic-ref", "HEAD"), "refs/heads/")
+	tip, staged, err := stageOnBranch(t.Context(), wc, branch, index, src)
 	require.NoError(t, err)
-	require.NoError(t, stageCopy(t.Context(), wc, tip, index, src))
 	tree, err := writeTree(t.Context(), wc, index, src)
 	require.NoError(t, err)
-	return Verdict{copy: wc, tree: tree, tip: tip}
+	return Verdict{copy: wc, tree: tree, tip: tip, staged: staged}
 }

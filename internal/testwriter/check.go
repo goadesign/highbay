@@ -106,6 +106,10 @@ type (
 		// copy's files on, read once when the check began. It is set exactly
 		// when Findings is empty, and Record records only on it.
 		tip string
+		// staged lists, in Git's order, the paths whose entries the copy's
+		// index staged against tip when the check read the copy's files.
+		// Record refuses when any of them is no longer staged.
+		staged []string
 	}
 
 	// Finding is one reason a working copy is not accepted, worded for the
@@ -304,63 +308,6 @@ func NewCheckerWithCache(
 	return c, nil
 }
 
-// Record commits an accepted verdict's tree, exactly the files Check built
-// and described, on branch in the working copy's repository with message and
-// the user's own git identity, never signed and with hooks disabled, and
-// returns the commit. checkedTip is the full commit ID the caller checked
-// with CheckBuildCommit. It must be the commit Check staged the copy's files
-// on, and the commit uses exactly that parent; the branch must still point at
-// it when Record moves it. The message carries no attribution. When the branch
-// already holds that tree, as when the copy did not change since the last
-// record, it returns the branch's commit and makes none, after a last read
-// confirms that the tip still equals checkedTip. Edits made after Check are
-// not recorded. BranchMovedError marks a checkedTip other than Check's, or a
-// branch read at another commit: nothing is written. AuthorError marks a copy
-// that left its branch, an index entry staged in a version that matches
-// neither the checked tip nor the recorded files (recording would replace the
-// index and drop it), or a Git operation the author can fix. Other errors,
-// such as a failed read of the branch, preserve operational causes;
-// if the reference was published but its index could not be updated, both the
-// returned commit and error name that publication. Empty branch, checkedTip
-// or message, and a verdict not made by Check or with findings are refused.
-func Record(
-	ctx context.Context, v Verdict, branch, checkedTip, message string,
-) (string, error) {
-	if !v.Accepted() {
-		return "", errors.New("record: the verdict has findings; only an accepted working copy is recorded")
-	}
-	if v.tree == "" {
-		return "", errors.New("record: the verdict did not come from Check")
-	}
-	if strings.TrimSpace(branch) == "" {
-		return "", errors.New("record: the branch is empty")
-	}
-	if strings.TrimSpace(checkedTip) == "" {
-		return "", errors.New("record: the checked tip is empty")
-	}
-	if strings.TrimSpace(message) == "" {
-		return "", errors.New("record: the commit message is empty")
-	}
-	tip, err := v.copy.requireCommit(ctx, checkedTip)
-	if err != nil {
-		return "", err
-	}
-	if tip != checkedTip {
-		return "", errors.New("record: the checked tip must be a full commit ID")
-	}
-	if checkedTip != v.tip {
-		return "", &BranchMovedError{Branch: branch, From: v.tip, To: checkedTip}
-	}
-	rawBranch, facts, err := v.copy.readFacts(ctx)
-	if err != nil {
-		return "", err
-	}
-	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
-		return "", &AuthorError{Finding: workingCopyFinding(branch, facts)}
-	}
-	return commitTree(ctx, v.copy, "refs/heads/"+branch, v.tree, checkedTip, message)
-}
-
 // WithoutAbsolutePaths replaces every absolute file path in text with
 // <absolute path>, leaving URLs, import paths and relative paths such as
 // ./gen/cmd/shop-evals as they are. Every finding and every reason a check
@@ -450,11 +397,15 @@ func (c *Checker) Prepare(
 // tagged holdout and each required scenario not declared. A build that does
 // not finish within buildProgramLimit, or a listing within listTestsLimit,
 // is a finding too. No finding holds an absolute path
-// (WithoutAbsolutePaths). The working copy itself is not written. Errors are
-// failures that say nothing about the author's work: ctx ended, the module's
-// dependencies cannot be downloaded where Highbay runs for a cause outside the
-// author's changes (ErrDependencies), or git, the file system or the build's
-// process cleanup failed. ctx bounds the whole check.
+// (WithoutAbsolutePaths). The working copy itself is not written: while it
+// reads the copy's branch and files, the check only holds the copy's Git
+// index lock (stageOnBranch), so a Git command in the copy that would write
+// the index meanwhile fails on Git's lock error. Errors are failures that say
+// nothing about the author's work: ctx ended, the module's dependencies
+// cannot be downloaded where Highbay runs for a cause outside the author's
+// changes (ErrDependencies), another Git command holds the copy's index lock
+// (*IndexLockError), or git, the file system or the build's process cleanup
+// failed. ctx bounds the whole check.
 //
 // The author's code runs as an ordinary process of the user, with the user's
 // file and network access. In its own folders, only time bounds what it
@@ -477,19 +428,6 @@ func (c *Checker) Check(
 	if err != nil {
 		return Verdict{}, err
 	}
-	rawBranch, facts, err := wc.readFacts(ctx)
-	if err != nil {
-		return Verdict{}, err
-	}
-	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
-		return Verdict{Findings: []Finding{workingCopyFinding(branch, facts)}, copy: wc}, nil
-	}
-	// The branch is read once: the copy's files are staged on this commit,
-	// and Record records only on it.
-	tip, err := wc.requireCommit(ctx, "refs/heads/"+branch)
-	if err != nil {
-		return Verdict{}, err
-	}
 	if err := os.MkdirAll(c.workDir, 0o700); err != nil {
 		return Verdict{}, fmt.Errorf("create the check folder: %w", err)
 	}
@@ -506,7 +444,13 @@ func (c *Checker) Check(
 		err = errors.Join(err, candidate.RemoveStore(filepath.Join(tmp, "store")), os.RemoveAll(tmp))
 	}()
 	index, src := filepath.Join(tmp, "index"), filepath.Join(tmp, "src")
-	if err := stageCopy(ctx, wc, tip, index, src); err != nil {
+	// The branch is read once, under the index lock that staging holds: the
+	// copy's files are staged on this commit, and Record records only on it.
+	tip, staged, err := stageOnBranch(ctx, wc, branch, index, src)
+	if author := (*AuthorError)(nil); errors.As(err, &author) {
+		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
+	}
+	if err != nil {
 		return Verdict{}, err
 	}
 	rel, err := filepath.Rel(wc.dir, wc.project)
@@ -587,7 +531,7 @@ func (c *Checker) Check(
 	if len(findings) > 0 {
 		return Verdict{Findings: findings, copy: wc}, nil
 	}
-	return Verdict{copy: wc, tree: tree, tip: tip, DeclaredScenarios: ids}, nil
+	return Verdict{copy: wc, tree: tree, tip: tip, staged: staged, DeclaredScenarios: ids}, nil
 }
 
 // Error returns the finding's message.
