@@ -1,6 +1,7 @@
 // This file derives the one action the owner can take now on a saved request,
-// shown on the request's page and its Work row. A proposal's row uses it only
-// for the Start of a proposal drafted on an earlier commit (proposalStarts).
+// shown on the request's page and its Work row. A request with a Change Card
+// uses it only for the Start of a card drafted on an earlier commit
+// (cardStartAction).
 package controlplane
 
 import (

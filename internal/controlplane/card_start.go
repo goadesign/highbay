@@ -1,0 +1,64 @@
+// This file owns the person's Start of a request that already has a Change
+// Card while the project is in first use: when that Start applies, the one
+// action the request's Work row and page offer for it, and its admission.
+package controlplane
+
+import (
+	"context"
+	"errors"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// admitCardStart admits the person's Start of brief, a request that already
+// has a Change Card, proposed or agreed, only when cardStarts allows it: the
+// card was drafted on an earlier commit while the project is in first use.
+// setFirstUseScope then refuses the Start, with the step the checks need,
+// unless briefNextAction offers it, so a Start is admitted exactly when
+// cardStartAction offers it. The Start takes the first-use admission on this
+// checkout and authorizes the request's next draft here; the card keeps its
+// revision. The caller holds the workspace read lock and the card lock.
+func (c *ControlPlane) admitCardStart(ctx context.Context, brief briefRecord) error {
+	established, err := c.firstUseEnded(ctx)
+	if err != nil {
+		return err
+	}
+	reading := adoptionReading{established: established}
+	if !established {
+		insp, target, err := c.inspectAdoption(ctx)
+		if err != nil {
+			return err
+		}
+		if reading, err = c.currentInspectedAdoption(insp, target); err != nil {
+			return err
+		}
+	}
+	if !c.cardStarts(brief, reading) {
+		return genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
+	}
+	return nil
+}
+
+// cardStartAction is the one next action of brief, a request that already
+// has a Change Card, proposed or agreed. A card closes the request's other
+// actions, so it is "start" when the person's Start applies to the card
+// (cardStarts) and the checks on the checkout in reading offer a Start
+// (briefNextAction), and "none" otherwise. GetWorkspace shows it on a
+// proposal's Work row, briefResponse on the request's page, and the Start
+// is admitted by the same two checks (admitCardStart).
+func (c *ControlPlane) cardStartAction(brief briefRecord, reading adoptionReading) genhighbay.BriefAction {
+	if c.cardStarts(brief, reading) && c.briefNextAction(brief, reading, nil) == "start" {
+		return "start"
+	}
+	return "none"
+}
+
+// cardStarts reports whether the person's Start applies to brief, a request
+// with a Change Card: in first use, outside a migration, when the request's
+// own Start does not cover the checkout in reading because its card was
+// drafted on an earlier commit (requireOwnStart).
+func (c *ControlPlane) cardStarts(brief briefRecord, reading adoptionReading) bool {
+	return reading.adoption != nil && !briefNeedsMigration(brief) &&
+		(brief.Delivery == nil || brief.Delivery.Migration == nil) &&
+		!c.authorizedOn(brief, reading.migration, reading.checkout)
+}

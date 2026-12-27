@@ -137,7 +137,7 @@ func (c *ControlPlane) inspectFirstUseRepository(ctx context.Context) (repoclass
 // the request's own Start covers the checkout in reading (authorizedOn).
 // Another request's Start on that checkout lets drafts read it
 // (startCoversCheckout) but never stands in for this request's: a request the
-// Architect began, or a proposal whose checkout moved, waits for the person
+// Architect began, or a Change Card whose checkout moved, waits for the person
 // to start it on the current commit, as its page offers. ProposeChange and a
 // ReviseChange that carries a new draft ask it; an established project has
 // no first-use reading and passes.

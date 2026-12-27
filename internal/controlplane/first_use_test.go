@@ -21,10 +21,12 @@ import (
 // landing. Request A is started and requests B and D are only saved on commit
 // C0, and A's proposal waits. On a changed commit C1 no Start covers, setup
 // stays open: Current design and the Architect's draft run nothing, and A's
-// Work row offers A's own Start again. B's Start on C1 lets drafts read C1,
-// but neither a revision of A nor a proposal of a request the Architect began
-// may save a design under it. Once A lands, setup ends: D's page names what
-// its Start sends now, a saved strategy, an older commit and a first-use
+// Work row and its page offer A's own Start again. B's Start on C1 lets
+// drafts read C1, but neither a revision of A nor a proposal of a request the
+// Architect began may save a design under it. Once the person agrees to A, a
+// commit C2 leaves the agreed card with no Work row, and its page offers A's
+// Start, which lets drafts read C2. Once A lands, setup ends: D's page names
+// what its Start sends now, a saved strategy, an older commit and a first-use
 // request or check are refused, and D's Start reaches the Architect.
 func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	t.Parallel()
@@ -108,6 +110,13 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 		}
 		return *workspace.Designing[i].Action
 	}
+	// pageAction returns the action of change's own page.
+	pageAction := func(changeID string) genhighbay.BriefAction {
+		t.Helper()
+		saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
+		require.NoError(t, err)
+		return saved.Action
+	}
 	// architectNotices lists the notices Highbay has sent the Architect.
 	architectNotices := func() []string {
 		fixture := team.Service.(*teamServiceFixture)
@@ -136,25 +145,27 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	var err error
 	card.RequestRevision, err = computeCanonicalRevision(card, team.Owner, source)
 	require.NoError(t, err)
-	cp.mu.Lock()
-	err = cp.cards.save(storedChangeCard{
+	stored := storedChangeCard{
 		card: card, owner: team.Owner, designCommit: source,
 		architecture: &savedArchitecture{DesignDigest: designeval.SnapshotDigest(files)},
 		madeFrom:     fixtureStoryProvenance(t, cp),
-	})
+	}
+	cp.mu.Lock()
+	err = cp.cards.save(stored)
 	cp.mu.Unlock()
 	require.NoError(t, err)
-	assert.Empty(t, rowAction(a), "A's Start covers the checkout it was proposed on")
+	assert.Equal(t, [2]genhighbay.BriefAction{"", "none"}, [2]genhighbay.BriefAction{rowAction(a), pageAction(a)},
+		"A's Start covers the checkout it was proposed on")
 
 	// On C1, which no Start covers, setup stays open and nothing runs the
-	// committed design. A's row offers its own Start again.
+	// committed design. A's row and page offer its own Start again.
 	writeTree(t, repo, map[string]string{"design/design.go": "package design\n\nconst ReportTitle = \"Changed\"\n"})
 	adoptionTestGit(t, repo, "commit", "-am", "Changed design")
 	c1 := ready()
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.NotNil(t, workspace.Adoption, "a proposal leaves first use open")
-	assert.Equal(t, genhighbay.BriefAction("start"), rowAction(a))
+	assert.Equal(t, [2]genhighbay.BriefAction{"start", "start"}, [2]genhighbay.BriefAction{rowAction(a), pageAction(a)})
 	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.Equal(t, "awaiting_start", studio.RefreshState)
@@ -188,7 +199,48 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	})
 	assertRefusalSays(t, err, "conflict", ownStartRefusal)
 	require.NoError(t, start(a, c1, nil), "the person starts A again on C1")
-	assert.Empty(t, rowAction(a), "A's own Start covers C1")
+	assert.Equal(t, [2]genhighbay.BriefAction{"", "none"}, [2]genhighbay.BriefAction{rowAction(a), pageAction(a)},
+		"A's own Start covers C1")
+
+	// The person agrees to A. On C2, which A's Start does not cover, the
+	// agreed card has no Work row; its page offers A's Start, and that Start
+	// lets drafts read C2.
+	owner := team.Owner
+	card.Status, card.ConfirmedBy = StatusConfirmed, &owner
+	card.RequestRevision, err = computeCanonicalRevision(card, team.Owner, source)
+	require.NoError(t, err)
+	cp.mu.Lock()
+	err = cp.cards.save(stored)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	writeTree(t, repo, map[string]string{"README.md": "Shop reports\n"})
+	adoptionTestGit(t, repo, "add", "README.md")
+	adoptionTestGit(t, repo, "commit", "-m", "Add a readme")
+	// While C2's tests fail, the person fixes them before any Start.
+	_, failing, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: newOperationID(), Commit: failing.Commit, ModulePath: failing.Module, State: "tests_failed",
+		},
+		BaselineTarget: failing, ImportScan: importsChecked,
+		Dependencies: &adoptionDependencies{
+			Target: failing, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed",
+		},
+	}))
+	assert.Equal(t, genhighbay.BriefAction("none"), pageAction(a), "A's Start waits while C2's tests fail")
+	c2 := ready()
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, slices.ContainsFunc(workspace.Designing, func(row *genhighbay.WorkspaceChange) bool {
+		return row.ChangeID == a
+	}), "an agreed card has no Work row")
+	assert.Equal(t, genhighbay.BriefAction("start"), pageAction(a), "the agreed A's page offers A's Start on C2")
+	require.NoError(t, start(a, c2, nil), "the person starts the agreed A on C2")
+	assert.Equal(t, genhighbay.BriefAction("none"), pageAction(a), "A's own Start covers C2")
+	draft, err := cp.currentDraftWorkspace(guide)
+	require.NoError(t, err)
+	assert.Equal(t, string(c2), draft.started, "A's Start lets drafts read C2")
 
 	// A lands. Setup ends: D, saved before the merge, starts on the
 	// current commit with no setup strategy.
@@ -200,19 +252,19 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BriefAction("start"), saved.Action)
 	require.NotNil(t, saved.ScopeRecheck)
-	assert.Equal(t, [2]any{c1, genhighbay.SavedServiceRecheckKindOmit},
+	assert.Equal(t, [2]any{c2, genhighbay.SavedServiceRecheckKindOmit},
 		[2]any{saved.ScopeRecheck.Commit, saved.ScopeRecheck.Service.Kind()})
-	assertRefusalSays(t, start(d, c1, new(genhighbay.RepositoryStrategy("adopt_with_request"))), "unprocessable", establishedStrategyRefusal)
+	assertRefusalSays(t, start(d, c2, new(genhighbay.RepositoryStrategy("adopt_with_request"))), "unprocessable", establishedStrategyRefusal)
 	assertRefusalSays(t, start(d, c0, nil), "conflict", "The project commit changed.")
 	_, err = cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
-		Progress: "start", SubmissionKey: "3e2d9c4b-6f50-4b82-9dae-4f5a6b7c8d93", Commit: c1,
+		Progress: "start", SubmissionKey: "3e2d9c4b-6f50-4b82-9dae-4f5a6b7c8d93", Commit: c2,
 		Brief: "Add a returns report.", Attachments: []*genhighbay.TeamMessageAttachment{},
 	})
 	assertRefusalSays(t, err, "unprocessable", establishedWorkspaceRefusal)
 	_, err = cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: newOperationID()})
 	assertRefusalSays(t, err, "unprocessable", establishedWorkspaceRefusal)
 	before := len(architectNotices())
-	require.NoError(t, start(d, c1, nil))
+	require.NoError(t, start(d, c2, nil))
 	assert.Equal(t, []string{"wake:" + d}, architectNotices()[before:])
 	saved, err = cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: d})
 	require.NoError(t, err)

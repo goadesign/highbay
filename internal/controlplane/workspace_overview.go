@@ -106,16 +106,15 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 }
 
 // addProposalStart gives a proposal's Work row in first use its request's
-// delivery and, when the proposal was drafted on an earlier commit
-// (proposalStarts), the Start that the request's own page also offers.
+// delivery and, when the proposal was drafted on an earlier commit, the
+// Start that the request's own page also offers (cardStartAction).
 func (c *ControlPlane) addProposalStart(row *genhighbay.WorkspaceChange, reading adoptionReading) error {
 	brief, found, err := c.lookupOwnedBrief(c.team.Owner, row.ChangeID)
 	if err != nil || !found {
 		return err
 	}
 	row.Delivery = brief.deliveryResult()
-	if c.proposalStarts(brief, reading) && c.briefNextAction(brief, reading, nil) == "start" {
-		action := genhighbay.BriefAction("start")
+	if action := c.cardStartAction(brief, reading); action == "start" {
 		row.Action = &action
 	}
 	return nil

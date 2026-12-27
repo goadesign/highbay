@@ -33,9 +33,9 @@ const (
 // StartSavedRepositoryBrief authorizes design for the same saved request and
 // files, or with progress plan, only the Architect's planning while the tests
 // fail (planSavedRepositoryBrief). The owner can choose a different commit
-// while the project is in first use, including for a proposal whose checkout
-// moved (requireOwnStart). Once a change lands, a request the person only
-// saved or planned starts as an established request.
+// while the project is in first use, including for a Change Card whose
+// checkout moved (requireOwnStart). Once a change lands, a request the
+// person only saved or planned starts as an established request.
 func (c *ControlPlane) StartSavedRepositoryBrief(
 	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
 ) (*genhighbay.SubmittedBrief, error) {

@@ -636,8 +636,9 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 
 // briefResponse keeps the accepted request readable even if workspace
 // readiness cannot be observed. readiness yields the readiness its action
-// reflects, and runs only when that action depends on it. A proposal closes
-// the brief's actions.
+// reflects, and runs only when that action depends on it. A Change Card
+// closes the brief's actions except the Start its Work row also offers
+// (cardStartAction).
 func (c *ControlPlane) briefResponse(
 	ctx context.Context, brief briefRecord, readiness func() (adoptionReading, error),
 ) *genhighbay.SubmittedBrief {
@@ -651,6 +652,11 @@ func (c *ControlPlane) briefResponse(
 		stage = brief.changeStage(proposed)
 	}
 	var reading adoptionReading
+	if err == nil && proposed {
+		if reading, err = readiness(); err == nil {
+			action = c.cardStartAction(brief, reading)
+		}
+	}
 	if err == nil && !proposed {
 		var migration *genhighbay.RepositoryMigration
 		if briefNeedsMigration(brief) {

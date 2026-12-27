@@ -235,7 +235,7 @@ func (c *ControlPlane) setFirstUseScope(
 	if _, proposed, err := c.cards.load(changeID); err != nil {
 		return briefRecord{}, false, err
 	} else if proposed {
-		if err := c.admitProposalStart(ctx, brief); err != nil {
+		if err := c.admitCardStart(ctx, brief); err != nil {
 			return briefRecord{}, false, err
 		}
 	}
@@ -335,45 +335,6 @@ func (c *ControlPlane) setFirstUseScope(
 		brief.noteScopeChanged()
 	}
 	return brief, true, c.saveAcceptedRepositoryScope(brief)
-}
-
-// admitProposalStart admits the person's Start of brief, a request that
-// already has a proposal, only when proposalStarts allows it: the proposal
-// was drafted on an earlier commit while the project is in first use. The
-// Start then takes the first-use admission on this checkout and authorizes
-// the request's next draft here; the proposal keeps its revision. The caller
-// holds the workspace read lock and the card lock.
-func (c *ControlPlane) admitProposalStart(ctx context.Context, brief briefRecord) error {
-	established, err := c.firstUseEnded(ctx)
-	if err != nil {
-		return err
-	}
-	reading := adoptionReading{established: established}
-	if !established {
-		insp, target, err := c.inspectAdoption(ctx)
-		if err != nil {
-			return err
-		}
-		if reading, err = c.currentInspectedAdoption(insp, target); err != nil {
-			return err
-		}
-	}
-	if !c.proposalStarts(brief, reading) {
-		return genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
-	}
-	return nil
-}
-
-// proposalStarts reports whether the person's Start applies to brief, a
-// request with a proposal: in first use, outside a migration, when the
-// request's own Start does not cover the checkout in reading because its
-// proposal was drafted on an earlier commit (requireOwnStart). GetWorkspace
-// offers Start on the proposal's row by it and admitProposalStart admits
-// that Start by it.
-func (c *ControlPlane) proposalStarts(brief briefRecord, reading adoptionReading) bool {
-	return reading.adoption != nil && !briefNeedsMigration(brief) &&
-		(brief.Delivery == nil || brief.Delivery.Migration == nil) &&
-		!c.authorizedOn(brief, reading.migration, reading.checkout)
 }
 
 // retrySavedRepositoryCheck resumes an interrupted check for the existing
