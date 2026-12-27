@@ -3646,10 +3646,10 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await gateRequest("POST /build/set-aside", "wait-held");
   await evaluate(tab, `document.getElementById("build-set-aside-close").focus()`);
   await pressEnter(tab);
-  // While the request waits, its actions are unavailable, so closing takes
-  // focus to the Build heading.
-  await wait(`!(${setAsideDialog}) && !window.highbaySetAsideOpener.isConnected
-    && ((${actions}) === null || (${actions}).disabled) && document.activeElement === document.querySelector("main h1")`,
+  // While the request waits, its actions stay in place but disabled, so
+  // closing takes focus to the Build heading.
+  await wait(`!(${setAsideDialog}) && window.highbaySetAsideOpener === (${actions})
+    && window.highbaySetAsideOpener.disabled && document.activeElement === document.querySelector("main h1")`,
   "Closing the waiting Set aside did not take focus to the Build heading");
   await evaluate(tab, `(${openFile}).focus()`);
   await pressEnter(tab);
