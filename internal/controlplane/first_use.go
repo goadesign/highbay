@@ -153,8 +153,18 @@ func (c *ControlPlane) inspectFirstUseRepository(ctx context.Context) (repoclass
 // to start it on the current commit, as its page offers. ProposeChange and a
 // ReviseChange that carries a new draft ask it; an established project has
 // no first-use reading and passes.
+//
+// A new project (write_request) has no checkout for a Start to cover and runs
+// no project code: get_brief gives the Architect init_project, which ends
+// first use, and the person's page offers no Start. A request there that
+// nobody started, planned or saved passes. One that carries a Start or a plan
+// (Delivery), or that the person only saved, still needs its own Start here,
+// so a Start on another checkout never covers the new project.
 func (c *ControlPlane) requireOwnStart(brief briefRecord, reading adoptionReading) error {
 	if reading.adoption == nil || c.authorizedOn(brief, reading.migration, reading.checkout) {
+		return nil
+	}
+	if reading.adoption.NextAction == "write_request" && brief.Delivery == nil && !brief.savedOnly() {
 		return nil
 	}
 	return genhighbay.MakeConflict(errors.New(

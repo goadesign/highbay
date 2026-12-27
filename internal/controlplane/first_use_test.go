@@ -429,6 +429,51 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	assert.Nil(t, saved.ScopeRecheck, "only a request still waiting for its Start shows the recheck")
 }
 
+// TestOwnStartInANewProject checks the Start a new design needs in a new
+// project, a Git repository holding only documentation: none for a request
+// nobody started, planned or saved, whose next step is init_project, and the
+// request's own Start for one the person only saved or planned or started on
+// an earlier checkout. ProposeChange and ReviseChange ask the same rule.
+func TestOwnStartInANewProject(t *testing.T) {
+	t.Parallel()
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{"README.md": "# Library\n"})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "README.md")
+	adoptionTestGit(t, repo, "commit", "-m", "Notes")
+	cp := newControlPlane(t, Options{WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace})
+	reading, err := cp.readWorkspaceAdoption(user)
+	require.NoError(t, err)
+	require.NotNil(t, reading.adoption)
+	require.Equal(t, genhighbay.WorkspaceNextAction("write_request"), reading.adoption.NextAction)
+	earlier := reading.checkout
+	earlier.Class, earlier.Commit, earlier.Module = repoclass.ClassGoaOffPath, "0123456789abcdef0123456789abcdef01234567", "example.com/library"
+
+	cases := []struct {
+		name    string
+		brief   briefRecord
+		refused bool
+	}{
+		{name: "begun by the Architect", brief: briefRecord{}},
+		{name: "only saved", brief: briefRecord{OriginalSubmission: &briefSubmissionScope{Progress: "save"}}, refused: true},
+		{name: "only planned", brief: briefRecord{Delivery: &briefDelivery{Planning: true}}, refused: true},
+		{name: "started on an earlier checkout", brief: briefRecord{Delivery: &briefDelivery{DesignTarget: &earlier}}, refused: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.brief.ChangeID, tc.brief.Owner = "new-project-request", team.Owner
+			err := cp.requireOwnStart(tc.brief, reading)
+			if !tc.refused {
+				assert.NoError(t, err)
+				return
+			}
+			assertRefusalSays(t, err, "conflict", "the person has not started this request on the current commit")
+		})
+	}
+}
+
 // saveLandingFixture records one finished build whose recorded merge landed
 // agreed, built on commit, as Highbay saves a merge. With no agreement given
 // it lands a change the test never shows.
