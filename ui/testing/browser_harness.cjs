@@ -10400,6 +10400,13 @@ async function runMigrationScenario(dt, input, facts) {
   if (previewState.migration !== undefined || previewState.designing.length !== 0) {
     throw new Error("Opening the preview accepted work");
   }
+  // The tests passed, and the dependency check waits for the person's Start:
+  // Discover owes it and has saved none.
+  const testedBaseline = previewState.adoption?.baseline;
+  if (testedBaseline?.state !== "passed" || previewState.adoption.next_action !== "check_design_dependencies" ||
+      previewState.adoption.dependency_check !== undefined) {
+    throw new Error("Opening the preview claimed a dependency check: " + JSON.stringify(previewState.adoption));
+  }
   await evaluate(tab, `document.querySelector('.discover-preview [data-primary-action]').click()`);
   const standaloneStarted = await until(tab, `Boolean(document.querySelector('.repair-card')?.textContent.includes('Repository migration') &&
     Array.from(document.querySelectorAll('.repair-card button')).some((b) => b.textContent.trim() === 'Stop migration'))`);
@@ -10409,13 +10416,27 @@ async function runMigrationScenario(dt, input, facts) {
       standaloneState.designing.length !== 0) {
     throw new Error("Standalone migration created a feature or a premature brief");
   }
-  if (!await evaluate(tab, `(() => {
+  // The Start is the person's consent to resolve the commit's dependencies:
+  // Discover shows that check until it passes, then the tested baseline again.
+  const baselineKept = await until(tab, `(() => {
     const baseline = document.querySelector('.adoption-card > .adoption-head ~ .adoption-baseline');
     const output = baseline?.querySelector('button[data-variant="secondary"]');
     return output?.textContent.trim() === 'View check output' &&
       getComputedStyle(baseline).borderBlockStartWidth === '1px';
-  })()`)) {
-    throw new Error("A baseline below the repository heading did not keep its divider and secondary output button");
+  })()`);
+  const { adoption: startedAdoption } = await evaluate(tab, migrationOverview);
+  if (baselineKept.timed_out) {
+    throw new Error("A baseline below the repository heading did not keep its divider and secondary output button: " +
+      JSON.stringify({ next: startedAdoption.next_action, dependency: startedAdoption.dependency_check?.state }));
+  }
+  // The Start's dependency check passed on the tested commit: Discover owes
+  // none and shows no running or failed check. The baseline is the same test
+  // run, not a second one.
+  if (startedAdoption.next_action !== "send_request" || startedAdoption.dependency_check !== undefined ||
+      startedAdoption.repository.commit !== testedBaseline.commit ||
+      startedAdoption.baseline?.op_id !== testedBaseline.op_id || startedAdoption.baseline.commit !== testedBaseline.commit) {
+    throw new Error("Starting the migration did not check dependencies on the tested commit and keep its baseline: " +
+      JSON.stringify({ before: testedBaseline, after: startedAdoption }));
   }
   await captureBriefScreens(tab, input.capture_directory, "discover-standalone-started");
   await setViewport(tab, 1440, 900, false);
