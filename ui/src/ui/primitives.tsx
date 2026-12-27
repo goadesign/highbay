@@ -6,6 +6,13 @@ import React from "react";
 // the person to do here; "unavailable" means a lasting reason stops it.
 export type ActionAvailability = "available" | "reconnecting" | "unavailable";
 
+// RECONNECTING_NOTICE is the single wording shown when Highbay loses contact
+// with the server, shared by the page banner and active modal dialogs.
+export const RECONNECTING_NOTICE = {
+  heading: "Reconnecting to the Highbay server…",
+  detail: "Actions are paused until the page catches up.",
+} as const;
+
 // ActionControl is what decides whether a native button acts: the action's
 // availability, the person's own outstanding request, a caller's lasting
 // restriction (disabled) and a caller's local reason to wait (aria-disabled).

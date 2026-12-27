@@ -3925,7 +3925,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       staleCandidate: true,
     },
     canReload: true,
-    disabled: false,
+    availability: "available",
     onClose: () => {},
     onLoadMore: () => {},
     onReload: () => {},
@@ -3945,7 +3945,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       moduleDirectory: ".",
       files: [], source: null, loading: false, text, nextCursor, error: null, staleCandidate: false,
     },
-    canReload: false, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
+    canReload: false, availability: "available", onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
     onOpenFile: () => {}, onCloseFile: () => {},
   }));
   const firstPage = [
@@ -4034,7 +4034,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     announceStatus: () => {},
   });
   const sheetMarkup = () => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: sheet.state.diff, canReload: true, disabled: false, onClose: () => {}, onLoadMore: () => {},
+    diff: sheet.state.diff, canReload: true, availability: "available", onClose: () => {}, onLoadMore: () => {},
     onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }));
   const headings = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".saved-patch-file .saved-patch-path"),
@@ -4056,7 +4056,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   ], "only the module's folder comes off, once, and only saved files open");
   assert.equal(sheet.state.diff.text, nestedPatch, "the saved diff keeps Git's repository paths");
   assert.deepEqual(headings(renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: { ...sheet.state.diff, moduleDirectory: "." }, canReload: true, disabled: false,
+    diff: { ...sheet.state.diff, moduleDirectory: "." }, canReload: true, availability: "available",
     onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }))).slice(0, 2), [["svc/svc/a.go", null], ["svc/a.go", "svc/a.go"]], "a root module keeps the repository path");
   // A diff an earlier build saved proves no file names, so each file keeps
@@ -4581,7 +4581,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retainedDiffHtml = renderCleanupReview({
     ...cleanupMigration, state: "checkout_changed", cleanup: savedCleanup,
   }, retainedDiffProblem);
-  assert.match(retainedDiffHtml, /The saved diff is unavailable\.[\s\S]*>Restore diff<\/button>/);
+  assert.match(retainedDiffHtml, /The saved diff is unavailable\.[\s\S]*>Restore diff(?:<\/span>)?<\/button>/);
   assert.match(retainedDiffHtml, />Review files<\/button>/);
   const corruptDiffHtml = renderCleanupReview(cleanupMigration, retainedDiffProblem);
   assert.equal(Array.from(corruptDiffHtml.matchAll(/The saved diff is unavailable\./g)).length, 1);
@@ -7041,7 +7041,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   } });
   await new Promise((resolve) => setImmediate(resolve));
   const cleanupMarkup = () => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: cleanupSheet.state.diff, canReload: true, disabled: false, onClose: () => {}, onLoadMore: () => {},
+    diff: cleanupSheet.state.diff, canReload: true, availability: "available", onClose: () => {}, onLoadMore: () => {},
     onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }));
   assert.equal(JSDOM.fragment(cleanupMarkup()).querySelector("button[data-patch-file]")?.dataset.patchFile, "cmd/legacy/main.go");
@@ -7060,7 +7060,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(ctrlCalls[2].op, "get_verification");
   assert.equal(ctrlCalls[2].payload.run_id, storyRunID);
   assert.match(renderToStaticMarkup(React.createElement(CleanupStoryReportDialog, {
-    report: ctrl.state.storyReport, disabled: false, onClose: () => {}, onRetry: () => {},
+    report: ctrl.state.storyReport, availability: "available", onClose: () => {}, onRetry: () => {},
   })), /The saved version is unavailable\.[\s\S]*Try again/);
   ctrl.retryCleanupStoryReport();
   await new Promise((resolve) => setImmediate(resolve));
@@ -23070,6 +23070,155 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         const zMention = zOf("team.css", /\.channel-mention-menu\s*\{[^}]*z-index:\s*(\d+)/);
         assert.ok(zDp < zTop && zTop < zPhoneTerm && zPhoneTerm < zQuickMsg && zQuickMsg < zMention,
           `expected z-index order dp(${zDp}) < top(${zTop}) < phoneTerminal(${zPhoneTerm}) < quickMessage(${zQuickMsg}) < mentionMenu(${zMention})`);
+        // Single-source reconnect copy and no-repeat CSS rule preserving measured height on close.
+        const overlaysSrc = fs.readFileSync(path.join(dirname, "src/workspace-overlays.tsx"), "utf8");
+        const dialogSrc = fs.readFileSync(path.join(dirname, "src/ui/dialog.tsx"), "utf8");
+        const primitivesCss = fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8");
+        assert.ok(overlaysSrc.includes("RECONNECTING_NOTICE") && !overlaysSrc.includes("Reconnecting to the Highbay server"),
+          "WorkspaceNotices reads reconnect copy from RECONNECTING_NOTICE");
+        assert.ok(dialogSrc.includes("RECONNECTING_NOTICE") && !dialogSrc.includes("Reconnecting to the Highbay server"),
+          "ModalDialog reads reconnect copy from RECONNECTING_NOTICE");
+        assert.match(primitivesCss,
+          /body:has\(dialog\.highbay-modal\[open\] \.highbay-modal-status\) #highbay-workspace-notices \.recovery-banner\[data-tone="reconnecting"\]\s*\{\s*visibility:\s*hidden;\s*\}/,
+          "open modal with reconnect status hides background reconnect banner via visibility:hidden to prevent visual repeat and layout shift on close");
+
+        // SupportInfo, CleanupStoryReportDialog, and RepairDiffDialog share
+        // temporary (reconnecting) vs lasting (unavailable) semantics, keep
+        // focus during transient reconnect, keep local copy/read/close controls
+        // usable, and omit modal reconnect status when read-only.
+        const dialogRuntime = {
+          window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
+          IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask, TextEncoder, TextDecoder,
+        };
+        const prevDialogGlobals = Object.fromEntries(Object.keys(dialogRuntime).map((k) => [k, globalThis[k]]));
+        Object.assign(globalThis, dialogRuntime);
+        const origShowModal = dom.window.HTMLDialogElement.prototype.showModal;
+        const origDialogClose = dom.window.HTMLDialogElement.prototype.close;
+        dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+        dom.window.HTMLDialogElement.prototype.close = function close() {
+          this.removeAttribute("open");
+          this.dispatchEvent(new dom.window.Event("close"));
+        };
+        const modalHost = dom.window.document.createElement("div");
+        dom.window.document.body.appendChild(modalHost);
+        const modalRoot = createRoot(modalHost);
+        try {
+          const { SupportInfo } = bundleChannelModule("src/features/project/support-info.tsx", new Map(), dialogRuntime);
+          const { CleanupStoryReportDialog } = bundleChannelModule("src/features/project/migration-panel.tsx", new Map(), dialogRuntime);
+          const { RepairDiffDialog } = bundleChannelModule("src/features/project/test-repair-panel.tsx", new Map(), dialogRuntime);
+          const btnNamed = (dlg, text) => Array.from(dlg.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
+
+          // 1. SupportInfo: Refresh pauses with focus preserved; Copy & Close stay usable; dismiss/reopen works.
+          let supportRefreshes = 0, supportCloses = 0;
+          const renderSupport = (open, availability) => React.act(() => modalRoot.render(React.createElement(SupportInfo, {
+            open, availability,
+            session: { project_name: "Demo", version: "1.0.0" },
+            workspace: { target_branch: "main", designing: [], waiting: [], waiting_agreements: [], preparing_agreements: [], team: { roles: [] } },
+            changes: [], traces: [], refreshing: false, refreshed: false, error: null,
+            onClose: () => { supportCloses++; }, onRefresh: () => { supportRefreshes++; },
+          })));
+          await renderSupport(true, "available");
+          let supportDlg = dom.window.document.getElementById("workspace-support");
+          assert.equal(Boolean(supportDlg.querySelector(".highbay-modal-status")), false);
+          const refreshBtn = btnNamed(supportDlg, "Refresh operations");
+          refreshBtn.focus();
+          await renderSupport(true, "reconnecting");
+          supportDlg = dom.window.document.getElementById("workspace-support");
+          assert.match(supportDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to the Highbay server…/);
+          assert.equal(dom.window.document.activeElement, refreshBtn, "SupportInfo Refresh keeps focus on transient reconnect");
+          assert.equal(refreshBtn.disabled, false);
+          assert.equal(refreshBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => refreshBtn.click());
+          assert.equal(supportRefreshes, 0, "reconnecting Refresh ignores presses");
+          const copyBtn = btnNamed(supportDlg, "Copy support info");
+          assert.equal(copyBtn.disabled, false, "Copy support info stays usable during reconnect");
+          assert.equal(btnNamed(supportDlg, "Close").disabled, false, "Close stays usable during reconnect");
+          await React.act(() => btnNamed(supportDlg, "Close").click());
+          assert.equal(supportCloses, 1, "SupportInfo dismisses during reconnect");
+          await renderSupport(false, "reconnecting");
+          await renderSupport(true, "available");
+          supportDlg = dom.window.document.getElementById("workspace-support");
+          assert.equal(Boolean(supportDlg.querySelector(".highbay-modal-status")), false, "reopened healthy SupportInfo clears status");
+          await React.act(() => btnNamed(supportDlg, "Refresh operations").click());
+          assert.equal(supportRefreshes, 1, "Refresh runs again after recovery");
+          await renderSupport(true, "unavailable");
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-support"), "Refresh operations").disabled, true,
+            "lasting unavailability disables Refresh natively");
+
+          // 2. CleanupStoryReportDialog: retryable error shows status & preserves focus; read-only report omits status.
+          let storyRetries = 0, storyCloses = 0;
+          const renderStory = (open, availability, report) => React.act(() => modalRoot.render(React.createElement(CleanupStoryReportDialog, {
+            open, availability, report: { open, ...report },
+            onClose: () => { storyCloses++; }, onRetry: () => { storyRetries++; },
+          })));
+          const retryableErr = { loading: false, runID: "run-1", run: null, error: { message: "Temporary failure", retryable: true } };
+          await renderStory(true, "available", retryableErr);
+          let storyDlg = dom.window.document.getElementById("workspace-cleanup-story-report");
+          const storyTry = btnNamed(storyDlg, "Try again");
+          storyTry.focus();
+          await renderStory(true, "reconnecting", retryableErr);
+          storyDlg = dom.window.document.getElementById("workspace-cleanup-story-report");
+          assert.match(storyDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to the Highbay server…/);
+          assert.equal(dom.window.document.activeElement, storyTry, "CleanupStoryReportDialog Try again keeps focus on reconnect");
+          assert.equal(storyTry.disabled, false);
+          assert.equal(storyTry.getAttribute("aria-disabled"), "true");
+          await React.act(() => storyTry.click());
+          assert.equal(storyRetries, 0);
+          await React.act(() => btnNamed(storyDlg, "Close").click());
+          assert.equal(storyCloses, 1);
+          await renderStory(false, "reconnecting", retryableErr);
+          await renderStory(true, "unavailable", retryableErr);
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-cleanup-story-report"), "Try again").disabled, true,
+            "lasting unavailability disables Story Try again natively");
+          await renderStory(true, "reconnecting", { loading: false, runID: "run-1", run: null, error: null });
+          assert.equal(Boolean(dom.window.document.getElementById("workspace-cleanup-story-report").querySelector(".highbay-modal-status")), false,
+            "read-only CleanupStoryReportDialog omits modal reconnect status so page notice stays visible");
+
+          // 3. RepairDiffDialog: Load more pauses with focus preserved while Files/Raw/Close stay usable; read-only omits status.
+          let diffLoads = 0, diffCloses = 0;
+          const baseDiff = {
+            open: true, kind: "repair", subjectID: "rep-1", candidateCommit: "a".repeat(40), checkOpID: "1".repeat(32),
+            moduleDirectory: ".", files: [], source: null, loading: false,
+            text: "diff --git a/a.go b/a.go\n@@ -1 +1 @@\n-old\n+new\n", nextCursor: "cur-2", error: null, staleCandidate: false,
+          };
+          const renderDiff = (diff, availability) => React.act(() => modalRoot.render(React.createElement(RepairDiffDialog, {
+            diff, canReload: true, availability,
+            onClose: () => { diffCloses++; }, onLoadMore: () => { diffLoads++; },
+            onReload: () => {}, onRetry: () => {}, onRestore: () => {}, onRead: () => {}, onRefresh: () => {},
+            onOpenFile: () => {}, onCloseFile: () => {},
+          })));
+          await renderDiff(baseDiff, "available");
+          let diffDlg = dom.window.document.getElementById("workspace-repair-diff");
+          const loadMoreBtn = btnNamed(diffDlg, "Load more diff");
+          loadMoreBtn.focus();
+          await renderDiff(baseDiff, "reconnecting");
+          diffDlg = dom.window.document.getElementById("workspace-repair-diff");
+          assert.match(diffDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to the Highbay server…/);
+          assert.equal(dom.window.document.activeElement, loadMoreBtn, "RepairDiffDialog Load more keeps focus on reconnect");
+          assert.equal(loadMoreBtn.disabled, false);
+          assert.equal(loadMoreBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => loadMoreBtn.click());
+          assert.equal(diffLoads, 0);
+          const rawBtn = btnNamed(diffDlg, "Raw");
+          assert.equal(rawBtn.disabled, false, "local Raw switch stays usable during reconnect");
+          await React.act(() => rawBtn.click());
+          assert.equal(rawBtn.getAttribute("aria-pressed"), "true", "local Files/Raw toggle acts during reconnect");
+          await React.act(() => btnNamed(diffDlg, "Close").click());
+          assert.equal(diffCloses, 1);
+          await renderDiff({ ...baseDiff, open: false }, "reconnecting");
+          await renderDiff(baseDiff, "unavailable");
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-repair-diff"), "Load more diff").disabled, true,
+            "lasting unavailability disables Load more diff natively");
+          await renderDiff({ ...baseDiff, nextCursor: undefined }, "reconnecting");
+          assert.equal(Boolean(dom.window.document.getElementById("workspace-repair-diff").querySelector(".highbay-modal-status")), false,
+            "read-only RepairDiffDialog without server actions omits modal reconnect status");
+        } finally {
+          await React.act(() => modalRoot.unmount());
+          modalHost.remove();
+          dom.window.HTMLDialogElement.prototype.showModal = origShowModal;
+          dom.window.HTMLDialogElement.prototype.close = origDialogClose;
+          Object.assign(globalThis, prevDialogGlobals);
+        }
       } finally {
         barHost.remove();
       }

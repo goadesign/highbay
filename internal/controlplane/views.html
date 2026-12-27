@@ -856,6 +856,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   #highbay-workspace-notices:has(> :not(.recovery-banner[data-tone=reconnecting])) {
     padding: .35rem 1rem 0;
   }
+  body:has(dialog.highbay-modal[open] .highbay-modal-status) #highbay-workspace-notices .recovery-banner[data-tone=reconnecting] {
+    visibility: hidden;
+  }
   #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-top {
     flex: 0 1 auto;
     min-block-size: 0;
@@ -39905,7 +39908,10 @@ return found !== void 0 && (found.blocker.kind === "needs_attention" || slice.st
 
 var import_react34 = __toESM(require_react());
 
-var import_jsx_runtime = __toESM(require_jsx_runtime());
+var import_jsx_runtime = __toESM(require_jsx_runtime()), RECONNECTING_NOTICE = {
+heading: "Reconnecting to the Highbay server\u2026",
+detail: "Actions are paused until the page catches up."
+};
 function Button(props) {
 let {
 variant = "default",
@@ -40133,9 +40139,9 @@ children: "Close"
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "highbay-modal-body", ref: bodyRef, children }),
 open2 && availability === "reconnecting" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "highbay-modal-status", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
+/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: RECONNECTING_NOTICE.heading }),
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: "Actions are paused until the page catches up." })
+/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: RECONNECTING_NOTICE.detail })
 ] }) : null,
 footer !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "highbay-modal-footer", children: footer }) : null
 ] }) })
@@ -131726,6 +131732,7 @@ read,
 commit,
 versionLabel,
 disabled,
+availability,
 focusOnRemoval,
 onReopen,
 onRetry,
@@ -131742,7 +131749,7 @@ versionLabel,
 read.status === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { role: "status", children: "Reading the complete file\u2026" }) : null,
 read.status === "stale" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { role: "status", children: "This file no longer belongs to the current review." }),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", disabled, onClick: onReopen, children: "Reopen current review" })
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onReopen, children: "Reopen current review" })
 ] }) : null,
 read.status === "ready" && lines !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 SourceCode,
@@ -131754,12 +131761,13 @@ lines: lines.map((line, index2) => ({ text: line, number: index2 + 1 }))
 ) : null,
 omission === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: omission === "too_large" ? "This version is too large to show here." : "Highbay can show regular text files here." }),
 read.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "workspace-error", role: "alert", children: read.message }) : null,
-read.status === "unavailable" && read.retryable ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", disabled, onClick: onRetry, children: "Try again" }) : null,
+read.status === "unavailable" && read.retryable ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onRetry, children: "Try again" }) : null,
 unavailable && onOpenSavedDiff !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 Button,
 {
 ref: focusOnRemoval,
 variant: "secondary",
+availability,
 disabled,
 onClick: (event) => onOpenSavedDiff(event.currentTarget),
 children: "Open saved diff"
@@ -132050,14 +132058,26 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard ".concat(workNam
 }
 );
 }
-function ReviewDiffNotice({ ref, problem, disabled, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }) {
+function ReviewDiffNotice({ ref, problem, disabled, availability, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }) {
 let { action, message } = problem, restoring = action === "restoring";
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Alert, { variant: "warning", "data-hide-behind-diff": hideBehindDiff || void 0, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "repair-alert-row", ref, children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("span", { children: [
 message,
 action === "restore" && canReviewFiles ? " You can still review individual files." : null
 ] }),
-action === "restore" || restoring ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled: disabled || restoring, "data-checked-diff-action": !0, onClick: onRestore, children: restoring ? "Restoring diff\u2026" : "Restore diff" }) : action === "read" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled, "data-checked-diff-action": !0, onClick: onRead, children: "Check restored diff" }) : action === "refresh" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Refresh review" }) : null
+action === "restore" || restoring ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+disabled,
+busy: restoring,
+busyLabel: "Restoring diff\u2026",
+"data-checked-diff-action": !0,
+onClick: onRestore,
+children: "Restore diff"
+}
+) : action === "read" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, disabled, "data-checked-diff-action": !0, onClick: onRead, children: "Check restored diff" }) : action === "refresh" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onRefresh, children: "Refresh review" }) : null
 ] }) });
 }
 function RepairDiffDialog({
@@ -132065,7 +132085,7 @@ diff,
 dependencyUpdate = !1,
 diffProblem,
 canReload,
-disabled,
+availability,
 onClose,
 onLoadMore,
 onReload,
@@ -132100,7 +132120,7 @@ return;
 let place = patchPlace.current;
 patchPlace.current = void 0, place !== void 0 && (body !== null && (body.scrollTop = place.scrollTop), place.opener instanceof HTMLElement && place.opener.isConnected && place.opener.focus({ preventScroll: !0 }));
 }, [openPath]);
-let title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix";
+let title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix", initialError = error62 !== null && !stale && source === null && diff.nextCursor === void 0, canLoadMore = !stale && source === null && diff.nextCursor !== void 0 && error62 === null, hasServerAction = continuationFailed && canRetry || stale && canReload || initialError && canRetry || problem !== void 0 && problem.action !== "files" || canLoadMore || !stale && source !== null && (source.read.status === "stale" || source.read.status === "unavailable" && source.read.retryable);
 function focusHeadingBefore(action) {
 return () => {
 headingRef.current?.focus({ preventScroll: !0 }), action();
@@ -132113,13 +132133,14 @@ id: "workspace-repair-diff",
 open: diff.open,
 title,
 variant: "sheet",
+availability: hasServerAction ? availability : void 0,
 onClose,
 returnFocusTo: reviewReturnFocus,
 bodyRef,
 headingRef,
 footer: continuationFailed ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "adoption-actions", ref: recoverFocus, children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled, onClick: focusHeadingBefore(onRetry), children: "Try again" }) : null,
+canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, onClick: focusHeadingBefore(onRetry), children: "Try again" }) : null,
 errorDetails
 ] }) : void 0,
 children: [
@@ -132130,11 +132151,30 @@ commitLabel,
 ] }),
 stale ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "repair-alert-row", ref: recoverFocus, children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { children: "This saved diff is out of date." }),
-canReload ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { ref: recoverFocus, variant: "secondary", disabled: disabled || diff.loading, onClick: focusHeadingBefore(onReload), children: "Reload current diff" }) : null
+canReload ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+ref: recoverFocus,
+variant: "secondary",
+availability,
+busy: diff.loading,
+onClick: focusHeadingBefore(onReload),
+children: "Reload current diff"
+}
+) : null
 ] }) }) : null,
-error62 !== null && !stale && source === null && diff.nextCursor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
+initialError ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: focusHeadingBefore(onRetry), children: "Try again" }) }) : null,
+canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: diff.loading,
+onClick: focusHeadingBefore(onRetry),
+children: "Try again"
+}
+) }) : null,
 errorDetails
 ] }) : null,
 problem === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
@@ -132143,7 +132183,7 @@ ReviewDiffNotice,
 {
 ref: recoverFocus,
 problem,
-disabled,
+availability,
 onRestore: focusHeadingBefore(onRestore),
 onRead: focusHeadingBefore(onRead),
 onRefresh: focusHeadingBefore(onRefresh)
@@ -132170,7 +132210,7 @@ stale || source === null ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)
 CheckedFileSourceContent,
 {
 read: source.read,
-disabled,
+availability,
 onReopen: focusHeadingBefore(onReload),
 onRetry: () => {
 backRef.current?.focus({ preventScroll: !0 }), onOpenFile(source.file.path);
@@ -132181,7 +132221,17 @@ onOpenSavedDiff: void 0
 }
 )
 ] }),
-!stale && source === null && diff.nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: focusHeadingBefore(onLoadMore), children: diff.loading ? "Loading\u2026" : "Load more diff" }) }) : null
+canLoadMore ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: diff.loading,
+busyLabel: "Loading\u2026",
+onClick: focusHeadingBefore(onLoadMore),
+children: "Load more diff"
+}
+) }) : null
 ]
 }
 );
@@ -132549,8 +132599,8 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard cleanup"
 }
 );
 }
-function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }) {
-let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit), headingRef = (0, import_react54.useRef)(null);
+function CleanupStoryReportDialog({ report, availability, onClose, onRetry }) {
+let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit), headingRef = (0, import_react54.useRef)(null), canRetry = !report.loading && report.error !== null && report.error.retryable;
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 ModalDialog,
 {
@@ -132558,11 +132608,12 @@ id: "workspace-cleanup-story-report",
 open: report.open,
 title: "Migration Story verification",
 variant: "sheet",
+availability: canRetry ? availability : void 0,
 onClose,
 headingRef,
 children: report.loading ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { role: "status", children: "Loading verification report\u2026" }) : report.error !== null ? /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "workspace-error", role: "alert", children: report.error.message }),
-report.error.retryable ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(Button, { variant: "secondary", disabled, onClick: () => {
+report.error.retryable ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(Button, { variant: "secondary", availability, onClick: () => {
 headingRef.current?.focus({ preventScroll: !0 }), onRetry();
 }, children: "Try again" }) }) : null
 ] }) : run === null ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "adoption-baseline-copy", children: "No verification report was returned for this run." }) : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "repair-evidence", children: [
@@ -133138,7 +133189,7 @@ return failure2.status === 404 || failure2.status === 409;
 
 var import_react58 = __toESM(require_react());
 var import_jsx_runtime84 = __toESM(require_jsx_runtime());
-function SupportInfo({ open: open2, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error: error62, disabled, onClose, onRefresh }) {
+function SupportInfo({ open: open2, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error: error62, availability, onClose, onRefresh }) {
 let [copyResult, setCopyResult] = (0, import_react58.useState)(), included = workspace.open_build?.target_progress?.target.agreements ?? [], waiting = new Set([...workspace.waiting_agreements, ...workspace.preparing_agreements].map((item) => item.change_id)), active = /* @__PURE__ */ new Set([...workspace.designing.map((item) => item.change_id), ...included.map((item) => item.change_id), ...waiting]), bands = [
 included.length > 0 ? "".concat(included.length, " in build") : "",
 workspace.designing.length > 0 ? "".concat(workspace.designing.length, " designing") : "",
@@ -133168,14 +133219,24 @@ await navigator.clipboard.writeText(report.join("\n")), setCopyResult("Support i
 setCopyResult("Clipboard unavailable. Select and copy the support info below.");
 }
 }
-return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(ModalDialog, { id: "workspace-support", variant: "sheet", open: open2, title: "Support info", onClose: () => {
+return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(ModalDialog, { id: "workspace-support", variant: "sheet", open: open2, title: "Support info", availability, onClose: () => {
 setCopyResult(void 0), onClose();
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", onClick: () => void copy(), children: "Copy support info" }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "ghost", disabled: disabled || refreshing, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+Button,
+{
+variant: "ghost",
+availability,
+busy: refreshing,
+busyLabel: "Refreshing\u2026",
+onClick: () => {
 setCopyResult(void 0), onRefresh();
-}, children: refreshing ? "Refreshing\u2026" : "Refresh operations" })
+},
+children: "Refresh operations"
+}
+)
 ] }),
 copyResult === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { role: "status", children: copyResult }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("dl", { className: "support-facts", "aria-label": "Project status", children: facts.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { children: [
@@ -135579,8 +135640,8 @@ readBlocked && readError.workspaceReplaced ? /* @__PURE__ */ (0, import_jsx_runt
 ". Restore the original folder if prompted."
 ] })
 ] }) : readBlocked && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "recovery-banner", "data-tone": "reconnecting", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: "Actions are paused until the page catches up." })
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("strong", { children: RECONNECTING_NOTICE.heading }),
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: RECONNECTING_NOTICE.detail })
 ] }) : null,
 otherProject !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { id: "highbay-pending-link", className: "recovery-notice recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("p", { children: [
@@ -135849,7 +135910,7 @@ diff,
 dependencyUpdate: update,
 diffProblem,
 canReload: diff.subjectID !== null && (diffProblem !== void 0 || adoption.canOpenCandidateDiff(diff.kind, diff.subjectID)),
-disabled,
+availability: actionAvailability,
 onClose: adoption.closeRepairDiff,
 onLoadMore: adoption.loadMoreRepairDiff,
 onReload: adoption.reloadRepairDiff,
@@ -135869,7 +135930,7 @@ onCloseFile: adoption.closeDiffFile
 CleanupStoryReportDialog,
 {
 report: adoption.state.storyReport,
-disabled,
+availability: actionAvailability,
 onClose: adoption.closeCleanupStoryReport,
 onRetry: adoption.retryCleanupStoryReport
 }
@@ -136048,7 +136109,7 @@ traces: companionState.traces,
 refreshing: companionState.supportRefreshing,
 refreshed: companionState.supportRefreshed,
 error: companionState.supportError,
-disabled,
+availability: actionAvailability,
 onClose: () => {
 companionState.supportOpen = !1, onRender();
 },

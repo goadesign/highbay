@@ -1,7 +1,9 @@
 // Migrate-first workflow status, owner-approved isolated legacy cleanup review,
 // and exact accepted-migration Story verification report sheet for Discover.
 import React, { useId, useRef } from "react";
-import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink, useFocusOnRemoval } from "../../ui";
+import {
+  Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink, useFocusOnRemoval, type ActionAvailability,
+} from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
 import type { RepositoryInspection, RepositoryMigration, RunningRepositoryCheck } from "../../types";
@@ -549,18 +551,19 @@ export function RepositoryMigrationPanel({
 
 export interface CleanupStoryReportDialogProps {
   report: CleanupStoryReportState;
-  disabled: boolean;
+  availability: ActionAvailability;
   onClose: () => void;
   onRetry: () => void;
 }
 
 // CleanupStoryReportDialog displays the accepted migration Story verification
 // run returned by get_verification for one legacy cleanup candidate.
-export function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }: CleanupStoryReportDialogProps) {
+export function CleanupStoryReportDialog({ report, availability, onClose, onRetry }: CleanupStoryReportDialogProps) {
   const run = report.run;
   const candidateShort = shortCommit(run?.candidate_commit);
   const suiteShort = shortCommit(run?.suite_commit);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const canRetry = !report.loading && report.error !== null && report.error.retryable;
 
   return (
     <ModalDialog
@@ -568,6 +571,7 @@ export function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }:
       open={report.open}
       title="Migration Story verification"
       variant="sheet"
+      availability={canRetry ? availability : undefined}
       onClose={onClose}
       headingRef={headingRef}
     >
@@ -578,7 +582,7 @@ export function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }:
           <p className="workspace-error" role="alert">{report.error.message}</p>
           {report.error.retryable ? (
             <div className="adoption-actions">
-              <Button variant="secondary" disabled={disabled} onClick={() => {
+              <Button variant="secondary" availability={availability} onClick={() => {
                 headingRef.current?.focus({ preventScroll: true });
                 onRetry();
               }}>Try again</Button>

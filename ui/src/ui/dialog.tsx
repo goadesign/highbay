@@ -5,7 +5,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, type ActionAvailability } from "./primitives";
+import { Button, RECONNECTING_NOTICE, type ActionAvailability } from "./primitives";
 
 const DialogPortalContext = createContext<HTMLDialogElement | undefined>(undefined);
 
@@ -272,8 +272,8 @@ export function ModalDialog({
           <div className="highbay-modal-body" ref={bodyRef}>{children}</div>
           {open && availability === "reconnecting" ? (
             <p className="highbay-modal-status" role="status">
-              <strong>Reconnecting to the Highbay server…</strong>{" "}
-              <span>Actions are paused until the page catches up.</span>
+              <strong>{RECONNECTING_NOTICE.heading}</strong>{" "}
+              <span>{RECONNECTING_NOTICE.detail}</span>
             </p>
           ) : null}
           {footer !== undefined ? <div className="highbay-modal-footer">{footer}</div> : null}

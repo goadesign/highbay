@@ -2,14 +2,15 @@
 import React from "react";
 import { displayFilePath } from "../../domain/file-paths";
 import { shortCommit } from "../../domain/adoption";
-import { Button, SourceCode } from "../../ui";
+import { Button, SourceCode, type ActionAvailability } from "../../ui";
 import type { CheckedFileSourceRead } from "../../domain/test-repair";
 
 interface CheckedFileSourceContentProps {
   read: CheckedFileSourceRead;
   commit: string | undefined;
   versionLabel: string;
-  disabled: boolean;
+  disabled?: boolean;
+  availability?: ActionAvailability;
   focusOnRemoval?: React.RefCallback<HTMLElement>;
   onReopen: () => void;
   onRetry: () => void;
@@ -18,7 +19,7 @@ interface CheckedFileSourceContentProps {
 
 // CheckedFileSourceContent preserves exact text and identifies the version even
 // when a file cannot be displayed. The parent pane owns Back and Escape.
-export function CheckedFileSourceContent({ read, commit, versionLabel, disabled, focusOnRemoval,
+export function CheckedFileSourceContent({ read, commit, versionLabel, disabled, availability, focusOnRemoval,
   onReopen, onRetry, onOpenSavedDiff }: CheckedFileSourceContentProps) {
   const version = read.status === "ready" ? read.file.commit : commit;
   const text = read.status === "ready" && read.file.content.type === "text" ? read.file.content.value : undefined;
@@ -39,7 +40,7 @@ export function CheckedFileSourceContent({ read, commit, versionLabel, disabled,
         {read.status === "stale" ? (
           <>
             <p role="status">This file no longer belongs to the current review.</p>
-            <Button variant="secondary" disabled={disabled} onClick={onReopen}>Reopen current review</Button>
+            <Button variant="secondary" availability={availability} disabled={disabled} onClick={onReopen}>Reopen current review</Button>
           </>
         ) : null}
         {read.status === "ready" && lines !== undefined ? (
@@ -51,10 +52,10 @@ export function CheckedFileSourceContent({ read, commit, versionLabel, disabled,
         )}
         {read.status === "unavailable" ? <p className="workspace-error" role="alert">{read.message}</p> : null}
         {read.status === "unavailable" && read.retryable ? (
-          <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
+          <Button variant="secondary" availability={availability} disabled={disabled} onClick={onRetry}>Try again</Button>
         ) : null}
         {unavailable && onOpenSavedDiff !== undefined ? (
-          <Button ref={focusOnRemoval} variant="secondary" disabled={disabled}
+          <Button ref={focusOnRemoval} variant="secondary" availability={availability} disabled={disabled}
             onClick={(event) => onOpenSavedDiff(event.currentTarget)}>Open saved diff</Button>
         ) : null}
       </div>

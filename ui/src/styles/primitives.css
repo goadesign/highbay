@@ -52,6 +52,10 @@
 #highbay-workspace-bar { flex: 0 0 auto; }
 #highbay-workspace-notices { flex: 0 1 auto; min-block-size: 0; max-block-size: 45dvh; overflow-y: auto; padding: 0; }
 #highbay-workspace-notices:has(> :not(.recovery-banner[data-tone="reconnecting"])) { padding: 0.35rem 1rem 0; }
+/* While an open modal renders its own reconnect status strip, keep the page
+   banner's measured box height so --topbar-h never shifts on close, without
+   visually repeating the notice or letting the dialog cut through it. */
+body:has(dialog.highbay-modal[open] .highbay-modal-status) #highbay-workspace-notices .recovery-banner[data-tone="reconnecting"] { visibility: hidden; }
 #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) > #highbay-workspace-top { flex: 0 1 auto; min-block-size: 0; }
 #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) #highbay-workspace-notices { max-block-size: none; }
 #highbay-workspace-view { display: flex; flex: 1 1 auto; flex-direction: column; min-block-size: 0; }

@@ -21,7 +21,7 @@ import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
-  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
+  RECONNECTING_NOTICE, Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
@@ -92,8 +92,8 @@ export function WorkspaceNotices({
         </div>
       ) : readBlocked && !uiBuildChanged ? (
         <div className="recovery-banner" data-tone="reconnecting" role="status">
-          <strong>Reconnecting to the Highbay server…</strong>
-          <span>Actions are paused until the page catches up.</span>
+          <strong>{RECONNECTING_NOTICE.heading}</strong>
+          <span>{RECONNECTING_NOTICE.detail}</span>
         </div>
       ) : null}
       {otherProject !== undefined ? (
@@ -451,7 +451,7 @@ export function WorkspaceOverlays({
         diffProblem={diffProblem}
         canReload={diff.subjectID !== null &&
           (diffProblem !== undefined || adoption.canOpenCandidateDiff(diff.kind, diff.subjectID))}
-        disabled={disabled}
+        availability={actionAvailability}
         onClose={adoption.closeRepairDiff}
         onLoadMore={adoption.loadMoreRepairDiff}
         onReload={adoption.reloadRepairDiff}
@@ -468,7 +468,7 @@ export function WorkspaceOverlays({
       />
       <CleanupStoryReportDialog
         report={adoption.state.storyReport}
-        disabled={disabled}
+        availability={actionAvailability}
         onClose={adoption.closeCleanupStoryReport}
         onRetry={adoption.retryCleanupStoryReport}
       />
@@ -617,7 +617,7 @@ export function WorkspaceOverlays({
         refreshing={companionState.supportRefreshing}
         refreshed={companionState.supportRefreshed}
         error={companionState.supportError}
-        disabled={disabled}
+        availability={actionAvailability}
         onClose={() => { companionState.supportOpen = false; onRender(); }}
         onRefresh={() => void companion.readSupport(true)}
       />

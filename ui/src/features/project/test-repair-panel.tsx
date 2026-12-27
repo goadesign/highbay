@@ -1,7 +1,9 @@
 // Isolated baseline test repair status, candidate review evidence, owner
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
-import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, TechnicalDetails, useFocusOnRemoval } from "../../ui";
+import {
+  Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, TechnicalDetails, useFocusOnRemoval, type ActionAvailability,
+} from "../../ui";
 import type { RepairCheck, TestRepair } from "../../types";
 import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
 import { SavedPatch } from "./saved-patch";
@@ -408,7 +410,7 @@ export interface RepairDiffDialogProps {
   dependencyUpdate?: boolean;
   diffProblem?: ReviewDiffProblem;
   canReload: boolean;
-  disabled: boolean;
+  availability: ActionAvailability;
   onClose: () => void;
   onLoadMore: () => void;
   onReload: () => void;
@@ -421,10 +423,11 @@ export interface RepairDiffDialogProps {
 }
 
 // ReviewDiffNotice gives the exact checked review one applicable recovery action.
-export function ReviewDiffNotice({ ref, problem, disabled, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }: {
+export function ReviewDiffNotice({ ref, problem, disabled, availability, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }: {
   ref: React.RefCallback<HTMLElement>;
   problem: ReviewDiffProblem;
-  disabled: boolean;
+  disabled?: boolean;
+  availability?: ActionAvailability;
   // Keep the card action available as an opener until the native dialog opens.
   hideBehindDiff?: boolean;
   canReviewFiles?: boolean;
@@ -439,13 +442,16 @@ export function ReviewDiffNotice({ ref, problem, disabled, hideBehindDiff, canRe
       <div className="repair-alert-row" ref={ref}>
         <span>{message}{action === "restore" && canReviewFiles ? " You can still review individual files." : null}</span>
         {action === "restore" || restoring ? (
-          <Button variant="secondary" disabled={disabled || restoring} data-checked-diff-action onClick={onRestore}>
-            {restoring ? "Restoring diff…" : "Restore diff"}
+          <Button variant="secondary" availability={availability} disabled={disabled} busy={restoring} busyLabel="Restoring diff…"
+            data-checked-diff-action onClick={onRestore}>
+            Restore diff
           </Button>
         ) : action === "read" ? (
-          <Button variant="secondary" disabled={disabled} data-checked-diff-action onClick={onRead}>Check restored diff</Button>
+          <Button variant="secondary" availability={availability} disabled={disabled} data-checked-diff-action onClick={onRead}>
+            Check restored diff
+          </Button>
         ) : action === "refresh" ? (
-          <Button variant="secondary" disabled={disabled} onClick={onRefresh}>Refresh review</Button>
+          <Button variant="secondary" availability={availability} disabled={disabled} onClick={onRefresh}>Refresh review</Button>
         ) : null}
       </div>
     </Alert>
@@ -461,7 +467,7 @@ export function RepairDiffDialog({
   dependencyUpdate = false,
   diffProblem,
   canReload,
-  disabled,
+  availability,
   onClose,
   onLoadMore,
   onReload,
@@ -538,6 +544,15 @@ export function RepairDiffDialog({
   }, [openPath]);
 
   const title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix";
+  const initialError = error !== null && !stale && source === null && diff.nextCursor === undefined;
+  const canLoadMore = !stale && source === null && diff.nextCursor !== undefined && error === null;
+  const hasServerAction =
+    (continuationFailed && canRetry) ||
+    (stale && canReload) ||
+    (initialError && canRetry) ||
+    (problem !== undefined && problem.action !== "files") ||
+    canLoadMore ||
+    (!stale && source !== null && (source.read.status === "stale" || (source.read.status === "unavailable" && source.read.retryable)));
 
   function focusHeadingBefore(action: () => void) {
     return () => {
@@ -552,6 +567,7 @@ export function RepairDiffDialog({
       open={diff.open}
       title={title}
       variant="sheet"
+      availability={hasServerAction ? availability : undefined}
       onClose={onClose}
       returnFocusTo={reviewReturnFocus}
       bodyRef={bodyRef}
@@ -559,7 +575,7 @@ export function RepairDiffDialog({
       footer={continuationFailed ? (
         <div className="adoption-actions" ref={recoverFocus}>
           {errorMessage}
-          {canRetry ? <Button variant="secondary" disabled={disabled} onClick={focusHeadingBefore(onRetry)}>Try again</Button> : null}
+          {canRetry ? <Button variant="secondary" availability={availability} onClick={focusHeadingBefore(onRetry)}>Try again</Button> : null}
           {errorDetails}
         </div>
       ) : undefined}
@@ -574,19 +590,21 @@ export function RepairDiffDialog({
           <div className="repair-alert-row" ref={recoverFocus}>
             <span>This saved diff is out of date.</span>
             {canReload ? (
-              <Button ref={recoverFocus} variant="secondary" disabled={disabled || diff.loading} onClick={focusHeadingBefore(onReload)}>
+              <Button ref={recoverFocus} variant="secondary" availability={availability} busy={diff.loading}
+                onClick={focusHeadingBefore(onReload)}>
                 Reload current diff
               </Button>
             ) : null}
           </div>
         </Alert>
       ) : null}
-      {error !== null && !stale && source === null && diff.nextCursor === undefined ? (
+      {initialError ? (
         <>
           {errorMessage}
           {canRetry ? (
             <div className="adoption-actions" ref={recoverFocus}>
-              <Button variant="secondary" disabled={disabled || diff.loading} onClick={focusHeadingBefore(onRetry)}>Try again</Button>
+              <Button variant="secondary" availability={availability} busy={diff.loading}
+                onClick={focusHeadingBefore(onRetry)}>Try again</Button>
             </div>
           ) : null}
           {errorDetails}
@@ -594,7 +612,7 @@ export function RepairDiffDialog({
       ) : null}
       {problem === undefined ? null : (
         <>
-          <ReviewDiffNotice ref={recoverFocus} problem={problem} disabled={disabled} onRestore={focusHeadingBefore(onRestore)}
+          <ReviewDiffNotice ref={recoverFocus} problem={problem} availability={availability} onRestore={focusHeadingBefore(onRestore)}
             onRead={focusHeadingBefore(onRead)} onRefresh={focusHeadingBefore(onRefresh)} />
           {problem.action === "files" ? <p className="adoption-baseline-copy">Return to the review to inspect individual files.</p> : null}
         </>
@@ -617,7 +635,7 @@ export function RepairDiffDialog({
           <h3 id="workspace-repair-diff-file" className="saved-patch-path">
             <code>{displayFilePath(source.file.path)}</code>
           </h3>
-          <CheckedFileSourceContent read={source.read} disabled={disabled} onReopen={focusHeadingBefore(onReload)}
+          <CheckedFileSourceContent read={source.read} availability={availability} onReopen={focusHeadingBefore(onReload)}
             onRetry={() => {
               backRef.current?.focus({ preventScroll: true });
               onOpenFile(source.file.path);
@@ -628,10 +646,11 @@ export function RepairDiffDialog({
             onOpenSavedDiff={undefined} />
         </section>
       )}
-      {!stale && source === null && diff.nextCursor !== undefined && error === null ? (
+      {canLoadMore ? (
         <div className="adoption-actions" ref={recoverFocus}>
-          <Button variant="secondary" disabled={disabled || diff.loading} onClick={focusHeadingBefore(onLoadMore)}>
-            {diff.loading ? "Loading…" : "Load more diff"}
+          <Button variant="secondary" availability={availability} busy={diff.loading} busyLabel="Loading…"
+            onClick={focusHeadingBefore(onLoadMore)}>
+            Load more diff
           </Button>
         </div>
       ) : null}
