@@ -52,16 +52,13 @@ func (c *ControlPlane) SetAsideChange(
 // Its earlier agreements must still match before it can enter a build.
 func (c *ControlPlane) RestoreSetAsideChange(
 	ctx context.Context, p *genhighbay.BuildAgreement,
-) (*genhighbay.WorkspaceOverview, error) {
+) error {
 	if _, err := c.ownedTeam(ctx); err != nil {
-		return nil, err
+		return err
 	}
 	principal, _ := PrincipalFromContext(ctx)
 	agreement := buildAgreement{ChangeID: p.ChangeID, RequestRevision: p.RequestRevision}
-	if err := c.restoreAgreement(principal, agreement); err != nil {
-		return nil, err
-	}
-	return c.GetWorkspace(ctx)
+	return c.restoreAgreement(principal, agreement)
 }
 
 // setAsideAgreement writes the placement and any successor to the same record.

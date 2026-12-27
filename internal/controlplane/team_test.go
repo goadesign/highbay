@@ -924,7 +924,11 @@ func TestTeamUserTransport(t *testing.T) {
 			handler := NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return Principal{ID: "owner", Kind: kind}, nil })
 			for _, route := range routes {
 				response := httptest.NewRecorder()
-				handler.ServeHTTP(response, httptest.NewRequest(route.method, route.path, strings.NewReader(route.body)))
+				request := httptest.NewRequest(route.method, route.path, strings.NewReader(route.body))
+				if kind == CallerUser {
+					request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+				}
+				handler.ServeHTTP(response, request)
 				if kind == CallerUser {
 					assert.Less(t, response.Code, 300, "%s %s: %s", route.method, route.path, response.Body.String())
 				} else {
@@ -940,7 +944,9 @@ func TestTeamUserTransport(t *testing.T) {
 				assert.Empty(t, f.recorded())
 			}
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest("POST", "/team/roles/other/restart", strings.NewReader("{}")))
+			request := httptest.NewRequest("POST", "/team/roles/other/restart", strings.NewReader("{}"))
+			request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+			handler.ServeHTTP(response, request)
 			assert.Equal(t, 400, response.Code)
 		})
 	}
@@ -969,7 +975,9 @@ func TestTeamUserTransport(t *testing.T) {
 				return Principal{ID: "owner", Kind: CallerUser}, nil
 			})
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body)))
+			request := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
+			request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+			handler.ServeHTTP(response, request)
 			assert.Equal(t, tc.status, response.Code, response.Body.String())
 			assert.Equal(t, tc.name, response.Header().Get("goa-error"))
 			var refusal struct{ Name string }

@@ -2,10 +2,25 @@
 import { workspaceURL, type WorkspaceAddress } from "../../domain/journey";
 import type { Operations } from "../../types";
 import {
-  proposalDecisionStorageKey, readProposalAnswer, readProposalDrafts, readProposalRevisionDrafts,
+  hasProposalAnswerDraft, proposalDecisionStorageKey, readProposalAnswer, readProposalDrafts, readProposalRevisionDrafts,
   type ProposalAnswerDraft, type StoredProposalAnswer,
 } from "../../domain/proposal-answer-storage";
+import { submittedAnswerLabel } from "../../review-labels";
 import type { ProposalQuestionItem } from "./decision-stepper";
+
+// A mounted editor can supply the drafts it owns for this exact proposal.
+export type ReadInlineAnswerDrafts = (changeID: string, revision: string) =>
+  readonly { key: string; value: StoredProposalAnswer }[];
+
+// proposalAnswerTextAtRisk keeps the exact question and chosen answer with
+// the person's words when this editor's draft cannot be restored.
+export function proposalAnswerTextAtRisk(key: string, draft: StoredProposalAnswer): string {
+  if (!hasProposalAnswerDraft(draft) || (draft.stored !== undefined && readProposalAnswer(key).stored === draft.stored)) return "";
+  const answer = draft.attempt?.answer;
+  const choice = answer !== undefined && (answer.type !== "custom_answer" || draft.words === "")
+    ? submittedAnswerLabel(answer) : draft.choice === "custom" ? "" : draft.choice;
+  return [draft.question, choice, draft.words].filter(Boolean).join("\n");
+}
 
 // proposalAnswerDrafts keeps exact drafts in their editors and lets an unchanged
 // question use one earlier draft until the reader edits or submits its answer.

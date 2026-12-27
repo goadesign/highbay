@@ -2,7 +2,7 @@
 // affected-file evidence, and the owner's available choices for keeping
 // existing exceptions or opening an independent migration review.
 import React, { useState } from "react";
-import { Badge, Button, LinkButton, WorkspaceLink } from "../../ui";
+import { Badge, Button, LinkButton, WorkspaceLink, WorkspaceWriteButton } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { shortCommit, type BoundaryChoice, type BoundaryReview, type OpenCheckOutput } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
@@ -191,10 +191,10 @@ export function ServiceBoundaryReview({
       )}
       {onChoose === undefined ? null : <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
-          <Button variant="secondary"
+          <WorkspaceWriteButton variant="secondary"
             {...choice("leave_as_is", continuingRequest || carded ? keepBusyLabel : "Starting design…")}>
             {continuingRequest || carded ? keepLabel : "Keep and start design"}
-          </Button>
+          </WorkspaceWriteButton>
           <p>{carded
             ? `Allows only ${exceptions}, blocks new violations, and lets Highbay use this commit for builds and pending work.`
             : continuingRequest
@@ -203,9 +203,9 @@ export function ServiceBoundaryReview({
         </div>
         {unowned === undefined && !continuingRequest && !carded ? (
           <div className="adoption-boundary-outcome">
-            <Button variant="secondary" {...choice("migrate_first", "Starting migration…")}>
+            <WorkspaceWriteButton variant="secondary" {...choice("migrate_first", "Starting migration…")}>
               Fix imports first
-            </Button>
+            </WorkspaceWriteButton>
             <p>Review a separate migration first. Your request waits until it merges.</p>
           </div>
         ) : null}

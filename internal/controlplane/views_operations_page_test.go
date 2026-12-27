@@ -140,7 +140,8 @@ page.close();
 `)
 }
 
-// TestViewsPageProtectsUnsentWorkOnReload verifies that only selected files require confirmation.
+// TestViewsPageProtectsUnsentWorkOnReload keeps draft words and selected files
+// available before reloading, including when the browser cannot save a draft.
 func TestViewsPageProtectsUnsentWorkOnReload(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
@@ -150,6 +151,11 @@ func TestViewsPageProtectsUnsentWorkOnReload(t *testing.T) {
 		ps.browserBuild = strings.Repeat("f", 64)
 		ps.mu.Unlock()
 	})
+	ps.act("served-bundle", func() {
+		ps.mu.Lock()
+		ps.browserBuild = ""
+		ps.mu.Unlock()
+	})
 	runPageScript(t, ps, nil, `
 const page = await openPage(origin, { link: input.link });
 const field = await until(() => page.$('textarea[name="brief"]'), "the brief did not open");
@@ -157,7 +163,15 @@ const words = "Keep this unsent change.";
 page.type(field, words);
 await control(origin, "act", { key: "updated-bundle" });
 page.setHidden(false);
-const reload = await until(() => page.$("#highbay-update-reload"), "the new page build did not offer Reload");
+const reload = await until(() => page.$(".workspace-top #highbay-update-reload"), "the workspace bar did not offer Reload");
+const form = page.$("[data-brief-form]");
+const send = form.querySelector('button[type="submit"]');
+expect(send.disabled && form.textContent.includes("Reload before sending this request."), "the stale Send still looked available");
+send.click();
+field.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+form.dispatchEvent(new page.win.Event("submit", { bubbles: true, cancelable: true }));
+expect(page.sent("POST", "/changes/briefs").length === 0 && !form.textContent.includes("Check saved request"),
+  "a stale submit sent or marked the request as attempted");
 const attachment = "example.txt";
 const otherAttachment = "details.txt";
 const picker = page.$('[data-brief-form] input[type="file"]');
@@ -165,15 +179,37 @@ Object.defineProperty(picker, "files", { value: [new page.win.File(["example"], 
 picker.dispatchEvent(new page.win.Event("change", { bubbles: true }));
 await until(() => page.text(".brief-files").includes(attachment), "the file was not selected");
 reload.click();
-const confirmation = await until(() => page.$("#highbay-update-reload-confirmation[open]"), "Reload did not warn about the selected file");
+const dialog = () => page.$("#highbay-update-reload-confirmation[open]");
+let confirmation = await until(dialog, "Reload did not warn about the selected file");
 expect(confirmation.textContent.includes(attachment), "the reload warning did not name the selected file");
+expect(!confirmation.querySelector('textarea[aria-label="Unsent text"]'), "the file warning asked to copy words the draft could reopen");
 const choose = (text) => [...confirmation.querySelectorAll("button")].find((entry) => entry.textContent === text).click();
 choose("Keep editing");
-await until(() => !confirmation.open, "Keep editing did not close the confirmation");
+await until(() => !dialog(), "Keep editing did not close the confirmation");
 expect(field.value === words && page.text(".brief-files").includes(attachment), "Keep editing lost draft text or its attached file");
 reload.click();
-await until(() => confirmation.open, "the second reload did not ask again");
+confirmation = await until(dialog, "the second reload did not ask again");
+const store = page.win.localStorage;
+const draftKey = Array.from({ length: store.length }, (_, index) => store.key(index)).find((key) => key.endsWith(".request"));
+const savedDraft = store.getItem(draftKey);
+const sibling = await openPage(origin, { storage: store });
+const siblingField = await until(() => sibling.$('textarea[name="brief"]'), "the sibling draft did not open");
+sibling.type(siblingField, "The sibling tab's own draft.");
+const siblingDraft = await until(() => {
+  const saved = sibling.win.localStorage.getItem(draftKey);
+  return saved !== savedDraft ? saved : undefined;
+}, "the sibling did not save its own draft");
+// The DOM harness copies browser storage into each window at open. Publish
+// the sibling's write to the first window as the browser would.
+store.setItem(draftKey, siblingDraft);
+sibling.close();
 choose("Reload");
+const changedCopy = await until(() => confirmation.querySelector('textarea[aria-label="Unsent text"]'),
+  "the confirmation did not recheck the lost draft after the sibling saved");
+expect(changedCopy.value === words && page.beforeUnload(), "the changed warning discarded this tab's draft or copied the sibling's");
+store.setItem(draftKey, savedDraft);
+choose("Reload");
+await control(origin, "act", { key: "served-bundle" });
 const reopened = await openPage(origin, { storage: page.win.localStorage });
 const restored = await until(() => reopened.$('textarea[name="brief"]'), "the brief did not reopen");
 expect(restored.value === words && reopened.text(".brief-file-message").includes(attachment), "reload lost draft text or the file to reattach");
@@ -187,6 +223,42 @@ expect(reopened.text(".brief-file-message").includes(otherAttachment) &&
 reopened.$$(".brief-file-message button").find((entry) => entry.textContent === "Remove missing files").click();
 await until(() => !reopened.$(".brief-file-message"), "removing the missing file did not clear the notice");
 expect(reopened.text(".brief-files").includes(attachment), "removing the missing file also discarded the recovered attachment");
+reopened.$('.brief-files button[aria-label="Remove ' + attachment + '"]').click();
+await until(() => !reopened.$(".brief-files"), "the file was not removed from the draft");
+const storage = reopened.win.Storage.prototype;
+const persist = storage.setItem;
+storage.setItem = function (key, value) {
+  if (key.endsWith(".request")) throw new reopened.win.DOMException("Draft storage is blocked", "SecurityError");
+  return persist.call(this, key, value);
+};
+const unsaved = "These words only exist in this tab.";
+reopened.type(restored, unsaved);
+await control(origin, "act", { key: "updated-bundle" });
+reopened.setHidden(false);
+(await until(() => reopened.$("#highbay-update-reload"), "the reopened tab did not observe the update")).click();
+const copy = await until(() => reopened.$('#highbay-update-reload-confirmation[open] textarea[aria-label="Unsent text"]'),
+  "Reload did not show unsent text after a storage failure");
+expect(copy.value === unsaved && copy.readOnly, "the reload dialog did not keep the exact text available to copy");
+expect(reopened.doc.activeElement === copy && copy.selectionStart === 0 && copy.selectionEnd === unsaved.length,
+  "the reload dialog did not select the exact unsaved text to copy");
+Object.defineProperty(reopened.win.navigator, "clipboard", { value: { writeText: async () => { throw new Error("Clipboard unavailable"); } } });
+const copyButton = reopened.$$("#highbay-update-reload-confirmation button").find((entry) => entry.textContent === "Copy unsent text");
+copyButton.focus();
+copyButton.click();
+await until(() => reopened.text("#highbay-update-reload-confirmation").includes("Copy the text with your keyboard or browser controls."),
+  "clipboard failure did not offer a manual copy");
+expect(reopened.doc.activeElement === copy && copy.value === unsaved, "manual copying did not return focus to the exact text");
+reopened.$$("#highbay-update-reload-confirmation button").find((entry) => entry.textContent === "Keep editing").click();
+await until(() => !reopened.$("#highbay-update-reload-confirmation[open]"), "the draft could not stay in the current tab");
+expect(restored.value === unsaved && reopened.beforeUnload(), "closing the dialog lost the unsaved draft");
+expect(reopened.sent("POST", "/changes/briefs").length === 0, "reload recovery tried to send the request");
+const savedTab = await openPage(origin, { storage: reopened.win.localStorage });
+const savedField = await until(() => savedTab.$('textarea[name="brief"]'), "the saved draft did not open in a new tab");
+expect(savedField.value === words && savedTab.beforeUnload(), "the new tab did not open the stored draft");
+(await until(() => savedTab.$(".workspace-top #highbay-update-reload"), "the saved tab did not offer Reload")).click();
+expect(!savedTab.$("#highbay-update-reload-confirmation[open]") && !savedTab.beforeUnload(),
+  "a fully restorable draft still required confirmation");
+savedTab.close();
 reopened.close();
 page.close();
 `)

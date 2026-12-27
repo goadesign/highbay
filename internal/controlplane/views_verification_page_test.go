@@ -49,7 +49,7 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	revised, err := fixture.ReviseChange(guide, payload)
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
-	_, err = fixture.DeferProposal(user, &genhighbay.ChangeRevision{
+	err = fixture.DeferProposal(user, &genhighbay.ChangeRevision{
 		ChangeID: revised.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 	})
 	require.NoError(t, err)

@@ -943,9 +943,11 @@ Open **Support info** from Reference or the project menu to see the project
 state, agent roles, and recent operations. Use **Refresh operations** to check
 for changes and **Copy support info** to copy the visible details.
 
-When the workspace offers **Reload**, your draft text returns after the page
-opens. If you selected files, choose **Keep editing** to keep them attached,
-or reload and attach the listed files again.
+When Highbay needs you to reload after an update, use **Reload** in the workspace
+bar or the open action dialog. Drafts saved in the browser return after the page opens.
+If the browser can’t restore some text, choose **Copy unsent text** before
+reloading. Attach any listed files again before sending, or choose **Keep
+editing** to keep working with them in this tab.
 
 If you stopped and restarted Highbay, leave the original tab open. Run
 `highbay` in the project folder to open a new tab in the same browser.

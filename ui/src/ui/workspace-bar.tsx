@@ -3,11 +3,12 @@
 // right opens the team), while ChangeHeader anchors the four-stage
 // Discover → Validate stepper inside a change so global controls never drift
 // horizontally across live updates.
-import React, { useCallback, useLayoutEffect, useRef } from "react";
+import React, { useCallback, useContext, useLayoutEffect, useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
-import { actionControl, RECONNECTING_NOTICE } from "./primitives";
+import { actionControl } from "./primitives";
+import { WorkspaceRecoveryContent, WorkspaceReloadContext } from "./workspace-recovery";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { BuildRunActionState } from "../workspace-route";
 
@@ -56,6 +57,8 @@ export function WorkspaceBar({
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const topRef = useRef<HTMLDivElement>(null);
+  const reload = useContext(WorkspaceReloadContext);
+  const showsRecovery = reconnecting || reload !== undefined;
   const topHeight = useRef(0);
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const pausedBuildLink = useRef<HTMLAnchorElement>(null);
@@ -77,7 +80,7 @@ export function WorkspaceBar({
     root.style.setProperty("--topbar-h", `${nextHeight}px`);
     const growth = topHeight.current > 0 ? nextHeight - topHeight.current : 0;
     topHeight.current = nextHeight;
-    if (growth <= 0 || element.dataset.reconnecting !== "true") return;
+    if (growth <= 0 || element.querySelector(".recovery-banner") === null) return;
     const active = doc.activeElement;
     const HTMLEl = doc.defaultView?.HTMLElement;
     if (HTMLEl === undefined || !(active instanceof HTMLEl)) return;
@@ -96,7 +99,7 @@ export function WorkspaceBar({
   }, []);
   useLayoutEffect(() => {
     measureTop();
-  }, [reconnecting, measureTop]);
+  }, [showsRecovery, reconnecting, measureTop]);
   useLayoutEffect(() => {
     const element = topRef.current;
     if (element === null) return;
@@ -111,7 +114,7 @@ export function WorkspaceBar({
     };
   }, [measureTop]);
   return (
-    <div ref={topRef} className="workspace-top" data-reconnecting={reconnecting || undefined}>
+    <div ref={topRef} className="workspace-top">
       <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
         <WorkspaceLink address={{ kind: "project" }} title={`Go to ${project}`}
@@ -191,10 +194,11 @@ export function WorkspaceBar({
         </DropdownMenu>
       </nav>
     </header>
-      {reconnecting ? (
-        <div className="recovery-banner" data-tone="reconnecting" role="status">
-          <strong>{RECONNECTING_NOTICE.heading}</strong>
-          <span>{RECONNECTING_NOTICE.detail}</span>
+      {showsRecovery ? (
+        <div className="recovery-banner" data-tone={reconnecting ? "reconnecting" : "reload"} role="status"
+          id={reload === undefined ? undefined : "highbay-update-banner"}>
+          <WorkspaceRecoveryContent reconnecting={reconnecting} reload={reload}
+            noticeID="highbay-update-message" reloadID="highbay-update-reload" />
         </div>
       ) : null}
     </div>

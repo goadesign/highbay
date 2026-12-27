@@ -5,7 +5,8 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, RECONNECTING_NOTICE, type ActionAvailability } from "./primitives";
+import { Button, type ActionAvailability } from "./primitives";
+import { WorkspaceRecoveryContent, WorkspaceReloadContext } from "./workspace-recovery";
 
 const DialogPortalContext = createContext<HTMLDialogElement | undefined>(undefined);
 
@@ -107,6 +108,7 @@ export function ModalDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLDialogElement>();
   const pressedOutsideRef = useRef(false);
+  const reload = useContext(WorkspaceReloadContext);
   const notifiedCloseRef = useRef(true);
   const wasOpenRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -270,11 +272,10 @@ export function ModalDialog({
             ) : null}
           </div>
           <div className="highbay-modal-body" ref={bodyRef}>{children}</div>
-          {open && availability === "reconnecting" ? (
-            <p className="highbay-modal-status" role="status">
-              <strong>{RECONNECTING_NOTICE.heading}</strong>{" "}
-              <span>{RECONNECTING_NOTICE.detail}</span>
-            </p>
+          {open && availability !== undefined && (availability === "reconnecting" || reload !== undefined) ? (
+            <div className="highbay-modal-status" role="status">
+              <WorkspaceRecoveryContent reconnecting={availability === "reconnecting"} reload={reload} />
+            </div>
           ) : null}
           {footer !== undefined ? <div className="highbay-modal-footer">{footer}</div> : null}
         </div>

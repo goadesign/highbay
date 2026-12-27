@@ -26,6 +26,7 @@ import (
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -607,7 +608,11 @@ func (j *wholeJourney) readTestWriterAssignment(
 // pageHeader returns the headers a browser adds to the views page's own
 // requests to the project server.
 func (j *wholeJourney) pageHeader() http.Header {
-	return http.Header{"Sec-Fetch-Site": {"same-origin"}, "Origin": {j.state.Origin()}}
+	return http.Header{
+		"Sec-Fetch-Site":                {"same-origin"},
+		"Origin":                        {j.state.Origin()},
+		controlplane.BrowserBuildHeader: {controlplane.ViewsPageScriptSHA256},
+	}
 }
 
 // firstBuildAgreement selects an exact agreement when the page sees no build.

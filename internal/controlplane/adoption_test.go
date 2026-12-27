@@ -231,7 +231,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	}))
 	defer server.Close()
 	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
-		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+		currentPageTestClient{server.Client()}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{
 		GetWorkspaceEndpoint:     transport.GetWorkspace(),
 		RunBaselineCheckEndpoint: transport.RunBaselineCheck(),

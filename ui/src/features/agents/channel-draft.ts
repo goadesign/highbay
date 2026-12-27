@@ -161,6 +161,11 @@ export function createChannelDraft(scope: string) {
     };
   }
 
+  // Copy only the words that would not reopen with their current reply.
+  function channelTextAtRisk(): string {
+    return sameDraft(restore(), state.channelDraft) ? "" : state.channelDraft.words;
+  }
+
   // An edit remains available in this view when another tab owns the saved draft.
   function write(draft: ChannelDraft) {
     const canSave = !anotherTabHasDraft();
@@ -173,7 +178,7 @@ export function createChannelDraft(scope: string) {
   }
 
   return { state, prepareMessage, selectReply, consumeMoveDraftFocus, moveToReply, edit, setFiles, occupied,
-    clearChoice, startSend, finishSend };
+    clearChoice, startSend, finishSend, channelTextAtRisk };
 }
 
 function sameDraft(left: ChannelDraft, right: ChannelDraft) {

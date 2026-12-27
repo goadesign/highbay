@@ -2,7 +2,7 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
 import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
@@ -24,8 +24,8 @@ import { focusLeftPage, useBuildRowFocus } from "./build-row-focus";
 import type { SetAsideSelection } from "./set-aside-dialog";
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
-  StageLead, WorkspaceLink, WorkspaceStage,
-  animateLiveLayout, renderMessageMarkdown,
+  StageLead, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
+  animateLiveLayout, renderMessageMarkdown, workspaceWriteAvailability,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -340,10 +340,12 @@ export function PauseBuildDialog({ build, availability, onClose }: {
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const writes = workspaceWriteAvailability(availability, requiresReload);
   return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" availability={availability} onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>Keep building</Button>
-      <Button variant="secondary" availability={availability} onClick={() => {
+      <Button variant="secondary" availability={writes} onClick={() => {
         onClose();
         build?.pause();
       }}>Pause build</Button>

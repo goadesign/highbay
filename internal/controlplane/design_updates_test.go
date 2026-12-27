@@ -484,9 +484,11 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	)
 	_, err = cp.ReportDesignUpdateAttention(guide, pause)
 	require.NoError(t, err)
-	postponed, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{
+	err = cp.DeferProposal(user, &genhighbay.ChangeRevision{
 		ChangeID: agreed.ChangeID, RequestRevision: applied.RequestRevision,
 	})
+	require.NoError(t, err)
+	postponed, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.True(t, slices.ContainsFunc(postponed.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
 		update, ok := item.Request.AsDesignUpdate()

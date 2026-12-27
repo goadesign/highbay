@@ -8,8 +8,8 @@ import type { DesignChangeSubject, Operations, DesignUpdate, DesignUpdates as Sa
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
-import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel, reviewableUpdateAnswers } from "../../workspace-route";
+import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
+import { reviewableUpdateAnswers } from "../../workspace-route";
 import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown, useNarrowViewport, type ActionAvailability } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];

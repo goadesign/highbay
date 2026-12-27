@@ -4,7 +4,7 @@ import { ROUTES, type OperationName, type Operations, type ServerFailure } from 
 // Failure says why an operation has no result. body is the server's
 // declared error when it sent one.
 export interface Failure {
-  kind: "session" | "server" | "network" | "aborted";
+  kind: "session" | "reload" | "server" | "network" | "aborted";
   status: number;
   message: string;
   body?: ServerFailure;
@@ -12,6 +12,23 @@ export interface Failure {
 
 // Outcome is the result of one operation, or its failure.
 export type Outcome<T> = { ok: true; result: T } | ({ ok: false } & Failure);
+
+// PageBuild comes from this document, before the page contacts the server.
+export interface PageBuild {
+  digest: string;
+  readPosts: ReadonlySet<string>;
+}
+
+// changedPageBuild refuses changes once a session has shown that the page
+// belongs to another build. Its document names the structured POST reads.
+export function changedPageBuild(page: PageBuild, op: OperationName): Failure | undefined {
+  if (ROUTES[op].method === "GET" || page.readPosts.has(op)) return undefined;
+  return {
+    kind: "reload",
+    status: 409,
+    message: "Reload this page before sending changes. Copy unsaved text and keep any files to attach again.",
+  };
+}
 
 // Transport sends one operation with its request and returns its outcome.
 // signal stops a read the page no longer needs.
@@ -47,6 +64,7 @@ export function replyUnconfirmed(failure: Failure): boolean {
 
 // send validates response bodies and returns the server's typed refusal when present.
 export async function send<K extends OperationName>(
+  page: PageBuild,
   session: string | null,
   op: K,
   request: Operations[K]["request"],
@@ -54,7 +72,7 @@ export async function send<K extends OperationName>(
 ): Promise<Outcome<Operations[K]["result"]>> {
   const route = ROUTES[op];
   const encoded = route.encode(request);
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json", "Highbay-UI-Build": page.digest };
   if (encoded.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -105,9 +123,10 @@ export async function send<K extends OperationName>(
     };
   }
   const body = route.decodeFailure(status, parsed) ? parsed : undefined;
+  const changedBuild = status === 409 && body !== undefined && "name" in body && body.name === "ui_build_changed";
   return {
     ok: false,
-    kind: status === 401 ? "session" : "server",
+    kind: status === 401 ? "session" : changedBuild ? "reload" : "server",
     status,
     message: body !== undefined ? body.message : `Request refused (HTTP ${status}).`,
     body,

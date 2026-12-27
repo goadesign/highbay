@@ -52,9 +52,11 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 	work, ok := oldest.Work.AsReviewOwed()
 	require.True(t, ok)
 	require.Equal(t, first.ReviewID, work.ReviewID)
-	kept, err := cp.DeferProposal(owner, &genhighbay.ChangeRevision{
+	err = cp.DeferProposal(owner, &genhighbay.ChangeRevision{
 		ChangeID: first.ChangeID, RequestRevision: work.ReviewedRevision,
 	})
+	require.NoError(t, err)
+	kept, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.Len(t, kept.Waiting, 1)
 	retry, ok := kept.Waiting[0].Request.AsReviewRecovery()

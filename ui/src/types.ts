@@ -3213,7 +3213,7 @@ export interface Operations {
   list_service_commit_files: { request: ListServiceCommitFilesRequest; result: ServiceCommitFiles; failure: ServerError | BuildTargetChanged };
   get_service_commit_file: { request: GetServiceCommitFileRequest; result: FileChangeDetail; failure: ServerError | BuildTargetChanged };
   set_aside_change: { request: SetAsideChangeRequest; result: SetAsideChangeResult; failure: ServerError | BuildTargetChanged };
-  restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
+  restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: undefined; failure: ServerError };
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
   verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
   approve_service_startup: { request: ApproveServiceStartupRequest; result: ServiceStartupReview; failure: ServerError };
@@ -3249,7 +3249,7 @@ export interface Operations {
   answer_decisions: { request: AnswerDecisionsRequest; result: AnswerDecisionsResponseBody; failure: ServerError | AnswerChangeConflict };
   change_design_answer: { request: ChangeDesignAnswerRequest; result: DesignUpdate; failure: ServerError | AnswerChangeConflict };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
-  defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
+  defer_proposal: { request: DeferProposalRequest; result: undefined; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError | UnrecordedPersonAnswer };
   dismiss_person_question: { request: DismissPersonQuestionRequest; result: undefined; failure: ServerError };
@@ -4523,7 +4523,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   list_service_commit_files: { method: "GET", success: 200, encode: encodeListServiceCommitFiles, decode: isServiceCommitFiles, decodeFailure: decodeListServiceCommitFilesFailure },
   get_service_commit_file: { method: "GET", success: 200, encode: encodeGetServiceCommitFile, decode: isFileChangeDetail, decodeFailure: decodeGetServiceCommitFileFailure },
   set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isSetAsideChangeResult, decodeFailure: decodeSetAsideChangeFailure },
-  restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
+  restore_set_aside_change: { method: "POST", success: 204, encode: encodeRestoreSetAsideChange, decode: isNoContent, decodeFailure: decodeRestoreSetAsideChangeFailure },
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
   verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
   approve_service_startup: { method: "POST", success: 200, encode: encodeApproveServiceStartup, decode: isServiceStartupReview, decodeFailure: decodeApproveServiceStartupFailure },
@@ -4559,7 +4559,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   answer_decisions: { method: "POST", success: 200, encode: encodeAnswerDecisions, decode: isAnswerDecisionsResponseBody, decodeFailure: decodeAnswerDecisionsFailure },
   change_design_answer: { method: "POST", success: 200, encode: encodeChangeDesignAnswer, decode: isDesignUpdate, decodeFailure: decodeChangeDesignAnswerFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCard, decodeFailure: decodeDeclineRevisionFailure },
-  defer_proposal: { method: "POST", success: 200, encode: encodeDeferProposal, decode: isWorkspaceOverview, decodeFailure: decodeDeferProposalFailure },
+  defer_proposal: { method: "POST", success: 204, encode: encodeDeferProposal, decode: isNoContent, decodeFailure: decodeDeferProposalFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
   dismiss_person_question: { method: "POST", success: 204, encode: encodeDismissPersonQuestion, decode: isNoContent, decodeFailure: decodeDismissPersonQuestionFailure },

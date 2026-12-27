@@ -38,6 +38,11 @@ func TestViewsPageShowsIgnoredPathsWithoutOpeningFiles(t *testing.T) {
 		ps.browserBuild = strings.Repeat("f", 64)
 		ps.mu.Unlock()
 	})
+	ps.act("served-bundle", func() {
+		ps.mu.Lock()
+		ps.browserBuild = ""
+		ps.mu.Unlock()
+	})
 	ps.act("toggle-copy-review-pause", func() {
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
@@ -76,6 +81,7 @@ await control(origin, "act", { key: "updated-bundle" });
 page.setHidden(false);
 await until(() => page.$("#highbay-update-reload"), "the old tab did not prompt the owner to reload");
 const oldPage = page;
+await control(origin, "act", {key: "served-bundle"});
 page = await openPage(origin, { storage: oldPage.win.localStorage, search: "?view=build" });
 oldPage.close();
 await until(() => heading()?.textContent === "Uncommitted and ignored files block the branch switch" &&

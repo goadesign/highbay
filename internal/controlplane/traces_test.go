@@ -930,6 +930,7 @@ func sendHistoryRequest(
 	require.NoError(t, err)
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 	response, err := srv.Client().Do(request)
 	if err != nil {
 		t.Logf("%s %s got no answer: %v", method, path, err)

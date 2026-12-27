@@ -243,7 +243,9 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	assignment, err = cp.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, assignment.Work.Kind())
-	restored, err := cp.RestoreSetAsideChange(user, aside)
+	err = cp.RestoreSetAsideChange(user, aside)
+	require.NoError(t, err)
+	restored, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, restored.SetAsideAgreements)
 

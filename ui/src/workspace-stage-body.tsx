@@ -20,7 +20,7 @@ import { ProjectHome, type ProjectMergeNotice } from "./features/project/project
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { attemptMissingTestsOnly, verificationCanMerge, verificationPassed } from "./domain/verification";
-import { unsentAnswerMessage, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
+import { unsentAnswerMessage, type ReadInlineAnswerDrafts, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
 import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ProposalView } from "./features/proposal/proposal-view";
@@ -59,7 +59,6 @@ import {
   type AddAgreements, type BuildOperation, type BuildRunActionState,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead, type WorkspaceActionAvailability,
 } from "./workspace-route";
-
 export interface WorkspaceStageBodyProps {
   draftScope: string;
   projectName: string;
@@ -115,6 +114,7 @@ export interface WorkspaceStageBodyProps {
   proposalError: string | null;
   proposalPending: boolean;
   questionDraft: StoredProposalAnswer;
+  observeInlineDrafts: (read: ReadInlineAnswerDrafts) => () => void;
   unsentAnswers: readonly UnsentProposalAnswer[];
   onDraftAnswer: (draft: QuestionDraft, question: string, source?: SubmittedAnswerDraft) => StoredProposalAnswer | undefined;
   historyButton: React.ReactNode;
@@ -133,7 +133,8 @@ export interface WorkspaceStageBodyProps {
     approved: readonly BuildAgreement[],
     pending: readonly ChangeRevision[],
   ) => void;
-  onUpdateProposal: <K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  onDeferProposal: (revision: ChangeRevision, next: WorkspaceAddress) => void;
+  onUpdateProposal: <K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "send_team_message">(
     operation: K,
     payload: Operations[K]["request"],
     next: WorkspaceAddress, submittedDraft?: SubmittedAnswerDraft,
@@ -171,9 +172,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
-    questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
+    questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
-    onAgreeProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
+    onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
     onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, adoption,
     reviewOpen, onToggleReview,
@@ -513,9 +514,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   };
   const changeUpdates = card?.design_updates;
   const receipt = address.kind === "change" ? address.proposal?.receipt : undefined;
-  const receiptUpdate = receipt?.kind === "update"
-    ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID)
-    : undefined;
+  const receiptUpdate = receipt?.kind !== "update" ? undefined :
+    changeUpdates?.items.find((item) => item.update_id === receipt.updateID);
   const receiptDrafts: ReceiptDraftActions | undefined = card === undefined
     ? undefined : {
       availability: actionAvailability,
@@ -850,7 +850,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onOpenChannel={askAboutPendingAnswer}
         availability={proposalAvailability}
         error={subjectNotice?.message ?? proposalError} errorDetails={subjectNotice?.details}
-        draft={questionDraft}
+        draft={questionDraft} observeInlineDrafts={observeInlineDrafts}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
         onDraft={onDraftAnswer}
@@ -889,7 +889,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         }, address, submittedDraft)}
         replacingBuild={replacingBuild}
         onDefer={!currentDesign || design.deferred || (!readyProposal && !leavesNeedsYou) ? undefined : {
-          leavesNeedsYou, run: () => onUpdateProposal("defer_proposal", { change_id: changeID, request_revision: requestRevision },
+          leavesNeedsYou, run: () => onDeferProposal({ change_id: changeID, request_revision: requestRevision },
             replacingBuild ? buildAddress : { kind: "project" }),
         }}
         onDecline={savedCard?.proposed_revision?.request_revision !== requestRevision ? undefined : () =>

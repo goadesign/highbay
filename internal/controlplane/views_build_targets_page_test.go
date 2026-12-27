@@ -362,12 +362,44 @@ page = await openPage(origin, {link: input.link + "-3"});
 await clickButton(page, "Set aside (1)");
 const restore = await until(() => page.$('#project-set-aside:not([hidden]) button[aria-label="Resume ' + input.title + '"]'),
   "the saved agreement could not be resumed from the project");
+const restorePath = "/build/set-aside/restore";
+const fetchPage = page.win.fetch;
+let resumeReplyReplaced = false;
+let showExactAgreement = false;
+const differentRevision = "d".repeat(64);
+page.win.fetch = async (url, init) => {
+  const path = new URL(url, page.win.location.href).pathname;
+  const reply = await fetchPage(url, init);
+  if (path === restorePath && init?.method === "POST") {
+    await reply.text();
+    resumeReplyReplaced = true;
+    // This route declares no 503 refusal. The write was already saved.
+    return { ...reply, status: 503, text: async () => JSON.stringify({
+      name: "unavailable", id: "resume-read-failed", message: "The workspace read was interrupted.",
+      fault: false, temporary: true, timeout: false,
+    }) };
+  }
+  if (!resumeReplyReplaced || showExactAgreement || path !== "/workspace/overview" || reply.status !== 200) return reply;
+  const workspace = JSON.parse(await reply.text());
+  for (const list of ["waiting_agreements", "preparing_agreements", "ready_agreements"]) {
+    workspace[list] = workspace[list].filter(item => item.change_id !== input.change);
+  }
+  workspace.waiting_agreements.push({change_id: input.change, request_revision: differentRevision});
+  return {...reply, text: async () => JSON.stringify(workspace)};
+};
 restore.click();
-const restored = await until(() => page.sent("POST", "/build/set-aside/restore")[0], "resume did not restore the set-aside agreement");
+const restored = await until(() => page.sent("POST", restorePath).find(item => item.status === 204), "resume did not acknowledge the saved agreement");
 expect(restored.body.change_id === input.change && restored.body.request_revision === input.revision,
   "resume did not name the exact saved agreement");
+const placementNotice = () => page.text("#highbay-workspace-notices");
+await until(() => !button(page, "Set aside (1)") && placementNotice().includes("couldn’t confirm whether it resumed"),
+  "a different waiting revision or disappearance from Set aside was treated as confirmation");
+showExactAgreement = true;
+page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
 await until(() => !button(page, "Set aside (1)") && page.text('section[aria-label="Waiting requests"]').includes(input.title),
   "the restored agreement did not move to the project’s waiting list");
+expect(!placementNotice().includes("couldn’t confirm") && page.sent("POST", restorePath).length === 1,
+  "reading the resumed agreement left its outcome unconfirmed or resent the action");
 await clickButton(page, "Run checks again for " + input.title);
 const retryPath = "/build/target/" + input.mergedTarget + "/check-again";
 await until(() => page.sent("POST", retryPath).length === 1, "checking again did not use the earlier merged target");
@@ -399,7 +431,7 @@ func TestViewsPageRecoversAWaitingFix(t *testing.T) {
 		require.NoError(t, err)
 	})
 	ps.act("restore-in-another-tab", func() {
-		_, err := f.cp.RestoreSetAsideChange(f.ctx, older)
+		err := f.cp.RestoreSetAsideChange(f.ctx, older)
 		require.NoError(t, err)
 	})
 	ps.act("set-aside-follow-up", func() {
@@ -409,7 +441,7 @@ func TestViewsPageRecoversAWaitingFix(t *testing.T) {
 		require.NoError(t, err)
 	})
 	ps.act("restore-follow-up", func() {
-		_, err := f.cp.RestoreSetAsideChange(f.ctx, followUp.reference())
+		err := f.cp.RestoreSetAsideChange(f.ctx, followUp.reference())
 		require.NoError(t, err)
 	})
 	ps.act("set-aside-fix", func() {
@@ -419,7 +451,7 @@ func TestViewsPageRecoversAWaitingFix(t *testing.T) {
 		require.NoError(t, err)
 	})
 	ps.act("restore-fix", func() {
-		_, err := f.cp.RestoreSetAsideChange(f.ctx, fix)
+		err := f.cp.RestoreSetAsideChange(f.ctx, fix)
 		require.NoError(t, err)
 	})
 	runPageScript(t, ps, map[string]any{
@@ -645,16 +677,36 @@ const consequence = page.win.document.getElementById(notNow.getAttribute("aria-d
 expect(consequence?.textContent === "This proposal stays in Work and leaves Needs you.",
   "the person could not tell where to find the proposal after choosing Not now");
 await until(() => page.text(".workspace-count") !== "", "the proposal did not appear in Needs you before deferral");
+const deferPath = "/changes/" + input.change + "/defer";
+const fetchPage = page.win.fetch;
+let saved = false;
+let interruptRead = true;
+page.win.fetch = async (url, init) => {
+  const path = new URL(url, page.win.location.href).pathname;
+  if (saved && interruptRead && path === "/workspace/overview") throw new Error("The workspace read was interrupted.");
+  const reply = await fetchPage(url, init);
+  if (path === deferPath && init?.method === "POST") saved = reply.status === 204;
+  return reply;
+};
 notNow.click();
-const request = await until(() => page.sent("POST", "/changes/" + input.change + "/defer")[0], "Not now did not defer the proposal");
+const request = await until(() => page.sent("POST", deferPath).find(item => item.status === 204), "Not now did not acknowledge the saved deferral");
 expect(request.body.request_revision === input.revision, "Not now did not name the revision being read");
 expect(page.sent("POST", "/changes/confirm").length === 0 && page.sent("POST", "/build/target").length === 0,
   "postponing the review agreed to the proposal or changed the build");
+await until(() => {
+  const notice = page.text("#highbay-workspace-notices");
+  const reconnect = page.$('.workspace-top [data-tone="reconnecting"]');
+  return notice.includes("Highbay kept the proposal for later.") && reconnect?.textContent.includes("Reconnecting");
+}, "the failed workspace read erased the acknowledged deferral");
+interruptRead = false;
+page.setHidden(true);
+page.setHidden(false);
 await until(() => {
   const card = page.win.document.activeElement;
   return card?.closest('section[aria-label="Requests and designs"]') &&
     card.textContent.includes("Kept for later · Ready to review") && card.textContent.includes(input.title);
 }, "deferral did not focus the kept proposal row in Work");
+expect(page.sent("POST", deferPath).length === 1, "catching up after the read failure sent Not now again");
 page.close();
 
 page = await openPage(origin, {link: input.link + "-1", search: ""});
@@ -676,6 +728,16 @@ func TestViewsPageKeepsProposalQuestionsAnswerable(t *testing.T) {
 	card := mustPropose(t, fixture.ControlPlane, asCaller(pageOwner, CallerGuide), "notices", title,
 		refundAnalysis(title, answerQuestions(payoutDraft)...))
 	ps := startPageServer(t, fixture)
+	ps.act("replace-page-build", func() {
+		ps.mu.Lock()
+		ps.browserBuild = "replacement-build"
+		ps.mu.Unlock()
+	})
+	ps.act("restore-page-build", func() {
+		ps.mu.Lock()
+		ps.browserBuild = ""
+		ps.mu.Unlock()
+	})
 	runPageScript(t, ps, map[string]any{
 		"change": card.ChangeID, "revision": card.RequestRevision, "title": card.Summary,
 		"question": card.Ambiguities[0].ID, "first": payoutQuestion, "second": noticeQuestion,
@@ -685,10 +747,19 @@ let page = await openPage(origin, {link: input.link, search: proposal + "&decisi
 await until(() => page.text(".workspace-count") === "3", "both questions and the unrelated review were not present");
 const notNow = await until(() => page.$$("main button").find(button => button.textContent === "Not now" && !button.disabled),
   "the active question offered no way to keep the proposal");
+const deferPath = "/changes/" + input.change + "/defer";
+const fetchPage = page.win.fetch;
+page.win.fetch = async (url, init) => {
+  const reply = await fetchPage(url, init);
+  if (init?.method !== "POST" || new URL(url, page.win.location.href).pathname !== deferPath) return reply;
+  await reply.text();
+  throw new Error("The saved Not now reply was lost.");
+};
 notNow.click();
 await until(() => page.text(".workspace-count") === "1" &&
   page.win.document.activeElement?.textContent.includes("Kept for later · 2 questions"),
-  "Work did not keep two questions and drop only their Needs you entries");
+  "the saved deferral was not observed after the reply was lost");
+expect(page.sent("POST", deferPath).length === 1, "reading the saved deferral sent Not now again");
 expect(page.sent("POST", "/team/messages").length === 0, "Not now posted a message");
 page.close();
 
@@ -700,11 +771,26 @@ await until(() => page.text(".decision-stepper h2") === input.first && page.text
   "reopening did not show the first kept question");
 const answer = await until(() => page.$$(".ui-question-pick").find(button => button.textContent.trim().startsWith("Original payment") && !button.disabled),
   "the kept question could not be answered");
-page.type(page.$(".ui-question-card textarea"), "Use the original payment method.");
+const answerWords = "Use the original payment method.";
+page.type(page.$(".ui-question-card textarea"), answerWords);
 const key = Object.keys(page.win.localStorage).find(key => key.includes(".proposal-answer:"));
 const siblingWords = "Ask the customer to choose.";
 const sibling = JSON.stringify({ choice: "custom", words: siblingWords });
 page.win.localStorage.setItem(key, sibling);
+await control(origin, "act", { key: "replace-page-build" });
+page.setHidden(false);
+const reload = await until(() => page.$(".workspace-top #highbay-update-reload"), "the inline answer did not offer reload");
+expect(answer.disabled && !page.$(".ui-question-card textarea").readOnly, "the stale question still sent answers or stopped editing");
+answer.click();
+expect(page.sent("POST", "/changes/" + input.change + "/decisions/answers").length === 0, "a stale choice sent an answer");
+reload.click();
+const recovery = await until(() => page.$('#highbay-update-reload-confirmation[open] textarea[aria-label="Unsent text"]'),
+  "reload lost the mounted inline answer after the sibling saved");
+expect(recovery.value === input.first + "\n" + answerWords, "reload recovered the wrong question or a sibling's answer");
+page.$$("#highbay-update-reload-confirmation button").find((button) => button.textContent === "Keep editing").click();
+await control(origin, "act", { key: "restore-page-build" });
+page.setHidden(false);
+await until(() => !answer.disabled && !page.$("#highbay-update-reload-confirmation[open]"), "the inline choice did not resume on its served build");
 answer.click();
 await until(() => page.text(".decision-stepper h2") === input.second && page.text(".workspace-count") === "2",
   "saving the answer did not clear the deferral and restore the remaining question to Needs you");
@@ -1152,12 +1238,12 @@ func (fixture *buildOperationsPageFixture) SetAsideChange(
 
 // RestoreSetAsideChange puts the agreement back in the waiting list.
 func (fixture *buildOperationsPageFixture) RestoreSetAsideChange(
-	ctx context.Context, _ *genhighbay.BuildAgreement,
-) (*genhighbay.WorkspaceOverview, error) {
+	context.Context, *genhighbay.BuildAgreement,
+) error {
 	fixture.mu.Lock()
 	fixture.aside, fixture.waiting = false, true
 	fixture.mu.Unlock()
-	return fixture.GetWorkspace(ctx)
+	return nil
 }
 
 // RunChecksAgain exposes a verifying target for the earlier merge.

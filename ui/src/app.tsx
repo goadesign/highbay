@@ -6,10 +6,12 @@ import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
+import { formatVersion } from "./features/project/update-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll,
+  Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, WorkspaceReloadContext,
+  isReturningToDesignReading, resetWorkspaceScroll, workspaceWriteAvailability,
   type AgreedDiagramExport,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -34,14 +36,15 @@ import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildR
 import { buildWorkspaceAgreementLists, hasMissingAgreementTitle, setAsideOffers } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
+import { createWorkspaceDraftRecovery } from "./workspace-draft-recovery";
 import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
 import { clearProposalAnswer, editProposalAnswer, hasUnsentProposalDraft, proposalAnswerEditTarget, readAddressedProposalAnswer,
   type StoredProposalAnswer, type SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import {
-  addressForBuildTarget, browserLink, browserPause, buildRunActionState, buildVerdictAddress,
+  addressForBuildTarget, browserPause, buildRunActionState, buildVerdictAddress,
   completedProposalArrival, readBookmarkedVerdict, readOpenBuild, readSelectedChange,
-  selectedDesignRevisionFor, sessionKey, showsOpenBuild, stageScrollKey,
+  selectedDesignRevisionFor, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation,
@@ -49,10 +52,11 @@ import {
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
-import { listenForPageEvents } from "./workspace-page-events";
+import { listenForPageEvents, startBrowserSession } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import { CopyUpdateReviews, openBuildExit } from "./workspace-copy-updates";
 import { createVerdictActions, type MergeNotice } from "./workspace-verdict-actions";
+import { createPlacementActions } from "./workspace-placement-actions";
 import { confirmServerContact, loseServerContact } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
 
@@ -67,7 +71,13 @@ export function bootstrapViewsPage() {
   if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
   const root = rootElement, view = viewElement, status = statusElement, notices = noticesElement;
   const viewRoot = createRoot(viewElement);
+  const build = document.querySelector<HTMLMetaElement>('meta[name="highbay-ui-build"]');
+  if (!build?.content || build.dataset.readPosts === undefined) {
+    viewRoot.render(<p className="workspace-status">Reload this page to open Highbay.</p>);
+    return;
+  }
   const sessionCtrl: SessionController = createSessionController(
+    { digest: build.content, readPosts: new Set(build.dataset.readPosts.split(" ")) },
     () => {
       root.dataset.session = "signed-out";
       view.dataset.stage = "signed-out";
@@ -76,22 +86,8 @@ export function bootstrapViewsPage() {
     (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, notices, viewRoot),
   );
 
-  function readLink() {
-    const link = browserLink();
-    if (window.location.hash !== "") {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-    return link;
-  }
-  window.addEventListener("storage", (event) => {
-    if (event.key === sessionKey) void sessionCtrl.resumeFromStorage();
-  });
-  window.addEventListener("hashchange", () => {
-    const link = readLink();
-    if (link !== null) void sessionCtrl.signIn(link);
-  });
   viewRoot.render(<p className="workspace-status">Opening Highbay…</p>);
-  void sessionCtrl.signIn(readLink());
+  startBrowserSession(sessionCtrl);
 }
 
 // openWorkspace keeps draft owners and editors across credentials for this project.
@@ -134,6 +130,7 @@ function openWorkspace(
   // reconnect shows the page as reconnecting with error; the last contact time stays until a read succeeds.
   const reconnect = (error: typeof readError) => { reconnecting = true; readError = error; loseServerContact(); };
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
+  const canSendChanges = () => canAct() && !sessionCtrl.state.buildChanged;
   // workspaceActions is what repository actions and a request's Start or notice share.
   const workspaceActions = {
     request,
@@ -157,12 +154,13 @@ function openWorkspace(
     request,
     refresh,
     render,
-    canAct,
+    canAct: canSendChanges,
     isSessionActive: sessionCtrl.isActive,
   });
   const brief = createBriefController({
     ...workspaceActions,
     draftScope,
+    needsReload: () => sessionCtrl.state.buildChanged,
     onBriefAccepted: (accepted) => navigate({ kind: "change", id: accepted.change_id }, { brief: accepted }),
     onBriefUpdated: (updated) => {
       if (selected?.brief.change_id === updated.change_id) {
@@ -181,7 +179,7 @@ function openWorkspace(
     request,
     refresh,
     render,
-    canAct,
+    canAct: canSendChanges,
     readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
     agents,
@@ -191,16 +189,19 @@ function openWorkspace(
   const documentDrafts = keepDocumentDrafts({
     draftScope,
     submit: (input) => request("submit_design_update", input),
-    available: () => sessionCtrl.isActive() && !reconnecting,
+    available: canSendChanges,
     changed: render,
     refresh: () => { void refresh(); },
   });
+  const placement = createPlacementActions({ ...workspaceActions, session: () => sessionCtrl.isActive() ? sessionCtrl.state.session : null,
+    address: () => address, followDeferred: (next, arrival) => navigate(next, null, { arrival }) });
+  const proposalActionPending = () => proposalPending || placement.deferring();
   const exportAgreed: AgreedDiagramExport = (input) => request("export_agreed_design_view", input);
   const setAsides = createSetAsideController({
     request, refresh: () => refresh(), render, navigate: (next) => navigate(next),
     session: () => sessionCtrl.state.session, isSessionActive: sessionCtrl.isActive, workspace: () => workspace,
     claimBuildOperation: (action) => {
-      if (pendingBuild !== undefined || !canAct()) return false;
+      if (pendingBuild !== undefined || !canSendChanges()) return false;
       pendingBuild = action;
       buildError = undefined;
       return true;
@@ -208,9 +209,14 @@ function openWorkspace(
     releaseBuildOperation: () => { pendingBuild = undefined; },
   });
 
+  const drafts = createWorkspaceDraftRecovery({
+    draftScope, brief, agents, companion, documents: documentDrafts,
+    proposal: () => ({ address, revision: selected?.design?.revision.request_revision, focused: answerDraft }),
+    reload: sessionCtrl.reloadPage, render,
+  });
   function unsaved(): boolean {
     return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
-      hasUnsentProposalDraft(draftScope, address, answerDraft) || documentDrafts.unsent().length > 0;
+      hasUnsentProposalDraft(draftScope, address, answerDraft) || drafts.proposalTextAtRisk().length > 0 || documentDrafts.unsent().length > 0;
   }
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
@@ -242,7 +248,7 @@ function openWorkspace(
     refresh: () => { void refresh(); },
   });
   const verdictActions = createVerdictActions({
-    request, refresh: () => refresh(), render, canAct, getAddress: () => address, navigate,
+    request, refresh: () => refresh(), render, canAct: canSendChanges, getAddress: () => address, navigate,
     showMerged: (notice) => { mergeNotice = notice; },
   });
   // refresh answers whether the page now shows a new read (readPage).
@@ -279,7 +285,7 @@ function openWorkspace(
 
   function editingProposal(current: WorkspaceAddress): boolean {
     if (current.kind !== "change" || current.proposal === undefined) return false;
-    return proposalPending || (selected?.brief.change_id === current.id && selected.newerProposal !== undefined) ||
+    return proposalActionPending() || (selected?.brief.change_id === current.id && selected.newerProposal !== undefined) ||
       hasUnsentProposalDraft(draftScope, current, answerDraft) ||
       (companion.state.designNote?.changeID === current.id) ||
       Boolean(document.activeElement?.closest(".ui-question-card")) ||
@@ -361,6 +367,7 @@ function openWorkspace(
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
+    placement.observe(latest);
     if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
         visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
     adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
@@ -381,9 +388,18 @@ function openWorkspace(
 
   // updateBuild records the result and follows it only for the visit that submitted the action.
   async function updateBuild(action: BuildOperation, startedAt = visit) {
-    if (pendingBuild !== undefined || !sessionCtrl.isActive() || (reconnecting && agreementAction === undefined)) return;
+    if (pendingBuild !== undefined || !sessionCtrl.isActive() || sessionCtrl.state.buildChanged ||
+        (reconnecting && agreementAction === undefined)) return;
     pendingBuild = action;
     buildError = undefined;
+    if (action.operation === "restore_set_aside_change") {
+      try {
+        await placement.restore(action.payload);
+      } finally {
+        if (pendingBuild === action) { pendingBuild = undefined; render(); }
+      }
+      return;
+    }
     const owner = sessionCtrl.state.session;
     const { operation, payload } = action;
     const add = action.operation === "add_to_build" ? action.payload : undefined;
@@ -432,7 +448,7 @@ function openWorkspace(
     approved: readonly BuildAgreement[],
     pending: readonly ChangeRevision[],
   ) {
-    if (proposalPending || pendingBuild !== undefined || !canAct()) return;
+    if (proposalActionPending() || pendingBuild !== undefined || !canSendChanges()) return;
     if (addTo !== undefined && address.kind === "change" && !address.discover && address.proposal === undefined) {
       // The bare change link can also open Build. Pin the proposal currently
       // on screen so a workspace refresh cannot reinterpret this visit.
@@ -480,14 +496,13 @@ function openWorkspace(
     }
   }
 
-  async function updateProposal<K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  async function updateProposal<K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "send_team_message">(
     operation: K, payload: Operations[K]["request"], next: WorkspaceAddress, submittedDraft?: SubmittedAnswerDraft,
   ) {
-    if (proposalPending || !canAct()) return;
+    if (proposalActionPending() || !canSendChanges()) return;
     const before = address;
-    const previousWorkspace = workspace;
     const previousProposal = selected?.design;
-    const source = operation === "defer_proposal" || operation === "decline_revision"
+    const source = operation === "decline_revision"
       ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined;
     const submittedAnswer = answerDraft;
     proposalPending = true;
@@ -532,9 +547,6 @@ function openWorkspace(
       return result;
     }
     if (result.ok) {
-      if (operation === "defer_proposal" && workspace === previousWorkspace && "designing" in result.result) {
-        workspace = result.result;
-      }
       const arrival = completedProposalArrival(operation, before, next, previousProposal, workspace?.open_build, source);
       navigate(next, null, { arrival });
     } else {
@@ -585,36 +597,37 @@ function openWorkspace(
     const briefState = brief.state;
     root.dataset.session = sessionStatus;
     const actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === true);
+    const writeAvailability = workspaceWriteAvailability(actionAvailability, sessionState.buildChanged);
     const disabled = actionAvailability !== "available";
     const { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft);
     const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
-    const unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n");
     const channelFiles = agents.state.channelFiles;
-    // Portal global notices into #highbay-workspace-notices from viewRoot so
-    // notices and WorkspaceBar commit atomically in one React pass and never
-    // split a replacement banner from clearing the reconnect strip.
-    const noticesPortal = createPortal(
-      <WorkspaceNotices
-        sessionStatus={sessionStatus}
-        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswerText, ...documentDrafts.unsent()].filter(Boolean)}
-        fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
-        readError={workspace === null && !readError?.workspaceReplaced ? null : readError}
-        otherProject={sessionState.otherProject?.session.project_name}
-        openFailed={sessionState.openFailed}
-        replacementLinkRejected={sessionState.replacementLinkRejected}
-        onOpenOtherProject={sessionCtrl.openOtherProject}
-        onStayOnPage={sessionCtrl.dismissLink}
-        updateStatus={sessionState.updateStatus}
-        updateProgress={sessionState.updateProgress}
-        uiBuildChanged={sessionState.buildChanged}
-        selectedFileNames={[...briefState.files, ...channelFiles].map(({ name }) => name)}
-        disabled={disabled}
-        onInstallUpdate={() => void sessionCtrl.installUpdate()}
-        onCheckUpdateRestart={(target) => void sessionCtrl.checkUpdate(target)}
-        onReloadPage={sessionCtrl.reloadPage}
-      />,
-      notices,
-    );
+    const reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null;
+    const updated = sessionState.updateProgress?.kind === "ready"
+      ? `Highbay ${formatVersion(sessionState.updateProgress.version)} is running. ` : "";
+    // Render notices with the workspace so a single pass updates Reload,
+    // the replacement banner and the reconnect strip.
+    const noticesPortal = createPortal(<WorkspaceNotices
+      sessionStatus={sessionStatus}
+      unsavedLines={sessionStatus !== "ended" ? [] : [briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(),
+        companion.state.designNote?.words ?? "", drafts.proposalCopyText(unsentAnswers), ...documentDrafts.unsent()].filter(Boolean)}
+      fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
+      readError={workspace === null && !readError?.workspaceReplaced ? null : readError}
+      placements={placement.notices()}
+      otherProject={sessionState.otherProject?.session.project_name}
+      openFailed={sessionState.openFailed}
+      replacementLinkRejected={sessionState.replacementLinkRejected}
+      onOpenOtherProject={sessionCtrl.openOtherProject}
+      onStayOnPage={sessionCtrl.dismissLink}
+      updateStatus={sessionState.updateStatus}
+      updateProgress={sessionState.updateProgress}
+      uiBuildChanged={sessionState.buildChanged}
+      reloadInBar={reloadInBar}
+      disabled={disabled}
+      onInstallUpdate={() => void sessionCtrl.installUpdate()}
+      onCheckUpdateRestart={(target) => void sessionCtrl.checkUpdate(target)}
+      draftRecovery={drafts}
+    />, notices);
     if (workspace === null || session === null) {
       view.dataset.stage = "loading";
       viewRoot.render(
@@ -688,13 +701,13 @@ function openWorkspace(
       setAsides.send,
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
-    const buildAvailability = pendingBuild !== undefined || proposalPending ? "unavailable" : actionAvailability;
+    const buildAvailability = pendingBuild !== undefined || proposalActionPending() ? "unavailable" : actionAvailability;
     const endOpenBuild = openBuildExit(workspace, included[0]?.setAside, buildAvailability,
       (selection, update) => setAsides.open(selection, { kind: "working_copy_review", update }), setAsides.withdraw);
     const setAsideOpening = setAsides.state.opening;
     const offers = setAsideOffers({ included, waitingAgreements, preparingAgreements, includedSetAside },
       endOpenBuild?.setAside);
-    const buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending);
+    const buildRunAction = buildRunActionState(writeAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalActionPending());
     const agreementPhase = agreementAction?.visit === visit ? agreementAction.phase : undefined;
     const buildRecovery = agreementPhase === undefined && !showBuild && address.kind === "change" && !address.discover &&
       address.proposal?.saved !== true && address.proposal?.design === undefined && selected?.brief.change_id === address.id &&
@@ -718,7 +731,7 @@ function openWorkspace(
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
     const disconnected = sessionStatus === "ended" || reconnecting;
     const showReconnectBanner = sessionStatus === "active" && readError !== null &&
-      !readError.workspaceReplaced && !sessionState.buildChanged;
+      !readError.workspaceReplaced;
     const { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
       buildDetails, showBuild, disconnected, verdictError === null ? verdict : null);
@@ -754,7 +767,9 @@ function openWorkspace(
     });
 
     viewRoot.render(
-      <>
+      <WorkspaceReloadContext.Provider value={reloadInBar ? {
+        run: drafts.offerReload, message: updated + "Reload this page before sending changes.",
+      } : undefined}>
         {noticesPortal}
         <WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
@@ -855,8 +870,9 @@ function openWorkspace(
           selected={selected} changeTitle={subject}
           subjectError={address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error }}
           proposalError={proposalError}
-          proposalPending={proposalPending}
+          proposalPending={proposalActionPending()}
           questionDraft={questionDraft}
+          observeInlineDrafts={drafts.observeInlineDrafts}
           unsentAnswers={unsentAnswers}
           onDraftAnswer={(nextDraft, question, source) => {
             if (answerKey === null) return;
@@ -876,6 +892,11 @@ function openWorkspace(
           }}
           onAgreeProposal={(payload, addTo, approved, pending) => void agreeProposal(payload, addTo, approved, pending)}
           onUpdateProposal={updateProposal}
+          onDeferProposal={(revision, next) => {
+            if (proposalActionPending() || !canSendChanges()) return;
+            proposalError = null;
+            void placement.defer(revision, next, view.querySelector(".stage-lead")?.getBoundingClientRect());
+          }}
           requestActions={briefState.requestActions}
           savedServiceChoices={briefState.savedServiceChoices}
           savedStrategyChoices={briefState.savedStrategyChoices}
@@ -928,7 +949,7 @@ function openWorkspace(
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
-      </>,
+      </WorkspaceReloadContext.Provider>,
     );
   }
 
@@ -959,6 +980,7 @@ function openWorkspace(
       refreshRequest?.controller.abort();
       refreshRequest = null;
       currentDesign.reset();
+      placement.resetSession();
       buildAdmission = undefined;
       agreementAction = undefined;
       verdictRead = null;

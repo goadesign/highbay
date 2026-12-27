@@ -303,7 +303,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 				})
 			}
 			ps.act("keep-update", func() {
-				_, err := cp.DeferProposal(asCaller(pageOwner, CallerUser), &genhighbay.ChangeRevision{
+				err := cp.DeferProposal(asCaller(pageOwner, CallerUser), &genhighbay.ChangeRevision{
 					ChangeID: agreed.ChangeID, RequestRevision: nextRevision,
 				})
 				assert.NoError(t, err)

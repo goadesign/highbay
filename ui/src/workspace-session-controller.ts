@@ -1,7 +1,7 @@
 // Browser session authentication, session expiry, and Highbay self-update restart controller.
 import type { SignedOutReason } from "./features/project/session-view";
 import type { UpdateProgress } from "./features/project/update-view";
-import { send } from "./transport";
+import { changedPageBuild, send, type Outcome, type PageBuild } from "./transport";
 import type { BrowserSession, OperationName, Operations, UpdateStatusResult } from "./types";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { browserPause, sessionKey, type SessionStatus, type WorkspaceActionAvailability } from "./workspace-route";
@@ -21,11 +21,11 @@ export interface SessionControllerHost {
 // A page owns one project for its whole lifetime. Only a successful session
 // read can create its draft readers, and a second project opens in a new tab.
 export function createSessionController(
+  page: PageBuild,
   renderSignedOut: () => void,
   openWorkspace: (draftScope: string) => SessionControllerHost,
 ) {
   let host: SessionControllerHost | undefined;
-  let pageBuild: string | undefined;
   let workspaceVersion: string | undefined;
   let serverLost = false;
   let linkRead = 0;
@@ -63,9 +63,17 @@ export function createSessionController(
     op: K,
     payload: Operations[K]["request"],
     signal?: AbortSignal,
-  ) {
+  ): Promise<Outcome<Operations[K]["result"]>> {
+    if (state.buildChanged) {
+      const refusal = changedPageBuild(page, op);
+      if (refusal !== undefined) return { ok: false, ...refusal };
+    }
     const sentSession = state.session;
-    const outcome = await send(sentSession?.session ?? null, op, payload, signal);
+    const outcome = await send(page, sentSession?.session ?? null, op, payload, signal);
+    if (!outcome.ok && outcome.kind === "reload" && state.session === sentSession) {
+      setBuildChanged(true);
+      host?.render();
+    }
     if (!outcome.ok && outcome.kind === "network" && state.session === sentSession) serverLost = true;
     if (!outcome.ok && outcome.kind === "session" && state.session === sentSession) {
       if (storedValue(sessionKey) === sentSession?.session) saveStoredValue(sessionKey, null);
@@ -92,8 +100,13 @@ export function createSessionController(
   // Only reloading replaces the script running in this tab. A new credential
   // can already refer to a different build on the server.
   function observePageBuild(session: BrowserSession) {
-    pageBuild ??= session.ui_build;
-    state.buildChanged = session.ui_build !== pageBuild;
+    setBuildChanged(session.ui_build !== page.digest);
+  }
+
+  // Pause existing document edits when the current page can no longer save.
+  function setBuildChanged(changed: boolean) {
+    if (changed && !state.buildChanged) host?.pauseDocumentSaves();
+    state.buildChanged = changed;
   }
 
   async function probe() {
@@ -123,8 +136,8 @@ export function createSessionController(
       return;
     }
     const result = link === null
-      ? await send(stored, "get_browser_session", {})
-      : await send(null, "exchange_browser_link", { link });
+      ? await send(page, stored, "get_browser_session", {})
+      : await send(page, null, "exchange_browser_link", { link });
     if (read !== linkRead) return;
     exchanging = false;
     if (!result.ok) {
@@ -161,7 +174,7 @@ export function createSessionController(
     const stored = storedValue(sessionKey);
     if (stored === null || stored === state.session?.session) return;
     const read = ++linkRead;
-    const result = await send(stored, "get_browser_session", {});
+    const result = await send(page, stored, "get_browser_session", {});
     if (read !== linkRead || stored !== storedValue(sessionKey) || !result.ok ||
       result.result.draft_scope !== state.session?.draft_scope) return;
     state.replacementLinkRejected = false;
@@ -178,7 +191,7 @@ export function createSessionController(
     state.updateStatus = null;
     if (host === undefined) {
       host = openWorkspace(session.draft_scope);
-      if (freshLink) host.pauseDocumentSaves();
+      if (freshLink || state.buildChanged) host.pauseDocumentSaves();
     } else host.onSessionChanged();
     if (/^v?\d+\.\d+\.\d+$/.test(session.version)) {
       void request("get_update_status", {}).then((out) => {
@@ -263,7 +276,7 @@ export function createSessionController(
   }
 
   async function installUpdate() {
-    if (state.updateStatus === null || host === undefined) return;
+    if (state.buildChanged || state.updateStatus === null || host === undefined) return;
     const target = state.updateStatus.latest_version;
     state.updateProgress = { kind: "installing", targetVersion: target };
     host.render();
@@ -271,7 +284,10 @@ export function createSessionController(
     const result = await request("apply_update", { version: target });
     if (state.session !== session) return;
     if (result.ok) await checkUpdate(result.result.version);
-    else {
+    else if (result.kind === "reload") {
+      state.updateProgress = null;
+      host.render();
+    } else {
       state.updateProgress = result.status === 409
         ? { kind: "conflict", message: result.message }
         : { kind: "error", targetVersion: target, message: result.message };

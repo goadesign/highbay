@@ -1,7 +1,7 @@
 // ModelsView renders DDD's two-column role preferences with immediate auto-save,
 // per-pair independence guidance, inline restart notices for running terminals,
 // and segmented Parallel Builders pills.
-import React from "react";
+import React, { useContext } from "react";
 import {
   agentIsRunning,
   agentStartResolved,
@@ -22,7 +22,8 @@ import {
   ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, type ActionAvailability } from "../../ui";
+import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, WorkspaceReloadContext,
+  workspaceWriteAvailability, type ActionAvailability } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentModel, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
@@ -126,6 +127,8 @@ export function ModelsView({
   onRestart,
   onLimit,
 }: ModelsViewProps) {
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const writes = workspaceWriteAvailability(availability, requiresReload);
   const agents = options?.agents ?? [];
   const groups: { title: string; roles: readonly ConfigurableAgentRole[] }[] = [
     { title: "Design and independent review", roles: ["guide", "skeptic"] },
@@ -235,23 +238,23 @@ export function ModelsView({
                       agents={agents}
                       statusLabel={roleStatusLabel(role, instances, roleAttention)}
                       disabled={working}
-                      availability={availability}
+                      availability={writes}
                       modelError={actionFailure?.target.kind === "model" && actionFailure.target.role === role
                         ? actionFailure.message : undefined}
                       permissionError={actionFailure?.target.kind === "permissions" && actionFailure.target.role === role
                         ? actionFailure.message : undefined}
                       permission={!showPermission ? undefined : {
                         unattended,
-                        onChange: (next) => { if (availability === "available") onPermissions(role, selected, next); },
+                        onChange: (next) => { if (writes === "available") onPermissions(role, selected, next); },
                       }}
                       parallelBuilders={role === "builder" ? {
                         value: team.max_parallel_builders,
                         error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : undefined,
-                        onChange: (limit) => { if (availability === "available") onLimit(limit); },
+                        onChange: (limit) => { if (writes === "available") onLimit(limit); },
                       } : undefined}
                       onChange={(nextChoice) => {
                         onChoice(role, nextChoice);
-                        if (availability === "available" && installedClient(agents, nextChoice) !== undefined) {
+                        if (writes === "available" && installedClient(agents, nextChoice) !== undefined) {
                           onSave(role, nextChoice, showExplicitSave ? "explicit" : "auto");
                         }
                       }}
@@ -261,7 +264,7 @@ export function ModelsView({
                             <div ref={recoverFocus} className="model-pending-line">
                               <Button
                                 variant="secondary"
-                                availability={availability}
+                                availability={writes}
                                 busy={savingDraft}
                                 busyLabel={`Saving ${ROLE_TITLES[role]}…`}
                                 disabled={working && !savingDraft}
@@ -286,7 +289,7 @@ export function ModelsView({
                                 {role === "guide" ? null : <span>{label} stopped before finishing its assignment.</span>}
                                 <Button
                                   variant="secondary"
-                                  availability={availability}
+                                  availability={writes}
                                   busy={startingRole}
                                   disabled={(working && !startingRole) || !available}
                                   onClick={() => onStart(role, service_key, roleDraft)}
@@ -315,7 +318,7 @@ export function ModelsView({
                                 </span>
                                 <Button
                                   variant="secondary"
-                                  availability={availability}
+                                  availability={writes}
                                   busy={restartingItem}
                                   disabled={(working && !restartingItem) || !available}
                                   onClick={() => onRestart(item, roleDraft)}

@@ -274,6 +274,7 @@ export function readProposalAnswer(key: string | null): StoredProposalAnswer {
   return { choice: "", words: "", stored: stored ?? undefined };
 }
 
+
 // writeProposalAnswer saves only draft content after its caller checks ownership.
 function writeProposalAnswer(storage: Storage, key: string, draft: StoredProposalAnswer): StoredProposalAnswer {
   const { choice, words, question, attempt, previous, conflict } = draft;

@@ -10,15 +10,12 @@ import (
 
 // DeferProposal removes the exact proposal's actions from Needs you while
 // keeping its review, open questions, and available Agreement in Work.
-func (c *ControlPlane) DeferProposal(ctx context.Context, p *genhighbay.ChangeRevision) (*genhighbay.WorkspaceOverview, error) {
+func (c *ControlPlane) DeferProposal(ctx context.Context, p *genhighbay.ChangeRevision) error {
 	if _, err := c.ownedTeam(ctx); err != nil {
-		return nil, err
+		return err
 	}
 	principal, _ := PrincipalFromContext(ctx)
-	if err := c.deferProposal(principal, *p); err != nil {
-		return nil, err
-	}
-	return c.GetWorkspace(ctx)
+	return c.deferProposal(principal, *p)
 }
 
 // deferProposal saves the postponed review only while that proposal is current.

@@ -58,6 +58,7 @@ func (d headerDoer) Do(r *http.Request) (*http.Response, error) {
 		// origin, which is the address it is sent to.
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
 		r.Header.Set("Origin", "http://"+r.URL.Host)
+		r.Header.Set("Highbay-UI-Build", controlplane.ViewsPageScriptSHA256)
 	}
 	return d.client.Do(r)
 }
@@ -157,6 +158,42 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	denied = testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/confirm", string(confirmRaw), management, false)
 	assert.Equal(t, http.StatusForbidden, denied.StatusCode)
 	require.NoError(t, denied.Body.Close())
+	// An earlier page still has a valid session. Refuse its exact agreement
+	// before decoding either the old payload or a payload that still fits.
+	for _, attempt := range []struct{ name, build, body string }{
+		{"missing build on the previous page", "", string(confirmRaw)},
+		{"different build and its old payload", "previous-page", `{"name":"old field"}`},
+	} {
+		t.Run(attempt.name, func(t *testing.T) {
+			r, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
+				state.Origin()+"/changes/confirm", strings.NewReader(attempt.body))
+			require.NoError(t, err)
+			r.Header.Set("Authorization", "Bearer "+session.Session)
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Origin", state.Origin())
+			r.Header.Set("Sec-Fetch-Site", "same-origin")
+			if attempt.build != "" {
+				r.Header.Set("Highbay-UI-Build", attempt.build)
+			}
+			refused, err := api.Client().Do(r)
+			require.NoError(t, err)
+			assert.Equal(t, http.StatusConflict, refused.StatusCode)
+			var refusal goahttp.ErrorResponse
+			require.NoError(t, json.NewDecoder(refused.Body).Decode(&refusal))
+			require.NoError(t, refused.Body.Close())
+			assert.Equal(t, "ui_build_changed", refusal.Name)
+			assert.Contains(t, refusal.Message, "Reload this page")
+		})
+	}
+	unchanged := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, "", session.Session, true)
+	require.Equal(t, http.StatusOK, unchanged.StatusCode)
+	stillProposedRaw, err := io.ReadAll(unchanged.Body)
+	require.NoError(t, err)
+	require.NoError(t, unchanged.Body.Close())
+	stillProposed, err := genhighbay.DecodeChangeCard(stillProposedRaw)
+	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, stillProposed.RequestRevision)
+	assert.Nil(t, stillProposed.ConfirmedBy, "the previous page did not agree the proposal")
 	accepted := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/confirm", string(confirmRaw), session.Session, true)
 	require.Equal(t, http.StatusOK, accepted.StatusCode)
 	confirmedRaw, err := io.ReadAll(accepted.Body)

@@ -12204,11 +12204,8 @@ func EncodeReportTestsFinishedError(encoder func(context.Context, http.ResponseW
 // highbay defer_proposal endpoint.
 func EncodeDeferProposalResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.WorkspaceOverview)
-		enc := encoder(ctx, w)
-		body := NewDeferProposalResponseBody(res)
-		w.WriteHeader(http.StatusOK)
-		return enc.Encode(body)
+		w.WriteHeader(http.StatusNoContent)
+		return nil
 	}
 }
 
@@ -14109,11 +14106,8 @@ func EncodeSetAsideChangeError(encoder func(context.Context, http.ResponseWriter
 // returned by the highbay restore_set_aside_change endpoint.
 func EncodeRestoreSetAsideChangeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.WorkspaceOverview)
-		enc := encoder(ctx, w)
-		body := NewRestoreSetAsideChangeResponseBody(res)
-		w.WriteHeader(http.StatusOK)
-		return enc.Encode(body)
+		w.WriteHeader(http.StatusNoContent)
+		return nil
 	}
 }
 

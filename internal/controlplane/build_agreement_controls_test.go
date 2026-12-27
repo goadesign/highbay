@@ -4,10 +4,14 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -19,7 +23,10 @@ import (
 // lets the next revision ask for review again.
 func TestDeferProposal(t *testing.T) {
 	t.Parallel()
-	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir()}
+	var failWorkspaceRead atomic.Bool
+	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(),
+		ObserveWorkspace: observePlacementTestWorkspace(&failWorkspaceRead),
+	}
 	cp := newControlPlane(t, opts)
 	user := asCaller("alice@example.com", CallerUser)
 	guide := asCaller("alice@example.com", CallerGuide)
@@ -29,14 +36,20 @@ func TestDeferProposal(t *testing.T) {
 		{"older revision", card.ChangeID, strings.Repeat("0", 64), "conflict"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{ChangeID: tc.changeID, RequestRevision: tc.revision})
+			err := cp.DeferProposal(user, &genhighbay.ChangeRevision{ChangeID: tc.changeID, RequestRevision: tc.revision})
 			assertRefused(t, err, tc.refusal)
 		})
 	}
 	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, before.Waiting, 1)
-	deferred, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+	failWorkspaceRead.Store(true)
+	assertPlacementAcknowledged(t, cp, user, "/changes/"+card.ChangeID+"/defer",
+		fmt.Sprintf(`{"request_revision":%q}`, card.RequestRevision))
+	_, err = cp.GetWorkspace(user)
+	assert.ErrorContains(t, err, "workspace read interrupted")
+	failWorkspaceRead.Store(false)
+	deferred, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, deferred.Waiting)
 	assert.Equal(t, before.ReadyProposals, deferred.ReadyProposals)
@@ -72,9 +85,11 @@ func TestDeferProposalQuestions(t *testing.T) {
 	before, err := cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	require.Len(t, before.Waiting, 2)
-	deferred, err := cp.DeferProposal(agreedUser, &genhighbay.ChangeRevision{
+	err = cp.DeferProposal(agreedUser, &genhighbay.ChangeRevision{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
+	require.NoError(t, err)
+	deferred, err := cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	assert.Empty(t, deferred.Waiting)
 	require.Len(t, deferred.Designing, 1)
@@ -112,9 +127,11 @@ func TestDeferProposalDecisionAnswer(t *testing.T) {
 	retry, ok := before.Waiting[0].Request.AsReviewRecovery()
 	require.True(t, ok)
 	assert.Equal(t, card.RequestRevision, retry.RequestRevision)
-	deferred, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{
+	err = cp.DeferProposal(user, &genhighbay.ChangeRevision{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
+	require.NoError(t, err)
+	deferred, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Empty(t, deferred.Waiting)
 	require.Len(t, deferred.Designing, 1)
@@ -148,8 +165,12 @@ func TestDeferProposalDecisionAnswer(t *testing.T) {
 // later designs to reconcile, and stops the exact build if its first member leaves.
 func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 	t.Parallel()
+	var failWorkspaceRead atomic.Bool
 	team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
-	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
+	cp := newBuildControlPlane(t, Options{
+		Team:             &TeamBinding{Owner: "alice@example.com", Service: team},
+		ObserveWorkspace: observePlacementTestWorkspace(&failWorkspaceRead),
+	})
 	user := asCaller("alice@example.com", CallerUser)
 	a := orderedAgreementFixture(t, cp, "a-refunds")
 	b := orderedAgreementFixture(t, cp, "b-receipt", a)
@@ -225,11 +246,17 @@ func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 		{"not set aside", "conflict", c},
 	} {
 		t.Run("restore "+tc.name, func(t *testing.T) {
-			_, err := cp.RestoreSetAsideChange(user, tc.agreement.reference())
+			err := cp.RestoreSetAsideChange(user, tc.agreement.reference())
 			assertRefused(t, err, tc.refusal)
 		})
 	}
-	restored, err := cp.RestoreSetAsideChange(user, a.reference())
+	failWorkspaceRead.Store(true)
+	assertPlacementAcknowledged(t, cp, user, "/build/set-aside/restore",
+		fmt.Sprintf(`{"change_id":%q,"request_revision":%q}`, a.ChangeID, a.RequestRevision))
+	_, err = cp.GetWorkspace(user)
+	assert.ErrorContains(t, err, "workspace read interrupted")
+	failWorkspaceRead.Store(false)
+	restored, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{b.reference()}, restored.SetAsideAgreements)
 	assert.Equal(t, []*genhighbay.BuildAgreement{a.reference()}, restored.ReadyAgreements)
@@ -309,6 +336,33 @@ func TestSetAsideFinishesAPublishedSave(t *testing.T) {
 			assert.Nil(t, ended.Merge)
 		})
 	}
+}
+
+// observePlacementTestWorkspace makes the separate Workspace read fail after
+// a test saves an owner action, without changing the card or its project.
+func observePlacementTestWorkspace(fail *atomic.Bool) func(context.Context, string) (WorkspaceObservation, error) {
+	return func(ctx context.Context, dir string) (WorkspaceObservation, error) {
+		if fail.Load() {
+			return WorkspaceObservation{}, errors.New("workspace read interrupted")
+		}
+		return observeEstablishedTestWorkspace(ctx, dir)
+	}
+}
+
+// assertPlacementAcknowledged checks the generated route's response when a
+// fresh Workspace read is unavailable.
+func assertPlacementAcknowledged(t *testing.T, cp *ControlPlane, owner context.Context, path, payload string) {
+	t.Helper()
+	principal, ok := PrincipalFromContext(owner)
+	require.True(t, ok)
+	handler := NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return principal, nil })
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader(payload))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	assert.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	assert.Empty(t, response.Body.String())
 }
 
 // TestAddToBuildRefusesNonReadySelection refuses a skipped ready agreement

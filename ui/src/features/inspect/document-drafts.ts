@@ -59,9 +59,10 @@ export function keepDocumentDrafts({
     if (drafts.get(key) !== draft) return;
     if (!result.ok) {
       errors.set(key, result.message);
-      // Authentication failed before the edit reached the handler. On a
-      // retry that still leaves the original delivery unaccounted for.
-      if (result.status === 409 || result.status === 422 || (!retry && result.kind === "session")) {
+      // Session and build refusals happen before the edit reaches its handler.
+      // An earlier attempt with this key can still have been delivered.
+      const refusedBeforeEdit = result.kind === "session" || result.kind === "reload";
+      if (refusedBeforeEdit ? !retry : result.status === 409 || result.status === 422) {
         draft.attempt = undefined;
       }
     } else {
@@ -162,7 +163,25 @@ export function keepDocumentDrafts({
       draft.changeID === changeID && (file === undefined || draft.path === file) && draft.accepted === undefined);
   }
 
-  return { read, observe, status, resume, pause, hasUnsent, unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === undefined).map(({ markdown }) => markdown) };
+  // Keep the edited words from this document when the exact local edit
+  // could not be restored from the current tab's storage.
+  function documentTextAtRisk(): string[] {
+    const restored = readDrafts(storageKey);
+    return [...drafts].flatMap(([key, draft]) => {
+      if (draft.accepted !== undefined) return [];
+      const saved = restored.get(key);
+      const base = draft.base.from;
+      const savedBase = saved?.base.from;
+      const sameBase = base.kind === "revision"
+        ? savedBase?.kind === "revision" && savedBase.request_revision === base.request_revision
+        : savedBase?.kind === "update" && savedBase.update_id === base.update_id;
+      const restoresEdit = sameBase && saved?.markdown === draft.markdown && saved.attempt?.key === draft.attempt?.key;
+      return restoresEdit ? [] : [draft.markdown];
+    });
+  }
+
+  return { read, observe, status, resume, pause, hasUnsent, documentTextAtRisk,
+    unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === undefined).map(({ markdown }) => markdown) };
 }
 
 /** draftKey distinguishes the same document in two changes. */

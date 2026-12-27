@@ -16718,21 +16718,8 @@ func DecodeDeferProposalResponse(decoder func(*http.Response) goahttp.Decoder, r
 			}()
 		}
 		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body DeferProposalResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "defer_proposal", err)
-			}
-			err = ValidateDeferProposalResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "defer_proposal", err)
-			}
-			res := NewDeferProposalWorkspaceOverviewOK(&body)
-			return res, nil
+		case http.StatusNoContent:
+			return nil, nil
 		case http.StatusNotFound:
 			var (
 				body DeferProposalNotFoundResponseBody
@@ -19302,21 +19289,8 @@ func DecodeRestoreSetAsideChangeResponse(decoder func(*http.Response) goahttp.De
 			}()
 		}
 		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body RestoreSetAsideChangeResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "restore_set_aside_change", err)
-			}
-			err = ValidateRestoreSetAsideChangeResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "restore_set_aside_change", err)
-			}
-			res := NewRestoreSetAsideChangeWorkspaceOverviewOK(&body)
-			return res, nil
+		case http.StatusNoContent:
+			return nil, nil
 		case http.StatusNotFound:
 			var (
 				body RestoreSetAsideChangeNotFoundResponseBody

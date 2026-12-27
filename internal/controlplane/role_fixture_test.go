@@ -10,6 +10,15 @@ import (
 	"strings"
 )
 
+// currentPageTestClient sends generated HTTP fixture calls with the build
+// a current Workspace document would send.
+type currentPageTestClient struct{ *http.Client }
+
+func (client currentPageTestClient) Do(request *http.Request) (*http.Response, error) {
+	request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+	return client.Client.Do(request)
+}
+
 // workflowAuthenticator provisions independent test credentials rather than giving one token several roles.
 func workflowAuthenticator(owners map[string]Principal) RequestAuthenticator {
 	credentials := make(map[string]Principal, len(owners)*3)
@@ -88,6 +97,8 @@ func workflowAuthorization(request *http.Request, token string) {
 		token += "-guide"
 	case OperationAllowed(CallerBuilder, operation) && !OperationAllowed(CallerUser, operation):
 		token += "-builder"
+	default:
+		request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 }
