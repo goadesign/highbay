@@ -257,6 +257,15 @@ func (c *ControlPlane) readTestWriterAssignment(
 			"A new build started while Highbay was moving your working copy; call get_test_writer_assignment again.",
 		)), "load build")
 	}
+	// The copy was joined and carried for owned's target. A target published
+	// since then, even on the same base, is a new assignment this read did
+	// not prepare, so it is never recorded as read here.
+	if held.file.testerTarget() != owned.file.testerTarget() {
+		c.mu.Unlock()
+		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+			"The build moved to a new target while Highbay was moving your working copy; call get_test_writer_assignment again.",
+		)), "load build")
+	}
 	if held.file.Roles != buildRolesBuilderAndTestWriter && held.file.Roles != buildRolesTestWriterOnly {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
@@ -305,6 +314,9 @@ func (c *ControlPlane) readTestWriterAssignment(
 		}
 		var saveErr error
 		held, outcome, saveErr = c.saveBuildPreparation(work, held.file, prepErr)
+		if refused := (*goa.ServiceError)(nil); errors.As(saveErr, &refused) && !refused.Fault {
+			return nil, saveErr
+		}
 		if saveErr != nil {
 			span.RecordError(errors.New("saved build preparation could not be recorded"))
 			span.SetStatus(codes.Error, "record build preparation")
@@ -418,38 +430,68 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err != nil {
 		return nil, recordBuildError(span, err, "open test-writer copy")
 	}
-	if !hasCopy && c.buildCopyFactory == nil {
+	if !hasCopy {
 		return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 			"The test writer's folder %s is missing: ask the user to build this change again on the views page.",
 			shquote.Quote(folder),
 		)), "open test-writer copy")
 	}
-	if hasCopy {
-		ownBranch := testwriter.TestsRole.Branch(saved.Number)
-		exists, err := copyBranchExists(work, repo, ownBranch)
+	// The report's copy starts at its pin: Pin holds the copy's folder and its
+	// Git registration folder open, every later read goes through the pinned
+	// copy, and a published report hands the pin to the report checker.
+	var pin *testwriter.CopyPin
+	defer func() { c.reports.closeReportCopy(pin) }()
+	pin, err = wc.Pin()
+	if err != nil {
+		return nil, recordBuildError(span, reportCopyRefusal(folder, err), "pin test-writer copy")
+	}
+	wc = pin.Copy()
+	ownBranch := testwriter.TestsRole.Branch(saved.Number)
+	exists, err := copyBranchExists(work, repo, ownBranch)
+	if err != nil {
+		return nil, recordBuildError(span, err, "check assignment read")
+	}
+	if !exists {
+		return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
+			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
+			saved.ChangeID,
+		)), "check assignment read")
+	}
+	if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
+		return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
+			"The test writer's folder %s is missing: ask the user to build this change again on the views page.",
+			shquote.Quote(folder),
+		)), "check test-writer folder")
+	}
+	facts, factsErr := wc.Facts(work)
+	if factsErr != nil {
+		return nil, recordBuildError(span, reportCopyRefusal(folder, factsErr), "read test-writer copy")
+	}
+	if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
+		return nil, recordBuildError(span, copyOffBranchRefusal(
+			testwriter.TestsRole, saved.ChangeID, ownBranch, true, facts, "report_tests_finished",
+		), "check test-writer copy")
+	}
+	// A report is checked only on a branch that holds the build's current
+	// base, and its check confirms that again before any Go command runs.
+	// When the Tester's next read returns the assignment, a report from a
+	// branch without that base is refused here, so that read moves the copy
+	// at once. Otherwise, as after a check that could not run, the read
+	// returns no assignment: the report is admitted, and its check states the
+	// same finding, whose read returns the assignment. The locked admission
+	// below refuses the report if this target or state no longer holds.
+	if cycleFromBuild(saved).work("").carriesAssignment() {
+		testsBase := saved.testsBaseCommit()
+		included, err := buildCommitInHistory(work, repo, testsBase, "refs/heads/"+ownBranch)
 		if err != nil {
-			return nil, recordBuildError(span, err, "check assignment read")
+			return nil, recordBuildError(span, err, "check tests branch base")
 		}
-		if !exists {
+		if !included {
 			return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-				"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
-				saved.ChangeID,
-			)), "check assignment read")
-		}
-		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
-			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
-				"The test writer's folder %s is missing: ask the user to build this change again on the views page.",
-				shquote.Quote(folder),
-			)), "check test-writer folder")
-		}
-		facts, factsErr := wc.Facts(work)
-		if factsErr != nil {
-			return nil, recordBuildError(span, factsErr, "read test-writer copy")
-		}
-		if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
-			return nil, recordBuildError(span, copyOffBranchRefusal(
-				testwriter.TestsRole, saved.ChangeID, ownBranch, true, facts, "report_tests_finished",
-			), "check test-writer copy")
+				"Change %s's tests branch %s does not include this build's current base %s. "+
+					"Call get_test_writer_assignment, then report again on the assignment it returns.",
+				saved.ChangeID, ownBranch, testsBase,
+			)), "check tests branch base")
 		}
 	}
 
@@ -490,6 +532,9 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, candidates); err != nil {
 		return nil, genhighbay.MakeInvalidCoverage(err)
 	}
+	if err := pin.Check(); err != nil {
+		return nil, recordBuildError(span, reportCopyRefusal(folder, err), "check test-writer copy")
+	}
 	if status, err := c.testerCheckState(state.TesterCheck); status == checkOperationUnconfirmed {
 		if err != nil {
 			span.RecordError(err)
@@ -508,6 +553,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	if !savePublished(err) {
 		return nil, recordBuildError(span, err, "save build")
 	}
+	c.reports.holdReportCopy(reportIdentityOf(held.file), pin)
+	pin = nil
 	select {
 	case c.reportWake <- struct{}{}:
 	default: // A wake is already waiting; the checker reads every reported build.
@@ -524,11 +571,21 @@ func (c *ControlPlane) ReportTestsFinished(
 
 // checkTesterReportAdmission keeps cleanup with the owner and requires a read
 // of the original or reissued assignment where applicable. A report that
-// began before the current reissue cannot use a later read to replace it.
+// began before the current reissue, or on another published target, cannot
+// use a later read to replace it.
 func checkTesterReportAdmission(admitted, current buildFile, op *testerCheckOperation) error {
 	if op != nil && op.Confirmed {
 		return genhighbay.MakeConflict(errors.New(
 			"Highbay could not finish test check cleanup. Ask the project owner to check storage and confirm the earlier check again.",
+		))
+	}
+	// A new target may reuse an existing suite, so the read can return no
+	// work instead of an assignment.
+	if admitted.testerTarget() != current.testerTarget() {
+		return genhighbay.MakeAssignmentUnread(fmt.Errorf(
+			"Change %s's build moved to a new target while Highbay was checking your report, so Highbay did not record it. "+
+				"Call get_test_writer_assignment for your work on the new target.",
+			current.ChangeID,
 		))
 	}
 	if current.TestWriter.State == testsReadyToResubmit &&

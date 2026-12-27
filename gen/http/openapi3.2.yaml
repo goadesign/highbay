@@ -400,7 +400,7 @@ paths:
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
-                        assignment_unread: The current assignment needs a read, or this report began before the assignment was reissued. Call get_test_writer_assignment, then report again.
+                        assignment_unread: The current assignment needs a read, this report began before the assignment was reissued or before the build moved to a new target, or your tests branch does not include the build's current base. Call get_test_writer_assignment, and report again only on an assignment it returns.
 
                         conflict: The assignment is for another revision, the project uses stored verification settings, or the owner's confirmation or cleanup of an earlier test check is still pending. The message names the step. Nothing changed.
                     content:

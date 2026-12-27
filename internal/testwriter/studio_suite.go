@@ -28,7 +28,8 @@ import (
 // readBaseContractClosure reads root {go.mod, go.sum} and every regular file
 // matching designeval.IsContractClosurePath under projectRel from baseCommit in
 // wc's repository via one batched `git cat-file --batch` call without touching
-// the working tree.
+// the working tree. When a read fails while a pinned wc's folder is away from
+// its path or replaced, the pin's error wraps the failure (readFailure).
 func readBaseContractClosure(
 	ctx context.Context, wc WorkingCopy, baseCommit, projectRel string, designDeps map[string]string,
 ) (designeval.ContractFilesClosure, error) {
@@ -49,7 +50,8 @@ func readBaseContractClosure(
 		}
 	})
 	if err != nil {
-		return designeval.ContractFilesClosure{}, fmt.Errorf("list base contract closure at %s: %w", baseCommit, err)
+		return designeval.ContractFilesClosure{}, wc.readFailure(
+			fmt.Errorf("list base contract closure at %s: %w", baseCommit, err))
 	}
 	// A nested go.mod can sort after other files in the same module. Apply
 	// the boundary after the walk so those files never enter the closure.
@@ -79,7 +81,8 @@ func readBaseContractClosure(
 		cmd.Stdin = &stdin
 		rawOut, err := cmd.Output()
 		if err != nil {
-			return designeval.ContractFilesClosure{}, fmt.Errorf("read base contract closure blobs at %s: %w", baseCommit, err)
+			return designeval.ContractFilesClosure{}, wc.readFailure(
+				fmt.Errorf("read base contract closure blobs at %s: %w", baseCommit, err))
 		}
 		reader := bufio.NewReader(bytes.NewReader(rawOut))
 		for _, spec := range specs {

@@ -1438,13 +1438,17 @@ a target after the owner replaces it.
 The evaluation module's generated code belongs to the Tester's preparation and
 report check, not to the build start. When the Tester first reads its
 assignment, and again at each report, `Checker.Prepare` and `Checker.Check` in
+[`internal/testwriter/prepare.go`](../internal/testwriter/prepare.go) and
 [`internal/testwriter/check.go`](../internal/testwriter/check.go) read the
 contract files of the base commit, render `eval/design/story_tests.go` from the
 build's saved Story, and generate `eval/gen/` with `GenerateSuite`: the
 evaluation packages, `eval/gen/topology/cluster_gen.go` and the
-[evaluator command](REFERENCE.md#system-test-module). Prepare writes them into
-`.highbay-tests`; Check writes them into its private copy, so the Tester
-cannot change what is required. An accepted-tests commit records every file
+[evaluator command](REFERENCE.md#system-test-module). Prepare generates them
+from `.highbay-tests`. Check generates them from its private copy, so the
+Tester cannot change what is required, and builds from there. Each writes
+them into `.highbay-tests` only under the copy's Git index lock, while the
+copy still holds the branch, commit and staged changes that were read, and
+holds no lock while the generator runs. An accepted-tests commit records every file
 the check built, including the regenerated Story table and `eval/gen/`, so a
 merged build brings them onto the user's branch, and a later build's base
 commit holds them.
@@ -1476,8 +1480,8 @@ these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md)
 describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and
 [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
-After a report check carries the working copy onto the current base, and
-before it prepares the tests, the control plane saves the admitted
+After a report check confirms the tests branch includes the current base,
+and before it prepares the tests, the control plane saves the admitted
 operation in the project build record and marks that operation active in
 check work. The report identity determines which report can receive the
 verdict. The active evidence protects the project's Tester copy even if the

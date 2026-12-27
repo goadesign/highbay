@@ -146,7 +146,8 @@ func TestPrepareGivesTheAuthorItsGenerationFailure(t *testing.T) {
 // no child a listing started still runs afterwards: each listing's process
 // group was stopped. Recording makes one unsigned commit holding the files
 // as checked, with the generated folder written from the Story, even when
-// the repository asks for signed commits.
+// the repository asks for signed commits. Each check writes the generated
+// folder into the copy again, so the copy holds what was recorded.
 func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 	t.Parallel()
 	skipInShortMode(t)
@@ -247,8 +248,8 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 	assert.Equal(t, start, runGit(t, repo, "rev-parse", commit+"^"), "one commit on top of the branch")
 	assert.Equal(t, strings.TrimSpace(string(prepared)), runGit(t, repo, "show", commit+":eval/"+generatedSuite),
 		"the commit holds the generated suite written from the Story, not the author's edit")
-	assert.Equal(t, "M eval/"+generatedSuite, runGit(t, wc.Dir(), "status", "--porcelain"),
-		"the author's edit of the generated folder stays an uncommitted change")
+	assert.Empty(t, runGit(t, wc.Dir(), "status", "--porcelain", "--untracked-files=all"),
+		"the copy holds what was recorded, the generated folder the check wrote included")
 	changed := runGit(t, repo, "diff", "--name-only", start, commit)
 	for _, p := range strings.Split(changed, "\n") {
 		assert.True(t, strings.HasPrefix(p, "eval/"), "the commit changes only the test module, not %s", p)
@@ -262,8 +263,8 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 // the two ways its author could, to a repository whose configuration defines
 // the filter the copy's attributes name. Check still accepts the copy, the
 // filter never runs, and Record commits the generated suite written from the
-// Story. Checking again after the author edits that suite returns the same
-// commit and leaves the author's edit in place.
+// Story. Checking again after the author edits that suite writes the suite
+// into the copy again and returns the same commit.
 func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
 	t.Parallel()
 	skipInShortMode(t)
@@ -307,7 +308,7 @@ func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
 	assert.Equal(t, first, runGit(t, repo, "rev-parse", branch))
 	live, err := os.ReadFile(filepath.Join(wc.Project(), "eval", generatedSuite))
 	require.NoError(t, err)
-	assert.Equal(t, stale, string(live), "the author's edit stays in the working copy")
+	assert.Equal(t, string(prepared), string(live), "the check writes the generated suite into the copy again")
 	assert.Empty(t, ranHooks(t, markers))
 }
 

@@ -16,15 +16,16 @@ import (
 type (
 	// buildCopy is the narrow execution boundary of the test writer's working
 	// copy: an assignment read prepares the copy on its branch, and the
-	// report checker opens, prepares, checks and records it. The production
-	// owner is testwriter; deterministic stand-ins exercise ordering and races.
+	// report checker opens, checks and records it. The production owner is
+	// testwriter; deterministic stand-ins exercise ordering and races.
 	buildCopy interface {
 		// Project returns the project's folder inside the copy.
 		Project() string
 		// Prepare writes the required tests for stories into the copy on branch
 		// at base.
 		Prepare(ctx context.Context, branch, base string, stories []designeval.StorySummary) error
-		// Check judges the copy against stories on branch at base.
+		// Check judges the copy against stories on branch at base and writes
+		// the required tests it generated into the copy.
 		Check(ctx context.Context, branch, base string, stories []designeval.StorySummary) (testwriter.Verdict, error)
 		// Record commits an accepted verdict only on checkedTip of branch.
 		Record(ctx context.Context, v testwriter.Verdict, branch, checkedTip, message string) (string, error)

@@ -275,6 +275,8 @@ func TestReportV1DropDuringRecordRetryStopsPublication(t *testing.T) {
 
 // TestReportV1RecordRetriesKeepTheCheckedParent composes the checker with a
 // simulated publication boundary; the real Record owner has separate Git tests.
+// Record's refusal of the moved branch saves could_not_run, keeping the
+// Tester's report for the next check, with a step to report again.
 func TestReportV1RecordRetriesKeepTheCheckedParent(t *testing.T) {
 	t.Parallel()
 	for _, duringRetry := range []bool{false, true} {
@@ -297,9 +299,7 @@ func TestReportV1RecordRetriesKeepTheCheckedParent(t *testing.T) {
 				}
 				current := productionBuildGit(t, workspace, "rev-parse", "highbay/tests-1")
 				require.NotEqual(t, checkedTip, current, "Record must keep the earlier L1-checked parent")
-				return "", &testwriter.AuthorError{Finding: testwriter.Finding{
-					Kind: testwriter.FindingWorkingCopy, Message: "The tests branch moved from checked commit " + checkedTip + "; report again.",
-				}}
+				return "", &testwriter.BranchMovedError{Branch: "highbay/tests-1", From: checkedTip, To: current}
 			}
 			var revision string
 			cp, revision = newReportFixture(t, Options{}, tests)
@@ -307,7 +307,11 @@ func TestReportV1RecordRetriesKeepTheCheckedParent(t *testing.T) {
 			readBothAssignments(t, cp)
 			base := mustOpenBuildFile(t, cp).testsBaseCommit()
 			reportTests(t, cp, revision)
-			waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
+			build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
+			failed, ok := build.TestWriter.Tests.AsCouldNotRun()
+			require.True(t, ok)
+			assert.Contains(t, failed.Reason, "moved from checked commit "+base)
+			assert.Equal(t, stepReportOnMovedBranch, failed.Step)
 			wantCalls := 1
 			if duringRetry {
 				wantCalls = 2

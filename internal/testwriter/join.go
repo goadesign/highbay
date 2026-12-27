@@ -167,18 +167,26 @@ func ShownBranch(branch string) string {
 	return shquote.Quote(branch)
 }
 
-// IndexLockStep formats the recovery instruction when a working copy's
-// index.lock is present at lockPath and the caller will retry tool.
+// IndexLockStep formats a coding agent's next step when its working copy's
+// index.lock is present at lockPath: wait for any program changing the index
+// to finish and call tool again, and leave a lock that stays to the person.
+// Such a program may be a Git command, another tool or Highbay itself, which
+// holds the lock between its own git commands, so neither a missing git
+// process nor a lock file that no program has open shows it was abandoned.
+// A lock that was abandoned looks the same, so the step says only that one
+// of them may be changing the index.
 func IndexLockStep(tool, lockPath string) string {
 	shown := lockPath
 	if !printableName(lockPath) {
 		shown = ShownName(lockPath)
 	}
 	return fmt.Sprintf(
-		"Your working folder's git index is locked (index.lock): %s. If no git command is running in your working folder, delete %s, then call %s again.",
-		shown,
+		"Your working folder's Git index is locked (index.lock): %s. A Git command, another tool or "+
+			"Highbay itself may be changing the index. Wait for it to finish, then call %s again. If the "+
+			"lock stays, tell the person that %s stays locked, and wait for them.",
 		shown,
 		tool,
+		shown,
 	)
 }
 
@@ -401,7 +409,9 @@ func (w WorkingCopy) readFacts(ctx context.Context) (string, CopyFacts, error) {
 
 // readFactsAndChanges reads what readFacts reads and also returns the copy's
 // whole status, sorted by path, so a reader that needs every change reads
-// status once.
+// status once. For a pinned copy, a folder put at either path and still
+// there when status ends fails the pin's Check, so no fact read from it is
+// returned.
 func (w WorkingCopy) readFactsAndChanges(ctx context.Context) (string, CopyFacts, []CopyPathChange, error) {
 	if err := w.opened(); err != nil {
 		return "", CopyFacts{}, nil, err
@@ -431,6 +441,11 @@ func (w WorkingCopy) readFactsAndChanges(ctx context.Context) (string, CopyFacts
 	}
 	changes, err := w.ChangedPaths(ctx)
 	if err != nil {
+		return "", CopyFacts{}, nil, err
+	}
+	// Status's own confirmation covers the reads before it; confirm after
+	// status too, since findings quote its uncommitted files.
+	if err := w.checkPin(w.dir); err != nil {
 		return "", CopyFacts{}, nil, err
 	}
 	facts.Uncommitted, facts.UncommittedCount = uncommittedEvidence(changes)

@@ -80,6 +80,13 @@ type (
 		// syncBuildDir makes changes to the build record or Tester evidence
 		// durable. Tests can fail the sync after the change is visible.
 		syncBuildDir func(*os.File) error
+		// buildsSaved is told each build record the store publishes,
+		// including one whose directory sync then fails, so the report
+		// checker can release the working copy of a report the record no
+		// longer holds waiting. It does nothing until the checker starts. The
+		// card lock guards it, as every caller of commitProjectBuilds holds
+		// it.
+		buildsSaved func(projectBuilds)
 	}
 
 	// savedCard is the on-disk JSON representation of one Change Card. It
@@ -414,7 +421,7 @@ func cardStoreDir(dir string) (string, error) {
 func startCardStore(physDir string, lock *os.File) (*cardStore, error) {
 	store := &cardStore{
 		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1),
-		syncAdoptionDir: syncDir, syncBuildDir: (*os.File).Sync,
+		syncAdoptionDir: syncDir, syncBuildDir: (*os.File).Sync, buildsSaved: func(projectBuilds) {},
 	}
 	if err := store.convertInlineEvaluations(); err != nil {
 		return nil, errors.Join(err, store.close())

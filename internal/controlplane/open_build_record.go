@@ -301,6 +301,15 @@ type (
 		// CheckedAt records when Highbay determined the report's verdict.
 		CheckedAt time.Time `json:"checked_at,omitzero"`
 	}
+
+	// testerTarget names the published target a Tester assignment answers
+	// to: the target's ID and the base its tests start from. Two targets can
+	// share a base while adding different agreements, so a read or a report
+	// compares both. A build without published targets has an empty ID.
+	testerTarget struct {
+		id   string
+		base string
+	}
 )
 
 const (
@@ -815,6 +824,7 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 	}
 	syncErr := s.syncBuildRecord()
 	notifyAssignmentsChanged(s.assignmentsChanged)
+	s.buildsSaved(state)
 	if syncErr != nil {
 		return &unflushedSaveError{err: fmt.Errorf("sync project builds: %w", syncErr)}
 	}
@@ -855,6 +865,15 @@ func (b buildFile) testsBaseCommit() string {
 		return c
 	}
 	return b.Base
+}
+
+// testerTarget returns the published target the Tester's work answers to.
+func (b buildFile) testerTarget() testerTarget {
+	target := testerTarget{base: b.testsBaseCommit()}
+	if count := len(b.Targets); count > 0 {
+		target.id = b.Targets[count-1].ID
+	}
+	return target
 }
 
 // existingSuiteCommit returns the committed suite selected for the current

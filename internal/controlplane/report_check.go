@@ -16,7 +16,6 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -57,6 +56,9 @@ type (
 		readFailures int
 		// now gives each verdict its time.
 		now func() time.Time
+		// copies holds the pin of the report that waits for its check
+		// (report_copy.go).
+		copies reportCopySlot
 	}
 
 	// reportIdentity names the report a judgment answers: the build (its
@@ -140,6 +142,15 @@ const (
 	// stepTesterReportAgain tells the Tester how to resume after the owner
 	// has confirmed the earlier commands ended.
 	stepTesterReportAgain = "The project owner confirmed the earlier commands ended. Report the tests again when they are ready."
+	// stepReportOnMovedBranch is the user's step when the tests branch moved
+	// while the report was checked: the copy is unchanged, so the same report
+	// is checked again on the branch's new commit.
+	stepReportOnMovedBranch = "Ask the test writer to report again. Its working copy is unchanged, " +
+		"and Highbay checks it on the tests branch's new commit."
+	// stepReportAfterInterruptedCopy is the user's step when the copy's
+	// folder could not be opened during the check but is back in its folder.
+	stepReportAfterInterruptedCopy = "Keep the test writer's working copy in the .highbay-tests folder of the project, " +
+		"then ask the test writer to report again."
 
 	// stepDependencies is what the user does when the test module's
 	// dependencies could not be downloaded where Highbay runs for a cause
@@ -180,6 +191,9 @@ func (e *openCopyError) Unwrap() error {
 // Close ends the worker before the stores close.
 func (c *ControlPlane) startReportChecker() {
 	c.reports = newReportChecker(c)
+	c.mu.Lock()
+	c.cards.buildsSaved = c.reports.buildsSaved
+	c.mu.Unlock()
 	initial := c.reports.reported(c.serverCtx)
 	c.reportWorker.Go(func() { c.reports.run(c.serverCtx, initial) })
 }
@@ -202,6 +216,7 @@ func newReportChecker(cp *ControlPlane) *reportChecker {
 // so the checker wakes itself to read again (retryReads). Once ctx ends no
 // judgment starts, even when a wake is waiting too.
 func (r *reportChecker) run(ctx context.Context, initial []string) {
+	defer r.closeReportCopies()
 	first := true
 	for ctx.Err() == nil {
 		var pending []string
@@ -334,8 +349,22 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	))
 	defer span.End()
 
-	// Phase 3: carry the checkout before admitting any Go commands. An
-	// interrupted checkout keeps its report and has no check to confirm stopped.
+	// Phase 3: an earlier check that may still run, or whose stop the owner
+	// has not finished confirming, keeps the Tester copy, and the report waits
+	// for that confirmation to settle it. Otherwise take the copy the report
+	// was made in and, before admitting any Go commands, confirm its branch
+	// still holds the build's current base; judgment never moves the copy. A
+	// copy no longer at its path, or a report without its copy, is the
+	// report's could_not_run verdict.
+	if err := r.cp.requireTesterCopyAvailable(); err != nil {
+		if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
+			recordJudgeFailure(span, err, "read Tester copy ownership")
+			r.retryLater(span, id)
+		}
+		return false
+	}
+	pin, origin := r.takeReportCopy(id)
+	defer r.returnReportCopy(id, pin)
 	deadline := time.Now().Add(r.limit)
 	checkCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
@@ -343,32 +372,13 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	testsBase := saved.testsBaseCommit()
 	var copy buildCopy
 	var v testwriter.Verdict
-	if len(saved.Targets) >= 2 {
-		if err := r.cp.requireTesterCopyAvailable(); err != nil {
-			if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
-				recordJudgeFailure(span, err, "read Tester copy ownership")
-				r.retryLater(span, id)
-			}
-			return false
-		}
-		err = r.carryReportedTestsCopy(checkCtx, saved)
+	if origin == reportCopyLost {
+		err = errReportCopyLost
+	} else {
+		err = pin.Check()
 	}
-	if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
-		recordJudgeFailure(span, err, "finish working copy update before checking the report")
-		return false
-	}
-	if errors.Is(err, testwriter.ErrCopyAdvanceObsolete) {
-		return false
-	}
-	var collision *testwriter.IgnoredAdvanceCollision
-	if errors.As(err, &collision) {
-		if recorded, saveErr := r.cp.startTesterAdvanceReview(ctx, saved, collision); saveErr != nil {
-			recordJudgeFailure(span, saveErr, "save Tester working copy review")
-			r.retryLater(span, id)
-		} else if recorded {
-			span.AddEvent("the submitted report waits for the owner's working copy review")
-		}
-		return false
+	if err == nil {
+		err = r.requireReportedTestsBase(checkCtx, saved)
 	}
 	var operationID string
 	var unconfirmed bool
@@ -391,7 +401,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 		}()
 		operationID = operation.ID
 		span.SetAttributes(attribute.String("highbay.check.op_id", operationID))
-		copy, v, err = r.check(checkCtx, branch, testsBase, saved.Stories, saved.DesignDeps)
+		copy, v, err = r.check(checkCtx, pin, branch, testsBase, saved.Stories, saved.DesignDeps)
 		unconfirmed = goCommandsMayRun(err)
 		if !unconfirmed {
 			if cleanupErr := r.cp.cards.clearTesterCheckEvidence(lock); cleanupErr != nil {
@@ -425,7 +435,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	r.cp.reportMu.Lock()
 	defer r.cp.reportMu.Unlock()
 	if verdict.State == testsAccepted {
-		checkedTip, tipVerdict, tipErr := r.checkReportedTestsTip(checkCtx, saved)
+		checkedTip, tipVerdict, tipErr := r.checkReportedTestsTip(checkCtx, saved, pin)
 		if ctx.Err() != nil {
 			span.AddEvent("stopped before the tests were recorded; the build stays reported")
 			return false
@@ -498,91 +508,81 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	return readyForAutoVerification(saved, r.cp.storedEvaluator())
 }
 
-// carryReportedTestsCopy carries the Tester working copy onto the newest
-// accepted target base before checking a report, so a target base advance
-// during test authoring does not cause false outside-module findings.
-func (r *reportChecker) carryReportedTestsCopy(ctx context.Context, saved buildFile) error {
+// requireReportedTestsBase confirms, before any Go command runs, that the
+// reported tests branch holds the build's current base. A branch without it,
+// moved back after admission or reported after a check that could not run,
+// is a working-copy finding that names the branch and the base: Highbay
+// checks no tests and blames none, and reading the finding returns the
+// assignment, whose read moves the copy. An error means Git could not answer
+// and says nothing about the work.
+func (r *reportChecker) requireReportedTestsBase(ctx context.Context, saved buildFile) error {
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	r.cp.workspaceMu.RLock()
 	workspace := r.cp.activeWorkspaceDir
 	r.cp.workspaceMu.RUnlock()
-	if workspace == "" {
-		return nil
-	}
 	repo, _, err := resolveStarterRepo(work, workspace)
 	if err != nil {
 		return err
 	}
-	wc, found, err := testwriter.OpenCopy(work, workspace, testwriter.TestsRole)
-	if err != nil {
-		return &openCopyError{err: err}
-	}
-	if !found {
-		return &openCopyError{err: errors.New("the test writer's working copy does not exist")}
-	}
-	if _, err := carryTesterWork(work, wc, repo, saved, r.cp.copyJournal(saved, testerCopySlot)); err != nil {
-		var offBranch *genhighbay.CopyOffBranch
-		if errors.As(err, &offBranch) {
-			return &testwriter.AuthorError{Finding: testwriter.Finding{
-				Kind:    testwriter.FindingWorkingCopy,
-				Message: offBranch.Message,
-			}}
-		}
+	branch := testwriter.TestsRole.Branch(saved.Number)
+	base := saved.testsBaseCommit()
+	included, err := buildCommitInHistory(work, repo, base, "refs/heads/"+branch)
+	if err != nil || included {
 		return err
 	}
-	return nil
+	return &testwriter.AuthorError{Finding: testwriter.Finding{
+		Kind: testwriter.FindingWorkingCopy,
+		Message: fmt.Sprintf("Your tests branch %s does not include this build's current base %s, so Highbay did not "+
+			"check your tests. Call get_test_writer_assignment, then report again on the assignment it returns.", branch, base),
+	}}
 }
 
-// check opens the working copy, writes the required tests for stories into
-// it, and checks it, returning the copy, which records an accepted verdict.
-// A failure to open the copy is an *openCopyError, and an error from Prepare
-// that the author caused an *testwriter.AuthorError; any other error says
-// nothing about the author's work.
+// check opens pin's working copy and checks it, returning the copy, which
+// records an accepted verdict. The check generates the required tests for
+// stories once and writes them into the copy too, so a copy missing them gets
+// them back at each report. A failure to open the copy is an *openCopyError;
+// any other error says nothing about the author's work.
 func (r *reportChecker) check(
-	ctx context.Context, branch, base string, stories []designeval.StorySummary, designDeps map[string]string,
+	ctx context.Context, pin *testwriter.CopyPin, branch, base string, stories []designeval.StorySummary,
+	designDeps map[string]string,
 ) (buildCopy, testwriter.Verdict, error) {
-	copy, err := r.cp.openReportCopy(ctx, base, designDeps)
+	copy, err := r.cp.openReportCopy(ctx, pin, base, designDeps)
 	if err != nil {
 		return nil, testwriter.Verdict{}, &openCopyError{err: err}
-	}
-	if err := copy.Prepare(ctx, branch, base, stories); err != nil {
-		return nil, testwriter.Verdict{}, err
 	}
 	v, err := copy.Check(ctx, branch, base, stories)
 	return copy, v, err
 }
 
-// openReportCopy opens the test writer's copy using the suite in the target
-// base. The workspace locates the copy and shared Git objects.
+// openReportCopy opens pin's copy of the test writer's work using the suite
+// in the target base.
 func (c *ControlPlane) openReportCopy(
-	ctx context.Context, base string, designDeps map[string]string,
+	ctx context.Context, pin *testwriter.CopyPin, base string, designDeps map[string]string,
 ) (buildCopy, error) {
 	command, workspace, err := c.buildSuiteCommand(ctx, base)
 	if err != nil {
 		return nil, err
 	}
-	return c.openBuildCopy(ctx, workspace, command, designDeps)
+	if c.buildCopyFactory != nil {
+		return c.buildCopyFactory(ctx, workspace)
+	}
+	return c.newWriterBuildCopy(pin.Copy(), command, designDeps)
 }
 
-// checkReportedTestsTip checks the actual tests copy and its branch tip before
-// recording. The caller holds workingCopyTurn; this gate never joins a copy,
-// marks a read, or rejects tests at B. Only the caller records accepted work.
+// checkReportedTestsTip checks pin's copy of the tests and its branch tip
+// before recording. The caller holds workingCopyTurn; this gate never joins a
+// copy, marks a read, or rejects tests at B. Only the caller records accepted
+// work.
 func (r *reportChecker) checkReportedTestsTip(
-	ctx context.Context, saved buildFile,
+	ctx context.Context, saved buildFile, pin *testwriter.CopyPin,
 ) (string, testwriter.Verdict, error) {
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	r.cp.workspaceMu.RLock()
 	defer r.cp.workspaceMu.RUnlock()
 	workspace := r.cp.activeWorkspaceDir
-	copy, found, err := testwriter.OpenCopy(work, workspace, testwriter.TestsRole)
-	if err != nil {
-		return "", testwriter.Verdict{}, &openCopyError{err: err}
-	}
-	if !found {
-		return "", testwriter.Verdict{}, &openCopyError{err: errors.New("the test writer's working copy does not exist")}
-	}
+	copy := pin.Copy()
 	facts, err := copy.Facts(work)
 	if err != nil {
 		return "", testwriter.Verdict{}, err
@@ -795,6 +795,9 @@ func reportIdentityOf(saved buildFile) reportIdentity {
 // run either; an accepted copy is accepted, with its commit set when it is
 // recorded.
 func (r *reportChecker) verdictOf(v testwriter.Verdict, err error, deadline time.Time) testWriterAssignment {
+	if reportCopyGone(err) {
+		return reportCopyVerdict(err)
+	}
 	if author := (*testwriter.AuthorError)(nil); errors.As(err, &author) {
 		return testWriterAssignment{State: testsNeedChanges, Findings: []string{author.Finding.Message}}
 	}
@@ -817,13 +820,21 @@ func (r *reportChecker) verdictOf(v testwriter.Verdict, err error, deadline time
 // the user's step for the cause. failed says what failed, for a cause no
 // other case names.
 func (r *reportChecker) couldNotRun(err error, deadline time.Time, failed string) testWriterAssignment {
+	if reportCopyGone(err) {
+		return reportCopyVerdict(err)
+	}
 	var reason, step string
 	var open *openCopyError
 	var lockErr *testwriter.IndexLockError
+	var moved *testwriter.BranchMovedError
 	switch {
 	case !time.Now().Before(deadline):
 		reason, step = fmt.Sprintf("Checking the tests did not finish within %s, "+
 			"though building the test program and listing its tests each have their own shorter limit.", limitWords(r.limit)), stepLimit
+	case errors.As(err, &moved):
+		reason, step = moved.Error(), stepReportOnMovedBranch
+	case errors.Is(err, testwriter.ErrCopyInterrupted):
+		reason, step = failed+": "+err.Error(), stepReportAfterInterruptedCopy
 	case errors.As(err, &open):
 		reason, step = "Highbay could not open the test writer's working copy: "+err.Error(), stepOpenCopy
 	case errors.Is(err, testwriter.ErrWriteGenerated):
@@ -834,7 +845,9 @@ func (r *reportChecker) couldNotRun(err error, deadline time.Time, failed string
 	case errors.As(err, &lockErr):
 		reason = failed + ": Git's index is locked."
 		step = fmt.Sprintf(
-			"If no Git command is running in the test writer's working copy, delete %s; then ask the test writer to report again.",
+			"A Git command, another tool or Highbay may be changing the test writer's working copy. Wait for "+
+				"it to finish, then ask the test writer to report again. If %s stays, find which program "+
+				"created it and confirm that its work has ended before you remove the file.",
 			lockErr.Path,
 		)
 	default:

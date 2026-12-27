@@ -53,7 +53,8 @@ func TestWrittenCheckUsesStandaloneModulePolicy(t *testing.T) {
 			}
 			tmp := t.TempDir()
 			src := filepath.Join(tmp, "src")
-			require.NoError(t, stageCopy(t.Context(), wc, filepath.Join(tmp, "index"), src))
+			_, _, err = stageOnBranch(t.Context(), wc, TestsRole.Branch(1), filepath.Join(tmp, "index"), src)
+			require.NoError(t, err)
 			fake := t.TempDir()
 			goroot, cache, calls := filepath.Join(fake, "goroot"), filepath.Join(fake, "cache"), filepath.Join(fake, "calls")
 			require.NoError(t, os.MkdirAll(filepath.Join(goroot, "bin"), 0o700))

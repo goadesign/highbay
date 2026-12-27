@@ -29156,7 +29156,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
 
     // 13. Held and moved states preserve uncertainty and explain what the owner can check without recommending deletion.
     for (const [status, expected, forbidden] of [
-      ["git_index_locked", "inspect the checkout’s lock", "rm "],
+      ["git_index_locked", ["Git index is locked", "find which program created it"], "no Git command is running"],
       ["staged_state_unusable", "clean Git index", "Git registration"],
       ["copy_replaced", "using Git if it is a linked working copy you own", "Git registration"],
       ["registration_changed", "move it aside with Git without removing its setup", "Git registration"],
@@ -29168,7 +29168,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
       nextReview = { status, review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
       await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate] }));
       await React.act(async () => findBtn("Review working copy").click());
-      assert.ok(conditionText().includes(expected), `${status} includes expected guidance`);
+      assert.ok([expected].flat().every((text) => conditionText().includes(text)), `${status} includes expected guidance`);
       assert.ok(!conditionText().includes(forbidden) && !conditionText().includes("ask the person who manages"), `${status} avoids forbidden phrasing`);
       assert.equal(document.querySelector(".dp a[href*='external-branch-recovery']") === null, true, `${status} omits external branch link`);
       await React.act(async () => document.querySelector(".dp .dp-close").click());

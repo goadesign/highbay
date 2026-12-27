@@ -47,6 +47,9 @@ type testerCycleSnapshot struct {
 	finishedIndex int
 	// copyResumeID identifies the owner's recheck notice until material is read.
 	copyResumeID string
+	// target is the published target the current build's cycle answers to,
+	// so a read prepared for one target is never recorded for the next.
+	target testerTarget
 }
 
 // inFlightUnread reports whether the cycle had a report in flight that this
@@ -134,9 +137,9 @@ func (s testWriterWorkSnapshot) needsDelivery() bool {
 // and never leaves the server.
 func (s testWriterWorkSnapshot) fingerprint() string {
 	c := s.cycle
-	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s|%s", s.kind, c.state, c.changeID, c.revision,
+	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s|%s|%s|%s", s.kind, c.state, c.changeID, c.revision,
 		c.startedAt.UnixNano(), c.report, c.read, c.outcomeRead, c.checkedAt.UnixNano(), c.finishedIndex,
-		s.replacementChangeID, s.replacementRevision, s.waitingReason, c.copyResumeID)
+		s.replacementChangeID, s.replacementRevision, s.waitingReason, c.copyResumeID, c.target.id, c.target.base)
 }
 
 // waiting reports whether serving this outcome may wait for news: no work
@@ -221,7 +224,7 @@ func cycleFromBuild(saved buildFile) testerCycleSnapshot {
 		outcomeRead: saved.TestWriter.OutcomeRead,
 		checkedAt:   saved.TestWriter.CheckedAt, commit: saved.TestWriter.Commit,
 		reason: saved.TestWriter.Reason, step: saved.TestWriter.recoveryStep(), finishedIndex: -1,
-		copyResumeID: copyResumeID,
+		copyResumeID: copyResumeID, target: saved.testerTarget(),
 	}
 }
 
