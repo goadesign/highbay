@@ -13,7 +13,8 @@ import {
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { EvidenceReply } from "./evidence-reply";
 import {
-  earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
+  earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome,
+  verificationAgreedFlows, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
 
 export interface VerificationEvidencePanelProps {
@@ -76,6 +77,8 @@ export function VerificationEvidencePanel({
   }, [scope, result.run_id, history.runs]);
   const recovery = replyLookup?.scope === scope ? replyLookup : undefined;
   const replyKeys = recovery?.keysByRun.get(result.run_id);
+  const missing = result.state.type === "completed" ? result.state.value.missing_required_tests : [];
+  const flows = missing.length > 0 ? verificationAgreedFlows(result) : [];
 
   function forgetReply(key: string) {
     setReplyLookup((current) => {
@@ -149,6 +152,29 @@ export function VerificationEvidencePanel({
         </Ledger>
       )}
       {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
+      {missing.length === 0 ? null : (
+        <div className="verification-groups" aria-label="Missing required tests">
+          {missing.map((test) => {
+            const flow = flows.find((item) => item.story === test.story && item.flowKey === test.flow_key);
+            return (
+              <section key={JSON.stringify([test.story, test.flow_key])} className="verification-group">
+                <div className="evidence-case-row">
+                  <span className="evidence-case-icon" data-outcome="failed" aria-hidden="true"><Icon name="close" /></span>
+                  <div className="evidence-case-line">
+                    <div className="evidence-group-head">
+                      <h3>{flow === undefined ? test.flow_key : (
+                        <WorkspaceLink address={flow.address} onNavigate={onNavigate}>{flow.title}</WorkspaceLink>
+                      )}</h3>
+                      <span className="evidence-group-story">{test.story}</span>
+                    </div>
+                    <span className="evidence-case-meta"><Badge variant="destructive">No test ran</Badge></span>
+                  </div>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
       <VerificationGroups result={result} onNavigate={onNavigate}
         selectedCheck={address.checkLink?.kind === "check" ? address.checkLink.location : undefined}
         savedReplies={scope === undefined || replyKeys === undefined ? undefined : {
@@ -178,13 +204,15 @@ export function VerificationGroups({ result, onNavigate, preview: layout, select
   const preview = layout !== undefined;
   let remaining = preview ? 6 : Infinity;
   const failure = result.state.type === "completed" && !result.state.value.report.passed;
+  const missingRequiredTests = result.state.type === "completed" &&
+    result.state.value.missing_required_tests.length > 0;
   const recorded = verificationFlows(result);
   const flows = recorded.filter((group): group is typeof group & { flowKey: string; story: string } =>
     group.flowKey !== undefined && group.story !== undefined);
   const qualifiers: ReadonlyMap<(typeof recorded)[number], string> = flowTitleQualifiers(flows, (flow) => flow.flowKey);
   const groups = recorded.flatMap((group) => {
     const selected = (preview ? group.scenarios.filter(({ scenario, explanation }) =>
-      failure ? scenario.outcome !== "passed" : explanation !== undefined) : group.scenarios).slice(0, remaining);
+      failure ? scenario.outcome !== "passed" : missingRequiredTests || explanation !== undefined) : group.scenarios).slice(0, remaining);
     remaining -= selected.length;
     return selected.length === 0 ? [] : [{ group, scenarios: selected }];
   });

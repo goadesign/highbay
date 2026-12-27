@@ -40003,6 +40003,8 @@ if (targetProgress.paused || phase === "review_ready")
 return;
 if (buildHasStageAttention(targetProgress))
 return { label: "Build needs attention", attention: !0, pulse: !1 };
+if (phase === "verification_failed" && targetProgress.verification?.latest_attempt?.missing_required_test_count !== void 0)
+return { label: "Required tests missing", attention: !0, pulse: !1 };
 let buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(targetProgress.target.id, saved), slices = currentDetails?.slices ?? [], unresolvedBuilderKeys = new Set(
 slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.length > 0 || slice.update_state !== void 0).map((slice) => slice.service_key)
 ), testerUnresolved = currentDetails === null ? !0 : currentDetails.test_writer.tests.state !== "not_used" && currentDetails.test_writer.tests.state !== "accepted", allSlicesCheckedSummary = openBuild.total_slices !== void 0 && openBuild.total_slices > 0 && openBuild.checked_slices === openBuild.total_slices, relevantWorkers = roles.filter((role) => role.role !== "builder" && role.role !== "test_writer" || !roleMatchesChangeScope(role, void 0, buildChangeIDs) ? !1 : role.role === "test_writer" ? testerUnresolved : slices.length === 0 ? !allSlicesCheckedSummary : role.service_key === void 0 || unresolvedBuilderKeys.has(role.service_key)), hasLiveManagedWorker = hasLiveManagedWork(relevantWorkers, working), checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported", pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
@@ -40052,7 +40054,7 @@ return { status: "attention", summary: "Result unavailable", pulse: !1, settled:
 if (phase === "verification_blocked" || autoVerifyFailure !== void 0)
 return { status: "attention", summary: "Could not start", pulse: !1, settled: !1 };
 if (phase === "verification_failed")
-return { status: "failed", summary: latest?.state === "not_completed" ? "Did not finish \xB7 #".concat(latest.number) : latest !== void 0 ? "Failed \xB7 Run #".concat(latest.number) : "Failed", pulse: !1, settled: !1 };
+return { status: "failed", summary: latest?.missing_required_test_count !== void 0 ? "Required tests missing" : latest?.state === "not_completed" ? "Did not finish \xB7 #".concat(latest.number) : latest !== void 0 ? "Failed \xB7 Run #".concat(latest.number) : "Failed", pulse: !1, settled: !1 };
 if (phase === "repairing" && (repair !== void 0 || latest?.state === "failed" || latest?.state === "not_completed")) {
 let cause = repair ?? latest;
 if (cause !== void 0)
@@ -111569,6 +111571,22 @@ MissingBaseCommit: {
 type: "object",
 additionalProperties: !1
 },
+MissingStoryTest: {
+type: "object",
+required: [
+"story",
+"flow_key"
+],
+properties: {
+flow_key: {
+type: "string"
+},
+story: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 ModelConfig: {
 type: "object",
 properties: {
@@ -119433,6 +119451,10 @@ $ref: "#/$defs/VerificationFailure"
 inputs_current: {
 type: "boolean"
 },
+missing_required_test_count: {
+type: "integer",
+minimum: 1
+},
 number: {
 type: "integer",
 minimum: 1
@@ -119542,11 +119564,18 @@ type: "object",
 required: [
 "suite_id",
 "environment",
-"report"
+"report",
+"missing_required_tests"
 ],
 properties: {
 environment: {
 type: "string"
+},
+missing_required_tests: {
+type: "array",
+items: {
+$ref: "#/$defs/MissingStoryTest"
+}
 },
 report: {
 $ref: "#/$defs/BuilderVerificationReport"
@@ -131434,7 +131463,7 @@ singleServiceKey
 VerificationAttemptSummary,
 {
 attempt: latest,
-label: latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Run #".concat(latest.number, " failed"),
+label: latest.missing_required_test_count !== void 0 ? "Required tests are missing" : latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Run #".concat(latest.number, " failed"),
 tone: "failed",
 nowMs,
 serviceTitles,
@@ -131444,7 +131473,7 @@ singleServiceKey
 }
 ) : null,
 !paused && phase === "verification_failed" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { className: "build-detail-note", children: [
-"Highbay sends these failures to the Builders for repair.",
+latest?.missing_required_test_count !== void 0 ? "Highbay keeps the checked service work. Verification needs tests for the missing agreed flows." : "Highbay sends these failures to the Builders for repair.",
 waitingNote === void 0 ? null : " ".concat(waitingNote),
 waitingActions
 ] }) : null,
@@ -132519,6 +132548,15 @@ return "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside.
 
 var import_react56 = __toESM(require_react());
 
+function verificationPassed(run) {
+return run.state.type === "completed" && run.state.value.report.passed && run.state.value.missing_required_tests.length === 0;
+}
+function verificationCanMerge(run, recordedForCurrent, earlierRunID) {
+if (run.state.type !== "completed") return !1;
+let approval = run.review.approval.state;
+return approval === "available" || approval === "recorded" && (recordedForCurrent || run.run_id === earlierRunID);
+}
+
 var import_react55 = __toESM(require_react());
 
 var import_react54 = __toESM(require_react());
@@ -133493,7 +133531,7 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard cleanup"
 );
 }
 function CleanupStoryReportDialog({ report, availability, onClose, onRetry }) {
-let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit), headingRef = (0, import_react56.useRef)(null), canRetry = !report.loading && report.error !== null && report.error.retryable;
+let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit), passed = run !== null && verificationPassed(run), headingRef = (0, import_react56.useRef)(null), canRetry = !report.loading && report.error !== null && report.error.retryable;
 return /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 ModalDialog,
 {
@@ -133548,15 +133586,15 @@ run.state.value.stage.replace(/_/g, " ")
 "div",
 {
 className: "repair-check",
-"data-state": run.state.value.report.passed ? "passed" : run.state.value.report.counts.failed > 0 ? "failed" : "incomplete",
+"data-state": passed ? "passed" : run.state.value.report.counts.failed > 0 ? "failed" : "incomplete",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)("div", { className: "repair-check-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("h3", { children: run.state.value.report.passed ? "All Story scenarios passed" : run.state.value.report.counts.failed > 0 ? "Story verification failed" : "Story verification did not pass" }),
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("h3", { children: passed ? "All Story scenarios passed" : run.state.value.report.counts.failed > 0 ? "Story verification failed" : "Story verification did not pass" }),
 /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 Badge,
 {
-variant: run.state.value.report.passed ? "success" : run.state.value.report.counts.failed > 0 ? "destructive" : "outline",
-children: run.state.value.report.passed ? "Passed" : run.state.value.report.counts.failed > 0 ? "Failed" : "Did not pass"
+variant: passed ? "success" : run.state.value.report.counts.failed > 0 ? "destructive" : "outline",
+children: passed ? "Passed" : run.state.value.report.counts.failed > 0 ? "Failed" : "Did not pass"
 }
 )
 ] }),
@@ -143599,7 +143637,9 @@ var import_react87 = __toESM(require_react());
 function verificationHeading(run) {
 if (run.state.type === "running") return "Verification is running";
 if (run.state.type === "not_completed") return "Verification did not finish";
-let { report } = run.state.value;
+let { report, missing_required_tests: missing } = run.state.value;
+if (missing.length > 0)
+return missing.length === 1 ? "1 required test missing" : "".concat(missing.length, " required tests missing");
 if (report.passed && report.counts.required === 0) return "Existing checks passed";
 if (report.passed) return "".concat(scenarioCountLabel(report.counts.passed), " passed");
 let failures = report.counts.failed;
@@ -143634,7 +143674,7 @@ function earlierRunBannerText(result, currentRun) {
 if (currentRun === void 0)
 return "Earlier verification run \u2014 open the current result to see the latest build check.";
 let sameCommit = currentRun.candidate_commit === result.candidate_commit;
-return currentRun.state.type === "completed" && currentRun.state.value.report.passed ? currentRun.inputs_current ? sameCommit ? "Earlier verification run \u2014 Approve and merge on Validate uses the latest passed run." : "Earlier run from an outdated commit \u2014 Approve and merge on Validate applies only to the current passed build." : sameCommit ? "Earlier verification run \u2014 the build has newer changes since its latest check." : "Earlier run from an outdated commit \u2014 the build has newer changes since its latest check." : currentRun.state.type === "running" ? sameCommit ? "Earlier verification run \u2014 a newer check is running on this build." : "Earlier run from an outdated commit \u2014 a newer check is running on the current build." : currentRun.state.type === "not_completed" ? sameCommit ? "Earlier verification run \u2014 the current check on this build did not finish." : "Earlier run from an outdated commit \u2014 the current check on the current build did not finish." : sameCommit ? "Earlier verification run \u2014 the current check on this build did not pass." : "Earlier run from an outdated commit \u2014 the current check on the current build did not pass.";
+return verificationPassed(currentRun) ? currentRun.inputs_current ? sameCommit ? "Earlier verification run \u2014 Approve and merge on Validate uses the latest passed run." : "Earlier run from an outdated commit \u2014 Approve and merge on Validate applies only to the current passed build." : sameCommit ? "Earlier verification run \u2014 the build has newer changes since its latest check." : "Earlier run from an outdated commit \u2014 the build has newer changes since its latest check." : currentRun.state.type === "running" ? sameCommit ? "Earlier verification run \u2014 a newer check is running on this build." : "Earlier run from an outdated commit \u2014 a newer check is running on the current build." : currentRun.state.type === "not_completed" ? sameCommit ? "Earlier verification run \u2014 the current check on this build did not finish." : "Earlier run from an outdated commit \u2014 the current check on the current build did not finish." : currentRun.state.value.missing_required_tests.length > 0 ? "Earlier verification run \u2014 the current check is missing required tests." : sameCommit ? "Earlier verification run \u2014 the current check on this build did not pass." : "Earlier run from an outdated commit \u2014 the current check on the current build did not pass.";
 }
 function verificationTime(acceptedAt) {
 return formatShortDateTime(acceptedAt);
@@ -143678,15 +143718,14 @@ changes: run.agreements.filter((agreement) => touching.has(JSON.stringify([agree
 }
 function verificationAgreedFlows(run) {
 let { story_context: story } = run.review;
-if (story.state !== "recorded" || story.changed_flow_keys.length === 0) return [];
-let changedKeys = new Set(story.changed_flow_keys), mappingRecorded = story.mapping.state === "mapped", tests = story.mapping.state === "mapped" ? story.mapping.required_tests : [], coverage = story.test_coverage.state === "recorded" ? story.test_coverage.coverage_statements : [], explanations = new Map(coverage.map((item) => [item.scenario, item.explanation])), scenariosByID = new Map(
+if (story.state !== "recorded") return [];
+let changedKeys = new Set(story.changed_flow_keys), missing = new Set(run.state.type === "completed" ? run.state.value.missing_required_tests.map((test) => JSON.stringify([test.story, test.flow_key])) : void 0), mappingRecorded = story.mapping.state === "mapped", tests = story.mapping.state === "mapped" ? story.mapping.required_tests : [], coverage = story.test_coverage.state === "recorded" ? story.test_coverage.coverage_statements : [], explanations = new Map(coverage.map((item) => [item.scenario, item.explanation])), scenariosByID = new Map(
 run.state.type === "completed" ? run.state.value.report.scenarios.map((scenario) => [scenario.id, scenario]) : []
 ), seen = /* @__PURE__ */ new Set(), rows = [];
 for (let recordedStory of story.stories)
 for (let flow of recordedStory.flows) {
-if (!changedKeys.has(flow.key)) continue;
-let dedupeKey = JSON.stringify([recordedStory.name, flow.key]);
-if (seen.has(dedupeKey)) continue;
+let dedupeKey = JSON.stringify([recordedStory.name, flow.key]), changed = changedKeys.has(flow.key), missingTest = missing.has(dedupeKey);
+if (!changed && !missingTest || seen.has(dedupeKey)) continue;
 seen.add(dedupeKey);
 let address = {
 kind: "change",
@@ -143696,7 +143735,11 @@ revision: run.request_revision,
 saved: !0,
 design: { kind: "overview", flowKey: flow.key }
 }
-}, row = { key: dedupeKey, flowKey: flow.key, story: recordedStory.name, title: flow.title, address };
+}, row = { key: dedupeKey, flowKey: flow.key, story: recordedStory.name, title: flow.title, changed, address };
+if (missingTest) {
+rows.push({ ...row, status: "failed", summary: "No test ran" });
+continue;
+}
 if (run.state.type === "running") {
 rows.push({
 ...row,
@@ -143752,12 +143795,12 @@ explanation
 return rows;
 }
 function verificationEarlierFailures(run, history) {
-if (run.state.type !== "completed" || !run.state.value.report.passed) return [];
+if (!verificationPassed(run)) return [];
 let currentTime = Date.parse(run.accepted_at);
 return history.runs.filter((entry) => {
 if (entry.run_id === run.run_id || entry.target_id !== run.target_id) return !1;
 let entryTime = Date.parse(entry.accepted_at);
-return Number.isFinite(currentTime) && Number.isFinite(entryTime) && entryTime > currentTime ? !1 : entry.state.type === "completed" && !entry.state.value.report.passed;
+return Number.isFinite(currentTime) && Number.isFinite(entryTime) && entryTime > currentTime ? !1 : entry.state.type === "completed" && !verificationPassed(entry);
 });
 }
 function verificationAdditionalScenarios(changedFlowKeys, groups) {
@@ -144101,7 +144144,7 @@ active && setReplyLookup({ scope, keysByRun: /* @__PURE__ */ new Map(), error: "
 active = !1;
 };
 }, [scope, result.run_id, history.runs]);
-let recovery = replyLookup?.scope === scope ? replyLookup : void 0, replyKeys = recovery?.keysByRun.get(result.run_id);
+let recovery = replyLookup?.scope === scope ? replyLookup : void 0, replyKeys = recovery?.keysByRun.get(result.run_id), missing = result.state.type === "completed" ? result.state.value.missing_required_tests : [], flows = missing.length > 0 ? verificationAgreedFlows(result) : [];
 function forgetReply(key) {
 setReplyLookup((current) => {
 if (current === void 0 || current.scope !== scope) return current;
@@ -144166,6 +144209,19 @@ history.unreadable_runs.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_run
 run.accepted_at === void 0 ? "" : " \xB7 ".concat(verificationTime(run.accepted_at))
 ] }) }, run.run_id)) }),
 result.state.type === "not_completed" ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { role: "status", children: result.state.value.summary }) : null,
+missing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("div", { className: "verification-groups", "aria-label": "Missing required tests", children: missing.map((test) => {
+let flow = flows.find((item) => item.story === test.story && item.flowKey === test.flow_key);
+return /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("section", { className: "verification-group", children: /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "evidence-case-row", children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("span", { className: "evidence-case-icon", "data-outcome": "failed", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Icon, { name: "close" }) }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "evidence-case-line", children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "evidence-group-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("h3", { children: flow === void 0 ? test.flow_key : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceLink, { address: flow.address, onNavigate, children: flow.title }) }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("span", { className: "evidence-group-story", children: test.story })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("span", { className: "evidence-case-meta", children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Badge, { variant: "destructive", children: "No test ran" }) })
+] })
+] }) }, JSON.stringify([test.story, test.flow_key]));
+}) }),
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
 VerificationGroups,
 {
@@ -144188,8 +144244,8 @@ let selectedLine = (0, import_react89.useRef)(null);
 let line = selectedLine.current;
 line?.focus({ preventScroll: !0 }), line?.scrollIntoView({ block: "center", behavior: "instant" });
 }, [result.run_id, selectedCheck?.scenario_id, selectedCheck?.check_index]);
-let preview = layout !== void 0, remaining = preview ? 6 : 1 / 0, failure2 = result.state.type === "completed" && !result.state.value.report.passed, recorded = verificationFlows(result), flows = recorded.filter((group) => group.flowKey !== void 0 && group.story !== void 0), qualifiers = flowTitleQualifiers(flows, (flow) => flow.flowKey), groups = recorded.flatMap((group) => {
-let selected = (preview ? group.scenarios.filter(({ scenario, explanation }) => failure2 ? scenario.outcome !== "passed" : explanation !== void 0) : group.scenarios).slice(0, remaining);
+let preview = layout !== void 0, remaining = preview ? 6 : 1 / 0, failure2 = result.state.type === "completed" && !result.state.value.report.passed, missingRequiredTests = result.state.type === "completed" && result.state.value.missing_required_tests.length > 0, recorded = verificationFlows(result), flows = recorded.filter((group) => group.flowKey !== void 0 && group.story !== void 0), qualifiers = flowTitleQualifiers(flows, (flow) => flow.flowKey), groups = recorded.flatMap((group) => {
+let selected = (preview ? group.scenarios.filter(({ scenario, explanation }) => failure2 ? scenario.outcome !== "passed" : missingRequiredTests || explanation !== void 0) : group.scenarios).slice(0, remaining);
 return remaining -= selected.length, selected.length === 0 ? [] : [{ group, scenarios: selected }];
 });
 if (groups.length === 0) return null;
@@ -144430,7 +144486,7 @@ document.activeElement === document.body && (reviewAction.current ?? destination
 async function applyReview(merge2) {
 merge2 === void 0 || review === void 0 || await merge2(review) === "stale" && preparation.invalidate();
 }
-let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = result.state.type === "completed" && result.state.value.report.passed, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : preparation.recorded ? "Merge recorded" : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
+let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = verificationPassed(result), missingRequiredTests = result.state.type === "completed" && result.state.value.missing_required_tests.length > 0, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : preparation.recorded ? "Merge recorded" : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
@@ -144644,7 +144700,8 @@ label: flowQualifiers.has(flow) ? "".concat(flow.title, " \xB7 ").concat(flowQua
 children: flow.title
 }
 ),
-flowQualifiers.has(flow) ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("span", { className: "verdict-flow-story", children: flowQualifiers.get(flow) }) : null
+flowQualifiers.has(flow) ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("span", { className: "verdict-flow-story", children: flowQualifiers.get(flow) }) : null,
+flow.changed ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("span", { className: "verdict-flow-story", children: "Unchanged" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(
 Badge,
@@ -144775,8 +144832,13 @@ merged !== void 0 || buildAddress === void 0 || onMerge !== void 0 ? null : /* @
 ] })
 ] }),
 repairing ? /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("ul", { className: "verdict-next-steps", "aria-label": "What happens next", children: [
+missingRequiredTests ? /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)(import_jsx_runtime121.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime121.jsx)("li", { children: "Highbay keeps the checked service work on this build." }),
+/* @__PURE__ */ (0, import_jsx_runtime121.jsx)("li", { children: "The suite needs the required tests before verification can pass." })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)(import_jsx_runtime121.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("li", { children: "Builders repair the failing services." }),
-/* @__PURE__ */ (0, import_jsx_runtime121.jsx)("li", { children: result.state.type === "completed" && result.state.value.report.counts.required > 1 ? "Highbay re-runs all ".concat(result.state.value.report.counts.required, " scenarios.") : "Highbay runs verification again." }),
+/* @__PURE__ */ (0, import_jsx_runtime121.jsx)("li", { children: result.state.type === "completed" && result.state.value.report.counts.required > 1 ? "Highbay re-runs all ".concat(result.state.value.report.counts.required, " scenarios.") : "Highbay runs verification again." })
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("li", { children: "This failed result stays on record for comparison." })
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("div", { className: "verification-agreements", "data-separated": repairing || void 0, children: [
@@ -148207,12 +148269,12 @@ return /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(WorkspaceStage, { children
 /* @__PURE__ */ (0, import_jsx_runtime133.jsx)("p", { role: "alert", children: verdictError }),
 /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(Button, { variant: "secondary", onClick: onRefresh, children: "Retry" })
 ] }) });
-let { result: run, evidenceResult, history } = verdict, branch = workspace.target_branch, branchCommit = workspace.target_branch_commit, notice = waiting.find(({ request: request2 }) => request2.type === "verdict" && request2.value.run_id === run.run_id)?.request, earlier = history.mergeable_previous_target, completed = run.state.type === "completed" && run.state.value.report.passed ? run.state.value : void 0, markedMerged = history.merged_branch?.run_id === run.run_id ? history.merged_branch : void 0, earlierRun = earlier === void 0 ? void 0 : history.runs.find(({ run_id }) => run_id === earlier.run_id), approval = run.review.approval.state, canRetry = approval === "recorded" && ((run.run_id === latestRun?.run_id || notice !== void 0) && run.target_id === target?.id || run.run_id === earlier?.run_id), canMerge = branch !== void 0 && branchCommit !== void 0 && completed !== void 0 && markedMerged === void 0 && (canRetry || approval === "available"), deferredProposals = new Set(workspace.designing.flatMap(({ change_id, request_revision, deferral }) => deferral !== void 0 && request_revision !== void 0 ? [changeRevisionKey({ change_id, request_revision })] : [])), waitingProposal = workspace.ready_proposals.find((proposal) => !deferredProposals.has(changeRevisionKey(proposal))), checkableTarget = targetProgress !== void 0 && targetProgress.target.id === history.current_target_id && assembledCommit !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state === "ready" && latestRun?.state !== "running" ? targetProgress.target.id : void 0, currentResult = target?.id !== void 0 && target.id === history.current_target_id ? buildVerdict : void 0, repairingCurrentTarget = completed === void 0 && markedMerged === void 0 && openBuild !== void 0 && target?.id === run.target_id && building, builderServices = team.roles.flatMap((item) => item.role === "builder" && item.service_key !== void 0 && item.service_key !== "" ? [item.service_key] : []), trialMatchesRun = companionState.trialCommit === run.candidate_commit, trialChecking = target?.id === run.target_id && assembledCommit === run.candidate_commit && latestRun?.state === "running", liveTrial = completed === void 0 || markedMerged !== void 0 ? void 0 : {
+let { result: run, evidenceResult, history } = verdict, branch = workspace.target_branch, branchCommit = workspace.target_branch_commit, notice = waiting.find(({ request: request2 }) => request2.type === "verdict" && request2.value.run_id === run.run_id)?.request, earlier = history.mergeable_previous_target, completed = run.state.type === "completed" ? run.state.value : void 0, passed = verificationPassed(run), markedMerged = history.merged_branch?.run_id === run.run_id ? history.merged_branch : void 0, earlierRun = earlier === void 0 ? void 0 : history.runs.find(({ run_id }) => run_id === earlier.run_id), recordedForCurrent = run.target_id === target?.id && (run.run_id === latestRun?.run_id || notice !== void 0), canMerge = branch !== void 0 && branchCommit !== void 0 && markedMerged === void 0 && verificationCanMerge(run, recordedForCurrent, earlier?.run_id), deferredProposals = new Set(workspace.designing.flatMap(({ change_id, request_revision, deferral }) => deferral !== void 0 && request_revision !== void 0 ? [changeRevisionKey({ change_id, request_revision })] : [])), waitingProposal = workspace.ready_proposals.find((proposal) => !deferredProposals.has(changeRevisionKey(proposal))), checkableTarget = targetProgress !== void 0 && targetProgress.target.id === history.current_target_id && assembledCommit !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state === "ready" && latestRun?.state !== "running" && (!completed?.missing_required_tests.length || targetProgress.target.id !== run.target_id) ? targetProgress.target.id : void 0, currentResult = target?.id !== void 0 && target.id === history.current_target_id ? buildVerdict : void 0, repairingCurrentTarget = !passed && markedMerged === void 0 && openBuild !== void 0 && target?.id === run.target_id && building, builderServices = team.roles.flatMap((item) => item.role === "builder" && item.service_key !== void 0 && item.service_key !== "" ? [item.service_key] : []), trialMatchesRun = companionState.trialCommit === run.candidate_commit, trialChecking = target?.id === run.target_id && assembledCommit === run.candidate_commit && latestRun?.state === "running", liveTrial = !completed?.report.passed || markedMerged !== void 0 ? void 0 : {
 live: trialMatchesRun ? companionState.trialLive : void 0,
 nextModel: trialMatchesRun ? companionState.trialModel : void 0,
 builderServices,
 checking: trialChecking,
-verified: !0,
+verified: passed,
 pending: companionState.trialPending || disabled,
 error: trialMatchesRun ? companionState.trialActionError ?? companionState.trialReadError : void 0,
 notice: trialMatchesRun ? companionState.trialNotice : void 0,
@@ -148269,11 +148331,11 @@ let selection = includedSetAside.find((item) => item.id === changeRevisionKey(ag
 selection !== void 0 && onSelectSetAside({ ...selection, title: agreement.summary }, { kind: "verdict" });
 },
 onMerge: canMerge ? (review) => onMergeVerdict(
-approval === "recorded" ? "merge_change" : "approve_and_merge",
+run.review.approval.state === "recorded" ? "merge_change" : "approve_and_merge",
 { change_id: run.change_id, run_id: run.run_id, review_id: review.id },
 at4
 ) : void 0,
-previous: completed !== void 0 || earlierRun === void 0 || earlier === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : {
+previous: passed || earlierRun === void 0 || earlier === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : {
 agreements: earlierRun.agreements,
 runID: earlier.run_id,
 merge: (review) => onMergeVerdict(

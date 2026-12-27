@@ -223,6 +223,12 @@ type (
 	TestWriterOnly struct {
 		TestWriterFolder string
 	}
+	// TestWriterForTarget adds the Tester copy after a target with checked
+	// service work switches to replacement tests.
+	TestWriterForTarget struct {
+		TargetID         genhighbay.BuildTargetID
+		TestWriterFolder string
+	}
 	// TeamBinding associates the one team owner with its immutable resource owner.
 	// The composition root binds it once before New; it never creates user credentials.
 	TeamBinding struct {
@@ -645,6 +651,9 @@ func (SliceBuilders) buildFolders() {}
 
 // buildFolders seals the Studio test-writer-only case to this package.
 func (TestWriterOnly) buildFolders() {}
+
+// buildFolders seals the Tester addition case to this package.
+func (TestWriterForTarget) buildFolders() {}
 
 // ownedTeam checks resource ownership once at each operation's entry, independently
 // of the generated endpoint's caller-purpose policy. Internal observation reads

@@ -178,7 +178,12 @@ func (c *ControlPlane) reviewRunApproval(
 	if state.Kind != verifyrun.StateCompleted {
 		return blockedRunApproval("This run has no completed passed report. Read its progress or failure before checking again."), nil
 	}
+	run := verifyrun.Run{Request: req, State: state}
 	if !state.Report.Passed {
+		missing, err := run.MissingStoryTests()
+		if err != nil || len(missing) > 0 {
+			return blockedRunApproval(requiredStoryVerification), nil
+		}
 		return blockedRunApproval("This run did not pass. The builder corrects the reported failures and verifies again."), nil
 	}
 	payload := &genhighbay.ApproveMergePayload{
@@ -207,7 +212,7 @@ func (c *ControlPlane) reviewRunApproval(
 		}
 		return genhighbay.NewRunApprovalObservationRecorded(card.Approval), nil
 	}
-	inputs, err := c.approvalInputsForRun(ctx, principal, payload, verifyrun.Run{Request: req, State: state})
+	inputs, err := c.approvalInputsForRun(ctx, principal, payload, run)
 	if err == nil {
 		report, loadErr := c.loadApprovalReport(ctx, inputs.target, payload.ReportDigest)
 		err = loadErr

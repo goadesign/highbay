@@ -258,6 +258,9 @@ var VerificationAttempt = Type("VerificationAttempt", func() {
 	Attribute("number", Int, "The attempt's one-based acceptance order within this numbered build, including earlier targets.", func() { Minimum(1) })
 	Attribute("target_id", BuildTargetID, "The accepted target checked by this attempt.")
 	Attribute("failure_reasons", ArrayOf(VerificationFailure), "A bounded summary for a failed or unfinished attempt. Open the result for the full report.", func() { MaxLength(3) })
+	Attribute("missing_required_test_count", Int,
+		"Number of required public Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.",
+		func() { Minimum(1) })
 	Attribute("startup_failure", VerificationStartupFailure, "The approved service or local dependency the person needs to address before retrying startup.")
 	Required("number", "target_id", "failure_reasons")
 })

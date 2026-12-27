@@ -366,7 +366,7 @@ func (c *ControlPlane) projectChangeStage(
 			run.Request.Plan.RequestRevision != build.RequestRevision {
 			continue
 		}
-		pass := run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
+		pass := run.Passed()
 		if !c.verificationInputsCurrent(record, *build, true, run.Request) {
 			continue
 		}

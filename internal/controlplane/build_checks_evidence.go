@@ -128,8 +128,9 @@ func (c *ControlPlane) checkLandedTarget(
 }
 
 // earlierChecksBaseRef selects the ref that the build published for this
-// exact target. Published targets start at generation zero and append in
-// generation order. The finished record adds pending targets after them.
+// exact target. Published targets start at generation zero. A replacement
+// suite uses the same generated base as its predecessor. The finished record
+// adds pending targets after the published targets.
 func (build finishedBuild) earlierChecksBaseRef(
 	owner string, target *buildTarget, req verifyrun.Request,
 ) (string, error) {
@@ -145,11 +146,19 @@ func (build finishedBuild) earlierChecksBaseRef(
 	if !*mode {
 		return "", errChecksAgainIneligible
 	}
-	generation := *req.StoryContext.BaseGeneration
-	if generation < 0 || generation >= len(build.Targets) || build.Targets[generation].ID != target.ID {
-		return "", errChecksAgainUnproved
+	generation := 0
+	for i, saved := range build.Targets {
+		if i > 0 && saved.Cause != buildTargetStoryTests {
+			generation++
+		}
+		if saved.ID == target.ID {
+			if generation != *req.StoryContext.BaseGeneration {
+				return "", errChecksAgainUnproved
+			}
+			return "refs/heads/" + testwriter.BaseBranch(build.Number, generation), nil
+		}
 	}
-	return "refs/heads/" + testwriter.BaseBranch(build.Number, generation), nil
+	return "", errChecksAgainUnproved
 }
 
 // readChecksAgainBases reads only the exact retained commit refs in one
