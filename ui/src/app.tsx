@@ -1,6 +1,7 @@
 // The Highbay workspace opens its browser session and follows the saved project.
 import "./zod-jitless";
 import React from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild } from "./features/build/build-view";
@@ -64,7 +65,7 @@ export function bootstrapViewsPage() {
   const statusElement = document.getElementById("highbay-workspace-status");
   const noticesElement = document.getElementById("highbay-workspace-notices");
   if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-  const root = rootElement, view = viewElement, status = statusElement;
+  const root = rootElement, view = viewElement, status = statusElement, notices = noticesElement;
   const viewRoot = createRoot(viewElement);
   const sessionCtrl: SessionController = createSessionController(
     () => {
@@ -72,7 +73,7 @@ export function bootstrapViewsPage() {
       view.dataset.stage = "signed-out";
       viewRoot.render(<SignedOutView {...sessionCtrl.state.signedOut} />);
     },
-    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, createRoot(noticesElement)),
+    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, notices, viewRoot),
   );
 
   function readLink() {
@@ -96,7 +97,7 @@ export function bootstrapViewsPage() {
 // openWorkspace keeps draft owners and editors across credentials for this project.
 function openWorkspace(
   sessionCtrl: SessionController, draftScope: string, root: HTMLElement, view: HTMLElement,
-  status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
+  status: HTMLElement, notices: HTMLElement, viewRoot: ReturnType<typeof createRoot>,
 ): SessionControllerHost {
   let address = addressFromReadingEntry();
   let visit = 0;
@@ -589,7 +590,10 @@ function openWorkspace(
     const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
     const unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n");
     const channelFiles = agents.state.channelFiles;
-    notices.render(
+    // Portal global notices into #highbay-workspace-notices from viewRoot so
+    // notices and WorkspaceBar commit atomically in one React pass and never
+    // split a replacement banner from clearing the reconnect strip.
+    const noticesPortal = createPortal(
       <WorkspaceNotices
         sessionStatus={sessionStatus}
         unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswerText, ...documentDrafts.unsent()].filter(Boolean)}
@@ -609,10 +613,16 @@ function openWorkspace(
         onCheckUpdateRestart={(target) => void sessionCtrl.checkUpdate(target)}
         onReloadPage={sessionCtrl.reloadPage}
       />,
+      notices,
     );
     if (workspace === null || session === null) {
       view.dataset.stage = "loading";
-      viewRoot.render(readError?.workspaceReplaced ? null : <p className="workspace-status">{readError?.message ?? "Loading project…"}</p>);
+      viewRoot.render(
+        <>
+          {noticesPortal}
+          {readError?.workspaceReplaced ? null : <p className="workspace-status">{readError?.message ?? "Loading project…"}</p>}
+        </>,
+      );
       return;
     }
 
@@ -745,6 +755,7 @@ function openWorkspace(
 
     viewRoot.render(
       <>
+        {noticesPortal}
         <WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
