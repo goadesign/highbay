@@ -60,7 +60,7 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 			// the request's Retry.
 			work := context.WithoutCancel(ctx)
 			c.work.start(checkWork, func() {
-				err := c.deliverRepositoryBrief(work, brief.ChangeID, brief.Delivery.Commit, nil, false)
+				err := c.deliverRepositoryBrief(work, brief.ChangeID, brief.Delivery.Commit, false)
 				if err != nil && !expectedRequestRefusal(err) {
 					otel.Handle(err)
 				}

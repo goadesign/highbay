@@ -404,10 +404,8 @@ func (h *heldBaseline) leftovers(t *testing.T) []string {
 }
 
 // WakeArchitect records the notice, then reports a request's first notice.
-func (f *firstNoticeSignal) WakeArchitect(
-	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
-) error {
-	err := f.teamServiceFixture.WakeArchitect(ctx, notice, adoption)
+func (f *firstNoticeSignal) WakeArchitect(ctx context.Context, notice ArchitectNotice) error {
+	err := f.teamServiceFixture.WakeArchitect(ctx, notice)
 	if notice.Task.Kind == ArchitectBrief {
 		f.once.Do(func() { close(f.first) })
 	}

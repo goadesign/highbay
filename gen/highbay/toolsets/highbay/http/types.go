@@ -4902,6 +4902,15 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RepositoryStrategyTransport string
+	// RequestPlanTransport is the internal JSON transport type for RequestPlanTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RequestPlanTransport struct {
+		// The commit the person planned the request on. record_brief_outcomes records
+		// the scope and outcomes for it.
+		Commit *RepositoryCommitTransport `json:"commit"`
+	}
 	// RequiredTestTransport is the internal JSON transport type for RequiredTestTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

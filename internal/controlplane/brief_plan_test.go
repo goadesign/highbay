@@ -156,6 +156,73 @@ func TestPlanLetsTheArchitectPlanButNotDesign(t *testing.T) {
 	assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, resumed.NextAction.Action.Kind())
 }
 
+// TestAPlanIsOutlinedAfterItsTestsPass covers a plan whose commit's tests pass
+// before the Architect opens it, so nothing recorded the scope and outcomes
+// the plan promised for that commit: none at all, or only for the commit an
+// earlier plan named. The Architect, or one launched later, is told to record
+// them for the planned commit, and design still waits for the person's Start.
+func TestAPlanIsOutlinedAfterItsTestsPass(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		plan func(t *testing.T, p *failedTestsProject) (string, genhighbay.RepositoryCommit)
+	}{
+		{
+			name: "no outcomes yet",
+			plan: func(t *testing.T, p *failedTestsProject) (string, genhighbay.RepositoryCommit) {
+				planned, err := p.cp.StartRepositoryBrief(p.user,
+					p.request("6e2a9d14-7c3b-4f85-a0d2-9b1e5f7c3a60", "plan", "adopt_with_request"))
+				require.NoError(t, err)
+				return planned.ChangeID, p.commit
+			},
+		},
+		{
+			name: "outcomes for an earlier planned commit",
+			plan: func(t *testing.T, p *failedTestsProject) (string, genhighbay.RepositoryCommit) {
+				plan := p.request("0b7d3e95-2a6c-4f18-9d4e-c1a8f6b2e073", "plan", "adopt_with_request")
+				planned, err := p.cp.StartRepositoryBrief(p.user, plan)
+				require.NoError(t, err)
+				p.cp.work.wait(checkWork)
+				_, err = p.cp.RecordBriefOutcomes(p.guide, healthOutcomes(planned.ChangeID))
+				require.NoError(t, err)
+				adoptionTestGit(t, p.opts.WorkspaceDir, "commit", "--allow-empty", "-m", "Try a fix")
+				next := genhighbay.RepositoryCommit(adoptionTestGit(t, p.opts.WorkspaceDir, "rev-parse", "HEAD"))
+				_, err = p.cp.RunBaselineCheck(p.user, &genhighbay.RunBaselineCheckPayload{Commit: next})
+				require.NoError(t, err)
+				p.cp.work.wait(checkWork)
+				_, err = p.cp.StartSavedRepositoryBrief(p.user, &genhighbay.StartSavedRepositoryBriefPayload{
+					Progress: "plan", ChangeID: planned.ChangeID, Commit: next, Service: plan.Service, Strategy: plan.Strategy,
+				})
+				require.NoError(t, err)
+				return planned.ChangeID, next
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			p := newFailedTestsProject(t)
+			id, commit := test.plan(t, p)
+			p.cp.work.wait(checkWork)
+			p.passTests(t)
+			checks := len(p.goCommands.recorded())
+
+			task, err := p.cp.NextArchitectTask(p.guide)
+			require.NoError(t, err)
+			assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: id}, task, "a newly launched Architect gets the plan")
+			opened, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
+			require.NoError(t, err)
+			assert.Equal(t, "architect", opened.NextAction.Actor)
+			if plan, ok := opened.NextAction.Action.AsPlanRequest(); assert.True(t, ok, "the Architect records what the plan promised") {
+				assert.Equal(t, commit, plan.Commit)
+			}
+			outcomes := healthOutcomes(id)
+			outcomes.PreviousRevision = opened.Revision
+			recorded, err := p.cp.RecordBriefOutcomes(p.guide, outcomes)
+			require.NoError(t, err)
+			assert.Equal(t, genhighbay.BriefNextActionKindStartRequest, recorded.NextAction.Action.Kind())
+			assert.Len(t, p.goCommands.recorded(), checks, "outlining a plan runs no check")
+		})
+	}
+}
+
 // TestPlanKeepsAnEarlierStart covers Plan change on a request the person
 // already started on this commit, which waits for the tests to pass. The
 // Architect is told now, and the start stays authorized: once the tests

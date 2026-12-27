@@ -572,7 +572,7 @@ func (c *ControlPlane) claimContinuedMigration(
 func (c *ControlPlane) sendMigrationNotice(
 	ctx context.Context, changeID string, notice ArchitectNotice,
 ) error {
-	noticeErr := c.notifyArchitect(ctx, notice, nil)
+	noticeErr := c.notifyArchitect(ctx, notice)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	start, err := c.loadMigrationAuthorization(changeID)

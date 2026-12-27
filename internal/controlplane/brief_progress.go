@@ -214,15 +214,18 @@ func (brief briefRecord) choices() *briefRepositoryScope {
 }
 
 // architectNextAction is the one derivation of the step get_brief,
-// record_brief_outcomes and begin_change give the Architect. A correction
-// comes first, so the Architect is never told to stop before it opens one. A
-// request the person only saved, only allowed planning for once its tests no
-// longer fail, or one the Architect began and nobody started yet, waits for
-// the person's start. While drafting waits for the checks of the
-// request's commit (checks, from briefCommitChecks), the Architect records
-// the scope and outcomes on that commit, then waits for Highbay. Once the
-// setup lets design continue, a direction saved for another commit must be
-// recorded again first (needsRecheck; proposed says whether the change has a
+// record_brief_outcomes and begin_change give the Architect, and of the
+// request a newly launched Architect is given (architectBriefTask). A
+// correction comes first, so the Architect is never told to stop before it
+// opens one. A request the person only saved, or one the Architect began and
+// nobody started yet, waits for the person's start. While drafting waits for
+// the checks of the request's commit (checks, from briefCommitChecks), the
+// Architect records the scope and outcomes on that commit, then waits for
+// Highbay. A plan runs nothing, so outside those checks a planned request
+// without a direction for its commit gets plan_request whatever the checkout
+// does, and once recorded waits for the person's start. Once the setup lets
+// design continue, a direction saved for another commit must be recorded
+// again first (needsRecheck; proposed says whether the change has a
 // proposal). Otherwise the step follows the request's setup. Nil means an
 // established project with no setup step.
 func (brief briefRecord) architectNextAction(
@@ -243,6 +246,12 @@ func (brief briefRecord) architectNextAction(
 		}
 		return &genhighbay.BriefNextActionOutcome{
 			Actor: "highbay", Action: genhighbay.NewBriefNextActionWaitForChecks(checks),
+		}
+	}
+	if brief.Delivery != nil && brief.Delivery.Planning && (brief.Outcomes == nil || recheck) {
+		return &genhighbay.BriefNextActionOutcome{
+			Actor: "architect", Action: genhighbay.NewBriefNextActionPlanRequest(
+				&genhighbay.RequestPlan{Commit: brief.Delivery.Commit}),
 		}
 	}
 	var scope *genhighbay.RepositoryScope
@@ -386,14 +395,13 @@ func (c *ControlPlane) releaseForNotices(
 // deliverRepositoryBrief persists the exclusive right to post before calling
 // the team; see postBriefNotice.
 func (c *ControlPlane) deliverRepositoryBrief(
-	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
-	adoption *genhighbay.WorkspaceAdoption, explicit bool,
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit, explicit bool,
 ) error {
 	claim, err := c.claimRepositoryBrief(changeID, commit, explicit)
 	if err != nil || claim == (briefNotice{}) {
 		return err
 	}
-	return c.postBriefNotice(ctx, changeID, commit, claim, adoption, explicit)
+	return c.postBriefNotice(ctx, changeID, commit, claim, explicit)
 }
 
 // postBriefNotice sends the notices one claim took, after the claim's card
@@ -403,8 +411,7 @@ func (c *ControlPlane) deliverRepositoryBrief(
 // Architect launched for the first notice cannot absorb it. The step after a
 // request's checks and the owner's Continue both post through it.
 func (c *ControlPlane) postBriefNotice(
-	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit, claim briefNotice,
-	adoption *genhighbay.WorkspaceAdoption, explicit bool,
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit, claim briefNotice, explicit bool,
 ) error {
 	task := ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}
 	if !claim.first {
@@ -413,7 +420,7 @@ func (c *ControlPlane) postBriefNotice(
 	// A running first-brief prompt cannot also deliver a newly owed follow-up.
 	wakeErr := c.notifyArchitect(ctx, ArchitectNotice{
 		Task: task, FreshDelivery: explicit || claim.first && claim.followup,
-	}, adoption)
+	})
 	return errors.Join(wakeErr, c.finishBriefNotice(changeID, commit, claim, wakeErr))
 }
 
@@ -495,7 +502,7 @@ func (c *ControlPlane) deliverEarly(ctx context.Context, changeID string) {
 func (c *ControlPlane) postFirstNotice(ctx context.Context, changeID string, commit genhighbay.RepositoryCommit) {
 	wakeErr := c.notifyArchitect(ctx, ArchitectNotice{
 		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID},
-	}, nil)
+	})
 	if err := c.finishBriefNotice(changeID, commit, briefNotice{first: true}, wakeErr); err != nil {
 		otel.Handle(err)
 	}

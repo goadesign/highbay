@@ -2540,6 +2540,7 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 			"ready_to_draft",
 			"initialize_project",
 			"start_request",
+			"plan_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -2655,6 +2656,28 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "start_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The commit the person planned the request on. record_brief_outcomes records the scope and outcomes for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
 			},
 		},
 	},
@@ -8446,6 +8469,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			"ready_to_draft",
 			"initialize_project",
 			"start_request",
+			"plan_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -8561,6 +8585,28 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "start_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The commit the person planned the request on. record_brief_outcomes records the scope and outcomes for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
 			},
 		},
 	},
@@ -10660,6 +10706,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			"ready_to_draft",
 			"initialize_project",
 			"start_request",
+			"plan_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -10775,6 +10822,28 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "start_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The commit the person planned the request on. record_brief_outcomes records the scope and outcomes for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
 			},
 		},
 	},
@@ -20387,6 +20456,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 			"ready_to_draft",
 			"initialize_project",
 			"start_request",
+			"plan_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -20502,6 +20572,28 @@ var getBriefResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "start_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The commit the person planned the request on. record_brief_outcomes records the scope and outcomes for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
 			},
 		},
 	},
@@ -48574,6 +48666,7 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 			"ready_to_draft",
 			"initialize_project",
 			"start_request",
+			"plan_request",
 			"workspace",
 			"record_outcomes",
 			"wait_for_checks",
@@ -48689,6 +48782,28 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "start_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The commit the person planned the request on. record_brief_outcomes records the scope and outcomes for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "plan_request",
 			},
 		},
 	},
@@ -89367,7 +89482,7 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "start_request", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "start_request", "plan_request", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -89386,6 +89501,8 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "start_request":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "plan_request":
+		return validateBeginChangeResultRequestPlanTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.")
 	case "workspace":
 		return validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "record_outcomes":
@@ -89399,7 +89516,7 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 	case "clarify_correction":
 		return validateBeginChangeResultBriefCorrectionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "start_request", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "start_request", "plan_request", "workspace", "record_outcomes", "wait_for_checks", "recheck_outcomes", "address_correction", "clarify_correction"})
 	}
 }
 
@@ -89507,6 +89624,42 @@ func validateBeginChangeResultContinueDesignTransportJSONValue(path string, valu
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Commit the saved request and the inspected workspace agree on.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRequestPlanTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRequestPlanTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit the person planned the request on. record_brief_outcomes records the scope and outcomes for it.",
 			); err != nil {
 				return err
 			}
@@ -99682,6 +99835,15 @@ func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *toolhttp.B
 		u := res.Action
 		u.SetStartRequest((*StartRequest)(obj))
 		res.Action = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *RequestPlan
+		if actual != nil {
+			obj = decodeRequestPlanTransportToRequestPlan(actual)
+		}
+		u := res.Action
+		u.SetPlanRequest((*RequestPlan)(obj))
+		res.Action = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *BriefWorkspaceAction
@@ -99774,6 +99936,13 @@ func decodeInitializeProjectTransportToInitializeProject(v *toolhttp.InitializeP
 }
 func decodeStartRequestTransportToStartRequest(v *toolhttp.StartRequestTransport) *StartRequest {
 	res := &StartRequest{}
+
+	return res
+}
+func decodeRequestPlanTransportToRequestPlan(v *toolhttp.RequestPlanTransport) *RequestPlan {
+	res := &RequestPlan{
+		Commit: RepositoryCommit(*v.Commit),
+	}
 
 	return res
 }
@@ -100037,6 +100206,15 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextA
 		u := actionValue
 		u.SetStartRequest((*toolhttp.StartRequestTransport)(obj))
 		actionValue = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *toolhttp.RequestPlanTransport
+		if actual != nil {
+			obj = encodeRequestPlanToRequestPlanTransport(actual)
+		}
+		u := actionValue
+		u.SetPlanRequest((*toolhttp.RequestPlanTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *toolhttp.BriefWorkspaceActionTransport
@@ -100131,6 +100309,13 @@ func encodeInitializeProjectToInitializeProjectTransport(v *InitializeProject) *
 }
 func encodeStartRequestToStartRequestTransport(v *StartRequest) *toolhttp.StartRequestTransport {
 	res := &toolhttp.StartRequestTransport{}
+
+	return res
+}
+func encodeRequestPlanToRequestPlanTransport(v *RequestPlan) *toolhttp.RequestPlanTransport {
+	res := &toolhttp.RequestPlanTransport{}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }

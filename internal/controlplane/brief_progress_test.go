@@ -61,7 +61,7 @@ func TestCombinedBriefNoticeDeliversFollowup(t *testing.T) {
 		SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: delivery,
 	}, nil))
 
-	require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, nil, false))
+	require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, false))
 	require.Len(t, fixture.started, 1)
 	assert.Equal(t, ArchitectNotice{
 		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}, FreshDelivery: true,
@@ -142,7 +142,7 @@ func TestChangeStartNoticeFollowsTheCardsWork(t *testing.T) {
 			}
 			cp.mu.Unlock()
 
-			require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, nil, false))
+			require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, false))
 			var notices []ArchitectNotice
 			for len(fixture.started) > 0 {
 				notices = append(notices, <-fixture.started)

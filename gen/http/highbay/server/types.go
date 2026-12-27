@@ -20665,6 +20665,13 @@ type InitializeProjectResponseBody struct {
 type StartRequestResponseBody struct {
 }
 
+// RequestPlanResponseBody is used to define fields on response body types.
+type RequestPlanResponseBody struct {
+	// The commit the person planned the request on. record_brief_outcomes records
+	// the scope and outcomes for it.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+}
+
 // BriefWorkspaceActionResponseBody is used to define fields on response body
 // types.
 type BriefWorkspaceActionResponseBody struct {
@@ -26461,6 +26468,7 @@ type BriefNextActionResponseBody struct {
 	readyToDraft            *ReadyToDraftResponseBody
 	initializeProject       *InitializeProjectResponseBody
 	startRequest            *StartRequestResponseBody
+	planRequest             *RequestPlanResponseBody
 	workspace               *BriefWorkspaceActionResponseBody
 	recordOutcomes          *BriefCommitChecksResponseBody
 	waitForChecks           *BriefCommitChecksResponseBody
@@ -26485,6 +26493,8 @@ const (
 	BriefNextActionResponseBodyKindInitializeProject BriefNextActionResponseBodyKind = "initialize_project"
 	// BriefNextActionResponseBodyKindStartRequest identifies the start_request branch.
 	BriefNextActionResponseBodyKindStartRequest BriefNextActionResponseBodyKind = "start_request"
+	// BriefNextActionResponseBodyKindPlanRequest identifies the plan_request branch.
+	BriefNextActionResponseBodyKindPlanRequest BriefNextActionResponseBodyKind = "plan_request"
 	// BriefNextActionResponseBodyKindWorkspace identifies the workspace branch.
 	BriefNextActionResponseBodyKindWorkspace BriefNextActionResponseBodyKind = "workspace"
 	// BriefNextActionResponseBodyKindRecordOutcomes identifies the record_outcomes branch.
@@ -26645,6 +26655,30 @@ func (u *BriefNextActionResponseBody) SetStartRequest(v *StartRequestResponseBod
 	*u = BriefNextActionResponseBody{
 		kind:         BriefNextActionResponseBodyKindStartRequest,
 		startRequest: v,
+	}
+}
+
+// NewBriefNextActionResponseBodyPlanRequest constructs BriefNextActionResponseBody with the plan_request branch set.
+func NewBriefNextActionResponseBodyPlanRequest(v *RequestPlanResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:        BriefNextActionResponseBodyKindPlanRequest,
+		planRequest: v,
+	}
+}
+
+// AsPlanRequest returns the value when the plan_request branch is selected.
+func (u BriefNextActionResponseBody) AsPlanRequest() (_ *RequestPlanResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindPlanRequest {
+		return
+	}
+	return u.planRequest, true
+}
+
+// SetPlanRequest selects the plan_request branch and stores v.
+func (u *BriefNextActionResponseBody) SetPlanRequest(v *RequestPlanResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:        BriefNextActionResponseBodyKindPlanRequest,
+		planRequest: v,
 	}
 }
 
@@ -26810,6 +26844,7 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
 			string(BriefNextActionResponseBodyKindStartRequest),
+			string(BriefNextActionResponseBodyKindPlanRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
@@ -26847,6 +26882,11 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
 		}
 		return u.startRequest, nil
+	case BriefNextActionResponseBodyKindPlanRequest:
+		if u.planRequest == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.planRequest, nil
 	case BriefNextActionResponseBodyKindWorkspace:
 		if u.workspace == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
@@ -26885,6 +26925,7 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
 			string(BriefNextActionResponseBodyKindStartRequest),
+			string(BriefNextActionResponseBodyKindPlanRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
@@ -26962,6 +27003,12 @@ func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStartRequest(v)
+	case string(BriefNextActionResponseBodyKindPlanRequest):
+		var v *RequestPlanResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPlanRequest(v)
 	case string(BriefNextActionResponseBodyKindWorkspace):
 		var v *BriefWorkspaceActionResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -27009,6 +27056,7 @@ func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
 			string(BriefNextActionResponseBodyKindStartRequest),
+			string(BriefNextActionResponseBodyKindPlanRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),

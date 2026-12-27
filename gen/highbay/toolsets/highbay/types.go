@@ -3951,6 +3951,12 @@ type (
 	}
 	// RepositoryStrategy is a nested type used by the generated JSON contract.
 	RepositoryStrategy = string
+	// RequestPlan is a nested type used by the generated JSON contract.
+	RequestPlan = struct {
+		// The commit the person planned the request on. record_brief_outcomes records
+		// the scope and outcomes for it.
+		Commit RepositoryCommit
+	}
 	// RequiredTest is a nested type used by the generated JSON contract.
 	RequiredTest = struct {
 		// Name of the Story the flow belongs to.

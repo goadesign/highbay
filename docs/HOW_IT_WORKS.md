@@ -137,7 +137,9 @@ observed repository class, module path, commit, and any readiness findings:
   it, and updates once the check ends.
   A stopped check holds requests already started on that commit, through server
   restarts and checkouts of other commits, until you select **Restart
-  dependency check** or **Restart tests**. While a check is stopped, waiting
+  dependency check** or **Restart tests**. Stopping ends only that check:
+  drafting waits, but after your Start, opening **Current design** or an agent
+  inspecting it can still evaluate the committed design. While a check is stopped, waiting
   for cleanup or confirmation, or blocked behind an earlier repository check,
   the request form offers **Save request** instead of **Start designing**.
   **Save request** keeps your words, files, and choices without running tests,

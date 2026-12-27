@@ -1833,7 +1833,10 @@ with `failure_reason` `stopped` (a baseline), and `adoption.next_action` is
 [unconfirmed](#confirm_check_stopped).
 
 The stop holds that commit: requests already started on it stay queued and no
-check starts for them, after a server restart too. New requests saved with
+check starts for them, after a server restart too. The stop ends only the named
+check. Drafting for those requests waits until the checks pass, but after a
+Start on this checkout, opening Current design or an agent's design read can
+still evaluate the committed design. New requests saved with
 `progress: "save"` while the check is stopped stay saved without starting any
 check or agent even after the check is restarted. Another commit's checks run
 as usual, and checking out the stopped commit again shows the stop. While the
@@ -2639,8 +2642,9 @@ when the saved commit is stale), and the request's `repository_scope`.
 
 - For a request saved with `progress: "save"`, a request the Architect began
   with [`begin_change`](#begin_change) that the person has not started, or a
-  plan-only request once its commit's checks pass with no other setup step or
-  correction open, `next_action` is `start_request` (actor `person`).
+  plan-only request whose scope and outcomes are recorded for its commit once
+  that commit's checks pass with no other setup step or correction open,
+  `next_action` is `start_request` (actor `person`).
 - While Highbay runs checks for an explicitly started feature, or while the
   latest baseline of the request's commit is `tests_failed` on a planned or
   started request, `next_action` is `record_outcomes` (until the Architect
@@ -2649,6 +2653,13 @@ when the saved commit is stale), and the request's `repository_scope`.
   with `FailedBaseline` containing `op_id`, up to 10 `failures` with optional
   `output_cursor` for [`read_check_output`](#read_check_output),
   `failure_count`, and `capture`: `complete`, `partial`, or `unavailable`).
+- Otherwise, a plan-only request whose scope and outcomes are not yet recorded
+  for its commit gets `plan_request` (`RequestPlan{commit}`, actor
+  `architect`): the Architect records them for that commit with
+  [`record_brief_outcomes`](#record_brief_outcomes), and design waits for the
+  person's Start. A plan runs nothing, so this holds after the tests pass,
+  while other setup steps remain, and after the checkout moves to another
+  commit.
 - Once checks pass for a request whose saved `outcomes.planned_commit` differs
   from `repository_scope.commit` (or is absent), `next_action` is
   `recheck_outcomes` (`OutcomesRecheck{commit}`). Design waits until the
@@ -3505,7 +3516,7 @@ If evaluation of the checked-out commit times out, the method returns
 
 | Input | Subject (`subject_kind`) |
 | --- | --- |
-| No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. Until a change lands on the project, Highbay runs that design only on a commit the person started a request or a migration on; until then the source files and documents stay readable and `refresh_state` is `awaiting_start`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
+| No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. Until a change lands on the project, Highbay runs that design only on a commit the person started a request or a migration on; until then the source files and documents stay readable and `refresh_state` is `awaiting_start`. After that Start, reads evaluate the design even while the commit's checks run, fail or are stopped; drafting new work still waits for the checks. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
 | `change_id` | The latest revision: `proposal` while the card waits for agreement or a proposed revision waits beside it, `confirmed` otherwise. |
 | `change_id` and `request_revision` | The named revision. The card's current revision is `confirmed` once agreed and `proposal` before. A waiting draft is `proposal`. The `early_agreement_review.proposal_revision` returns the accepted design as `confirmed`, using the proposal ID the Skeptic needs to report. |
 

@@ -431,6 +431,18 @@ var StartRequest = Type("StartRequest", func() {
 		"nothing for it before that.")
 })
 
+// RequestPlan is the person's plan for a saved request: the Architect records
+// the request's scope and outcomes on the planned commit, and design waits
+// for the person's Start.
+var RequestPlan = Type("RequestPlan", func() {
+	Description("The person let the Architect plan this request without starting design. Read the submitted words " +
+		"and files, then record the scope and outcomes for this commit with record_brief_outcomes. Design waits for " +
+		"the person's Start.")
+	Attribute("commit", RepositoryCommit, "The commit the person planned the request on. record_brief_outcomes "+
+		"records the scope and outcomes for it.")
+	Required("commit")
+})
+
 // BriefWorkspaceAction carries a workspace step into a brief result unchanged.
 var BriefWorkspaceAction = Type("BriefWorkspaceAction", func() {
 	Description("The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.")
@@ -502,6 +514,7 @@ var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 		Attribute("ready_to_draft", ReadyToDraft)
 		Attribute("initialize_project", InitializeProject)
 		Attribute("start_request", StartRequest)
+		Attribute("plan_request", RequestPlan, "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.")
 		Attribute("workspace", BriefWorkspaceAction)
 		Attribute("record_outcomes", BriefCommitChecks, "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.")
 		Attribute("wait_for_checks", BriefCommitChecks, "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.")

@@ -925,7 +925,7 @@ func (c *ControlPlane) stepQueuedBriefs(
 			}
 			continue
 		}
-		if err := c.deliverRepositoryBrief(ctx, brief.ChangeID, commit, adoption, false); err != nil {
+		if err := c.deliverRepositoryBrief(ctx, brief.ChangeID, commit, false); err != nil {
 			otel.Handle(err)
 		}
 	}

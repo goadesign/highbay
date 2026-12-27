@@ -101,7 +101,7 @@ func (c *ControlPlane) SendBriefToArchitect(
 	}
 	// A retry offered while checks still run sends the notice before drafting is allowed.
 	if brief.Delivery != nil && c.briefNextAction(brief, reading, nil) == "retry" {
-		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, reading.adoption, true)
+		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, true)
 	}
 	return c.deliverBriefWhenReady(ctx, brief, reading.adoption, true)
 }
@@ -599,21 +599,19 @@ func (c *ControlPlane) deliverBriefWhenReady(
 	}
 	return c.notifyArchitect(ctx, ArchitectNotice{
 		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, FreshDelivery: freshDelivery,
-	}, adoption)
+	})
 }
 
 // notifyArchitect sends a saved request or migration task after its caller
 // authorizes delivery. It tells the owner how to recover if the Architect's
 // client policy blocks the notice.
-func (c *ControlPlane) notifyArchitect(
-	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
-) error {
+func (c *ControlPlane) notifyArchitect(ctx context.Context, notice ArchitectNotice) error {
 	task := notice.Task
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.wake_architect",
 		trace.WithAttributes(attribute.String("highbay.change_id", task.ChangeID),
 			attribute.String("highbay.architect_task", string(task.Kind))))
 	defer span.End()
-	if err := c.team.Service.WakeArchitect(ctx, notice, adoption); err != nil {
+	if err := c.team.Service.WakeArchitect(ctx, notice); err != nil {
 		var refusal *TeamPolicyRefusal
 		if errors.As(err, &refusal) {
 			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send it to the Architect again.")))

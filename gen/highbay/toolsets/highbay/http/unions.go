@@ -1482,6 +1482,7 @@ type BriefNextAction struct {
 	readyToDraft            *ReadyToDraftTransport
 	initializeProject       *InitializeProjectTransport
 	startRequest            *StartRequestTransport
+	planRequest             *RequestPlanTransport
 	workspace               *BriefWorkspaceActionTransport
 	recordOutcomes          *BriefCommitChecksTransport
 	waitForChecks           *BriefCommitChecksTransport
@@ -1506,6 +1507,8 @@ const (
 	BriefNextActionKindInitializeProject BriefNextActionKind = "initialize_project"
 	// BriefNextActionKindStartRequest identifies the start_request branch.
 	BriefNextActionKindStartRequest BriefNextActionKind = "start_request"
+	// BriefNextActionKindPlanRequest identifies the plan_request branch.
+	BriefNextActionKindPlanRequest BriefNextActionKind = "plan_request"
 	// BriefNextActionKindWorkspace identifies the workspace branch.
 	BriefNextActionKindWorkspace BriefNextActionKind = "workspace"
 	// BriefNextActionKindRecordOutcomes identifies the record_outcomes branch.
@@ -1666,6 +1669,30 @@ func (u *BriefNextAction) SetStartRequest(v *StartRequestTransport) {
 	*u = BriefNextAction{
 		kind:         BriefNextActionKindStartRequest,
 		startRequest: v,
+	}
+}
+
+// NewBriefNextActionPlanRequest constructs BriefNextAction with the plan_request branch set.
+func NewBriefNextActionPlanRequest(v *RequestPlanTransport) BriefNextAction {
+	return BriefNextAction{
+		kind:        BriefNextActionKindPlanRequest,
+		planRequest: v,
+	}
+}
+
+// AsPlanRequest returns the value when the plan_request branch is selected.
+func (u BriefNextAction) AsPlanRequest() (_ *RequestPlanTransport, ok bool) {
+	if u.kind != BriefNextActionKindPlanRequest {
+		return
+	}
+	return u.planRequest, true
+}
+
+// SetPlanRequest selects the plan_request branch and stores v.
+func (u *BriefNextAction) SetPlanRequest(v *RequestPlanTransport) {
+	*u = BriefNextAction{
+		kind:        BriefNextActionKindPlanRequest,
+		planRequest: v,
 	}
 }
 
@@ -1831,6 +1858,7 @@ func (u BriefNextAction) Value() (any, error) {
 			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
 			string(BriefNextActionKindStartRequest),
+			string(BriefNextActionKindPlanRequest),
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),
@@ -1868,6 +1896,11 @@ func (u BriefNextAction) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
 		}
 		return u.startRequest, nil
+	case BriefNextActionKindPlanRequest:
+		if u.planRequest == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.planRequest, nil
 	case BriefNextActionKindWorkspace:
 		if u.workspace == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
@@ -1906,6 +1939,7 @@ func (u BriefNextAction) Value() (any, error) {
 			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
 			string(BriefNextActionKindStartRequest),
+			string(BriefNextActionKindPlanRequest),
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),
@@ -1983,6 +2017,12 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStartRequest(v)
+	case string(BriefNextActionKindPlanRequest):
+		var v *RequestPlanTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPlanRequest(v)
 	case string(BriefNextActionKindWorkspace):
 		var v *BriefWorkspaceActionTransport
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -2030,6 +2070,7 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
 			string(BriefNextActionKindStartRequest),
+			string(BriefNextActionKindPlanRequest),
 			string(BriefNextActionKindWorkspace),
 			string(BriefNextActionKindRecordOutcomes),
 			string(BriefNextActionKindWaitForChecks),

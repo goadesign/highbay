@@ -41024,6 +41024,17 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - plan_request
+                            value:
+                                $ref: '#/components/schemas/RequestPlan'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - workspace
                             value:
                                 $ref: '#/components/schemas/BriefWorkspaceAction'
@@ -59160,6 +59171,16 @@ components:
                 - adopt_with_request
                 - migrate_first
                 - leave_as_is
+        RequestPlan:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+            description: The person let the Architect plan this request without starting design. Read the submitted words and files, then record the scope and outcomes for this commit with record_brief_outcomes. Design waits for the person's Start.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - commit
         RequiredTest:
             type: object
             properties:

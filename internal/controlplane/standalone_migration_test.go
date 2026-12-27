@@ -205,7 +205,7 @@ type migrationNoticeGate struct {
 }
 
 // WakeArchitect reports the actual authorized notice before returning delivery.
-func (g *migrationNoticeGate) WakeArchitect(ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption) error {
+func (g *migrationNoticeGate) WakeArchitect(ctx context.Context, notice ArchitectNotice) error {
 	select {
 	case g.notifying <- notice.Task:
 	case <-ctx.Done():
@@ -213,7 +213,7 @@ func (g *migrationNoticeGate) WakeArchitect(ctx context.Context, notice Architec
 	}
 	select {
 	case <-g.release:
-		return g.teamServiceFixture.WakeArchitect(ctx, notice, adoption)
+		return g.teamServiceFixture.WakeArchitect(ctx, notice)
 	case <-ctx.Done():
 		return ctx.Err()
 	}

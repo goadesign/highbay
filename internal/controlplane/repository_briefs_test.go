@@ -32,9 +32,7 @@ type repositoryBriefTeam struct {
 }
 
 // WakeArchitect exposes the in-flight change to the test before returning a delivery result.
-func (f *repositoryBriefTeam) WakeArchitect(
-	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
-) error {
+func (f *repositoryBriefTeam) WakeArchitect(ctx context.Context, notice ArchitectNotice) error {
 	select {
 	case f.started <- notice:
 	case <-ctx.Done():
@@ -42,7 +40,7 @@ func (f *repositoryBriefTeam) WakeArchitect(
 	}
 	select {
 	case <-f.release:
-		return f.teamServiceFixture.WakeArchitect(ctx, notice, adoption)
+		return f.teamServiceFixture.WakeArchitect(ctx, notice)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -56,13 +54,11 @@ type failingFirstNotice struct {
 }
 
 // WakeArchitect records which change's notification failed.
-func (f *failingFirstNotice) WakeArchitect(
-	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
-) error {
+func (f *failingFirstNotice) WakeArchitect(ctx context.Context, notice ArchitectNotice) error {
 	if f.failed.CompareAndSwap(nil, &notice.Task.ChangeID) {
 		return errors.New("the team call was interrupted")
 	}
-	return f.teamServiceFixture.WakeArchitect(ctx, notice, adoption)
+	return f.teamServiceFixture.WakeArchitect(ctx, notice)
 }
 
 // choiceSaveHook runs during as a request's model choices are saved: after

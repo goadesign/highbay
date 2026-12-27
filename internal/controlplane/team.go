@@ -102,7 +102,7 @@ type (
 		DismissPersonQuestion(context.Context, string) error
 		// WakeArchitect delivers a saved task through a new terminal's
 		// first instruction or a notice in Project channel.
-		WakeArchitect(context.Context, ArchitectNotice, *genhighbay.WorkspaceAdoption) error
+		WakeArchitect(context.Context, ArchitectNotice) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
 		StartTestRepairWorker(ctx context.Context, handle, folder string, reason genhighbay.RepairReasonKind) error
 		// RepositoryWorkerNeedsResume observes whether an exact repair or cleanup worker stopped.

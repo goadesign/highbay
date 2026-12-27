@@ -24657,6 +24657,15 @@ func marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(v 
 			u := res.Action
 			u.SetStartRequest((*StartRequestResponseBody)(obj))
 			res.Action = u
+		case "plan_request":
+			actual, _ := v.Action.AsPlanRequest()
+			var obj *RequestPlanResponseBody
+			if actual != nil {
+				obj = marshalHighbayRequestPlanToRequestPlanResponseBody(actual)
+			}
+			u := res.Action
+			u.SetPlanRequest((*RequestPlanResponseBody)(obj))
+			res.Action = u
 		case "workspace":
 			actual, _ := v.Action.AsWorkspace()
 			var obj *BriefWorkspaceActionResponseBody
@@ -24771,6 +24780,16 @@ func marshalHighbayInitializeProjectToInitializeProjectResponseBody(v *highbay.I
 // *StartRequestResponseBody from a value of type *highbay.StartRequest.
 func marshalHighbayStartRequestToStartRequestResponseBody(v *highbay.StartRequest) *StartRequestResponseBody {
 	res := &StartRequestResponseBody{}
+
+	return res
+}
+
+// marshalHighbayRequestPlanToRequestPlanResponseBody builds a value of type
+// *RequestPlanResponseBody from a value of type *highbay.RequestPlan.
+func marshalHighbayRequestPlanToRequestPlanResponseBody(v *highbay.RequestPlan) *RequestPlanResponseBody {
+	res := &RequestPlanResponseBody{
+		Commit: string(v.Commit),
+	}
 
 	return res
 }

@@ -54,11 +54,11 @@ func (c *ControlPlane) ContinueRepositoryDesign(
 	if err != nil {
 		return err
 	}
-	claim, adoption, err := c.claimContinuedBrief(p.ChangeID, p.Commit, insp, target)
+	claim, err := c.claimContinuedBrief(p.ChangeID, p.Commit, insp, target)
 	if err != nil {
 		return err
 	}
-	return c.postBriefNotice(ctx, p.ChangeID, p.Commit, claim, adoption, false)
+	return c.postBriefNotice(ctx, p.ChangeID, p.Commit, claim, false)
 }
 
 // claimContinuedBrief takes the notice a request waits for in one card-lock
@@ -70,29 +70,29 @@ func (c *ControlPlane) ContinueRepositoryDesign(
 func (c *ControlPlane) claimContinuedBrief(
 	changeID string, commit genhighbay.RepositoryCommit,
 	insp repoclass.Inspection, target adoptionTarget,
-) (briefNotice, *genhighbay.WorkspaceAdoption, error) {
+) (briefNotice, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
-		return briefNotice{}, nil, err
+		return briefNotice{}, err
 	}
 	if !found || brief.Owner != c.team.Owner {
-		return briefNotice{}, nil, genhighbay.MakeNotFound(errors.New("there is no saved request for this change"))
+		return briefNotice{}, genhighbay.MakeNotFound(errors.New("there is no saved request for this change"))
 	}
 	reading, err := c.currentInspectedAdoption(insp, target)
 	if err != nil {
-		return briefNotice{}, nil, err
+		return briefNotice{}, err
 	}
 	if target.Commit != commit || !brief.awaitsReadinessNotice(reading.adoption) ||
 		!c.belongsToTarget(brief, reading.migration, target) {
-		return briefNotice{}, nil, staleContinueNotice()
+		return briefNotice{}, staleContinueNotice()
 	}
 	claim, _ := brief.claimBriefNotice(false)
 	if err := c.cards.replaceBriefManifest(brief); err != nil {
-		return briefNotice{}, nil, err
+		return briefNotice{}, err
 	}
-	return claim, reading.adoption, nil
+	return claim, nil
 }
 
 // staleContinueNotice refuses a Continue that could not claim a notice.

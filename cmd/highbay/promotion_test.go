@@ -230,9 +230,7 @@ func (f *workflowTeamFixture) SendVerificationReply(
 }
 
 // WakeArchitect refuses because the test host has no channel or managed agent.
-func (f *workflowTeamFixture) WakeArchitect(
-	context.Context, controlplane.ArchitectNotice, *genhighbay.WorkspaceAdoption,
-) error {
+func (f *workflowTeamFixture) WakeArchitect(context.Context, controlplane.ArchitectNotice) error {
 	return errors.New("the test host runs no agents")
 }
 

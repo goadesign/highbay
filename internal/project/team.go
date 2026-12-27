@@ -309,22 +309,6 @@ The person confirms intent and approves results on the Highbay page.`
 	panic("unregistered team role")
 }
 
-// architectBriefMessage renders the next available action for this wake.
-func architectBriefMessage(changeID string, adoption *genhighbay.WorkspaceAdoption) string {
-	message := fmt.Sprintf("A saved brief is ready. Call get_brief for change `%s`.", changeID)
-	if adoption == nil {
-		return message
-	}
-	switch adoption.NextAction {
-	case "write_request":
-		return message + " This request starts a new project. Initialize it with init_project."
-	case "send_request":
-		return message + " The existing module passed its baseline check. Read the inspected commit and service choice in the brief, then use update_draft."
-	default:
-		return message
-	}
-}
-
 // teamName uses the same project suffix for team and handles within Chorus's 32-character limit.
 func teamName(prefix, id string) string {
 	var clean strings.Builder

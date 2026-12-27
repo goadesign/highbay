@@ -4474,6 +4474,13 @@ func ValidateBriefNextActionOutcomeTransport(body *BriefNextActionOutcomeTranspo
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "plan_request":
+				actual, _ := body.Action.AsPlanRequest()
+				if actual != nil {
+					if err2 := ValidateRequestPlanTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "workspace":
 				actual, _ := body.Action.AsWorkspace()
 				if actual != nil {
@@ -8667,6 +8674,17 @@ func ValidateRepositoryScopeTransport(body *RepositoryScopeTransport) (err error
 func ValidateRepositoryStrategyTransport(body RepositoryStrategyTransport) (err error) {
 	if !(string(body) == "adopt_with_request" || string(body) == "migrate_first" || string(body) == "leave_as_is") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
+	}
+	return
+}
+
+// ValidateRequestPlanTransport runs the validations defined on RequestPlanTransport.
+func ValidateRequestPlanTransport(body *RequestPlanTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

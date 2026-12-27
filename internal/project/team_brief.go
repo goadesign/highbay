@@ -39,10 +39,8 @@ func (key launchTaskKey) String() string {
 
 // WakeArchitect delivers a saved task in a new Architect's first instruction
 // or posts it to an Architect who is already running or attached.
-func (s *Server) WakeArchitect(
-	ctx context.Context, notice controlplane.ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
-) error {
-	_, err := s.wakeArchitect(ctx, notice, adoption)
+func (s *Server) WakeArchitect(ctx context.Context, notice controlplane.ArchitectNotice) error {
+	_, err := s.wakeArchitect(ctx, notice)
 	return err
 }
 
@@ -67,16 +65,16 @@ func (s *Server) firstRoleTask(ctx context.Context, role teamRole, assigned *rol
 	if err != nil {
 		return roleTask{}, userTeamError(stateUnavailable(ctx, "read_architect_task", err))
 	}
-	task, _ := architectLaunchTask(work, nil)
+	task, _ := architectLaunchTask(work)
 	return task, nil
 }
 
 // architectLaunchTask gives the managed terminal its instruction and the
 // channel the corresponding notice when a different launch already exists.
-func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption) (roleTask, string) {
+func architectLaunchTask(work controlplane.ArchitectTask) (roleTask, string) {
 	switch work.Kind {
 	case controlplane.ArchitectBrief:
-		notice := architectBriefMessage(work.ChangeID, adoption)
+		notice := fmt.Sprintf("A saved brief is ready. Call get_brief for change `%s`.", work.ChangeID)
 		return roleTask{
 			key: launchTaskKey(work),
 			instruction: "Open the saved request before reading any background guidance. " + notice +
@@ -150,10 +148,8 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 // in that new terminal delivers the notice. An existing first instruction can
 // cover an automatic notice when the caller's claim allows it. The sequence
 // identifies any Project channel post.
-func (s *Server) wakeArchitect(
-	ctx context.Context, notice controlplane.ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
-) (int, error) {
-	task, message := architectLaunchTask(notice.Task, adoption)
+func (s *Server) wakeArchitect(ctx context.Context, notice controlplane.ArchitectNotice) (int, error) {
+	task, message := architectLaunchTask(notice.Task)
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	s.team.Lock()

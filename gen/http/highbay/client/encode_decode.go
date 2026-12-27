@@ -31033,6 +31033,15 @@ func unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(
 		u := res.Action
 		u.SetStartRequest((*highbay.StartRequest)(obj))
 		res.Action = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *highbay.RequestPlan
+		if actual != nil {
+			obj = unmarshalRequestPlanResponseBodyToHighbayRequestPlan(actual)
+		}
+		u := res.Action
+		u.SetPlanRequest((*highbay.RequestPlan)(obj))
+		res.Action = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *highbay.BriefWorkspaceAction
@@ -31146,6 +31155,16 @@ func unmarshalInitializeProjectResponseBodyToHighbayInitializeProject(v *Initial
 // type *highbay.StartRequest from a value of type *StartRequestResponseBody.
 func unmarshalStartRequestResponseBodyToHighbayStartRequest(v *StartRequestResponseBody) *highbay.StartRequest {
 	res := &highbay.StartRequest{}
+
+	return res
+}
+
+// unmarshalRequestPlanResponseBodyToHighbayRequestPlan builds a value of type
+// *highbay.RequestPlan from a value of type *RequestPlanResponseBody.
+func unmarshalRequestPlanResponseBodyToHighbayRequestPlan(v *RequestPlanResponseBody) *highbay.RequestPlan {
+	res := &highbay.RequestPlan{
+		Commit: highbay.RepositoryCommit(*v.Commit),
+	}
 
 	return res
 }

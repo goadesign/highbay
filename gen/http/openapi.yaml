@@ -15106,6 +15106,17 @@ definitions:
                         type:
                             type: string
                             enum:
+                                - plan_request
+                        value:
+                            $ref: '#/definitions/RequestPlan'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
                                 - workspace
                         value:
                             $ref: '#/definitions/BriefWorkspaceAction'
@@ -62591,6 +62602,20 @@ definitions:
                 type: new_service
                 value: {}
             strategy: leave_as_is
+        required:
+            - commit
+    RequestPlan:
+        title: RequestPlan
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The commit the person planned the request on. record_brief_outcomes records the scope and outcomes for it.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: The person let the Architect plan this request without starting design. Read the submitted words and files, then record the scope and outcomes for this commit with record_brief_outcomes. Design waits for the person's Start.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
         required:
             - commit
     RequiredTest:
