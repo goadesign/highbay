@@ -19,7 +19,7 @@ import {
 import { agentIsRunning } from "../../domain/launch-choices";
 import { canStartRoleSession, formatShortDateTime } from "../../domain/roles";
 import type {
-  BriefCorrection, BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
+  BriefCorrection, BriefSourceRead, RepositoryMigration, SavedScopeRecheck, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "../../types";
 import type { DesignNoteDraft, WorkspaceActionAvailability } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
@@ -43,6 +43,10 @@ interface BriefViewProps {
   designAddress?: WorkspaceAddress;
   onNavigate?: (address: WorkspaceAddress) => void;
   adoption?: WorkspaceAdoption;
+  // scopeRecheck is present when a request saved or planned before the first
+  // merge is opened after that merge and can start directly on the established
+  // checkout without repository setup checks or a migration strategy.
+  scopeRecheck?: SavedScopeRecheck;
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   // adoptionPanel renders the repository's cards for this request: its
@@ -98,6 +102,7 @@ export function BriefView({
   designAddress,
   onNavigate,
   adoption,
+  scopeRecheck,
   testRepair,
   migration,
   adoptionPanel,
@@ -192,14 +197,16 @@ export function BriefView({
     (migration.state === "checkout_changed" || migration.state === "original_folder_required");
   const heldImportReview = heldByMigration && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
-  const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
+  const currentCommit = postMigrationReady ? migration.feature_commit
+    : scopeRecheck?.commit ?? adoption?.repository.commit ??
+      (migrationRestart ? migration.checkout_commit : undefined);
   const [editingStartCommit, setEditingStartCommit] = useState<string>();
   const startOptions = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (editingStartCommit !== undefined && editingStartCommit === currentCommit) startOptions.current?.focus();
   }, [editingStartCommit, currentCommit]);
   const currentCommitShort = shortCommit(currentCommit);
-  const staleDelivery = !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
+  const staleDelivery = scopeRecheck === undefined && !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
   const canPlanSaved = brief.action === "plan" && currentCommit !== undefined && onStartSaved !== undefined;
@@ -213,14 +220,14 @@ export function BriefView({
   // place on the page.
   const headingRef = useRef<HTMLHeadingElement>(null);
   const recoverFocus = useFocusOnRemoval(headingRef);
-  const migrationIntent = check === undefined &&
+  const migrationIntent = check === undefined && scopeRecheck === undefined &&
     ((!postMigrationReady && heldByMigration) || startsSeparateMigration);
   // The owner's stop holds the request until its restart, which the check's
   // panel names once, with its commit. The request says only that it is saved
   // and leaves out the start notice, which would repeat the panel.
   const stopHeld = !hasDesign && (checkoutStep === "restart_check" || adoption?.baseline?.state === "stopping" ||
     adoption?.dependency_check?.state === "stopping");
-  const notice = postMigrationReady || stopHeld
+  const notice = postMigrationReady || scopeRecheck !== undefined || stopHeld
     ? undefined
     : designStartNotice(adoption, {
       migration: migrationIntent,
@@ -447,7 +454,11 @@ export function BriefView({
 
   const stage: StageHeading = setupStage ?? (repairLeads ? { text: repairResult, namesRequest: false }
     : canStartSaved
-      ? importReview !== undefined ? { text: "Review existing service boundaries", namesRequest: false }
+      ? scopeRecheck !== undefined
+        ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0
+          ? { text: "Choose what Highbay should design", namesRequest: false }
+          : { text: "Ready to start design", namesRequest: false }
+        : importReview !== undefined ? { text: "Review existing service boundaries", namesRequest: false }
         : hasArchitectProgress && !staleDelivery && delivery?.planning !== true ? { text: "Your request", namesRequest: true }
         : mergedRepairReady ? { text: "Ready to start design", namesRequest: false }
         : staleDelivery
@@ -663,7 +674,34 @@ export function BriefView({
                 </p>
               </>
             ) : null}
-            {migrationRestart ? (
+            {scopeRecheck !== undefined ? (
+              <>
+                <p>
+                  {delivery !== undefined && delivery.commit !== scopeRecheck.commit ? (
+                    <>This request was saved on commit <code>{shortCommit(delivery.commit)}</code> before the project’s first change merged. </>
+                  ) : "This request was saved before the project’s first change merged. "}
+                  {startSavedLabel} sends your request to the Architect on commit <code>{currentCommitShort}</code> without running repository setup checks.
+                </p>
+                {delivery?.strategy === "migrate_first" ? (
+                  <p>Its earlier separate-migration preference no longer applies, and no migration ran.</p>
+                ) : null}
+                {scopeRecheck.service.type === "omit" && delivery?.service !== undefined ? (
+                  <p>This commit now has a serving entry point, so the earlier service choice no longer applies.</p>
+                ) : scopeRecheck.service.type === "keep" && delivery?.service !== undefined ? (
+                  <p>
+                    Your earlier service choice (
+                    {delivery.service.type === "new_service"
+                      ? "add a new service"
+                      : delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}
+                    ) still applies on this commit.
+                  </p>
+                ) : scopeRecheck.service.type === "choose" && delivery?.service?.type === "existing" ? (
+                  <p>
+                    The earlier package <code>{delivery.service.value.package_dir}</code> is not in commit <code>{currentCommitShort}</code>.
+                  </p>
+                ) : null}
+              </>
+            ) : migrationRestart ? (
               <p>
                 Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
               </p>
@@ -812,8 +850,9 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
   showCommit?: boolean;
 }) {
   const delivery = brief.delivery;
-  const kept = stale ? undefined : delivery?.kept_service_imports;
-  const adoptionAuthorized = delivery !== undefined && delivery.state !== "saved" && delivery.planning !== true;
+  const recheck = brief.scope_recheck;
+  const kept = stale || recheck !== undefined ? undefined : delivery?.kept_service_imports;
+  const adoptionAuthorized = recheck === undefined && delivery !== undefined && delivery.state !== "saved" && delivery.planning !== true;
   return (
     <section className="brief-original" aria-label="Submitted request">
       {showHeading ? (
@@ -833,18 +872,20 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
         delivery.service !== undefined) ? (
         <div className="brief-scope">
           {showCommit ? <span>Commit <code>{shortCommit(delivery.commit)}</code></span> : null}
-          {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
+          {delivery.strategy === "migrate_first" ? (
+            <span>{recheck !== undefined ? "Saved preference: separate migration first (no longer applies)" : "Separate migration first"}</span>
+          ) : null}
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at last review</span>}
           {delivery.service?.type === "existing" ? (
             <span>
               {adoptionAuthorized ? (
                 <>Adopting {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</>
               ) : (
-                <>Saved target: {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</>
+                <>Saved target: {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}{recheck?.service.type === "omit" ? " (no longer applies)" : ""}</>
               )}
             </span>
           ) : delivery.service?.type === "new_service" ? (
-            <span>{adoptionAuthorized ? "Adding a new service" : "Saved target: new service"}</span>
+            <span>{adoptionAuthorized ? "Adding a new service" : `Saved target: new service${recheck?.service.type === "omit" ? " (no longer applies)" : ""}`}</span>
           ) : null}
         </div>
       ) : null}

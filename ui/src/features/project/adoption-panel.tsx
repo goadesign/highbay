@@ -62,9 +62,9 @@ interface AdoptionPanelProps {
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
   placement?: "above" | "below";
-  // inFeatureBrief places the panel under a saved request's own page heading. Unless the request
-  // only waits, that heading names a service-side check holding it, so the panel omits its badge.
-  inFeatureBrief?: boolean;
+  // inFeatureBrief places the panel under a saved request's own page heading; recoveryOnly
+  // scopes it to post-merge migration checks (no first-use title, Ready badge, or Test repair).
+  inFeatureBrief?: boolean; recoveryOnly?: boolean;
   // checkoutNamedByStage: the page heading names the checkout's stopped check or cleanup wait; omit its repeated badge.
   checkoutNamedByStage?: boolean;
   // openRequest says how the checkout's check bears on the saved request open
@@ -150,8 +150,7 @@ export function AdoptionPanel({
   serviceCheckAction,
   outputOpen = false,
   placement = "above",
-  inFeatureBrief = false,
-  checkoutNamedByStage = false,
+  inFeatureBrief = false, recoveryOnly = false, checkoutNamedByStage = false,
   openRequest,
   onRunBaseline,
   onRerunBaseline,
@@ -222,8 +221,8 @@ export function AdoptionPanel({
   const checkChange = checkOpID === undefined ? undefined : checkControls?.changeFor(checkOpID);
   const retryingCleanup = checkChange?.pending === "retry_cleanup";
   const baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null;
-  const optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption);
-  const firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
+  const optionalOpeningTest = !recoveryOnly && discoverOpening && canRunFirstBaseline(adoption);
+  const firstCommitTest = !recoveryOnly && !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   // Tests stopping or stopped on this commit hold anything started there. Each
   // view of Discover's opening says so beside the step it offers.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
@@ -273,7 +272,7 @@ export function AdoptionPanel({
   const failedRerunCommit = failedCheck && rerunnable !== undefined ? shortCommit(rerunnable.commit) ?? rerunnable.commit : undefined;
   const retryCleanup = checkControls?.onRetryCleanup;
   const cleanupOpID = retryableBaselineCleanup(adoption);
-  const recovery = failedCheck && canStartRepair;
+  const recovery = failedCheck && !recoveryOnly && canStartRepair;
   const repairHelp = recovery && onStartRepair !== undefined
     ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging."
     : undefined;
@@ -327,15 +326,12 @@ export function AdoptionPanel({
   }
 
   return (
-    <section
-      className="adoption-card"
-      data-placement={placement === "below" ? "below" : undefined}
+    <section className="adoption-card" data-placement={placement === "below" ? "below" : undefined}
       data-optional-tests={optionalOpeningTest || undefined}
-      aria-label="Repository readiness"
-    >
+      aria-label={recoveryOnly ? "Migration checks" : "Repository readiness"}>
       {compactRecovery || discoverOpening ? null : <header className="adoption-head">
         <div className="adoption-title">
-          <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{repositoryClassLabel(repository.class)}</h2>
+          <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{recoveryOnly ? "Migration checks" : repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
             {commitShort === undefined || openRequest === "waits" ? null : (

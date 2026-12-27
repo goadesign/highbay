@@ -14,7 +14,7 @@ import {
 import { ProjectTabsHeader } from "./features/project/project-view";
 import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { selectStageActivity } from "./workspace-stage-activity";
-import { isUnblockedNewWorkspace } from "./domain/adoption";
+import { activeRepositoryChecks, isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentModels } from "./domain/launch-choices";
 import type { SubjectReadError } from "./domain/subject-read";
 import {
@@ -151,7 +151,7 @@ function openWorkspace(
     acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
-    getAdoption: () => workspace?.adoption,
+    getAdoption: () => activeRepositoryChecks(workspace),
     getTesterCheckRecovery: () => workspace?.tester_check_recovery,
   });
   const agents = createAgentsController({
@@ -174,6 +174,7 @@ function openWorkspace(
     },
     getTeam: () => workspace?.team,
     getAdoption: () => workspace?.adoption,
+    getMigrationRecovery: () => workspace?.migration?.recovery,
     adoption,
     agents,
   });
@@ -347,7 +348,7 @@ function openWorkspace(
     workspace = latest;
     if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
         visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
-    adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
+    adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
     adoption.reconcileOpenBuild(latest.open_build);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;

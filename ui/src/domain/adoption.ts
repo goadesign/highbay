@@ -2,7 +2,7 @@
 import type {
   BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
   RunningRepositoryCheck, ServiceImportReview, StartRepositoryBriefRequestBody, StartSavedRepositoryBriefRequestBody, TestRepair, WorkspaceAdoption,
-  WorkspaceChange,
+  WorkspaceChange, WorkspaceOverview,
 } from "../types";
 import type { Failure } from "../transport";
 import {
@@ -128,6 +128,14 @@ export interface BaselineEvidence {
   modulePath: string;
   earlier: boolean;
   state: BaselineCheck["state"];
+}
+
+// activeRepositoryChecks returns first-use adoption checks before the first
+// merge, or the pending migration's scoped recovery checks afterward.
+export function activeRepositoryChecks(
+  workspace: Pick<WorkspaceOverview, "adoption" | "migration"> | null | undefined,
+): WorkspaceAdoption | undefined {
+  return workspace?.adoption ?? workspace?.migration?.recovery;
 }
 
 // baselineEvidenceForOperation identifies a result still held by Discover or
@@ -922,33 +930,35 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   }
 }
 
-// deliveryRowLabel returns the row label shown in Requests and designs for a saved brief
-// before it has a proposal, aligned with the server's projected action.
+// deliveryRowLabel returns the row label shown in Requests and designs for a
+// saved brief, or for a first-use proposal whose checkout commit moved,
+// aligned with the server's projected action.
 export function deliveryRowLabel(
   change: Pick<WorkspaceChange, "change_id" | "state" | "delivery" | "action">,
   adoption: WorkspaceAdoption | undefined,
   testRepair?: TestRepair,
   migration?: RepositoryMigration,
 ): string | undefined {
-  if (change.state === "proposal") return undefined;
-  if (baselineAwaitsCleanup(adoption) && change.delivery?.commit === adoption?.repository.commit) {
-    return repositorySetupHeading(adoption);
+  if (change.state === "proposal") return change.action === "start" ? "Commit changed" : undefined;
+  const held = migration?.feature_change_id === change.change_id ? migration : undefined;
+  const checkAdoption = adoption ?? held?.recovery;
+  if (baselineAwaitsCleanup(checkAdoption) && change.delivery?.commit === checkAdoption?.repository.commit) {
+    return repositorySetupHeading(checkAdoption);
   }
   // A check that waits for the owner's confirmation holds every request,
   // migrations included, until the owner confirms its commands ended.
-  if (adoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(adoption);
-  const held = migration?.feature_change_id === change.change_id ? migration : undefined;
-  if (adoption !== undefined && hasServiceCheck(adoption, held) &&
-    (change.delivery?.commit === adoption.repository.commit || held !== undefined)) {
-    return runningCheckWaitLabel("dependencies", runningCheckFor(adoption, adoption.dependency_check?.op_id))
-      ?? adoptionReadinessBadge(adoption).label;
+  if (checkAdoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(checkAdoption);
+  if (checkAdoption !== undefined && hasServiceCheck(checkAdoption, held) &&
+    (change.delivery?.commit === checkAdoption.repository.commit || held !== undefined)) {
+    return runningCheckWaitLabel("dependencies", runningCheckFor(checkAdoption, checkAdoption.dependency_check?.op_id))
+      ?? adoptionReadinessBadge(checkAdoption).label;
   }
   if (held !== undefined) {
     if (held.state === "waiting_for_baseline" && !isActiveTestRepair(testRepair)) {
-      const hold = migrationBaselineHold(adoption);
+      const hold = migrationBaselineHold(checkAdoption);
       if (hold !== undefined) return hold;
     }
-    return migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(adoption) === "fix_tests");
+    return migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(checkAdoption) === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;
   if (change.action === "start") {

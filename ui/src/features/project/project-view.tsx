@@ -193,14 +193,15 @@ export function ProjectHome({
           const count = kept?.question_keys.length ?? 0;
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
+          const deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration);
           const rowState = change.state !== "proposal"
-            ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
-            : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
+            ? deliveryState ?? changeStates[change.state]
+            : deliveryState ?? (hasQuestion ? "Question open" : isReady ? "Review design" : "Design");
           return (
             <ProjectChangeRow
               key={change.change_id}
               change={change}
-              state={kept === undefined ? rowState : count === 0 ? (isReady ? "Kept for later · Ready to review" : "Kept for later") :
+              state={kept === undefined ? rowState : deliveryState !== undefined ? `Kept for later · ${deliveryState}` : count === 0 ? (isReady ? "Kept for later · Ready to review" : "Kept for later") :
                 `Kept for later · ${count} ${count === 1 ? "question" : "questions"}`}
               kept={kept !== undefined}
               proposalRevision={inOpenBuild || kept !== undefined ? change.request_revision : undefined}

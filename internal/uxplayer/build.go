@@ -97,6 +97,13 @@ func (ws *workspace) proposeLibraryChange(
 	if err != nil {
 		return nil, fmt.Errorf("begin library change: %w", err)
 	}
+	// During first use (before the first change merges), each additional
+	// request must also be authorized on the current commit through Start.
+	if begun.NextAction != nil && begun.NextAction.Actor == "person" {
+		if err := ws.startSavedBrief(ctx, begun.ChangeID, true); err != nil {
+			return nil, err
+		}
+	}
 	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(),
 		&genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
 	if err != nil {

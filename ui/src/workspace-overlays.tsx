@@ -23,7 +23,7 @@ import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
   Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
-import { baselineEvidenceForOperation } from "./domain/adoption";
+import { activeRepositoryChecks, baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
 import {
@@ -409,7 +409,7 @@ export function WorkspaceOverlays({
           output={evidence.output}
           opener={evidence.opener}
           fallbackFocus={evidence.fallbackFocus}
-          baselineEvidence={baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair)}
+          baselineEvidence={baselineEvidenceForOperation(evidence.output.opID, activeRepositoryChecks(workspace), workspace.test_repair)}
           disabled={disabled}
           onClose={adoption.closeEvidence}
           onLoadMore={adoption.loadMoreOutput}

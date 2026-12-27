@@ -60,6 +60,10 @@ export interface RepositoryMigrationPanelProps {
   // opens its affected files; no other card on its page shows them then.
   boundaryReview?: BoundaryReview;
   inFeatureBrief?: boolean;
+  // established is true once the project's first change has merged (no
+  // first-use adoption remains), so standalone migration copy never suggests
+  // starting a new migration on a moved checkout.
+  established?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
   // migrationActionPending is the migration action waiting for its reply:
@@ -107,6 +111,7 @@ export function RepositoryMigrationPanel({
   startingCommitShown = false,
   boundaryReview,
   inFeatureBrief = false,
+  established = false,
   placement = "above",
   attentionTerminal,
   migrationActionPending,
@@ -153,7 +158,10 @@ export function RepositoryMigrationPanel({
     candidate !== undefined && diffProblem === undefined;
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup)
-    : migrationStatusSummary(migration, failedBaselineCommit);
+    : migrationStatusSummary(migration, failedBaselineCommit, established);
+  const unframedQueuedFeature = migration.feature_change_id !== undefined && migration.migration_commit === undefined;
+  const recordedCheckoutShort = migration.checkout_commit !== migration.starting_commit
+    ? shortCommit(migration.checkout_commit) : undefined;
   const showUnavailableApproval = activeCleanup !== undefined &&
     migration.state === "cleanup" &&
     activeCleanup.state === "ready_for_approval" &&
@@ -215,6 +223,9 @@ export function RepositoryMigrationPanel({
           <div className="adoption-meta">
             <span>Branch <code>{migration.target_branch}</code></span>
             {startShort === undefined || (readyToPlan && startingCommitShown) ? null : <span>Starting <code>{startShort}</code></span>}
+            {showCheckoutMoved && unframedQueuedFeature && recordedCheckoutShort !== undefined ? (
+              <span>Last checked <code title={migration.checkout_commit}>{recordedCheckoutShort}</code></span>
+            ) : null}
             {migrationShort === undefined ? null : <span>Migration <code>{migrationShort}</code></span>}
             {featureShort === undefined ? null : <span>Ready at <code>{featureShort}</code></span>}
             {candidateShort === undefined ? null : <span>Cleanup commit <code>{candidateShort}</code></span>}
@@ -267,10 +278,17 @@ export function RepositoryMigrationPanel({
       {showCheckoutMoved ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
-            <span>
-              Continue this migration on branch <code>{migration.target_branch}</code> at commit{" "}
-              <code title={migration.checkout_commit}>{shortCommit(migration.checkout_commit)}</code>.
-            </span>
+            {unframedQueuedFeature ? (
+              <span>
+                Continue this migration from the original Go module on branch <code>{migration.target_branch}</code>{" "}
+                to run current checks.
+              </span>
+            ) : (
+              <span>
+                Continue this migration on branch <code>{migration.target_branch}</code> at commit{" "}
+                <code title={migration.checkout_commit}>{shortCommit(migration.checkout_commit)}</code>.
+              </span>
+            )}
             <Button variant="secondary" disabled={busy} onClick={onRefresh}>
               Check again
             </Button>

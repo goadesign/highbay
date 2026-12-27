@@ -14,9 +14,7 @@ import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
-import {
-  projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions, type WorkspaceBriefStageProps,
-} from "./workspace-adoption-cards";
+import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
@@ -845,6 +843,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             } : undefined} />
         )}
         updateNotice={revisionNotice}
+        commitStart={currentDesign && !shownVersion.saved && selected.newerProposal === undefined && workspaceAdoption !== undefined && brief.action === "start"
+          ? <WorkspaceProposalCommitStart brief={brief} workspaceAdoption={workspaceAdoption} adoption={adoption} actionAvailability={actionAvailability} requestActions={requestActions} savedServiceChoices={savedServiceChoices} onChangeSavedService={onChangeSavedService} onStartSavedBrief={onStartSavedBrief} />
+          : undefined}
         receiptDrafts={receiptDrafts}
         designUpdatesAction={historyButton}
         decisionKey={address.proposal?.decision}

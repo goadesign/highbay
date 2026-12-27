@@ -809,6 +809,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     announcements.length = 0;
     rereads.length = 0;
     replyFor.set(changeID, reply);
+    const savedService = press === start ? { type: "existing", value: { package_dir: "cmd/worker" } } : undefined;
+    if (savedService !== undefined) lifecycle.setSavedServiceChoice(changeID, savedService);
     const pressed = press(changeID);
     await nextTurn();
     const operation = press === notice ? "continue_repository_design" : "start_saved_repository_brief";
@@ -825,6 +827,9 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     await pressed;
     assert.equal(lifecycle.state.requestActions.get(changeID)?.pending ?? false, false, `${name}: settled`);
     assert.equal(lifecycle.state.requestActions.get(changeID)?.error, error, `${name}: error`);
+    if (savedService !== undefined && error !== undefined) {
+      assert.deepEqual(lifecycle.state.savedServiceChoices[changeID], savedService, `${name}: preserves saved service choice`);
+    }
     assert.deepEqual(announcements, announcement, `${name}: announcement`);
   }
 
@@ -855,6 +860,48 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.deepEqual(announcements, [], `${name}: not announced on the page opened since`);
     assert.equal(away.state.requestActions.has(changeID), false, `${name}: settled`);
   }
+
+  // Once the project has merged its first change (adoption absent), a pending
+  // unframed migration with recovery checks keeps the established composer open
+  // for unrelated submit_brief requests while startSavedBrief reads recovery.
+  const establishedOps = [];
+  const recoveryChecks = {
+    repository: { ...adoption.repository, class: "go" },
+    baseline: { op_id: "b".repeat(32), commit: commitA, module_path: "example.com/orders", state: "tests_failed" },
+    next_action: "fix_tests",
+  };
+  let recoveryStarts = 0;
+  const established = module.exports.createBriefController({
+    ...host,
+    draftScope: "established-with-recovery",
+    agents: { state: { installedChoices: options, options: null } },
+    getAdoption: () => undefined,
+    getMigrationRecovery: () => ({ ...recoveryChecks, next_action: "run_baseline", baseline: undefined }),
+    adoption: { ...host.adoption, beginCheckAction: () => { recoveryStarts++; } },
+    onBriefAccepted: () => {},
+    onBriefUpdated: () => {},
+    rereadAfterAction: async () => true,
+    request: async (operation, payload) => {
+      establishedOps.push(operation);
+      return { ok: true, result: { change_id: "chg-est", brief: payload.brief ?? "", attachments: [], submitted_at: "2026-12-08T12:00:00Z", state: "brief_saved", action: "none" } };
+    },
+  });
+  const pendingMigration = {
+    migration_change_id: "chg-mig", feature_change_id: "chg-held", target_branch: "main",
+    starting_commit: commitA, checkout_commit: commitA, can_stop: true,
+    state: "waiting_for_baseline", recovery: recoveryChecks,
+  };
+  const establishedWorkspace = { adoption: undefined, migration: pendingMigration, test_repair: undefined, designing: [] };
+  const estProps = established.renderComposer(establishedWorkspace, false).props;
+  assert.equal(estProps.disabled, false, "unframed post-merge migration keeps Work composer enabled");
+  assert.equal(estProps.strategySelector, undefined);
+  assert.equal(estProps.serviceSelector, undefined);
+  estProps.onWords("Add invoice export.");
+  established.renderComposer(establishedWorkspace, false).props.onSubmit();
+  for (let i = 0; i < 5 && establishedOps.length === 0; i++) await nextTurn();
+  assert.deepEqual(establishedOps, ["submit_brief"], "unrelated request submits through submit_brief");
+  await established.startSavedBrief("chg-held", commitA, undefined, undefined, "start");
+  assert.equal(recoveryStarts, 1, "startSavedBrief uses migration recovery check state when adoption is absent");
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1805,7 +1852,9 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
   const {
+    activeRepositoryChecks,
     adoptionBlocksStart,
+    baselineEvidenceForOperation,
     baselineSummary,
     canStartRepositoryBrief,
     deliveryRowLabel,
@@ -2108,6 +2157,35 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     ),
     "Needs retry",
   );
+
+  // Scoped post-merge migration recovery supplies check evidence without
+  // leaking first-use states onto unrelated requests, and moved first-use
+  // proposals surface "Commit changed" on Work rows.
+  const recoveryFailed = {
+    repository: { ...ambiguousGo.repository, commit: commitB },
+    baseline: { op_id: baseOp, commit: commitB, module_path: "example.com/shop", state: "tests_failed" },
+    next_action: "fix_tests",
+  };
+  const recoveryMig = {
+    migration_change_id: "chg-mig", feature_change_id: "chg-held", target_branch: "main",
+    starting_commit: commitA, checkout_commit: commitB, can_stop: true,
+    state: "waiting_for_baseline", recovery: recoveryFailed,
+  };
+  assert.equal(activeRepositoryChecks({ adoption: undefined, migration: recoveryMig }), recoveryFailed);
+  assert.equal(activeRepositoryChecks({ adoption: ambiguousGo, migration: recoveryMig }), ambiguousGo);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(baselineEvidenceForOperation(baseOp, activeRepositoryChecks({ adoption: undefined, migration: recoveryMig }), undefined))),
+    { commit: commitB, modulePath: "example.com/shop", earlier: false, state: "tests_failed" },
+  );
+  for (const [label, change, adoption, mig, expected] of [
+    ["open first-use proposal", { change_id: "chg-a", state: "proposal", action: "none", delivery: { commit: commitB, state: "sent", planning: false } }, ambiguousGo, undefined, undefined],
+    ["moved first-use proposal", { change_id: "chg-a", state: "proposal", action: "start", delivery: { commit: commitA, state: "sent", planning: false } }, ambiguousGo, undefined, "Commit changed"],
+    ["post-merge saved brief", { change_id: "chg-b", state: "brief_saved", action: "start", delivery: { commit: commitA, state: "saved", planning: false, strategy: "migrate_first" } }, undefined, undefined, "Ready to start"],
+    ["post-merge held feature on failed recovery", { change_id: "chg-held", state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued", planning: false, strategy: "migrate_first" } }, undefined, recoveryMig, "Fix baseline tests"],
+    ["post-merge unrelated request beside recovery", { change_id: "chg-est", state: "brief_saved", action: "none" }, undefined, recoveryMig, "Starting the Architect"],
+  ]) {
+    assert.equal(deliveryRowLabel(change, adoption, undefined, mig), expected, label);
+  }
 });
 
 test("Discover views derive manual actions strictly from server brief.action and keep pure libraries dropdown-free", () => {
@@ -4733,10 +4811,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     return module.exports;
   };
   const {
-    adoptionLeadsProjectHome, canStartRepositoryBrief, deliveryRowLabel, needsAdoptionStrategy,
+    activeRepositoryChecks, adoptionLeadsProjectHome, canStartRepositoryBrief, deliveryRowLabel, needsAdoptionStrategy,
   } = bundleModule("src/domain/adoption.ts");
   const {
-    cleanupConfirmationKey, partitionRetiredFiles, requiresDeliberateCleanupConfirmation,
+    cleanupConfirmationKey, migrationHoldsComposer, migrationStatusSummary, partitionRetiredFiles, requiresDeliberateCleanupConfirmation,
   } = bundleModule("src/domain/migration.ts");
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
@@ -4744,7 +4822,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const { StrategyChoiceSection } = bundleModule("src/features/project/adoption-panel.tsx");
   const { RepositoryMigrationPanel, CleanupStoryReportDialog } = bundleModule("src/features/project/migration-panel.tsx");
   const { ReviewFilesPane } = bundleModule("src/features/project/review-files-pane.tsx");
-  const { WorkspaceAdoptionCards, WorkspaceBriefStage } = bundleModule("src/workspace-adoption-cards.tsx");
+  const { WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceProposalCommitStart } = bundleModule("src/workspace-adoption-cards.tsx");
   const { WorkspaceStageBody } = bundleModule("src/workspace-stage-body.tsx");
 
   const startCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -5593,15 +5671,17 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...checkedCommit, brief: blockedBrief, migration: wrongBranch,
   }));
   for (const markup of [wrongBranchHome, wrongBranchBrief]) {
-    assert.ok(markup.includes(`Continue this migration on branch <code>main</code> at commit <code title="${migrationCommit}">${migrationCommit.slice(0, 7)}</code>.`));
+    assert.ok(markup.includes("Continue this migration from the original Go module on branch <code>main</code> to run current checks."));
     assert.ok(markup.includes(`Starting <code>${startCommit.slice(0, 7)}</code>`));
+    assert.ok(markup.includes(`Last checked <code title="${migrationCommit}">${migrationCommit.slice(0, 7)}</code>`));
+    assert.doesNotMatch(markup, /at commit|while you are on another branch|Switch back to the migration branch/);
     assert.match(markup, />Check again</);
     assert.doesNotMatch(markup, /Check service boundaries|Retry boundary check|your file and network access/);
   }
   assert.doesNotMatch(wrongBranchBrief, /This request was saved for commit/);
   assert.equal(deliveryRowLabel(
     { ...blockedBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, wrongBranch,
-  ), "Branch moved");
+  ), "Checkout changed");
 
   // Changed-commit recovery names the new commit and keeps the Start action.
   const staleGoaMarkup = renderToStaticMarkup(WorkspaceBriefStage({
@@ -7634,6 +7714,353 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(incompleteCleanupHtml.includes("Story verification did not pass") && incompleteCleanupHtml.includes(">Did not pass<"),
     "incomplete report uses honest Did not pass summary rather than red Failed");
 
+  // First-use proposal rows, Proposal Overview commit-change Start, post-merge
+  // scope recheck, scoped migration recovery, established standalone migration
+  // copy/Stop, and established Current design dependency repair.
+  const firstUseOnMigration = {
+    repository: {
+      class: "goa_golden_path", source: "committed_tree", dirty: false,
+      branch: "main", commit: migrationCommit, module_path: "example.com/orders",
+      main_packages: ["cmd/api", "cmd/worker"], findings: [],
+    },
+    baseline: { op_id: modOp, commit: migrationCommit, module_path: "example.com/orders", state: "passed" },
+    next_action: "send_request",
+  };
+  const openProposal = {
+    change_id: "chg-prop", summary: "Hold flagged refunds", state: "proposal",
+    request_revision: "rev-1", action: "none",
+    delivery: { commit: migrationCommit, state: "sent", planning: false },
+  };
+  const movedProposal = {
+    ...openProposal, action: "start",
+    delivery: { commit: startCommit, state: "sent", planning: false, service: { type: "existing", value: { package_dir: "cmd/old" } } },
+  };
+  const workOpenHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps,
+    workspace: {
+      ...projectMigrationProps.workspace, migration: undefined, adoption: firstUseOnMigration,
+      designing: [openProposal],
+      waiting: [{ request: { type: "question", value: { change_id: "chg-prop", request_revision: "rev-1", decision_key: "q1", prompt: "Which threshold?" } } }],
+    },
+  }));
+  assert.match(workOpenHtml, /Hold flagged refunds[\s\S]*Question open/);
+  assert.doesNotMatch(workOpenHtml, /Commit changed/);
+  const workMovedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps,
+    workspace: {
+      ...projectMigrationProps.workspace, migration: undefined, adoption: firstUseOnMigration,
+      designing: [movedProposal, { ...movedProposal, change_id: "chg-kept", summary: "Kept proposal", deferral: { question_keys: [] } }],
+    },
+  }));
+  assert.match(workMovedHtml, /Hold flagged refunds[\s\S]*Commit changed/);
+  assert.match(workMovedHtml, /Kept proposal[\s\S]*Kept for later · Commit changed/);
+
+  const findButton = (node, label) => {
+    if (node == null || typeof node !== "object") return undefined;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = findButton(item, label);
+        if (found) return found;
+      }
+      return undefined;
+    }
+    if (typeof node.type === "function" && node.props?.children === label) return node;
+    return findButton(node.props?.children, label);
+  };
+  const assertStartCall = (actual, changeID, commit, service, strategy, progress) => {
+    assert.deepEqual(
+      [actual[0], actual[1], actual[2] === undefined ? undefined : JSON.parse(JSON.stringify(actual[2])), actual[3], actual[4]],
+      [changeID, commit, service, strategy, progress],
+    );
+  };
+  const noEntryFinding = {
+    code: "no_serving_entrypoint", severity: "info", title: "No serving entry point detected",
+    detail: "Choose an existing main package or add a new service.", files: noFindingFiles,
+  };
+  const movedProposalBrief = {
+    change_id: "chg-prop", brief: "Hold flagged refunds", attachments: [], submitted_at: "2026-12-08T12:00:00Z",
+    state: "proposal", action: "start", delivery: movedProposal.delivery,
+  };
+  for (const [label, adoption, savedChoices, disabledBtn, expectedCopy, expectedService] of [
+    [
+      "serving entry point omits earlier service",
+      { ...firstUseOnMigration, next_action: "run_baseline", baseline: undefined },
+      {},
+      false,
+      /has a serving entry point, so the earlier service choice no longer applies/,
+      undefined,
+    ],
+    [
+      "missing saved package disables Start until chosen",
+      { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, findings: [noEntryFinding], main_packages: ["cmd/api", "cmd/worker"] } },
+      {},
+      true,
+      /The earlier package <code>cmd\/old<\/code> is not in commit/,
+      undefined,
+    ],
+    [
+      "selected package enables Start with strategy omitted",
+      { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, findings: [noEntryFinding], main_packages: ["cmd/api", "cmd/worker"] } },
+      { "chg-prop": { type: "existing", value: { package_dir: "cmd/worker" } } },
+      false,
+      /Start designing on this commit/,
+      { type: "existing", value: { package_dir: "cmd/worker" } },
+    ],
+    [
+      "pure library auto-selects new_service",
+      { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, findings: [noEntryFinding], main_packages: [] } },
+      {},
+      false,
+      /Start designing on this commit/,
+      { type: "new_service", value: {} },
+    ],
+  ]) {
+    const calls = [];
+    const el = WorkspaceProposalCommitStart({
+      brief: movedProposalBrief, workspaceAdoption: adoption, adoption: briefStageProps.adoption,
+      actionAvailability: "available", requestActions: new Map(), savedServiceChoices: savedChoices,
+      onChangeSavedService: () => {}, onStartSavedBrief: (...args) => calls.push(args),
+    });
+    const html = renderToStaticMarkup(el);
+    assert.match(html, expectedCopy, label);
+    const btn = findButton(el, "Start designing on this commit");
+    assert.equal(Boolean(btn?.props.disabled), disabledBtn, `${label}: button disabled state`);
+    if (!disabledBtn) {
+      btn.props.onClick();
+      assertStartCall(calls.pop(), "chg-prop", migrationCommit, expectedService, undefined, "start");
+    }
+  }
+  const minimalDesignSnapshot = {
+    subject_kind: "proposal", head_commit: startCommit, head_verified: false, stale: false, refresh_state: "succeeded",
+    areas: [], baseline_layout_dirty: false, layout_json: "", model_json: "", trace_ticks: [],
+    flows: [], proposal_flow_keys: [], services_views: [], system_context_views: [],
+    service_contracts: [], pulse_streams: [], pulse_pools: [], decisions: [],
+    decision_answers: [], decision_removals: [],
+    skeptic_findings: [], skeptic_status: "pending", defects_to_recheck: [],
+    based_on: [], agreed_predecessors: [], new_service_code: [], changes: [],
+    compared_with: "none", diagnostics: [], design_docs: { files: [], source_files: {}, markdown_files: {} },
+  };
+  const proposalCard = {
+    change_id: "chg-prop", summary: "Hold flagged refunds", prompt: "Hold flagged refunds",
+    status: "needs_confirmation", request_revision: "rev-1",
+    based_on: [], examples: [], preserved_behaviors: [], question_carries: [],
+    earlier_answer_reviews: [], earlier_example_reviews: [], earlier_preserved_reviews: [],
+    design_updates: { items: [] },
+  };
+  const proposalStageSelected = {
+    brief: movedProposalBrief,
+    card: proposalCard,
+    design: { revision: proposalCard, snapshot: minimalDesignSnapshot, questionsToAnswer: new Set(), deferred: false },
+  };
+  for (const [label, proposalAddr, expectBanner] of [
+    ["live current proposal shows commit-change Start", { revision: "rev-1" }, true],
+    ["historical saved proposal omits commit-change Start", { revision: "rev-1", saved: true }, false],
+  ]) {
+    const html = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+      ...projectMigrationProps,
+      address: { kind: "change", id: "chg-prop", proposal: proposalAddr },
+      workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: firstUseOnMigration, designing: [movedProposal] },
+      selected: proposalStageSelected,
+      draftScope: "proposal-commit-start",
+      buildAvailability: "available",
+      buildRunAction: "available",
+      includedSetAside: [],
+      buildWaitingAgreements: [],
+      unsentAnswers: [],
+      questionDraft: { choice: "", words: "" },
+      request: async () => ({ ok: true, result: {} }),
+      documentDrafts: { read: () => undefined, status: () => ({ accepted: false, sending: false, paused: false, error: null, retry: () => {} }) },
+      agents: { ...projectMigrationProps.agents, state: { ...projectMigrationProps.agents.state, installedChoices: null } },
+    }));
+    assert.equal(html.includes("Start designing on this commit"), expectBanner, label);
+  }
+
+  // Post-merge saved or planned brief (SubmittedBrief.scope_recheck) starts
+  // without setup checks or strategy and distinguishes obsolete preferences.
+  for (const [label, serviceRecheck, savedChoices, choiceRequired, expectedCopy, expectedService] of [
+    [
+      "keep retains earlier service and clears obsolete migrate_first preference",
+      { type: "keep", value: {} },
+      {},
+      false,
+      /without running repository setup checks[\s\S]*earlier separate-migration preference no longer applies, and no migration ran[\s\S]*still applies on this commit/,
+      { type: "existing", value: { package_dir: "cmd/worker" } },
+    ],
+    [
+      "omit drops earlier service when entry point now exists",
+      { type: "omit", value: {} },
+      {},
+      false,
+      /now has a serving entry point, so the earlier service choice no longer applies/,
+      undefined,
+    ],
+    [
+      "choose with packages blocks Start until chosen",
+      { type: "choose", value: { main_packages: ["cmd/api", "cmd/jobs"] } },
+      {},
+      true,
+      /Choose what Highbay should design[\s\S]*The earlier package <code>cmd\/worker<\/code> is not in commit/,
+      undefined,
+    ],
+    [
+      "choose with selected package sends chosen service and no strategy",
+      { type: "choose", value: { main_packages: ["cmd/api", "cmd/jobs"] } },
+      { "chg-saved": { type: "existing", value: { package_dir: "cmd/jobs" } } },
+      false,
+      /Choose what Highbay should design/,
+      { type: "existing", value: { package_dir: "cmd/jobs" } },
+    ],
+    [
+      "choose with no packages auto-selects new_service",
+      { type: "choose", value: { main_packages: [] } },
+      {},
+      false,
+      /Ready to start design/,
+      { type: "new_service", value: {} },
+    ],
+  ]) {
+    const calls = [];
+    const stage = WorkspaceBriefStage({
+      ...briefStageProps,
+      workspaceAdoption: undefined,
+      migration: undefined,
+      savedServiceChoices: savedChoices,
+      savedStrategyChoices: { "chg-saved": "migrate_first" },
+      onStartSavedBrief: (...args) => calls.push(args),
+      brief: {
+        change_id: "chg-saved", brief: "Notify customers on refund hold.", attachments: [],
+        submitted_at: "2026-12-08T12:00:00Z", state: "brief_saved", action: "start",
+        delivery: { commit: startCommit, state: "saved", planning: false, strategy: "migrate_first", service: { type: "existing", value: { package_dir: "cmd/worker" } } },
+        scope_recheck: { commit: cleanupCommitA, service: serviceRecheck },
+      },
+    });
+    const html = renderToStaticMarkup(stage);
+    assert.match(html, expectedCopy, label);
+    assert.match(html, /Saved preference: separate migration first \(no longer applies\)/, label);
+    assert.doesNotMatch(html, /Tests passed|Migration complete|Migration finished|Start migration/, label);
+    assert.equal(stage.props.startSavedLabel, "Start designing", label);
+    assert.equal(stage.props.startChoiceRequired, choiceRequired, label);
+    stage.props.onStartSaved();
+    if (choiceRequired) {
+      assert.equal(calls.length, 0, `${label}: blocks Start until chosen`);
+    } else {
+      assertStartCall(calls.pop(), "chg-saved", cleanupCommitA, expectedService, undefined, "start");
+    }
+  }
+
+  // Post-merge migration recovery stays scoped to the held migration while
+  // Work stays open for established requests; standalone established migrations
+  // keep Stop reachable without impossible restart wording; established Current
+  // design dependency repair remains intact when adoption is absent.
+  const failedRecovery = {
+    repository: { ...firstUseOnMigration.repository, class: "go", commit: cleanupCommitA },
+    baseline: { op_id: modOp, commit: cleanupCommitA, module_path: "example.com/orders", state: "tests_failed" },
+    next_action: "fix_tests",
+  };
+  const recoveryMigration = {
+    migration_change_id: "chg-mig", feature_change_id: "chg-held", target_branch: "main",
+    starting_commit: startCommit, checkout_commit: cleanupCommitA, can_stop: true,
+    state: "waiting_for_baseline", recovery: failedRecovery,
+  };
+  for (const [label, ws, expected] of [
+    ["first-use migration holds composer", { adoption: firstUseOnMigration, migration: recoveryMigration }, true],
+    ["landed cleanup migration holds composer", { adoption: undefined, migration: cleanupMigration }, true],
+    ["designing migration holds composer", { adoption: undefined, migration: { ...recoveryMigration, state: "designing" } }, true],
+    ["post-merge unframed pending migration releases composer", { adoption: undefined, migration: recoveryMigration }, false],
+  ]) {
+    assert.equal(migrationHoldsComposer(ws), expected, label);
+  }
+  const recoveryCtrl = createAdoptionController({
+    closeReference: () => {}, getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
+    getAdoption: () => failedRecovery, getTesterCheckRecovery: () => undefined,
+    request: async () => ({ ok: true, result: {} }), refresh: async () => true,
+    rereadAfterAction: async () => true, render: () => {}, canAct: () => true, visit: () => 1, announceStatus: () => {},
+  });
+  recoveryCtrl.state.baselinePreview = {
+    opID: modOp,
+    list: {
+      loading: false, error: null,
+      page: { op_id: modOp, total_failures: 1, capture: "complete", log_status: "available", failures: [{ package: "example.com/orders", test: "TestRefund", summary: "expected 200, got 500" }] },
+    },
+  };
+  const recoveryFailedHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+    ...homeHeldProps, workspaceAdoption: undefined, migration: recoveryMigration, adoption: recoveryCtrl,
+  }));
+  assert.match(recoveryFailedHtml, /Migration checks[\s\S]*TestRefund[\s\S]*View test results[\s\S]*Rerun tests/);
+  assert.doesNotMatch(recoveryFailedHtml, /Prepare a fix|Needs fresh check|Waiting for cleanup|Existing Go repository/);
+  recoveryCtrl.reconcileWorkspace(activeRepositoryChecks({ adoption: undefined, migration: recoveryMigration }), undefined, undefined);
+  assert.notEqual(recoveryCtrl.state.baselinePreview, null, "reconcile preserves active migration recovery preview");
+  // Once migration checks pass after merge, recovery is absent and migration
+  // state (restart with checkout_commit, or ready with feature_commit) drives
+  // the feature's Start with no Send or competing action.
+  const postMergeRestart = {
+    ...recoveryMigration, state: "restart", checkout_commit: cleanupCommitA, recovery: undefined,
+  };
+  recoveryCtrl.reconcileWorkspace(activeRepositoryChecks({ adoption: undefined, migration: postMergeRestart }), undefined, undefined);
+  assert.equal(recoveryCtrl.state.baselinePreview, null, "reconcile clears failed preview once recovery clears");
+  const recoveryRestartHomeHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+    ...homeHeldProps, workspaceAdoption: undefined, migration: postMergeRestart, adoption: recoveryCtrl,
+  }));
+  assert.match(recoveryRestartHomeHtml, /Ready to restart[\s\S]*Open saved request/);
+  assert.ok(recoveryRestartHomeHtml.includes(cleanupCommitA.slice(0, 7)));
+  assert.doesNotMatch(recoveryRestartHomeHtml, /Migration checks|>Ready<|Send to Architect|Prepare a fix/);
+  for (const [label, mig, expectedHeading, expectedButton] of [
+    ["post-merge restart with recovery absent", postMergeRestart, /Restart migration on the passing commit/, "Restart migration"],
+    ["post-merge ready with recovery absent", { ...recoveryMigration, state: "ready", feature_commit: cleanupCommitA, recovery: undefined }, /No migration needed — ready to start your request/, "Start designing"],
+  ]) {
+    const startCalls = [];
+    const stage = WorkspaceBriefStage({
+      ...briefStageProps,
+      workspaceAdoption: undefined,
+      migration: mig,
+      onStartSavedBrief: (...args) => startCalls.push(args),
+      brief: {
+        ...briefStageProps.brief, change_id: "chg-held", action: "start",
+        delivery: { commit: startCommit, state: "queued", planning: false, strategy: "migrate_first" },
+      },
+    });
+    const html = renderToStaticMarkup(stage);
+    assert.match(html, expectedHeading, label);
+    assert.ok(html.includes(cleanupCommitA.slice(0, 7)), `${label}: names passing commit`);
+    assert.doesNotMatch(html, /Send to Architect|Prepare a fix|Migration checks/, label);
+    assert.equal(stage.props.startSavedLabel, expectedButton, label);
+    stage.props.onStartSaved();
+    assertStartCall(startCalls.pop(), "chg-held", cleanupCommitA, undefined, undefined, "start");
+  }
+
+  for (const state of ["checkout_changed", "retry_architect", "unowned_files", "review_service_imports"]) {
+    const standalone = {
+      migration_change_id: "chg-standalone", target_branch: "main",
+      starting_commit: startCommit, checkout_commit: startCommit, can_stop: true, state,
+    };
+    assert.doesNotMatch(
+      migrationStatusSummary(standalone, undefined, true).detail,
+      /start on the current checkout|start on the new commit|before starting again/,
+      `established standalone ${state} omits impossible restart wording`,
+    );
+    if (state === "checkout_changed" || state === "retry_architect") {
+      const html = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+        migration: standalone, disabled: false, pending: null, error: null, confirmedKey: null, established: true,
+        onStopMigration: () => {}, onOpenAffectedFiles: () => {}, onStartCleanup: () => {}, onSkipCleanup: () => {},
+        onApproveCleanup: () => {}, onDiscardCleanup: () => {}, onConfirmChange: () => {}, onReviewFiles: () => {},
+        onRestoreCleanupDiff: () => {}, onReadRestoredDiff: () => {}, onOpenOutput: () => {}, onOpenStoryReport: () => {},
+        onRetryArchitect: () => {}, onContinue: () => {}, onNavigate: () => {}, onRefresh: () => {},
+      }));
+      assert.match(html, /Stop migration/, `established standalone ${state} keeps Stop migration reachable`);
+    }
+  }
+
+  const depRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps,
+    address: { kind: "project-design", design: { kind: "overview" } },
+    workspace: { ...projectMigrationProps.workspace, adoption: undefined, migration: undefined, has_current_design: true },
+    mergedDesign: {
+      ...minimalDesignSnapshot, subject_kind: "repository_head", head_commit: cleanupCommitA,
+      dependency_floor_block: { modules: [{ module: "goa.design/goa/v3", resolved_version: "v3.18.0", floor: "v3.20.0" }] },
+    },
+  }));
+  assert.match(depRepairHtml, /The design needs newer dependencies[\s\S]*Prepare dependency update/);
+
   // Terminal ticket mint forwards exact agent_handle for legacy_cleanup role.
   const cleanupTicketCalls = [];
   const agentsCtrl = createAgentsController({
@@ -9423,6 +9850,20 @@ test("live check contact transitions update Activity once without heartbeat chur
       assert.ok(staleRepairToggle.includes("No recent update") && !staleRepairToggle.includes("No recent update ·"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("2 packages checked"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
+
+      // A post-merge migration recovery running_check shares the same contact tracking when adoption is absent.
+      const recoveryWs = wsFor(depWork, {
+        adoption: undefined,
+        migration: {
+          migration_change_id: "chg-mig", feature_change_id: "chg-1", target_branch: "main",
+          starting_commit: commit, checkout_commit: commit, can_stop: true, state: "waiting_for_baseline",
+          recovery: depAdoption(depLive),
+        },
+      });
+      await React.act(async () => { confirmServerContact(recoveryWs, "v1", 15_000); });
+      await renderActivity(recoveryWs);
+      await fireStale();
+      assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update", "migration recovery running_check tracks stale server contact");
       await renderActivity(wsFor([{ subject: { type: "project", value: {} }, work: [agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide }));
       assert.ok(document.querySelector("#highbay-agents-toggle")?.textContent.includes("· Project"));
 

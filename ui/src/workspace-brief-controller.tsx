@@ -12,6 +12,7 @@ import {
   serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type BriefProgress, type SavedBriefProgress, type StartState,
 } from "./domain/adoption";
+import { migrationHoldsComposer } from "./domain/migration";
 import { checkoutOwnerStep, checkRecoveryOffered } from "./domain/checkout-recovery";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
@@ -43,6 +44,7 @@ export interface BriefControllerHost {
   onBriefUpdated: (brief: SubmittedBrief) => void;
   getTeam: () => TeamSnapshot | undefined;
   getAdoption: () => WorkspaceAdoption | undefined;
+  getMigrationRecovery?: () => WorkspaceAdoption | undefined;
   adoption: AdoptionController;
   agents: AgentsController;
 }
@@ -190,7 +192,7 @@ export function createBriefController(host: BriefControllerHost) {
   function planningDraftReady(workspace: WorkspaceOverview): boolean {
     const adoption = workspace.adoption;
     if (adoption === undefined || adoptionBlocksStart(adoption)) return false;
-    const decision = composerSubmissionDecision(adoption, state.draft.strategy, workspace.migration !== undefined);
+    const decision = composerSubmissionDecision(adoption, state.draft.strategy, migrationHoldsComposer(workspace));
     if (!decision.planningOnFailed) return false;
     if (state.draft.attempted || state.draft.words.trim() === "" || state.files.length < state.draft.fileNames.length) return false;
     return launchPlan().unavailableRole === undefined;
@@ -421,7 +423,7 @@ export function createBriefController(host: BriefControllerHost) {
     if (startPending(state.requestActions) || !host.canAct()) return;
     const action = beginRequestAction(changeID, "start");
     if (action === undefined) return;
-    const adoption = host.getAdoption();
+    const adoption = host.getAdoption() ?? host.getMigrationRecovery?.();
     const check = serviceCheckStep(adoption);
     if (progress === "start" && (adoption?.next_action === "run_baseline" ||
         (check !== undefined && check !== "checking_design_dependencies" && check !== "checking_service_imports"))) {
@@ -517,7 +519,7 @@ export function createBriefController(host: BriefControllerHost) {
   function renderComposer(
     workspace: WorkspaceOverview, pageDisabled: boolean, keepImportsAt?: string,
   ): React.ReactElement {
-    const migrationHolds = workspace.migration !== undefined;
+    const migrationHolds = migrationHoldsComposer(workspace);
     const disabled = pageDisabled || migrationHolds;
     const adoption = workspace.adoption;
     const savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== undefined;
@@ -544,7 +546,7 @@ export function createBriefController(host: BriefControllerHost) {
     // While a migration runs, the hint beside Save names only what ends it:
     // stopping the migration, where Highbay still allows it, or the end of
     // the migration. A stopped migration no longer holds the form.
-    const migrationHint = workspace.migration === undefined ? undefined : workspace.migration.can_stop
+    const migrationHint = !migrationHolds || workspace.migration === undefined ? undefined : workspace.migration.can_stop
       ? "You can send this draft once you stop the migration or it finishes."
       : "You can send this draft once the migration finishes.";
     // A submission already on its way is checked, not sent again, so the
