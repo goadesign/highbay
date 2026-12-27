@@ -178,6 +178,8 @@ func TestAttachGuideFromOutsideWaitsForKnownProgramState(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		terminal hc.Terminal
+		named    bool
+		recovery bool
 		refusal  string
 	}{
 		{
@@ -190,6 +192,17 @@ func TestAttachGuideFromOutsideWaitsForKnownProgramState(t *testing.T) {
 			// observes a live record with no PID until recovery is disabled.
 			name:     "lost while Core recovers the terminal",
 			terminal: hc.Terminal{State: hc.StateLive, Reason: "holder_lost"},
+			recovery: true,
+			refusal:  "architect_active",
+		},
+		{
+			// The caller's own named terminal is recovering: Herdr may
+			// resume the caller's session or start a shell there, so the
+			// refusal must not call it the Architect's terminal.
+			name:     "own named terminal recovering",
+			terminal: hc.Terminal{State: hc.StateLive, Reason: "holder_lost"},
+			named:    true,
+			recovery: true,
 			refusal:  "architect_active",
 		},
 		{
@@ -211,15 +224,25 @@ func TestAttachGuideFromOutsideWaitsForKnownProgramState(t *testing.T) {
 			guide := server.guide(record, roles)
 			terminal := tc.terminal
 			terminal.Address = "managed"
-			terminal.Labels = roleLabels(record, guide)
-			terminal.Labels[labelManaged] = "true"
+			payload := &genproject.AttachGuidePayload{ProgramID: attachingProgram}
+			if tc.named {
+				// The caller's own terminal: named by its address and
+				// inside the project folder, but carrying no guide labels.
+				terminal.Cwd = record.Directory
+				payload.HcTerminalID = &terminal.Address
+			} else {
+				terminal.Labels = roleLabels(record, guide)
+				terminal.Labels[labelManaged] = "true"
+			}
 			fakes.core.add(terminal)
 
-			attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
-				ProgramID: attachingProgram,
-			})
+			attached, err := server.AttachGuide(teamContext(server.state), payload)
 			require.Error(t, err)
 			assert.Equal(t, tc.refusal, errorName(err))
+			if tc.recovery {
+				assert.Contains(t, err.Error(), "Wait for it to recover")
+				assert.NotContains(t, err.Error(), "Architect's terminal")
+			}
 			assert.Nil(t, attached)
 			remaining, found := fakes.core.record(terminal.Address)
 			require.True(t, found)
@@ -248,7 +271,10 @@ func TestAttachGuideFromAnotherTerminalWaitsForRecovery(t *testing.T) {
 	_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
 		ProgramID: attachingProgram, HcTerminalID: &incoming,
 	})
+	require.Error(t, err)
 	assert.Equal(t, "architect_active", errorName(err))
+	assert.Contains(t, err.Error(), "Wait for it to recover")
+	assert.NotContains(t, err.Error(), "Architect's terminal")
 	assert.Empty(t, fakes.core.kills)
 	assert.Empty(t, fakes.core.removes)
 	assert.Empty(t, fakes.core.labels)

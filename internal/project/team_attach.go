@@ -150,11 +150,11 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, guide teamRole) 
 	return nil
 }
 
-// guideRecovering tells an incoming session to wait for Core to finish
-// restoring the previous Architect's pane.
+// guideRecovering tells an incoming session to wait for Herdr to finish
+// restoring a terminal before attaching another session.
 func guideRecovering() error {
 	return genproject.MakeArchitectActive(errors.New(
-		"Herdr is restoring the Architect's terminal. Wait for it to recover before attaching another session.",
+		"Herdr is restoring a terminal. Wait for it to recover before attaching another session.",
 	))
 }
 

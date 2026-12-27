@@ -319,6 +319,7 @@ func TestStudioStaleServiceTerminalTicketRefused(t *testing.T) {
 	}, newFakeViewer())
 	require.Error(t, err)
 	assert.Equal(t, "terminal_unavailable", errorName(err), "stale service-scoped ticket must not attach after slot moves")
+	assert.Contains(t, err.Error(), "Choose an agent again in Agents")
 	assert.Empty(t, fakes.core.attaches, "herdr-core must never receive an attach for a stale slice ticket")
 
 	// Consumed stale ticket cannot be replayed even if h2 regains "correlator".

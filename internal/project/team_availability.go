@@ -25,7 +25,9 @@ func (e *unconfirmedReviewer) Unwrap() error { return e.error }
 // reviewerConnectionConflict refuses a launch without confirmed availability.
 func reviewerConnectionConflict() error {
 	return &unconfirmedReviewer{genhighbay.MakeConflict(
-		errors.New("Highbay cannot confirm that the Skeptic stopped. Reconnect the existing session to Project channel if it is available."))}
+		errors.New("Highbay cannot confirm that the Skeptic stopped. " +
+			"Reconnect the existing Skeptic to Project channel. " +
+			"If you know it exited and left an unused shell, close that terminal in Herdr and retry."))}
 }
 
 // liveRoleAvailability checks the terminals from a fresh Herdr Core read.
