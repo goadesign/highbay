@@ -1,12 +1,40 @@
 // Workspace agreement rows bind the exact saved revision to its available actions.
+import { firstUseBuildWaitReason } from "./domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type { BuildAgreementRow, BuildWaitingAction } from "./features/build/build-view";
 import type {
   SetAsideOutcome, SetAsidePlace, SetAsidePress, SetAsideSelection,
 } from "./features/build/set-aside-dialog";
 import { replyUnconfirmed, type Outcome } from "./transport";
-import type { BuildAgreement, Operations, SetAsideChangeResult, WorkspaceOverview } from "./types";
+import type {
+  BuildAgreement, BuildTarget, BuildTargetProgress, Operations, SetAsideChangeResult, WorkspaceOverview,
+} from "./types";
 import type { BuildOperation } from "./workspace-route";
+
+// WorkspaceBuildAction is the single build-admission action derived from the
+// workspace's open build and first-use adoption readiness (never
+// migration.recovery). Proposal agreement, Work's waiting list, Build's add
+// control, and build-admission retry all consume this union directly.
+export type WorkspaceBuildAction =
+  | { kind: "start_new" }
+  | { kind: "update_current"; targetID: BuildTarget["id"]; phase: BuildTargetProgress["phase"] }
+  | { kind: "wait_for_first_use"; reason: string };
+
+// workspaceBuildAction derives the workspace's current build admission state
+// from open_build.target_progress and first-use adoption. An open target
+// updates that target (addToOpenBuild has no first-use gate); otherwise
+// first-use checks gate starting a new build.
+export function workspaceBuildAction(
+  workspace: Pick<WorkspaceOverview, "open_build" | "adoption">,
+): WorkspaceBuildAction {
+  const progress = workspace.open_build?.target_progress;
+  if (progress !== undefined) {
+    return { kind: "update_current", targetID: progress.target.id, phase: progress.phase };
+  }
+  const reason = firstUseBuildWaitReason(workspace.adoption);
+  if (reason !== undefined) return { kind: "wait_for_first_use", reason };
+  return { kind: "start_new" };
+}
 
 // agreementRowFor formats a confirmed agreement into a row linked to its saved overview.
 function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<string, string>) {
@@ -40,20 +68,24 @@ export function waitingBuildActions(
 ): { start?: () => void; addWaiting?: BuildWaitingAction } {
   const agreements = workspace.ready_agreements;
   if (agreements.length === 0) return {};
-  const target = workspace.open_build?.target_progress;
-  if (target === undefined) {
-    return { start: () => update({ operation: "add_to_build", payload: { agreements, base: { kind: "no_open_build" } } }) };
+  const action = workspaceBuildAction(workspace);
+  switch (action.kind) {
+    case "start_new":
+      return { start: () => update({ operation: "add_to_build", payload: { agreements, base: { kind: "no_open_build" } } }) };
+    case "update_current":
+      if (missingAgreementTitle || action.phase === "verification_unreadable") return {};
+      return {
+        addWaiting: {
+          count: agreements.length,
+          key: JSON.stringify([action.targetID, ...agreements.map(changeRevisionKey)]),
+          run: () => update({
+            operation: "add_to_build", payload: { agreements, base: { kind: "current_target", target_id: action.targetID } },
+          }),
+        },
+      };
+    case "wait_for_first_use":
+      return {};
   }
-  if (missingAgreementTitle || target.phase === "verification_unreadable") return {};
-  return {
-    addWaiting: {
-      count: agreements.length,
-      key: JSON.stringify([target.target.id, ...agreements.map(changeRevisionKey)]),
-      run: () => update({
-        operation: "add_to_build", payload: { agreements, base: { kind: "current_target", target_id: target.target.id } },
-      }),
-    },
-  };
 }
 
 // settleSetAside says what one sent Set aside did, from its own reply.
@@ -146,10 +178,15 @@ export function buildWorkspaceAgreementLists(
     };
   };
 
+  const buildAction = workspaceBuildAction(workspace);
+  const readyDetail = buildAction.kind === "wait_for_first_use"
+    ? `Waiting until ${buildAction.reason}.`
+    : "Ready to add.";
+
   const waitingAgreements = workspace.waiting_agreements.map((agreement) => {
     const key = changeRevisionKey(agreement);
     if (key === blockerKey) return waitingRow(agreement, `This design doesn’t include ${earlierRequests}. ${orderNext}`);
-    if (readyKeys.has(key)) return waitingRow(agreement, "Ready to add.");
+    if (readyKeys.has(key)) return waitingRow(agreement, readyDetail);
     return waitingRow(agreement, blockerTitle === undefined ? undefined : `Waiting behind “${blockerTitle}”.`);
   });
   const preparingAgreements = workspace.preparing_agreements.map((agreement) => {

@@ -67,11 +67,16 @@ export type BuildAddress =
   | { kind: "build"; focus?: "service-startup" }
   | { kind: "build"; focus: "waiting-requests"; expectedGroup?: string };
 
+// DiscoverIntent addresses one Discover preview directly from a link without
+// mutating stored per-tab preferences.
+export type DiscoverIntent = "import-fixes";
+
 // WorkspaceAddress is what an ordinary link or a history entry opens. A
 // project-design address without a design position is the Current design
 // landing: it opens the first tab that has content rather than a named tab.
 export type WorkspaceAddress =
-  | { kind: "project" | "build-requests" }
+  | { kind: "project"; discover?: DiscoverIntent }
+  | { kind: "build-requests" }
   | BuildAddress
   | { kind: "project-design"; design?: DesignPosition }
   | { kind: "change"; id: string; discover: true; proposal?: never }
@@ -133,7 +138,10 @@ export function workspaceURL(address: WorkspaceAddress): string {
     return "/views?" + query;
   }
   if (address.kind === "build" && address.focus !== undefined) return `/views?view=build&focus=${address.focus}`;
-  return address.kind === "project" ? "/views" : `/views?view=${address.kind}`;
+  if (address.kind === "project") {
+    return address.discover === undefined ? "/views" : `/views?discover=${address.discover}`;
+  }
+  return `/views?view=${address.kind}`;
 }
 
 // addressFromURL selects the bookmarked view or the project landing page.
@@ -191,7 +199,9 @@ export function addressFromURL(search: string): WorkspaceAddress {
     return focus === "service-startup" || focus === "waiting-requests" ? { kind: "build", focus } : { kind: "build" };
   }
   if (view === "current") return { kind: "project-design" };
-  return { kind: view === "build-requests" ? view : "project" };
+  if (view === "build-requests") return { kind: "build-requests" };
+  const discover: DiscoverIntent | undefined = query.get("discover") === "import-fixes" ? "import-fixes" : undefined;
+  return discover === undefined ? { kind: "project" } : { kind: "project", discover };
 }
 
 // verificationReplyAddress opens only an exact verification link served by

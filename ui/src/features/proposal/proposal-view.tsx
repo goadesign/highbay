@@ -89,6 +89,7 @@ interface ProposalViewProps {
   openCurrent?: OpenDesignAction;
   onOpenAgreed?: () => void;
   agreement: ProposalAgreementProps;
+  prominentAgreement?: boolean;
   reviewRecovery?: Omit<ProposalReviewRecoveryProps, "changeID" | "revision" | "secondary">;
   walkFlows: StudioFlow[];
   walkAddress: (position: WalkPosition) => WorkspaceAddress;
@@ -120,7 +121,7 @@ export function ProposalView({
   questionsToAnswer, deferred, original, feedback,
   updateNotice, commitStart, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   availability, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
+  agreement, prominentAgreement = true, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -724,13 +725,13 @@ export function ProposalView({
     );
   }
 
-  const agreementReassurance = !canAgree
+  const agreementReassurance = agreement.reassurance ?? (!canAgree
     ? undefined
     : replacingBuild
       ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again."
-      : "The build uses this proposal and its design doc. Nothing is deployed.";
+      : "The build uses this proposal and its design doc. Nothing is deployed.");
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
-    {(missingCarry) => <ProposalAgreement {...agreement} prominent
+    {(missingCarry) => <ProposalAgreement {...agreement} prominent={prominentAgreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
         : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
         : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) }}

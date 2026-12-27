@@ -1,6 +1,7 @@
 // Coordinates exact Design agreements and the Build target the workspace can show.
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type { BuildAgreement, BuildTarget, ChangeRevision, Operations, WorkspaceOverview } from "./types";
+import { workspaceBuildAction } from "./workspace-build-agreements";
 import { addressForBuildTarget, collectPendingConfirmations, type AddAgreements, type WorkspaceRequest } from "./workspace-route";
 import type { Failure } from "./transport";
 
@@ -85,7 +86,10 @@ export function admissionNotice(
 
 // designBuildRecovery binds a previous outcome or the saved ready list to the design being read.
 export function designBuildRecovery(
-  workspace: WorkspaceOverview, agreement: BuildAgreement, outcome: BuildAdmissionNotice | undefined, pending?: AddAgreements,
+  workspace: Pick<WorkspaceOverview, "ready_agreements" | "open_build" | "adoption">,
+  agreement: BuildAgreement,
+  outcome: BuildAdmissionNotice | undefined,
+  pending?: AddAgreements,
 ) {
   const key = changeRevisionKey(agreement);
   const last = outcome?.request.agreements.at(-1);
@@ -95,14 +99,18 @@ export function designBuildRecovery(
   if (notice === undefined && !ready.some((item) => changeRevisionKey(item) === key)) return undefined;
   const retrying = notice !== undefined && notice.request === pending;
   if (notice !== undefined && !retrying && visibleAddition(notice.request, workspace.open_build, undefined) !== undefined) return undefined;
+  const buildAction = workspaceBuildAction(workspace);
   const base = notice?.request.base;
-  const matchesBase = base?.kind === "no_open_build" ? workspace.open_build === undefined :
-    base?.kind === "current_target" && base.target_id === open?.id;
+  const matchesBase = base?.kind === "no_open_build" ? buildAction.kind === "start_new" :
+    base?.kind === "current_target" && buildAction.kind === "update_current" && base.target_id === buildAction.targetID;
   const retry = notice?.retry === true && (retrying || matchesBase &&
     notice.request.agreements.every((item, index) => ready[index] !== undefined &&
       changeRevisionKey(item) === changeRevisionKey(ready[index]))) ? notice.request : undefined;
   const build = notice?.acceptedBuild ?? (open === undefined ? undefined : addressForBuildTarget(open.agreements));
-  return { message: notice?.message, externalBranchRecovery: notice?.externalBranchRecovery,
+  const waitMessage = notice?.message !== undefined ? undefined
+    : buildAction.kind === "wait_for_first_use" ? `Starting a build waits until ${buildAction.reason}.`
+    : undefined;
+  return { message: notice?.message, waitMessage, externalBranchRecovery: notice?.externalBranchRecovery,
     retry, retrying, link: build ?? { kind: "project" } satisfies WorkspaceAddress,
     label: build === undefined ? "Open Work" : "Open Build" };
 }

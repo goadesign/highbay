@@ -10,7 +10,7 @@ import type { SetAsidePlace, SetAsideSelection } from "./features/build/set-asid
 import { WorkspaceBuildStage } from "./workspace-build-stage";
 import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import { waitingBuildActions } from "./workspace-build-agreements";
+import { waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
 import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
@@ -269,6 +269,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }));
     const discover = projectDiscoverEntry({
       scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest, planningDraftReady,
+      discoverIntent: address.discover,
+      onClearDiscoverIntent: address.discover === undefined ? undefined : () => onNavigate({ kind: "project" }),
       renderAdoptionPanel,
     });
     return (
@@ -642,9 +644,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
     const { included, ...waiting } = earlierRequestStates(pendingPredecessors, workspace);
     const includes = [...readyPredecessors.map((agreement) => ({ ...agreementRow(agreement), changeID: agreement.change_id })), ...included];
-    const addTo: AddAgreements["base"] = target === undefined
+    const buildAction = workspaceBuildAction(workspace);
+    const addTo: AddAgreements["base"] | undefined = buildAction.kind === "start_new"
       ? { kind: "no_open_build", choices: buildOverrides }
-      : { kind: "current_target", target_id: target.id };
+      : buildAction.kind === "update_current"
+        ? { kind: "current_target", target_id: buildAction.targetID }
+        : undefined;
+    const buildEffect = buildAction.kind === "update_current" ? "update_build" as const
+      : buildAction.kind === "start_new" ? "start_build" as const
+      : "agree_only" as const;
+    const agreeWaitReassurance = buildAction.kind === "wait_for_first_use"
+      ? `Saves your agreement. Starting a build waits until ${buildAction.reason}.`
+      : undefined;
     const retry = buildRecovery?.retry;
     const readiness = design.snapshot.agreement;
     const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
@@ -679,9 +690,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ? { message: blockingRequest !== undefined
           ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
           : "Available when the Architect finishes your design update." } : undefined,
-      launchUnavailable: target === undefined && launchUnavailable,
-      launchChoices: target === undefined ? launchChoices : undefined,
-      updating: target !== undefined,
+      launchUnavailable: buildAction.kind === "start_new" && launchUnavailable,
+      launchChoices: buildAction.kind === "start_new" ? launchChoices : undefined,
+      buildEffect,
+      reassurance: agreeWaitReassurance,
       includes,
       coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
       waiting,
@@ -695,16 +707,19 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === undefined ? confirmation
         : { ...confirmation, waive_skeptic: true, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
-      onHold: target === undefined ? undefined : () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
+      onHold: buildAction.kind === "update_current" ? () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors) : undefined,
     };
     const isConfirmed = design.snapshot.subject_kind === "confirmed";
     const showsCommitStart = currentDesign && selected.newerProposal === undefined && workspaceAdoption !== undefined &&
       !workspace.merged.some((item) => item.change_id === changeID) &&
       (isConfirmed || (!shownVersion.saved && design.snapshot.subject_kind === "proposal"));
+    const firstUseLeads = showsCommitStart && buildAction.kind === "wait_for_first_use" &&
+      workspaceAdoption.repository.commit !== undefined;
     const hasProposalAction = showsCommitStart && (isConfirmed
-      ? readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === undefined
-      : recovery !== undefined || questionsToAnswer.size > 0 || readiness?.state === "ready" ||
-        readiness?.state === "skeptic_running");
+      ? !firstUseLeads && readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === undefined
+      : recovery !== undefined || questionsToAnswer.size > 0 ||
+        (!firstUseLeads && (readiness?.state === "ready" || readiness?.state === "skeptic_running")));
+    const prominentAgreement = !firstUseLeads;
     const commitStart = showsCommitStart
       ? <WorkspaceProposalCommitStart
           brief={brief}
@@ -766,7 +781,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           flows={proposalWalkFlows(design.snapshot, walk)}
           snapshot={design.snapshot}
           agreement={!currentDesign || shownVersion.saved ? undefined :
-            (closing) => <ProposalAgreement {...agreement} prominent={closing} />}
+            (closing) => <ProposalAgreement {...agreement} prominent={closing && prominentAgreement} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           reviewRecovery={reviewRecovery}
           disabled={proposalDisabled}
@@ -820,6 +835,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         )}
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
+        prominentAgreement={prominentAgreement}
         reviewRecovery={recovery === undefined ? undefined : {
           action: recovery, request, onRefresh, terminal: reviewRecoveryTerminal(workspace.team.roles, agents.openTerminal),
           availability: subjectError !== null || selected.newerProposal !== undefined ? "unavailable" : actionAvailability,
