@@ -5,7 +5,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "./primitives";
+import { Button, type ActionAvailability } from "./primitives";
 
 const DialogPortalContext = createContext<HTMLDialogElement | undefined>(undefined);
 
@@ -30,6 +30,9 @@ export interface ModalDialogProps {
   opener?: HTMLElement;
   returnFocusTo?: () => HTMLElement | null;
   onClose: () => void;
+  // availability lets action-bearing dialogs explain why their controls pause
+  // while the page reconnects, since the modal backdrop dims page notices.
+  availability?: ActionAvailability;
   children: React.ReactNode;
   footer?: React.ReactNode;
   bodyRef?: React.Ref<HTMLDivElement>;
@@ -95,6 +98,7 @@ export function ModalDialog({
   opener,
   returnFocusTo,
   onClose,
+  availability,
   children,
   footer,
   bodyRef,
@@ -266,6 +270,12 @@ export function ModalDialog({
             ) : null}
           </div>
           <div className="highbay-modal-body" ref={bodyRef}>{children}</div>
+          {open && availability === "reconnecting" ? (
+            <p className="highbay-modal-status" role="status">
+              <strong>Reconnecting to the Highbay server…</strong>{" "}
+              <span>Actions are paused until the page catches up.</span>
+            </p>
+          ) : null}
           {footer !== undefined ? <div className="highbay-modal-footer">{footer}</div> : null}
         </div>
       </DialogPortalContext.Provider>

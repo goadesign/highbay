@@ -351,7 +351,7 @@ export function PauseBuildDialog({ build, availability, onClose }: {
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
-  return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" onClose={onClose}
+  return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" availability={availability} onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>Keep building</Button>
       <Button variant="secondary" availability={availability} onClick={() => {
@@ -914,7 +914,7 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
   // dialog's description, so it is announced with the dialog when focus
   // lands on Close.
   return <ModalDialog id="build-set-aside" open={selection !== undefined}
-    title="Set this request aside?" description={selection?.title}
+    title="Set this request aside?" description={selection?.title} availability={availability}
     onClose={onClose} returnFocusTo={setAsideFocusTarget}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>{keep}</Button>

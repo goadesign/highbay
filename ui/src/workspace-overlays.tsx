@@ -520,6 +520,7 @@ export function WorkspaceOverlays({
         id="workspace-design-note"
         open={designNote !== null && designNote.context.kind === "inspection"}
         title="Ask the Architect"
+        availability={actionAvailability}
         dismissible={!companionState.sendingDesignNote}
         onClose={companion.closeDesignNote}
         footer={
@@ -615,6 +616,7 @@ export function WorkspaceOverlays({
         open={agentsState.modelsOpen}
         title="Models"
         variant="sheet"
+        availability={actionAvailability}
         returnFocusTo={() => document.querySelector<HTMLElement>(
           '#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]',
         ) ?? document.getElementById("highbay-agents-toggle")}

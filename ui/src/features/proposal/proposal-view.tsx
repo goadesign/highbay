@@ -549,6 +549,7 @@ export function ProposalView({
   const declineDialog = (
     <ModalDialog id="workspace-decline-proposal" open={declining && canDecline}
       title={replacingBuild ? "Discard this update?" : "Decline this proposal?"}
+      availability={availability}
       onClose={() => setDeclining(false)} footer={<Button variant="primary" disabled={disabled}
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
       <p>Continue with the design you already agreed to.</p>

@@ -16313,6 +16313,27 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   }, React.createElement("p", null, "Details")));
   assert.ok(html.includes('<h2 id="orders-dialog-title"'), "ModalDialog uses h2 so pages keep one primary h1");
   assert.equal(html.includes('<h1 id="orders-dialog-title"'), false, "ModalDialog must not emit a competing h1");
+  assert.equal(html.includes("highbay-modal-status"), false, "ModalDialog omits reconnect status when availability is omitted");
+  for (const [label, props] of [
+    ["available", { open: true, availability: "available" }],
+    ["unavailable", { open: true, availability: "unavailable" }],
+    ["closed reconnecting", { open: false, availability: "reconnecting" }],
+  ]) {
+    const markup = renderToStaticMarkup(React.createElement(ModalDialog, {
+      id: "orders-dialog", title: "Set aside?", onClose: () => {}, ...props,
+      footer: React.createElement("button", null, "Set aside"),
+    }, React.createElement("p", null, "Details")));
+    assert.equal(markup.includes("highbay-modal-status"), false, `ModalDialog omits reconnect status when ${label}`);
+  }
+  const reconnectingHtml = renderToStaticMarkup(React.createElement(ModalDialog, {
+    id: "orders-dialog", open: true, title: "Set aside?", availability: "reconnecting", onClose: () => {},
+    footer: React.createElement("button", null, "Set aside"),
+  }, React.createElement("p", null, "Details")));
+  assert.match(reconnectingHtml, /<p class="highbay-modal-status" role="status"><strong>Reconnecting to the Highbay server…<\/strong> <span>Actions are paused until the page catches up\.<\/span><\/p>/);
+  assert.ok(
+    reconnectingHtml.indexOf("highbay-modal-status") < reconnectingHtml.indexOf("highbay-modal-footer"),
+    "ModalDialog renders reconnect status above the action footer",
+  );
 
   const available = { isConnected: true, closest: () => null };
   const body = { ...available };
@@ -16436,18 +16457,19 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     // heading/visibility rules cannot leak into it and live updates keep focus.
     openerBtn.focus();
     assert.ok(dom.window.document.activeElement === openerBtn, "the connected opener receives focus");
-    const renderInMain = (open, activityTick) => ReactDOM.flushSync(() => {
+    const renderInMain = (open, activityTick, availability) => ReactDOM.flushSync(() => {
       root.render(React.createElement("main", { className: "workspace-main" },
         React.createElement("p", { id: "live-activity" }, `Activity ${activityTick}`),
         React.createElement(DomModalDialog, {
           id: "unmount-opener-dialog",
           open,
           title: "Keep in build",
+          availability,
           onClose: () => {},
         }, React.createElement("button", { id: "inside-action" }, "Confirm")),
       ));
     });
-    renderInMain(true, 1);
+    renderInMain(true, 1, "available");
     const mountedDialog = dom.window.document.getElementById("unmount-opener-dialog");
     assert.ok(mountedDialog !== null, "mounted ModalDialog renders in document");
     assert.ok(mountedDialog.parentElement === dom.window.document.body,
@@ -16458,11 +16480,18 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     assert.ok(insideAction !== null, "mounted ModalDialog renders its children");
     insideAction.focus();
     assert.ok(dom.window.document.activeElement === insideAction, "focus moves to the action in the open dialog");
-    renderInMain(true, 2);
+    renderInMain(true, 2, "reconnecting");
     assert.equal(dom.window.document.getElementById("live-activity").textContent, "Activity 2");
+    assert.ok(mountedDialog.querySelector(".highbay-modal-status")?.textContent.includes("Reconnecting to the Highbay server…"),
+      "open ModalDialog shows reconnect status when availability becomes reconnecting");
+    assert.equal(dom.window.document.getElementById("unmount-opener-dialog-close").disabled, false,
+      "Close stays enabled inside a reconnecting ModalDialog");
     assert.ok(dom.window.document.activeElement === insideAction,
-      "live activity rerenders preserve focus inside the open portaled dialog");
-    renderInMain(false, 3);
+      "live activity rerenders and reconnect status preserve focus inside the open portaled dialog");
+    renderInMain(true, 3, "available");
+    assert.equal(mountedDialog.querySelector(".highbay-modal-status"), null,
+      "ModalDialog clears reconnect status when availability returns");
+    renderInMain(false, 4, "available");
     assert.ok(dom.window.document.activeElement === openerBtn,
       "closing an open ModalDialog returns focus to its opener");
     renderInMain(true, 4);

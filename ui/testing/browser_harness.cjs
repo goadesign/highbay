@@ -3674,11 +3674,44 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pressEnter(tab);
   await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})`,
     "Direct Set aside action did not open the confirmation dialog on phone");
+  assert.equal(
+    await evaluate(tab, `Boolean((${setAsideDialog})?.querySelector(".highbay-modal-status"))`),
+    false,
+    "Healthy Set aside dialog should not show reconnect status",
+  );
   const blockedUnderBackdrop = await evaluate(tab, `document.elementFromPoint(24, 24)?.closest("#build-set-aside") !== null`);
   assert.equal(blockedUnderBackdrop, true, "Modal backdrop did not intercept background pointer hits on phone");
   await beginBuildReconnect();
   await wait(`(${confirmSetAside})?.getAttribute("aria-disabled") === "true" && !(${confirmSetAside})?.disabled`,
     "Set aside confirmation did not enter aria-disabled reconnect state");
+  const modalStatus = await evaluate(tab, `(() => {
+    const root = (${setAsideDialog});
+    if (!root) return { missing: "open Set aside dialog" };
+    const status = root.querySelector(".highbay-modal-status");
+    const footer = root.querySelector(".highbay-modal-footer");
+    const close = root.querySelector("#build-set-aside-close");
+    const cancel = (${cancelSetAside});
+    if (!status || !footer || !close || !cancel) {
+      return { missing: { status: !status, footer: !footer, close: !close, cancel: !cancel } };
+    }
+    const rect = status.getBoundingClientRect();
+    const footerRect = footer.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      text: status.textContent.trim(),
+      inViewport: rect.width > 0 && rect.height > 0 &&
+        rect.left >= 0 && rect.top >= 0 && rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
+      unobscured: status.contains(hit),
+      aboveFooter: rect.bottom <= footerRect.top + 1,
+      closeEnabled: !close.disabled,
+      cancelEnabled: !cancel.disabled,
+    };
+  })()`);
+  if (modalStatus.missing || !modalStatus.text.includes("Reconnecting to the Highbay server…") ||
+      !modalStatus.inViewport || !modalStatus.unobscured || !modalStatus.aboveFooter ||
+      !modalStatus.closeEnabled || !modalStatus.cancelEnabled) {
+    throw new Error("Open Set aside dialog did not show an unobscured in-viewport reconnect status above its footer: " + JSON.stringify(modalStatus));
+  }
   if (input.capture_directory) {
     fs.mkdirSync(input.capture_directory, { recursive: true });
     for (const theme of ["light", "dark"]) {
@@ -3758,6 +3791,11 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pointerPress(endBuildDirect);
   await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
     "A pointer press on Set aside… after reconnect did not open its confirmation dialog");
+  assert.equal(
+    await evaluate(tab, `Boolean((${setAsideDialog})?.querySelector(".highbay-modal-status"))`),
+    false,
+    "Reopened Set aside dialog kept reconnect status after recovery",
+  );
   await evaluate(tab, `(${confirmSetAside}).click()`);
   // Build keeps its own Review working copy until the refreshed workspace
   // shows the ended build, so wait for the build's list to go first.

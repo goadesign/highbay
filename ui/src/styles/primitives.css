@@ -687,6 +687,20 @@ summary:focus-visible {
   overflow-y: auto;
   flex: 1 1 auto;
 }
+.highbay-modal-status {
+  margin: 0;
+  padding: 0.55rem 1.25rem;
+  border-block-start: 1px solid var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 1.4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s3);
+  flex: 0 0 auto;
+}
 .highbay-modal-footer {
   padding: 0.85rem 1.25rem;
   border-block-start: 1px solid var(--border);

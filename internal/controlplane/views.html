@@ -1556,6 +1556,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-y: auto;
     flex: 1 1 auto;
   }
+  .highbay-modal-status {
+    margin: 0;
+    padding: .55rem 1.25rem;
+    border-block-start: 1px solid var(--warning);
+    background: var(--warning-soft);
+    color: var(--warning);
+    font-size: 13px;
+    line-height: 1.4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--s3);
+    flex: 0 0 auto;
+  }
   .highbay-modal-footer {
     padding: .85rem 1.25rem;
     border-block-start: 1px solid var(--border);
@@ -39889,6 +39903,7 @@ initialFocus,
 opener,
 returnFocusTo,
 onClose,
+availability,
 children,
 footer,
 bodyRef,
@@ -39996,6 +40011,11 @@ children: "Close"
 ) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "highbay-modal-body", ref: bodyRef, children }),
+open2 && availability === "reconnecting" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "highbay-modal-status", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: "Actions are paused until the page catches up." })
+] }) : null,
 footer !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "highbay-modal-footer", children: footer }) : null
 ] }) })
 }
@@ -130697,6 +130717,7 @@ ModalDialog,
 id: "pause-build",
 open: build !== void 0,
 title: "Pause the active build?",
+availability,
 onClose,
 footer: /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-confirm-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "primary", onClick: onClose, children: "Keep building" }),
@@ -131205,6 +131226,7 @@ id: "build-set-aside",
 open: selection !== void 0,
 title: "Set this request aside?",
 description: selection?.title,
+availability,
 onClose,
 returnFocusTo: setAsideFocusTarget,
 footer: /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-confirm-actions", children: [
@@ -135550,6 +135572,7 @@ ModalDialog,
 id: "workspace-design-note",
 open: designNote !== null && designNote.context.kind === "inspection",
 title: "Ask the Architect",
+availability: actionAvailability,
 dismissible: !companionState.sendingDesignNote,
 onClose: companion.closeDesignNote,
 footer: /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(
@@ -135659,6 +135682,7 @@ id: "highbay-agents-models",
 open: agentsState.modelsOpen,
 title: "Models",
 variant: "sheet",
+availability: actionAvailability,
 returnFocusTo: () => document.querySelector(
 '#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]'
 ) ?? document.getElementById("highbay-agents-toggle"),
@@ -138199,6 +138223,7 @@ ModalDialog,
 id: "copy-recreate-".concat(update.id),
 open: restorationOpen,
 title: confirmRestoration?.previous === void 0 ? "Recreate deleted copy?" : "Create a new copy?",
+availability,
 initialFocus: cancelRestoration,
 dismissible: !resolving,
 onClose: () => setConfirmRestoration(void 0),
@@ -138244,6 +138269,7 @@ ModalDialog,
 id: "copy-resolve-confirm-".concat(update.id),
 open: resolutionConfirmOpen,
 title: "".concat(confirmResolution?.label ?? "Release working copy", "?"),
+availability,
 initialFocus: cancelResolution,
 dismissible: !resolving,
 onClose: () => setConfirmResolution(void 0),
@@ -138283,6 +138309,7 @@ ModalDialog,
 id: "copy-release-deleted-".concat(update.id),
 open: releaseDeletedOpen,
 title: "Stop waiting for this missing copy?",
+availability,
 initialFocus: cancelReleaseDeleted,
 dismissible: !resolving,
 onClose: () => setConfirmReleaseDeleted(void 0),
@@ -142978,6 +143005,7 @@ ModalDialog,
 id: "verification-merge-earlier",
 open: previousReview !== void 0,
 title: confirmPrevious === void 0 ? "Merge the last verified result?" : "Merge the verified result for ".concat(new Intl.ListFormat("en").format(confirmPrevious.agreements.map((item) => "\u201C".concat(item.summary, "\u201D"))), "?"),
+availability,
 onClose: () => setConfirmPrevious(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime117.jsxs)(import_jsx_runtime117.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime117.jsx)(Button, { variant: "secondary", onClick: () => setConfirmPrevious(void 0), children: "Cancel" }),
@@ -143855,6 +143883,7 @@ ModalDialog,
 id: "workspace-agree-early",
 open: earlyOpen,
 title: updating ? "Update the build without a completed review?" : "Start the build without a completed review?",
+availability,
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
@@ -145156,6 +145185,7 @@ ModalDialog,
 id: "workspace-decline-proposal",
 open: declining && canDecline,
 title: replacingBuild ? "Discard this update?" : "Decline this proposal?",
+availability,
 onClose: () => setDeclining(!1),
 footer: /* @__PURE__ */ (0, import_jsx_runtime125.jsx)(
 Button,
