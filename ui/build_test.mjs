@@ -14131,9 +14131,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  // An entry is a source path, or { contents } that re-exports several modules
+  // from one bundle so they share module state such as a React context.
   const bundleModule = (entry, globals = {}) => {
     const built = buildSync({
-      entryPoints: [path.join(dirname, entry)],
+      ...(typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
+        : { stdin: { contents: entry.contents, resolveDir: dirname, loader: "ts" } }),
       bundle: true,
       format: "cjs",
       platform: "node",
@@ -14286,13 +14289,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
-  const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const { WorkspaceActivity, WorkspaceReloadContext } = bundleModule({ contents: [
+    `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
+    `export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";`,
+  ].join("\n") });
   const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
-  const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const stoppedActivity = {
     showAgents: true,
     stageAgents: [],
     working: new Set(),
@@ -14308,10 +14314,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
-    agents: { state: idleActivity },
+    // An idle controller has no model action in flight, so Start is offered.
+    agents: { state: { ...idleActivity, pendingModelAction: null } },
     disabled: false,
     disconnected: false,
-  }));
+  };
+  const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, stoppedActivity));
   assert.match(stopped, /data-tone="stopped"/);
   assert.match(stopped, />Start</);
   // Beside its Start the line names only the agent: the grey dot and Start
@@ -14319,6 +14327,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(stopped, /class="activity-panel-line"><strong id="highbay-agents-subject">Architect<\/strong><\/span>/);
   assert.match(stopped, /aria-describedby="highbay-agents-subject"[^>]*>Start</, "Start names the agent it starts");
   assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
+  // On a page from an earlier build, Start sends a change, so it waits for Reload.
+  const staleStopped = renderToStaticMarkup(React.createElement(WorkspaceReloadContext.Provider, {
+    value: { message: "Reload this page before sending changes.", run() {} },
+  }, React.createElement(WorkspaceActivity, stoppedActivity)));
+  const startButton = (markup) => markup.match(/<button[^>]*>Start<\/button>/)?.[0] ?? "";
+  assert.deepEqual([startButton(stopped).includes(' disabled=""'), startButton(staleStopped).includes(' disabled=""')], [false, true],
+    "Start is available on the current page and waits for Reload on a page from an earlier build");
 
   // "New messages" ends the Agents box. With nobody working the box is a
   // quiet "Agents" toggle that never says that nobody is working.
