@@ -6,7 +6,7 @@
 }
 
 [data-brief-form] > h1 {
-  margin-block-end: var(--s4);
+  margin-block-end: clamp(var(--s2), 2dvh, var(--s4));
 }
 
 .brief-field {
@@ -25,9 +25,9 @@
   display: block;
   width: 100%;
   field-sizing: content;
-  min-height: 128px;
+  min-height: clamp(72px, 15.7dvh, 128px);
   max-height: 45dvh;
-  padding: var(--s4);
+  padding: clamp(10px, 2dvh, var(--s4)) var(--s4);
   border: 0;
   box-shadow: none;
   resize: none;

@@ -210,8 +210,8 @@
 }
 
 @media (max-width: 660px) {
-  .discover-opening { gap: var(--s3); }
-  .discover-repository { padding-block-end: var(--s2); }
+  .discover-opening { gap: clamp(var(--s2), 2dvh, var(--s3)); }
+  .discover-repository { padding-block-end: clamp(var(--s1), 1.4dvh, var(--s2)); }
   .discover-evidence { padding: var(--s3); margin-block: var(--s2) var(--s3); }
   .discover-evidence > .adoption-boundary-review { gap: var(--s2); }
   .discover-evidence .adoption-actions > .ui-button { padding-inline: var(--s3); }

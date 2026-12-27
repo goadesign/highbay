@@ -3205,7 +3205,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-main[data-layout=project]:has([data-repository-discover]) {
     --workspace-project-width: 896px;
     gap: var(--s5);
-    padding-block-start: calc(var(--s7) + var(--s2));
+    padding-block-start: clamp(var(--s3), 4.9dvh, calc(var(--s7) + var(--s2)));
   }
   .workspace-main[data-layout=split] {
     width: min(100%, 1200px);
@@ -3375,7 +3375,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @container workspace (max-width: 1040px) {
     .workspace-main:not([data-layout=overview]) {
-      padding-block: var(--s7) 56px;
+      padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) 56px;
     }
   }
   @media (max-width: 480px) {
@@ -4140,7 +4140,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
   }
   #highbay-workspace-view > main {
-    margin-block-end: var(--workspace-activity-h);
+    margin-block-end: calc(var(--workspace-activity-h) + var(--s6));
   }
   #highbay-workspace-view [data-proposal-arrival] {
     scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
@@ -4640,7 +4640,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       opacity: 0;
     }
   }
-  @media (min-width: 601px) {
+  @media (min-width: 1360px) {
     @starting-style {
       .workspace-activity-panel {
         transform: translateY(var(--motion-y-md));
@@ -4693,10 +4693,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       flex-basis: 100%;
     }
   }
-  @media (max-width: 600px) {
-    body:has(#highbay-workspace-view > .workspace-activity-panel) {
-      --workspace-activity-h: 64px;
-    }
+  @media (width < 1360px) {
     .workspace-activity-panel,
     .workspace-activity-panel[data-quiet] {
       position: sticky;
@@ -4705,7 +4702,26 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       inline-size: auto;
       border-inline: 0;
       border-block-end: 0;
+      border-radius: 0;
+      box-shadow: var(--shadow-dock);
+    }
+    #highbay-workspace-view > main {
+      margin-block-end: 0;
+    }
+  }
+  @media (min-width: 601px) and (width < 1360px) {
+    .activity-panel-header {
+      padding-inline: max(var(--s6), calc((100% - var(--channel-column-w)) / 2));
+    }
+  }
+  @media (max-width: 600px) {
+    body:has(#highbay-workspace-view > .workspace-activity-panel) {
+      --workspace-activity-h: 64px;
+    }
+    .workspace-activity-panel,
+    .workspace-activity-panel[data-quiet] {
       border-radius: var(--r-lg) var(--r-lg) 0 0;
+      box-shadow: var(--shadow-lg);
     }
     .activity-panel-header {
       min-block-size: 63px;
@@ -4725,9 +4741,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
-    }
-    #highbay-workspace-view > main {
-      margin-block-end: 0;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -9751,7 +9764,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     container: brief-form / inline-size;
   }
   [data-brief-form] > h1 {
-    margin-block-end: var(--s4);
+    margin-block-end: clamp(var(--s2), 2dvh, var(--s4));
   }
   .brief-field {
     background: var(--surface);
@@ -9768,9 +9781,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: block;
     width: 100%;
     field-sizing: content;
-    min-height: 128px;
+    min-height: clamp(72px, 15.7dvh, 128px);
     max-height: 45dvh;
-    padding: var(--s4);
+    padding: clamp(10px, 2dvh, var(--s4)) var(--s4);
     border: 0;
     box-shadow: none;
     resize: none;
@@ -13474,10 +13487,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 660px) {
     .discover-opening {
-      gap: var(--s3);
+      gap: clamp(var(--s2), 2dvh, var(--s3));
     }
     .discover-repository {
-      padding-block-end: var(--s2);
+      padding-block-end: clamp(var(--s1), 1.4dvh, var(--s2));
     }
     .discover-evidence {
       padding: var(--s3);
