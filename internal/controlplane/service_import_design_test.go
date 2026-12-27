@@ -70,7 +70,9 @@ func init() {
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Equal(t, "passed", view.Adoption.Baseline.State)
-	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), view.Adoption.NextAction)
+	// The tests authorize no dependency check, and without an inventory only
+	// the design can show the imports, so the person's Start comes first.
+	require.Equal(t, genhighbay.WorkspaceNextAction("check_design_dependencies"), view.Adoption.NextAction)
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
 	require.NoError(t, err)
 	assert.Equal(t, "person", brief.NextAction.Actor)
@@ -80,8 +82,9 @@ func init() {
 	assert.NoDirExists(t, first)
 
 	// An older server assumed the linked model was absent because diagram/
-	// did not exist. Its queued request has no
-	// permission to run the design, even after Highbay checks the old commit.
+	// did not exist. Its queued request names no checkout, so it has no
+	// permission to check dependencies or run the design, even after Highbay
+	// checks the old commit.
 	stored, found, err := cp.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -98,7 +101,7 @@ func init() {
 	cp.work.wait(checkWork)
 	reopened, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), reopened.Adoption.NextAction)
+	require.Equal(t, genhighbay.WorkspaceNextAction("check_design_dependencies"), reopened.Adoption.NextAction)
 	assert.Equal(t, view.Adoption.Baseline, reopened.Adoption.Baseline)
 	scan, err := readServiceImports(operationDir)
 	require.NoError(t, err)
@@ -354,6 +357,14 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	require.Equal(t, "passed", accepted.Adoption.Baseline.State)
 	_, target, err := cp.inspectAdoption(user)
 	require.NoError(t, err)
+	// The person's Start passes the dependency check before the boundary
+	// check starts.
+	checks, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	checks.Dependencies = &adoptionDependencies{
+		Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed",
+	}
+	require.NoError(t, cp.cards.saveAdoption(checks))
 	dir := filepath.Join(cp.checkWorkDir, check.OpID)
 	lock, held, err := lockCheckOperation(dir)
 	require.NoError(t, err)

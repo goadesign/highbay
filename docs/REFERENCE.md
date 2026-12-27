@@ -1584,7 +1584,11 @@ immutable snapshot of the selected Go module at that commit and returns
 `BaselineCheck` (`op_id`, `commit`, `module_path`, `state`, and optional
 `message`). A completed failure reports `tests_failed`. An interrupted run
 or a check that couldn't produce a complete result remains available for a
-retry on the same commit. The check details retain the original diagnostic
+retry on the same commit. Without a request started on that commit, the
+result starts no other check. On a Goa commit, a pass leaves `next_action`
+`review_service_imports` when the committed service inventory already shows
+boundary findings, and `check_design_dependencies` otherwise. Either way, the
+person's Start runs the dependency check first. The check details retain the original diagnostic
 and link to any saved output. Before running Go tests, if the snapshot contains
 a regular committed `gen/highbay_imports.json`, Highbay scans service sources against that
 inventory (applying [shared constants](#shared-constants) eligibility), saves
@@ -7154,8 +7158,9 @@ request) to notify the Architect for planning only—without authorizing baselin
 tests or Highbay's separate design evaluation. Saved requests needing a service
 scope, a different commit, or design authorization after saving or planning use
 `start_saved_repository_brief` with `progress: "start"` (**Start designing** or
-**Start migration**), which authorizes Highbay to evaluate that commit's Goa
-design separately and start design work. When a saved request with earlier recorded outcomes starts
+**Start migration**), which authorizes Highbay to resolve that commit's Goa
+dependencies, run or join its baseline tests, evaluate its design separately,
+and start design work. When a saved request with earlier recorded outcomes starts
 design on a new commit, **Work** and the request page show **Recheck plan**
 (`state: "recheck"`).
 **Check service boundaries** and **Retry boundary check** use
@@ -7163,7 +7168,8 @@ design on a new commit, **Work** and the request page show **Recheck plan**
 `progress: "start"` and the tested commit. **Test this commit** / **Check
 commit** uses [`run_baseline_check`](#run_baseline_check) and **Rerun tests**
 uses [`rerun_baseline_check`](#rerun_baseline_check) (the baseline `go test`
-check only, without authorizing separate design evaluation or starting design).
+check only, without authorizing the dependency check, separate design
+evaluation, or design work).
 On a failed baseline with named failures, the failure notice displays the first
 failing test inline (opening its log and checked source directly), and **View
 test results** (or **View starting test results** in a repair) uses

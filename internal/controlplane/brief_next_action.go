@@ -51,14 +51,14 @@ func (c *ControlPlane) briefNextAction(
 	if reading.migration.frames(brief) && !c.authorizedOn(brief, reading.migration, reading.checkout) {
 		return "none"
 	}
-	if adoption != nil && (adoption.NextAction == "check_design_dependencies" ||
-		adoption.NextAction == "retry_design_dependencies") &&
-		(delivery == nil || delivery.State != "sending") {
-		return "start"
-	}
-	if adoption != nil && (adoption.NextAction == "prepare_service_imports" || adoption.NextAction == "retry_service_imports") &&
-		(migration == nil || migration.State == "waiting_for_baseline") &&
-		(delivery == nil || delivery.State != "sending") {
+	// The Start runs the checkout's dependency or service check. A held
+	// migration admits it only while it waits for its baseline; on another
+	// branch, for example, its Start is refused.
+	switch {
+	case adoption == nil || delivery != nil && delivery.State == "sending":
+	case migration != nil && migration.State != "waiting_for_baseline":
+	case adoption.NextAction == "check_design_dependencies", adoption.NextAction == "retry_design_dependencies",
+		adoption.NextAction == "prepare_service_imports", adoption.NextAction == "retry_service_imports":
 		return "start"
 	}
 	if delivery != nil && delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {

@@ -393,6 +393,10 @@ func (c *ControlPlane) prepareMigrationRestart(
 			return &saved.BaselineTarget, nil
 		case "prepare_service_imports", "checking_service_imports", "retry_service_imports":
 			return &saved.BaselineTarget, nil
+		case "review_service_imports":
+			// The passing baseline's scan already found the imports to review.
+			// This Start restarts the migration there, and the restarted
+			// migration checks its dependencies before Highbay sends it.
 		default:
 			return nil, migrationHoldsFeature()
 		}

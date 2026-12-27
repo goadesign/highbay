@@ -825,7 +825,9 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
 	require.NotNil(t, workspace.Adoption)
-	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), workspace.Adoption.NextAction)
+	// The tests authorized no dependency check on this commit; the held
+	// request's Start runs it, then the boundary check.
+	assert.Equal(t, genhighbay.WorkspaceNextAction("check_design_dependencies"), workspace.Adoption.NextAction)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 	starts, err := cp.migrationAuthorizations()
 	require.NoError(t, err)
@@ -851,7 +853,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
-	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), workspace.Adoption.NextAction)
+	require.Equal(t, genhighbay.WorkspaceNextAction("check_design_dependencies"), workspace.Adoption.NextAction)
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 	assert.NotContains(t, fixture.calls, "wake-migration")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{

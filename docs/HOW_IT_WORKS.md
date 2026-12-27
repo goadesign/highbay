@@ -106,10 +106,14 @@ observed repository class, module path, commit, and any readiness findings:
   and **Rerun tests** on a failed commit) runs `GOWORK=off go test ./...` with
   your installed Go toolchain on a copy of the selected commit to find test
   failures before you change the repository. You can run this check before
-  writing a request. It runs only that `go test` check—it does not authorize
-  Highbay to evaluate the project's Goa design separately or start design—and a
-  passing result advances only a request you already started on that commit
-  (never one limited to **Save request** or **Plan change**).
+  writing a request. It runs only that `go test` check. It does not authorize
+  Highbay to resolve the commit's Goa dependencies, evaluate the project's
+  design, or start design. A passing result advances only a request you already
+  started on that commit (never one limited to **Save request** or **Plan
+  change**). A Start on an earlier commit authorizes nothing on this one.
+  When the commit's service inventory already shows boundary findings, their
+  review opens as soon as the tests pass, and the Start you choose there runs
+  the dependency check first.
   If a required command is missing, Highbay reports which command to install.
   [Commands required by Go tests](REFERENCE.md#test-commands)
   While the tests run, Discover shows how many packages have finished their
@@ -141,9 +145,13 @@ observed repository class, module path, commit, and any readiness findings:
   restarts or after tests pass. From a saved request's page, **Plan change**
   sends your words to the Architect to outline scope and outcomes only; it
   authorizes neither baseline tests nor Highbay's separate design evaluation.
-  Only **Start designing** (or **Start migration**) authorizes Highbay to
-  evaluate the commit's Goa design separately (such as checking dependencies or
-  generating a missing service inventory) and start design work. If Discover names a line in the
+  Only **Start designing** (or **Start migration**) authorizes Highbay's own
+  checks of the selected commit and design work. In a Goa repository Highbay
+  first resolves the committed Go module dependencies: Go reads the full
+  dependency graph, which can download modules, without loading packages or
+  running the project's code. It then runs or joins the baseline tests. After
+  they pass, it checks service boundaries, which can run the commit's design
+  code (see below). If Discover names a line in the
   committed `go.mod`, open the file from the finding. Fix the line, commit the
   change, and select **Check again** in Discover. Continue with your saved
   request on the corrected commit. For a standalone migration, see

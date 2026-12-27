@@ -281,9 +281,9 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	input := &genhighbay.SendBriefToArchitectPayload{ChangeID: brief.ChangeID}
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
 	_, err = cp.UpdateDraft(guide)
-	require.ErrorContains(t, err, "finish repository setup")
+	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit")
 	_, err = cp.RefreshStory(guide)
-	require.ErrorContains(t, err, "finish repository setup")
+	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit")
 	running, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.WorkspaceNextAction("wait_for_baseline"), running.Adoption.NextAction)

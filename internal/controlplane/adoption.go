@@ -514,10 +514,12 @@ func (c *ControlPlane) designReadiness(
 			state.Repository.Findings = append(state.Repository.Findings, repositoryFindingOverview(insp, target, finding))
 			state.NextAction = "resolve_findings"
 			return state, &finding
-		case result != nil && result.State == "checking",
-			state.NextAction == "send_request", state.NextAction == "review_service_imports":
+		case result != nil && result.State == "checking", state.NextAction == "send_request":
 			state.NextAction = "check_design_dependencies"
 		}
+		// A review without a dependency result stays: its findings come from the
+		// passing baseline's scan of the committed service inventory, which runs
+		// no design code. Each Start from the review checks dependencies first.
 		return state, nil
 	}
 	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {

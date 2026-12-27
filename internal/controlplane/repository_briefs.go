@@ -870,8 +870,11 @@ func (c *ControlPlane) stepQueuedBriefs(
 		return nil
 	}
 	// Without a request for this checkout, only a saved test result lets the
-	// commit move forward. Nothing authorizes a new baseline.
-	if len(queued) == 0 && !authorizedDesign && !checkedBaseline && !waitingMigration {
+	// commit move forward: it can finish its import scan or a delivery. The
+	// person's Test this commit, Check commit or Rerun tests authorized only
+	// those tests, so nothing starts a baseline, dependency or design check.
+	requested := len(queued) != 0 || authorizedDesign || waitingMigration
+	if !requested && !checkedBaseline {
 		return nil
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, active)
@@ -879,6 +882,9 @@ func (c *ControlPlane) stepQueuedBriefs(
 	case firstUseWaits:
 		return nil
 	case firstUseChecksDependencies, firstUseChecksImports:
+		if !requested {
+			return nil
+		}
 		if err := c.takeFirstUseStep(ctx, step, next, saved.Baseline, held); err != nil &&
 			!expectedRequestRefusal(err) {
 			otel.Handle(err)

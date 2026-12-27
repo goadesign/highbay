@@ -535,6 +535,105 @@ var _ = Service("shop", func() {})
 		assert.Nil(t, baseline(t, cp), "a check finishing after its request moved cannot start a baseline")
 	})
 
+	// The person's Test this commit and Check commit run the tests alone. A
+	// saved result starts no dependency check on a Goa commit: Discover offers
+	// that step, whether or not the commit holds a service inventory, and a
+	// Start on an earlier commit authorizes nothing on this one. Findings the
+	// inventory already shows open their review at once; reopening keeps it,
+	// and only its Start checks dependencies, before the Architect hears.
+	t.Run("tests the person runs start no dependency check", func(t *testing.T) {
+		const failing = `{"Action":"start","Package":"example.com/shop"}
+{"Action":"fail","Package":"example.com/shop","Test":"TestShop"}
+{"Action":"fail","Package":"example.com/shop"}
+`
+		for _, tc := range []struct {
+			name, output  string
+			exit          int
+			withoutImport bool
+			findings      bool
+			earlierStart  bool
+			want          genhighbay.WorkspaceNextAction
+		}{
+			{name: "a pass", output: passing, want: "check_design_dependencies"},
+			{name: "a pass without a service inventory", output: passing, withoutImport: true,
+				want: "check_design_dependencies"},
+			{name: "a pass whose inventory shows findings", output: passing, findings: true,
+				want: "review_service_imports"},
+			{name: "a failure", output: failing, exit: 1, want: "fix_tests"},
+			{name: "a pass after a Start on an earlier commit", output: passing, earlierStart: true,
+				want: "check_design_dependencies"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				repo, commit := goaRepo(t)
+				goTests := startFakeGoTests(t, passing, 0)
+				opts := Options{
+					CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+					CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
+				}
+				cp := newControlPlane(t, opts)
+				if tc.earlierStart {
+					_, err := cp.StartRepositoryBrief(user, goaRequest(commit))
+					require.NoError(t, err)
+					cp.work.wait(checkWork)
+					adoptionTestGit(t, repo, "commit", "--quiet", "--allow-empty", "-m", "Move on")
+				}
+				if tc.withoutImport {
+					adoptionTestGit(t, repo, "rm", "--quiet", "gen/highbay_imports.json")
+					adoptionTestGit(t, repo, "commit", "--quiet", "-m", "Remove the service inventory")
+				}
+				if tc.findings {
+					writeWorkspaceFiles(t, repo, map[string]string{
+						"services/shop/shop.go": "package shop\nimport _ \"example.com/shop/shared\"\n",
+						"shared/state.go":       "package shared\nvar Enabled bool\n",
+					})
+					adoptionTestGit(t, repo, "add", "services/shop/shop.go", "shared/state.go")
+					adoptionTestGit(t, repo, "commit", "--quiet", "-m", "Import shared state")
+				}
+				commit = genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+				goTests.setOnRun(func(command *checkGoCommand) (string, string, int) {
+					if command.Args[0] != "test" {
+						return "", "", 0
+					}
+					return tc.output, "", tc.exit
+				})
+				_, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+				require.NoError(t, err)
+				cp.work.wait(checkWork)
+				recorded, err := cp.cards.loadAdoption()
+				require.NoError(t, err)
+				assert.Nil(t, recorded.Dependencies, "the tests authorize no dependency check")
+				reading, err := cp.readWorkspaceAdoption(user)
+				require.NoError(t, err)
+				assert.EqualValues(t, tc.want, reading.adoption.NextAction)
+				if !tc.findings {
+					return
+				}
+				require.NoError(t, cp.Close())
+				cp = newControlPlane(t, opts)
+				cp.work.wait(checkWork)
+				view, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				require.EqualValues(t, "review_service_imports", view.Adoption.NextAction)
+				require.NotNil(t, view.Adoption.ServiceImports)
+				reopened, err := cp.cards.loadAdoption()
+				require.NoError(t, err)
+				assert.Nil(t, reopened.Dependencies, "reopening the review claims no check")
+				start := goaRequest(commit)
+				start.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+				start.ImportCheckOpID = &view.Adoption.Baseline.OpID
+				started, err := cp.StartRepositoryBrief(user, start)
+				require.NoError(t, err)
+				cp.work.wait(checkWork)
+				checked, err := cp.cards.loadAdoption()
+				require.NoError(t, err)
+				require.NotNil(t, checked.Dependencies, "the review's Start checks dependencies")
+				assert.Equal(t, "passed", checked.Dependencies.State)
+				assert.Equal(t, commit, checked.Dependencies.Target.Commit)
+				assert.Contains(t, team.Service.(*teamServiceFixture).calls, "wake:"+started.ChangeID)
+			})
+		}
+	})
+
 	t.Run("a checkout that moves after the step's inspection is refused", func(t *testing.T) {
 		repo, commit := newRepo(t)
 		cards := t.TempDir()
