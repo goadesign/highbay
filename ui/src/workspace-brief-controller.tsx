@@ -148,12 +148,14 @@ function composerSubmissionDecision(
 // planDeliveryAnnouncement maps the returned delivery state of a Plan change
 // call to one truthful live-region announcement across both the composer and
 // saved-request paths. Only a confirmed "sent" delivery reports that the
-// Architect was notified.
+// Architect was notified; states that Plan never produces return undefined on
+// an already-saved request so no false announcement fires.
 function planDeliveryAnnouncement(
   delivery: BriefDelivery | undefined,
   created: boolean,
-): string {
-  switch (delivery?.state) {
+): string | undefined {
+  const deliveryState: BriefDelivery["state"] | undefined = delivery?.state;
+  switch (deliveryState) {
     case "sent":
       return "The Architect was notified.";
     case "sending":
@@ -162,12 +164,10 @@ function planDeliveryAnnouncement(
       return created
         ? "Request saved. Highbay couldn’t confirm the Architect notice."
         : "Highbay couldn’t confirm the Architect notice.";
+    case "saved":
     case "queued":
-      return created
-        ? "Request saved. Design waits for the checks on this commit."
-        : "Design waits for the checks on this commit.";
-    default:
-      return "Request saved.";
+    case undefined:
+      return created ? "Request saved." : undefined;
   }
 }
 
@@ -278,20 +278,19 @@ export function createBriefController(host: BriefControllerHost) {
     const held = brief.delivery?.state === "saved" || step === "fix_tests" ||
       (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
       adoption?.next_action === "wait_for_repository_check";
-    host.announceStatus(
-      progress === "plan" || brief.delivery?.planning === true
-        ? planDeliveryAnnouncement(brief.delivery, true)
-        : brief.delivery?.state === "retry"
-        ? "Request saved. Highbay couldn’t confirm the Architect notice."
-        : held ? "Request saved."
-        : brief.delivery?.strategy === "migrate_first"
-        ? adoption?.repository?.class === "go"
-          ? "Request saved — Highbay will prepare a separate Goa design first."
-          : "Request saved — Highbay will migrate existing behavior to the Golden Path first."
-        : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
-          ? "Request saved. Design waits for the checks on this commit."
-          : "Request saved.",
-    );
+    const announcement = progress === "plan" || brief.delivery?.planning === true
+      ? planDeliveryAnnouncement(brief.delivery, true)
+      : brief.delivery?.state === "retry"
+      ? "Request saved. Highbay couldn’t confirm the Architect notice."
+      : held ? "Request saved."
+      : brief.delivery?.strategy === "migrate_first"
+      ? adoption?.repository?.class === "go"
+        ? "Request saved — Highbay will prepare a separate Goa design first."
+        : "Request saved — Highbay will migrate existing behavior to the Golden Path first."
+      : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
+        ? "Request saved. Design waits for the checks on this commit."
+        : "Request saved.";
+    if (announcement !== undefined) host.announceStatus(announcement);
     if (step !== "fix_tests") {
       host.onBriefAccepted(brief);
       return;
@@ -456,7 +455,7 @@ export function createBriefController(host: BriefControllerHost) {
     const short = shortCommit(commit) ?? commit;
     const deliveryState = result.result.delivery?.state;
     const plainGo = adoption?.repository?.class === "go";
-    if (host.visit() === visit) host.announceStatus(progress === "plan"
+    const savedAnnouncement = progress === "plan"
       ? planDeliveryAnnouncement(result.result.delivery, false)
       : deliveryState === "saved"
       ? `Request saved for commit ${short}.`
@@ -474,7 +473,8 @@ export function createBriefController(host: BriefControllerHost) {
         : `Started migration for commit ${short}. Your request waits until it merges.`
       : importCheckOpID !== undefined && deliveryState === "sent"
       ? "Service boundary exceptions confirmed."
-      : `Started design for commit ${short}.`);
+      : `Started design for commit ${short}.`;
+    if (host.visit() === visit && savedAnnouncement !== undefined) host.announceStatus(savedAnnouncement);
     host.onBriefUpdated(result.result);
     await settleAfterReread(changeID, action, result);
   }

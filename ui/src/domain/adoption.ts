@@ -464,15 +464,15 @@ export function checkSubject(check: RepositoryCheck["check"]): string {
   return check === "dependencies" ? "the dependency check" : "the tests";
 }
 
-// stopHoldsDesign tells the owner, beside Stop, that design waits for the
+// stopHoldsDesign tells the owner, beside Stop, that drafting waits for the
 // restart for every request saved on the commit, the open one included.
-// Design is what a stop holds for each of them: a request started while the
+// Drafting is what a stop holds for each of them: a request started while the
 // check ran may already have reached the Architect, and one saved earlier
 // waits whole. Once the owner presses Stop, heldDesign says the same as a fact.
 export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
   return check === "dependencies"
-    ? "Stopping the dependency check puts design on hold for all requests saved on this commit until you restart it."
-    : "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
+    ? "Stopping the dependency check puts drafting on hold for all requests saved on this commit until you restart it."
+    : "Stopping the tests puts drafting on hold for all requests saved on this commit until you restart them.";
 }
 
 // OpenRequestCheck says how the check on a card bears on the saved request
@@ -482,22 +482,22 @@ export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
 export type OpenRequestCheck = "waits" | "other_commit";
 
 // heldDesign says what a check the owner stopped holds, from the moment the
-// stop is accepted, while it still finishes and once it has: nothing starts
-// on the commit until the owner restarts it. On a saved request's page it
-// says what the check means for that request: design for it waits, or a
-// restart of another commit's check leaves it where it was saved. Elsewhere
-// it speaks for every request saved on the commit the card names. A badge or
-// the page's heading already names the check's state, and the Restart button
-// appears beside it once the stop finishes.
+// stop is accepted, while it still finishes and once it has: drafting waits on
+// the commit until the owner restarts it. On a saved request's page it says
+// what the check means for that request: drafting for it waits, or a restart
+// of another commit's check leaves it where it was saved. Elsewhere it speaks
+// for every request saved on the commit the card names. A badge or the page's
+// heading already names the check's state, and the Restart button appears
+// beside it once the stop finishes.
 export function heldDesign(check: RepositoryCheck["check"], request?: OpenRequestCheck): string {
   const subject = checkSubject(check);
   switch (request) {
     case "waits":
-      return `Design for your request waits until you restart ${subject}.`;
+      return `Drafting for your request waits until you restart ${subject}.`;
     case "other_commit":
       return `Restarting ${subject} won’t move your request to this commit.`;
     case undefined:
-      return `Design is on hold for all requests saved on this commit until you restart ${subject}.`;
+      return `Drafting is on hold for all requests saved on this commit until you restart ${subject}.`;
   }
 }
 
@@ -778,29 +778,30 @@ export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["r
   return `Highbay needs to finish ${work} at commit ${shortCommit(commit)} before you can ${action}.`;
 }
 
-// failedBaselineCopy states why existing failures matter and what can proceed
-// now without repeating commit hashes or implying manual-only recovery.
+// failedBaselineCopy states the test failure and its present consequence
+// without assuming a Plan control exists on the screen or promising what
+// happens after a pass.
 export function failedBaselineCopy(
   adoption: WorkspaceAdoption,
-  options?: { migrationHeld?: boolean; otherCommit?: boolean; planActionShown?: boolean },
+  options?: { migrationHeld?: boolean; planActionShown?: boolean },
 ): string {
   const target = adoption.repository.branch ?? "this commit";
   if (options?.migrationHeld === true) {
     return `These tests already fail on ${target}. Migration waits until they pass.`;
   }
-  if (options?.otherCommit === true) {
-    return `These tests already fail on ${target}. Design waits until they pass.`;
-  }
   if (options?.planActionShown === true) {
     return `These tests already fail on ${target}.`;
   }
-  return `These tests already fail on ${target}. You can plan now. Design waits until they pass.`;
+  return `These tests already fail on ${target}. Drafting is on hold.`;
 }
 
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
 // An available check with no previous result needs only its action.
-export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | undefined {
+export function baselineSummary(
+  adoption: WorkspaceAdoption,
+  options?: { migrationHeld?: boolean },
+): BaselineSummary | undefined {
   const { repository, baseline, repository_check_wait: wait } = adoption;
   const currentCommit = repository.commit;
   const currentShort = shortCommit(currentCommit);
@@ -914,7 +915,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
         detail: adoption.next_action === "fix_tests"
-          ? failedBaselineCopy(adoption)
+          ? failedBaselineCopy(adoption, options)
           : `Checked commit ${checkedShort}.`,
         stale: false,
       };
