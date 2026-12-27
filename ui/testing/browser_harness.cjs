@@ -10677,8 +10677,8 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview-keyboard");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `(${importOutput})[0].click()`);
-  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Baseline check output'`)).timed_out) {
-    throw new Error("The import preview did not open its passing check output");
+  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Service boundary exceptions and test output'`)).timed_out) {
+    throw new Error("The import preview did not open its boundary review's check output");
   }
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   if ((await until(tab, `document.activeElement === (${importOutput})[0]`)).timed_out) {
