@@ -21084,37 +21084,44 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, blockedTargetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole], new Set())),
-    { label: "Build needs attention", attention: true, pulse: false },
+    { label: "Build needs attention", tone: "attention", pulse: false },
     "top-bar build pill reflects server worker_blockers instead of claiming green Building",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...blockedTargetFixture, phase: "verifying", verification: { latest_attempt: { number: 1, run_id: "r1", target_id: "tgt-1", state: "running", inputs_current: true, accepted_at: "2026-12-09T12:00:00Z", failure_reasons: [] } } }, savedBuildFixture, [blockedTesterRole], new Set())),
-    { label: "Verifying", attention: false, pulse: true },
+    { label: "Verifying", tone: "progress", pulse: true },
     "active verification takes precedence over worker blockers in top-bar pill",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed" }, savedBuildFixture, [], new Set())),
-    { label: "Verification failed", attention: false, pulse: false },
-    "a failure no Builder has taken yet stays calm and claims no repair",
+    { label: "Verification failed", tone: "failed", pulse: false },
+    "a failure no Builder has taken yet shows the failure and claims no repair",
+  );
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed" }, savedBuildFixture, [
+      { ...blockedBuilderRole, state: "working", attention: "none" },
+    ], new Set([blockedBuilderRole.handle]))),
+    { label: "Verification failed", tone: "failed", pulse: false },
+    "a working Builder does not make a failure no Builder has taken look like a running repair",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed", verification: {
       latest_attempt: { state: "failed", failure_reasons: [], missing_required_test_count: 1 },
     } }, savedBuildFixture, [], new Set())),
-    { label: "Required tests missing", attention: true, pulse: false },
+    { label: "Required tests missing", tone: "attention", pulse: false },
     "an omitted test warns without suggesting a worker is active",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "repairing" }, savedBuildFixture, [
       { ...blockedBuilderRole, state: "working", attention: "none" },
     ], new Set([blockedBuilderRole.handle]))),
-    { label: "Repairing", attention: false, pulse: true },
+    { label: "Repairing", tone: "progress", pulse: true },
     "autonomous repair stays calm and pulses while managed Builder is working",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [unrelatedArchitect, unrelatedTester],
       new Set([unrelatedArchitect.handle, unrelatedTester.handle]))),
-    { label: "Building", attention: false, pulse: false },
+    { label: "Building", tone: "progress", pulse: false },
     "unrelated Architect or prior-change Tester never flips top-bar build pill or causes false pulse",
   );
 
@@ -21127,13 +21134,13 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     address: { kind: "project" },
     buildStatus: "Build needs attention",
     buildAddress: { kind: "change", id: "chg-orders" },
-    buildStatusAttention: true,
+    buildStatusTone: "attention",
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
     onReference: () => {},
   }));
-  assert.ok(attentionBarHtml.includes('class="workspace-run" data-attention="true"') && attentionBarHtml.includes("Build needs attention"),
+  assert.ok(attentionBarHtml.includes('class="workspace-run" data-tone="attention"') && attentionBarHtml.includes("Build needs attention"),
     "WorkspaceBar renders amber attention state on the top-bar build pill");
 
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Writing tests).
@@ -21818,7 +21825,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   );
   assert.deepEqual(
     JSON.parse(JSON.stringify(buildModel.buildBarStatus(openBuild, failedAutoVerifyTarget, null, [], new Set()))),
-    { label: "Build needs attention", attention: true, pulse: false },
+    { label: "Build needs attention", tone: "attention", pulse: false },
     "top bar signals Build needs attention without pulsing when automatic verification could not start",
   );
   assert.deepEqual(
@@ -22886,7 +22893,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     disconnected: true,
     buildStatus: "Building",
     buildAddress: { kind: "build" },
-    buildStatusAttention: false,
+    buildStatusTone: "progress",
     buildStatusPulse: true,
   }));
   assert.equal(offlineBarHtml.includes('data-pulse="true"'), false,
@@ -22896,7 +22903,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     ...barProps,
     buildStatus: "Building",
     buildAddress: { kind: "build" },
-    buildStatusAttention: false,
+    buildStatusTone: "progress",
     buildStatusPulse: false,
   }));
   assert.ok(idleBuildBarHtml.includes('class="workspace-run-pip"'),
@@ -22908,7 +22915,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     ...barProps,
     buildStatus: "Verifying",
     buildAddress: { kind: "build" },
-    buildStatusAttention: false,
+    buildStatusTone: "progress",
     buildStatusPulse: true,
   }));
   assert.ok(verifyBarHtml.includes('class="workspace-run-pip" data-pulse="true"'),
@@ -22918,11 +22925,23 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     ...barProps,
     buildStatus: "Build needs attention",
     buildAddress: { kind: "build" },
-    buildStatusAttention: true,
+    buildStatusTone: "attention",
     buildStatusPulse: true,
   }));
   assert.equal(buildAttentionBarHtml.includes('class="workspace-run-pip" data-pulse="true"'), false,
     "Attention Build run pip stays steady rather than pulsing green");
+
+  const failedBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
+    ...barProps,
+    buildStatus: "Verification failed",
+    buildAddress: { kind: "build" },
+    buildStatusTone: "failed",
+    buildStatusPulse: true,
+  }));
+  assert.ok(failedBarHtml.includes('class="workspace-run" data-tone="failed"'),
+    "a failed check marks the top-bar Build pill as failed");
+  assert.equal(failedBarHtml.includes('class="workspace-run-pip" data-pulse="true"'), false,
+    "a failed check's pip stays steady rather than suggesting work is running");
 
   // 2b. buildBarStatus pulses only for server preparation, submitted-test checks,
   //     running verification, or managed in-scope live workers (never idle or attached-only).
@@ -23185,6 +23204,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "touch screens give the Agents panel's Close a 44 px square target");
   assert.ok(/\.workspace-run-pip\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Build run pip pulse");
+  assert.ok(/\.workspace-run\[data-tone=(?:"failed"|failed)\] \.workspace-run-pip\s*\{[^}]*background:\s*var\(--danger\)/.test(css),
+    "a failed check's pip uses the failure color, never the green live color");
   assert.equal(html.includes("dismissedYouMessageKey") || html.includes("highbay.dismissed-you-message"), false,
     "embedded views.html must not contain legacy browser localStorage dismissal key");
   assert.equal(html.includes("System Studio"), false,
@@ -27750,7 +27771,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       [],
       new Set(),
     ))),
-    { label: "Build needs attention", attention: true, pulse: false },
+    { label: "Build needs attention", tone: "attention", pulse: false },
     "setup_blocked surfaces Build needs attention in the global bar",
   );
   const mergedLinks = workspaceStageAddressesFor(

@@ -309,6 +309,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
 | `BuildScopeCard` | Link to the saved agreements in the displayed build from Build and Validate. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
+| `BuildStatusTone` | Say how the bar's build status reads: `progress` while the build moves without the person, `attention` when the person must act, `failed` when a check failed and no repair has started. |
 
 When Back reopens Design, `returningProposalLink` identifies the case the
 reader left. Select that case before restoring its focus and scroll position.

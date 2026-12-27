@@ -2,6 +2,7 @@
 import { agentReportStep } from "../../domain/activity";
 import { startupAttention } from "../../domain/service-startup";
 import { attemptMissingTestsOnly } from "../../domain/verification";
+import type { BuildStatusTone } from "../../ui";
 import {
   ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork, needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
@@ -61,7 +62,8 @@ export interface BuildStageWorkers {
 // whether active server-owned or managed background work is running.
 export interface WorkspaceBuildBarStatus {
   label: string;
-  attention: boolean;
+  tone: BuildStatusTone;
+  // pulse is true only for progress while server work or a managed worker runs.
   pulse: boolean;
 }
 
@@ -418,17 +420,17 @@ export function buildBarStatus(
   if (openBuild === undefined || targetProgress === undefined) return undefined;
   const { phase } = targetProgress;
   if (phase === "verifying") {
-    return { label: "Verifying", attention: false, pulse: true };
+    return { label: "Verifying", tone: "progress", pulse: true };
   }
   if (targetProgress.paused || phase === "review_ready") {
     return undefined;
   }
   if (buildHasStageAttention(targetProgress)) {
-    return { label: "Build needs attention", attention: true, pulse: false };
+    return { label: "Build needs attention", tone: "attention", pulse: false };
   }
   const latestAttempt = targetProgress.verification?.latest_attempt;
   if (phase === "verification_failed" && latestAttempt !== undefined && attemptMissingTestsOnly(latestAttempt)) {
-    return { label: "Required tests missing", attention: true, pulse: false };
+    return { label: "Required tests missing", tone: "attention", pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
   const currentDetails = buildDetailsForTarget(targetProgress.target.id, saved);
@@ -453,16 +455,17 @@ export function buildBarStatus(
   const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
   const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
   if (phase === "repairing") {
-    return { label: "Repairing", attention: false, pulse };
+    return { label: "Repairing", tone: "progress", pulse };
   }
-  // A failed run is repairing only once a Builder has taken the repair.
+  // A failed run is repairing only once a Builder has taken the repair, so
+  // until then the pill shows the failure and nothing running.
   if (phase === "verification_failed") {
-    return { label: "Verification failed", attention: false, pulse };
+    return { label: "Verification failed", tone: "failed", pulse: false };
   }
   const label = openBuild.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
     ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}`
     : "Building";
-  return { label, attention: false, pulse };
+  return { label, tone: "progress", pulse };
 }
 
 // buildStageWorkers derives Tester visibility and role matching from one

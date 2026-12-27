@@ -3015,13 +3015,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     pointer-events: none;
     animation: highbay-beacon-ring 2.1s cubic-bezier(.22, 1, .36, 1) infinite;
   }
-  .workspace-run[data-attention=true] {
+  .workspace-run[data-tone=attention] {
     border-color: var(--warning);
     color: var(--warning);
   }
-  .workspace-run[data-attention=true] .workspace-run-pip {
+  .workspace-run[data-tone=attention] .workspace-run-pip {
     background: var(--warning);
     box-shadow: 0 0 0 3px var(--warning-soft);
+  }
+  .workspace-run[data-tone=failed] .workspace-run-pip {
+    background: var(--danger);
+    box-shadow: 0 0 0 3px var(--danger-soft);
   }
   .workspace-run-label {
     overflow: hidden;
@@ -40010,18 +40014,18 @@ function buildBarStatus(openBuild, targetProgress, saved, roles, working) {
 if (openBuild === void 0 || targetProgress === void 0) return;
 let { phase } = targetProgress;
 if (phase === "verifying")
-return { label: "Verifying", attention: !1, pulse: !0 };
+return { label: "Verifying", tone: "progress", pulse: !0 };
 if (targetProgress.paused || phase === "review_ready")
 return;
 if (buildHasStageAttention(targetProgress))
-return { label: "Build needs attention", attention: !0, pulse: !1 };
+return { label: "Build needs attention", tone: "attention", pulse: !1 };
 let latestAttempt = targetProgress.verification?.latest_attempt;
 if (phase === "verification_failed" && latestAttempt !== void 0 && attemptMissingTestsOnly(latestAttempt))
-return { label: "Required tests missing", attention: !0, pulse: !1 };
+return { label: "Required tests missing", tone: "attention", pulse: !1 };
 let buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(targetProgress.target.id, saved), slices = currentDetails?.slices ?? [], unresolvedBuilderKeys = new Set(
 slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.length > 0 || slice.update_state !== void 0).map((slice) => slice.service_key)
 ), testerUnresolved = currentDetails === null ? !0 : currentDetails.test_writer.tests.state !== "not_used" && currentDetails.test_writer.tests.state !== "accepted", allSlicesCheckedSummary = openBuild.total_slices !== void 0 && openBuild.total_slices > 0 && openBuild.checked_slices === openBuild.total_slices, relevantWorkers = roles.filter((role) => role.role !== "builder" && role.role !== "test_writer" || !roleMatchesChangeScope(role, void 0, buildChangeIDs) ? !1 : role.role === "test_writer" ? testerUnresolved : slices.length === 0 ? !allSlicesCheckedSummary : role.service_key === void 0 || unresolvedBuilderKeys.has(role.service_key)), hasLiveManagedWorker = hasLiveManagedWork(relevantWorkers, working), checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported", pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
-return phase === "repairing" ? { label: "Repairing", attention: !1, pulse } : phase === "verification_failed" ? { label: "Verification failed", attention: !1, pulse } : { label: openBuild.checked_slices !== void 0 && openBuild.total_slices !== void 0 && openBuild.total_slices > 1 ? "Building \xB7 ".concat(openBuild.checked_slices, " of ").concat(openBuild.total_slices) : "Building", attention: !1, pulse };
+return phase === "repairing" ? { label: "Repairing", tone: "progress", pulse } : phase === "verification_failed" ? { label: "Verification failed", tone: "failed", pulse: !1 } : { label: openBuild.checked_slices !== void 0 && openBuild.total_slices !== void 0 && openBuild.total_slices > 1 ? "Building \xB7 ".concat(openBuild.checked_slices, " of ").concat(openBuild.total_slices) : "Building", tone: "progress", pulse };
 }
 function buildStageWorkers(target, saved, roles) {
 let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), testerBlocker = baseTesterStatus?.ready === !0 ? void 0 : serverTesterBlocker, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle) ?? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && serverTesterBlocker !== void 0 && (!target.paused || serverTesterBlocker.blocker.kind === "working_copy_review") ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
@@ -49273,7 +49277,7 @@ disconnected,
 reconnecting = !1,
 address,
 buildStatus,
-buildStatusAttention,
+buildStatusTone = "progress",
 buildStatusPulse = !1,
 buildAddress,
 pauseBuild,
@@ -49337,13 +49341,13 @@ subject === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span"
 ] }) })
 ] }) : null
 ] }),
-buildStatus !== void 0 && buildAddress !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "workspace-run", "data-attention": buildStatusAttention || void 0, children: [
+buildStatus !== void 0 && buildAddress !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "workspace-run", "data-tone": buildStatusTone, children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(WorkspaceLink, { address: buildAddress, onNavigate, title: "Open active build", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
 "span",
 {
 className: "workspace-run-pip",
-"data-pulse": !disconnected && !buildStatusAttention && buildStatusPulse || void 0,
+"data-pulse": !disconnected && buildStatusTone === "progress" && buildStatusPulse || void 0,
 "aria-hidden": "true"
 }
 ),
@@ -149300,7 +149304,7 @@ onRefresh: () => refresh()
 }
 ),
 buildStatus: showBuild ? void 0 : barBuild?.label,
-buildStatusAttention: showBuild ? void 0 : barBuild?.attention,
+buildStatusTone: showBuild ? void 0 : barBuild?.tone,
 buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
 buildAddress: showBuild ? void 0 : buildAddress,
 pauseBuild: !showBuild && pauseBuildHandler !== void 0 ? { state: buildRunAction, run: pauseBuildHandler } : void 0,

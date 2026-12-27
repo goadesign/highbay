@@ -11,6 +11,11 @@ import { actionControl, RECONNECTING_NOTICE } from "./primitives";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { BuildRunActionState } from "../workspace-route";
 
+// BuildStatusTone is how the top-bar build pill reads: progress while the
+// build moves without the person, attention when the person must act, and
+// failed when a check failed and no repair has started.
+export type BuildStatusTone = "progress" | "attention" | "failed";
+
 const stages = ["Discover", "Design", "Build", "Validate"] as const;
 
 export type WorkspaceBarStage = typeof stages[number];
@@ -28,7 +33,8 @@ export interface WorkspaceBarProps {
   reconnecting?: boolean;
   address: WorkspaceAddress;
   buildStatus?: string;
-  buildStatusAttention?: boolean;
+  buildStatusTone?: BuildStatusTone;
+  // buildStatusPulse animates the pip only for progress, while work runs.
   buildStatusPulse?: boolean;
   buildAddress?: WorkspaceAddress;
   pauseBuild?: { state: BuildRunActionState; run: () => void };
@@ -45,7 +51,7 @@ export interface WorkspaceBarProps {
 // reconnect strip and measures both together into --topbar-h.
 export function WorkspaceBar({
   project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, reconnecting = false, address,
-  buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
+  buildStatus, buildStatusTone = "progress", buildStatusPulse = false, buildAddress,
   pauseBuild, pausedBuild,
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
@@ -136,11 +142,11 @@ export function WorkspaceBar({
         )}
       </nav>
       {buildStatus !== undefined && buildAddress !== undefined ? (
-        <span className="workspace-run" data-attention={buildStatusAttention || undefined}>
+        <span className="workspace-run" data-tone={buildStatusTone}>
           <WorkspaceLink address={buildAddress} onNavigate={onNavigate} title="Open active build">
             <span
               className="workspace-run-pip"
-              data-pulse={!disconnected && !buildStatusAttention && buildStatusPulse || undefined}
+              data-pulse={!disconnected && buildStatusTone === "progress" && buildStatusPulse || undefined}
               aria-hidden="true"
             />
             <span className="workspace-run-label">{buildStatus}</span>
