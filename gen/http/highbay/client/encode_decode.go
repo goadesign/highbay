@@ -26107,6 +26107,14 @@ func unmarshalVerificationCompletedResponseBodyToHighbayVerificationCompleted(v 
 		Environment: *v.Environment,
 	}
 	res.Report = unmarshalBuilderVerificationReportResponseBodyToHighbayBuilderVerificationReport(v.Report)
+	res.MissingRequiredTests = make([]*highbay.MissingStoryTest, len(v.MissingRequiredTests))
+	for i, val := range v.MissingRequiredTests {
+		if val == nil {
+			res.MissingRequiredTests[i] = nil
+			continue
+		}
+		res.MissingRequiredTests[i] = unmarshalMissingStoryTestResponseBodyToHighbayMissingStoryTest(val)
+	}
 
 	return res
 }
@@ -26179,6 +26187,18 @@ func unmarshalVerificationCheckResponseBodyToHighbayVerificationCheck(v *Verific
 		Name:       *v.Name,
 		Passed:     *v.Passed,
 		Diagnostic: v.Diagnostic,
+	}
+
+	return res
+}
+
+// unmarshalMissingStoryTestResponseBodyToHighbayMissingStoryTest builds a
+// value of type *highbay.MissingStoryTest from a value of type
+// *MissingStoryTestResponseBody.
+func unmarshalMissingStoryTestResponseBodyToHighbayMissingStoryTest(v *MissingStoryTestResponseBody) *highbay.MissingStoryTest {
+	res := &highbay.MissingStoryTest{
+		Story:   *v.Story,
+		FlowKey: *v.FlowKey,
 	}
 
 	return res
@@ -29112,12 +29132,13 @@ func unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationPro
 // *VerificationAttemptResponseBody.
 func unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v *VerificationAttemptResponseBody) *highbay.VerificationAttempt {
 	res := &highbay.VerificationAttempt{
-		Number:        *v.Number,
-		TargetID:      highbay.BuildTargetID(*v.TargetID),
-		RunID:         *v.RunID,
-		State:         *v.State,
-		InputsCurrent: *v.InputsCurrent,
-		AcceptedAt:    *v.AcceptedAt,
+		Number:                   *v.Number,
+		TargetID:                 highbay.BuildTargetID(*v.TargetID),
+		MissingRequiredTestCount: v.MissingRequiredTestCount,
+		RunID:                    *v.RunID,
+		State:                    *v.State,
+		InputsCurrent:            *v.InputsCurrent,
+		AcceptedAt:               *v.AcceptedAt,
 	}
 	res.FailureReasons = make([]*highbay.VerificationFailure, len(v.FailureReasons))
 	for i, val := range v.FailureReasons {

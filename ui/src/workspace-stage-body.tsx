@@ -21,6 +21,7 @@ import {
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
+import { verificationCanMerge, verificationPassed } from "./domain/verification";
 import { unsentAnswerMessage, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
 import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
@@ -394,23 +395,22 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const branchCommit = workspace.target_branch_commit;
     const notice = waiting.find(({ request }) => request.type === "verdict" && request.value.run_id === run.run_id)?.request;
     const earlier = history.mergeable_previous_target;
-    const completed = run.state.type === "completed" && run.state.value.report.passed ? run.state.value : undefined;
+    const completed = run.state.type === "completed" ? run.state.value : undefined;
+    const passed = verificationPassed(run);
     const markedMerged = history.merged_branch?.run_id === run.run_id ? history.merged_branch : undefined;
     const earlierRun = earlier === undefined ? undefined : history.runs.find(({ run_id }) => run_id === earlier.run_id);
-    const approval = run.review.approval.state;
-    const canRetry = approval === "recorded" && (
-      ((run.run_id === latestRun?.run_id || notice !== undefined) && run.target_id === target?.id) || run.run_id === earlier?.run_id
-    );
-    const canMerge = branch !== undefined && branchCommit !== undefined && completed !== undefined &&
-      markedMerged === undefined && (canRetry || approval === "available");
+    const recordedForCurrent = run.target_id === target?.id && (run.run_id === latestRun?.run_id || notice !== undefined);
+    const canMerge = branch !== undefined && branchCommit !== undefined && markedMerged === undefined &&
+      verificationCanMerge(run, recordedForCurrent, earlier?.run_id);
     const deferredProposals = new Set(workspace.designing.flatMap(({ change_id, request_revision, deferral }) =>
       deferral !== undefined && request_revision !== undefined ? [changeRevisionKey({ change_id, request_revision })] : []));
     const waitingProposal = workspace.ready_proposals.find((proposal) => !deferredProposals.has(changeRevisionKey(proposal)));
     const checkableTarget = targetProgress !== undefined && targetProgress.target.id === history.current_target_id &&
       assembledCommit !== undefined && !targetProgress.paused && targetProgress.setup.progress.state === "ready" &&
-      latestRun?.state !== "running" ? targetProgress.target.id : undefined;
+      latestRun?.state !== "running" && (!completed?.missing_required_tests.length || targetProgress.target.id !== run.target_id)
+      ? targetProgress.target.id : undefined;
     const currentResult = target?.id !== undefined && target.id === history.current_target_id ? buildVerdict : undefined;
-    const repairingCurrentTarget = completed === undefined && markedMerged === undefined &&
+    const repairingCurrentTarget = !passed && markedMerged === undefined &&
       openBuild !== undefined && target?.id === run.target_id && building;
     const builderServices = team.roles.flatMap((item) =>
       item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
@@ -418,12 +418,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
       latestRun?.state === "running";
-    const liveTrial: VerdictLiveTrial | undefined = completed === undefined || markedMerged !== undefined ? undefined : {
+    const liveTrial: VerdictLiveTrial | undefined = !completed?.report.passed || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
       builderServices,
       checking: trialChecking,
-      verified: true,
+      verified: passed,
       pending: companionState.trialPending || disabled,
       error: trialMatchesRun ? (companionState.trialActionError ?? companionState.trialReadError) : undefined,
       notice: trialMatchesRun ? companionState.trialNotice : undefined,
@@ -485,11 +485,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary }, { kind: "verdict" });
         }}
         onMerge={!canMerge ? undefined : (review) => onMergeVerdict(
-          approval === "recorded" ? "merge_change" : "approve_and_merge",
+          run.review.approval.state === "recorded" ? "merge_change" : "approve_and_merge",
           { change_id: run.change_id, run_id: run.run_id, review_id: review.id },
           at,
         )}
-        previous={completed !== undefined || earlierRun === undefined || earlier === undefined || branch === undefined ||
+        previous={passed || earlierRun === undefined || earlier === undefined || branch === undefined ||
           branchCommit === undefined ? undefined : {
           agreements: earlierRun.agreements,
           runID: earlier.run_id,

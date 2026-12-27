@@ -13,6 +13,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
 )
 
 type (
@@ -92,6 +93,43 @@ func (s *StoryContextState) UnmarshalJSON(raw []byte) error {
 		return fmt.Errorf("unknown Story context state %q", state)
 	}
 	return nil
+}
+
+// MissingStoryTests compares a completed project suite's public declaration
+// with the finished flows of the accepted Story. Unfinished runs and suites
+// without a known mapping have no missing-test decision. A cleanup replay uses
+// verification already authorized at landing. An invalid saved Story cannot
+// establish coverage.
+func (r Run) MissingStoryTests() ([]designeval.StoryScenario, error) {
+	if r.State.Kind != StateCompleted || r.Request.Plan.Tests != verify.TestsWritten ||
+		r.Request.StoryContext.State != StoryRecorded || r.Request.ReplaysRunID != "" {
+		return nil, nil
+	}
+	required, _, err := designeval.StoryScenarios(r.Request.StoryContext.Stories)
+	if err != nil || len(required) == 0 {
+		return nil, err
+	}
+	declared := make(map[string]struct{}, len(r.State.Report.Suite.Scenarios))
+	for _, scenario := range r.State.Report.Suite.Scenarios {
+		if !scenario.Holdout {
+			declared[scenario.ID] = struct{}{}
+		}
+	}
+	return slices.DeleteFunc(required, func(test designeval.StoryScenario) bool {
+		_, found := declared[test.Scenario]
+		return found
+	}), nil
+}
+
+// Passed reports whether the saved run's suite passed and its declaration
+// covers the required public Story tests where the project has a mapping.
+// The original report's verdict remains evidence about its own declaration.
+func (r Run) Passed() bool {
+	if r.State.Kind != StateCompleted || !r.State.Report.Passed {
+		return false
+	}
+	missing, err := r.MissingStoryTests()
+	return err == nil && len(missing) == 0
 }
 
 // UnmarshalJSON decodes explicitly present context at the storage boundary.

@@ -19169,6 +19169,10 @@ type GetBuildResultVerificationAttemptTransport struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*GetBuildResultVerificationFailureTransport `json:"failure_reasons"`
+	// Number of required public Story scenarios the suite did not declare.
+	// Returned only when the completed report omitted one or more known
+	// requirements.
+	MissingRequiredTestCount *int `json:"missing_required_test_count,omitempty"`
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
 	StartupFailure *GetBuildResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
@@ -19234,6 +19238,11 @@ func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVer
 			if err2 := ValidateGetBuildResultVerificationFailureTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.MissingRequiredTestCount != nil {
+		if *value.MissingRequiredTestCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.missing_required_test_count", *value.MissingRequiredTestCount, 1, true))
 		}
 	}
 	if value.StartupFailure != nil {
@@ -27028,6 +27037,28 @@ func ValidateGetVerificationResultBuilderVerificationReportTransport(value *GetV
 	return err
 }
 
+// GetVerificationResultMissingStoryTestTransport stores JSON fields until they have been validated.
+type GetVerificationResultMissingStoryTestTransport struct {
+	// Story that contains the finished flow.
+	Story *string `json:"story"`
+	// Key of the finished flow in that Story.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateGetVerificationResultMissingStoryTestTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultMissingStoryTestTransport(value *GetVerificationResultMissingStoryTestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	return err
+}
+
 // GetVerificationResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
 type GetVerificationResultOperatorEvaluatorTestsTransport struct {
 }
@@ -27221,6 +27252,9 @@ type GetVerificationResultVerificationCompletedTransport struct {
 	Environment *string `json:"environment"`
 	// The builder view of the report.
 	Report *GetVerificationResultBuilderVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required public scenarios the suite did not
+	// declare. Empty when no known requirement is missing.
+	MissingRequiredTests []*GetVerificationResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
 // ValidateGetVerificationResultVerificationCompletedTransport checks decoded JSON before it becomes a service value.
@@ -27237,9 +27271,19 @@ func ValidateGetVerificationResultVerificationCompletedTransport(value *GetVerif
 	if value.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
+	if value.MissingRequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
+	}
 	if value.Report != nil {
 		if err2 := ValidateGetVerificationResultBuilderVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.MissingRequiredTests {
+		if e != nil {
+			if err2 := ValidateGetVerificationResultMissingStoryTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -28590,6 +28634,28 @@ func ValidateListVerificationsResultBuilderVerificationReportTransport(value *Li
 	return err
 }
 
+// ListVerificationsResultMissingStoryTestTransport stores JSON fields until they have been validated.
+type ListVerificationsResultMissingStoryTestTransport struct {
+	// Story that contains the finished flow.
+	Story *string `json:"story"`
+	// Key of the finished flow in that Story.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateListVerificationsResultMissingStoryTestTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultMissingStoryTestTransport(value *ListVerificationsResultMissingStoryTestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	return err
+}
+
 // ListVerificationsResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
 type ListVerificationsResultOperatorEvaluatorTestsTransport struct {
 }
@@ -28671,6 +28737,9 @@ type ListVerificationsResultVerificationCompletedTransport struct {
 	Environment *string `json:"environment"`
 	// The builder view of the report.
 	Report *ListVerificationsResultBuilderVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required public scenarios the suite did not
+	// declare. Empty when no known requirement is missing.
+	MissingRequiredTests []*ListVerificationsResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
 // ValidateListVerificationsResultVerificationCompletedTransport checks decoded JSON before it becomes a service value.
@@ -28687,9 +28756,19 @@ func ValidateListVerificationsResultVerificationCompletedTransport(value *ListVe
 	if value.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
+	if value.MissingRequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
+	}
 	if value.Report != nil {
 		if err2 := ValidateListVerificationsResultBuilderVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.MissingRequiredTests {
+		if e != nil {
+			if err2 := ValidateListVerificationsResultMissingStoryTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -38080,6 +38159,28 @@ func ValidateReviewVerificationResultEarlyAgreementReviewTransport(value *Review
 	return err
 }
 
+// ReviewVerificationResultMissingStoryTestTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultMissingStoryTestTransport struct {
+	// Story that contains the finished flow.
+	Story *string `json:"story"`
+	// Key of the finished flow in that Story.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateReviewVerificationResultMissingStoryTestTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultMissingStoryTestTransport(value *ReviewVerificationResultMissingStoryTestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	return err
+}
+
 // ReviewVerificationResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
 type ReviewVerificationResultOperatorEvaluatorTestsTransport struct {
 }
@@ -39202,6 +39303,9 @@ type ReviewVerificationResultVerificationCompletedTransport struct {
 	Environment *string `json:"environment"`
 	// The builder view of the report.
 	Report *ReviewVerificationResultBuilderVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required public scenarios the suite did not
+	// declare. Empty when no known requirement is missing.
+	MissingRequiredTests []*ReviewVerificationResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
 // ValidateReviewVerificationResultVerificationCompletedTransport checks decoded JSON before it becomes a service value.
@@ -39218,9 +39322,19 @@ func ValidateReviewVerificationResultVerificationCompletedTransport(value *Revie
 	if value.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
+	if value.MissingRequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
+	}
 	if value.Report != nil {
 		if err2 := ValidateReviewVerificationResultBuilderVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.MissingRequiredTests {
+		if e != nil {
+			if err2 := ValidateReviewVerificationResultMissingStoryTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -44073,6 +44187,28 @@ func ValidateVerifyChangeResultBuilderVerificationReportTransport(value *VerifyC
 	return err
 }
 
+// VerifyChangeResultMissingStoryTestTransport stores JSON fields until they have been validated.
+type VerifyChangeResultMissingStoryTestTransport struct {
+	// Story that contains the finished flow.
+	Story *string `json:"story"`
+	// Key of the finished flow in that Story.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateVerifyChangeResultMissingStoryTestTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultMissingStoryTestTransport(value *VerifyChangeResultMissingStoryTestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	return err
+}
+
 // VerifyChangeResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
 type VerifyChangeResultOperatorEvaluatorTestsTransport struct {
 }
@@ -44266,6 +44402,9 @@ type VerifyChangeResultVerificationCompletedTransport struct {
 	Environment *string `json:"environment"`
 	// The builder view of the report.
 	Report *VerifyChangeResultBuilderVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required public scenarios the suite did not
+	// declare. Empty when no known requirement is missing.
+	MissingRequiredTests []*VerifyChangeResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
 // ValidateVerifyChangeResultVerificationCompletedTransport checks decoded JSON before it becomes a service value.
@@ -44282,9 +44421,19 @@ func ValidateVerifyChangeResultVerificationCompletedTransport(value *VerifyChang
 	if value.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
+	if value.MissingRequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
+	}
 	if value.Report != nil {
 		if err2 := ValidateVerifyChangeResultBuilderVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.MissingRequiredTests {
+		if e != nil {
+			if err2 := ValidateVerifyChangeResultMissingStoryTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -83454,6 +83603,42 @@ func encodeMigrationAvailableToGetBriefResultMigrationAvailableTransport(v *high
 	return res
 }
 
+func encodeMissingStoryTestToGetVerificationResultMissingStoryTestTransport(v *highbay.MissingStoryTest) *GetVerificationResultMissingStoryTestTransport {
+	res := &GetVerificationResultMissingStoryTestTransport{
+		Story:   &v.Story,
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeMissingStoryTestToListVerificationsResultMissingStoryTestTransport(v *highbay.MissingStoryTest) *ListVerificationsResultMissingStoryTestTransport {
+	res := &ListVerificationsResultMissingStoryTestTransport{
+		Story:   &v.Story,
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeMissingStoryTestToReviewVerificationResultMissingStoryTestTransport(v *highbay.MissingStoryTest) *ReviewVerificationResultMissingStoryTestTransport {
+	res := &ReviewVerificationResultMissingStoryTestTransport{
+		Story:   &v.Story,
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeMissingStoryTestToVerifyChangeResultMissingStoryTestTransport(v *highbay.MissingStoryTest) *VerifyChangeResultMissingStoryTestTransport {
+	res := &VerifyChangeResultMissingStoryTestTransport{
+		Story:   &v.Story,
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
 func encodeModelConnectionToGetLiveTargetResultModelConnectionTransport(v *highbay.ModelConnection) *GetLiveTargetResultModelConnectionTransport {
 	res := &GetLiveTargetResultModelConnectionTransport{}
 	var connectionValue GetLiveTargetResultModelEndpointTransport
@@ -95349,11 +95534,12 @@ func encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport(v *
 
 func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v *highbay.VerificationAttempt) *GetBuildResultVerificationAttemptTransport {
 	res := &GetBuildResultVerificationAttemptTransport{
-		Number:        &v.Number,
-		RunID:         &v.RunID,
-		State:         &v.State,
-		InputsCurrent: &v.InputsCurrent,
-		AcceptedAt:    &v.AcceptedAt,
+		Number:                   &v.Number,
+		MissingRequiredTestCount: v.MissingRequiredTestCount,
+		RunID:                    &v.RunID,
+		State:                    &v.State,
+		InputsCurrent:            &v.InputsCurrent,
+		AcceptedAt:               &v.AcceptedAt,
 	}
 	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
@@ -95398,11 +95584,12 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v *hi
 
 func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v *highbay.VerificationAttempt) *GetBuildResultVerificationAttemptTransport {
 	res := &GetBuildResultVerificationAttemptTransport{
-		Number:        &v.Number,
-		RunID:         &v.RunID,
-		State:         &v.State,
-		InputsCurrent: &v.InputsCurrent,
-		AcceptedAt:    &v.AcceptedAt,
+		Number:                   &v.Number,
+		MissingRequiredTestCount: v.MissingRequiredTestCount,
+		RunID:                    &v.RunID,
+		State:                    &v.State,
+		InputsCurrent:            &v.InputsCurrent,
+		AcceptedAt:               &v.AcceptedAt,
 	}
 	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
@@ -95509,6 +95696,14 @@ func encodeVerificationCompletedToGetVerificationResultVerificationCompletedTran
 		Environment: &v.Environment,
 	}
 	res.Report = encodeBuilderVerificationReportToGetVerificationResultBuilderVerificationReportTransport(v.Report)
+	res.MissingRequiredTests = make([]*GetVerificationResultMissingStoryTestTransport, len(v.MissingRequiredTests))
+	for i, val := range v.MissingRequiredTests {
+		if val == nil {
+			res.MissingRequiredTests[i] = nil
+			continue
+		}
+		res.MissingRequiredTests[i] = encodeMissingStoryTestToGetVerificationResultMissingStoryTestTransport(val)
+	}
 
 	return res
 }
@@ -95519,6 +95714,14 @@ func encodeVerificationCompletedToListVerificationsResultVerificationCompletedTr
 		Environment: &v.Environment,
 	}
 	res.Report = encodeBuilderVerificationReportToListVerificationsResultBuilderVerificationReportTransport(v.Report)
+	res.MissingRequiredTests = make([]*ListVerificationsResultMissingStoryTestTransport, len(v.MissingRequiredTests))
+	for i, val := range v.MissingRequiredTests {
+		if val == nil {
+			res.MissingRequiredTests[i] = nil
+			continue
+		}
+		res.MissingRequiredTests[i] = encodeMissingStoryTestToListVerificationsResultMissingStoryTestTransport(val)
+	}
 
 	return res
 }
@@ -95529,6 +95732,14 @@ func encodeVerificationCompletedToReviewVerificationResultVerificationCompletedT
 		Environment: &v.Environment,
 	}
 	res.Report = encodeBuilderVerificationReportToReviewVerificationResultBuilderVerificationReportTransport(v.Report)
+	res.MissingRequiredTests = make([]*ReviewVerificationResultMissingStoryTestTransport, len(v.MissingRequiredTests))
+	for i, val := range v.MissingRequiredTests {
+		if val == nil {
+			res.MissingRequiredTests[i] = nil
+			continue
+		}
+		res.MissingRequiredTests[i] = encodeMissingStoryTestToReviewVerificationResultMissingStoryTestTransport(val)
+	}
 
 	return res
 }
@@ -95539,6 +95750,14 @@ func encodeVerificationCompletedToVerifyChangeResultVerificationCompletedTranspo
 		Environment: &v.Environment,
 	}
 	res.Report = encodeBuilderVerificationReportToVerifyChangeResultBuilderVerificationReportTransport(v.Report)
+	res.MissingRequiredTests = make([]*VerifyChangeResultMissingStoryTestTransport, len(v.MissingRequiredTests))
+	for i, val := range v.MissingRequiredTests {
+		if val == nil {
+			res.MissingRequiredTests[i] = nil
+			continue
+		}
+		res.MissingRequiredTests[i] = encodeMissingStoryTestToVerifyChangeResultMissingStoryTestTransport(val)
+	}
 
 	return res
 }

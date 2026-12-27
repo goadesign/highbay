@@ -11,6 +11,9 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// requiredStoryVerification explains why a suite result cannot support approval.
+const requiredStoryVerification = "This run did not cover the required Story tests. The build needs updated tests before approval."
+
 // approvalTarget selects the exact published target of a passing run. An
 // earlier target is eligible only if all of its agreements still form a
 // prefix of the newest accepted target. The caller holds c.mu.
@@ -78,6 +81,9 @@ func (c *ControlPlane) approvalTarget(
 	}
 	if err := c.checkApprovalTestBinding(*build, target, target.ID == newest.ID, req.Plan); err != nil {
 		return publishedBuildTarget{}, err
+	}
+	if !run.Passed() {
+		return publishedBuildTarget{}, genhighbay.MakeUnprocessable(errors.New(requiredStoryVerification))
 	}
 	_, fixes, err := c.targetWaitingProposals(state, target.buildTarget)
 	if err != nil {

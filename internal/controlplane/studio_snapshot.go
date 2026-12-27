@@ -701,8 +701,7 @@ func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error
 // in Current design and in the workspace overview that opens it.
 func designCommitVerified(owner, commit string, latest map[string]verifyrun.Run, records []storedChangeCard) bool {
 	for _, run := range latest {
-		if run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed &&
-			run.Request.Plan.CandidateCommit == commit {
+		if run.Request.Plan.CandidateCommit == commit && run.Passed() {
 			return true
 		}
 	}

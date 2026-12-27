@@ -17843,6 +17843,9 @@ type VerificationCompletedResponseBody struct {
 	Environment *string `form:"environment,omitempty" json:"environment,omitempty" xml:"environment,omitempty"`
 	// The builder view of the report.
 	Report *BuilderVerificationReportResponseBody `form:"report,omitempty" json:"report,omitempty" xml:"report,omitempty"`
+	// Finished Story flows whose required public scenarios the suite did not
+	// declare. Empty when no known requirement is missing.
+	MissingRequiredTests []*MissingStoryTestResponseBody `form:"missing_required_tests,omitempty" json:"missing_required_tests,omitempty" xml:"missing_required_tests,omitempty"`
 }
 
 // BuilderVerificationReportResponseBody is used to define fields on response
@@ -17899,6 +17902,14 @@ type VerificationCheckResponseBody struct {
 	Passed *bool `form:"passed,omitempty" json:"passed,omitempty" xml:"passed,omitempty"`
 	// Why the check failed; empty when it passed.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
+}
+
+// MissingStoryTestResponseBody is used to define fields on response body types.
+type MissingStoryTestResponseBody struct {
+	// Story that contains the finished flow.
+	Story *string `form:"story,omitempty" json:"story,omitempty" xml:"story,omitempty"`
+	// Key of the finished flow in that Story.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 }
 
 // VerificationNotCompletedResponseBody is used to define fields on response
@@ -19348,6 +19359,10 @@ type VerificationAttemptResponseBody struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons,omitempty" json:"failure_reasons,omitempty" xml:"failure_reasons,omitempty"`
+	// Number of required public Story scenarios the suite did not declare.
+	// Returned only when the completed report omitted one or more known
+	// requirements.
+	MissingRequiredTestCount *int `form:"missing_required_test_count,omitempty" json:"missing_required_test_count,omitempty" xml:"missing_required_test_count,omitempty"`
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
 	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
@@ -90272,9 +90287,19 @@ func ValidateVerificationCompletedResponseBody(body *VerificationCompletedRespon
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
+	if body.MissingRequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
+	}
 	if body.Report != nil {
 		if err2 := validateBuilderVerificationReportResponseBody(body.Report, "body.report"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.MissingRequiredTests {
+		if e != nil {
+			if err2 := validateMissingStoryTestResponseBody(e, "body.missing_required_tests[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -90292,9 +90317,19 @@ func validateVerificationCompletedResponseBody(body *VerificationCompletedRespon
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", path))
 	}
+	if body.MissingRequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", path))
+	}
 	if body.Report != nil {
 		if err2 := validateBuilderVerificationReportResponseBody(body.Report, path+".report"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.MissingRequiredTests {
+		if e != nil {
+			if err2 := validateMissingStoryTestResponseBody(e, path+".missing_required_tests[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -90477,6 +90512,30 @@ func validateVerificationCheckResponseBody(body *VerificationCheckResponseBody, 
 	}
 	if body.Passed == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("passed", path))
+	}
+	return
+}
+
+// ValidateMissingStoryTestResponseBody runs the validations defined on
+// MissingStoryTest
+func ValidateMissingStoryTestResponseBody(body *MissingStoryTestResponseBody) (err error) {
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	return
+}
+
+// validateMissingStoryTestResponseBody checks MissingStoryTest and reports
+// errors using the path supplied by its caller
+func validateMissingStoryTestResponseBody(body *MissingStoryTestResponseBody, path string) (err error) {
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", path))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", path))
 	}
 	return
 }
@@ -96825,6 +96884,11 @@ func ValidateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 			}
 		}
 	}
+	if body.MissingRequiredTestCount != nil {
+		if *body.MissingRequiredTestCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.missing_required_test_count", *body.MissingRequiredTestCount, 1, true))
+		}
+	}
 	if body.StartupFailure != nil {
 		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, "body.startup_failure"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -96905,6 +96969,11 @@ func validateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 			if err2 := validateVerificationFailureResponseBody(e, path+".failure_reasons[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.MissingRequiredTestCount != nil {
+		if *body.MissingRequiredTestCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".missing_required_test_count", *body.MissingRequiredTestCount, 1, true))
 		}
 	}
 	if body.StartupFailure != nil {

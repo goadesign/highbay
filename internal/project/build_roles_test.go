@@ -107,6 +107,42 @@ func TestBuildRegistrationNeverCallsHerdrCore(t *testing.T) {
 	assert.Zero(t, fakes.core.dials, "registration must never dial herdr-core")
 }
 
+// TestAddTesterKeepsBuilderRegistration exercises the current-target check
+// and verifies repeated Tester registration leaves the Builder untouched.
+func TestAddTesterKeepsBuilderRegistration(t *testing.T) {
+	state := testState(t)
+	fakes, deps := fixtureTeam(t.Context())
+	server, err := NewServer(state, func() {}, deps)
+	require.NoError(t, err)
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, "")))
+	builder := teamName("builder", state.Record.ID)
+	before := state.Record.Agents[builder]
+	credential, err := os.ReadFile(state.AgentFile(builder))
+	require.NoError(t, err)
+
+	current := &genhighbay.BuildTarget{ID: "current-target"}
+	server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
+		return controlplane.TeamAssignments{Target: current}, nil
+	})
+	supplied := controlplane.TestWriterForTarget{TargetID: "earlier-target", TestWriterFolder: t.TempDir()}
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, server.RegisterBuildRoles(t.Context(), supplied), &changed)
+	assert.Equal(t, current.ID, changed.Target.ID)
+	assert.Len(t, state.Record.Agents, 1)
+
+	supplied.TargetID = current.ID
+	for range 2 {
+		require.NoError(t, server.RegisterBuildRoles(t.Context(), supplied))
+	}
+	after, err := os.ReadFile(state.AgentFile(builder))
+	require.NoError(t, err)
+	assert.Equal(t, before, state.Record.Agents[builder])
+	assert.Equal(t, credential, after)
+	assert.Equal(t, supplied.TestWriterFolder, state.Record.Agents[teamName("test_writer", state.Record.ID)].Folder)
+	assert.Len(t, state.Record.Agents, 2)
+	assert.Zero(t, fakes.core.dials)
+}
+
 // TestBuildRegistrationRejectsInvalidConstructedFolders checks all inputs before registry or host effects.
 func TestBuildRegistrationRejectsInvalidConstructedFolders(t *testing.T) {
 	state := testState(t)

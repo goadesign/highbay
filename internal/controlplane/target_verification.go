@@ -139,7 +139,7 @@ func (c *ControlPlane) ListTargetVerifications(
 		list.Runs = append(list.Runs, statusResult(run.Request, run.State, inputsCurrent, nil))
 		if current != nil && list.MergeablePreviousTarget == nil &&
 			run.Request.StoryContext.TargetID != string(*list.CurrentTargetID) &&
-			run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
+			run.Passed() {
 			target, err := c.approvalTarget(principal.ID, builds, run)
 			switch {
 			case err == nil:

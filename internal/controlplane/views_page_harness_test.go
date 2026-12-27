@@ -516,7 +516,7 @@ func passedRun(card *genhighbay.ChangeCard, runID, commit, digest string) *genhi
 		CandidateCommit: commit, SuiteCommit: strings.Repeat("2", 40), AcceptedAt: "2026-10-31T12:34:56.123Z",
 		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		State: genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
-			SuiteID: "orders_acceptance", Environment: "sim",
+			SuiteID: "orders_acceptance", Environment: "sim", MissingRequiredTests: []*genhighbay.MissingStoryTest{},
 			Report: &genhighbay.BuilderVerificationReport{
 				ReportDigest: digest, Passed: true,
 				Counts: &genhighbay.VerificationCounts{Required: 2, Passed: 2},

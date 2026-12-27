@@ -784,24 +784,25 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 }
 
 // latestVerification reduces a run to the state the change list shows; a
-// completed run reports its report's verdict. It relies on verifyrun
+// completed run reports whether the suite checked the required Story tests
+// and passed. It relies on verifyrun
 // reporting only the three kinds below: no encoder between here and the
 // caller checks the state against the design's values.
 func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.VerificationRunSummary {
 	return &genhighbay.VerificationRunSummary{
-		RunID: run.Request.RunID, State: verificationRunOutcome(run.State), InputsCurrent: inputsCurrent,
+		RunID: run.Request.RunID, State: verificationRunOutcome(run), InputsCurrent: inputsCurrent,
 		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
 		Progress:   verificationProgress(run.State),
 	}
 }
 
 // verificationRunOutcome reduces the run's observed state to its displayable outcome.
-func verificationRunOutcome(run verifyrun.State) string {
-	switch run.Kind {
+func verificationRunOutcome(run verifyrun.Run) string {
+	switch run.State.Kind {
 	case verifyrun.StateRunning:
 		return "running"
 	case verifyrun.StateCompleted:
-		if run.Report.Passed {
+		if run.Passed() {
 			return "passed"
 		}
 		return "failed"

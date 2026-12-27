@@ -200,7 +200,7 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
 	if dedupeCurrent {
-		exists, existsErr := c.hasCurrentVerificationRunLocked(principal, current)
+		exists, _, existsErr := c.currentVerificationRunsLocked(principal, current)
 		if existsErr != nil {
 			return nil, false, existsErr
 		}
@@ -242,6 +242,7 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		c.mu.Lock()
 		if latest, found, loadErr := c.cards.loadOpenBuild(); loadErr == nil && found &&
 			latest.ChangeID == current.ChangeID && latest.StartedAt.Equal(current.StartedAt) &&
+			sameAcceptedTarget(latest, current) && latest.AssembledCommit == candidate &&
 			latest.AutoVerifyFailure != nil {
 			latest.AutoVerifyFailure = nil
 			if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
@@ -251,46 +252,81 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		c.mu.Unlock()
 	}
 	notifyAssignmentsChanged(c.cards.assignmentsChanged)
-	go notifyVerificationExit(c.serverCtx, c.cards.assignmentsChanged, supervisor.Exited)
+	go c.notifyVerificationExit(supervisor.Exited, current.existingSuiteCommit() != "")
 	return statusResult(req, supervisor.Accepted, inputsCurrent, nil), false, nil
 }
 
-// notifyVerificationExit prompts the team to reread the run after its
-// supervisor exits. Stopping the project server leaves the detached run alive.
-func notifyVerificationExit(ctx context.Context, changed chan<- struct{}, exited <-chan struct{}) {
+// notifyVerificationExit reconciles the completed run with the open build
+// and prompts the team to reread. A detached run can finish after shutdown.
+func (c *ControlPlane) notifyVerificationExit(exited <-chan struct{}, reusedSuite bool) {
 	select {
-	case <-ctx.Done():
+	case <-c.serverCtx.Done():
 	case <-exited:
-		notifyAssignmentsChanged(changed)
+		notifyAssignmentsChanged(c.cards.assignmentsChanged)
+		if reusedSuite {
+			c.scheduleAutoVerification()
+		}
 	}
 }
 
-// hasCurrentVerificationRunLocked reports whether any verification run for
-// current's exact inputs already exists on disk. Callers must hold c.mu.RLock.
-func (c *ControlPlane) hasCurrentVerificationRunLocked(principal Principal, current buildFile) (bool, error) {
+// currentVerificationRunsLocked reports whether verification exists for the
+// exact current inputs. It also names the latest run that proves the reused
+// suite omitted required tests, when no competing run is active.
+// Callers hold c.mu.
+func (c *ControlPlane) currentVerificationRunsLocked(
+	principal Principal, current buildFile,
+) (bool, string, error) {
 	if c.runsDir == "" {
-		return false, nil
+		return false, "", nil
 	}
-	// A damaged run cannot prove a current run exists, so only readable
-	// runs take part in the dedup check.
-	runs, _, err := verifyrun.List(c.runsDir, principal.ID, current.ChangeID)
+	runs, damaged, err := verifyrun.List(c.runsDir, principal.ID, current.ChangeID)
 	if err != nil {
-		return false, fmt.Errorf("read verification runs before automatic verification: %w", err)
+		return false, "", fmt.Errorf("read verification runs before automatic verification: %w", err)
 	}
-	for _, existing := range runs {
-		if existing.Request.Plan.RequestRevision != current.RequestRevision ||
-			existing.Request.AcceptedAt.Before(current.StartedAt) {
+	exists, missingTestsRunID, err := c.currentVerificationDecision(principal, current, runs)
+	if missingTestsRunID != "" && targetLatestUnknown(runs, damaged, current) {
+		return exists, "", nil
+	}
+	return exists, missingTestsRunID, err
+}
+
+// currentVerificationDecision uses runs in newest-first order. Approval
+// requires the latest run for the target, so an older pass cannot hide an
+// omission in the latest result. A running attempt can still finish.
+func (c *ControlPlane) currentVerificationDecision(
+	principal Principal, current buildFile, runs []verifyrun.Run,
+) (bool, string, error) {
+	record, found, err := c.cards.load(current.ChangeID)
+	if err != nil || !found || record.owner != principal.ID {
+		return false, "", err
+	}
+	var latest *verifyrun.Run
+	reusing := current.existingSuiteCommit() != ""
+	for i := range runs {
+		existing := &runs[i]
+		if existing.Request.ChangeID != current.ChangeID ||
+			existing.Request.Plan.RequestRevision != current.RequestRevision ||
+			existing.Request.AcceptedAt.Before(current.StartedAt) || existing.Request.ReplaysRunID != "" {
 			continue
 		}
-		cur, curErr := c.currentVerificationInputs(principal, current.ChangeID, existing.Request)
-		if curErr != nil {
-			return false, curErr
+		if !c.verificationInputsCurrent(record, current, true, existing.Request) {
+			continue
 		}
-		if cur {
-			return true, nil
+		if !reusing || existing.State.Kind == verifyrun.StateRunning {
+			return true, "", nil
+		}
+		if latest == nil {
+			latest = existing
 		}
 	}
-	return false, nil
+	if latest == nil {
+		return false, "", nil
+	}
+	missing, err := latest.MissingStoryTests()
+	if err != nil || len(missing) == 0 {
+		return true, "", err
+	}
+	return true, latest.Request.RunID, nil
 }
 
 // checkVerificationCandidate applies the same Git checks that the candidate is
@@ -707,9 +743,10 @@ func statusResult(
 		})
 	case verifyrun.StateCompleted:
 		res.State = genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
-			SuiteID:     state.Report.Binding.SuiteID,
-			Environment: state.Report.Binding.Environment,
-			Report:      builderReport(state.Report.ForBuilders()),
+			SuiteID:              state.Report.Binding.SuiteID,
+			Environment:          state.Report.Binding.Environment,
+			Report:               builderReport(state.Report.ForBuilders()),
+			MissingRequiredTests: missingStoryTestResults(verifyrun.Run{Request: req, State: state}),
 		})
 	case verifyrun.StateNotCompleted:
 		stopped := &genhighbay.VerificationNotCompleted{

@@ -89,6 +89,8 @@ const (
 	buildTargetSetAside buildTargetCause = "set_aside"
 	// buildTargetCheckAgain starts fresh checks after an earlier merge.
 	buildTargetCheckAgain buildTargetCause = "check_again"
+	// buildTargetStoryTests keeps a checked candidate and replaces its inadequate suite.
+	buildTargetStoryTests buildTargetCause = "story_tests"
 )
 
 // newestAcceptedTarget selects the identity to compare against a person's next
@@ -359,12 +361,23 @@ func validateBuildTargets(build buildFile) error {
 	}
 	ids := make(map[string]struct{}, len(build.Targets)+len(build.PendingTargets))
 	var predecessor string
-	for _, target := range build.Targets {
+	for i, target := range build.Targets {
 		if !commitIDPattern.MatchString(target.BaseCommit) {
 			return errors.New("a published build target has an invalid base commit")
 		}
 		if err := validateBuildTargetInputs(target.buildTarget, ids); err != nil {
 			return err
+		}
+		if target.Cause == buildTargetStoryTests {
+			if i == 0 || target.UsesExistingSuite {
+				return errors.New("a replacement suite must follow the target that used committed tests")
+			}
+			previous := build.Targets[i-1]
+			if !previous.UsesExistingSuite || target.BaseCommit != previous.BaseCommit ||
+				target.DesignCommit != previous.DesignCommit || target.ProjectCommit != previous.ProjectCommit ||
+				target.ProjectBranch != previous.ProjectBranch || !slices.Equal(target.Agreements, previous.Agreements) {
+				return errors.New("a replacement suite must keep the preceding target's agreements and base")
+			}
 		}
 		predecessor = target.ID
 	}
@@ -381,6 +394,9 @@ func validateBuildTargets(build buildFile) error {
 	for _, target := range build.PendingTargets {
 		if target.PredecessorID != predecessor {
 			return errors.New("a pending build target does not follow the preceding target")
+		}
+		if target.Cause == buildTargetStoryTests {
+			return errors.New("a replacement suite must use an already published base")
 		}
 		if err := validateBuildTargetInputs(target.buildTarget, ids); err != nil {
 			return err
@@ -419,7 +435,7 @@ func validateBuildTargetInputs(target buildTarget, ids map[string]struct{}) erro
 	}
 	switch target.Cause {
 	case buildTargetAgreement, buildTargetDependencies, buildTargetProjectMoved, buildTargetSetAside,
-		buildTargetCheckAgain:
+		buildTargetCheckAgain, buildTargetStoryTests:
 		return nil
 	default:
 		return fmt.Errorf("a build target records an unknown cause %q", target.Cause)

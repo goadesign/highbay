@@ -912,6 +912,7 @@ func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
 		var found bool
 		var recErr error
 		var alreadyExists bool
+		var missingTestsRunID string
 		var existsErr error
 		if curErr == nil && hasCurrent {
 			record, found, recErr = c.cards.load(loaded.ChangeID)
@@ -919,7 +920,8 @@ func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
 		if curErr == nil && recErr == nil && hasCurrent && found && record.owner != "" &&
 			c.usableBuild(loaded) && readyForAutoVerification(loaded, c.storedEvaluator()) &&
 			(loaded.AutoVerifyFailure == nil || loaded.AutoVerifyFailure.AssembledCommit != loaded.AssembledCommit) {
-			alreadyExists, existsErr = c.hasCurrentVerificationRunLocked(Principal{ID: record.owner, Kind: CallerUser}, loaded)
+			principal := Principal{ID: record.owner, Kind: CallerUser}
+			alreadyExists, missingTestsRunID, existsErr = c.currentVerificationRunsLocked(principal, loaded)
 		}
 		c.mu.RUnlock()
 		if curErr != nil || recErr != nil || existsErr != nil {
@@ -935,6 +937,14 @@ func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
 			return
 		}
 		if loaded.AutoVerifyFailure != nil && loaded.AutoVerifyFailure.AssembledCommit == loaded.AssembledCommit {
+			return
+		}
+		if missingTestsRunID != "" {
+			principal := Principal{ID: record.owner, Kind: CallerUser}
+			if err := c.prepareMissingStoryTests(ctx, principal, loaded, missingTestsRunID); err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "prepare missing Story tests")
+			}
 			return
 		}
 		if alreadyExists {
@@ -967,7 +977,7 @@ func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
 	c.mu.Lock()
 	if latest, ok, loadErr := c.cards.loadOpenBuild(); loadErr == nil && ok &&
 		latest.ChangeID == current.ChangeID && latest.StartedAt.Equal(current.StartedAt) &&
-		latest.AssembledCommit == current.AssembledCommit {
+		latest.AssembledCommit == current.AssembledCommit && sameAcceptedTarget(latest, current) {
 		latest.AutoVerifyFailure = &autoVerifyFailure{
 			AssembledCommit: current.AssembledCommit,
 			Reason:          reason,

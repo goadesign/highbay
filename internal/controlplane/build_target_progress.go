@@ -44,7 +44,7 @@ func (c *ControlPlane) targetProgress(
 		if current {
 			currentRunning = currentRunning || run.State.Kind == verifyrun.StateRunning
 			currentFailed = currentFailed || run.State.Kind == verifyrun.StateNotCompleted ||
-				(run.State.Kind == verifyrun.StateCompleted && !run.State.Report.Passed)
+				(run.State.Kind == verifyrun.StateCompleted && !run.Passed())
 		}
 		causedRepair := run.Request.RunID == build.LastRepairedRunID
 		if latest != nil && (!causedRepair || reviewReady) {
@@ -108,12 +108,17 @@ func buildVerificationAttempt(
 	if err != nil {
 		return nil, err
 	}
+	var missingCount *int
+	if missing, err := run.MissingStoryTests(); err == nil && len(missing) > 0 {
+		missingCount = new(len(missing))
+	}
 	return &genhighbay.VerificationAttempt{
 		Number: number, RunID: run.Request.RunID, TargetID: genhighbay.BuildTargetID(run.Request.StoryContext.TargetID),
-		State: verificationRunOutcome(run.State), InputsCurrent: current, FailureReasons: reasons,
-		AcceptedAt:     run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
-		Progress:       verificationProgress(run.State),
-		StartupFailure: verificationStartupFailureResult(run.State),
+		State: verificationRunOutcome(run), InputsCurrent: current, FailureReasons: reasons,
+		AcceptedAt:               run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+		Progress:                 verificationProgress(run.State),
+		StartupFailure:           verificationStartupFailureResult(run.State),
+		MissingRequiredTestCount: missingCount,
 	}, nil
 }
 
@@ -126,6 +131,19 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 	case verifyrun.StateNotCompleted:
 		return append(reasons, &genhighbay.VerificationFailure{Reason: conciseVerificationReason(run.State.Result.Summary)}), nil
 	case verifyrun.StateCompleted:
+		missing, err := run.MissingStoryTests()
+		if err != nil {
+			return append(reasons, &genhighbay.VerificationFailure{Reason: requiredStoryVerification}), nil
+		}
+		if len(missing) > 0 {
+			for _, test := range missing[:min(len(missing), maxReasons)] {
+				reasons = append(reasons, &genhighbay.VerificationFailure{
+					Reason:  "No test ran for this flow.",
+					FlowKey: &test.Key,
+				})
+			}
+			return reasons, nil
+		}
 		if run.State.Report.Passed {
 			return reasons, nil
 		}
