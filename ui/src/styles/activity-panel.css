@@ -663,7 +663,8 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
   .workspace-activity-panel,
   .workspace-activity-panel[data-quiet] {
     position: sticky;
-    inset-inline: 0;
+    flex: none;
+    inset-inline: auto;
     inset-block-end: 0;
     inline-size: auto;
     border-inline: 0;
