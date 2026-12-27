@@ -219,9 +219,13 @@ func (c *ControlPlane) withDraftSnapshot(
 			c.draftMu.Unlock()
 			if fromProject {
 				revision, entryDir, committed, err = workspace.committedDesign(ctx)
-			} else {
-				revision, err = workspace.projectRevision(ctx)
-				start := list.Start.ProjectCommit
+			} else if start := list.Start.ProjectCommit; start != "" || workspace.started != "" {
+				// The starting commit selects the entry. Resolving its
+				// repository and module needs no read of the live HEAD.
+				revision.commit = workspace.started
+				repoRead, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+				revision.repo, revision.prefix, err = resolveStarterRepo(repoRead, wsDir)
+				cancel()
 				if err == nil && start != "" {
 					entryDir, err = draftEntryAt(ctx, revision.repo, revision.prefix, start)
 				}
