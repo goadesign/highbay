@@ -5,7 +5,7 @@ import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
-import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
+import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox, LinkButton } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
@@ -348,12 +348,14 @@ export function createBriefController(host: BriefControllerHost) {
   ) {
     if (action !== null || !host.canAct()) return;
     const adoption = host.getAdoption();
-    // Only authorize the commit and action shown with this button. Checking
-    // a previous submission never starts design or answers a review.
+    // Only authorize the commit, action, and exact boundary check shown with
+    // this button. Checking a previous submission never starts design or
+    // answers a review.
     if (!state.draft.attempted && (
       adoptionBlocksStart(adoption) || shown?.repository.commit !== adoption?.repository.commit ||
       shown?.next_action !== adoption?.next_action ||
-      (adoption?.next_action === "review_service_imports") !== (decision !== undefined)
+      (adoption?.next_action === "review_service_imports") !== (decision !== undefined) ||
+      (decision !== undefined && decision.importCheckOpID !== adoption?.baseline?.op_id)
     )) return;
     action = state.draft.attempted ? "check" : "submit";
     state.draftMessage = null;
@@ -530,16 +532,32 @@ export function createBriefController(host: BriefControllerHost) {
     const blocked = adoptionBlocksStart(adoption);
     const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
-    const keepReviewedImports = keepImportsAt !== undefined && keepImportsAt === review?.baseline.op_id;
     const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
     const plainGo = strategyRepository?.class === "go";
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const ownerStep = adoption === undefined ? undefined : checkoutOwnerStep(adoption);
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
     const submission = composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds);
-    const startNotice = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds
+    const keepReviewedImports = keepImportsAt !== undefined && keepImportsAt === review?.baseline.op_id &&
+      submission.progress === "start";
+    const keepCount = review?.findings.total ?? 0;
+    const submitLabel = keepReviewedImports
+      ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design"
+      : submission.label;
+    const startNotice: React.ReactNode = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds
       ? undefined
-      : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
+      : keepReviewedImports && review !== undefined
+        ? <>
+          Submitting keeps {keepCount === 1 ? "this boundary exception" : `these ${keepCount} boundary exceptions`} on
+          commit <code title={review.baseline.commit}>{shortCommit(review.baseline.commit)}</code> and blocks new violations.
+        </>
+        : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
+    const startNoticeAction = keepReviewedImports && review !== undefined ? (
+      <LinkButton variant="text" onClick={(event) => host.adoption.openAffectedFiles({
+        kind: "imports", opID: review.baseline.op_id, commit: review.baseline.commit,
+        opening: { kind: "list" }, opener: event.currentTarget,
+      })}>Review affected files</LinkButton>
+    ) : undefined;
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
@@ -569,10 +587,11 @@ export function createBriefController(host: BriefControllerHost) {
         architect={architect}
         savingForRepair={savingForRepair}
         existingRepository={adoption?.repository.commit !== undefined}
-        submitLabel={submission.label}
+        submitLabel={submitLabel}
         submitVariant={submitVariant}
         submittingLabel={submission.submittingLabel}
         startNotice={startNotice}
+        startNoticeAction={startNoticeAction}
         submitHint={submitHint}
         reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}

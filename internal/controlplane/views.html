@@ -13243,6 +13243,32 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  .discover-evidence {
+    display: grid;
+    gap: var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    padding: var(--s4);
+    margin-block: var(--s3) var(--s4);
+    background: var(--surface);
+  }
+  .discover-evidence > .adoption-boundary-review {
+    margin-block-start: 0;
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+  .boundary-review-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .boundary-findings-more {
+    display: flex;
+    align-items: center;
+  }
   .discover-preview {
     display: grid;
     gap: var(--s4);
@@ -13296,11 +13322,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-block: var(--s2);
   }
   @media (max-width: 660px) {
+    .discover-evidence {
+      padding: var(--s3);
+      margin-block: var(--s2) var(--s3);
+    }
     .discover-goals {
       grid-template-columns: minmax(0, 1fr);
     }
     .discover-goals > .ui-button {
-      padding: var(--s4);
+      padding: var(--s3) var(--s4);
     }
   }
 }
@@ -127615,6 +127645,7 @@ submitLabel,
 submitVariant,
 submittingLabel,
 startNotice,
+startNoticeAction,
 submitHint,
 launchOptions,
 onWords,
@@ -127691,7 +127722,11 @@ strategySelector,
 serviceSelector,
 fileError !== null ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { className: "workspace-error", role: "alert", children: fileError }) : null,
 message !== null ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { className: "workspace-error", role: "alert", children: message }) : null,
-startNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { className: "brief-submit-note", id: noticeID, children: startNotice }),
+startNotice === void 0 ? null : startNoticeAction === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { className: "brief-submit-note", id: noticeID, children: startNotice }) : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("p", { className: "brief-submit-note", children: [
+/* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { id: noticeID, children: startNotice }),
+" ",
+startNoticeAction
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "brief-submit", children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(FileInput, { ref: input2, hidden: !0, multiple: !0, onChange: (event) => {
 addFiles(Array.from(event.currentTarget.files ?? [])), event.currentTarget.value = "";
@@ -128492,6 +128527,13 @@ if (normalized === "") return;
 let end = normalized.indexOf(". "), sentence = end === -1 ? normalized : normalized.slice(0, end + 1), capped = sentence.length <= 160 ? sentence : "".concat(sentence.slice(0, 157).replace(/\s+\S*$/, ""), "\u2026"), punctuated = /[.!?…]$/.test(capped) ? capped : "".concat(capped, ".");
 return /^[a-z]+ /.test(punctuated) ? punctuated.charAt(0).toUpperCase() + punctuated.slice(1) : punctuated;
 }
+function prioritizeBoundaryGroups(groups, unowned) {
+if (unowned === void 0 || groups.length <= 1) return groups;
+let index2 = groups.findIndex(
+(group) => group.file === unowned.file || group.policy === "Go files outside a declared service"
+);
+return index2 <= 0 ? groups : [groups[index2], ...groups.slice(0, index2), ...groups.slice(index2 + 1)];
+}
 function ServiceBoundaryReview({
 review,
 continuingRequest,
@@ -128500,6 +128542,7 @@ omitHeading = !1,
 omitCommit = !1,
 statusLine,
 leadInspect = !1,
+previewGroups,
 disabled,
 starting = !1,
 outputOpen,
@@ -128508,7 +128551,7 @@ onNavigate,
 onOpenOutput,
 onOpenFiles
 }) {
-let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions", keepLabel = total === 1 ? "Keep existing exception" : "Keep existing exceptions", keepBusyLabel = total === 1 ? "Confirming exception\u2026" : "Confirming exceptions\u2026", carded = subjectKind !== void 0, [pressed, setPressed] = (0, import_react44.useState)(null), choice = (option, busyLabel) => ({
+let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions", keepLabel = total === 1 ? "Keep existing exception" : "Keep existing exceptions", keepBusyLabel = total === 1 ? "Confirming exception\u2026" : "Confirming exceptions\u2026", carded = subjectKind !== void 0, [pressed, setPressed] = (0, import_react44.useState)(null), [expandedOpID, setExpandedOpID] = (0, import_react44.useState)(null), orderedGroups = prioritizeBoundaryGroups(groups, unowned), canCollapse = previewGroups !== void 0 && orderedGroups.length > previewGroups, expanded = expandedOpID === baseline.op_id, visibleGroups = canCollapse && !expanded ? orderedGroups.slice(0, previewGroups) : orderedGroups, hiddenGroups = canCollapse && !expanded ? orderedGroups.slice(previewGroups) : [], hiddenFindings = hiddenGroups.reduce((sum, group) => sum + group.count, 0), compactHead = omitHeading && omitCommit && statusLine === void 0, choice = (option, busyLabel) => ({
 disabled: disabled || starting && pressed !== option,
 busy: starting && pressed === option,
 busyLabel,
@@ -128517,6 +128560,14 @@ setPressed(option), onChoose?.(option);
 }
 });
 return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("section", { className: "adoption-service adoption-boundary-review", "data-embedded": "true", "aria-label": "Service boundary exceptions", children: [
+compactHead ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "boundary-review-summary", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(Badge, { variant: "warning", children: [
+total,
+" ",
+total === 1 ? "service boundary exception" : "service boundary exceptions"
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("span", { children: "Tests passed." })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-baseline-head", children: [
 omitHeading ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Service boundary exceptions" }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(Badge, { variant: "warning", children: [
@@ -128529,8 +128580,9 @@ total === 1 ? "service boundary exception" : "service boundary exceptions"
 "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { title: baseline.commit, children: shortCommit(baseline.commit) }),
 ": tests passed."
-] })) }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("ul", { className: "adoption-findings", "aria-label": "Service boundary findings", children: groups.map(({ policy, file: file2, count: count3, detail }) => {
+] })) })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("ul", { className: "adoption-findings", "aria-label": "Service boundary findings", children: visibleGroups.map(({ policy, file: file2, count: count3, detail }) => {
 let reason = conciseFindingReason(detail);
 return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("li", { className: "adoption-finding", "data-severity": "warning", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-finding-head", children: [
@@ -128560,6 +128612,15 @@ children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: disp
 ] })
 ] }, policy);
 }) }),
+canCollapse ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("div", { className: "boundary-findings-more", children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-expanded": expanded,
+onClick: () => setExpandedOpID(expanded ? null : baseline.op_id),
+children: expanded ? "Show fewer policies" : "Show ".concat(hiddenGroups.length, " more ").concat(hiddenGroups.length === 1 ? "policy" : "policies", " (").concat(hiddenFindings, " ").concat(hiddenFindings === 1 ? "finding" : "findings", ")")
+}
+) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 Button,
@@ -128595,6 +128656,38 @@ children: "See which policies Highbay enforces"
 }
 )
 ] }),
+unowned === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { className: "adoption-baseline-copy", children: [
+"Highbay can\u2019t plan fixes until every file has a service owner.",
+" ",
+unowned.count === 1 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
+"Move ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(unowned.file) }),
+" into a service or update the design, commit, then choose ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Check commit" }),
+onChoose !== void 0 ? " in Discover" : "",
+"."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
+"Move all ",
+unowned.count,
+" unowned files (including ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(unowned.file) }),
+") into a service or update the design, commit, then choose ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Check commit" }),
+onChoose !== void 0 ? " in Discover" : "",
+"."
+] }),
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+"a",
+{
+className: "adoption-policies",
+href: "https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#starting-a-project",
+target: "_blank",
+rel: "noopener noreferrer",
+children: "How to assign a file"
+}
+)
+] }),
 onChoose === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcomes", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
@@ -128615,16 +128708,6 @@ unowned === void 0 && carded && onNavigate !== void 0 ? /* @__PURE__ */ (0, impo
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(WorkspaceLink, { address: { kind: "project", discover: "import-fixes" }, onNavigate, children: "Review a separate migration" }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "Opens migration scope in Discover before planning starts. Nothing starts yet." })
 ] }) : null
-] }),
-unowned === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { className: "adoption-baseline-copy", children: [
-unowned.count === 1 ? "One Go file is" : "".concat(unowned.count, " Go files are"),
-" outside every service in your design, so a migration can't fix ",
-unowned.count === 1 ? "it" : "them",
-". To migrate instead,",
-unowned.count === 1 ? " move it" : " move each one",
-" into a service or delete it, commit your changes, and choose ",
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Check commit" }),
-" in Discover."
 ] })
 ] });
 }
@@ -129437,7 +129520,7 @@ read !== recovery || state.draft !== draft || (result.ok ? result.result.submiss
 async function submitDraft(shown2, decision) {
 if (action !== null || !host.canAct()) return;
 let adoption = host.getAdoption();
-if (!(!state.draft.attempted && (adoptionBlocksStart(adoption) || shown2?.repository.commit !== adoption?.repository.commit || shown2?.next_action !== adoption?.next_action || adoption?.next_action === "review_service_imports" != (decision !== void 0)))) {
+if (!(!state.draft.attempted && (adoptionBlocksStart(adoption) || shown2?.repository.commit !== adoption?.repository.commit || shown2?.next_action !== adoption?.next_action || adoption?.next_action === "review_service_imports" != (decision !== void 0) || decision !== void 0 && decision.importCheckOpID !== adoption?.baseline?.op_id))) {
 action = state.draft.attempted ? "check" : "submit", state.draftMessage = null, host.render();
 try {
 if (action === "check") {
@@ -129521,7 +129604,19 @@ let result = await send2();
 result.ok && host.visit() === visit2 && host.announceStatus("The Architect was notified."), await settleAfterReread(changeID, action2, result, settle2);
 }
 function renderComposer(workspace, pageDisabled, keepImportsAt) {
-let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), startNotice = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, migrationHint = !migrationHolds || workspace.migration === void 0 ? void 0 : workspace.migration.can_stop ? "You can send this draft once you stop the migration or it finishes." : "You can send this draft once the migration finishes.", checkBlocked = ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_check", submitHint = migrationHint ?? (state.draft.attempted ? void 0 : blocked ? checkBlocked ? "You can send this draft once the project checks allow it." : void 0 : unavailableChoice ?? submission.hint), submitVariant = submission.planningOnFailed ? planningDraftReady(workspace) ? "primary" : "secondary" : checkRecoveryOffered(workspace) ? "secondary" : "primary";
+let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, startNotice = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
+"Submitting keeps ",
+keepCount === 1 ? "this boundary exception" : "these ".concat(keepCount, " boundary exceptions"),
+" on commit ",
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("code", { title: review.baseline.commit, children: shortCommit(review.baseline.commit) }),
+" and blocks new violations."
+] }) : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), startNoticeAction = keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(LinkButton, { variant: "text", onClick: (event) => host.adoption.openAffectedFiles({
+kind: "imports",
+opID: review.baseline.op_id,
+commit: review.baseline.commit,
+opening: { kind: "list" },
+opener: event.currentTarget
+}), children: "Review affected files" }) : void 0, unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, migrationHint = !migrationHolds || workspace.migration === void 0 ? void 0 : workspace.migration.can_stop ? "You can send this draft once you stop the migration or it finishes." : "You can send this draft once the migration finishes.", checkBlocked = ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_check", submitHint = migrationHint ?? (state.draft.attempted ? void 0 : blocked ? checkBlocked ? "You can send this draft once the project checks allow it." : void 0 : unavailableChoice ?? submission.hint), submitVariant = submission.planningOnFailed ? planningDraftReady(workspace) ? "primary" : "secondary" : checkRecoveryOffered(workspace) ? "secondary" : "primary";
 return /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 BriefComposer,
 {
@@ -129532,10 +129627,11 @@ disabled: disabled || !state.draft.attempted && (launch.unavailableRole !== void
 architect,
 savingForRepair,
 existingRepository: adoption?.repository.commit !== void 0,
-submitLabel: submission.label,
+submitLabel,
 submitVariant,
 submittingLabel: submission.submittingLabel,
 startNotice,
+startNoticeAction,
 submitHint,
 reviewActions: review === void 0 || keepReviewedImports ? void 0 : (inactive) => /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 ServiceBoundaryReview,
@@ -138084,6 +138180,15 @@ file2.index.type === "unresolved" ? /* @__PURE__ */ (0, import_jsx_runtime100.js
 
 var import_react74 = __toESM(require_react());
 var import_jsx_runtime101 = __toESM(require_jsx_runtime());
+function boundaryReviewKey(review) {
+return review === void 0 ? void 0 : "".concat(review.baseline.commit, ":").concat(review.baseline.op_id);
+}
+function parseStoredGoal(saved) {
+return saved === "feature" || saved === "migration" ? { kind: saved } : saved?.startsWith("feature:") ? { kind: "feature", reviewKey: saved.slice(8) } : saved?.startsWith("migration:") ? { kind: "migration", reviewKey: saved.slice(10) } : { kind: "start" };
+}
+function encodeStoredGoal(goal) {
+return goal.kind === "start" || goal.reviewKey === void 0 ? goal.kind : "".concat(goal.kind, ":").concat(goal.reviewKey);
+}
 function ExistingRepositoryOpening({
 scope,
 projectName,
@@ -138097,20 +138202,25 @@ renderComposer,
 renderReadiness,
 recoveryOffered
 }) {
-let viewKey = draftKey(scope, "discover-goal"), [goal, setGoal] = (0, import_react74.useState)(() => {
-if (discoverIntent !== void 0) return "start";
-let saved = storedValue(viewKey);
-return saved === "feature" || saved === "migration" ? saved : "start";
-}), [service, setService] = (0, import_react74.useState)(), [comparison, setComparison] = (0, import_react74.useState)(), container = (0, import_react74.useRef)(null), featureButton = (0, import_react74.useRef)(null), migrationButton = (0, import_react74.useRef)(null), focus2 = (0, import_react74.useRef)(void 0), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", importFixesAvailable = review !== void 0 && review.findings.migration.type === "available", activeImportIntent = discoverIntent === "import-fixes" && importFixesAvailable, staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, view = direct ? "feature" : activeImportIntent ? "migration" : staleImportIntent || goal === "migration" && !canOfferMigration ? "start" : goal, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", stopped = stoppedCheckName(adoption), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
+let viewKey = draftKey(scope, "discover-goal"), [goal, setGoal] = (0, import_react74.useState)(
+() => discoverIntent !== void 0 ? { kind: "start" } : parseStoredGoal(storedValue(viewKey))
+), [service, setService] = (0, import_react74.useState)(), [comparison, setComparison] = (0, import_react74.useState)(), container = (0, import_react74.useRef)(null), featureButton = (0, import_react74.useRef)(null), migrationButton = (0, import_react74.useRef)(null), focus2 = (0, import_react74.useRef)(void 0), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", importFixesAvailable = review !== void 0 && review.findings.migration.type === "available", activeImportIntent = discoverIntent === "import-fixes" && importFixesAvailable, staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, currentReviewKey = boundaryReviewKey(review), goalMatchesReview = currentReviewKey !== void 0 && goal.reviewKey === currentReviewKey, view = direct ? "feature" : activeImportIntent ? "migration" : staleImportIntent ? "start" : review !== void 0 ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration" : goal.kind === "feature" && goalMatchesReview ? "feature" : "start" : goal.reviewKey !== void 0 || goal.kind === "migration" && !canOfferMigration ? "start" : goal.kind, previousView = (0, import_react74.useRef)(view), serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", stopped = stoppedCheckName(adoption), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
 (0, import_react74.useLayoutEffect)(() => {
-focus2.current !== void 0 && (view === "start" ? ((focus2.current === "feature" ? featureButton.current : migrationButton.current) ?? featureButton.current)?.focus() : container.current?.querySelector("h1[tabindex='-1']")?.focus(), focus2.current = void 0);
+let movedFrom = previousView.current;
+if (previousView.current = view, focus2.current !== void 0) {
+view === "start" ? ((focus2.current === "feature" ? featureButton.current : migrationButton.current) ?? featureButton.current)?.focus() : container.current?.querySelector("h1[tabindex='-1']")?.focus(), focus2.current = void 0;
+return;
+}
+movedFrom !== view && view === "start" && (document.activeElement === document.body || document.activeElement === null) && container.current?.querySelector("h1[tabindex='-1']")?.focus();
 }, [view]);
 function show(next) {
-if (focus2.current = next === "start" ? view : next, setGoal(next), discoverIntent !== void 0) {
+focus2.current = next === "start" ? view : next;
+let nextGoal = next === "start" ? { kind: "start" } : { kind: next, reviewKey: currentReviewKey };
+if (setGoal(nextGoal), discoverIntent !== void 0) {
 onClearDiscoverIntent?.();
 return;
 }
-saveStoredValue(viewKey, next);
+saveStoredValue(viewKey, encodeStoredGoal(nextGoal));
 }
 async function startMigration() {
 if (commit === void 0 || branch === void 0 || serviceRequired || !canOfferMigration || disabled || action.pending !== null) return;
@@ -138128,7 +138238,7 @@ import_check_op_id: check2
 let example = outside === void 0 ? void 0 : outside.example_dir === "." ? "the module root" : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("code", { children: [
 outside.example_dir,
 "/"
-] }), layoutHeading = plain ? "This Go module has no Goa design" : outside === void 0 ? "This Goa project is missing part of Highbay\u2019s Golden Path layout" : "".concat(outside.count === 1 ? "One Goa design folder is" : "".concat(outside.count, " Goa design folders are"), " outside Highbay\u2019s Golden Path"), compare = /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", onClick: (event) => setComparison(event.currentTarget), children: "Compare layouts" }), featureLabel = review === void 0 ? "Request a change" : "Keep and describe a change", migrationLabel = review !== void 0 ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path", startLabel = review !== void 0 ? "Start planning boundary fixes" : plain ? "Start planning the Goa design" : "Start migration", featureDetail = review !== void 0 ? "Keep the reviewed exceptions in place and start a feature or fix." : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first." : "Describe a feature or fix. Include the layout move with it, or migrate first.", migrationDetail = review !== void 0 ? "Review scope for a separate migration to resolve the boundary exceptions. Nothing starts yet." : plain ? "Review a Goa design for an existing Go program or a new service. Nothing changes yet." : "Review file moves on their own, without a feature request. Nothing changes yet.";
+] }), layoutHeading = plain ? "This Go module has no Goa design" : outside === void 0 ? "This Goa project is missing part of Highbay\u2019s Golden Path layout" : "".concat(outside.count === 1 ? "One Goa design folder is" : "".concat(outside.count, " Goa design folders are"), " outside Highbay\u2019s Golden Path"), compare = /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", onClick: (event) => setComparison(event.currentTarget), children: "Compare layouts" }), featureLabel = "Request a change", migrationLabel = review !== void 0 ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path", startLabel = review !== void 0 ? "Start planning boundary fixes" : plain ? "Start planning the Goa design" : "Start migration", featureDetail = review !== void 0 ? "Keep ".concat(review.findings.total === 1 ? "this exception" : "these exceptions", " when you submit. Highbay still blocks new violations.") : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first." : "Describe a feature or fix. Include the layout move with it, or migrate first.", migrationDetail = review !== void 0 ? "Review a separate migration before planning starts." : plain ? "Review a Goa design for an existing Go program or a new service. Nothing changes yet." : "Review file moves on their own, without a feature request. Nothing changes yet.";
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-opening", "data-repository-discover": !direct || void 0, ref: container, children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("header", { className: "discover-repository", children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: projectName }),
@@ -138164,13 +138274,20 @@ example,
 ] }),
 " ",
 compare
-] }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { className: "discover-finding", children: [
-"Highbay found ",
-review.findings.total,
-" ",
-review.findings.total === 1 ? "service boundary exception" : "service boundary exceptions",
-"."
-] }),
+] }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("div", { className: "discover-evidence", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
+ServiceBoundaryReview,
+{
+review,
+continuingRequest: !1,
+omitHeading: !0,
+omitCommit: !0,
+previewGroups: 2,
+disabled,
+outputOpen: controller.isOutputOpen(review.baseline.op_id),
+onOpenFiles: controller.openAffectedFiles,
+onOpenOutput: controller.openOutput
+}
+) }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-goals", children: [
 canOfferMigration ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(Button, { ref: migrationButton, variant: "secondary", onClick: () => show("migration"), children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("strong", { children: [
@@ -138194,7 +138311,7 @@ stopped === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p",
 stopped,
 "."
 ] })
-] }) : view === "feature" ? renderComposer(review?.baseline.op_id) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { children: [
+] }) : view === "feature" ? renderComposer(goalMatchesReview ? review?.baseline.op_id : void 0) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h1", { tabIndex: -1, children: review === void 0 ? migrationLabel : "Plan service boundary fixes" }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-preview", children: [
 review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
@@ -138247,6 +138364,7 @@ review,
 continuingRequest: !1,
 omitHeading: !0,
 omitCommit: !0,
+previewGroups: 2,
 disabled,
 outputOpen: controller.isOutputOpen(review.baseline.op_id),
 onOpenFiles: controller.openAffectedFiles,
@@ -138290,22 +138408,7 @@ children: action.pending === "start" ? "Starting\u2026" : startLabel
 ) })
 ] })
 ] }),
-renderReadiness?.(
-view === "start" && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
-ServiceBoundaryReview,
-{
-review,
-continuingRequest: !1,
-omitHeading: !0,
-omitCommit: !0,
-disabled,
-outputOpen: controller.isOutputOpen(review.baseline.op_id),
-onOpenFiles: controller.openAffectedFiles,
-onOpenOutput: controller.openOutput
-}
-) : void 0,
-view === "migration" && review !== void 0
-),
+renderReadiness?.(view !== "feature" && review !== void 0),
 comparison === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(DetailPane, { place: "side", title: "Compare layouts", returnTo: "Discover", returnFocusTo: comparison, onClose: () => setComparison(void 0), children: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-comparison", children: [
 plain ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h3", { children: "Custom Goa layout \xB7 this project" }),
@@ -138547,7 +138650,7 @@ discoverIntent,
 onClearDiscoverIntent,
 renderComposer: composer,
 recoveryOffered: checkRecoveryOffered(workspace),
-renderReadiness: review === void 0 ? void 0 : (importReviewEvidence, omitBaseline) => renderAdoptionPanel({ ...options, importReviewEvidence, omitBaseline })
+renderReadiness: review === void 0 ? void 0 : (omitBaseline) => renderAdoptionPanel({ ...options, omitBaseline })
 },
 scope
 ) : showComposer ? composer() : migration !== void 0 && featureID === void 0 && hasUnsavedRequest ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(UnsentFeatureDraft, { children: composer() }) : null, adoptionFirst, adoptionPanel: review === void 0 ? renderAdoptionPanel(options) : null };
@@ -138595,7 +138698,7 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let recoveryOnly = workspaceAdoption === void 0 && migration?.recovery !== void 0, established = workspaceAdoption === void 0, checkAdoption = workspaceAdoption ?? migration?.recovery, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === checkAdoption?.baseline?.op_id, previous = checkAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, checkAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(checkAdoption, migration), unconfirmedCheck = checkAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && checkAdoption !== void 0 && migration?.state !== "module_changed" && (!recoveryOnly || migration !== void 0) && !isUnblockedNewWorkspace(checkAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(checkAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(checkAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? checkAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), repositoryAtStart = migration !== void 0 && checkAdoption !== void 0 && checkAdoption.repository.commit === migration.starting_commit ? checkAdoption.repository : void 0, boundaryAtStart = repositoryAtStart === void 0 ? void 0 : currentServiceImports(checkAdoption), importReview = migration?.feature_change_id === void 0 && migrationOffersImportReview(migration) || migration?.state === "restart" ? currentServiceImports(checkAdoption) : void 0, importReviewEvidence = options?.importReviewEvidence ?? (importReview === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
+let recoveryOnly = workspaceAdoption === void 0 && migration?.recovery !== void 0, established = workspaceAdoption === void 0, checkAdoption = workspaceAdoption ?? migration?.recovery, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === checkAdoption?.baseline?.op_id, previous = checkAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, checkAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(checkAdoption, migration), unconfirmedCheck = checkAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && checkAdoption !== void 0 && migration?.state !== "module_changed" && (!recoveryOnly || migration !== void 0) && !isUnblockedNewWorkspace(checkAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(checkAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(checkAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? checkAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), repositoryAtStart = migration !== void 0 && checkAdoption !== void 0 && checkAdoption.repository.commit === migration.starting_commit ? checkAdoption.repository : void 0, boundaryAtStart = repositoryAtStart === void 0 ? void 0 : currentServiceImports(checkAdoption), importReview = migration?.feature_change_id === void 0 && migrationOffersImportReview(migration) || migration?.state === "restart" ? currentServiceImports(checkAdoption) : void 0, importReviewEvidence = importReview === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 ServiceBoundaryReview,
 {
 review: importReview,
@@ -138605,7 +138708,7 @@ outputOpen: adoption.isOutputOpen(importReview.baseline.op_id),
 onOpenFiles: adoption.openAffectedFiles,
 onOpenOutput: adoption.openOutput
 }
-)), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
 if (checkNotice === null && unconfirmedCheck === void 0 && !showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0 && !showEarlierOutput) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), evidence = adoption.state.evidence, cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal), serviceCheckCommit = checkAdoption?.repository.commit, serviceCheckBrief = serviceCheckRequest(checkAdoption, designing, migration), onRetryServiceCheck = onStartSavedBrief !== void 0 && serviceCheckCommit !== void 0 && serviceCheckRetryable(checkAdoption, designing, migration) ? () => {
 let id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;

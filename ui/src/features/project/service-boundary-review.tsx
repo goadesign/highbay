@@ -6,6 +6,7 @@ import { Badge, Button, LinkButton, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { shortCommit, type BoundaryChoice, type BoundaryReview, type OpenCheckOutput } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
+import type { ServiceImportGroup } from "../../types";
 import type { AffectedFilesSelection } from "./affected-files-pane";
 
 // conciseFindingReason extracts the first plain-English sentence from a
@@ -22,13 +23,28 @@ function conciseFindingReason(detail: string): string | undefined {
   return /^[a-z]+ /.test(punctuated) ? punctuated.charAt(0).toUpperCase() + punctuated.slice(1) : punctuated;
 }
 
+// prioritizeBoundaryGroups moves the policy group explaining an unowned file
+// to the front while preserving server order among the remaining groups, so a
+// migration blocker is never collapsed behind a preview limit.
+function prioritizeBoundaryGroups(
+  groups: readonly ServiceImportGroup[],
+  unowned: { count: number; file: string } | undefined,
+): readonly ServiceImportGroup[] {
+  if (unowned === undefined || groups.length <= 1) return groups;
+  const index = groups.findIndex(
+    (group) => group.file === unowned.file || group.policy === "Go files outside a declared service",
+  );
+  if (index <= 0) return groups;
+  return [groups[index], ...groups.slice(0, index), ...groups.slice(index + 1)];
+}
+
 // ServiceBoundaryReview leads with the concrete findings (policy, specific
 // reason, and clickable file link) and inspection controls before any decision
 // actions, keeping the two choices neutral so the page never nudges the owner
 // to accept exceptions before inspecting them.
 export function ServiceBoundaryReview({
   review, continuingRequest, subjectKind, omitHeading = false, omitCommit = false, statusLine, leadInspect = false,
-  disabled, starting = false, outputOpen, onChoose, onNavigate, onOpenOutput, onOpenFiles,
+  previewGroups, disabled, starting = false, outputOpen, onChoose, onNavigate, onOpenOutput, onOpenFiles,
 }: {
   review: BoundaryReview;
   continuingRequest: boolean;
@@ -43,6 +59,9 @@ export function ServiceBoundaryReview({
   // leadInspect emphasizes inspecting the affected files as the leading action
   // while keeping the decision choices neutral.
   leadInspect?: boolean;
+  // previewGroups bounds how many policy groups show inline before an
+  // expansion toggle so decision choices stay reachable when many policies fail.
+  previewGroups?: number;
   disabled: boolean;
   // starting says the request's Start waits for its reply. The choice the
   // owner pressed stays focused as busy; the other choice waits.
@@ -64,6 +83,15 @@ export function ServiceBoundaryReview({
   // pressed is the choice the owner pressed last. Only these choices start
   // this review's request, so while a Start waits it is the busy one.
   const [pressed, setPressed] = useState<BoundaryChoice | null>(null);
+  // Scope expansion to the exact check op_id so a fresh check starts collapsed.
+  const [expandedOpID, setExpandedOpID] = useState<string | null>(null);
+  const orderedGroups = prioritizeBoundaryGroups(groups, unowned);
+  const canCollapse = previewGroups !== undefined && orderedGroups.length > previewGroups;
+  const expanded = expandedOpID === baseline.op_id;
+  const visibleGroups = canCollapse && !expanded ? orderedGroups.slice(0, previewGroups) : orderedGroups;
+  const hiddenGroups = canCollapse && !expanded ? orderedGroups.slice(previewGroups) : [];
+  const hiddenFindings = hiddenGroups.reduce((sum, group) => sum + group.count, 0);
+  const compactHead = omitHeading && omitCommit && statusLine === undefined;
   const choice = (option: BoundaryChoice, busyLabel: string) => ({
     disabled: disabled || (starting && pressed !== option),
     busy: starting && pressed === option,
@@ -75,19 +103,30 @@ export function ServiceBoundaryReview({
   });
   return (
     <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
-      <div className="adoption-baseline-head">
-        {omitHeading ? null : <strong>Service boundary exceptions</strong>}
-        <Badge variant="warning">
-          {total} {total === 1 ? "service boundary exception" : "service boundary exceptions"}
-        </Badge>
-      </div>
-      <p className="adoption-baseline-copy">
-        {statusLine ?? (omitCommit
-          ? "Tests passed."
-          : <>Commit <code title={baseline.commit}>{shortCommit(baseline.commit)}</code>: tests passed.</>)}
-      </p>
+      {compactHead ? (
+        <div className="boundary-review-summary">
+          <Badge variant="warning">
+            {total} {total === 1 ? "service boundary exception" : "service boundary exceptions"}
+          </Badge>
+          <span>Tests passed.</span>
+        </div>
+      ) : (
+        <>
+          <div className="adoption-baseline-head">
+            {omitHeading ? null : <strong>Service boundary exceptions</strong>}
+            <Badge variant="warning">
+              {total} {total === 1 ? "service boundary exception" : "service boundary exceptions"}
+            </Badge>
+          </div>
+          <p className="adoption-baseline-copy">
+            {statusLine ?? (omitCommit
+              ? "Tests passed."
+              : <>Commit <code title={baseline.commit}>{shortCommit(baseline.commit)}</code>: tests passed.</>)}
+          </p>
+        </>
+      )}
       <ul className="adoption-findings" aria-label="Service boundary findings">
-        {groups.map(({ policy, file, count, detail }) => {
+        {visibleGroups.map(({ policy, file, count, detail }) => {
           const reason = conciseFindingReason(detail);
           return (
             <li key={policy} className="adoption-finding" data-severity="warning">
@@ -108,6 +147,16 @@ export function ServiceBoundaryReview({
           );
         })}
       </ul>
+      {canCollapse ? (
+        <div className="boundary-findings-more">
+          <LinkButton variant="text" aria-expanded={expanded}
+            onClick={() => setExpandedOpID(expanded ? null : baseline.op_id)}>
+            {expanded
+              ? "Show fewer policies"
+              : `Show ${hiddenGroups.length} more ${hiddenGroups.length === 1 ? "policy" : "policies"} (${hiddenFindings} ${hiddenFindings === 1 ? "finding" : "findings"})`}
+          </LinkButton>
+        </div>
+      ) : null}
       <div className="adoption-actions">
         <Button variant={leadInspect ? "primary" : "secondary"}
           onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
@@ -119,6 +168,17 @@ export function ServiceBoundaryReview({
         <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
           target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
       </div>
+      {unowned === undefined ? null : (
+        <p className="adoption-baseline-copy">
+          Highbay can’t plan fixes until every file has a service owner.{" "}
+          {unowned.count === 1
+            ? <>Move <code>{displayFilePath(unowned.file)}</code> into a service or update the design, commit, then choose <strong>Check commit</strong>{onChoose !== undefined ? " in Discover" : ""}.</>
+            : <>Move all {unowned.count} unowned files (including <code>{displayFilePath(unowned.file)}</code>) into a service or update the design, commit, then choose <strong>Check commit</strong>{onChoose !== undefined ? " in Discover" : ""}.</>}{" "}
+          <a className="adoption-policies"
+            href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#starting-a-project"
+            target="_blank" rel="noopener noreferrer">How to assign a file</a>
+        </p>
+      )}
       {onChoose === undefined ? null : <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
           <Button variant="secondary"
@@ -148,14 +208,6 @@ export function ServiceBoundaryReview({
           </div>
         ) : null}
       </div>}
-      {unowned === undefined ? null : (
-        <p className="adoption-baseline-copy">
-          {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
-          design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,
-          {unowned.count === 1 ? " move it" : " move each one"} into a service or delete it, commit your changes,
-          and choose <strong>Check commit</strong> in Discover.
-        </p>
-      )}
     </section>
   );
 }

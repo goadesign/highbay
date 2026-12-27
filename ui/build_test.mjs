@@ -6764,9 +6764,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.doesNotMatch(unownedHtml, /Fix imports first/);
   assert.match(unownedHtml, /Keep and start design/);
-  assert.match(unownedHtml, /3 Go files are outside every service in your design, so a migration can&#x27;t fix them/);
+  assert.match(unownedHtml, /Highbay can’t plan fixes until every file has a service owner\. Move all 3 unowned files \(including <code>services\/stray\/helper\.go<\/code>\) into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
+  assert.match(unownedHtml, /href="https:\/\/github\.com\/goadesign\/highbay\/blob\/main\/docs\/POLICIES\.md#starting-a-project"[^>]*>How to assign a file<\/a>/);
   assert.match(unownedHtml, /<aside[\s\S]*Your request is saved\./);
-  assert.match(unownedHtml, /move each one into a service or delete it, commit your changes,[\s\S]*Check commit/);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
   queued.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", "start", reviewAdoption.baseline.op_id]);
@@ -7041,7 +7041,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(heldHtml, /Give every Go file a service before migrating[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*<aside[\s\S]*Your request is saved\./);
   assert.doesNotMatch(heldHtml, /Fix imports first|Restart migration|Start migration/);
   assert.match(heldHtml, /Keep and start design/);
-  assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
+  assert.match(heldHtml, /Highbay can’t plan fixes until every file has a service owner\. Move <code>services\/stray\/helper\.go<\/code> into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
   assert.match(heldHtml, /Go files outside a declared service[\s\S]*services\/stray\/helper\.go/);
   heldElement.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", "start", blockedAdoption.baseline.op_id]);
@@ -7798,7 +7798,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...boundaryCommitAdoption,
     service_imports: {
       ...boundaryCommitAdoption.service_imports,
-      migration: { type: "unowned_files", value: { count: 2 } },
+      migration: { type: "unowned_files", value: { count: 2, file: "services/outside/orphan.go" } },
     },
   };
   const staleOffPathAdoption = {
@@ -8093,7 +8093,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         draftedSnapshot,
         boundaryCommitAdoption,
         /Next in Work: Review boundaries\./,
-        /Fix imports first[\s\S]*Keep and describe a change[\s\S]*Review affected files[\s\S]*View check output/,
+        /1 service boundary exception[\s\S]*internal\/orders\/a\.go[\s\S]*Review affected files[\s\S]*View check output[\s\S]*Fix imports first[\s\S]*Request a change/,
       ],
     ]) {
       const el = commitStartElement({
@@ -8141,7 +8141,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const unownedCardHtml = renderToStaticMarkup(commitStartElement({
       snapshot: agreedSnapshot, leadAction: true, workspaceAdoption: unownedBoundaryAdoption,
     }));
-    assert.match(unownedCardHtml, /2 Go files are outside every service in your design, so a migration can(?:&#x27;|&apos;|')t fix them/);
+    assert.match(unownedCardHtml, /Highbay can’t plan fixes until every file has a service owner\. Move all 2 unowned files \(including <code>services\/outside\/orphan\.go<\/code>\) into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
+    assert.match(unownedCardHtml, /POLICIES\.md#starting-a-project/);
     assert.doesNotMatch(unownedCardHtml, /Review a separate migration|discover=import-fixes/);
     const discoverImportHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
       ...projectMigrationProps,
@@ -8157,9 +8158,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       address: { kind: "project", discover: "import-fixes" },
       workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: unownedBoundaryAdoption },
     }));
-    assert.match(discoverUnownedHtml, /Review service boundary exceptions/);
-    assert.match(discoverUnownedHtml, /2 Go files are outside every service in your design/);
-    assert.doesNotMatch(discoverUnownedHtml, /Plan service boundary fixes|Start planning boundary fixes/);
+    assert.match(discoverUnownedHtml, /Review service boundary exceptions[\s\S]*1 service boundary exception[\s\S]*internal\/orders\/a\.go[\s\S]*Review affected files[\s\S]*Highbay can’t plan fixes until every file has a service owner[\s\S]*Request a change/);
+    assert.equal([...discoverUnownedHtml.matchAll(/1 service boundary exception/g)].length, 1,
+      "initial Discover unowned review renders one count with no duplicate sentence");
+    assert.equal([...discoverUnownedHtml.matchAll(/Highbay can’t plan fixes/g)].length, 1,
+      "initial Discover unowned review explains missing service owner once");
+    assert.doesNotMatch(discoverUnownedHtml, /Plan service boundary fixes|Start planning boundary fixes|Fix imports first|Keep and describe a change/);
     const discoverStaleLayoutHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
       ...projectMigrationProps,
       address: { kind: "project", discover: "import-fixes" },
@@ -8218,7 +8222,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           review: resolvedReview, discoverIntent: intent,
           onClearDiscoverIntent: intent === undefined ? undefined : () => { cleared++; renderOpening(undefined, adoption, review); },
           renderComposer: () => React.createElement("div", { "data-composer": "true" }, "Feature composer"),
-          renderReadiness: (evidence) => evidence ?? null,
+          renderReadiness: () => null,
           recoveryOffered: false,
         }));
       });
@@ -8263,6 +8267,246 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         link.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
       });
       assert.deepEqual(JSON.parse(JSON.stringify(navCalls)), [{ kind: "project", discover: "import-fixes" }], "normal click navigates to addressable import-fixes route");
+    } finally {
+      await React.act(() => root.unmount());
+      if (prevStorage) Object.defineProperty(dom.window, "localStorage", prevStorage);
+      Object.assign(globalThis, prevGlobals);
+    }
+  });
+
+  await t.test("initial Discover boundary review enforces evidence-first order, unowned priority, scoped consent, reload, check change, and keyboard return", async () => {
+    const { createRoot } = uiRequire("react-dom/client");
+    const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
+      url: "http://localhost/views",
+    });
+    const stored = new Map();
+    const runtime = {
+      window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
+      IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask,
+    };
+    const prevGlobals = Object.fromEntries(Object.keys(runtime).map((k) => [k, globalThis[k]]));
+    Object.assign(globalThis, runtime);
+    const prevStorage = Object.getOwnPropertyDescriptor(dom.window, "localStorage");
+    Object.defineProperty(dom.window, "localStorage", {
+      configurable: true,
+      value: {
+        get length() { return stored.size; },
+        key: (index) => [...stored.keys()][index] ?? null,
+        getItem: (key) => stored.get(key) ?? null,
+        setItem: (key, value) => stored.set(key, value),
+        removeItem: (key) => stored.delete(key),
+      },
+    });
+    const root = createRoot(dom.window.document.getElementById("root"));
+    try {
+      const vmRuntime = { ...runtime, crypto: webcrypto };
+      const { ExistingRepositoryOpening } = bundleChannelModule("src/features/project/discover-opening.tsx", stored, vmRuntime);
+      const { createBriefController } = bundleChannelModule("src/workspace-brief-controller.tsx", stored, vmRuntime);
+      const commitA = "a".repeat(40);
+      const commitB = "b".repeat(40);
+      const manyGroups = [
+        { policy: "Imports of another service’s packages or generated types", count: 2, file: "services/shipping/refunds.go", detail: "imports billing rates." },
+        { policy: "Imports of shared module or design packages", count: 1, file: "services/shipping/ledger.go", detail: "imports shared money." },
+        { policy: "Direct Pulse imports", count: 2, file: "services/billing/events.go", detail: "imports Pulse directly." },
+        { policy: "Go files outside a declared service", count: 1, file: "services/outside/orphan.go", detail: "no declared service owns this package." },
+      ];
+      const makeAdoption = (commit, opID, groups, migration) => ({
+        repository: { class: "goa_golden_path", source: "committed_tree", commit, branch: "main", dirty: false, module_path: "example.org/shop", main_packages: [], findings: [] },
+        baseline: { op_id: opID, commit, module_path: "example.org/shop", state: "passed" },
+        next_action: "review_service_imports",
+        service_imports: { total: groups.reduce((n, g) => n + g.count, 0), groups, migration },
+      });
+      const unownedMany = makeAdoption(commitA, "op-unowned-1", manyGroups, { type: "unowned_files", value: { count: 1, file: "services/outside/orphan.go" } });
+      const availableMany = makeAdoption(commitA, "op-avail-1", manyGroups.slice(0, 3), { type: "available", value: {} });
+      const rerunSameCommit = makeAdoption(commitA, "op-avail-2", manyGroups.slice(0, 1), { type: "available", value: {} });
+      const nextCommitAdoption = makeAdoption(commitB, "op-avail-3", manyGroups.slice(0, 2), { type: "available", value: {} });
+      const plainRunBaseline = {
+        repository: { class: "goa_off_path", source: "committed_tree", commit: commitA, branch: "main", dirty: false, module_path: "example.org/shop", main_packages: [], findings: [] },
+        next_action: "run_baseline",
+      };
+
+      let liveAdoption = unownedMany;
+      const requests = [];
+      const openedFiles = [];
+      let renderNow = () => {};
+      const briefController = createBriefController({
+        draftScope: "discover-delta",
+        request: async (operation, payload) => {
+          requests.push({ operation, payload });
+          return { ok: true, result: { change_id: "chg-1", brief: payload.brief ?? "", attachments: [], submitted_at: "2026-12-27T08:00:00Z", state: "brief_saved", action: "none" } };
+        },
+        refresh: async () => true,
+        rereadAfterAction: async () => true,
+        render: () => renderNow(),
+        canAct: () => true,
+        visit: () => 1,
+        announceStatus: () => {},
+        onBriefAccepted: () => {},
+        onBriefUpdated: () => {},
+        getTeam: () => ({ roles: [], saved_choices: {} }),
+        getAdoption: () => liveAdoption,
+        adoption: {
+          isOutputOpen: () => false,
+          openAffectedFiles: (sel) => openedFiles.push(sel),
+          openOutput: () => {},
+          beginCheckAction: () => {},
+        },
+        agents: { state: { installedChoices: { agents: [{ client: "codex", program: "/agents/codex", yolo_supported: true, launch_options_status: "reported" }], suggested_choices: { guide: { client: "codex", program: "/agents/codex" } } }, options: null } },
+      });
+      const adoptionController = {
+        state: { migration: { pending: null, error: null } },
+        startMigration: async () => ({ ok: true, result: { state: "planning" } }),
+        isOutputOpen: () => false,
+        openAffectedFiles: (sel) => openedFiles.push(sel),
+        openOutput: () => {},
+      };
+      const mount = (adoption, key = "m1") => {
+        liveAdoption = adoption;
+        const review = adoption.next_action === "review_service_imports"
+          ? { baseline: adoption.baseline, findings: adoption.service_imports } : undefined;
+        const workspace = { adoption, designing: [] };
+        renderNow = () => React.act(() => {
+          root.render(React.createElement(ExistingRepositoryOpening, {
+            key, scope: "discover-delta", projectName: "Shop", adoption, controller: adoptionController,
+            disabled: false, review,
+            renderComposer: (keepImportsAt) => briefController.renderComposer(workspace, false, keepImportsAt),
+            renderReadiness: () => null,
+            recoveryOffered: false,
+          }));
+        });
+        renderNow();
+      };
+
+      // 1. Unowned with 4 policy groups: one count, unowned prioritized first,
+      //    honest expansion count, evidence before single Request a change choice, no inert card.
+      mount(unownedMany);
+      const doc = dom.window.document;
+      assert.equal([...doc.body.textContent.matchAll(/6 service boundary exceptions/g)].length, 1, "exactly one count on unowned Discover");
+      const visiblePolicies = () => [...doc.querySelectorAll(".adoption-finding-head strong")].map((el) => el.textContent);
+      assert.deepEqual(visiblePolicies(), [
+        "Go files outside a declared service",
+        "Imports of another service’s packages or generated types",
+      ], "unowned policy group is prioritized first in the 2-group preview");
+      const expandBtn = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Show 2 more policies (3 findings)"));
+      assert.ok(expandBtn, "collapse toggle reports exact remaining policy and finding counts");
+      assert.equal(expandBtn.getAttribute("aria-expanded"), "false");
+      const goalButtons = () => [...doc.querySelectorAll(".discover-goals button")];
+      assert.deepEqual(goalButtons().map((b) => b.querySelector("strong")?.textContent?.trim()), ["Request a change"],
+        "unowned Discover offers only Request a change with no inert migration card");
+      // Keyboard / DOM order: findings -> expand -> Review affected files -> View check output -> policy link -> Request a change.
+      const focusables = [...doc.querySelectorAll("button, a[href]")].map((el) => el.textContent.trim());
+      assert.ok(focusables.indexOf("services/outside/orphan.go") < focusables.indexOf("Review affected files"));
+      assert.ok(focusables.indexOf("Review affected files") < focusables.indexOf("View check output"));
+      assert.ok(focusables.indexOf("View check output") < focusables.indexOf("How to assign a file"));
+      assert.ok(focusables.indexOf("How to assign a file") < focusables.findIndex((t) => t.startsWith("Request a change")));
+      React.act(() => expandBtn.click());
+      assert.equal(visiblePolicies().length, 4, "expanding reveals all 4 policy groups");
+      assert.ok([...doc.querySelectorAll("button")].some((b) => b.textContent === "Show fewer policies" && b.getAttribute("aria-expanded") === "true"));
+
+      // 2. Available migration with 3 policy groups: collapses cleanly on new op_id,
+      //    shows both Fix imports first and Request a change after evidence, Back restores focus.
+      mount(availableMany);
+      assert.equal(visiblePolicies().length, 2, "fresh op_id resets expansion to 2 groups");
+      assert.ok([...doc.querySelectorAll("button")].some((b) => b.textContent === "Show 1 more policy (2 findings)"));
+      assert.deepEqual(goalButtons().map((b) => b.querySelector("strong")?.textContent?.trim()), [
+        "Fix imports first",
+        "Request a change",
+      ]);
+      const fixBtn = goalButtons()[0];
+      React.act(() => fixBtn.click());
+      assert.equal(requests.length, 0, "clicking Fix imports first opens preview without starting migration");
+      assert.match(doc.body.textContent, /Plan service boundary fixes/);
+      const backFromMigration = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back"));
+      React.act(() => backFromMigration.click());
+      assert.equal(doc.activeElement?.querySelector?.("strong")?.textContent?.trim(), "Fix imports first",
+        "Back from migration preview returns focus to Fix imports first");
+
+      // 3. Clicking Request a change opens composer with zero consent yet, shows
+      //    Keep exceptions and start design + inline Review affected files, and
+      //    Back preserves draft with zero consent.
+      const reqBtn = goalButtons()[1];
+      React.act(() => reqBtn.click());
+      assert.equal(requests.length, 0, "clicking Request a change records zero consent");
+      assert.equal(stored.get("highbay.discover-delta.discover-goal"), `feature:${commitA}:op-avail-1`,
+        "stored goal scopes Request a change to exact commit and check op_id");
+      assert.match(doc.body.textContent, /Submitting keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\./);
+      const submitBtn = () => doc.querySelector('button[type="submit"]');
+      assert.equal(submitBtn()?.textContent, "Keep exceptions and start design");
+      const composerFilesBtn = [...doc.querySelectorAll("button")].find((b) => b.textContent === "Review affected files");
+      assert.ok(composerFilesBtn, "composer provides direct access to affected files");
+      React.act(() => composerFilesBtn.click());
+      assert.equal(openedFiles[openedFiles.length - 1]?.opID, "op-avail-1");
+      assert.equal(openedFiles[openedFiles.length - 1]?.commit, commitA);
+
+      // Type a draft, then Back -> zero consent, draft preserved, focus returns to Request a change.
+      briefController.state.draft = { ...briefController.state.draft, words: "Add refund alerts." };
+      const backFromFeature = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back"));
+      React.act(() => backFromFeature.click());
+      assert.equal(requests.length, 0, "Back from composer records zero consent");
+      assert.equal(briefController.state.draft.words, "Add refund alerts.", "Back preserves draft");
+      assert.equal(doc.activeElement?.querySelector?.("strong")?.textContent?.trim(), "Request a change",
+        "Back from composer returns focus to Request a change");
+
+      // 4. Re-enter Request a change and simulate full reload on SAME commit+op_id:
+      //    composer stays open with explicit consent label and direct evidence link.
+      React.act(() => goalButtons()[1].click());
+      mount(availableMany, "reloaded-same");
+      assert.equal(submitBtn()?.textContent, "Keep exceptions and start design", "reload on same check retains composer and explicit consent label");
+      assert.ok([...doc.querySelectorAll("button")].some((b) => b.textContent === "Review affected files"), "reload keeps evidence directly accessible");
+
+      // 5. Same commit, NEW check op_id while composer is open -> forces return to
+      //    Review service boundary exceptions, preserves draft, blocks silent consent.
+      mount(rerunSameCommit, "reloaded-same");
+      assert.match(doc.body.textContent, /Review service boundary exceptions/, "new check op_id forces a fresh review choice");
+      assert.equal(submitBtn(), null, "composer submit is closed until owner reviews the new check");
+      assert.equal(briefController.state.draft.words, "Add refund alerts.", "check change preserves saved draft");
+
+      // 6. Commit changes while composer is open -> forces fresh choice, preserves draft.
+      React.act(() => goalButtons()[1].click());
+      assert.equal(submitBtn()?.textContent, "Keep exceptions and start design");
+      mount(nextCommitAdoption, "reloaded-same");
+      assert.match(doc.body.textContent, /Review service boundary exceptions/, "commit change forces a fresh review choice");
+      assert.equal(submitBtn(), null);
+      assert.equal(briefController.state.draft.words, "Add refund alerts.", "commit change preserves saved draft");
+
+      // 7. Plain saved "feature" goal (from before a boundary review existed) NEVER
+      //    lets generic Start silently accept newly arrived boundary exceptions.
+      stored.set("highbay.discover-delta.discover-goal", "feature");
+      mount(plainRunBaseline, "plain-before-review");
+      assert.equal(submitBtn()?.textContent, "Start designing", "before review, ordinary composer shows Start designing");
+      mount(availableMany, "plain-before-review");
+      assert.match(doc.body.textContent, /Review service boundary exceptions/,
+        "when boundary exceptions arrive while ordinary composer is open, Discover forces a fresh review choice");
+      assert.equal(submitBtn(), null);
+      assert.equal(briefController.state.draft.words, "Add refund alerts.");
+
+      // 8. Controller submitDraft refuses a stale op_id even on the same commit,
+      //    and ordinary save/start on non-review states never sends leave_as_is.
+      const staleForm = briefController.renderComposer({ adoption: availableMany, designing: [] }, false, "op-avail-1");
+      liveAdoption = rerunSameCommit;
+      await React.act(async () => { staleForm.props.onSubmit(); });
+      assert.equal(requests.length, 0, "stale op_id submit is refused without calling the server");
+      const stoppedSaveAdoption = {
+        ...plainRunBaseline,
+        next_action: "restart_check",
+        baseline: { op_id: "op-stopped", commit: commitA, module_path: "example.org/shop", state: "interrupted", failure_reason: "stopped" },
+      };
+      liveAdoption = stoppedSaveAdoption;
+      const saveOnlyForm = briefController.renderComposer({ adoption: stoppedSaveAdoption, designing: [] }, false, "op-avail-1");
+      assert.equal(saveOnlyForm.props.submitLabel, "Save request");
+      await React.act(async () => { saveOnlyForm.props.onSubmit(); });
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].payload.progress, "save", "ordinary save uses progress=save");
+      assert.equal(requests[0].payload.strategy, "adopt_with_request", "ordinary save never sends leave_as_is");
+      assert.equal(requests[0].payload.import_check_op_id, undefined, "ordinary save never sends import_check_op_id");
+      briefController.state.draft = { ...briefController.state.draft, words: "Add refund alerts." };
+      liveAdoption = plainRunBaseline;
+      const ordinaryForm = briefController.renderComposer({ adoption: plainRunBaseline, designing: [] }, false, "op-avail-1");
+      assert.equal(ordinaryForm.props.submitLabel, "Start designing");
+      await React.act(async () => { ordinaryForm.props.onSubmit(); });
+      assert.equal(requests.length, 2);
+      assert.equal(requests[1].payload.strategy, "adopt_with_request", "ordinary start never sends leave_as_is");
+      assert.equal(requests[1].payload.import_check_op_id, undefined, "ordinary start never sends import_check_op_id");
     } finally {
       await React.act(() => root.unmount());
       if (prevStorage) Object.defineProperty(dom.window, "localStorage", prevStorage);
