@@ -75,7 +75,12 @@ func (s *Server) startRepositoryWorker(
 	if _, err := s.registerSlotAgent(handle, false, agentRecord{Role: role.Role, Folder: folder}); err != nil {
 		return userTeamError(stateUnavailable(ctx, "register_repository_worker", err))
 	}
-	return s.startRole(ctx, client, record, role, launch, env)
+	err = s.startRole(ctx, client, record, role, launch, env)
+	var occupied *occupiedRoleStart
+	if errors.As(err, &occupied) {
+		return nil
+	}
+	return err
 }
 
 // RepositoryWorkerNeedsResume uses the same terminal observation as the

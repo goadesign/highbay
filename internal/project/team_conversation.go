@@ -807,26 +807,8 @@ func (s *Server) startDesignRole(
 		return false, nil, err
 	}
 	if availability != "stopped" {
-		if availability == "running" && firstTask != nil && firstTask.key.Kind != "" {
-			var liveCount int
-			for _, terminal := range terminals {
-				if terminal.Labels[labelManaged] != "true" || !hc.RoleRunning(terminal, s.team.dependencies.Shell) {
-					continue
-				}
-				// The caller decides whether an existing first instruction can
-				// satisfy its notice while the terminal is still in that turn.
-				carrying := parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key && terminal.Turn == 0
-				if carrying {
-					return true, &terminal, nil
-				}
-				liveCount++
-				existing = &terminal
-			}
-			if liveCount == 1 {
-				return false, existing, nil
-			}
-		}
-		return false, nil, nil
+		carrying, terminal := s.runningDesignTask(availability, terminals, firstTask)
+		return carrying, terminal, nil
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
 	if requested != nil {
@@ -860,10 +842,46 @@ func (s *Server) startDesignRole(
 	launch := choices[role.Role]
 	launch.firstTask = &task
 	choices[role.Role] = launch
-	if err := s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit, env); err != nil {
+	if err := s.prepareRoleLaunches(ctx, record, []teamRole{role}, choices, explicit); err != nil {
+		return false, nil, err
+	}
+	err = s.startRole(ctx, client, record, role, launch, env)
+	var occupied *occupiedRoleStart
+	if errors.As(err, &occupied) {
+		carrying, terminal := s.runningDesignTask(occupied.availability, occupied.terminals, firstTask)
+		return carrying, terminal, nil
+	}
+	if err != nil {
 		return false, nil, err
 	}
 	return carriesRequestedTask, nil, nil
+}
+
+// runningDesignTask reports whether any managed session is still on the
+// requested first instruction, or identifies the sole running managed
+// session so the caller can decide how to deliver the request.
+func (s *Server) runningDesignTask(
+	availability genhighbay.RoleAvailability, terminals []hc.Terminal, firstTask *roleTask,
+) (bool, *hc.Terminal) {
+	if availability != "running" || firstTask == nil || firstTask.key.Kind == "" {
+		return false, nil
+	}
+	var existing *hc.Terminal
+	var liveCount int
+	for _, terminal := range terminals {
+		if terminal.Labels[labelManaged] != "true" || !hc.RoleRunning(terminal, s.team.dependencies.Shell) {
+			continue
+		}
+		if parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key && terminal.Turn == 0 {
+			return true, &terminal
+		}
+		liveCount++
+		existing = &terminal
+	}
+	if liveCount == 1 {
+		return false, existing
+	}
+	return false, nil
 }
 
 // chorusView reads the last swarm view and its connection status together.
