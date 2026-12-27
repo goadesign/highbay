@@ -11,7 +11,8 @@ import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "
 import {
   adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
   currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
-  isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers, requestWaitsOnCheck,
+  isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers,
+  repositorySetupHeading, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck, type SavedBriefProgress,
 } from "./domain/adoption";
@@ -21,7 +22,7 @@ import {
 import type { WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
-import { Alert, Button, LinkButton } from "./ui";
+import { Alert, Button, LinkButton, WorkspaceLink } from "./ui";
 import {
   describeRoleAttention, describeRoleError, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -30,7 +31,7 @@ import {
   repairStartingBaseline,
 } from "./domain/test-repair";
 import type {
-  BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
+  BriefCorrection, RepositoryMigration, StudioSnapshot, SubmittedBrief, TeamRoleState,
   TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -766,6 +767,12 @@ export function WorkspaceBriefStage({
 
 export interface WorkspaceProposalCommitStartProps {
   brief: SubmittedBrief;
+  // snapshot supplies the shown revision's own subject kind, review status,
+  // and base commit rather than assuming brief.delivery.commit matches it.
+  snapshot: Pick<StudioSnapshot, "subject_kind" | "skeptic_status" | "repository_document_commit" | "base_commit">;
+  // leadAction is true only when no proposal or build action remains and
+  // updating for the current code is the next step.
+  leadAction: boolean;
   workspaceAdoption: WorkspaceAdoption;
   adoption: AdoptionController;
   actionAvailability: WorkspaceActionAvailability;
@@ -773,27 +780,60 @@ export interface WorkspaceProposalCommitStartProps {
   savedServiceChoices: Readonly<Record<string, AdoptionService>>;
   onChangeSavedService: (changeID: string, service: AdoptionService) => void;
   onStartSavedBrief: WorkspaceBriefStageProps["onStartSavedBrief"];
+  onNavigate: (address: WorkspaceAddress) => void;
 }
 
-// WorkspaceProposalCommitStart offers first-use Start on the current checkout
-// commit when a proposal was drafted on an earlier commit. It keeps the shown
-// proposal and unsent answers intact, applies honest service applicability from
-// workspace.adoption and brief.delivery, and always submits strategy undefined
-// unless a service boundary review requires leaving existing imports as is.
+// WorkspaceProposalCommitStart orients the owner when a proposal or agreed
+// design was created on a different checkout, and offers starting an update
+// for the current checkout (or links directly to Work's actual setup step)
+// without replacing the existing version or stacking a second warning Alert.
 export function WorkspaceProposalCommitStart({
-  brief, workspaceAdoption, adoption, actionAvailability, requestActions, savedServiceChoices,
-  onChangeSavedService, onStartSavedBrief,
+  brief, snapshot, leadAction, workspaceAdoption, adoption, actionAvailability, requestActions, savedServiceChoices,
+  onChangeSavedService, onStartSavedBrief, onNavigate,
 }: WorkspaceProposalCommitStartProps): React.ReactElement | null {
   const currentCommit = workspaceAdoption.repository.commit;
-  if (brief.action !== "start" || currentCommit === undefined) return null;
+  if (currentCommit === undefined) return null;
+  const isConfirmed = snapshot.subject_kind === "confirmed";
+  if (!isConfirmed && snapshot.subject_kind !== "proposal") return null;
+  const canStart = brief.action === "start";
+  const designCommit = snapshot.repository_document_commit ?? snapshot.base_commit;
+  const codeChanged = designCommit !== undefined && designCommit !== currentCommit;
+  const setupStep = canStart || !codeChanged ||
+    workspaceAdoption.next_action === "send_request" ||
+    workspaceAdoption.next_action === "write_request"
+    ? undefined
+    : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
+  if (!canStart && setupStep === undefined) return null;
+
+  const reviewed = snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family";
+  const heading = codeChanged
+    ? isConfirmed
+      ? "The code changed since this design was agreed."
+      : reviewed
+        ? "The code changed since this proposal was reviewed."
+        : "The code changed since this proposal was drafted."
+    : "Update for the current checkout";
+  const preservedSubject = isConfirmed ? "agreed design" : "proposal";
+
+  if (!canStart && setupStep !== undefined) {
+    return (
+      <section className="brief-delivery" aria-label={heading}>
+        <strong>{heading}</strong>
+        <p>Highbay keeps this {preservedSubject}. Next in Work: {setupStep}.</p>
+        <div className="workspace-actions">
+          <WorkspaceLink variant={leadAction ? "primary" : "accent"} address={{ kind: "project" }} onNavigate={onNavigate}>
+            Open in Work
+          </WorkspaceLink>
+        </div>
+      </section>
+    );
+  }
+
   const changeID = brief.change_id;
   const disabled = actionAvailability !== "available";
   const start = startState(requestActions, changeID);
   const error = startError(requestActions, changeID);
   const currentShort = shortCommit(currentCommit) ?? currentCommit;
-  const earlierCommit = brief.delivery?.commit;
-  const earlierShort = shortCommit(earlierCommit);
-  const movedCommit = earlierCommit !== undefined && earlierCommit !== currentCommit;
   const showServiceChoice = needsServiceChoice(workspaceAdoption);
   const packages = workspaceAdoption.repository.main_packages;
   const chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service;
@@ -811,73 +851,64 @@ export function WorkspaceProposalCommitStart({
     ? brief.delivery.service.value.package_dir : undefined;
 
   return (
-    <Alert variant="warning" role="region" aria-label="Commit changed">
-      <div className="brief-delivery">
-        <p>
-          {movedCommit ? (
-            <>
-              This proposal was drafted on commit <code>{earlierShort}</code>, and the repository is now at{" "}
-              <code>{currentShort}</code>. Starting updates the design on commit <code>{currentShort}</code> and keeps
-              this proposal until a newer version is ready.
-            </>
-          ) : (
-            <>
-              Start designing on commit <code>{currentShort}</code> to update this proposal. Highbay keeps this
-              proposal until a newer version is ready.
-            </>
+    <section className="brief-delivery" aria-label={heading}>
+      <strong>{heading}</strong>
+      <p>
+        {isConfirmed
+          ? "Starting an update for the current checkout keeps this agreed design until you agree to a newer revision."
+          : "Starting an update for the current checkout keeps this proposal until a newer revision is ready."}
+      </p>
+      {!showServiceChoice && brief.delivery?.service !== undefined ? (
+        <p>The current checkout has a serving entry point, so the earlier service choice no longer applies.</p>
+      ) : null}
+      {missingSavedPackage === undefined ? null : (
+        <p>The earlier package <code>{missingSavedPackage}</code> is not in the current checkout.</p>
+      )}
+      {showServiceChoice ? (
+        <ServiceChoiceSection
+          mainPackages={packages}
+          value={chosenService}
+          disabled={disabled || start === "starting"}
+          requireSelection={needServiceChoice}
+          embedded
+          onChange={(service) => onChangeSavedService(changeID, service)}
+        />
+      ) : null}
+      {notice === undefined ? null : <p className="brief-submit-note">{notice}</p>}
+      {review !== undefined ? (
+        <ServiceBoundaryReview
+          review={review}
+          continuingRequest
+          omitHeading
+          secondary={!leadAction}
+          disabled={disabled || start === "held" || needServiceChoice}
+          starting={start === "starting"}
+          outputOpen={adoption.isOutputOpen(review.baseline.op_id)}
+          onOpenFiles={adoption.openAffectedFiles}
+          onOpenOutput={adoption.openOutput}
+          onChoose={(strategy) => onStartSavedBrief(
+            changeID, review.baseline.commit, resolvedService, strategy, "start", review.baseline.op_id,
           )}
-        </p>
-        {!showServiceChoice && brief.delivery?.service !== undefined ? (
-          <p>Commit <code>{currentShort}</code> has a serving entry point, so the earlier service choice no longer applies.</p>
-        ) : null}
-        {missingSavedPackage === undefined ? null : (
-          <p>The earlier package <code>{missingSavedPackage}</code> is not in commit <code>{currentShort}</code>.</p>
-        )}
-        {showServiceChoice ? (
-          <ServiceChoiceSection
-            mainPackages={packages}
-            value={chosenService}
-            disabled={disabled || start === "starting"}
-            requireSelection={needServiceChoice}
-            embedded
-            onChange={(service) => onChangeSavedService(changeID, service)}
-          />
-        ) : null}
-        {notice === undefined ? null : <p className="brief-submit-note">{notice}</p>}
-        {review !== undefined ? (
-          <ServiceBoundaryReview
-            review={review}
-            continuingRequest
-            omitHeading
-            disabled={disabled || start === "held" || needServiceChoice}
-            starting={start === "starting"}
-            outputOpen={adoption.isOutputOpen(review.baseline.op_id)}
-            onOpenFiles={adoption.openAffectedFiles}
-            onOpenOutput={adoption.openOutput}
-            onChoose={(strategy) => onStartSavedBrief(
-              changeID, review.baseline.commit, resolvedService, strategy, "start", review.baseline.op_id,
-            )}
-          />
-        ) : (
-          <div className="workspace-actions">
-            <Button
-              variant="primary"
-              availability={actionAvailability}
-              disabled={start === "held" || needServiceChoice}
-              busy={start === "starting"}
-              busyLabel="Starting…"
-              onClick={() => {
-                if (!needServiceChoice) {
-                  onStartSavedBrief(changeID, currentCommit, resolvedService, undefined, "start");
-                }
-              }}
-            >
-              Start designing on this commit
-            </Button>
-          </div>
-        )}
-        {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-      </div>
-    </Alert>
+        />
+      ) : (
+        <div className="workspace-actions">
+          <Button
+            variant={leadAction ? "primary" : "secondary"}
+            availability={actionAvailability}
+            disabled={start === "held" || needServiceChoice}
+            busy={start === "starting"}
+            busyLabel="Starting…"
+            onClick={() => {
+              if (!needServiceChoice) {
+                onStartSavedBrief(changeID, currentCommit, resolvedService, undefined, "start");
+              }
+            }}
+          >
+            Start update for current code
+          </Button>
+        </div>
+      )}
+      {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
+    </section>
   );
 }

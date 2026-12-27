@@ -523,12 +523,13 @@ export function AdoptionPanel({
 // before the check output and example paths. A delivered request keeps its scope
 // when it confirms the exceptions. omitHeading leaves the name to the page.
 export function ServiceBoundaryReview({
-  review, continuingRequest, omitHeading = false, disabled, starting = false, outputOpen, onChoose, onOpenOutput,
+  review, continuingRequest, omitHeading = false, secondary = false, disabled, starting = false, outputOpen, onChoose, onOpenOutput,
   onOpenFiles,
 }: {
   review: BoundaryReview;
   continuingRequest: boolean;
   omitHeading?: boolean;
+  secondary?: boolean;
   disabled: boolean;
   // starting says the request's Start waits for its reply. The choice the
   // owner pressed stays focused as busy; the other choice waits.
@@ -569,7 +570,7 @@ export function ServiceBoundaryReview({
       </div>
       {onChoose === undefined ? null : <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
-          <Button variant="primary" {...choice("leave_as_is", continuingRequest ? "Confirming exceptions…" : "Starting design…")}>
+          <Button variant={secondary ? "secondary" : "primary"} {...choice("leave_as_is", continuingRequest ? "Confirming exceptions…" : "Starting design…")}>
             {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
           </Button>
           <p>{continuingRequest ? `Design continues with only ${exceptions}.` : `Only ${exceptions} may stay.`}

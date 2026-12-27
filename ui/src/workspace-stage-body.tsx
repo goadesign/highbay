@@ -698,6 +698,29 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         : { ...confirmation, waive_skeptic: true, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
       onHold: target === undefined ? undefined : () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
     };
+    const isConfirmed = design.snapshot.subject_kind === "confirmed";
+    const showsCommitStart = currentDesign && selected.newerProposal === undefined && workspaceAdoption !== undefined &&
+      !workspace.merged.some((item) => item.change_id === changeID) &&
+      (isConfirmed || (!shownVersion.saved && design.snapshot.subject_kind === "proposal"));
+    const hasProposalAction = showsCommitStart && (isConfirmed
+      ? readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === undefined
+      : recovery !== undefined || questionsToAnswer.size > 0 || readiness?.state === "ready" ||
+        readiness?.state === "skeptic_running");
+    const commitStart = showsCommitStart
+      ? <WorkspaceProposalCommitStart
+          brief={brief}
+          snapshot={design.snapshot}
+          leadAction={!hasProposalAction}
+          workspaceAdoption={workspaceAdoption}
+          adoption={adoption}
+          actionAvailability={actionAvailability}
+          requestActions={requestActions}
+          savedServiceChoices={savedServiceChoices}
+          onChangeSavedService={onChangeSavedService}
+          onStartSavedBrief={onStartSavedBrief}
+          onNavigate={(destination) => onNavigate(destination, selected)}
+        />
+      : undefined;
     if (address.proposal?.design !== undefined) {
       return (
         <WorkspaceDesignTab
@@ -711,6 +734,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           documentEditing={documentEditing}
           documentHistory={historyButton}
           notice={revisionNotice} reviewRecovery={reviewRecovery}
+          commitStart={commitStart}
           historical={address.proposal.saved === true && !currentDesign}
           exportAgreed={exportAgreed}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
@@ -773,9 +797,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             } : undefined} />
         )}
         updateNotice={revisionNotice}
-        commitStart={currentDesign && !shownVersion.saved && selected.newerProposal === undefined && workspaceAdoption !== undefined && brief.action === "start"
-          ? <WorkspaceProposalCommitStart brief={brief} workspaceAdoption={workspaceAdoption} adoption={adoption} actionAvailability={actionAvailability} requestActions={requestActions} savedServiceChoices={savedServiceChoices} onChangeSavedService={onChangeSavedService} onStartSavedBrief={onStartSavedBrief} />
-          : undefined}
+        commitStart={commitStart}
         receiptDrafts={receiptDrafts}
         designUpdatesAction={historyButton}
         decisionKey={address.proposal?.decision}

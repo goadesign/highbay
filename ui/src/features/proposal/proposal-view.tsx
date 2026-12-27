@@ -650,12 +650,13 @@ export function ProposalView({
   };
 
   const statusNotices = <>
+    {commitStart}
     {reviewRecovery === undefined ? null : (
       <ProposalReviewRecovery key={reviewRecovery.action.kind === "retry" ? reviewRecovery.action.review_id : revision.request_revision}
         changeID={changeID} revision={revision.request_revision} {...reviewRecovery}
         secondary={questionCard !== null || editingAnswer !== undefined} />
     )}
-    {savedReceipt === null ? updateNotice : undefined}{commitStart}
+    {savedReceipt === null ? updateNotice : undefined}
     {openEdit?.keptNewerDraft ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}

@@ -124574,16 +124574,17 @@ children: [
 workspace.designing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("section", { className: "project-band", "aria-label": "Requests and designs", children: [
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("h2", { children: "Requests and designs" }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("ul", { className: "workspace-rows", children: workspace.designing.map((change) => {
-let reviewIncomplete = change.review_recovery !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, kept = change.deferral, count3 = kept?.question_keys.length ?? 0, keptLabel = kept === void 0 ? void 0 : [
+let reviewIncomplete = change.review_recovery !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, kept = change.deferral, count3 = kept?.question_keys.length ?? 0, deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration), keptLabel = kept === void 0 ? void 0 : [
 "Kept for later",
 ...count3 === 0 ? [] : ["".concat(count3, " ").concat(count3 === 1 ? "question" : "questions")],
-...reviewIncomplete ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []
-].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, review = change.state === "proposal" && kept === void 0 && !reviewIncomplete && !inOpenBuild && proposalRequest === void 0 ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id && proposal.request_revision === change.request_revision) : void 0, deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration), rowState = change.state !== "proposal" ? deliveryState ?? changeStates[change.state] : deliveryState ?? (reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design");
+...reviewIncomplete ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : [],
+...deliveryState === void 0 ? [] : [deliveryState]
+].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, review = change.state === "proposal" && kept === void 0 && !reviewIncomplete && !inOpenBuild && proposalRequest === void 0 ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id && proposal.request_revision === change.request_revision) : void 0, proposalAction = reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : void 0, rowState = change.state !== "proposal" ? deliveryState ?? changeStates[change.state] : proposalAction !== void 0 ? deliveryState !== void 0 ? "".concat(proposalAction, " \xB7 ").concat(deliveryState) : proposalAction : deliveryState ?? "Design";
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 ProjectChangeRow,
 {
 change,
-state: kept !== void 0 && deliveryState !== void 0 ? "Kept for later \xB7 ".concat(deliveryState) : keptLabel ?? rowState,
+state: keptLabel ?? rowState,
 kept: kept !== void 0,
 proposalRevision: reviewIncomplete || inOpenBuild || kept !== void 0 ? change.request_revision : void 0,
 review,
@@ -128413,6 +128414,7 @@ function ServiceBoundaryReview({
 review,
 continuingRequest,
 omitHeading = !1,
+secondary = !1,
 disabled,
 starting = !1,
 outputOpen,
@@ -128456,7 +128458,7 @@ children: "Review affected files"
 ) }),
 onChoose === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcomes", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "primary", ...choice("leave_as_is", continuingRequest ? "Confirming exceptions\u2026" : "Starting design\u2026"), children: continuingRequest ? "Keep existing exceptions" : "Keep and start design" }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: secondary ? "secondary" : "primary", ...choice("leave_as_is", continuingRequest ? "Confirming exceptions\u2026" : "Starting design\u2026"), children: continuingRequest ? "Keep existing exceptions" : "Keep and start design" }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { children: [
 continuingRequest ? "Design continues with only ".concat(exceptions, ".") : "Only ".concat(exceptions, " may stay."),
 " ",
@@ -138365,43 +138367,45 @@ changeID
 }
 function WorkspaceProposalCommitStart({
 brief,
+snapshot,
+leadAction,
 workspaceAdoption,
 adoption,
 actionAvailability,
 requestActions,
 savedServiceChoices,
 onChangeSavedService,
-onStartSavedBrief
+onStartSavedBrief,
+onNavigate
 }) {
 let currentCommit = workspaceAdoption.repository.commit;
-if (brief.action !== "start" || currentCommit === void 0) return null;
-let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), currentShort = shortCommit(currentCommit) ?? currentCommit, earlierCommit = brief.delivery?.commit, earlierShort = shortCommit(earlierCommit), movedCommit = earlierCommit !== void 0 && earlierCommit !== currentCommit, showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, review = workspaceAdoption.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { commit: currentShort }) : void 0, missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0;
-return /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Alert, { variant: "warning", role: "region", "aria-label": "Commit changed", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "brief-delivery", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: movedCommit ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
-"This proposal was drafted on commit ",
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: earlierShort }),
-", and the repository is now at",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: currentShort }),
-". Starting updates the design on commit ",
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: currentShort }),
-" and keeps this proposal until a newer version is ready."
-] }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
-"Start designing on commit ",
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: currentShort }),
-" to update this proposal. Highbay keeps this proposal until a newer version is ready."
-] }) }),
-!showServiceChoice && brief.delivery?.service !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("p", { children: [
-"Commit ",
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: currentShort }),
-" has a serving entry point, so the earlier service choice no longer applies."
-] }) : null,
+if (currentCommit === void 0) return null;
+let isConfirmed = snapshot.subject_kind === "confirmed";
+if (!isConfirmed && snapshot.subject_kind !== "proposal") return null;
+let canStart = brief.action === "start", designCommit = snapshot.repository_document_commit ?? snapshot.base_commit, codeChanged = designCommit !== void 0 && designCommit !== currentCommit, setupStep = canStart || !codeChanged || workspaceAdoption.next_action === "send_request" || workspaceAdoption.next_action === "write_request" ? void 0 : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
+if (!canStart && setupStep === void 0) return null;
+let reviewed = snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family", heading = codeChanged ? isConfirmed ? "The code changed since this design was agreed." : reviewed ? "The code changed since this proposal was reviewed." : "The code changed since this proposal was drafted." : "Update for the current checkout", preservedSubject = isConfirmed ? "agreed design" : "proposal";
+if (!canStart && setupStep !== void 0)
+return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "brief-delivery", "aria-label": heading, children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("strong", { children: heading }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("p", { children: [
+"Highbay keeps this ",
+preservedSubject,
+". Next in Work: ",
+setupStep,
+"."
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: leadAction ? "primary" : "accent", address: { kind: "project" }, onNavigate, children: "Open in Work" }) })
+] });
+let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), currentShort = shortCommit(currentCommit) ?? currentCommit, showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, review = workspaceAdoption.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { commit: currentShort }) : void 0, missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0;
+return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "brief-delivery", "aria-label": heading, children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("strong", { children: heading }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: isConfirmed ? "Starting an update for the current checkout keeps this agreed design until you agree to a newer revision." : "Starting an update for the current checkout keeps this proposal until a newer revision is ready." }),
+!showServiceChoice && brief.delivery?.service !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "The current checkout has a serving entry point, so the earlier service choice no longer applies." }) : null,
 missingSavedPackage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("p", { children: [
 "The earlier package ",
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: missingSavedPackage }),
-" is not in commit ",
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: currentShort }),
-"."
+" is not in the current checkout."
 ] }),
 showServiceChoice ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 ServiceChoiceSection,
@@ -138421,6 +138425,7 @@ ServiceBoundaryReview,
 review,
 continuingRequest: !0,
 omitHeading: !0,
+secondary: !leadAction,
 disabled: disabled || start === "held" || needServiceChoice,
 starting: start === "starting",
 outputOpen: adoption.isOutputOpen(review.baseline.op_id),
@@ -138438,7 +138443,7 @@ review.baseline.op_id
 ) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 Button,
 {
-variant: "primary",
+variant: leadAction ? "primary" : "secondary",
 availability: actionAvailability,
 disabled: start === "held" || needServiceChoice,
 busy: start === "starting",
@@ -138446,11 +138451,11 @@ busyLabel: "Starting\u2026",
 onClick: () => {
 needServiceChoice || onStartSavedBrief(changeID, currentCommit, resolvedService, void 0, "start");
 },
-children: "Start designing on this commit"
+children: "Start update for current code"
 }
 ) }),
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "workspace-error", role: "alert", children: error62 })
-] }) });
+] });
 }
 
 var import_jsx_runtime101 = __toESM(require_jsx_runtime());
@@ -142109,6 +142114,7 @@ onToggleReview,
 documentEditing,
 documentHistory,
 notice,
+commitStart,
 reviewRecovery,
 historical,
 exportAgreed,
@@ -142136,7 +142142,10 @@ reviewOpen,
 documentEditing,
 documentHistory,
 notice,
-designNotices: reviewRecovery,
+designNotices: commitStart == null && reviewRecovery == null ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
+commitStart,
+reviewRecovery
+] }),
 historical,
 exportAgreed,
 onQuestion,
@@ -145994,6 +146003,7 @@ onClose: closeDetail
 kind
 ) : null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime126.jsxs)(import_jsx_runtime126.Fragment, { children: [
+commitStart,
 reviewRecovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
 ProposalReviewRecovery,
 {
@@ -146005,7 +146015,6 @@ secondary: questionCard !== null || editingAnswer !== void 0
 reviewRecovery.action.kind === "retry" ? reviewRecovery.action.review_id : revision.request_revision
 ),
 savedReceipt === null ? updateNotice : void 0,
-commitStart,
 openEdit?.keptNewerDraft ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { className: "overview-status", children: "Showing the last evaluated design." }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
@@ -147262,7 +147271,22 @@ onNavigate,
 holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
 onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === void 0 ? confirmation : { ...confirmation, waive_skeptic: !0, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
 onHold: target === void 0 ? void 0 : () => onAgreeProposal(confirmation, void 0, readyPredecessors, pendingPredecessors)
-};
+}, isConfirmed = design.snapshot.subject_kind === "confirmed", showsCommitStart = currentDesign && selected.newerProposal === void 0 && workspaceAdoption !== void 0 && !workspace.merged.some((item) => item.change_id === changeID) && (isConfirmed || !shownVersion.saved && design.snapshot.subject_kind === "proposal"), hasProposalAction = showsCommitStart && (isConfirmed ? readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === void 0 : recovery !== void 0 || questionsToAnswer.size > 0 || readiness?.state === "ready" || readiness?.state === "skeptic_running"), commitStart = showsCommitStart ? /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(
+WorkspaceProposalCommitStart,
+{
+brief,
+snapshot: design.snapshot,
+leadAction: !hasProposalAction,
+workspaceAdoption,
+adoption,
+actionAvailability,
+requestActions,
+savedServiceChoices,
+onChangeSavedService,
+onStartSavedBrief,
+onNavigate: (destination) => onNavigate(destination, selected)
+}
+) : void 0;
 if (address.proposal?.design !== void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(
 WorkspaceDesignTab,
@@ -147279,6 +147303,7 @@ documentEditing,
 documentHistory: historyButton,
 notice: revisionNotice,
 reviewRecovery,
+commitStart,
 historical: address.proposal.saved === !0 && !currentDesign,
 exportAgreed,
 onQuestion: (position, subject) => companion.openDesignNote(changeID, subject, {
@@ -147345,7 +147370,7 @@ toggle: (trigger) => agents.toggleTerminal(guideWork.role, trigger)
 }
 ),
 updateNotice: revisionNotice,
-commitStart: currentDesign && !shownVersion.saved && selected.newerProposal === void 0 && workspaceAdoption !== void 0 && brief.action === "start" ? /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(WorkspaceProposalCommitStart, { brief, workspaceAdoption, adoption, actionAvailability, requestActions, savedServiceChoices, onChangeSavedService, onStartSavedBrief }) : void 0,
+commitStart,
 receiptDrafts,
 designUpdatesAction: historyButton,
 decisionKey: address.proposal?.decision,
