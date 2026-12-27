@@ -57,6 +57,16 @@ const (
 	// terminalHistory is how many scrollback lines a viewer's first paint
 	// includes.
 	terminalHistory = 200
+	// terminalOpenFailed refuses an attach when opening or listing the
+	// agent's terminal in Herdr failed: the caller checks that Herdr is
+	// running, then reconnects.
+	terminalOpenFailed = "Highbay failed to open the terminal. Check that Herdr is running, then reconnect."
+	// terminalSelectionStale refuses when the ticket's selection no longer
+	// matches the registered roles: the caller chooses an agent again.
+	terminalSelectionStale = "The terminal selection is no longer valid. Choose an agent again in Agents."
+	// terminalMissing refuses when the agent has no live terminal: the
+	// caller checks its status in Agents.
+	terminalMissing = "This agent has no open terminal. Check its status in Agents."
 )
 
 // CreateTerminalTicket mints a single-use ticket for the registered agent and
@@ -120,13 +130,13 @@ func (s *Server) AttachTerminal(
 		return err
 	}
 	if terminal.Address != grant.terminal {
-		return terminalUnavailable()
+		return terminalUnavailable(terminalSelectionStale)
 	}
 	observe := p.Observe || terminal.Labels[labelManaged] != "true"
 	span.SetAttributes(attribute.Bool("terminal.observe", observe))
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
-		return terminalUnavailable()
+		return terminalUnavailable(terminalOpenFailed)
 	}
 	stream, err := client.Attach(ctx, hc.AttachRequest{
 		Terminal: terminal.Address,
@@ -136,7 +146,7 @@ func (s *Server) AttachTerminal(
 		Observe:  observe,
 	})
 	if err != nil {
-		return terminalUnavailable()
+		return terminalUnavailable(terminalOpenFailed)
 	}
 	err = errors.Join(relayTerminal(ctx, stream, viewer, observe), stream.Close())
 	if err != nil {
@@ -245,9 +255,9 @@ func relayViewerFrames(
 }
 
 // terminalUnavailable is the page's answer when a role's terminal cannot be
-// attached.
-func terminalUnavailable() error {
-	return genhighbay.MakeTerminalUnavailable(errors.New("that role has no live terminal to open; start the role, then open its terminal again"))
+// attached. reason is one of the terminal refusal messages above.
+func terminalUnavailable(reason string) error {
+	return genhighbay.MakeTerminalUnavailable(errors.New(reason))
 }
 
 // resolveTicketTerminal keeps ticket minting and attachment on the same
@@ -256,22 +266,22 @@ func (s *Server) resolveTicketTerminal(ctx context.Context, grant terminalTicket
 	_, roles := s.currentTeam()
 	if grant.serviceKey != "" {
 		if grant.role != "builder" {
-			return hc.Terminal{}, terminalUnavailable()
+			return hc.Terminal{}, terminalUnavailable(terminalSelectionStale)
 		}
 		role, found := s.resolveBuilderForService(ctx, roles, grant.serviceKey)
 		if !found || role.Handle != grant.handle {
-			return hc.Terminal{}, terminalUnavailable()
+			return hc.Terminal{}, terminalUnavailable(terminalSelectionStale)
 		}
 		return s.liveWorkerTerminal(ctx, role)
 	}
 	if grant.role == "builder" && countRole(roles, "builder") > 1 {
-		return hc.Terminal{}, terminalUnavailable()
+		return hc.Terminal{}, terminalUnavailable(terminalSelectionStale)
 	}
 	at := slices.IndexFunc(roles, func(role teamRole) bool {
 		return role.Role == grant.role && role.Handle == grant.handle
 	})
 	if at < 0 {
-		return hc.Terminal{}, terminalUnavailable()
+		return hc.Terminal{}, terminalUnavailable(terminalSelectionStale)
 	}
 	return s.liveWorkerTerminal(ctx, roles[at])
 }
@@ -286,11 +296,11 @@ func (s *Server) resolveTicketTerminal(ctx context.Context, grant terminalTicket
 func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole) (hc.Terminal, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
-		return hc.Terminal{}, terminalUnavailable()
+		return hc.Terminal{}, terminalUnavailable(terminalOpenFailed)
 	}
 	terminals, err := s.listWorkerTerminals(ctx, client, role)
 	if err != nil {
-		return hc.Terminal{}, terminalUnavailable()
+		return hc.Terminal{}, terminalUnavailable(terminalOpenFailed)
 	}
 	var live []hc.Terminal
 	for _, terminal := range terminals {
@@ -300,7 +310,7 @@ func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole) (hc.Term
 	}
 	switch len(live) {
 	case 0:
-		return hc.Terminal{}, terminalUnavailable()
+		return hc.Terminal{}, terminalUnavailable(terminalMissing)
 	case 1:
 		return live[0], nil
 	default:
