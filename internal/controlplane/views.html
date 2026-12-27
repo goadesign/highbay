@@ -122800,8 +122800,9 @@ children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { children: [
 ) : null,
 requiresReload && status !== "connected" && status !== "connecting" ? (
 // The page's own Reload stays reachable beside this pane, so the pane
-// only says what Reload does for this connection.
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "highbay-terminal-notice", "data-tone": "warning", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: status === "reload" ? "Not connected yet. Reload connects this terminal." : "".concat(disconnectedMessage ?? "Terminal connection lost.", " Reload reconnects this terminal.") }) })
+// only says what to do after it. A reloaded page opens no terminal by
+// itself, so the person opens this one again.
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "highbay-terminal-notice", "data-tone": "warning", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: status === "reload" ? "After reloading, open the terminal again." : "".concat(disconnectedMessage ?? "Terminal connection lost.", " After reloading, open the terminal again.") }) })
 ) : disconnectedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 "div",
 {

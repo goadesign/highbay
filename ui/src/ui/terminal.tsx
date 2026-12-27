@@ -707,10 +707,11 @@ export function TerminalPane({
 
       {requiresReload && status !== "connected" && status !== "connecting" ? (
         // The page's own Reload stays reachable beside this pane, so the pane
-        // only says what Reload does for this connection.
+        // only says what to do after it. A reloaded page opens no terminal by
+        // itself, so the person opens this one again.
         <div className="highbay-terminal-notice" data-tone="warning" role="status">
-          <span>{status === "reload" ? "Not connected yet. Reload connects this terminal."
-            : `${disconnectedMessage ?? "Terminal connection lost."} Reload reconnects this terminal.`}</span>
+          <span>{status === "reload" ? "After reloading, open the terminal again."
+            : `${disconnectedMessage ?? "Terminal connection lost."} After reloading, open the terminal again.`}</span>
         </div>
       ) : disconnectedMessage !== null ? (
         <div
