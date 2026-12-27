@@ -2362,7 +2362,7 @@ async function runDesignUpdateScenario(dt, input) {
     && ${getButton}.length === 1`;
   const genericFailure = `document.querySelector("main")?.innerText.includes("This design could not be evaluated.")`;
   const words = "Add an order lookup.";
-  const submit = "document.querySelector('[data-brief-form] button[type=submit]')";
+  const submit = "Array.from(document.querySelectorAll('[data-brief-form] button')).find((b) => b.textContent.trim() === 'Start designing')";
   if ((await until(tab, "Boolean(document.querySelector('textarea[name=brief]'))")).timed_out) {
     throw new Error("Discover did not open the request composer");
   }
@@ -7487,7 +7487,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('[aria-label=\"Main package to adopt\"]')?.textContent"));
   }
   const serviceSelected = true;
-  const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
+  const startButton = "Array.from(document.querySelectorAll('[data-brief-form] button')).find((b) => b.textContent.trim() === 'Start designing')";
   const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => /^(Test this commit|Run tests now)$/.test(button.textContent.trim()))";
   const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
   const firstCommit = await evaluate(tab, `document.querySelector('.discover-repository code[title]')?.textContent`);
