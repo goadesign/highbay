@@ -668,12 +668,12 @@ export function VerdictView({
             ) : missingTests.afterRepair ? (
               <>
                 <li>Builders repair the failing services.</li>
-                <li>After these checks pass, approval still requires {missingTests.label}. The current build shows the next step.</li>
+                <li>After these checks pass, approval still requires {missingTests.label}.</li>
               </>
             ) : (
               <>
                 <li>Highbay keeps the checked service work on this build.</li>
-                <li>Approval requires {missingTests.label}. The current build shows the next step.</li>
+                <li>Approval requires {missingTests.label}.</li>
               </>
             )}
             <li>This failed result stays on record for comparison.</li>

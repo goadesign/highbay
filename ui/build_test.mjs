@@ -19270,6 +19270,19 @@ test("a failed check with a missing test goes to Builders first, and the next st
   const unknown = render("verification_failed", attempt([], 1), false, {});
   assert.match(unknown.detail, /Highbay keeps the checked service work\. Approval requires the missing tests\.</);
   assert.doesNotMatch(unknown.detail, /Message Tester|Tester adds|session has ended/);
+  // Only a Tester reported ended has ended: a starting session or one with no
+  // way to message it gets the neutral fact.
+  for (const [name, props] of [
+    ["starting", { testerStatus: acceptedTests, testerRole: { ...tester("stopped"), state: "starting" } }],
+    ["no message action", { testerStatus: acceptedTests, testerRole: tester("running"), onMessageTester: undefined }],
+    ["no role", { testerStatus: acceptedTests }],
+    // A Tester that already sent new tests after this run has nothing to resubmit.
+    ["tests sent again", { testerStatus: { ...acceptedTests, state: "reported", label: "Tests submitted" }, testerRole: tester("running") }],
+  ]) {
+    const neutral = render("verification_failed", attempt([], 1), false, props);
+    assert.match(neutral.detail, /Highbay keeps the checked service work\. Approval requires the missing tests\.</, name);
+    assert.doesNotMatch(neutral.detail, /Message Tester|session has ended/, name);
+  }
 
   // A failure with no missing test keeps its existing copy.
   const failedOnly = render("verification_failed", attempt(failedCheck));
@@ -27193,7 +27206,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   }));
   assert.match(missingTestEvidence, /<h3>[\s\S]*Export audit log[\s\S]*<\/h3>[\s\S]*>No test ran<\/span>/);
   assert.match(missingTestEvidence, /Approve refund[\s\S]*>Passed<\/span>/);
-  assert.match(missingTestHtml, /<li>Approval requires the missing test\. The current build shows the next step\.<\/li>/,
+  assert.match(missingTestHtml, /<li>Approval requires the missing test\.<\/li>/,
     "Validate does not read which suite the build uses, so it promises no Tester work");
   assert.ok(missingTestEvidence.indexOf('aria-label="Missing required tests"') < missingTestEvidence.indexOf(">Passed</span>"),
     "a missing test leads when every reported check passed");
@@ -27221,7 +27234,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const mixedHtml = renderToStaticMarkup(React.createElement(VerdictView, mixedView));
   assert.match(mixedHtml, /<h1>1 scenario failed · 1 required test missing<\/h1>/);
   assert.match(mixedHtml,
-    /<li>Builders repair the failing services\.<\/li><li>After these checks pass, approval still requires the missing test\. The current build shows the next step\.<\/li>/);
+    /<li>Builders repair the failing services\.<\/li><li>After these checks pass, approval still requires the missing test\.<\/li>/);
   assert.doesNotMatch(mixedHtml, /Highbay keeps the checked service work|re-runs all/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(VerdictView, { ...mixedView, repairing: false })),
     /What happens next/, "Validate describes next steps only for the build that is still working on this run");

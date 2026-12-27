@@ -703,8 +703,8 @@ export function BuildDetailPane({
   );
   // Highbay assigns the Tester missing tests only when the build reuses the
   // project's suite. Tests a Tester already wrote get no new assignment: a
-  // running Tester can take the person's request, an ended one cannot, and
-  // without saved details the page states only what approval requires.
+  // running Tester can take the person's request, a Tester reported ended
+  // cannot, and otherwise the page states only what approval requires.
   const missingNext = reusesProjectSuite ? "the Tester adds the missing tests" : "approval still requires the missing tests";
   const testerAfterRepair = missingCount === undefined || missingOnly ? "" : ` After these checks pass, ${missingNext}.`;
   const acceptedTests = !reusesProjectSuite && testerStatus?.state === "accepted";
@@ -713,7 +713,7 @@ export function BuildDetailPane({
     ? "Highbay keeps the checked service work. The Tester adds the missing tests, then Highbay checks the build again."
     : askTester
       ? "Highbay keeps the checked service work. Ask the Tester to add the missing tests and submit them again."
-      : acceptedTests
+      : acceptedTests && testerRole?.state === "ended"
         ? "Highbay keeps the checked service work. Approval requires the missing tests, and the Tester’s session has ended."
         : "Highbay keeps the checked service work. Approval requires the missing tests.";
   const waitingActions = onOpenRow === undefined ? null : waits.map(({ key, title }) => (
