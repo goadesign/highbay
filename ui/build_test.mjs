@@ -466,6 +466,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
   assert.equal(calls.at(-1).payload.progress, "save");
   assert.equal(calls.at(-1).payload.strategy, "migrate_first");
+  const lostKey = calls.at(-1).payload.submission_key;
   // Rebuilding the controller from storage after a lost 503 reply (as across a
   // reload or upgrade) restores attempted=true and checks the saved submission
   // via recover_brief_submission instead of resending start_repository_brief.
@@ -474,8 +475,11 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, false);
   assert.equal(composer().disabled, false, "a submission whose answer was lost can still be checked");
   assert.equal(composer().submitHint, undefined);
+  const sentBeforeCheck = calls.length;
   await submit();
+  assert.equal(calls.length, sentBeforeCheck + 1, "checking the lost submission sends one request and no second start");
   assert.equal(calls.at(-1).operation, "recover_brief_submission");
+  assert.equal(calls.at(-1).payload.submission_key, lostKey, "the check looks up the lost submission by its own key");
   const announced = [];
   Object.assign(host, {
     announceStatus: (text) => announced.push(text),
