@@ -2647,16 +2647,24 @@ submit a new correction or request a change on the proposal.
 
 `POST /changes/briefs/{change_id}/send`, the browser user. Wakes the Architect
 for the saved change, or retries an unconfirmed wake. For a request during
-repository setup, an unconfirmed first notice can be retried while the request's
-commit checks run or its baseline tests fail (`actions.notice` is `retry`). A
-plan's unconfirmed notice stays retryable after the tests pass, beside the
-request's Start (`actions.start` true and `actions.notice` `retry`): the
-retry sends the plan's notice and starts nothing. Otherwise the
-saved scope must match the current passing commit and a confirmed or active
-notification for that scope is reused. If `HEAD` moved, start or plan the saved
-request again with [`start_saved_repository_brief`](#start_saved_repository_brief).
-If the project channel or required agent is unavailable, the response identifies
-the cause.
+repository setup, Highbay retries a notice only where the request's actions
+offer it (`actions.notice` is `retry`), and only on the request's own commit.
+An unconfirmed first notice can be retried while that commit's checks run or
+its baseline tests fail. A plan's unconfirmed notice can be retried beside the
+request's Start (`actions.start` true and `actions.notice` `retry`) before the
+commit's dependency or service import check runs, during the import review,
+and after the tests pass: the retry sends the plan's notice and starts nothing.
+Otherwise the saved scope must match the current passing commit and a
+confirmed or active notification for that scope is reused.
+
+If `HEAD` moved, including to a commit without a Go module or to a branch with
+no commit, the request offers no retry, and once first use has ended a plan
+offers only its Start. A send for an unconfirmed notice the request no longer
+offers to retry returns `unprocessable` (`422`) and wakes no one: start or plan
+the saved request again with
+[`start_saved_repository_brief`](#start_saved_repository_brief). If the
+project channel or required agent is unavailable, the response identifies the
+cause.
 
 #### `begin_change`
 

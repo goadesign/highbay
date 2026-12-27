@@ -315,14 +315,14 @@ func briefMethods() {
 		})
 	})
 	Method("send_brief_to_architect", func() {
-		Description("Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.")
+		Description("Wake the Architect for a change the user already saved, or retry an unconfirmed wake. During repository setup Highbay retries a notice only where the request's actions offer it (actions.notice is retry), always on the request's own commit: a first notice while that commit's checks run or its tests fail, and a plan's notice beside the request's Start, before or after the commit's checks, which sends only the plan's notice and starts nothing. Otherwise the request must match the current passing commit, and a confirmed or active notification for the same scope is reused. An unconfirmed notice the request no longer offers to retry, for example after HEAD moved, is refused and wakes no one; the owner reopens the request and plans or starts it on the current commit.")
 		Payload(func() {
 			Attribute("change_id", String, "Server-issued change identifier.", func() { MinLength(1) })
 			Required("change_id")
 		})
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.")
-		Error("unprocessable", ErrorResult, "The Architect's selected client or permissions prevent starting it. The message explains how to recover.")
+		Error("unprocessable", ErrorResult, "Highbay sent nothing: the repository commit changed, the request no longer offers Retry, the service to design must be chosen, repository setup must finish in Discover first, the bound folder was replaced or removed, the request waits for its migration, or the Architect's selected client or permissions prevent starting it. The message explains how to recover.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/send")
 			Response(StatusNoContent)

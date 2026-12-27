@@ -1615,7 +1615,7 @@ func (c *Client) ReadSubmittedBrief(ctx context.Context, p *ReadSubmittedBriefPa
 // SendBriefToArchitect may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.
-//   - "unprocessable" (type *goa.ServiceError): The Architect's selected client or permissions prevent starting it. The message explains how to recover.
+//   - "unprocessable" (type *goa.ServiceError): Highbay sent nothing: the repository commit changed, the request no longer offers Retry, the service to design must be chosen, repository setup must finish in Discover first, the bound folder was replaced or removed, the request waits for its migration, or the Architect's selected client or permissions prevent starting it. The message explains how to recover.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SendBriefToArchitect(ctx context.Context, p *SendBriefToArchitectPayload) (err error) {

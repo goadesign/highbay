@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -609,15 +611,21 @@ func TestAPlanChosenBeforeTheTestsPassStaysAPlan(t *testing.T) {
 // plan that carries a choice about the imports, to keep them or to migrate
 // first, is refused and saves nothing. A plan without one tells the Architect
 // and leaves the review to the request's Start; when Highbay cannot confirm
-// its notice, Retry beside the review's Start sends only the plan.
+// its notice, Retry beside the review's Start sends only the plan. That Retry
+// stays with the plan's commit: once the checkout moves to another commit's
+// import review, a commit without a Go module or a branch with no commit, and
+// once first use ends, the request offers none, and a click from a page that
+// still shows it is refused and wakes no one. Back on the plan's commit, the
+// Retry is offered again.
 func TestAPlanDuringTheImportReviewRecordsNoChoice(t *testing.T) {
 	p := newHeldBaselineProject(t)
 	_, target, err := p.cp.inspectAdoption(p.user)
 	require.NoError(t, err)
-	opID := saveServiceImportCheck(t, p.cp, target, []importguard.SourceFinding{{
+	findings := []importguard.SourceFinding{{
 		SourceIssue: importguard.SourceIssue{Rule: importguard.RuleUnknownService, File: "main.go"},
 		Message:     "Go file outside a declared service",
-	}})
+	}}
+	opID := saveServiceImportCheck(t, p.cp, target, findings)
 	plan := func(
 		key string, strategy *genhighbay.RepositoryStrategy, importCheck *string,
 	) *genhighbay.StartRepositoryBriefPayload {
@@ -644,10 +652,40 @@ func TestAPlanDuringTheImportReviewRecordsNoChoice(t *testing.T) {
 	p.setWakeErr(errors.New("the Architect was offline"))
 	planned, err := p.cp.StartRepositoryBrief(p.user, plan("4b7e1d93-8c2a-4f56-b0e8-3d9a6c1f5e72", nil, nil))
 	require.NoError(t, err)
+	other, err := p.cp.StartRepositoryBrief(p.user, plan("9e2c6a48-1f7b-4d35-8a0e-5b3d7c9f1e24", nil, nil))
+	require.NoError(t, err)
 	p.cp.work.wait(checkWork)
 	p.setWakeErr(nil)
 	id := planned.ChangeID
 	assert.Equal(t, "start+retry", offeredActions(p.read(t, id).Actions), "the plan's Retry stays beside the review's Start")
+
+	// refused reads what the moved checkout offers, then clicks the Retry a
+	// page read on the plan's commit still shows.
+	refused := func(changeID, offered, refusal string) {
+		t.Helper()
+		assert.Equal(t, offered, offeredActions(p.read(t, changeID).Actions))
+		err := p.cp.SendBriefToArchitect(p.user, &genhighbay.SendBriefToArchitectPayload{ChangeID: changeID})
+		assertRefusalSays(t, err, "unprocessable", refusal)
+		assert.Equal(t, 1, p.wakes("wake:"+changeID), "only the plan's notice Highbay could not confirm")
+	}
+	repo := p.opts.WorkspaceDir
+	adoptionTestGit(t, repo, "switch", "--quiet", "-c", "next")
+	adoptionTestGit(t, repo, "commit", "--quiet", "--allow-empty", "-m", "Move on")
+	_, next, err := p.cp.inspectAdoption(p.user)
+	require.NoError(t, err)
+	saveServiceImportCheck(t, p.cp, next, findings)
+	refused(id, "start+plan", "commit changed")
+	adoptionTestGit(t, repo, "rm", "--quiet", "go.mod", "main.go")
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "NOTES.md"), []byte("# Service notes\n"), 0o600))
+	adoptionTestGit(t, repo, "add", "NOTES.md")
+	adoptionTestGit(t, repo, "commit", "--quiet", "-m", "Keep only the notes")
+	refused(id, "none", "commit changed")
+	adoptionTestGit(t, repo, "switch", "--quiet", "--orphan", "empty")
+	refused(id, "none", "no longer offers Retry")
+	adoptionTestGit(t, repo, "switch", "--quiet", "main")
+	saveServiceImportCheck(t, p.cp, target, findings)
+	assert.Equal(t, "start+retry", offeredActions(p.read(t, id).Actions), "back on the plan's commit")
+
 	require.NoError(t, p.cp.SendBriefToArchitect(p.user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
 	p.cp.work.wait(checkWork)
 	assert.Equal(t, 2, p.wakes("wake:"+id))
@@ -659,6 +697,11 @@ func TestAPlanDuringTheImportReviewRecordsNoChoice(t *testing.T) {
 	workspace, err := p.cp.GetWorkspace(p.user)
 	require.NoError(t, err)
 	assert.EqualValues(t, "review_service_imports", workspace.Adoption.NextAction, "the review waits for the Start")
+
+	// Recording the project's initialization ends first use as its first
+	// merge does: the other plan then offers only its Start.
+	require.NoError(t, p.cp.writeWorkspaceRecord(workspaceFile{Dir: "."}))
+	refused(other.ChangeID, "start", "no longer offers Retry")
 }
 
 // newFailedTestsProject commits a plain Go service and opens a project server

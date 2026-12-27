@@ -79,7 +79,11 @@ func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.Rea
 	return result, nil
 }
 
-// SendBriefToArchitect wakes an Architect for an existing change, without resubmitting it.
+// SendBriefToArchitect wakes an Architect for an existing change, without
+// resubmitting it. The click reads the checkout again, and the request's
+// actions on that reading decide: a Retry they offer sends the notice, and a
+// first notice Highbay could not confirm that they no longer offer to retry,
+// for example after HEAD moved, is refused without waking anyone.
 func (c *ControlPlane) SendBriefToArchitect(
 	ctx context.Context, p *genhighbay.SendBriefToArchitectPayload,
 ) error {
@@ -102,6 +106,15 @@ func (c *ControlPlane) SendBriefToArchitect(
 	// A retry offered while checks still run sends the notice before drafting is allowed.
 	if brief.Delivery != nil && c.briefActions(brief, reading, nil).Notice == "retry" {
 		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, true)
+	}
+	if brief.Delivery != nil && brief.firstNoticeUnconfirmed() {
+		// Nothing can be sent or reused for this notice here: the checkout's
+		// own refusal names the step, and otherwise, as on a branch with no
+		// commit or once first use ended, the request no longer offers Retry.
+		if err := requireBriefAdoption(brief, reading.adoption); err != nil {
+			return err
+		}
+		return retryNoLongerOffered()
 	}
 	return c.deliverBriefWhenReady(ctx, brief, reading.adoption, true)
 }
@@ -600,6 +613,16 @@ func (c *ControlPlane) deliverBriefWhenReady(
 	return c.notifyArchitect(ctx, ArchitectNotice{
 		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, FreshDelivery: freshDelivery,
 	})
+}
+
+// retryNoLongerOffered refuses the owner's send of a first notice Highbay
+// could not confirm when the request's actions no longer offer its Retry and
+// the checkout names no other step, as on a branch with no commit or once
+// first use ended. Highbay sent nothing; the request's page shows what it
+// offers instead.
+func retryNoLongerOffered() error {
+	return genhighbay.MakeUnprocessable(errors.New("Highbay sent nothing: this request no longer offers Retry. " +
+		"The project owner can reopen this request and choose how to continue."))
 }
 
 // notifyArchitect sends a saved request or migration task after its caller

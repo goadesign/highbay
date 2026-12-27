@@ -70,8 +70,9 @@ func (c *ControlPlane) briefHeld(
 // follow-up. Continue sends a notice the request's checks left due; see
 // awaitsReadinessNotice. A Start that authorized no design on the reading's
 // checkout (authorizedOn) offers Start again on the same commit; after a Plan
-// whose notice Highbay could not confirm, it offers that Retry beside it, so
-// the person can still let the Architect only plan. After the first merge the
+// whose notice Highbay could not confirm, it offers that Retry beside it while
+// the checkout is on the plan's commit (noticeBesideStart), so the person can
+// still let the Architect only plan. After the first merge the
 // checks a held feature waits for report on its migration's card (recovery),
 // so its steps offer what Discover's reading of the same checks offered in
 // first use.
@@ -90,7 +91,7 @@ func (c *ControlPlane) briefStartAndNotice(
 	case migration != nil && migration.State != "waiting_for_baseline":
 	case adoption.NextAction == "check_design_dependencies", adoption.NextAction == "retry_design_dependencies",
 		adoption.NextAction == "prepare_service_imports", adoption.NextAction == "retry_service_imports":
-		return true, brief.noticeBesideStart()
+		return true, brief.noticeBesideStart(adoption)
 	}
 	if delivery != nil && delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {
 		if migration != nil {
@@ -107,9 +108,14 @@ func (c *ControlPlane) briefStartAndNotice(
 	}
 	if adoption == nil || adoption.NextAction == "write_request" {
 		// A request without a delivery has no notice record; the Architect's
-		// read or report shows it already holds the request.
+		// read or report shows it already holds the request. A delivery was
+		// saved on a Go module's commit, so a new-project checkout
+		// (write_request), such as a commit without a Go module or a branch
+		// with no commit, is never its tree, and its unconfirmed notice is not
+		// retried there. Without a reading, such as once first use ended, that
+		// notice stays the owner's to retry.
 		if delivery == nil && !brief.savedOnly() && brief.ArchitectReadAt == nil && brief.Outcomes == nil ||
-			delivery != nil && brief.firstNoticeUnconfirmed() {
+			delivery != nil && adoption == nil && brief.firstNoticeUnconfirmed() {
 			return false, "retry"
 		}
 		return false, "none"
@@ -135,7 +141,7 @@ func (c *ControlPlane) briefStartAndNotice(
 		return false, "none"
 	}
 	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State != "sending") {
-		return true, brief.noticeBesideStart()
+		return true, brief.noticeBesideStart(adoption)
 	}
 	if adoption.Repository.Commit != nil && delivery.Commit != *adoption.Repository.Commit {
 		return delivery.State != "sending", "none"
@@ -148,7 +154,7 @@ func (c *ControlPlane) briefStartAndNotice(
 		if delivery.State == "sending" {
 			return false, "none"
 		}
-		return true, brief.noticeBesideStart()
+		return true, brief.noticeBesideStart(adoption)
 	}
 	ready := adoption.NextAction == "send_request"
 	if brief.firstNoticeUnconfirmed() && (ready || briefCheckState(adoption, delivery) != "") {
@@ -165,10 +171,18 @@ func (c *ControlPlane) briefStartAndNotice(
 
 // noticeBesideStart is the notice offered with a Start the person still has
 // to choose: Retry for a plan whose first notice Highbay could not confirm,
-// so the person can let the Architect only plan whatever check comes next,
-// and none otherwise.
-func (brief briefRecord) noticeBesideStart() genhighbay.BriefNoticeAction {
-	if brief.Delivery != nil && brief.Delivery.Planning && brief.firstNoticeUnconfirmed() {
+// while adoption, the reading of the checkout, shows the plan's own commit,
+// so the person can let the Architect only plan whatever check comes next;
+// none otherwise. On another commit, or one the reading does not know, that
+// notice would ask for a plan of a commit the checkout left: only a new Start
+// or Plan applies, and SendBriefToArchitect, which admits a Retry only where
+// this offers it, refuses the click.
+func (brief briefRecord) noticeBesideStart(
+	adoption *genhighbay.WorkspaceAdoption,
+) genhighbay.BriefNoticeAction {
+	delivery, current := brief.Delivery, adoption.Repository.Commit
+	if delivery != nil && delivery.Planning && brief.firstNoticeUnconfirmed() &&
+		current != nil && *current == delivery.Commit {
 		return "retry"
 	}
 	return "none"

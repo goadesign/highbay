@@ -1621,6 +1621,12 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		// checkout, "nowhere" before Highbay saved every Go request's folder,
 		// or "replaced" on an earlier folder at the same path.
 		started string
+		// uncommitted reads a checkout with no commit, such as a branch with
+		// no commit yet.
+		uncommitted bool
+		// established reads the project once its first use ended, which has
+		// no checkout reading.
+		established bool
 	}{
 		{name: "no scope", next: "send_request", actions: "start+plan", refusal: "choose the service"},
 		{name: "stale queued", state: "queued", next: "send_request", commit: previous, actions: "start+plan", refusal: "commit changed"},
@@ -1675,6 +1681,15 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "uncertain plan notice at the dependency check", planning: true, state: "retry", next: "check_design_dependencies", commit: current, actions: "start+retry", refusal: "Discover"},
 		{name: "uncertain plan notice while the owner retries the import check", planning: true, state: "retry", next: "retry_service_imports", commit: current, actions: "start+retry", refusal: "Discover"},
 		{name: "uncertain plan notice during the import review", planning: true, state: "retry", next: "review_service_imports", commit: current, actions: "start+retry", refusal: "Discover"},
+		{name: "uncertain plan notice on an earlier commit at the dependency check", planning: true, state: "retry", next: "check_design_dependencies", commit: previous, actions: "start+plan", refusal: "commit changed"},
+		{name: "uncertain plan notice on an earlier commit while the owner retries the import check", planning: true, state: "retry", next: "retry_service_imports", commit: previous, actions: "start", refusal: "commit changed"},
+		{name: "uncertain plan notice on an earlier commit during the import review", planning: true, state: "retry", next: "review_service_imports", commit: previous, actions: "start+plan", refusal: "commit changed"},
+		{name: "uncertain plan notice on a commit without a Go module", planning: true, state: "retry", next: "write_request", commit: previous, actions: "none", refusal: "commit changed"},
+		{name: "uncertain start notice on a commit without a Go module", state: "retry", next: "write_request", commit: previous, actions: "none", refusal: "commit changed"},
+		{name: "uncertain plan notice on a branch with no commit", planning: true, state: "retry", next: "write_request", commit: previous, uncommitted: true, actions: "none"},
+		{name: "unconfirmed request in a new project", next: "write_request", uncommitted: true, actions: "retry"},
+		{name: "uncertain plan notice once first use ended", planning: true, state: "retry", commit: previous, established: true, actions: "start"},
+		{name: "uncertain start notice once first use ended", state: "retry", commit: previous, established: true, actions: "retry"},
 		{name: "plan on an earlier commit once the tests pass", planning: true, state: "sent", next: "send_request", commit: previous, actions: "start+plan", refusal: "commit changed"},
 		{name: "uncertain plan notice while it sends", planning: true, state: "retry", resume: "sending", next: "send_request", commit: current, actions: "none"},
 		{name: "no scope while the tests fail beside a held migration", next: "fix_tests", failed: true, held: true, actions: "plan", refusal: "Discover"},
@@ -1720,14 +1735,20 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 			if tc.failed {
 				adoption.Baseline = &genhighbay.BaselineCheck{OpID: newOperationID(), Commit: current, State: "tests_failed"}
 			}
+			if tc.uncommitted {
+				adoption.Repository.Commit = nil
+			}
 			reading := adoptionReading{adoption: adoption, checkout: checkout}
+			if tc.established {
+				reading = adoptionReading{established: true}
+			}
 			if tc.held {
 				reading.migration = migrationAuthorization{
 					changeID: "held-migration", binding: &repositoryMigration{}, standalone: &standaloneMigration{},
 				}
 			}
 			assert.Equal(t, tc.actions, offeredActions(cp.briefActions(brief, reading, nil)))
-			err := requireBriefAdoption(brief, adoption)
+			err := requireBriefAdoption(brief, reading.adoption)
 			if tc.refusal == "" {
 				require.NoError(t, err)
 			} else {
