@@ -95,8 +95,7 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	builder := asCaller("alice@example.com", CallerBuilder)
 	tests := asCaller("alice@example.com", CallerTestWriter)
 	first := confirmTwoServiceBuild(t, cp, repo, "chg")
-	opened, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: first.RequestRevision})
-	require.NoError(t, err)
+	opened := startTwoServicePredecessor(t, cp, user, first)
 
 	full, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)

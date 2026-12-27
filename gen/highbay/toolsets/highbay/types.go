@@ -910,7 +910,9 @@ type (
 		SubjectKind string
 		// Latest system design evaluation state.
 		RefreshState string
-		// Skeptic review state for this revision.
+		// Saved Skeptic review state for this revision. Running records that the
+		// Skeptic started for this review. Team availability can change before the
+		// report arrives.
 		SkepticStatus string
 		// Agreement readiness for proposals that have a current readiness verdict.
 		AgreementState *string

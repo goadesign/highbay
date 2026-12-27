@@ -125,6 +125,12 @@ export type ProposalArrival = {
   { kind: "discarded"; title: string; buildStartedAt: string } |
   { kind: "agreement-comparison"; agreedRevision: string });
 
+// proposalReviewArrival focuses the exact proposal opened from Work or Needs you.
+export function proposalReviewArrival(proposal?: ChangeRevision): ProposalArrival | undefined {
+  return proposal === undefined ? undefined :
+    { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision };
+}
+
 // completedProposalArrival names a saved deferral or the discard receipt for this Build visit.
 export function completedProposalArrival(
   operation: OperationName, before: WorkspaceAddress, next: WorkspaceAddress,
@@ -713,7 +719,7 @@ export async function readSelectedChange(
   }
   const published = savedProposal ?? card;
   const changed = opened !== undefined && opened.revision !== published.request_revision;
-  // When returning from a reading link, keep the revision that held the link.
+  // Keep the revision named by a retry or the reading link being returned to.
   // An earlier Overview with unsent work still follows the draft recovery path.
   const openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== undefined;
   const walkReading = opened?.walk === undefined ? undefined : workspaceURL({
@@ -723,7 +729,7 @@ export async function readSelectedChange(
     options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === true;
   const pinEarlierDesign = changed && !opened.saved && (
     openedReference || options.returningToDesignReading?.(walkReading) === true ||
-    (returningToOverview && !options.editingProposal(current))
+    ((opened.focus === "review-recovery" || returningToOverview) && !options.editingProposal(current))
   );
   const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current);
   const retain = existing?.brief.change_id === current.id &&
@@ -793,7 +799,9 @@ export async function readSelectedChange(
     } };
   }
   const followAddress = pinEarlierDesign
-    ? { ...current, proposal: { ...opened, saved: true } } satisfies WorkspaceAddress
+    ? { ...current, proposal: opened.focus === "review-recovery"
+      ? { revision: opened.revision, saved: true }
+      : { ...opened, saved: true } } satisfies WorkspaceAddress
     : changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
   return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }

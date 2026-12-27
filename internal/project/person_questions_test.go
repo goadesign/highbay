@@ -300,6 +300,9 @@ func TestPersonQuestionFollowupStartsStoppedAsker(t *testing.T) {
 			// The answer was delivered and its record deleted; no
 			// terminal is running for the asker.
 			server.state.Record.PersonQuestions = nil
+			if tc.role == "skeptic" {
+				observeStoppedSkeptic(t, server, tc.handle)
+			}
 			observeChorus(t, server, fakes)
 			clearFakeServiceHuman(server)
 			assert.Empty(t, fakes.core.runs)

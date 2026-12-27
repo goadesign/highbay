@@ -273,7 +273,10 @@ func (s *Server) prepareConversationMessage(
 	if _, registered := skepticRole(roles); broadcast && registered ||
 		slices.Contains(mentions, skeptic.Handle) || repliesWake && repliedAgent == skeptic.Handle {
 		if _, _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
-			return "", err
+			var unconfirmed *unconfirmedReviewer
+			if !errors.As(err, &unconfirmed) {
+				return "", err
+			}
 		}
 	}
 	return text, nil
@@ -795,11 +798,14 @@ func (s *Server) startDesignRole(
 	if err != nil {
 		return false, nil, userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
 	}
-	terminals, err := s.listRoleTerminals(ctx, client, role.Role)
+	terminals, err := s.listWorkerTerminals(ctx, client, role)
 	if err != nil {
 		return false, nil, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	availability := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals)
+	availability, err := s.liveRoleAvailability(ctx, client, role, terminals)
+	if err != nil {
+		return false, nil, err
+	}
 	if availability != "stopped" {
 		if availability == "running" && firstTask != nil && firstTask.key.Kind != "" {
 			var liveCount int

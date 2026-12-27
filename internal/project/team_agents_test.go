@@ -966,12 +966,12 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	// Finished, LabelsChanged (removing managed label), and Snapshot (absent).
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t4", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
+	server.reconcileManagedTerminalEvent(t.Context(), hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t5", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{
+	server.reconcileManagedTerminalEvent(t.Context(), hc.Event{
 		Terminal: "t5",
 		Change:   hc.LabelsChanged{Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}},
 	}, record.ID)
@@ -984,14 +984,14 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	fakes.core.mu.Lock()
 	fakes.core.callErr = hc.ErrClosed
 	fakes.core.mu.Unlock()
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	assert.Equal(t, "t6", server.state.Record.Agents[handle].Terminal, "an unavailable lookup preserves the address")
 
 	fakes.core.mu.Lock()
 	fakes.core.callErr = nil
 	delete(fakes.core.terminals, "t6")
 	fakes.core.mu.Unlock()
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
 	// RecordStoppedManagedTerminals reloads project.json so CLI stop
@@ -1017,7 +1017,7 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	relabeled, err := fakes.core.Label(t.Context(), "t8", map[string]string{labelManaged: ""})
 	require.NoError(t, err)
 	require.Equal(t, hc.StateLive, relabeled.State)
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal,
 		"a live terminal that no longer belongs to the managed guide loses its saved address")
 
@@ -1027,8 +1027,8 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	_, roles := server.currentTeam()
 	guide, found := guideRole(roles)
 	require.True(t, found)
-	assert.False(t, guide.HasManagedBinding, "a terminal on another machine is not this server's")
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	assert.Empty(t, guide.ManagedTerminal, "a terminal on another machine is not this server's")
+	server.reconcileManagedTerminalInventory(t.Context())
 	_, roles = server.currentTeam()
 	guide, found = guideRole(roles)
 	require.True(t, found)
@@ -1059,6 +1059,201 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad\nterm"}))
 }
 
+// ensureSkepticForTest exercises the real terminal start with a saved review supplied by the test.
+func ensureSkepticForTest(server *Server, ctx context.Context) error {
+	return server.EnsureSkeptic(ctx, func(_ context.Context, start func() error) error {
+		return start()
+	})
+}
+
+// TestEnsureSkepticChecksTerminalLessReviewer keeps a registered reviewer
+// when Chorus cannot confirm its connection or already has its listener.
+func TestEnsureSkepticChecksTerminalLessReviewer(t *testing.T) {
+	server, fakes := teamServer(t)
+	fixtureAssignments(server, false)
+	record, roles := server.currentTeam()
+	skeptic := server.skeptic(record, roles)
+	_, err := registerTestAgent(server, skeptic.Handle, skeptic.Role, skeptic.Folder)
+	require.NoError(t, err)
+	observeCore(t, server, fakes)
+	fakes.chorus.fail(context.DeadlineExceeded)
+	server.team.observed.chorusRead(nil, false)
+	unavailable := roleOf(t, server, "skeptic")
+	require.Equal(t, genhighbay.RoleAvailability("unknown"), unavailable.Availability)
+	require.NotNil(t, unavailable.ReviewDelivery)
+	require.Equal(t, genhighbay.ReviewDelivery("unknown"), *unavailable.ReviewDelivery)
+	require.Equal(t, "team_unavailable", errorName(ensureSkepticForTest(server, t.Context())))
+	require.Empty(t, fakes.core.runs)
+
+	channel := "#" + record.Team
+	fakes.chorus.fail(nil)
+	for _, agent := range []*genchorus.Agent{nil, {Handle: skeptic.Handle, LastSeenUnix: server.now().Unix(), Channels: []string{channel}}} {
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = nil
+			if agent != nil {
+				view.Agents = []*genchorus.Agent{agent}
+			}
+		})
+		observeChorus(t, server, fakes)
+		role := roleOf(t, server, "skeptic")
+		require.Equal(t, genhighbay.RoleAvailability("unknown"), role.Availability)
+		require.NotNil(t, role.ReviewDelivery)
+		require.Equal(t, genhighbay.ReviewDelivery("unconfirmed"), *role.ReviewDelivery)
+		require.Equal(t, "conflict", errorName(ensureSkepticForTest(server, t.Context())))
+		require.Equal(t, "conflict", errorName(server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "skeptic"})))
+		require.Equal(t, "conflict", errorName(server.RestartRole(userContext(server.state), "skeptic", nil)))
+		require.Empty(t, fakes.core.runs)
+	}
+	question, err := server.AskPersonQuestion(t.Context(), "skeptic", skeptic.Handle, "Which interval?", "", projectSubject())
+	require.NoError(t, err)
+	posted, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "skeptic", Text: "Use calendar days.", ReplyTo: &question.Message.Seq,
+	}, nil)
+	require.NoError(t, err)
+	require.Contains(t, posted.Text, "Use calendar days.")
+	require.Empty(t, fakes.core.runs, "saving a reply cannot start an unconfirmed reviewer")
+	pending, err := server.PendingPersonAnswers(t.Context(), skeptic.Handle)
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+
+	fakes.chorus.set(func(view *genchorus.SwarmView) {
+		view.Agents = []*genchorus.Agent{{Handle: skeptic.Handle, Channels: []string{channel}, WatchingOnThisServer: true}}
+	})
+	// The start rechecks Chorus even when the page last saw a dormant reviewer.
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
+	require.Empty(t, fakes.core.runs)
+	observeChorus(t, server, fakes)
+	role := roleOf(t, server, "skeptic")
+	require.Equal(t, genhighbay.RoleAvailability("connected"), role.Availability)
+	require.NotNil(t, role.ReviewDelivery)
+	require.Equal(t, genhighbay.ReviewDelivery("subscribed"), *role.ReviewDelivery)
+	answer, err := server.TakePersonAnswers(t.Context(), skeptic.Handle)
+	require.NoError(t, err)
+	require.Equal(t, pending, answer)
+	require.Equal(t, question.QuestionID, answer[0].QuestionID)
+	again, err := server.TakePersonAnswers(t.Context(), skeptic.Handle)
+	require.NoError(t, err)
+	require.Empty(t, again)
+}
+
+// TestFirstSkepticLaunchKeepsExactRefusal distinguishes preparation, a
+// definite Core refusal before spawn, and a lost reply after a possible spawn.
+func TestFirstSkepticLaunchKeepsExactRefusal(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want genhighbay.RoleAvailability
+	}{
+		{name: "Core rejects before starting", err: &hc.KindError{Kind: "invalid_params"}, want: "stopped"},
+		{name: "Core reply is lost", err: hc.ErrClosed, want: "unknown"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			fixtureAssignments(server, false)
+			record, roles := server.currentTeam()
+			skeptic := server.skeptic(record, roles)
+			buildCommand := server.team.dependencies.AgentCommand
+			server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
+				return nil, errors.New("invalid first launch choice")
+			}
+			require.Error(t, ensureSkepticForTest(server, t.Context()))
+			existing, current := server.currentTeam()
+			require.False(t, server.skeptic(existing, current).Registered)
+			server.team.dependencies.AgentCommand = buildCommand
+
+			fakes.core.runErr = tc.err
+			require.Equal(t, "team_unavailable", errorName(ensureSkepticForTest(server, t.Context())))
+			require.Empty(t, fakes.core.runs)
+			credential, err := readCredential(server.state.AgentFile(skeptic.Handle))
+			require.NoError(t, err)
+			observeCore(t, server, fakes)
+			observeChorus(t, server, fakes)
+			require.Equal(t, tc.want, roleOf(t, server, "skeptic").Availability)
+			fakes.core.runErr = nil
+
+			channel := "#" + record.Team
+			fakes.chorus.set(func(view *genchorus.SwarmView) {
+				view.Agents = []*genchorus.Agent{{Handle: skeptic.Handle, Channels: []string{channel}}}
+			})
+			require.Equal(t, "conflict", errorName(ensureSkepticForTest(server, t.Context())))
+			require.Empty(t, fakes.core.runs, "a dormant Chorus registration could still own the name")
+			fakes.chorus.set(func(view *genchorus.SwarmView) { view.Agents = nil })
+			if tc.want == "unknown" {
+				require.Equal(t, "conflict", errorName(ensureSkepticForTest(server, t.Context())))
+				require.Empty(t, fakes.core.runs)
+				return
+			}
+			require.NoError(t, ensureSkepticForTest(server, t.Context()))
+			require.Len(t, fakes.core.runs, 1)
+			saved, err := readCredential(server.state.AgentFile(skeptic.Handle))
+			require.NoError(t, err)
+			require.Equal(t, credential, saved, "retry keeps the original credential")
+		})
+	}
+}
+
+// TestSkepticRetryReadsExactStopAfterReopening checks old records whose
+// retirement could mean a takeover or lost launch reply. It also checks that
+// a verified stop survives reopening and a subsequent definite Run refusal.
+func TestSkepticRetryReadsExactStopAfterReopening(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		legacy  bool
+		program string
+	}{
+		{name: "earlier user-owned takeover", legacy: true},
+		{name: "earlier indeterminate managed launch", legacy: true, program: managedProgramPrefix + strings.Repeat("a", 64)},
+		{name: "confirmed end survives a refused launch"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			fixtureAssignments(server, false)
+			require.NoError(t, ensureSkepticForTest(server, t.Context()))
+			skeptic := roleOf(t, server, "skeptic")
+			terminal, found := fakes.core.record("t1")
+			require.True(t, found)
+			ended, err := fakes.core.Kill(t.Context(), terminal.Address)
+			require.NoError(t, err)
+			require.NoError(t, fakes.core.Remove(t.Context(), terminal.Address))
+			server.reconcileManagedTerminalEvent(t.Context(),
+				hc.Event{Terminal: ended.Address, Change: hc.Removed{}}, server.state.Record.ID)
+			require.NoError(t, server.Close())
+			if tc.legacy {
+				// Older Highbay wrote retired without a terminal in either case.
+				// Neither gave a later reader a terminal whose end it could verify.
+				legacy := map[string]managedAgentSession{skeptic.Handle: {Retired: true, Program: tc.program}}
+				require.NoError(t, writeJSON(filepath.Join(server.state.Dir, managedSessionsName), legacy, server.state.syncFolder))
+			}
+			saved, err := Discover(filepath.Dir(server.state.Dir), server.state.Record.Directory)
+			require.NoError(t, err)
+			reopened, err := NewServer(saved, func() {}, server.team.dependencies)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+			fixtureAssignments(reopened, false)
+			observeCore(t, reopened, fakes)
+			if tc.legacy {
+				require.Equal(t, genhighbay.RoleAvailability("unknown"), roleOf(t, reopened, "skeptic").Availability)
+				require.Equal(t, "conflict", errorName(ensureSkepticForTest(reopened, t.Context())))
+				require.Len(t, fakes.core.runs, 1)
+				return
+			}
+			require.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, reopened, "skeptic").Availability)
+			beforeRefusal := saved.sessions[skeptic.Handle]
+			fakes.core.runErr = &hc.KindError{Kind: "invalid_params", Message: "refused before start"}
+			require.Equal(t, "team_unavailable", errorName(ensureSkepticForTest(reopened, t.Context())))
+			assert.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, reopened, "skeptic").Availability)
+			afterRefusal, err := Discover(filepath.Dir(saved.Dir), saved.Record.Directory)
+			require.NoError(t, err)
+			require.NoError(t, afterRefusal.loadManagedSessions())
+			assert.Equal(t, beforeRefusal, afterRefusal.sessions[skeptic.Handle])
+			fakes.core.runErr = nil
+			require.NoError(t, ensureSkepticForTest(reopened, t.Context()))
+			observeCore(t, reopened, fakes)
+			require.Equal(t, genhighbay.RoleAvailability("running"), roleOf(t, reopened, "skeptic").Availability)
+		})
+	}
+}
+
 // TestEnsureSkepticAndDistinctFamilySelection verifies that EnsureSkeptic
 // registers the read-only skeptic in the project folder, prefers a distinct
 // client family from the saved guide choice (falling back to the sole installed
@@ -1075,7 +1270,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, fakes.core.runs, 1)
 
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		require.Len(t, fakes.core.runs, 2)
 		skepticRun := fakes.core.runs[1]
 		skepticHandle := teamName("skeptic", server.state.Record.ID)
@@ -1091,7 +1286,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, server.state.Record.ID, discovered.Record.ID)
 
 		// Repeated EnsureSkeptic leaves the running skeptic untouched.
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		assert.Len(t, fakes.core.runs, 2)
 	})
 
@@ -1128,7 +1323,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, snapBefore.SavedChoices["guide"].Program, guideRole.Choice.Program)
 		assert.Equal(t, &claudeClient, guideRole.AttachedClient)
 
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		require.Len(t, fakes.core.runs, 1)
 		assert.Equal(t, "/bin/codex", fakes.core.runs[0].Argv[0], "attached claude guide must cause EnsureSkeptic to pick codex")
 
@@ -1141,12 +1336,12 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Empty(t, orphanState.Dir)
 	})
 
-	t.Run("indeterminate restart leaves an ended Skeptic offline", func(t *testing.T) {
+	t.Run("indeterminate restart keeps the new Skeptic unresolved", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 			return controlplane.TeamAssignments{SkepticHasWork: true}, nil
 		})
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		skeptic := roleOf(t, server, "skeptic")
 		server.team.observed.chorusRead(&genchorus.SwarmView{
 			Agents: []*genchorus.Agent{{Handle: skeptic.Handle, LastSeenUnix: server.now().Unix()}},
@@ -1158,14 +1353,22 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
 
-		stopped := roleOf(t, server, "skeptic")
-		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
-		assert.Equal(t, "ended", stopped.State, "the removed terminal keeps the confirmed stop")
-		assert.False(t, stopped.HasTerminal)
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
-		terminal, restarted := fakes.core.record("t2")
-		require.True(t, restarted, "stale Chorus presence must not prevent a new Skeptic")
-		program := fakes.core.runs[1].Env[ManagedProgramEnv]
+		unresolved := roleOf(t, server, "skeptic")
+		assert.Equal(t, genhighbay.RoleAvailability("unknown"), unresolved.Availability)
+		assert.Equal(t, "unknown", unresolved.State, "the earlier stop says nothing about the new launch")
+		assert.False(t, unresolved.HasTerminal)
+		require.Equal(t, "conflict", errorName(ensureSkepticForTest(server, t.Context())))
+		require.Len(t, fakes.core.runs, 1)
+	})
+
+	t.Run("a live user-owned Skeptic keeps the assignment until Core confirms its end", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		fixtureAssignments(server, false)
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
+		skeptic := roleOf(t, server, "skeptic")
+		terminal, found := fakes.core.record("t1")
+		require.True(t, found)
+		program := fakes.core.runs[0].Env[ManagedProgramEnv]
 		require.True(t, validManagedProgramID(program))
 		report := func(program, headline string) error {
 			return server.RecordRoleProgress("skeptic", skeptic.Handle, program, terminal.Address,
@@ -1175,10 +1378,12 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		terminal, err := fakes.core.Label(t.Context(), terminal.Address, map[string]string{labelManaged: ""})
 		require.NoError(t, err)
 		observeCore(t, server, fakes)
-		server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{
+		server.reconcileManagedTerminalEvent(t.Context(), hc.Event{
 			Terminal: terminal.Address, Change: hc.LabelsChanged{Labels: terminal.Labels, Record: &terminal},
 		}, server.state.Record.ID)
-		assert.Empty(t, server.state.managedTerminalBindings(), "the user-owned terminal is no longer a managed binding")
+		bindings := server.state.trackedTerminalBindings()
+		require.Len(t, bindings, 1)
+		assert.True(t, bindings[0].detached, "Highbay must not control a user-owned terminal")
 		require.NoError(t, report(program, "Continuing in the user-owned terminal"))
 		caller := controlplane.Principal{
 			Kind: controlplane.CallerSkeptic, CallerID: skeptic.Handle, Terminal: terminal.Address,
@@ -1187,9 +1392,23 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		require.NoError(t, err)
 		observeCore(t, server, fakes)
 		assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, "", "Unassigned terminal", nil))
+		require.Equal(t, "conflict", errorName(ensureSkepticForTest(server, t.Context())))
+		require.Len(t, fakes.core.runs, 1, "the missing label cannot authorize a new Skeptic")
 		_, err = fakes.core.Label(t.Context(), terminal.Address, map[string]string{"chorus.handle": skeptic.Handle})
 		require.NoError(t, err)
 		observeCore(t, server, fakes)
+
+		// The external Skeptic can receive its review when Highbay cannot
+		// read launch options for a new coding agent.
+		require.Equal(t, genhighbay.RoleAvailability("connected"), roleOf(t, server, "skeptic").Availability)
+		installed := server.team.dependencies.InstalledAgents
+		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+			return nil, context.DeadlineExceeded
+		}
+		ensureErr := ensureSkepticForTest(server, t.Context())
+		server.team.dependencies.InstalledAgents = installed
+		require.NoError(t, ensureErr)
+		assert.Len(t, fakes.core.runs, 1, "the review keeps the existing user-owned terminal")
 
 		finish := server.RecordRoleActivity(t.Context(), caller, "", "Reviewing the design", nil)
 		require.NotNil(t, finish, "the freshly started user-owned Skeptic can report")
@@ -1198,6 +1417,57 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Error(t, report(program, "Reporting from the previous session"))
 		caller.Program = program
 		assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, "", "Previous work", nil))
+
+		// Core's verified closure enables a new launch for the same review.
+		ended, err := fakes.core.Kill(t.Context(), terminal.Address)
+		require.NoError(t, err)
+		server.reconcileManagedTerminalEvent(t.Context(), hc.Event{
+			Terminal: ended.Address, Change: hc.Finished{},
+		}, server.state.Record.ID)
+		observeCore(t, server, fakes)
+		require.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, server, "skeptic").Availability)
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
+		require.Len(t, fakes.core.runs, 2)
+	})
+
+	t.Run("the channel terminal must be this reviewer process", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		fixtureAssignments(server, false)
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
+		terminal, found := fakes.core.record("t1")
+		require.True(t, found)
+		record, roles := server.currentTeam()
+		skeptic := server.skeptic(record, roles)
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{
+				Handle: skeptic.Handle, Channels: []string{"#" + record.Team}, TerminalAvailable: true,
+			}}
+		})
+		observeChorus(t, server, fakes)
+		observeCore(t, server, fakes)
+		state := roleOf(t, server, "skeptic")
+		require.Equal(t, genhighbay.RoleAvailability("running"), state.Availability)
+		require.NotNil(t, state.ReviewDelivery)
+		assert.Equal(t, genhighbay.ReviewDelivery("joining"), *state.ReviewDelivery,
+			"a Chorus update arriving before Core's process-start label stays joining on turn 0 rather than flashing reconnect or claiming subscribed")
+		fakes.core.mu.Lock()
+		updated := fakes.core.terminals[terminal.Address]
+		updated.Status = &hc.Status{State: "idle"}
+		updated.Reported = true
+		fakes.core.terminals[terminal.Address] = updated
+		fakes.core.mu.Unlock()
+		observeCore(t, server, fakes)
+		state = roleOf(t, server, "skeptic")
+		require.NotNil(t, state.ReviewDelivery)
+		assert.Equal(t, genhighbay.ReviewDelivery("unconfirmed"), *state.ReviewDelivery)
+		_, err := fakes.core.Label(t.Context(), terminal.Address, map[string]string{
+			"chorus.process-start": strconv.FormatUint(uint64(terminal.PID), 10) + ":fixture-identity",
+		})
+		require.NoError(t, err)
+		observeCore(t, server, fakes)
+		state = roleOf(t, server, "skeptic")
+		require.NotNil(t, state.ReviewDelivery)
+		assert.Equal(t, genhighbay.ReviewDelivery("subscribed"), *state.ReviewDelivery)
 	})
 
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {
@@ -1216,7 +1486,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 			}, nil
 		})
 
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		require.Len(t, fakes.core.runs, 1)
 		assert.Equal(t, "/bin/codex", fakes.core.runs[0].Argv[0])
 
@@ -1392,14 +1662,14 @@ func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
 	require.Len(t, fakes.core.runs, 1)
 	assert.Equal(t, "/bin/claude", fakes.core.runs[0].Argv[0])
 
-	err = server.EnsureSkeptic(ctx)
+	err = ensureSkepticForTest(server, ctx)
 	require.ErrorContains(t, err, "Codex did not respond")
 	assert.Equal(t, "team_unavailable", errorName(err))
 	assert.Equal(t, []string{"codex", "claude", "codex"}, probes)
 	assert.Len(t, fakes.core.runs, 1, "a timed-out independent choice must not switch to another client")
 
 	codexAvailable = true
-	require.NoError(t, server.EnsureSkeptic(ctx))
+	require.NoError(t, ensureSkepticForTest(server, ctx))
 	assert.Equal(t, []string{"codex", "claude", "codex", "codex"}, probes)
 	require.Len(t, fakes.core.runs, 2)
 	assert.Equal(t, "/bin/codex", fakes.core.runs[1].Argv[0])

@@ -2,15 +2,20 @@
 package controlplane
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 )
 
 // TestAnEffectiveDecisionChoiceStartsAnInspectableReview verifies a changed
@@ -213,48 +218,429 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 	require.False(t, openDefect(snapshot.SkepticFindings[0]))
 }
 
-// TestReopeningLegacyProposalRequiresAProvedReview keeps its findings while
-// scheduling a fresh inspection when its old receipt lacked a review identity.
-func TestReopeningLegacyProposalRequiresAProvedReview(t *testing.T) {
-	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{
-		Owner: studioOwner, Service: &teamServiceFixture{},
-	}}
-	cp := pageControlPlane(t, opts)
-	guide, skeptic, user := asCaller(studioOwner, CallerGuide), asCaller(studioOwner, CallerSkeptic), asCaller(studioOwner, CallerUser)
-	eval := baseStudioSystemEval()
-	eval.Decisions = nil
-	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "legacy", eval)
-	proposal, err := proposeWithBriefFixture(t, cp, guide, "Require approval for rollback.", &genhighbay.ProposeChangePayload{
-		ChangeID: "legacy-reviewed-proposal", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
-	})
-	require.NoError(t, err)
-	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
-		Findings: []*genhighbay.ReportedSkepticFinding{{
-			TargetKey: "commander", Kind: "reviewed", Title: "Approval gates rollback", SkepticView: "Checked for an approval gate.",
-		}},
-		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
-	})
-	require.NoError(t, err)
-	legacy := loadMetadataRecord(t, cp, proposal.ChangeID)
-	require.NotEmpty(t, legacy.skepticPass.ReportDigest)
-	legacy.skepticPass.ReviewID = ""
-	cp.mu.Lock()
-	err = cp.cards.saveAt(legacy, legacy.savedAt)
-	cp.mu.Unlock()
-	require.NoError(t, err)
-	require.NoError(t, cp.Close())
+// TestViewsPageRetriesAReviewAfterReopening reproduces the
+// interrupted restart for a previously accepted review, with and without
+// historical repair verdicts. The owner retries from the reopened proposal and
+// reads the accepted outcome after a browser reload.
+func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		defects int
+	}{
+		{name: "zero_defects"},
+		{name: "four_passed_repairs", defects: 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			team := &teamServiceFixture{}
+			opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{
+				Owner: pageOwner, Service: team,
+			}}
+			cp := pageControlPlane(t, opts)
+			guide := asCaller(pageOwner, CallerGuide)
+			skeptic := asCaller(pageOwner, CallerSkeptic)
+			owner := asCaller(pageOwner, CallerUser)
+			eval := baseStudioSystemEval()
+			eval.Decisions = nil
+			if tc.defects > 0 {
+				eval.Decisions = []*genhighbay.StudioDecision{{
+					Key: "notify", FlowKey: eval.Flows[0].Key, Prompt: "Who receives the rollback receipt?",
+					Options: []*genhighbay.StudioDecisionOption{
+						{Label: "On-call responder", Commitment: new("Send a rollback receipt to the on-call responder."), NoStructuralChange: true},
+						{Label: "All responders", Commitment: new("Send a rollback receipt to all responders."), NoStructuralChange: true},
+					},
+				}}
+			}
+			op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "legacy", eval)
+			proposal, err := proposeWithBriefFixture(t, cp, guide, "Require approval for rollback.", &genhighbay.ProposeChangePayload{
+				ChangeID: "legacy-reviewed-proposal", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+			})
+			require.NoError(t, err)
+			findings := []*genhighbay.ReportedSkepticFinding{}
+			for i := range tc.defects {
+				findings = append(findings, &genhighbay.ReportedSkepticFinding{
+					TargetKey: "commander", Kind: "defect", Title: fmt.Sprintf("Rollback receipt issue %d", i+1),
+					SkepticView: "A retry can drop the receipt before it reaches the operator.",
+				})
+			}
+			_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
+				ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+				Findings: findings, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+			})
+			require.NoError(t, err)
 
-	reopened := pageControlPlane(t, opts)
-	recovered := loadMetadataRecord(t, reopened, proposal.ChangeID)
-	require.Equal(t, legacy.savedAt, recovered.savedAt)
-	require.Equal(t, legacy.skepticFindings, recovered.skepticFindings)
-	require.NotEmpty(t, recovered.skepticPass.ReviewID)
-	require.Empty(t, recovered.skepticPass.ReportDigest)
-	_, err = reopened.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, Answers: map[string]string{}, Examples: proposal.Examples,
-	})
-	require.ErrorContains(t, err, "still needs a Skeptic review")
+			// An effective change queues rechecks of the earlier report. Save
+			// a real accepted recheck before representing the legacy format.
+			if tc.defects > 0 {
+				_, err = cp.AnswerDecisions(owner, &genhighbay.AnswerDecisionsPayload{
+					ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
+					Answers: []*genhighbay.DecisionSubmission{{
+						DecisionKey: "notify", Answer: genhighbay.NewDecisionChoiceSelectedOption("On-call responder"),
+					}},
+				})
+				require.NoError(t, err)
+				assignment, err := cp.GetSkepticAssignment(skeptic)
+				require.NoError(t, err)
+				work, ok := assignment.Work.AsRecheckOwed()
+				require.True(t, ok)
+				require.Len(t, work.DefectIds, tc.defects)
+				rechecks := make([]*genhighbay.ReportedSkepticRecheck, 0, tc.defects)
+				for _, id := range work.DefectIds {
+					rechecks = append(rechecks, &genhighbay.ReportedSkepticRecheck{
+						FindingID: id, Outcome: "passed", Observation: "The receipt reaches the responder after a retry.",
+					})
+				}
+				_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+					ChangeID: work.ChangeID, ReviewedRevision: work.ReviewedRevision, ReviewID: work.ReviewID,
+					Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: rechecks,
+				})
+				require.NoError(t, err)
+			}
+			legacy := loadMetadataRecord(t, cp, proposal.ChangeID)
+			snapshotRequest := &genhighbay.GetStudioSnapshotPayload{
+				ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
+			}
+			before, err := cp.GetStudioSnapshot(owner, snapshotRequest)
+			require.NoError(t, err)
+			require.NotNil(t, before.Agreement)
+			require.Equal(t, "ready", before.Agreement.State)
+			require.Len(t, before.SkepticFindings, tc.defects)
+			for _, finding := range before.SkepticFindings {
+				require.False(t, openDefect(finding), "the original accepted review proved this repair")
+			}
+			require.NotEmpty(t, legacy.skepticPass.ReportDigest)
+			oldReviewID := genhighbay.ReviewID(legacy.skepticPass.ReviewID)
+			require.NotEmpty(t, oldReviewID)
+			legacy.skepticPass.ReviewID = ""
+			cp.mu.Lock()
+			err = cp.cards.saveAt(legacy, legacy.savedAt)
+			cp.mu.Unlock()
+			require.NoError(t, err)
+			require.NoError(t, cp.Close())
+			stoppedSkeptic := &genhighbay.TeamRoleState{
+				Role: "skeptic", Handle: "skeptic-1", Availability: "stopped",
+				State: "ended", Attention: "none", Assignment: "unread",
+			}
+			team.mu.Lock()
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{stoppedSkeptic}
+			team.mu.Unlock()
+
+			// Wait until startup attempted the launch and the supervisor took
+			// over. No live agent exists to clear the pending state.
+			attempted := make(chan struct{}, 1)
+			supervising := make(chan struct{})
+			attempts := 0
+			const failedStart = "The coding agent did not respond to its launch check. Try again."
+			retryFailure := failedStart
+			retryStatus := 503
+			var retryError error = genhighbay.MakeTeamUnavailable(errors.New(failedStart))
+			if tc.defects > 0 {
+				policy := &TeamPolicyRefusal{Kind: PolicyConfigUnusable, Client: "codex", Detail: "config.toml"}
+				retryError = policy
+				retryFailure = "Codex configuration file config.toml could not be read or safely used. " +
+					"Fix its syntax, permissions, or path/symlink outside .highbay-build and .highbay-tests, then choose Retry review again."
+				retryStatus = 422
+			}
+			team.ensureSkeptic = func(context.Context) error {
+				attempts++
+				switch attempts {
+				case 1:
+					attempted <- struct{}{}
+					return genhighbay.MakeTeamUnavailable(errors.New(failedStart))
+				case 2:
+					return retryError
+				case 3:
+					team.mu.Lock()
+					team.snapshot.Roles = []*genhighbay.TeamRoleState{{
+						Role: "skeptic", Handle: "skeptic-1", Availability: "running",
+						State: "working", Attention: "none", Assignment: "unread",
+					}}
+					team.mu.Unlock()
+					return nil
+				default:
+					return errors.New("the fixture attempted another Skeptic launch")
+				}
+			}
+			team.supervise = func(ctx context.Context, _ AssignmentReader) error {
+				close(supervising)
+				<-ctx.Done()
+				return nil
+			}
+			reopened := pageControlPlane(t, opts)
+			select {
+			case <-supervising:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the reopened server did not finish startup")
+			}
+			select {
+			case <-attempted:
+			default:
+				t.Fatal("the reopened server did not try to start the Skeptic")
+			}
+			roleStatus, err := team.ReadTeam(owner)
+			require.NoError(t, err)
+			require.Len(t, roleStatus.Roles, 1)
+			require.Equal(t, stoppedSkeptic.Availability, roleStatus.Roles[0].Availability)
+			recovered := loadMetadataRecord(t, reopened, proposal.ChangeID)
+			require.Equal(t, legacy.savedAt, recovered.savedAt)
+			require.Equal(t, legacy.skepticFindings, recovered.skepticFindings)
+			require.Empty(t, recovered.skepticPass.ReportDigest)
+			freshReviewID := genhighbay.ReviewID(recovered.skepticPass.ReviewID)
+			require.NotEmpty(t, freshReviewID)
+			require.NotEqual(t, oldReviewID, freshReviewID)
+
+			snapshot, err := reopened.GetStudioSnapshot(owner, snapshotRequest)
+			require.NoError(t, err)
+			require.Equal(t, "did_not_run", snapshot.SkepticStatus)
+			require.Equal(t, freshReviewID, recoveryReviewID(t, snapshot.ReviewRecovery))
+			require.NotNil(t, snapshot.Agreement)
+			require.Len(t, snapshot.DefectsToRecheck, tc.defects)
+
+			// Work, Needs you and project status name recovery even when
+			// repairs make the optional waiver unavailable.
+			overview, err := reopened.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.Len(t, overview.Designing, 1)
+			require.Equal(t, freshReviewID, recoveryReviewID(t, overview.Designing[0].ReviewRecovery))
+			require.Len(t, overview.Waiting, 1)
+			retry, ok := overview.Waiting[0].Request.AsReviewRecovery()
+			require.True(t, ok)
+			require.Equal(t, proposal.ChangeID, retry.ChangeID)
+			require.Equal(t, proposal.RequestRevision, retry.RequestRevision)
+			status, err := reopened.ProjectStatus(owner)
+			require.NoError(t, err)
+			require.Equal(t, "Retry the design review from the proposal’s Overview.", status.Attention)
+
+			team.mu.Lock()
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{{
+				Role: "skeptic", Handle: "skeptic-1", Availability: "connected",
+				State: "waiting", Attention: "none", Assignment: "no_work",
+			}}
+			team.mu.Unlock()
+			attached, err := reopened.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.NotEqual(t, overview.Version, attached.Version)
+			require.Empty(t, attached.Waiting)
+			require.Equal(t, overview.ReadyProposals, attached.ReadyProposals)
+			require.Len(t, attached.Designing, 1)
+			require.Nil(t, attached.Designing[0].ReviewRecovery)
+			status, err = reopened.ProjectStatus(owner)
+			require.NoError(t, err)
+			require.Empty(t, status.Attention)
+			team.mu.Lock()
+			team.personQuestions = []*genhighbay.PersonQuestionRequest{{
+				QuestionID: "review-question", Role: "guide", Handle: "architect",
+				Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+				Question: "When do you want to tell the operators?", AskedAt: "2026-01-01T00:00:00Z",
+				Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 1, SentAtMs: 1767225600000},
+			}}
+			team.mu.Unlock()
+			withQuestion, err := reopened.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.Len(t, withQuestion.Waiting, 1)
+			question, ok := withQuestion.Waiting[0].Request.AsPersonQuestion()
+			require.True(t, ok)
+			require.Equal(t, "review-question", question.QuestionID)
+			status, err = reopened.ProjectStatus(owner)
+			require.NoError(t, err)
+			require.Equal(t, "The Architect needs your attention.", status.Attention)
+			team.mu.Lock()
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{stoppedSkeptic}
+			team.personQuestions = nil
+			team.mu.Unlock()
+
+			assignment, err := reopened.GetSkepticAssignment(skeptic)
+			require.NoError(t, err)
+			rechecks := make([]*genhighbay.ReportedSkepticRecheck, 0, tc.defects)
+			if tc.defects == 0 {
+				require.Equal(t, "skeptic_running", snapshot.Agreement.State)
+				require.Equal(t, &freshReviewID, snapshot.Agreement.ReviewID)
+				work, ok := assignment.Work.AsReviewOwed()
+				require.True(t, ok)
+				require.Equal(t, proposal.RequestRevision, work.ReviewedRevision)
+				require.Equal(t, freshReviewID, work.ReviewID)
+			} else {
+				require.Equal(t, "blocked", snapshot.Agreement.State)
+				require.Nil(t, snapshot.Agreement.ReviewID)
+				require.Len(t, snapshot.Agreement.Blockers, tc.defects)
+				for _, blocker := range snapshot.Agreement.Blockers {
+					require.Equal(t, "defect", blocker.Kind)
+				}
+				work, ok := assignment.Work.AsRecheckOwed()
+				require.True(t, ok)
+				require.Equal(t, proposal.RequestRevision, work.ReviewedRevision)
+				require.Equal(t, freshReviewID, work.ReviewID)
+				require.ElementsMatch(t, snapshot.DefectsToRecheck, work.DefectIds)
+				for _, id := range work.DefectIds {
+					rechecks = append(rechecks, &genhighbay.ReportedSkepticRecheck{
+						FindingID: id, Outcome: "passed", Observation: "This fresh review confirms delivery after a retry.",
+					})
+				}
+			}
+			_, err = reopened.ConfirmIntent(owner, &genhighbay.ConfirmIntentPayload{
+				ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
+				Answers: map[string]string{}, Examples: proposal.Examples,
+			})
+			require.Error(t, err, "an ordinary Agreement still needs the current review")
+			err = reopened.RetryDesignReview(owner, &genhighbay.RetryDesignReviewPayload{
+				ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, ReviewID: oldReviewID,
+			})
+			require.Equal(t, "conflict", goaErrorName(err))
+			if tc.defects > 0 {
+				_, err = reopened.ConfirmIntent(owner, &genhighbay.ConfirmIntentPayload{
+					ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
+					Answers: map[string]string{}, Examples: proposal.Examples,
+					WaiveSkeptic: true, WaiveReviewID: &freshReviewID,
+				})
+				require.Error(t, err, "an outstanding repair still blocks Agreement")
+			}
+
+			ps := startPageServer(t, reopened)
+			ps.act("submit current review", func() {
+				roleStatus, err := team.ReadTeam(owner)
+				require.NoError(t, err)
+				require.Len(t, roleStatus.Roles, 1)
+				require.Equal(t, "skeptic", roleStatus.Roles[0].Role)
+				report := &genhighbay.SubmitDesignReviewPayload{
+					ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision, ReviewID: oldReviewID,
+					Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: rechecks,
+				}
+				_, err = reopened.SubmitDesignReview(skeptic, report)
+				require.Error(t, err, "the legacy identity must not accept a new report")
+				owed, err := reopened.GetStudioSnapshot(owner, snapshotRequest)
+				require.NoError(t, err)
+				require.Equal(t, "running", owed.SkepticStatus)
+				require.Nil(t, owed.ReviewRecovery)
+				require.Equal(t, snapshot.Agreement, owed.Agreement, "a stale report cannot change what the owner sees")
+				running, err := reopened.GetWorkspace(owner)
+				require.NoError(t, err)
+				require.Empty(t, running.Waiting)
+				require.Equal(t, overview.ReadyProposals, running.ReadyProposals)
+				status, err := reopened.ProjectStatus(owner)
+				require.NoError(t, err)
+				require.Empty(t, status.Attention)
+				report.ReviewID = freshReviewID
+				_, err = reopened.SubmitDesignReview(skeptic, report)
+				require.NoError(t, err)
+				accepted, err := reopened.GetStudioSnapshot(owner, snapshotRequest)
+				require.NoError(t, err)
+				require.Equal(t, "ready", accepted.Agreement.State)
+				require.Empty(t, accepted.DefectsToRecheck)
+				status, err = reopened.ProjectStatus(owner)
+				require.NoError(t, err)
+				require.Equal(t, "Review and confirm the change.", status.Attention)
+				for _, finding := range accepted.SkepticFindings {
+					require.False(t, openDefect(finding))
+					require.NotEmpty(t, finding.Rechecks)
+					require.Equal(t, &freshReviewID, finding.Rechecks[len(finding.Rechecks)-1].ReviewID)
+				}
+			})
+			runPageScript(t, ps, map[string]any{
+				"change": proposal.ChangeID, "revision": proposal.RequestRevision, "title": proposal.Summary,
+				"defects": tc.defects, "start": genhighbayhttp.RetryDesignReviewHighbayPath(proposal.ChangeID, string(freshReviewID)),
+				"failure": retryFailure, "failure_status": retryStatus,
+			}, `
+const search = "?change=" + input.change + "&revision=" + input.revision;
+const recoverySearch = search + "&focus=review-recovery";
+const page = await openPage(origin, { link: input.link });
+const findButton = (name) => page.$$("main button").find((button) => button.textContent.trim() === name);
+const loaded = (candidate) => candidate.text("main h1") === input.title;
+const work = await until(() => page.$$("main a").find((link) =>
+  link.textContent.includes(input.title) && link.textContent.includes("Review incomplete")), "Work did not link to review recovery");
+expect(new page.win.URL(work.href).search === recoverySearch, "Work did not link to the exact proposal");
+expect(page.text(".workspace-count") === "1", "Needs you did not count the failed review");
+page.$("#highbay-needs-you-toggle").click();
+const recoveryLink = await until(() => page.$$("#highbay-needs-you-tray a").find((link) =>
+  link.textContent.includes("Review incomplete") && link.textContent.includes(input.title)),
+  "Needs you did not explain the failed review");
+expect(new page.win.URL(recoveryLink.href).search === recoverySearch, "Needs you did not link to the exact proposal");
+recoveryLink.click();
+await until(() => loaded(page) && findButton("Retry review"), "the current proposal did not offer Retry");
+expect(page.sent("POST", input.start).length === 0, "opening the recovery link started the review");
+expect(page.doc.body.textContent.includes("The independent review is incomplete."), "the failed startup had no status");
+
+if (input.defects > 0) {
+  expect(page.doc.body.textContent.includes("The Skeptic needs to recheck 4 repairs"), "the four repairs were not assigned to the Skeptic");
+  expect(!findButton("Agree without review"), "unproved repairs allowed an early Agreement");
+  findButton("4 review findings").click();
+  await until(() => page.doc.body.textContent.includes("The Skeptic needs to recheck this repair."),
+    "the review record lost its assigned recheck state");
+} else {
+  expect(findButton("Agree without review"), "the zero-defect proposal lost its explicit waiver");
+}
+const architecture = page.$$('nav[aria-label="Design studio"] a').find((link) => link.textContent === "Architecture");
+expect(architecture, "Architecture was not available");
+architecture.click();
+const returnTo = await until(() => page.$$("main .inspect-notices a").find((link) => link.textContent === "Retry review in Overview"),
+  "the reading tab did not place the recovery link in its inset notices");
+expect(!findButton("Retry review"), "the reading tab offered another Retry");
+returnTo.click();
+const first = await until(() => findButton("Retry review"), "Overview did not restore the Retry action");
+expect(page.$$("main button").filter((button) => button.textContent.trim() === "Retry review").length === 1,
+  "Overview offered duplicate Retry actions");
+if (input.defects > 0) {
+  first.focus();
+  const advanceReconnect = page.holdTimeout(4000);
+  const overview = "GET /workspace/overview";
+  await control(origin, "hold", { key: overview });
+  await control(origin, "reply", {
+    key: "GET /change-updates", status: 503,
+    body: { name: "unavailable", id: "fixture", message: "The connection failed.", temporary: true, timeout: false, fault: false },
+  });
+  const focusedAndWaiting = () => first === findButton("Retry review") && page.doc.activeElement === first &&
+    !first.disabled && first.getAttribute("aria-disabled") === "true";
+  await until(() => page.text("#highbay-workspace-notices").includes("Reconnecting") && focusedAndWaiting(),
+    "Reconnect did not keep the exact Retry button focused and unavailable");
+  first.click();
+  expect(page.sent("POST", input.start).length === 0, "Retry started the Skeptic while reconnecting");
+  await advanceReconnect();
+  await control(origin, "wait-held", { key: overview });
+  expect(focusedAndWaiting(), "Retry became available before a fresh workspace read");
+  await control(origin, "release", { key: overview });
+  await until(() => page.doc.activeElement === first && first.getAttribute("aria-disabled") !== "true" && !first.disabled,
+    "the fresh workspace did not restore the focused review action");
+
+  const retryRequest = "POST " + input.start;
+  await control(origin, "hold", { key: retryRequest });
+  first.click();
+  await control(origin, "wait-held", { key: retryRequest });
+  await until(() => first === findButton("Retrying review…") && page.doc.activeElement === first &&
+    !first.disabled && first.getAttribute("aria-busy") === "true", "the outstanding retry lost focus or busy state");
+  first.click();
+  expect(page.sent("POST", input.start).length === 1, "a second press started another review");
+  await control(origin, "release", { key: retryRequest });
+} else {
+  first.click();
+}
+await until(() => page.doc.body.textContent.includes(input.failure), "the page hid the actual failed retry");
+expect(page.sent("POST", input.start).length === 1, "the failed retry did not name the exact saved review");
+expect(page.sent("POST", input.start)[0].status === input.failure_status, "the retry sent the wrong refusal status");
+const second = await until(() => findButton("Retry review"), "the failed retry removed recovery");
+second.focus();
+second.click();
+await until(() => !findButton("Retry review") && !findButton("Retrying review…"), "the accepted retry still offered recovery");
+expect(page.sent("POST", input.start).length === 2, "the accepted retry targeted a different review");
+expect(page.doc.activeElement === page.$("main h1"), "focus was lost when Retry left the page");
+await until(() => !page.$(".workspace-count"), "Needs you counted a review the Skeptic owns");
+expect(page.doc.body.textContent.includes(input.defects > 0
+  ? "Waiting for the Skeptic to recheck 4 repairs" : "Waiting for the Skeptic."),
+  "the accepted retry gave no progress status");
+if (input.defects === 0) {
+  expect(findButton("Agree without review"), "the waiting proposal lost its explicit waiver");
+}
+await control(origin, "act", { key: "submit current review" });
+
+const storage = page.win.localStorage;
+page.close();
+const reread = await openPage(origin, { storage, search });
+await until(() => loaded(reread) && reread.doc.body.textContent.includes("Review complete."),
+  "reloading the proposal did not show the accepted current report");
+expect(reread.text(".workspace-count") === "1", "the reviewed proposal did not ask the owner to agree");
+expect(!reread.$$("main button").some((button) => button.textContent.trim() === "Retry review"),
+  "the accepted report still offered recovery");
+reread.close();
+`)
+		})
+	}
 }
 
 // TestChangedStudioExampleReachesBuildThroughReview exercises the owner-facing

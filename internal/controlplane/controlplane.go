@@ -872,14 +872,14 @@ func newWithWorkspaceGitTimeout(
 		span.SetStatus(codes.Error, "recover merge reviews")
 		span.End()
 	}
-	resumeReview, err := cp.recoverSkepticPasses()
+	savedReviews, err := cp.recoverSkepticPasses()
 	if err != nil {
 		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.recover_skeptic_passes")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "recover Skeptic passes")
 		span.End()
 	}
-	cp.startTeamSupervisor(resumeReview)
+	cp.startTeamSupervisor(savedReviews)
 	cp.startReportChecker()
 	if err := cp.resumeSavedBuildSetup(); err != nil {
 		return nil, errors.Join(err, cp.Close())
@@ -1203,7 +1203,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		}
 		revOrder = []string{rev}
 	}
-	if err := c.cards.save(storedChangeCard{
+	saved := storedChangeCard{
 		card:                 card,
 		owner:                principal.ID,
 		designCommit:         designCommit,
@@ -1220,7 +1220,8 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		revisionTargets:      revTargets,
 		revisionOrder:        revOrder,
 		draftSeq:             draftSeq,
-	}); err != nil {
+	}
+	if err := c.cards.save(saved); err != nil {
 		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageSave)))
 		span.RecordError(err)
@@ -1230,7 +1231,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	c.suppressDraftDropNote(snapshot.madeFrom)
 	unlockLocks()
 	span.SetAttributes(attribute.String("highbay.public_summary", fmt.Sprintf("Proposed Change Card (%s).", status)))
-	if updated, ok := c.triggerSkepticIfReady(ctx, principal.ID, p.ChangeID); ok {
+	if updated, ok := c.startSkepticReview(ctx, principal.ID, saved.latest().pendingSkepticLaunch()); ok {
 		return updated, nil
 	}
 	return card, nil

@@ -6,6 +6,7 @@ package project
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -183,56 +184,64 @@ func (s *Server) subscribeTerminals(ctx context.Context, project string, changed
 	}
 	return client.SubscribeEvents(ctx, map[string]string{labelProject: project}, func(update hc.StreamUpdate) {
 		s.team.observed.applyTerminals(update, project)
-		s.reconcileObservedManagedTerminals(ctx, client, update, project)
+		if event, ok := update.(hc.Event); ok {
+			s.reconcileManagedTerminalEvent(ctx, event, project)
+		}
 		signalChange(changed)
 	})
 }
 
-// reconcileObservedManagedTerminals records the end of saved sessions when
-// Herdr Core confirms they ended or the role no longer owns their terminal.
-// A snapshot can predate a completed restart, so it only triggers a lookup.
-func (s *Server) reconcileObservedManagedTerminals(
-	ctx context.Context, client TeamTerminals, update hc.StreamUpdate, project string,
-) {
-	switch update := update.(type) {
-	case hc.Event:
-		switch change := update.Change.(type) {
-		case hc.Finished, hc.Removed, hc.Lost:
-			s.recordObservedTerminalEnd(ctx, update.Terminal)
-		case hc.LabelsChanged:
-			for _, binding := range s.state.managedTerminalBindings() {
-				if update.Terminal == binding.address && !binding.matches(change.Labels, project) {
-					s.recordObservedTerminalEnd(ctx, binding.address)
-				}
+// reconcileManagedTerminalEvent records confirmed ends and ownership changes
+// delivered by the terminal subscription.
+func (s *Server) reconcileManagedTerminalEvent(ctx context.Context, event hc.Event, project string) {
+	switch change := event.Change.(type) {
+	case hc.Finished, hc.Removed, hc.Lost:
+		s.recordObservedTerminalEnd(ctx, event.Terminal)
+	case hc.LabelsChanged:
+		for _, binding := range s.state.trackedTerminalBindings() {
+			if event.Terminal == binding.address && !binding.detached && !binding.matches(change.Labels, project) {
+				s.recordObservedTerminalRelease(ctx, binding.address)
 			}
 		}
-	case hc.Snapshot, hc.Missed:
-		if !s.team.TryLock() {
+	}
+}
+
+// reconcileManagedTerminalInventory checks saved bindings after a stream gap.
+// It runs on the assignment supervisor so a snapshot can wake it without
+// waiting for a concurrent launch. Core confirms each suspect address under
+// the team lock, since the snapshot can predate a completed replacement.
+func (s *Server) reconcileManagedTerminalInventory(ctx context.Context) {
+	project := s.state.Record.ID
+	bindings := slices.DeleteFunc(s.state.trackedTerminalBindings(), func(binding managedTerminalBinding) bool {
+		return !s.team.observed.managedTerminalNeedsCheck(binding, project)
+	})
+	if len(bindings) == 0 {
+		return
+	}
+	s.team.Lock()
+	defer s.team.Unlock()
+	if s.team.closed || ctx.Err() != nil {
+		return
+	}
+	client := s.team.terminals.connected()
+	if client == nil {
+		return
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, managedTerminalCheckTimeout)
+	defer cancel()
+	for _, binding := range bindings {
+		if checkCtx.Err() != nil {
 			return
 		}
-		defer s.team.Unlock()
-		if s.team.closed {
-			return
+		terminal, err := client.Get(checkCtx, binding.address)
+		if err != nil && !errors.Is(err, hc.ErrNotFound) {
+			teamOutage(ctx, "highbay.team.check_managed_terminal", "hc", err)
+			continue
 		}
-		// A fresh lookup under the team lock distinguishes a stale snapshot
-		// from a real end without changing a replacement's binding.
-		checkCtx, cancel := context.WithTimeout(ctx, managedTerminalCheckTimeout)
-		defer cancel()
-		for _, binding := range s.state.managedTerminalBindings() {
-			if checkCtx.Err() != nil {
-				return
-			}
-			if s.team.observed.hasLiveManagedTerminal(binding, project) {
-				continue
-			}
-			terminal, err := client.Get(checkCtx, binding.address)
-			if err != nil && !errors.Is(err, hc.ErrNotFound) {
-				teamOutage(ctx, "highbay.team.check_managed_terminal", "hc", err)
-				continue
-			}
-			if err != nil || terminal.State != hc.StateLive || !binding.matches(terminal.Labels, project) {
-				s.recordObservedTerminalEnd(ctx, binding.address)
-			}
+		if err != nil || terminalProgramEnded(terminal) {
+			s.recordObservedTerminalEnd(ctx, binding.address)
+		} else if !binding.detached && !binding.matches(terminal.Labels, project) {
+			s.recordObservedTerminalRelease(ctx, binding.address)
 		}
 	}
 }
@@ -241,6 +250,14 @@ func (s *Server) reconcileObservedManagedTerminals(
 func (s *Server) recordObservedTerminalEnd(ctx context.Context, terminal string) {
 	if err := s.state.confirmManagedTerminalEnded(terminal); err != nil {
 		teamOutage(ctx, "highbay.team.record_terminal_end", "project_state", err)
+	}
+}
+
+// recordObservedTerminalRelease records the label change without treating it
+// as a process exit. A subsequent Core end can still resolve the address.
+func (s *Server) recordObservedTerminalRelease(ctx context.Context, terminal string) {
+	if err := s.state.releaseManagedTerminal(terminal); err != nil {
+		teamOutage(ctx, "highbay.team.release_terminal", "project_state", err)
 	}
 }
 
@@ -295,12 +312,14 @@ func (s *Server) readChorus(ctx context.Context, etag string) (*genchorus.SwarmV
 	return view, err
 }
 
-// followAssignments reads the open build's assignments at start, whenever
-// the build, terminals or swarm change, and every teamAssignmentInterval.
+// followAssignments checks missing terminal bindings and reads assignments at
+// start, whenever the build, terminals or swarm change, and on the periodic
+// wake. A terminal lookup that failed is retried even without new events.
 func (s *Server) followAssignments(ctx context.Context, read controlplane.AssignmentReader, changed <-chan struct{}) {
 	ticker := time.NewTicker(teamAssignmentInterval)
 	defer ticker.Stop()
 	for {
+		s.reconcileManagedTerminalInventory(ctx)
 		assignments, ok := s.refreshAssignments(ctx, read)
 		if ok {
 			s.resumeManagedWorkers(ctx, read, assignments)

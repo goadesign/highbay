@@ -5230,6 +5230,47 @@ func BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBody *strin
 	return v, nil
 }
 
+// BuildRetryDesignReviewPayload builds the payload for the highbay
+// retry_design_review endpoint from CLI flags.
+func BuildRetryDesignReviewPayload(highbayRetryDesignReviewBody *string, highbayRetryDesignReviewChangeID *string, highbayRetryDesignReviewReviewID *string) (*highbay.RetryDesignReviewPayload, error) {
+	var err error
+	var body RetryDesignReviewRequestBody
+	{
+		if highbayRetryDesignReviewBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRetryDesignReviewBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"request_revision\": \"Quia suscipit est quod quo modi.\"\n   }'")
+		}
+	}
+	var changeID string
+	{
+		if highbayRetryDesignReviewChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRetryDesignReviewChangeID
+	}
+	var reviewID string
+	{
+		if highbayRetryDesignReviewReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayRetryDesignReviewReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^review_[a-z2-7]{26}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RetryDesignReviewPayload{
+		RequestRevision: body.RequestRevision,
+	}
+	v.ChangeID = changeID
+	v.ReviewID = highbay.ReviewID(reviewID)
+
+	return v, nil
+}
+
 // BuildSubmitDesignReviewPayload builds the payload for the highbay
 // submit_design_review endpoint from CLI flags.
 func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highbaySubmitDesignReviewChangeID *string) (*highbay.SubmitDesignReviewPayload, error) {

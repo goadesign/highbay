@@ -107,6 +107,7 @@ const PAGE_OPERATIONS = [
   "highbay#get_model_connection",
   "highbay#configure_model",
   "highbay#get_studio_snapshot",
+  "highbay#retry_design_review",
   "highbay#get_studio_source_index",
   "highbay#get_repository_document",
   "highbay#get_revision_repository_document",

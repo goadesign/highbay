@@ -434,13 +434,16 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 	require.NotNil(t, changed.ProposedRevision)
 	requestRevision := changed.ProposedRevision.RequestRevision
 
+	// The owner can open the revision and waive the review while the Skeptic
+	// works. The workspace and status ask for Agreement after the review.
 	overview, err := cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	require.Len(t, overview.ReadyProposals, 1)
 	assert.Equal(t, requestRevision, overview.ReadyProposals[0].RequestRevision)
+	assert.Empty(t, overview.Waiting)
 	status, err := cp.ProjectStatus(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "Review the proposed revision.", status.Attention)
+	assert.Empty(t, status.Attention)
 	detail := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, requestRevision)
 	require.NotNil(t, detail.Agreement)
 	require.Equal(t, "skeptic_running", detail.Agreement.State, "%+v", detail.Agreement.Blockers)
