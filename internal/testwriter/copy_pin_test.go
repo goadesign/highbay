@@ -1,6 +1,8 @@
 package testwriter
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -160,6 +162,36 @@ func TestCopyPinChecksTheFoldersItHolds(t *testing.T) {
 		require.NoError(t, err, "an unpinned copy opens whatever is at its path, as before")
 		assert.NoError(t, root.Close())
 	})
+	t.Run("a pinned copy's module opened while its folder is away", func(t *testing.T) {
+		t.Parallel()
+		repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+		wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+		require.NoError(t, err)
+		pin, err := wc.Pin()
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, pin.Close()) })
+		top, copyDir := filepath.Dir(wc.Dir()), filepath.Base(wc.Dir())
+
+		// A module missing inside the copy stays the author's to fix.
+		_, err = openModule(pin.Copy(), top, copyDir, "eval")
+		require.ErrorIs(t, err, fs.ErrNotExist)
+		assert.NotErrorIs(t, err, ErrCopyInterrupted)
+
+		// The copy's own folder away says so, never as a missing module.
+		parent, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+		aside := filepath.Join(parent, "aside")
+		require.NoError(t, os.Rename(wc.Dir(), aside))
+		_, err = openModule(pin.Copy(), top, copyDir, ".")
+		require.ErrorIs(t, err, ErrCopyTemporarilyMissing)
+
+		// An opening that failed while the folder was away, with the
+		// folder back by the time the pin is checked, was interrupted.
+		require.NoError(t, os.Rename(aside, wc.Dir()))
+		err = pin.openFailure(&fs.PathError{Op: "openat", Path: copyDir, Err: fs.ErrNotExist})
+		require.ErrorIs(t, err, ErrCopyInterrupted)
+		assert.ErrorIs(t, err, fs.ErrNotExist, "the opening's own error is kept")
+	})
 }
 
 // TestAPinnedCopyWritesItsIndexInTheFolderItHolds takes the index lock and
@@ -280,6 +312,126 @@ exec "$HIGHBAY_TEST_GIT" "$@"
 
 			require.ErrorIs(t, tc.read(t, pin.Copy(), head), ErrCopyReplaced)
 			assert.DirExists(t, swapped, "Git started on the copy put at the path")
+		})
+	}
+}
+
+// TestRecordsCheckReadsTheIndexItHolds stages a version of a file that the
+// check's snapshot does not hold, in a pinned copy, and records. Just as Git
+// starts the last listing of Record's staged-entry check, the registration
+// folder is moved aside and a copy of it is put at its path whose index
+// stages the snapshot's version instead, and after that listing the folder
+// is moved back. Record refuses, naming the staged version the held index
+// records: read by its path, the copy's index would let Record replace the
+// index and drop it. It sets PATH, so it cannot run in parallel.
+func TestRecordsCheckReadsTheIndexItHolds(t *testing.T) {
+	realGit, err := exec.LookPath("git")
+	require.NoError(t, err)
+	repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+	branch := TestsRole.Branch(1)
+	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+	require.NoError(t, err)
+	tip := runGit(t, repo, "rev-parse", branch)
+	writeFiles(t, wc.Dir(), map[string]string{"staged.txt": "staged before the check\n"})
+	runGit(t, wc.Dir(), "add", "--", "staged.txt")
+	staged := runGit(t, wc.Dir(), "rev-parse", ":staged.txt")
+	writeFiles(t, wc.Dir(), map[string]string{"staged.txt": "checked\n"})
+	pin, err := wc.Pin()
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, pin.Close()) })
+	verdict := snapshotVerdict(t, pin.Copy())
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	swapped := filepath.Join(parent, "swapped")
+	const shim = `#!/bin/sh
+case "$*" in
+  *"$HIGHBAY_TEST_GIT_SWAP_AT"*)
+    if [ -n "$HIGHBAY_TEST_GIT_FOLDER" ] && mkdir "$HIGHBAY_TEST_GIT_SWAPPED" 2>/dev/null; then
+        mv "$HIGHBAY_TEST_GIT_FOLDER" "$HIGHBAY_TEST_GIT_ASIDE" &&
+            cp -Rp "$HIGHBAY_TEST_GIT_ASIDE" "$HIGHBAY_TEST_GIT_FOLDER" &&
+            rm "$HIGHBAY_TEST_GIT_FOLDER/index.lock" &&
+            GIT_INDEX_FILE="$HIGHBAY_TEST_GIT_FOLDER/index" "$HIGHBAY_TEST_GIT" --git-dir="$HIGHBAY_TEST_GIT_FOLDER" \
+                --work-tree="$HIGHBAY_TEST_GIT_WC" -c core.hooksPath=/dev/null add -- staged.txt || exit 2
+        "$HIGHBAY_TEST_GIT" "$@"
+        code=$?
+        rm -r "$HIGHBAY_TEST_GIT_FOLDER" && mv "$HIGHBAY_TEST_GIT_ASIDE" "$HIGHBAY_TEST_GIT_FOLDER" || exit 2
+        exit $code
+    fi ;;
+esac
+exec "$HIGHBAY_TEST_GIT" "$@"
+`
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700))
+	t.Setenv("HIGHBAY_TEST_GIT", realGit)
+	t.Setenv("HIGHBAY_TEST_GIT_SWAP_AT", "-z "+verdict.tree+" --")
+	t.Setenv("HIGHBAY_TEST_GIT_SWAPPED", swapped)
+	t.Setenv("HIGHBAY_TEST_GIT_FOLDER", wc.gitDir)
+	t.Setenv("HIGHBAY_TEST_GIT_ASIDE", filepath.Join(parent, "aside"))
+	t.Setenv("HIGHBAY_TEST_GIT_WC", wc.Dir())
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	_, err = Record(t.Context(), verdict, branch, tip, "Add the accepted tests")
+	require.DirExists(t, swapped, "the last listing ran while the copy of the registration was at its path")
+	var refused *AuthorError
+	require.ErrorAs(t, err, &refused)
+	assert.Contains(t, refused.Finding.Message, "stages entries for 'staged.txt' that match neither")
+	assert.Equal(t, tip, runGit(t, repo, "rev-parse", branch), "nothing is recorded")
+	assert.Equal(t, staged, runGit(t, wc.Dir(), "rev-parse", ":staged.txt"), "the staged version stays")
+}
+
+// TestPrepareOfAPinnedCopyWhoseFolderLeavesSaysSo moves a pinned copy's
+// folder away just after one Git command of the base contract read, the last
+// Git step Prepare takes before it opens the suite module: after its listing
+// of the base tree, so its object read fails, or after that object read, so
+// opening the module fails. Either way Prepare returns
+// ErrCopyTemporarilyMissing, the step to return the folder, rather than a
+// finding that the author's module could not be opened or a failure with no
+// step. It sets PATH, so it cannot run in parallel.
+func TestPrepareOfAPinnedCopyWhoseFolderLeavesSaysSo(t *testing.T) {
+	skipInShortMode(t)
+	realGit, err := exec.LookPath("git")
+	require.NoError(t, err)
+	const shim = `#!/bin/sh
+"$HIGHBAY_TEST_GIT" "$@"
+code=$?
+case "$*" in
+  *"$HIGHBAY_TEST_GIT_MOVE_AFTER"*)
+    if mkdir "$HIGHBAY_TEST_GIT_MOVED" 2>/dev/null; then
+        mv "$HIGHBAY_TEST_GIT_FOLDER" "$HIGHBAY_TEST_GIT_ASIDE" || exit 2
+    fi ;;
+esac
+exit $code
+`
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700))
+	t.Setenv("HIGHBAY_TEST_GIT", realGit)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, tc := range []struct {
+		name, after string
+	}{
+		{name: "while the base contract is read", after: "ls-tree -r -z --full-tree"},
+		{name: "after the base contract is read", after: "cat-file --batch"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, _ := newProject(t, fixtureProject(t))
+			branch := TestsRole.Branch(1)
+			wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+			require.NoError(t, err)
+			pin, err := wc.Pin()
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, pin.Close()) })
+			parent, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			moved := filepath.Join(parent, "moved")
+			t.Setenv("HIGHBAY_TEST_GIT_MOVE_AFTER", tc.after)
+			t.Setenv("HIGHBAY_TEST_GIT_MOVED", moved)
+			t.Setenv("HIGHBAY_TEST_GIT_FOLDER", wc.Dir())
+			t.Setenv("HIGHBAY_TEST_GIT_ASIDE", filepath.Join(parent, "aside"))
+
+			_, err = testChecker.Prepare(t.Context(), pin.Copy(), fixtureSuite, branch, "HEAD", refundStories)
+			require.DirExists(t, moved, "the folder moved during the base contract read")
+			require.ErrorIs(t, err, ErrCopyTemporarilyMissing)
+			assert.False(t, errors.As(err, new(*AuthorError)), "the author's module is not at fault")
 		})
 	}
 }

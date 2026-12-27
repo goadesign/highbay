@@ -5820,9 +5820,16 @@ against the build's saved Story:
    scenarios (60 seconds). The build and the listing run as ordinary
    processes with your file and network access, each in its own process
    group that the check stops; a process that starts its own session leaves
-   its group and keeps running. The whole judgment has 15 minutes. Before
-   recording an acceptance, it also checks that the tip of `highbay/tests-<n>`
-   descends from that commit without commits from other builds' branches.
+   its group and keeps running. The whole judgment has 15 minutes. The check
+   reads the commit `highbay/tests-<n>` points at when it starts, and checks
+   and records the copy's files on top of that commit only. Before
+   recording an acceptance, it also checks that this commit descends from
+   the commit the tests branch started from without commits from other
+   builds' branches. If the branch points at another commit by the time
+   Highbay records, for example because someone committed on it during the
+   check, Highbay records nothing and leaves that commit in place. The
+   verdict is `could_not_run`, with the step to have the Tester report
+   again, and the next check starts from the branch's new commit.
    For a system, generation stages the base commit's design and generated
    contracts beside `eval/`, a committed `go.work` is refused, and the test
    program compiles against the base commit's design and generated code
@@ -5853,6 +5860,9 @@ and Highbay records nothing from it:
 - If the copy's folder is away from its path while Git still registers it
   there, the verdict is `could_not_run`, with the step to return the folder
   and report again.
+- If the copy's folder could not be opened at its path during the check but
+  is back there when Highbay confirms it, the verdict is `could_not_run`,
+  with the step to keep the folder in place and report again.
 - If the copy was replaced, because another folder is at the path or Git no
   longer registers the copy there, the verdict is `could_not_run`, with the
   step to have the Tester check the tests in `.highbay-tests` and report
@@ -5876,12 +5886,15 @@ its coverage statements, and gives the step to return the copy to
 report again. A report whose earlier check's commands may still run waits
 for the owner to [confirm they stopped](#confirm_check_stopped) instead.
 
-Git itself opens the copy and its folder in `.git/worktrees` by their
-paths. Highbay confirms both folders just before each Git command, and
-again after the reads whose paths a verdict names, such as the copy's
-uncommitted files. It writes its own files, such as the generated tests and
-the index lock, through the folders it keeps open. A folder swapped in just
-before one Git command and swapped back before the next confirmation goes
+Git itself opens the copy and its folder in `.git/worktrees` by their paths.
+Highbay confirms both folders just before each Git command, and again after
+the reads whose paths a verdict names, such as the copy's uncommitted files.
+It writes its own files, such as the generated tests and the index lock,
+through the folders it keeps open. Before recording, it checks the staged
+entries recording would drop in the index file it opens through the kept
+folder in `.git/worktrees`, so they are that folder's. The shared part of a
+split index is still read by its name there. A folder swapped in just before
+one Git command and swapped back before the next confirmation goes
 unnoticed, and that command reads the folder swapped in.
 
 When Highbay cannot confirm that a report's commands stopped, it keeps the

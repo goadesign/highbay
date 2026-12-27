@@ -1409,6 +1409,10 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{
 				"check could not run", "dependencies could not be downloaded where Highbay runs", "commit " + standInCommit},
 			wantStep: stepDependencies + ", then ask the test writer to report again."},
+		{name: "the copy's folder was briefly away while it was opened", tests: &standInCopy{prepareErr: fmt.Errorf(
+			"%w: openat /Users/someone/shop/.highbay-tests: no such file or directory", testwriter.ErrCopyInterrupted)},
+			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not be opened at its path", "no such file"},
+			wantStep: stepReportAfterInterruptedCopy},
 		{name: "git fails", tests: &standInCopy{check: failing(errors.New("git write-tree in /private/var/folders/x/check: exit status 128"))},
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"check could not run", "git write-tree in <absolute path>: exit status 128"}, wantStep: stepFailure},
 		{name: "recording fails", tests: &standInCopy{check: accepting, record: func(context.Context, int, string) (string, error) {
@@ -1454,7 +1458,7 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 		})
 	}
 	for _, step := range []string{
-		stepOpenCopy, stepLimit, stepFailure,
+		stepOpenCopy, stepLimit, stepFailure, stepReportOnMovedBranch, stepReportAfterInterruptedCopy,
 		stepWriteCopy + ", then ask the test writer to report again.",
 		stepDependencies + ", then ask the test writer to report again.",
 	} {

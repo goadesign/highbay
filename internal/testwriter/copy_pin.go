@@ -52,6 +52,11 @@ var (
 	// path, now holds a different folder, or the registration no longer
 	// names the copy's path or is gone.
 	ErrCopyReplaced = errors.New("the working copy's path or Git's registration of it now holds a different folder than the one this operation opened")
+	// ErrCopyInterrupted means the copy's folder could not be opened at its
+	// path during an operation, though the folder the pin holds was back at
+	// that path when the pin was checked right after. Repeating the
+	// operation reads the same folder.
+	ErrCopyInterrupted = errors.New("the working copy's folder could not be opened at its path while Highbay read it, though it is back there now")
 	// errPinClosed refuses a pin's use after Close.
 	errPinClosed = errors.New("the working copy's pin is closed")
 )
@@ -245,4 +250,31 @@ func (w WorkingCopy) heldFolder(path string) *os.File {
 		return nil
 	}
 	return w.pin.folder
+}
+
+// readFailure is err, a failed read of committed objects through the copy's
+// Git registration, as the pin explains it: when the pin's Check finds a
+// pinned copy's folder away from its path or replaced, the pin's
+// ErrCopyTemporarilyMissing or ErrCopyReplaced wraps err, so the caller can
+// give its recovery step. Otherwise, and for an unpinned copy, err returns as
+// it is. Only a failed read is checked: a read of immutable object IDs that
+// succeeded needs no check.
+func (w WorkingCopy) readFailure(err error) error {
+	if pinErr := w.checkPin(w.dir); errors.Is(pinErr, ErrCopyTemporarilyMissing) ||
+		errors.Is(pinErr, ErrCopyReplaced) {
+		return fmt.Errorf("%w: %w", pinErr, err)
+	}
+	return err
+}
+
+// openFailure says why opening the pinned copy's own folder at its path
+// failed with err. The pin's Check names a folder away from its path or
+// replaced. When the held folder is back at its path, the opening was
+// interrupted, which ErrCopyInterrupted marks: it is never the copy's
+// author's to fix.
+func (p *CopyPin) openFailure(err error) error {
+	if checkErr := p.Check(); checkErr != nil {
+		return checkErr
+	}
+	return fmt.Errorf("%w: %w", ErrCopyInterrupted, err)
 }

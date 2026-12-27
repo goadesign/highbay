@@ -25,7 +25,11 @@ import (
 // copyDir opens must be the one the pin holds, or the walk stops with
 // ErrCopyReplaced before following rel: every file Prepare then reads or
 // writes through the returned root is in the folder the pin's operation
-// opened, whatever is put at its path later. The caller closes the result.
+// opened, whatever is put at its path later. When a pinned copy's own
+// folder cannot be opened on the way, the pin's Check says why:
+// ErrCopyTemporarilyMissing, ErrCopyReplaced or, with the held folder back
+// at its path, ErrCopyInterrupted. A failure on rel, inside the copy, is
+// returned as it is. The caller closes the result.
 func openModule(wc WorkingCopy, top, copyDir, rel string) (_ *os.Root, err error) {
 	held := wc.heldFolder(filepath.Join(top, filepath.FromSlash(copyDir)))
 	cur, err := os.OpenRoot(top)
@@ -43,6 +47,9 @@ func openModule(wc WorkingCopy, top, copyDir, rel string) (_ *os.Root, err error
 			if err := errors.Join(err, cur.Close()); err != nil {
 				if next != nil {
 					err = errors.Join(err, next.Close())
+				}
+				if i == 0 && held != nil {
+					return nil, wc.pin.openFailure(err)
 				}
 				return nil, err
 			}

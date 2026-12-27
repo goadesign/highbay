@@ -102,6 +102,10 @@ type (
 		// generated folder written again from the Story. It is set exactly
 		// when Findings is empty; Record commits it.
 		tree string
+		// tip is the commit of the tests branch that the check staged the
+		// copy's files on, read once when the check began. It is set exactly
+		// when Findings is empty, and Record records only on it.
+		tip string
 	}
 
 	// Finding is one reason a working copy is not accepted, worded for the
@@ -119,7 +123,7 @@ type (
 
 	// AuthorError is a failure of Prepare or Record that the working copy's
 	// author can fix: generation failed on module files, a module path cannot
-	// be opened/read, or the copy's branch/checked tip changed before recording.
+	// be opened/read, or the copy left its branch before recording.
 	// Finding states the recovery with paths relative to the working copy.
 	// Callers find it with errors.As; other errors retain operational causes.
 	AuthorError struct {
@@ -128,6 +132,20 @@ type (
 		Finding Finding
 		// cause is the underlying failure, kept for errors.Is and traces.
 		cause error
+	}
+
+	// BranchMovedError is Record's refusal when the tests branch no longer
+	// points at the commit the check started from, read successfully in
+	// both places, so the verdict no longer applies. Record wrote nothing.
+	// The tests may be sound and the copy is unchanged: reporting again
+	// checks it on the branch's new commit. Callers find it with errors.As.
+	BranchMovedError struct {
+		// Branch is the tests branch.
+		Branch string
+		// From is the commit the check staged the copy's files on.
+		From string
+		// To is the commit the branch was read at instead.
+		To string
 	}
 
 	// toolchain is the Go toolchain and module cache a check builds with.
@@ -290,15 +308,18 @@ func NewCheckerWithCache(
 // and described, on branch in the working copy's repository with message and
 // the user's own git identity, never signed and with hooks disabled, and
 // returns the commit. checkedTip is the full commit ID the caller checked
-// with CheckBuildCommit; the commit uses exactly that parent, or refuses if
-// the branch changed. The message carries no attribution. When the branch
+// with CheckBuildCommit. It must be the commit Check staged the copy's files
+// on, and the commit uses exactly that parent; the branch must still point at
+// it when Record moves it. The message carries no attribution. When the branch
 // already holds that tree, as when the copy did not change since the last
-// record, it returns the branch's commit and makes
-// none, after confirming that the tip still equals checkedTip. Edits made
-// after Check are not recorded. AuthorError marks a changed tip/branch, an
-// index entry staged in a version that matches neither the checked tip nor the
-// recorded files (recording would replace the index and drop it), or a Git
-// operation the author can fix. Other errors preserve operational causes;
+// record, it returns the branch's commit and makes none, after a last read
+// confirms that the tip still equals checkedTip. Edits made after Check are
+// not recorded. BranchMovedError marks a checkedTip other than Check's, or a
+// branch read at another commit: nothing is written. AuthorError marks a copy
+// that left its branch, an index entry staged in a version that matches
+// neither the checked tip nor the recorded files (recording would replace the
+// index and drop it), or a Git operation the author can fix. Other errors,
+// such as a failed read of the branch, preserve operational causes;
 // if the reference was published but its index could not be updated, both the
 // returned commit and error name that publication. Empty branch, checkedTip
 // or message, and a verdict not made by Check or with findings are refused.
@@ -326,6 +347,9 @@ func Record(
 	}
 	if tip != checkedTip {
 		return "", errors.New("record: the checked tip must be a full commit ID")
+	}
+	if checkedTip != v.tip {
+		return "", &BranchMovedError{Branch: branch, From: v.tip, To: checkedTip}
 	}
 	rawBranch, facts, err := v.copy.readFacts(ctx)
 	if err != nil {
@@ -460,6 +484,12 @@ func (c *Checker) Check(
 	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
 		return Verdict{Findings: []Finding{workingCopyFinding(branch, facts)}, copy: wc}, nil
 	}
+	// The branch is read once: the copy's files are staged on this commit,
+	// and Record records only on it.
+	tip, err := wc.requireCommit(ctx, "refs/heads/"+branch)
+	if err != nil {
+		return Verdict{}, err
+	}
 	if err := os.MkdirAll(c.workDir, 0o700); err != nil {
 		return Verdict{}, fmt.Errorf("create the check folder: %w", err)
 	}
@@ -476,7 +506,7 @@ func (c *Checker) Check(
 		err = errors.Join(err, candidate.RemoveStore(filepath.Join(tmp, "store")), os.RemoveAll(tmp))
 	}()
 	index, src := filepath.Join(tmp, "index"), filepath.Join(tmp, "src")
-	if err := stageCopy(ctx, wc, index, src); err != nil {
+	if err := stageCopy(ctx, wc, tip, index, src); err != nil {
 		return Verdict{}, err
 	}
 	rel, err := filepath.Rel(wc.dir, wc.project)
@@ -557,7 +587,7 @@ func (c *Checker) Check(
 	if len(findings) > 0 {
 		return Verdict{Findings: findings, copy: wc}, nil
 	}
-	return Verdict{copy: wc, tree: tree, DeclaredScenarios: ids}, nil
+	return Verdict{copy: wc, tree: tree, tip: tip, DeclaredScenarios: ids}, nil
 }
 
 // Error returns the finding's message.
@@ -568,6 +598,13 @@ func (e *AuthorError) Error() string {
 // Unwrap returns the underlying failure.
 func (e *AuthorError) Unwrap() error {
 	return e.cause
+}
+
+// Error says which commit the check started from and where the branch is.
+func (e *BranchMovedError) Error() string {
+	return fmt.Sprintf(
+		"The tests branch %s moved from checked commit %s to %s while Highbay checked the report, so the check no longer applies. Highbay recorded nothing.",
+		ShownBranch(e.Branch), e.From, e.To)
 }
 
 // Accepted reports whether the working copy passed the check.
@@ -853,7 +890,10 @@ func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
 // generation that fails while loading the module's dependencies is the
 // author's unless they cannot be downloaded for a cause outside the changes
 // the author made to wc, which is an error wrapping ErrDependencies
-// (loadFailure).
+// (loadFailure). For a pinned wc whose own folder is away from its path,
+// replaced, or could not be opened there while the pin's folder is back,
+// the pin's ErrCopyTemporarilyMissing, ErrCopyReplaced or ErrCopyInterrupted
+// returns as it is: none is the author's.
 func (c *Checker) generate(
 	ctx context.Context, wc WorkingCopy, base, top, copyDir, modulePath string, s Suite,
 	closure designeval.ContractFilesClosure, stories []designeval.StorySummary,
@@ -863,7 +903,8 @@ func (c *Checker) generate(
 		return &AuthorError{Finding: Finding{Kind: FindingGeneration, Message: forAuthor(message, copyRoot)}, cause: cause}
 	}
 	root, err := openModule(wc, top, copyDir, modulePath)
-	if errors.Is(err, ErrCopyReplaced) {
+	if errors.Is(err, ErrCopyReplaced) || errors.Is(err, ErrCopyTemporarilyMissing) ||
+		errors.Is(err, ErrCopyInterrupted) {
 		return nil, err
 	}
 	if err != nil {

@@ -142,6 +142,15 @@ const (
 	// stepTesterReportAgain tells the Tester how to resume after the owner
 	// has confirmed the earlier commands ended.
 	stepTesterReportAgain = "The project owner confirmed the earlier commands ended. Report the tests again when they are ready."
+	// stepReportOnMovedBranch is the user's step when the tests branch moved
+	// while the report was checked: the copy is unchanged, so the same report
+	// is checked again on the branch's new commit.
+	stepReportOnMovedBranch = "Ask the test writer to report again. Its working copy is unchanged, " +
+		"and Highbay checks it on the tests branch's new commit."
+	// stepReportAfterInterruptedCopy is the user's step when the copy's
+	// folder could not be opened during the check but is back in its folder.
+	stepReportAfterInterruptedCopy = "Keep the test writer's working copy in the .highbay-tests folder of the project, " +
+		"then ask the test writer to report again."
 
 	// stepDependencies is what the user does when the test module's
 	// dependencies could not be downloaded where Highbay runs for a cause
@@ -820,10 +829,15 @@ func (r *reportChecker) couldNotRun(err error, deadline time.Time, failed string
 	var reason, step string
 	var open *openCopyError
 	var lockErr *testwriter.IndexLockError
+	var moved *testwriter.BranchMovedError
 	switch {
 	case !time.Now().Before(deadline):
 		reason, step = fmt.Sprintf("Checking the tests did not finish within %s, "+
 			"though building the test program and listing its tests each have their own shorter limit.", limitWords(r.limit)), stepLimit
+	case errors.As(err, &moved):
+		reason, step = moved.Error(), stepReportOnMovedBranch
+	case errors.Is(err, testwriter.ErrCopyInterrupted):
+		reason, step = failed+": "+err.Error(), stepReportAfterInterruptedCopy
 	case errors.As(err, &open):
 		reason, step = "Highbay could not open the test writer's working copy: "+err.Error(), stepOpenCopy
 	case errors.Is(err, testwriter.ErrWriteGenerated):
