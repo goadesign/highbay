@@ -452,6 +452,7 @@ export function BriefView({
   // that card, so the request's status says it then.
   const migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check === undefined;
   const planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved;
+  const statusSentence = <p className="stage-subtitle">{deliveryStatus}</p>;
   const requestStatus = blockedByTests && !planningOnFailed ? null
     : planningOnFailed && direction !== undefined ? (architectReport ?? null)
     : architectNeedsStart ? (
@@ -473,7 +474,14 @@ export function BriefView({
       ((continueNotice || (showManualRetry && retryingDelivery)) && !reachedArchitect) ||
       (landedMigrationReady && canStartSaved) ||
       (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ||
-      (planningOnFailed && !reachedArchitect) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
+      (planningOnFailed && !reachedArchitect) ? null : statusSentence);
+  // A current plan beside Start states its delivery in the heading's status
+  // line instead of beside the submitted request: the heading takes focus
+  // when the plan is accepted, and the side pane sits below the choices on
+  // narrow screens. requestStatus still decides whether the sentence shows,
+  // so Retry, held, changed-commit and Architect report states keep theirs.
+  const planStatusLeads = planDelivery !== undefined && startBlock && requestStatus === statusSentence;
+  const statusBesideRequest = planStatusLeads ? null : requestStatus;
 
   const stage: StageHeading = missedPlanRetry
     ? { text: "The Architect may not have received your request", namesRequest: false }
@@ -643,7 +651,7 @@ export function BriefView({
     <WorkspaceStage layout={requestInLead ? "solo" : "split"} view="brief">
       <StageLead>
         <h1 ref={headingRef} tabIndex={-1} data-check-destination="">{stage.text}</h1>
-        {showDeliveryStatus ? <p className="stage-subtitle brief-delivery-status">{deliveryStatus}</p> : null}
+        {showDeliveryStatus || planStatusLeads ? <p className="stage-subtitle brief-delivery-status">{deliveryStatus}</p> : null}
         {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
         ) : null}
@@ -653,7 +661,7 @@ export function BriefView({
             sending={sending} sendLabel={sendLabel} recoverFocus={recoverFocus}
             actionResult={actionStep === "start" ? null : actionResult} onSend={onSend} />
         ) : null}
-        {requestInLead && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
+        {requestInLead && setupHeading === undefined ? <>{original}{statusBesideRequest}</> : null}
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
         {dependencyFailure === undefined ? null : <p role="alert" className="workspace-error">{dependencyFailure}</p>}
@@ -687,7 +695,7 @@ export function BriefView({
             {actionResult}
           </div>
         ) : null}
-        {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
+        {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{statusBesideRequest}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
             <LinkButton variant="text" onClick={() => document.getElementById("highbay-saved-request")?.focus()}>
@@ -786,7 +794,7 @@ export function BriefView({
             {missedPlanRetry && actionStep !== "start" ? null : actionResult}
           </div>
         ) : null}
-        {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
+        {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{statusBesideRequest}</> : null}
         {adoptionLeads && canStartSaved && !findingsBeforeRestart ? adoptionPanel?.(headingNamesCheckout) : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
@@ -883,7 +891,7 @@ export function BriefView({
       {requestInLead ? null : (
         <StageRail title={railTitle} label="Submitted request">
           {original}
-          {requestStatus}
+          {statusBesideRequest}
         </StageRail>
       )}
     </WorkspaceStage>

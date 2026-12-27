@@ -5978,8 +5978,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(staleGoaMarkup, /before sending your saved request to the Architect/);
   assert.doesNotMatch(staleGoaMarkup, /Once checks pass, you choose when to start design\./);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
-  // Baseline pass consequences, right-rail delivery status, and saved target
-  // copy mirror real server brief.actions states across plan, queued, saved-only,
+  // Baseline pass consequences, delivery status, and saved target copy
+  // mirror real server brief.actions states across plan, queued, saved-only,
   // and stale-commit briefs.
   const planStartNote = "Runs your tests locally without starting design.";
   const planNoStartNote = "Runs your tests locally. Once checks pass, you choose when to start design.";
@@ -6005,7 +6005,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       workspaceAdoption: { repository: { ...reviewAdoption.repository, class: "goa_golden_path", commit }, baseline: undefined, next_action: "run_baseline" },
     }));
     assert.ok(markup.includes(expected) && />Test this commit</.test(markup), `${label}: expected baseline pass consequence`);
-    if (status !== undefined) assert.ok(markup.includes(status), `${label}: expected right-rail status`);
+    if (status !== undefined) assert.ok(markup.includes(status), `${label}: expected delivery status`);
     assert.ok(markup.includes(scope), `${label}: expected saved/adopted scope wording`);
     assert.doesNotMatch(markup, absent, `${label}: unexpected wording`);
   }
@@ -33151,7 +33151,28 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       assert.equal(plan.isConnected, false, `${placement}: the accepted plan removes Plan change`);
       assert.equal(doc.activeElement === doc.querySelector("h1"), true,
         `${placement}: focus moves from the removed Plan change to the page heading`);
+      // The heading that takes focus is followed by the plan's delivery, once.
+      assert.equal(doc.querySelector("h1").nextElementSibling?.textContent, "Sent to the Architect for planning.",
+        `${placement}: the accepted plan's delivery follows the heading`);
+      assert.equal([...doc.querySelectorAll("p")].filter((p) => p.textContent === "Sent to the Architect for planning.").length, 1,
+        `${placement}: the accepted plan's delivery is stated once`);
     }
+
+    // The line follows the Architect: it says the Architect read the request,
+    // and the Architect's own report replaces it.
+    const renderOpened = (guideWork) => React.act(async () => root.render(WorkspaceBriefStage({
+      ...stageProps, brief: { ...accepted, architect_read_at: "2026-12-27T10:00:00Z" }, workspaceAdoption: importReview, guideWork,
+    })));
+    await renderOpened(undefined);
+    assert.equal(doc.querySelector("h1").nextElementSibling?.textContent, "The Architect read this request.",
+      "the line under the heading says the Architect read the planned request");
+    await renderOpened({
+      role: { role: "guide", handle: "guide-1" },
+      subject: { type: "change", value: accepted.change_id },
+      state: agentActivityFixture("guide-1", "waiting_to_open", [{ title: "Trace refund caps", status: "in_progress" }]).actor.value.state,
+    });
+    assert.equal(doc.querySelector(".architect-work") !== null && !doc.body.textContent.includes("The Architect read this request."), true,
+      "the Architect's report replaces the read line");
 
     // The person moved on before the plan was accepted; focus stays there.
     const renderReview = (brief) => React.act(async () => root.render(WorkspaceBriefStage({
