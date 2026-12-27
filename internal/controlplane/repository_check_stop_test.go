@@ -821,6 +821,12 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 					assert.Equal(t, tc.saved, s.load(t).Baseline.State)
 				} else {
 					assert.Equal(t, tc.saved, s.load(t).Dependencies.State)
+					// None of its commands runs and the server has read it, so
+					// it shows as interrupted; before that read, it shows nothing.
+					assert.Equal(t, &genhighbay.DependencyCheck{
+						OpID: op, Commit: s.target.Commit, State: "interrupted",
+					}, shown.DependencyCheck)
+					assert.Nil(t, s.cp.adoptionForDesign(s.insp, s.target, s.load(t), savedCheckUnread).DependencyCheck)
 				}
 				return
 			}

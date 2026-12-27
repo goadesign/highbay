@@ -109156,7 +109156,8 @@ enum: [
 "stopping",
 "stopped",
 "failed",
-"passed"
+"passed",
+"interrupted"
 ]
 }
 },
@@ -124380,6 +124381,7 @@ let action = adoption?.next_action;
 if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports" || action === "check_design_dependencies" || action === "checking_design_dependencies" || action === "retry_design_dependencies")
 return action;
 }
+var dependencyRetryNotice = "Highbay retries the dependency check, then continues the checks you started.";
 function designStartNotice(adoption, options) {
 let migration = options?.migration === !0, carded = options?.carded === !0, commit = options?.commit;
 switch (adoption?.next_action) {
@@ -124395,7 +124397,7 @@ return "Highbay runs ".concat(design, " locally to check service boundaries").co
 case "checking_service_imports":
 return "Highbay is comparing service imports with the committed Goa design.";
 case "check_design_dependencies":
-return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
+return adoption.dependency_check?.state === "interrupted" ? dependencyRetryNotice : "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
 case "retry_design_dependencies":
 return carded ? "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally." : void 0;
 case "checking_design_dependencies":
@@ -124508,7 +124510,7 @@ return restartableCheck(adoption)?.check === "dependencies" ? { variant: "warnin
 case "run_baseline":
 return { variant: "warning", label: "Baseline needed" };
 case "check_design_dependencies":
-return { variant: "warning", label: "Check design dependencies" };
+return adoption.dependency_check?.state === "interrupted" ? { variant: "warning", label: "Dependency check interrupted" } : { variant: "warning", label: "Check design dependencies" };
 case "checking_design_dependencies":
 return { variant: "accent", label: dependencyCheckLabel(adoption.dependency_check?.state) };
 case "retry_design_dependencies":

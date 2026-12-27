@@ -537,7 +537,7 @@ export interface DependencyCheck {
   commit: string;
   message?: string;
   op_id: string;
-  state: "running" | "stopping" | "stopped" | "failed" | "passed";
+  state: "running" | "stopping" | "stopped" | "failed" | "passed" | "interrupted";
 }
 
 export interface DependencyFloorBlock {
@@ -8060,7 +8060,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "stopping",
           "stopped",
           "failed",
-          "passed"
+          "passed",
+          "interrupted"
         ]
       }
     },

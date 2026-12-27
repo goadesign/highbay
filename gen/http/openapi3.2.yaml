@@ -619,7 +619,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -937,7 +937,7 @@ paths:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                             message: "0"
                                             op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                            state: running
+                                            state: interrupted
                                         import_check_failure:
                                             message: f
                                         next_action: send_request
@@ -8616,7 +8616,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -8918,7 +8918,7 @@ paths:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                             message: "0"
                                             op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                            state: running
+                                            state: interrupted
                                         import_check_failure:
                                             message: f
                                         next_action: send_request
@@ -14146,7 +14146,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -15065,7 +15065,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -18408,7 +18408,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -32402,7 +32402,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -32647,7 +32647,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -33077,7 +33077,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -35593,7 +35593,7 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
                                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                        state: running
+                                        state: interrupted
                                     import_check_failure:
                                         message: f
                                     next_action: send_request
@@ -35880,7 +35880,7 @@ paths:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                             message: "0"
                                             op_id: 174cf681173e4cefb3c5682b4ef56f48
-                                            state: running
+                                            state: interrupted
                                         import_check_failure:
                                             message: f
                                         next_action: send_request
@@ -39193,7 +39193,7 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         message: "0"
                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                        state: running
+                        state: interrupted
                     import_check_failure:
                         message: f
                     next_action: send_request
@@ -40224,7 +40224,7 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         message: "0"
                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                        state: running
+                        state: interrupted
                     import_check_failure:
                         message: f
                     next_action: send_request
@@ -49315,25 +49315,26 @@ components:
                     minLength: 1
                 op_id:
                     type: string
-                    description: Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.
+                    description: 'Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped. An interrupted check takes neither: a Start runs it again.'
                     example: 174cf681173e4cefb3c5682b4ef56f48
                     pattern: ^[0-9a-f]{32}$
                 state:
                     type: string
-                    description: 'Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace''s running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner''s stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.'
-                    example: running
+                    description: 'Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace''s running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner''s stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies. Interrupted means a server stop ended the check a Start began before it saved a result, and none of its commands still runs: it is neither a failure nor the owner''s stop, and the next Start runs it again before any check this commit still needs.'
+                    example: interrupted
                     enum:
                         - running
                         - stopping
                         - stopped
                         - failed
                         - passed
+                        - interrupted
             description: 'Highbay asks Go to select the dependencies of the committed module before design. On first use Go downloads the modules it needs, which can take a long time: the check runs until Go finishes or the owner stops it. Every saved request on this commit waits for it.'
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 message: "0"
                 op_id: 174cf681173e4cefb3c5682b4ef56f48
-                state: running
+                state: interrupted
             required:
                 - op_id
                 - commit
@@ -58985,7 +58986,7 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         message: "0"
                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                        state: running
+                        state: interrupted
                     import_check_failure:
                         message: f
                     next_action: send_request
@@ -88401,7 +88402,7 @@ components:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     message: "0"
                     op_id: 174cf681173e4cefb3c5682b4ef56f48
-                    state: running
+                    state: interrupted
                 import_check_failure:
                     message: f
                 next_action: send_request
@@ -89523,7 +89524,7 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         message: "0"
                         op_id: 174cf681173e4cefb3c5682b4ef56f48
-                        state: running
+                        state: interrupted
                     import_check_failure:
                         message: f
                     next_action: send_request
@@ -89810,7 +89811,7 @@ components:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                             message: "0"
                             op_id: 174cf681173e4cefb3c5682b4ef56f48
-                            state: running
+                            state: interrupted
                         import_check_failure:
                             message: f
                         next_action: send_request

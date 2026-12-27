@@ -519,6 +519,16 @@ func (c *ControlPlane) designReadiness(
 			return state, &finding
 		}
 	}
+	if result != nil && result.State == "checking" && active != savedCheckUnread {
+		// A server stop ended the check a Start began before it saved a
+		// result. Its own operation does not hold the slot (returned above),
+		// and the server has read the saved check, so none of its commands
+		// runs. It is neither a failure nor the owner's stop: the next Start
+		// runs it again.
+		state.DependencyCheck = &genhighbay.DependencyCheck{
+			OpID: result.OpID, Commit: target.Commit, State: "interrupted",
+		}
+	}
 	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {
 		// The tests passed, but the modular services have no committed
 		// inventory, so a Start runs the design to find them, after the

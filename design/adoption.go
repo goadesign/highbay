@@ -299,12 +299,12 @@ var ServiceImportFile = Type("ServiceImportFile", func() {
 // dependencies.
 var DependencyCheck = Type("DependencyCheck", func() {
 	Description("Highbay asks Go to select the dependencies of the committed module before design. On first use Go downloads the modules it needs, which can take a long time: the check runs until Go finishes or the owner stops it. Every saved request on this commit waits for it.")
-	Attribute("op_id", String, "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.", func() {
+	Attribute("op_id", String, "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped. An interrupted check takes neither: a Start runs it again.", func() {
 		Pattern("^[0-9a-f]{32}$")
 	})
 	Attribute("commit", RepositoryCommit, "Exact commit whose dependencies Go selects.")
-	Attribute("state", String, "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.", func() {
-		Enum("running", "stopping", "stopped", "failed", "passed")
+	Attribute("state", String, "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies. Interrupted means a server stop ended the check a Start began before it saved a result, and none of its commands still runs: it is neither a failure nor the owner's stop, and the next Start runs it again before any check this commit still needs.", func() {
+		Enum("running", "stopping", "stopped", "failed", "passed", "interrupted")
 	})
 	Attribute("message", String, "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.", func() {
 		MinLength(1)
@@ -387,7 +387,7 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
 	Attribute("running_check", RunningRepositoryCheck, "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result, and when the owner stopped it while Highbay retries saving its result.")
 	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
-	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.")
+	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, when a stopped dependency check needs restart_check, including while its restart must wait, and whenever the check is interrupted.")
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")
 	Attribute("service_imports", ServiceImportReview, "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.")
 	Attribute("unconfirmed_check", UnconfirmedCheck, "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.")

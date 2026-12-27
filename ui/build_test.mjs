@@ -356,16 +356,22 @@ test("Start designing binds the request to the shown commit and names the check 
   const adoption = importReviewFixture("a".repeat(40));
   composer().onWords("Add an order search.");
   // Starting binds the request to the observed commit. Dedicated service
-  // boundary checks explain when they run the committed design code.
+  // boundary checks explain when they run the committed design code, and a
+  // Start after an interrupted dependency check runs that check again.
   for (const next_action of [
     "run_baseline", "wait_for_baseline", "prepare_service_imports", "checking_service_imports",
+    "check_design_dependencies",
   ]) {
     host.getAdoption = () => ({
       repository: adoption.repository, next_action,
-      baseline: next_action === "run_baseline" ? undefined
+      baseline: next_action === "run_baseline" || next_action === "check_design_dependencies" ? undefined
         : next_action === "wait_for_baseline" ? { ...adoption.baseline, state: "running" } : adoption.baseline,
+      dependency_check: next_action === "check_design_dependencies"
+        ? { op_id: "c".repeat(32), commit: adoption.repository.commit, state: "interrupted" } : undefined,
     });
-    if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
+    if (next_action === "check_design_dependencies") {
+      assert.equal(composer().startNotice, "Highbay retries the dependency check, then continues the checks you started.");
+    } else if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
       assert.equal(composer().startNotice, next_action === "run_baseline" ? baselinePurpose : "Design waits until the running tests pass.");
       assert.equal(composer().submitHint, undefined);
     } else if (next_action === "checking_service_imports") {

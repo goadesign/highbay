@@ -5823,8 +5823,8 @@ func ValidateDependencyCheckTransport(body *DependencyCheckTransport) (err error
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "stopping" || *body.State == "stopped" || *body.State == "failed" || *body.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*body.State == "running" || *body.State == "stopping" || *body.State == "stopped" || *body.State == "failed" || *body.State == "passed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if body.Message != nil {

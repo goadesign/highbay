@@ -4956,7 +4956,8 @@ func ValidateBeginChangeResultContinueDesignTransport(value *BeginChangeResultCo
 // BeginChangeResultDependencyCheckTransport stores JSON fields until they have been validated.
 type BeginChangeResultDependencyCheckTransport struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
-	// is running, or to retry_repository_check once it is stopped.
+	// is running, or to retry_repository_check once it is stopped. An interrupted
+	// check takes neither: a Start runs it again.
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
@@ -4966,7 +4967,10 @@ type BeginChangeResultDependencyCheckTransport struct {
 	// ending the commands after the owner's stop. A stopped check restarts only
 	// with retry_repository_check. Failed means the check could not advance
 	// design. Passed means the next check is starting with the selected
-	// dependencies.
+	// dependencies. Interrupted means a server stop ended the check a Start began
+	// before it saved a result, and none of its commands still runs: it is neither
+	// a failure nor the owner's stop, and the next Start runs it again before any
+	// check this commit still needs.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -4995,8 +4999,8 @@ func ValidateBeginChangeResultDependencyCheckTransport(value *BeginChangeResultD
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if value.Message != nil {
@@ -6186,9 +6190,9 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// The design dependency check of the inspected commit. Present when its action
-	// is checking_design_dependencies or retry_design_dependencies, or when a
-	// stopped dependency check needs restart_check, including while its restart
-	// must wait.
+	// is checking_design_dependencies or retry_design_dependencies, when a stopped
+	// dependency check needs restart_check, including while its restart must wait,
+	// and whenever the check is interrupted.
 	DependencyCheck *BeginChangeResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -6898,7 +6902,8 @@ func ValidateBeginMigrationChangeResultContinueDesignTransport(value *BeginMigra
 // BeginMigrationChangeResultDependencyCheckTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultDependencyCheckTransport struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
-	// is running, or to retry_repository_check once it is stopped.
+	// is running, or to retry_repository_check once it is stopped. An interrupted
+	// check takes neither: a Start runs it again.
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
@@ -6908,7 +6913,10 @@ type BeginMigrationChangeResultDependencyCheckTransport struct {
 	// ending the commands after the owner's stop. A stopped check restarts only
 	// with retry_repository_check. Failed means the check could not advance
 	// design. Passed means the next check is starting with the selected
-	// dependencies.
+	// dependencies. Interrupted means a server stop ended the check a Start began
+	// before it saved a result, and none of its commands still runs: it is neither
+	// a failure nor the owner's stop, and the next Start runs it again before any
+	// check this commit still needs.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -6937,8 +6945,8 @@ func ValidateBeginMigrationChangeResultDependencyCheckTransport(value *BeginMigr
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if value.Message != nil {
@@ -8128,9 +8136,9 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginMigrationChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// The design dependency check of the inspected commit. Present when its action
-	// is checking_design_dependencies or retry_design_dependencies, or when a
-	// stopped dependency check needs restart_check, including while its restart
-	// must wait.
+	// is checking_design_dependencies or retry_design_dependencies, when a stopped
+	// dependency check needs restart_check, including while its restart must wait,
+	// and whenever the check is interrupted.
 	DependencyCheck *BeginMigrationChangeResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -15603,7 +15611,8 @@ func ValidateGetBriefResultContinueDesignTransport(value *GetBriefResultContinue
 // GetBriefResultDependencyCheckTransport stores JSON fields until they have been validated.
 type GetBriefResultDependencyCheckTransport struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
-	// is running, or to retry_repository_check once it is stopped.
+	// is running, or to retry_repository_check once it is stopped. An interrupted
+	// check takes neither: a Start runs it again.
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
@@ -15613,7 +15622,10 @@ type GetBriefResultDependencyCheckTransport struct {
 	// ending the commands after the owner's stop. A stopped check restarts only
 	// with retry_repository_check. Failed means the check could not advance
 	// design. Passed means the next check is starting with the selected
-	// dependencies.
+	// dependencies. Interrupted means a server stop ended the check a Start began
+	// before it saved a result, and none of its commands still runs: it is neither
+	// a failure nor the owner's stop, and the next Start runs it again before any
+	// check this commit still needs.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -15642,8 +15654,8 @@ func ValidateGetBriefResultDependencyCheckTransport(value *GetBriefResultDepende
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if value.Message != nil {
@@ -17102,9 +17114,9 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *GetBriefResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// The design dependency check of the inspected commit. Present when its action
-	// is checking_design_dependencies or retry_design_dependencies, or when a
-	// stopped dependency check needs restart_check, including while its restart
-	// must wait.
+	// is checking_design_dependencies or retry_design_dependencies, when a stopped
+	// dependency check needs restart_check, including while its restart must wait,
+	// and whenever the check is interrupted.
 	DependencyCheck *GetBriefResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.

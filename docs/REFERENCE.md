@@ -2963,10 +2963,13 @@ project. It shows its ordinary reconnect state for a lost connection.
   [`retry_check_cleanup`](#retry_check_cleanup). On `confirm_check_stopped`,
   `unconfirmed_check` names the dependency check or baseline that waits for
   the [owner's confirmation](#confirm_check_stopped). While the commit's
-  dependency check runs or stops, and when it needs an explicit retry,
-  `dependency_check` gives its `op_id`, `commit`, `state` (`running`,
-  `stopping`, `stopped`, `failed`, or `passed`) and, when it failed, the
-  `message` to act on. If the dependency check cannot parse a line of the
+  dependency check runs or stops, when it needs an explicit retry, and when a
+  server stop interrupted it, `dependency_check` gives its `op_id`, `commit`,
+  `state` (`running`, `stopping`, `stopped`, `failed`, `passed`, or
+  `interrupted`) and, when it failed, the `message` to act on. An
+  interrupted check ended with the server before it saved a result, and none
+  of its commands still runs. It is neither a failure nor a stop: the next
+  Start runs it again, then the checks it was holding up. If the dependency check cannot parse a line of the
   selected commit's `go.mod`, the workspace returns `resolve_findings`
   and a finding linked to that committed file. On `restart_check`, the owner
   [stopped](#stop_repository_check) this commit's dependency check or

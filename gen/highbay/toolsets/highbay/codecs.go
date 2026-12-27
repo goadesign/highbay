@@ -8113,12 +8113,12 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
 		JSONType:    "object",
-		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
+		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, when a stopped dependency check needs restart_check, including while its restart must wait, and whenever the check is interrupted.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
 		JSONType:    "string",
-		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped. An interrupted check takes neither: a Start runs it again.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("commit")},
@@ -8128,7 +8128,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies. Interrupted means a server stop ended the check a Start began before it saved a result, and none of its commands still runs: it is neither a failure nor the owner's stop, and the next Start runs it again before any check this commit still needs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
@@ -10327,12 +10327,12 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
 		JSONType:    "object",
-		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
+		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, when a stopped dependency check needs restart_check, including while its restart must wait, and whenever the check is interrupted.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
 		JSONType:    "string",
-		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped. An interrupted check takes neither: a Start runs it again.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("commit")},
@@ -10342,7 +10342,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies. Interrupted means a server stop ended the check a Start began before it saved a result, and none of its commands still runs: it is neither a failure nor the owner's stop, and the next Start runs it again before any check this commit still needs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
@@ -20054,12 +20054,12 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
 		JSONType:    "object",
-		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
+		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, when a stopped dependency check needs restart_check, including while its restart must wait, and whenever the check is interrupted.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
 		JSONType:    "string",
-		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped. An interrupted check takes neither: a Start runs it again.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("commit")},
@@ -20069,7 +20069,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies. Interrupted means a server stop ended the check a Start began before it saved a result, and none of its commands still runs: it is neither a failure nor the owner's stop, and the next Start runs it again before any check this commit still needs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
@@ -87834,7 +87834,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		case "dependency_check":
 			if err := validateBeginChangeResultDependencyCheckTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
+				typed[key], "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, when a stopped dependency check needs restart_check, including while its restart must wait, and whenever the check is interrupted.",
 			); err != nil {
 				return err
 			}
@@ -88033,14 +88033,14 @@ func validateBeginChangeResultDependencyCheckTransportJSONValue(path string, val
 		case "op_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+				typed[key], "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped. An interrupted check takes neither: a Start runs it again.",
 			); err != nil {
 				return err
 			}
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+				typed[key], "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies. Interrupted means a server stop ended the check a Start began before it saved a result, and none of its commands still runs: it is neither a failure nor the owner's stop, and the next Start runs it again before any check this commit still needs.",
 			); err != nil {
 				return err
 			}

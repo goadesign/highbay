@@ -388,6 +388,11 @@ export interface DesignStartNoticeOptions {
   carded?: boolean;
 }
 
+// dependencyRetryNotice says what a Start does after a dependency check
+// ended without a result it can use: it runs the check again and continues the
+// checks the person's Start authorized.
+const dependencyRetryNotice = "Highbay retries the dependency check, then continues the checks you started.";
+
 // Start and retry actions name the check and why it runs before design.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
@@ -418,7 +423,11 @@ export function designStartNotice(
     case "checking_service_imports":
       return "Highbay is comparing service imports with the committed Goa design.";
     case "check_design_dependencies":
-      return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
+      // A Start runs an interrupted check again, then any check it was
+      // holding up, which can include the tests and the design.
+      return adoption.dependency_check?.state === "interrupted"
+        ? dependencyRetryNotice
+        : "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "retry_design_dependencies":
       return carded
         ? "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally."
@@ -626,7 +635,9 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
     case "run_baseline":
       return { variant: "warning", label: "Baseline needed" };
     case "check_design_dependencies":
-      return { variant: "warning", label: "Check design dependencies" };
+      return adoption.dependency_check?.state === "interrupted"
+        ? { variant: "warning", label: "Dependency check interrupted" }
+        : { variant: "warning", label: "Check design dependencies" };
     case "checking_design_dependencies":
       return { variant: "accent", label: dependencyCheckLabel(adoption.dependency_check?.state) };
     case "retry_design_dependencies":

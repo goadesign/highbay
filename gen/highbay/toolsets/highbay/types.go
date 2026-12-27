@@ -2801,7 +2801,8 @@ type (
 	// DependencyCheck is a nested type used by the generated JSON contract.
 	DependencyCheck = struct {
 		// Server-issued operation ID. Pass it to stop_repository_check while the check
-		// is running, or to retry_repository_check once it is stopped.
+		// is running, or to retry_repository_check once it is stopped. An interrupted
+		// check takes neither: a Start runs it again.
 		OpID string
 		// Exact commit whose dependencies Go selects.
 		Commit RepositoryCommit
@@ -2811,7 +2812,10 @@ type (
 		// ending the commands after the owner's stop. A stopped check restarts only
 		// with retry_repository_check. Failed means the check could not advance
 		// design. Passed means the next check is starting with the selected
-		// dependencies.
+		// dependencies. Interrupted means a server stop ended the check a Start began
+		// before it saved a result, and none of its commands still runs: it is neither
+		// a failure nor the owner's stop, and the next Start runs it again before any
+		// check this commit still needs.
 		State string
 		// Why the check could not advance design, any dependency evidence it
 		// collected, and what the owner can do before retrying. Present exactly when
@@ -5122,9 +5126,9 @@ type (
 		// check. Its operation ID still opens the original logs and test source.
 		PreviousBaseline *BaselineCheck
 		// The design dependency check of the inspected commit. Present when its action
-		// is checking_design_dependencies or retry_design_dependencies, or when a
-		// stopped dependency check needs restart_check, including while its restart
-		// must wait.
+		// is checking_design_dependencies or retry_design_dependencies, when a stopped
+		// dependency check needs restart_check, including while its restart must wait,
+		// and whenever the check is interrupted.
 		DependencyCheck *DependencyCheck
 		// Why the service check stopped. Present when the next action is
 		// retry_service_imports.
