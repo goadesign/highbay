@@ -1,7 +1,7 @@
 // Verification views use the report and Story captured for the selected run.
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatShortDateTime, formatVerificationEnvironment, verificationScenarioOutcomeLabel } from "../../domain/roles";
-import { verificationPassed } from "../../domain/verification";
+import { requiredTestsMissingLabel, verificationPassed } from "../../domain/verification";
 import type {
   AgreedChangeSummary, BuildVerificationList, ProgressStep, VerificationReviewResult, VerificationRun,
   VerificationRunning, VerificationScenario,
@@ -50,7 +50,7 @@ export function verificationHeading(run: VerificationRun): string {
   if (run.state.type === "running") return "Verification is running";
   if (run.state.type === "not_completed") return "Verification did not finish";
   const { report, missing_required_tests: missing } = run.state.value;
-  const missingLabel = missing.length === 1 ? "1 required test missing" : `${missing.length} required tests missing`;
+  const missingLabel = requiredTestsMissingLabel(missing.length);
   if (report.passed) {
     if (missing.length > 0) return missingLabel;
     return report.counts.required === 0 ? "Existing checks passed" : `${scenarioCountLabel(report.counts.passed)} passed`;
@@ -126,8 +126,12 @@ export function earlierRunBannerText(
       ? "Earlier verification run — the current check on this build did not finish."
       : "Earlier run from an outdated commit — the current check on the current build did not finish.";
   }
-  if (currentRun.state.value.report.passed && currentRun.state.value.missing_required_tests.length > 0) {
-    return "Earlier verification run — the current check is missing required tests.";
+  const missing = currentRun.state.value.missing_required_tests.length;
+  if (currentRun.state.value.report.passed && missing > 0) {
+    const tests = missing === 1 ? "a required test" : `${missing} required tests`;
+    return sameCommit
+      ? `Earlier verification run — the current check is missing ${tests}.`
+      : `Earlier run from an outdated commit — the current build is missing ${tests}.`;
   }
   return sameCommit
     ? "Earlier verification run — the current check on this build did not pass."

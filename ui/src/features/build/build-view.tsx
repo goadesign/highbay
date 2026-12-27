@@ -81,9 +81,6 @@ interface BuildViewProps {
   loadingSlices?: boolean;
   services: readonly BuildServiceRow[];
   testerStatus?: BuildTesterStatus;
-  // reusesProjectSuite is true when the saved build details show the build
-  // verifies with the project's existing suite instead of Tester-written tests.
-  reusesProjectSuite?: boolean;
   testerRole?: TeamRoleState;
   // testerActivity is the Tester's activity while it owes work, for its actions.
   testerActivity?: WorkspaceAgentActivity;
@@ -361,7 +358,7 @@ export function PauseBuildDialog({ build, availability, onClose }: {
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
   targetID, replacedBuild = false, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
-  services, testerStatus, reusesProjectSuite = false, testerRole, testerActivity, testerReport, testerBlocker,
+  services, testerStatus, testerRole, testerActivity, testerReport, testerBlocker,
   verification, verificationReplies, autoVerifyFailure, serviceStartup, buildFocus,
   included, waiting, onSetAside, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
@@ -762,7 +759,6 @@ export function BuildView({
             preparationSteps={preparationSteps}
             services={services}
             testerStatus={testerStatus}
-            reusesProjectSuite={reusesProjectSuite}
             testerRecovery={testerRecovery}
             testerRole={testerRole}
             testerActivity={testerActivity}

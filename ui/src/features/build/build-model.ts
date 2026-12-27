@@ -1,7 +1,7 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import { agentReportStep } from "../../domain/activity";
 import { startupAttention } from "../../domain/service-startup";
-import { attemptMissingTestsOnly } from "../../domain/verification";
+import { attemptMissingTestsOnly, requiredTestsMissingLabel } from "../../domain/verification";
 import type { BuildStatusTone } from "../../ui";
 import {
   ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork, needsYouLabel,
@@ -430,7 +430,7 @@ export function buildBarStatus(
   }
   const latestAttempt = targetProgress.verification?.latest_attempt;
   if (phase === "verification_failed" && latestAttempt !== undefined && attemptMissingTestsOnly(latestAttempt)) {
-    return { label: "Required tests missing", tone: "attention", pulse: false };
+    return { label: requiredTestsMissingLabel(latestAttempt.missing_required_test_count), tone: "attention", pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
   const currentDetails = buildDetailsForTarget(targetProgress.target.id, saved);
@@ -605,7 +605,7 @@ export function buildVerifySummary(
   }
   if (phase === "verification_failed") {
     const label = latest !== undefined && attemptMissingTestsOnly(latest)
-      ? "Required tests missing" : latest?.state === "not_completed"
+      ? requiredTestsMissingLabel(latest.missing_required_test_count) : latest?.state === "not_completed"
       ? `Did not finish · #${latest.number}`
       : latest !== undefined ? `Failed · Run #${latest.number}` : "Failed";
     return { status: "failed", summary: label, pulse: false, settled: false };
