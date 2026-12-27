@@ -44,6 +44,8 @@ type (
 		SuiteCommit string
 		Environment string
 		Artifacts   map[string]string
+		// PublicScenario names the public case when the report must cover a Story flow.
+		PublicScenario string
 	}
 
 	// promotionTargetStub is a PromotionTarget serving one report and fixed
@@ -1419,7 +1421,11 @@ func assembleReport(t *testing.T, revision, commit string, spec reportSpec, seco
 		CandidateCommit: commit, RequestRevision: revision, SuiteID: spec.SuiteID,
 		SuiteCommit: spec.SuiteCommit, Artifacts: spec.Artifacts, Environment: spec.Environment,
 	}
-	suite := verify.Suite{ID: spec.SuiteID, Environment: spec.Environment, Scenarios: []verify.Scenario{{ID: "a"}, {ID: "h", Holdout: true}}}
+	public := spec.PublicScenario
+	if public == "" {
+		public = "a"
+	}
+	suite := verify.Suite{ID: spec.SuiteID, Environment: spec.Environment, Scenarios: []verify.Scenario{{ID: public}, {ID: "h", Holdout: true}}}
 	var artifacts []eval.Artifact
 	for name, digest := range spec.Artifacts {
 		artifacts = append(artifacts, eval.Artifact{Name: "candidate:" + name, URI: "sha256:" + digest})
@@ -1429,7 +1435,7 @@ func assembleReport(t *testing.T, revision, commit string, spec reportSpec, seco
 			Result: &eval.Result{Checks: []eval.Check{{Name: "check", Passed: passed}}, Artifacts: artifacts}}
 	}
 	r, err := verify.Assemble(binding, suite, eval.Report{SuiteID: spec.SuiteID, Scenarios: []eval.ScenarioReport{
-		ran("a", true), ran("h", secondPassed),
+		ran(public, true), ran("h", secondPassed),
 	}}, 0)
 	require.NoError(t, err)
 	return r

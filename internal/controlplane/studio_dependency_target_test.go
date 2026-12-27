@@ -148,7 +148,8 @@ func TestStudioDependencyTargetKeepsQueuedRepairBase(t *testing.T) {
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &checked})
 	failed := failingReport(t, card.RequestRevision, checked.AssembledCommit, reportSpec{
 		SuiteID: "service_acceptance", SuiteCommit: g0, Environment: "sim",
-		Artifacts: map[string]string{"alpha": "a1", "beta": "b1"},
+		Artifacts:      map[string]string{"alpha": "a1", "beta": "b1"},
+		PublicScenario: "ping_flow",
 	})
 	writeTargetVerificationFixture(t, cp, checked, failed)
 	repair, err := getBuilderMaterial(cp, builder)

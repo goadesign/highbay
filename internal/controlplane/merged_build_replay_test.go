@@ -225,10 +225,14 @@ func writeStudioPassFixture(
 	plan.ReportDir = filepath.Join(cp.runsDir, "reports")
 	plan.WorkDir = filepath.Join(cp.runsDir, runID, "work")
 	require.NoError(t, os.MkdirAll(plan.ReportDir, 0o700))
-	report := passingReport(t, plan.RequestRevision, plan.CandidateCommit, reportSpec{
+	spec := reportSpec{
 		SuiteID: "studiobuild_acceptance", SuiteCommit: plan.SuiteCommit, Environment: "sim",
 		Artifacts: map[string]string{"alpha": strings.Repeat("a", 64), "beta": strings.Repeat("b", 64)},
-	})
+	}
+	if plan.Tests == verify.TestsWritten {
+		spec.PublicScenario = "ping_flow"
+	}
+	report := passingReport(t, plan.RequestRevision, plan.CandidateCommit, spec)
 	writeStudioRunOnDisk(t, cp.runsDir, plan.ReportDir, verifyrun.Run{
 		Request: verifyrun.Request{
 			RunID: runID, Owner: cp.team.Owner, ChangeID: build.ChangeID,
