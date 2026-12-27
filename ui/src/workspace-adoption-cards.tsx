@@ -11,7 +11,7 @@ import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "
 import {
   adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
   currentServiceImports, dependencyCheckFailure, firstRequestStrategyRepository,
-  hasServiceCheck,
+  hasMissedPlanNotice, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers,
   requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
@@ -564,11 +564,12 @@ export function WorkspaceBriefStage({
     : migrationOffersImportReview(migrationForBrief);
   const review = canStartSaved && offersImportReview ? currentServiceImports(checkAdoption) : undefined;
   // A rerun on the accepted commit keeps the saved service, including when the
-  // owner retries a review decision after losing the response.
+  // owner retries a review decision after losing the response. A planning-only
+  // notice has not started design yet, so it keeps both boundary choices.
   const sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" &&
     review !== undefined && brief.delivery?.commit === review.baseline.commit;
   const continuingReview = migrationForBrief === undefined && review !== undefined &&
-    brief.delivery?.state === "sent" && brief.delivery.commit === review.baseline.commit;
+    brief.delivery?.state === "sent" && !brief.delivery.planning && brief.delivery.commit === review.baseline.commit;
   const savedScope = continuingReview || sameCommitMigrationReview || (serviceStep !== undefined &&
     (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined)) ? brief.delivery : undefined;
   const strategyRepository = scopeRecheck === undefined && savedScope === undefined && !postMigrationReady && !migrationRestart && canStartSaved &&
@@ -673,6 +674,11 @@ export function WorkspaceBriefStage({
       />
     );
 
+  const missedPlanRetry = team.chorus_status !== "unavailable" && !staleSavedBrief &&
+    checkoutSetupStep(checkAdoption) !== "fix_tests" &&
+    ((canStartSaved && hasMissedPlanNotice(brief.delivery, brief.actions, currentCommit)) ||
+      (brief.delivery?.planning === true && action?.step === "notify" && action.pending));
+
   return (
     <BriefView
       draftScope={draftScope}
@@ -698,13 +704,14 @@ export function WorkspaceBriefStage({
         <ServiceBoundaryReview review={review}
           disabled={disabled || start === "held" || needNewService || (start === "starting" && pendingStartProgress === "plan")}
           starting={start === "starting" && pendingStartProgress !== "plan"}
-          continuingRequest={continuingReview} omitHeading leadInspect
+          continuingRequest={continuingReview} omitHeading leadInspect={!missedPlanRetry}
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)} onOpenFiles={adoption.openAffectedFiles}
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(
             changeID, review.baseline.commit, resolvedSavedService, strategy, "start", review.baseline.op_id,
           )} />
       )}
+      importExceptionCount={review?.findings.total}
       startChoiceRequired={needNewService}
       savedStartSummary={canSummarizeOptions && !needNewService ? [strategySummary, serviceSummary].filter(Boolean).join(" · ") : undefined}
       savedStrategySelector={strategyRepository === undefined ? undefined : (
@@ -731,6 +738,7 @@ export function WorkspaceBriefStage({
       team={team}
       actionAvailability={actionAvailability}
       sending={action?.step === "notify" && action.pending}
+      actionStep={action?.step}
       actionError={action?.error ?? null}
       start={start}
       startProgress={pendingStartProgress}

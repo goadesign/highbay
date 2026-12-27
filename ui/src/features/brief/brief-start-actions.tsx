@@ -1,18 +1,67 @@
-// Saved-request Start, Plan change, and Retry delivery action block for BriefView.
+// Saved-request missed-plan Retry recovery card and Start/Plan action block for BriefView.
 import React, { useId } from "react";
 import { Button } from "../../ui";
 import type { SavedBriefProgress, StartState } from "../../domain/adoption";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 
+export interface MissedPlanRetryCardProps {
+  importReview: boolean;
+  importExceptionCount?: number;
+  // startRunsChecks is true only when Start authorizes local checks that Retry
+  // does not run.
+  startRunsChecks: boolean;
+  actionAvailability: WorkspaceActionAvailability;
+  starting: boolean;
+  sending: boolean;
+  sendLabel: string;
+  recoverFocus: (node: HTMLElement | null) => (() => void) | void;
+  actionResult: React.ReactNode;
+  onSend: () => void;
+}
+
+// MissedPlanRetryCard leads the saved request page when a planning-only
+// notice was not confirmed, keeping the primary Retry action above the fold
+// with copy focused strictly on what Retry does and leaves unchanged.
+export function MissedPlanRetryCard({
+  importReview,
+  importExceptionCount,
+  startRunsChecks,
+  actionAvailability,
+  starting,
+  sending,
+  sendLabel,
+  recoverFocus,
+  actionResult,
+  onSend,
+}: MissedPlanRetryCardProps) {
+  const retryNoticeID = useId();
+  const exceptions = importExceptionCount === 1 ? "this exception" : "these exceptions";
+  const retryNote = importReview
+    ? `Retrying sends your plan request without starting design or accepting ${exceptions}.`
+    : startRunsChecks
+      ? "Retrying sends your plan request without running checks or starting design."
+      : "Retrying sends your plan request without starting design.";
+  return (
+    <div className="brief-delivery">
+      <p id={retryNoticeID}>{retryNote}</p>
+      <Button key="retry" ref={recoverFocus} variant="primary" availability={actionAvailability}
+        disabled={starting} busy={sending} busyLabel="Sending…"
+        aria-describedby={retryNoticeID} onClick={onSend}>
+        {sendLabel}
+      </Button>
+      {actionResult}
+    </div>
+  );
+}
+
 export interface BriefStartActionsProps {
-  // startButton is the pre-built primary Start button carrying BriefView's focus-recovery ref.
+  // startButton is the pre-built Start button carrying BriefView's focus-recovery ref when leading.
   startButton: React.ReactNode;
   importReview?: React.ReactNode;
+  importExceptionCount?: number;
   startWithPlan: boolean;
-  startWithRetry: boolean;
-  planningDelivery: boolean;
   // startRunsChecks is true only when Start authorizes local checks that Plan
-  // or Retry does not start.
+  // does not start.
   startRunsChecks: boolean;
   showRefresh: boolean;
   actionAvailability: WorkspaceActionAvailability;
@@ -21,21 +70,17 @@ export interface BriefStartActionsProps {
   startProgress?: SavedBriefProgress;
   startChoiceRequired: boolean;
   sending: boolean;
-  sendLabel: string;
   onPlanSaved?: () => void;
-  onSend: () => void;
   onRefresh?: () => void;
 }
 
-// BriefStartActions renders one cohesive decision block for saved requests,
-// pairing primary Start (or ServiceBoundaryReview) with secondary Plan change
-// or Retry request delivery without duplicating primary buttons across cards.
+// BriefStartActions renders the saved-request Start (or ServiceBoundaryReview)
+// and optional secondary Plan change controls inside one decision card.
 export function BriefStartActions({
   startButton,
   importReview,
+  importExceptionCount,
   startWithPlan,
-  startWithRetry,
-  planningDelivery,
   startRunsChecks,
   showRefresh,
   actionAvailability,
@@ -44,22 +89,13 @@ export function BriefStartActions({
   startProgress,
   startChoiceRequired,
   sending,
-  sendLabel,
   onPlanSaved,
-  onSend,
   onRefresh,
 }: BriefStartActionsProps) {
   const planNoticeID = useId();
-  const retryNoticeID = useId();
   const starting = start === "starting";
   const startingPlan = starting && startProgress === "plan";
-  const retryNote = !planningDelivery
-    ? "Delivery to the Architect is unconfirmed."
-    : importReview !== undefined
-      ? "Delivery to the Architect is unconfirmed. Retrying won’t start design or accept these exceptions."
-      : startRunsChecks
-        ? "Delivery to the Architect is unconfirmed. Retrying won’t run checks or start design."
-        : "Delivery to the Architect is unconfirmed. Retrying won’t start design.";
+  const exceptions = importExceptionCount === 1 ? "this exception" : "these exceptions";
   const planButton = (
     <Button key="plan" variant="secondary" availability={actionAvailability}
       disabled={start === "held" || startChoiceRequired || (starting && !startingPlan) || sending}
@@ -70,13 +106,6 @@ export function BriefStartActions({
       Plan change
     </Button>
   );
-  const retryButton = (
-    <Button key="retry" variant="secondary" availability={actionAvailability}
-      disabled={starting} busy={sending} busyLabel="Sending…"
-      aria-describedby={retryNoticeID} onClick={onSend}>
-      {sendLabel}
-    </Button>
-  );
 
   if (importReview !== undefined) {
     return (
@@ -84,14 +113,8 @@ export function BriefStartActions({
         {importReview}
         {startWithPlan ? (
           <div className="brief-plan-under-review">
-            <p className="brief-submit-note" id={planNoticeID}>Planning leaves these exceptions undecided.</p>
+            <p className="brief-submit-note" id={planNoticeID}>Planning leaves {exceptions} undecided.</p>
             {planButton}
-          </div>
-        ) : null}
-        {startWithRetry ? (
-          <div className="brief-plan-under-review">
-            <p className="brief-submit-note" id={retryNoticeID}>{retryNote}</p>
-            {retryButton}
           </div>
         ) : null}
       </>
@@ -100,12 +123,10 @@ export function BriefStartActions({
 
   return (
     <>
-      {startWithRetry ? <p id={retryNoticeID}>{retryNote}</p> : null}
-      {startWithPlan || startWithRetry || showRefresh ? (
+      {startWithPlan || showRefresh ? (
         <div className="workspace-actions">
           {startButton}
           {startWithPlan ? planButton : null}
-          {startWithRetry ? retryButton : null}
           {showRefresh && onRefresh !== undefined ? (
             <Button variant="ghost" disabled={disabled || starting} onClick={onRefresh}>
               Refresh repository status

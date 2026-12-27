@@ -1,6 +1,6 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
+  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefActions, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
   RunningRepositoryCheck, ServiceImportReview, StartRepositoryBriefRequestBody, StartSavedRepositoryBriefRequestBody, TestRepair, WorkspaceAdoption,
   WorkspaceChange, WorkspaceOverview,
 } from "../types";
@@ -920,6 +920,18 @@ export function baselineSummary(
         stale: false,
       };
   }
+}
+
+// hasMissedPlanNotice reports that a planning-only request's Architect notice
+// was not confirmed on the checked-out commit, so recovery leads over Start
+// on both the Work row and the saved request page.
+export function hasMissedPlanNotice(
+  delivery: BriefDelivery | undefined,
+  actions: BriefActions,
+  currentCommit?: string,
+): boolean {
+  if (delivery?.planning !== true || delivery.state !== "retry" || actions.notice !== "retry") return false;
+  return currentCommit === undefined || delivery.commit === currentCommit;
 }
 
 export { deliveryRowLabel } from "./adoption-rows";

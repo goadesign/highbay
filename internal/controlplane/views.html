@@ -124354,6 +124354,8 @@ let held = migration?.feature_change_id === change.change_id ? migration : void 
 if (baselineAwaitsCleanup(checkAdoption) && change.delivery?.commit === checkAdoption?.repository.commit)
 return repositorySetupHeading(checkAdoption);
 if (checkAdoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(checkAdoption);
+let currentCommit = adoption?.repository.commit;
+if (held === void 0 && hasMissedPlanNotice(change.delivery, change.actions, currentCommit)) return "Needs retry";
 if (checkAdoption !== void 0 && hasServiceCheck(checkAdoption, held) && (change.delivery?.commit === checkAdoption.repository.commit || held !== void 0))
 return runningCheckWaitLabel("dependencies", runningCheckFor(checkAdoption, checkAdoption.dependency_check?.op_id)) ?? adoptionReadinessBadge(checkAdoption).label;
 if (held !== void 0) {
@@ -124363,7 +124365,6 @@ if (hold !== void 0) return hold;
 }
 return migrationRowLabel(held, change.actions, testRepair, checkoutSetupStep(checkAdoption) === "fix_tests");
 }
-let currentCommit = adoption?.repository.commit;
 if (change.actions.start)
 return adoption?.next_action === "review_service_imports" ? "Review existing service boundaries" : change.delivery !== void 0 && currentCommit !== void 0 && change.delivery.commit !== currentCommit ? "Commit changed" : needsServiceChoice(adoption) ? "Choose service" : "Ready to start";
 if (change.actions.notice === "continue") return "Ready to continue";
@@ -124817,6 +124818,9 @@ detail: adoption.next_action === "fix_tests" ? failedBaselineCopy(adoption, opti
 stale: !1
 };
 }
+}
+function hasMissedPlanNotice(delivery, actions, currentCommit) {
+return delivery?.planning !== !0 || delivery.state !== "retry" || actions.notice !== "retry" ? !1 : currentCommit === void 0 || delivery.commit === currentCommit;
 }
 
 var import_jsx_runtime57 = __toESM(require_jsx_runtime());
@@ -130008,7 +130012,7 @@ opener: event.currentTarget
 }), children: "Review affected files" }) : void 0, secondaryPlan = state.draft.attempted || !submission.canPlanAlongside ? void 0 : {
 label: "Plan change",
 submittingLabel: "Planning\u2026",
-note: review !== void 0 ? "Planning leaves these exceptions undecided." : startNotice !== void 0 ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design.",
+note: review !== void 0 ? review.findings.total === 1 ? "Planning leaves this exception undecided." : "Planning leaves these exceptions undecided." : startNotice !== void 0 ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design.",
 onSubmit: () => void submitDraft(adoption, void 0, "plan")
 }, reviewChoiceLabels = review === void 0 || keepReviewedImports ? void 0 : review.findings.migration.type === "available" ? ["Keep and start design", "Fix imports first"] : ["Keep and start design"], unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, migrationHint = !migrationHolds || workspace.migration === void 0 ? void 0 : workspace.migration.can_stop ? "You can send this draft once you stop the migration or it finishes." : "You can send this draft once the migration finishes.", checkBlocked = ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_check", submitHint = migrationHint ?? (state.draft.attempted ? void 0 : blocked ? checkBlocked ? "You can send this draft once the project checks allow it." : void 0 : unavailableChoice ?? submission.hint), submitVariant = submission.planningOnFailed ? planningDraftReady(workspace) ? "primary" : "secondary" : checkRecoveryOffered(workspace) ? "secondary" : "primary";
 return /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
@@ -137912,12 +137916,44 @@ reading ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(ModalDialog, { id: label
 
 var import_react72 = __toESM(require_react());
 var import_jsx_runtime99 = __toESM(require_jsx_runtime());
+function MissedPlanRetryCard({
+importReview,
+importExceptionCount,
+startRunsChecks,
+actionAvailability,
+starting,
+sending,
+sendLabel,
+recoverFocus,
+actionResult,
+onSend
+}) {
+let retryNoticeID = (0, import_react72.useId)(), exceptions = importExceptionCount === 1 ? "this exception" : "these exceptions", retryNote = importReview ? "Retrying sends your plan request without starting design or accepting ".concat(exceptions, ".") : startRunsChecks ? "Retrying sends your plan request without running checks or starting design." : "Retrying sends your plan request without starting design.";
+return /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "brief-delivery", children: [
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { id: retryNoticeID, children: retryNote }),
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
+Button,
+{
+ref: recoverFocus,
+variant: "primary",
+availability: actionAvailability,
+disabled: starting,
+busy: sending,
+busyLabel: "Sending\u2026",
+"aria-describedby": retryNoticeID,
+onClick: onSend,
+children: sendLabel
+},
+"retry"
+),
+actionResult
+] });
+}
 function BriefStartActions({
 startButton,
 importReview,
+importExceptionCount,
 startWithPlan,
-startWithRetry,
-planningDelivery,
 startRunsChecks,
 showRefresh,
 actionAvailability,
@@ -137926,12 +137962,10 @@ start,
 startProgress: startProgress2,
 startChoiceRequired,
 sending,
-sendLabel,
 onPlanSaved,
-onSend,
 onRefresh
 }) {
-let planNoticeID = (0, import_react72.useId)(), retryNoticeID = (0, import_react72.useId)(), starting = start === "starting", startingPlan = starting && startProgress2 === "plan", retryNote = planningDelivery ? importReview !== void 0 ? "Delivery to the Architect is unconfirmed. Retrying won\u2019t start design or accept these exceptions." : startRunsChecks ? "Delivery to the Architect is unconfirmed. Retrying won\u2019t run checks or start design." : "Delivery to the Architect is unconfirmed. Retrying won\u2019t start design." : "Delivery to the Architect is unconfirmed.", planButton = /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
+let planNoticeID = (0, import_react72.useId)(), starting = start === "starting", startingPlan = starting && startProgress2 === "plan", exceptions = importExceptionCount === 1 ? "this exception" : "these exceptions", planButton = /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
 Button,
 {
 variant: "secondary",
@@ -137944,36 +137978,21 @@ onClick: onPlanSaved,
 children: "Plan change"
 },
 "plan"
-), retryButton = /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
-Button,
-{
-variant: "secondary",
-availability: actionAvailability,
-disabled: starting,
-busy: sending,
-busyLabel: "Sending\u2026",
-"aria-describedby": retryNoticeID,
-onClick: onSend,
-children: sendLabel
-},
-"retry"
 );
 return importReview !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
 importReview,
 startWithPlan ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "brief-plan-under-review", children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: planNoticeID, children: "Planning leaves these exceptions undecided." }),
+/* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("p", { className: "brief-submit-note", id: planNoticeID, children: [
+"Planning leaves ",
+exceptions,
+" undecided."
+] }),
 planButton
-] }) : null,
-startWithRetry ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "brief-plan-under-review", children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: retryNoticeID, children: retryNote }),
-retryButton
 ] }) : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
-startWithRetry ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { id: retryNoticeID, children: retryNote }) : null,
-startWithPlan || startWithRetry || showRefresh ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "workspace-actions", children: [
+startWithPlan || showRefresh ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "workspace-actions", children: [
 startButton,
 startWithPlan ? planButton : null,
-startWithRetry ? retryButton : null,
 showRefresh && onRefresh !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "ghost", disabled: disabled || starting, onClick: onRefresh, children: "Refresh repository status" }) : null
 ] }) : startButton,
 startWithPlan ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: planNoticeID, children: startRunsChecks ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design." }) : null
@@ -137997,6 +138016,7 @@ waitsOnCheck,
 onOpenStartingOutput,
 originalRepairEvidence,
 importReview,
+importExceptionCount,
 savedStrategySelector,
 savedServiceSelector,
 savedStartSummary,
@@ -138004,6 +138024,7 @@ startChoiceRequired = !1,
 team,
 actionAvailability,
 sending,
+actionStep,
 actionError,
 start,
 startProgress: startProgress2,
@@ -138048,11 +138069,11 @@ editingStartCommit !== void 0 && editingStartCommit === currentCommit && startOp
 let currentCommitShort = shortCommit(currentCommit), staleDelivery = scopeRecheck === void 0 && !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.actions.start && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), planHandler = onPlanSaved ?? (brief.actions.start ? void 0 : onStartSaved), canPlanSaved = brief.actions.plan && currentCommit !== void 0 && planHandler !== void 0, moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== void 0 || startChoiceRequired), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, dependencyFailure = dependencyCheckFailure(check2), noticeID = (0, import_react73.useId)(), headingRef = (0, import_react73.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), migrationIntent = check2 === void 0 && scopeRecheck === void 0 && (!postMigrationReady && heldByMigration || startsSeparateMigration), stopHeld = !hasDesign && (checkoutStep === "restart_check" || adoption?.baseline?.state === "stopping" || adoption?.dependency_check?.state === "stopping"), notice = postMigrationReady || scopeRecheck !== void 0 || stopHeld ? void 0 : designStartNotice(adoption, {
 migration: migrationIntent,
 commit: staleDelivery ? currentCommitShort : void 0
-}), adoptionLeads = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || canPlanSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "saved" || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.actions.notice === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.actions.notice === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== void 0 || recheckPlan) && !hasDesign && !adoptionLeads && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.actions.notice === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (adoptionLeads || !running)), continueNotice = brief.actions.notice === "continue" && !heldByMigration, showSend = showManualRetry || continueNotice || sending && !running && !architectStopped, startBlock = canStartSaved && currentCommitShort !== void 0, planBlock = canPlanSaved && !canStartSaved && currentCommitShort !== void 0, startWithPlan = startBlock && canPlanSaved && !startsSeparateMigration, startWithRetry = startBlock && showManualRetry && !offline, standaloneSend = showSend && !startWithRetry, starting = start === "starting", startingStart = starting && startProgress2 !== "plan", startButton = /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+}), adoptionLeads = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || canPlanSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "saved" || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.actions.notice === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.actions.notice === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== void 0 || recheckPlan) && !hasDesign && !adoptionLeads && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.actions.notice === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (adoptionLeads || !running)), continueNotice = brief.actions.notice === "continue" && !heldByMigration, showSend = showManualRetry || continueNotice || sending && !running && !architectStopped, startBlock = canStartSaved && currentCommitShort !== void 0, planBlock = canPlanSaved && !canStartSaved && currentCommitShort !== void 0, startWithPlan = startBlock && canPlanSaved && !startsSeparateMigration, missedPlanRetry = !offline && !staleDelivery && !blockedByTests && (startBlock && hasMissedPlanNotice(delivery, brief.actions, currentCommit) || delivery?.planning === !0 && sending), standaloneSend = showSend && !missedPlanRetry, startRunsChecks = notice !== void 0 && !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go"), starting = start === "starting", startingStart = starting && startProgress2 !== "plan", startButton = /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 Button,
 {
-ref: recoverFocus,
-variant: "primary",
+ref: missedPlanRetry ? void 0 : recoverFocus,
+variant: missedPlanRetry ? "secondary" : "primary",
 availability: actionAvailability,
 disabled: start === "held" || startChoiceRequired || starting && !startingStart || sending,
 busy: startingStart,
@@ -138080,7 +138101,7 @@ startSavedLabel,
 ] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0 && importReview === void 0), waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check", commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress || waitHeadingLeads), showDeliveryStatus = requestLeads && setupHeading === void 0 && !adoptionLeads && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || adoptionLeads) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, planDelivery = delivery?.planning === !0 && !staleDelivery && delivery.state !== "saved" ? delivery : void 0, deliveryStatus = planDelivery !== void 0 ? brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : planDelivery.state === "sent" ? "Sent to the Architect for planning." : planDelivery.state === "sending" ? "Sending to the Architect for planning." : "Saved. Highbay couldn\u2019t confirm that the Architect received this request for planning." : showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved || delivery?.state === "saved" ? "Your request is saved." : brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : adoptionLeads ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check2 === void 0, planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved, requestStatus = blockedByTests && !planningOnFailed ? null : planningOnFailed && direction !== void 0 ? architectReport ?? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "stage-subtitle", children: brief.architect_read_at !== void 0 ? "The Architect read this request. Open Models, then choose Start Architect." : "Open Models, then choose Start Architect." }),
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
-] }) : settledRepair !== void 0 ? null : recheckPlan ? architectReport ?? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || (continueNotice || showManualRetry && retryingDelivery) && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && (!showSavedStatus || migrationCardSaysSaved) || planningOnFailed && !reachedArchitect ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "stage-subtitle", children: deliveryStatus })), stage = setupStage ?? (repairLeads ? { text: repairResult, namesRequest: !1 } : canStartSaved ? scopeRecheck !== void 0 ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0 ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : importReview !== void 0 ? { text: "Review existing service boundaries", namesRequest: !1 } : hasArchitectProgress && !staleDelivery && delivery?.planning !== !0 ? { text: "Your request", namesRequest: !0 } : mergedRepairReady ? { text: "Ready to start design", namesRequest: !1 } : staleDelivery ? { text: "Repository is at a different commit", namesRequest: !1 } : needsServiceChoice(adoption) ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : hasDesign ? direction !== void 0 ? { text: "What the design covers", namesRequest: !1 } : { text: "Your request", namesRequest: !0 } : direction !== void 0 ? { text: "What the proposal will cover", namesRequest: !1 } : { text: "Your request", namesRequest: !0 }), railTitle = blockedByTests || underway !== void 0 || savedDecision ? void 0 : "Your request", original = /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+] }) : settledRepair !== void 0 ? null : recheckPlan ? architectReport ?? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || (continueNotice || showManualRetry && retryingDelivery) && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && (!showSavedStatus || migrationCardSaysSaved) || planningOnFailed && !reachedArchitect ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "stage-subtitle", children: deliveryStatus })), stage = missedPlanRetry ? { text: "The Architect may not have received your request", namesRequest: !1 } : setupStage ?? (repairLeads ? { text: repairResult, namesRequest: !1 } : canStartSaved ? scopeRecheck !== void 0 ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0 ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : importReview !== void 0 ? { text: "Review existing service boundaries", namesRequest: !1 } : hasArchitectProgress && !staleDelivery && delivery?.planning !== !0 ? { text: "Your request", namesRequest: !0 } : mergedRepairReady ? { text: "Ready to start design", namesRequest: !1 } : staleDelivery ? { text: "Repository is at a different commit", namesRequest: !1 } : needsServiceChoice(adoption) ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : hasDesign ? direction !== void 0 ? { text: "What the design covers", namesRequest: !1 } : { text: "Your request", namesRequest: !0 } : direction !== void 0 ? { text: "What the proposal will cover", namesRequest: !1 } : { text: "Your request", namesRequest: !0 }), railTitle = blockedByTests || underway !== void 0 || savedDecision ? void 0 : "Your request", original = /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 OriginalBrief,
 {
 brief,
@@ -138197,6 +138218,21 @@ repairLeads && settledRepair?.state === "merged" ? /* @__PURE__ */ (0, import_js
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("code", { children: settledRepair.target_branch }),
 "."
 ] }) : null,
+missedPlanRetry ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+MissedPlanRetryCard,
+{
+importReview: importReview !== void 0,
+importExceptionCount,
+startRunsChecks,
+actionAvailability,
+starting,
+sending,
+sendLabel,
+recoverFocus,
+actionResult: actionStep === "start" ? null : actionResult,
+onSend
+}
+) : null,
 requestInLead && setupHeading === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
 original,
 requestStatus
@@ -138328,25 +138364,22 @@ BriefStartActions,
 {
 startButton,
 importReview,
+importExceptionCount,
 startWithPlan,
-startWithRetry,
-planningDelivery: delivery?.planning === !0,
-startRunsChecks: notice !== void 0 && !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go"),
-showRefresh: check2?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== void 0,
+startRunsChecks,
 actionAvailability,
+showRefresh: check2?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== void 0,
 disabled,
 start,
 startProgress: startProgress2,
 startChoiceRequired,
 sending,
-sendLabel,
 onPlanSaved: planHandler,
-onSend,
 onRefresh
 }
 ),
 landedMigrationReady && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: { kind: "change", id: migration.migration_change_id }, onNavigate, children: "Open migration" }) : null,
-actionResult
+missedPlanRetry && actionStep !== "start" ? null : actionResult
 ] }) : null,
 requestInLead && setupHeading !== void 0 && moveRequestAfterStart ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
 original,
@@ -138426,7 +138459,7 @@ children: sendLabel
 ),
 startBlock ? null : actionResult
 ] }) : null,
-startBlock || planBlock || standaloneSend ? null : actionResult
+startBlock || planBlock || standaloneSend || missedPlanRetry ? null : actionResult
 ] }),
 requestInLead ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(StageRail, { title: railTitle, label: "Submitted request", children: [
 original,
@@ -139699,20 +139732,7 @@ onNavigate,
 onRefresh,
 request
 }) {
-let disabled = actionAvailability !== "available", changeID = brief.change_id, action = requestActions.get(changeID), start = startState(requestActions, changeID), pendingStartProgress = startProgress(requestActions, changeID), migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, checkAdoption = workspaceAdoption ?? migrationForBrief?.recovery, scopeRecheck = brief.actions.start ? brief.scope_recheck : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : scopeRecheck?.commit ?? checkAdoption?.repository.commit ?? (migrationRestart ? migrationForBrief.checkout_commit : void 0), serviceStep = serviceCheckStep(checkAdoption, migrationForBrief), canStartSaved = brief.actions.start && currentCommit !== void 0, canPlanSaved = brief.actions.plan && currentCommit !== void 0, continueCommit = brief.actions.notice !== "continue" ? void 0 : brief.delivery?.commit, offersImportReview = scopeRecheck !== void 0 ? !1 : migrationForBrief === void 0 ? checkAdoption?.next_action === "review_service_imports" : migrationOffersImportReview(migrationForBrief), review = canStartSaved && offersImportReview ? currentServiceImports(checkAdoption) : void 0, sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" && review !== void 0 && brief.delivery?.commit === review.baseline.commit, continuingReview = migrationForBrief === void 0 && review !== void 0 && brief.delivery?.state === "sent" && brief.delivery.commit === review.baseline.commit, savedScope = continuingReview || sameCommitMigrationReview || serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, strategyRepository = scopeRecheck === void 0 && savedScope === void 0 && !postMigrationReady && !migrationRestart && canStartSaved && needsAdoptionStrategy(checkAdoption) ? checkAdoption?.repository : void 0, chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = scopeRecheck !== void 0 ? void 0 : strategyRepository !== void 0 ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, startsSeparateMigration = resolvedSavedStrategy === "migrate_first", plainGo = checkAdoption?.repository.class === "go", recheckChoose = scopeRecheck?.service.type === "choose" ? scopeRecheck.service.value : void 0, showSavedService = scopeRecheck !== void 0 ? recheckChoose !== void 0 : savedScope === void 0 && !postMigrationReady && (canStartSaved || canPlanSaved) && checkAdoption !== void 0 && needsServiceChoice(checkAdoption), servicePackages = recheckChoose !== void 0 ? recheckChoose.main_packages : checkAdoption?.repository.main_packages ?? [], chosenSavedService = recheckChoose !== void 0 ? savedServiceChoices[changeID] : savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenSavedService?.type === "new_service" || chosenSavedService?.type === "existing" && servicePackages.includes(chosenSavedService.value.package_dir), staleSavedBrief = scopeRecheck === void 0 && !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, needNewService = recheckChoose !== void 0 ? recheckChoose.main_packages.length > 0 && !serviceStillAvailable : staleSavedBrief && showSavedService && servicePackages.length > 0 && !serviceStillAvailable, resolvedSavedService = scopeRecheck !== void 0 ? scopeRecheck.service.type === "keep" ? brief.delivery?.service : scopeRecheck.service.type === "omit" ? void 0 : recheckChoose !== void 0 && recheckChoose.main_packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenSavedService : void 0 : showSavedService && checkAdoption !== void 0 ? resolveServiceSelection(checkAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, canSummarizeOptions = scopeRecheck === void 0 && staleSavedBrief && canStartSaved && (strategyRepository !== void 0 || showSavedService), serviceSummary = showSavedService && resolvedSavedService !== void 0 ? resolvedSavedService.type === "new_service" ? "Add a new Goa service" : "Adopt ".concat(resolvedSavedService.value.package_dir === "." ? "the module root" : resolvedSavedService.value.package_dir) : void 0, strategySummary = strategyRepository === void 0 ? void 0 : startsSeparateMigration ? plainGo ? "Review a Goa design first" : "Review migration first" : plainGo ? "Include a Goa design with this request" : "Include the layout move with this request", originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, waitsOnCheck = designAddress === void 0 && migrationForBrief === void 0 && activeRepair === void 0 && brief.delivery?.state !== "saved" && requestWaitsOnCheck(checkAdoption, brief.delivery?.commit), openRequest = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : void 0, delivery = brief.delivery, currentCommitDelivery = migrationForBrief === void 0 && delivery !== void 0 && currentCommit !== void 0 && delivery.commit === currentCommit ? delivery : void 0, baselineRunNote = currentCommitDelivery === void 0 ? void 0 : currentCommitDelivery.planning === !0 && currentCommitDelivery.state !== "saved" ? canStartSaved ? "Runs your tests locally without starting design." : "Runs your tests locally. Once checks pass, you choose when to start design." : !brief.actions.start && !brief.actions.plan && brief.actions.notice === "none" && currentCommitDelivery.state === "queued" ? "Runs your tests locally. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, showAdoptionPanel = checkAdoption !== void 0 && !isUnblockedNewWorkspace(checkAdoption), checkNotice = adoption.checkNotice();
-return /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
-BriefView,
-{
-draftScope,
-brief,
-guideWork,
-designAddress,
-onNavigate,
-adoption: checkAdoption,
-scopeRecheck,
-testRepair,
-migration: migrationForBrief,
-adoptionPanel: !showAdoptionPanel && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : (checkoutNamedByStage) => /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
+let disabled = actionAvailability !== "available", changeID = brief.change_id, action = requestActions.get(changeID), start = startState(requestActions, changeID), pendingStartProgress = startProgress(requestActions, changeID), migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, checkAdoption = workspaceAdoption ?? migrationForBrief?.recovery, scopeRecheck = brief.actions.start ? brief.scope_recheck : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : scopeRecheck?.commit ?? checkAdoption?.repository.commit ?? (migrationRestart ? migrationForBrief.checkout_commit : void 0), serviceStep = serviceCheckStep(checkAdoption, migrationForBrief), canStartSaved = brief.actions.start && currentCommit !== void 0, canPlanSaved = brief.actions.plan && currentCommit !== void 0, continueCommit = brief.actions.notice !== "continue" ? void 0 : brief.delivery?.commit, offersImportReview = scopeRecheck !== void 0 ? !1 : migrationForBrief === void 0 ? checkAdoption?.next_action === "review_service_imports" : migrationOffersImportReview(migrationForBrief), review = canStartSaved && offersImportReview ? currentServiceImports(checkAdoption) : void 0, sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" && review !== void 0 && brief.delivery?.commit === review.baseline.commit, continuingReview = migrationForBrief === void 0 && review !== void 0 && brief.delivery?.state === "sent" && !brief.delivery.planning && brief.delivery.commit === review.baseline.commit, savedScope = continuingReview || sameCommitMigrationReview || serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, strategyRepository = scopeRecheck === void 0 && savedScope === void 0 && !postMigrationReady && !migrationRestart && canStartSaved && needsAdoptionStrategy(checkAdoption) ? checkAdoption?.repository : void 0, chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = scopeRecheck !== void 0 ? void 0 : strategyRepository !== void 0 ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, startsSeparateMigration = resolvedSavedStrategy === "migrate_first", plainGo = checkAdoption?.repository.class === "go", recheckChoose = scopeRecheck?.service.type === "choose" ? scopeRecheck.service.value : void 0, showSavedService = scopeRecheck !== void 0 ? recheckChoose !== void 0 : savedScope === void 0 && !postMigrationReady && (canStartSaved || canPlanSaved) && checkAdoption !== void 0 && needsServiceChoice(checkAdoption), servicePackages = recheckChoose !== void 0 ? recheckChoose.main_packages : checkAdoption?.repository.main_packages ?? [], chosenSavedService = recheckChoose !== void 0 ? savedServiceChoices[changeID] : savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenSavedService?.type === "new_service" || chosenSavedService?.type === "existing" && servicePackages.includes(chosenSavedService.value.package_dir), staleSavedBrief = scopeRecheck === void 0 && !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, needNewService = recheckChoose !== void 0 ? recheckChoose.main_packages.length > 0 && !serviceStillAvailable : staleSavedBrief && showSavedService && servicePackages.length > 0 && !serviceStillAvailable, resolvedSavedService = scopeRecheck !== void 0 ? scopeRecheck.service.type === "keep" ? brief.delivery?.service : scopeRecheck.service.type === "omit" ? void 0 : recheckChoose !== void 0 && recheckChoose.main_packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenSavedService : void 0 : showSavedService && checkAdoption !== void 0 ? resolveServiceSelection(checkAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, canSummarizeOptions = scopeRecheck === void 0 && staleSavedBrief && canStartSaved && (strategyRepository !== void 0 || showSavedService), serviceSummary = showSavedService && resolvedSavedService !== void 0 ? resolvedSavedService.type === "new_service" ? "Add a new Goa service" : "Adopt ".concat(resolvedSavedService.value.package_dir === "." ? "the module root" : resolvedSavedService.value.package_dir) : void 0, strategySummary = strategyRepository === void 0 ? void 0 : startsSeparateMigration ? plainGo ? "Review a Goa design first" : "Review migration first" : plainGo ? "Include a Goa design with this request" : "Include the layout move with this request", originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, waitsOnCheck = designAddress === void 0 && migrationForBrief === void 0 && activeRepair === void 0 && brief.delivery?.state !== "saved" && requestWaitsOnCheck(checkAdoption, brief.delivery?.commit), openRequest = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : void 0, delivery = brief.delivery, currentCommitDelivery = migrationForBrief === void 0 && delivery !== void 0 && currentCommit !== void 0 && delivery.commit === currentCommit ? delivery : void 0, baselineRunNote = currentCommitDelivery === void 0 ? void 0 : currentCommitDelivery.planning === !0 && currentCommitDelivery.state !== "saved" ? canStartSaved ? "Runs your tests locally without starting design." : "Runs your tests locally. Once checks pass, you choose when to start design." : !brief.actions.start && !brief.actions.plan && brief.actions.notice === "none" && currentCommitDelivery.state === "queued" ? "Runs your tests locally. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, showAdoptionPanel = checkAdoption !== void 0 && !isUnblockedNewWorkspace(checkAdoption), checkNotice = adoption.checkNotice(), adoptionPanel = !showAdoptionPanel && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : (checkoutNamedByStage) => /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -139742,7 +139762,20 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }
-),
+), missedPlanRetry = team.chorus_status !== "unavailable" && !staleSavedBrief && checkoutSetupStep(checkAdoption) !== "fix_tests" && (canStartSaved && hasMissedPlanNotice(brief.delivery, brief.actions, currentCommit) || brief.delivery?.planning === !0 && action?.step === "notify" && action.pending);
+return /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
+BriefView,
+{
+draftScope,
+brief,
+guideWork,
+designAddress,
+onNavigate,
+adoption: checkAdoption,
+scopeRecheck,
+testRepair,
+migration: migrationForBrief,
+adoptionPanel,
 checkNotice: checkNotice === null ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(CheckNotice, { message: checkNotice, adoption }),
 waitsOnCheck,
 onOpenStartingOutput: adoption.openBaselineOutput,
@@ -139767,7 +139800,7 @@ disabled: disabled || start === "held" || needNewService || start === "starting"
 starting: start === "starting" && pendingStartProgress !== "plan",
 continuingRequest: continuingReview,
 omitHeading: !0,
-leadInspect: !0,
+leadInspect: !missedPlanRetry,
 outputOpen: adoption.isOutputOpen(review.baseline.op_id),
 onOpenFiles: adoption.openAffectedFiles,
 onOpenOutput: adoption.openOutput,
@@ -139781,6 +139814,7 @@ review.baseline.op_id
 )
 }
 ),
+importExceptionCount: review?.findings.total,
 startChoiceRequired: needNewService,
 savedStartSummary: canSummarizeOptions && !needNewService ? [strategySummary, serviceSummary].filter(Boolean).join(" \xB7 ") : void 0,
 savedStrategySelector: strategyRepository === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
@@ -139809,6 +139843,7 @@ onChange: (service) => onChangeSavedService(changeID, service)
 team,
 actionAvailability,
 sending: action?.step === "notify" && action.pending,
+actionStep: action?.step,
 actionError: action?.error ?? null,
 start,
 startProgress: pendingStartProgress,

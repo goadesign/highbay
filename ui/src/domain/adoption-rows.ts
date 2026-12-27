@@ -1,7 +1,7 @@
 // Row labels for Requests and designs during first-use repository adoption.
 import type { RepositoryMigration, TestRepair, WorkspaceAdoption, WorkspaceChange } from "../types";
 import {
-  adoptionReadinessBadge, baselineAwaitsCleanup, checkoutSetupStep, hasServiceCheck, migrationBaselineHold,
+  adoptionReadinessBadge, baselineAwaitsCleanup, checkoutSetupStep, hasMissedPlanNotice, hasServiceCheck, migrationBaselineHold,
   needsServiceChoice, repositorySetupHeading, runningCheckFor,
 } from "./adoption";
 import { runningCheckWaitLabel } from "./check-progress";
@@ -45,6 +45,8 @@ export function deliveryRowLabel(
   // A check that waits for the owner's confirmation holds every request,
   // migrations included, until the owner confirms its commands ended.
   if (checkAdoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(checkAdoption);
+  const currentCommit = adoption?.repository.commit;
+  if (held === undefined && hasMissedPlanNotice(change.delivery, change.actions, currentCommit)) return "Needs retry";
   if (checkAdoption !== undefined && hasServiceCheck(checkAdoption, held) &&
     (change.delivery?.commit === checkAdoption.repository.commit || held !== undefined)) {
     return runningCheckWaitLabel("dependencies", runningCheckFor(checkAdoption, checkAdoption.dependency_check?.op_id))
@@ -57,7 +59,6 @@ export function deliveryRowLabel(
     }
     return migrationRowLabel(held, change.actions, testRepair, checkoutSetupStep(checkAdoption) === "fix_tests");
   }
-  const currentCommit = adoption?.repository.commit;
   if (change.actions.start) {
     if (adoption?.next_action === "review_service_imports") return "Review existing service boundaries";
     if (change.delivery !== undefined && currentCommit !== undefined && change.delivery.commit !== currentCommit) {

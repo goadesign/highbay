@@ -599,7 +599,9 @@ export function createBriefController(host: BriefControllerHost) {
       label: "Plan change",
       submittingLabel: "Planning…",
       note: review !== undefined
-        ? "Planning leaves these exceptions undecided."
+        ? review.findings.total === 1
+          ? "Planning leaves this exception undecided."
+          : "Planning leaves these exceptions undecided."
         : startNotice !== undefined
           ? "Plan change lets the Architect outline the scope now without running checks or starting design."
           : "Plan change lets the Architect outline the scope first without starting design.",

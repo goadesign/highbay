@@ -32036,10 +32036,11 @@ test("first-use requests offer explicit Start designing and Plan change without 
         export { BriefComposer } from "./src/features/brief/brief-composer.tsx";
         export { BriefView } from "./src/features/brief/brief-view.tsx";
         export { WorkspaceBriefStage } from "./src/workspace-adoption-cards.tsx";
+        export { deliveryRowLabel } from "./src/domain/adoption.ts";
       `,
       resolveDir: dirname,
       loader: "tsx",
-      sourcefile: "b638-c3-test.tsx",
+      sourcefile: "plan-first-test.tsx",
     },
     bundle: true, format: "cjs", platform: "node", write: false,
     external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
@@ -32055,10 +32056,10 @@ test("first-use requests offer explicit Start designing and Plan change without 
   const mod = { exports: {} };
   vm.runInNewContext(built.outputFiles[0].text, {
     module: mod, exports: mod.exports, require: testRequire, console, AbortController, URL, URLSearchParams, Intl,
-    TextEncoder, window: dom.window, document: dom.window.document,
+    TextEncoder, queueMicrotask, window: dom.window, document: dom.window.document,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
   });
-  const { BriefView, WorkspaceBriefStage } = mod.exports;
+  const { BriefView, WorkspaceBriefStage, deliveryRowLabel } = mod.exports;
 
   const commit = "a".repeat(40);
   const goaGolden = {
@@ -32321,7 +32322,7 @@ test("first-use requests offer explicit Start designing and Plan change without 
   assert.doesNotMatch(renderToStaticMarkup(migrateChosenEl), />Plan change</, "selecting migrate_first hides Plan change");
 
   // 3b. start + plan under review_service_imports: keeps ServiceBoundaryReview primary and shows
-  //     secondary Plan change with "Planning leaves these exceptions undecided." and no op_id/strategy.
+  //     secondary Plan change with count-exact singular/plural copy and no op_id/strategy.
   const reviewPlanEl = WorkspaceBriefStage({
     ...stageProps,
     workspaceAdoption: importReview,
@@ -32335,14 +32336,29 @@ test("first-use requests offer explicit Start designing and Plan change without 
   assert.deepEqual([reviewPlanCall[3], reviewPlanCall[4], reviewPlanCall[5]], [undefined, "plan", undefined],
     "saved import-review Plan sends no strategy or import_check_op_id");
 
-  // 3c. retry + start (missed plan notice across send_request, check steps, plain-Go wait,
-  //     and import review): ONE primary action, concise truthful single-line Retry copy linked
-  //     by aria-describedby, mentioning checks only when Retry and Start differ on checks, and
-  //     never promising "won't start design" when Start was already authorized (planning: false).
-  const retryBrief = (planning = true, start = true) => ({
+  const oneExceptionReview = {
+    ...importReview,
+    service_imports: { ...importReview.service_imports, total: 1 },
+  };
+  const singularReviewPlanHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...stageProps,
+    workspaceAdoption: oneExceptionReview,
+  }));
+  assert.match(singularReviewPlanHtml, /Planning leaves this exception undecided\./,
+    "single-exception review uses singular 'this exception'");
+  assert.match(renderEl(oneExceptionReview, baseline.op_id).props.secondaryPlan.note,
+    /Planning leaves this exception undecided\./,
+    "composer single-exception review uses singular 'this exception'");
+
+  // 3c. Missed planning notice leads over Start and import review across send_request,
+  //     check steps, plain-Go wait, and import review: Retry request delivery is the sole
+  //     primary button in Card 1 directly under the plain heading, dependency warnings stay
+  //     strictly beside secondary Start in Card 2, Work rows show "Needs retry", mid-send
+  //     reload uses normal sending status, and ordinary/offline/stale flows stay intact.
+  const retryBrief = (planning = true, start = true, state = "retry", briefCommit = commit) => ({
     ...stageProps.brief,
-    actions: { start, plan: false, notice: "retry" },
-    delivery: { commit, state: "retry", planning },
+    actions: { start, plan: false, notice: state === "retry" ? "retry" : "none" },
+    delivery: { commit: briefCommit, state, planning },
   });
   const retryStartEl = WorkspaceBriefStage({
     ...stageProps,
@@ -32350,14 +32366,18 @@ test("first-use requests offer explicit Start designing and Plan change without 
     workspaceAdoption: { repository: goaGolden, baseline, next_action: "send_request" },
   });
   const retryStartHtml = renderToStaticMarkup(retryStartEl);
-  assert.equal((retryStartHtml.match(/data-variant="primary"/g) ?? []).length, 1, "retry+start keeps exactly one primary action");
-  assert.match(retryStartHtml, btnWith("primary", "Start designing"));
-  assert.match(retryStartHtml, btnWith("secondary", "Retry request delivery"));
+  assert.match(retryStartHtml, /<h1[^>]*>The Architect may not have received your request<\/h1>/);
+  assert.doesNotMatch(retryStartHtml, /Delivery to the Architect is unconfirmed/,
+    "heading states unconfirmed delivery without repeating it beneath");
+  assert.equal((retryStartHtml.match(/data-variant="primary"/g) ?? []).length, 1, "missed plan retry keeps exactly one primary action");
+  assert.match(retryStartHtml, btnWith("primary", "Retry request delivery"));
+  assert.match(retryStartHtml, btnWith("secondary", "Start designing"));
+  assert.ok(retryStartHtml.indexOf("Retry request delivery") < retryStartHtml.indexOf("Start designing"),
+    "Retry request delivery leads ahead of Start designing");
   const sendRetryDesc = retryStartHtml.match(/aria-describedby="([^"]+)"[^>]*>(?:<span[^>]*>)?Retry request delivery</);
   assert.ok(sendRetryDesc, "Retry request delivery keeps aria-describedby");
-  assert.match(retryStartHtml, new RegExp(`<p id="${sendRetryDesc[1]}">Delivery to the Architect is unconfirmed\\. Retrying won’t start design\\.</p>`),
-    "send_request retry uses one short truthful line without repeating the button label or mentioning checks");
-  assert.doesNotMatch(retryStartHtml, /Retry request delivery resends/, "retry copy never repeats the button label");
+  assert.match(retryStartHtml, new RegExp(`<p id="${sendRetryDesc[1]}">Retrying sends your plan request without starting design\\.</p>`),
+    "send_request retry explains only what retrying leaves unchanged without mentioning checks");
   retryStartEl.props.onSend();
   assert.equal(sentNotices, 1);
 
@@ -32366,42 +32386,196 @@ test("first-use requests offer explicit Start designing and Plan change without 
     brief: retryBrief(true, true),
     workspaceAdoption: { repository: goaGolden, baseline, next_action: "check_design_dependencies" },
   }));
-  assert.match(retryChecksHtml, /Delivery to the Architect is unconfirmed\. Retrying won’t run checks or start design\./,
-    "dependency-check retry explains Retrying won't run checks or start design");
+  const [checksCard1, checksCard2] = retryChecksHtml.split('<div class="brief-delivery">').slice(1);
+  assert.match(checksCard1, /Retrying sends your plan request without running checks or starting design\./);
+  assert.doesNotMatch(checksCard1, /Checking dependencies/, "dependency warning stays out of the Retry card");
+  assert.match(checksCard2, /Checking dependencies may download Go modules/, "dependency warning stays beside Start");
+  assert.match(checksCard2, btnWith("secondary", "Start designing"));
 
   const retryPlainWaitHtml = renderToStaticMarkup(WorkspaceBriefStage({
     ...stageProps,
     brief: retryBrief(true, true),
     workspaceAdoption: { repository: goPlain, baseline: { ...baseline, state: "running" }, next_action: "wait_for_baseline" },
   }));
-  assert.match(retryPlainWaitHtml, /Delivery to the Architect is unconfirmed\. Retrying won’t start design\./,
+  assert.match(retryPlainWaitHtml, /Retrying sends your plan request without starting design\./,
     "plain-Go wait_for_baseline retry omits checks since Start runs no new check there");
 
-  const retryReviewHtml = renderToStaticMarkup(WorkspaceBriefStage({
+  const retryReviewPluralHtml = renderToStaticMarkup(WorkspaceBriefStage({
     ...stageProps,
     brief: retryBrief(true, true),
     workspaceAdoption: importReview,
   }));
-  const reviewRetryDesc = retryReviewHtml.match(/aria-describedby="([^"]+)"[^>]*>(?:<span[^>]*>)?Retry request delivery</);
+  assert.equal((retryReviewPluralHtml.match(/data-variant="primary"/g) ?? []).length, 1,
+    "missed plan during import review has Retry as sole primary action");
+  assert.match(retryReviewPluralHtml, btnWith("primary", "Retry request delivery"));
+  assert.match(retryReviewPluralHtml, btnWith("secondary", "Review affected files"),
+    "Review affected files stays secondary when leadInspect is false");
+  assert.ok(retryReviewPluralHtml.indexOf("Retry request delivery") < retryReviewPluralHtml.indexOf("Review affected files"),
+    "Retry card leads above the fold ahead of import review");
+  const reviewRetryDesc = retryReviewPluralHtml.match(/aria-describedby="([^"]+)"[^>]*>(?:<span[^>]*>)?Retry request delivery</);
   assert.ok(reviewRetryDesc, "import-review Retry request delivery keeps aria-describedby");
-  assert.match(retryReviewHtml, new RegExp(`id="${reviewRetryDesc[1]}">Delivery to the Architect is unconfirmed\\. Retrying won’t start design or accept these exceptions\\.</p>`),
-    "import-review retry reassures design won't start and exceptions stay unaccepted");
+  assert.match(retryReviewPluralHtml, new RegExp(`id="${reviewRetryDesc[1]}">Retrying sends your plan request without starting design or accepting these exceptions\\.</p>`));
 
+  const retryReviewSingularHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...stageProps,
+    brief: retryBrief(true, true),
+    workspaceAdoption: oneExceptionReview,
+  }));
+  assert.match(retryReviewSingularHtml,
+    /Retrying sends your plan request without starting design or accepting this exception\./,
+    "single-exception import review Retry uses singular 'this exception'");
+
+  // Once a planning delivery settles on review_service_imports, design still has not started:
+  // both Keep and start design and Fix imports first stay available (never continuingReview),
+  // and any selected service stays preserved when choosing either Start path.
+  const savedService = { type: "existing", value: { package_dir: "cmd/orders" } };
+  const noEntryImportReview = {
+    ...oneExceptionReview,
+    repository: {
+      ...goaGolden,
+      main_packages: ["cmd/orders", "cmd/admin"],
+      findings: [{ code: "no_serving_entrypoint", severity: "warning", message: "No serving entry point detected." }],
+    },
+  };
+  const settledReviewPlanEl = WorkspaceBriefStage({
+    ...stageProps,
+    brief: { ...retryBrief(true, true, "sent"), delivery: { commit, state: "sent", planning: true, service: savedService } },
+    workspaceAdoption: noEntryImportReview,
+  });
+  const settledReviewPlanHtml = renderToStaticMarkup(settledReviewPlanEl);
+  assert.match(settledReviewPlanHtml, /<h1[^>]*>Review existing service boundaries<\/h1>/);
+  assert.match(settledReviewPlanHtml, /Sent to the Architect for planning\./);
+  assert.equal((settledReviewPlanHtml.match(/data-variant="primary"/g) ?? []).length, 1,
+    "settled planning delivery on import review keeps Review affected files as sole primary action");
+  assert.match(settledReviewPlanHtml, btnWith("primary", "Review affected files"));
+  assert.match(settledReviewPlanHtml, btnWith("secondary", "Keep and start design"));
+  assert.match(settledReviewPlanHtml, btnWith("secondary", "Fix imports first"));
+  assert.doesNotMatch(settledReviewPlanHtml, /Keep existing exception|Design continues/,
+    "settled planning delivery does not treat an unstarted plan as a continuing design review");
+  settledReviewPlanEl.props.importReview.props.onChoose("leave_as_is");
+  assert.deepEqual(startedPayloads.pop(), ["chg-saved", commit, savedService, "leave_as_is", "start", baseline.op_id],
+    "Keep and start design from a settled plan preserves the selected service");
+  settledReviewPlanEl.props.importReview.props.onChoose("migrate_first");
+  assert.deepEqual(startedPayloads.pop(), ["chg-saved", commit, savedService, "migrate_first", "start", baseline.op_id],
+    "Fix imports first from a settled plan preserves the selected service");
+
+  // Once Start was already committed (planning: false, state: "sent") on the same commit,
+  // renewed review keeps continuingReview: no Fix imports first, no new service choice,
+  // and the committed service is preserved on Keep existing exception.
+  const committedRenewedEl = WorkspaceBriefStage({
+    ...stageProps,
+    brief: {
+      ...retryBrief(false, true, "sent"),
+      delivery: { commit, state: "sent", planning: false, strategy: "leave_as_is", kept_service_imports: 1, service: savedService },
+    },
+    workspaceAdoption: noEntryImportReview,
+  });
+  const committedRenewedHtml = renderToStaticMarkup(committedRenewedEl);
+  assert.match(committedRenewedHtml, btnWith("secondary", "Keep existing exception"));
+  assert.doesNotMatch(committedRenewedHtml, /Keep and start design|Fix imports first/);
+  assert.equal(committedRenewedEl.props.savedServiceSelector, undefined,
+    "committed Start renewed review does not show a new service choice");
+  committedRenewedEl.props.importReview.props.onChoose("leave_as_is");
+  assert.deepEqual(startedPayloads.pop(), ["chg-saved", commit, savedService, "leave_as_is", "start", baseline.op_id],
+    "committed Start renewed review preserves the selected service");
+
+  // Reload mid-send shows normal sending status, never "may not have received".
+  const reloadSendingHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...stageProps,
+    brief: retryBrief(true, false, "sending"),
+    workspaceAdoption: { repository: goaGolden, baseline, next_action: "check_design_dependencies" },
+  }));
+  assert.doesNotMatch(reloadSendingHtml, /The Architect may not have received your request/);
+  assert.match(reloadSendingHtml, /Sending to the Architect for planning\./);
+
+  // Work row label matches Retry-first state and transitions cleanly once sent.
+  assert.equal(
+    deliveryRowLabel(retryBrief(true, true), importReview),
+    "Needs retry",
+    "Work row shows Needs retry for missed plan delivery during import review",
+  );
+  assert.equal(
+    deliveryRowLabel(retryBrief(true, true), { repository: goaGolden, baseline, next_action: "check_design_dependencies" }),
+    "Needs retry",
+    "Work row shows Needs retry for missed plan delivery at dependency check",
+  );
+  assert.equal(
+    deliveryRowLabel(retryBrief(true, true, "sent"), importReview),
+    "Review existing service boundaries",
+    "Work row returns to boundary review once plan delivery settles",
+  );
+  assert.equal(
+    deliveryRowLabel(retryBrief(true, true, "sent"), { repository: goaGolden, baseline, next_action: "send_request" }),
+    "Ready to start",
+    "Work row returns to Ready to start once plan delivery settles",
+  );
+
+  // Ordinary authorized Start, offline, and stale-commit flows stay intact.
   const retryAuthorizedHtml = renderToStaticMarkup(WorkspaceBriefStage({
     ...stageProps,
     brief: retryBrief(false, false),
     workspaceAdoption: { repository: goaGolden, baseline, next_action: "send_request" },
   }));
-  assert.doesNotMatch(retryAuthorizedHtml, /won’t start design/,
-    "standalone Retry for an already-authorized Start never promises design won't start");
-  const retryNonPlanBesideStartHtml = renderToStaticMarkup(WorkspaceBriefStage({
+  assert.doesNotMatch(retryAuthorizedHtml, /Retrying sends your plan request|The Architect may not have received your request/);
+  const retryOfflineHtml = renderToStaticMarkup(WorkspaceBriefStage({
     ...stageProps,
-    brief: retryBrief(false, true),
+    brief: retryBrief(true, true),
+    team: { ...stageProps.team, chorus_status: "unavailable" },
     workspaceAdoption: { repository: goaGolden, baseline, next_action: "send_request" },
   }));
-  assert.match(retryNonPlanBesideStartHtml, /Delivery to the Architect is unconfirmed\./);
-  assert.doesNotMatch(retryNonPlanBesideStartHtml, /won’t start design/,
-    "non-planning delivery never promises design won't start even beside Start");
+  assert.doesNotMatch(retryOfflineHtml, /The Architect may not have received your request/);
+  assert.match(retryOfflineHtml, /highbay up/);
+  const retryStaleHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...stageProps,
+    brief: retryBrief(true, true, "retry", "b".repeat(40)),
+    workspaceAdoption: { repository: goaGolden, baseline, next_action: "send_request" },
+  }));
+  assert.doesNotMatch(retryStaleHtml, /The Architect may not have received your request/);
+
+  // 3d. Live DOM focus recovery: removing Retry returns focus to h1 only if the user hasn't moved elsewhere.
+  const focusDom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
+  const focusGlobals = {
+    window: focusDom.window, document: focusDom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    getComputedStyle: focusDom.window.getComputedStyle,
+    requestAnimationFrame: focusDom.window.requestAnimationFrame, cancelAnimationFrame: focusDom.window.cancelAnimationFrame,
+    MutationObserver: focusDom.window.MutationObserver,
+  };
+  const prevFocusGlobals = Object.fromEntries(Object.keys(focusGlobals).map((k) => [k, globalThis[k]]));
+  Object.assign(globalThis, focusGlobals);
+  const focusRoot = createRoot(focusDom.window.document.getElementById("root"));
+  const fdoc = focusDom.window.document;
+  try {
+    const depAdoption = { repository: goaGolden, baseline, next_action: "check_design_dependencies" };
+    // Case A: focus on Retry request delivery -> settles -> focus returns to h1.
+    await React.act(async () => focusRoot.render(WorkspaceBriefStage({
+      ...stageProps, brief: retryBrief(true, true), workspaceAdoption: depAdoption,
+    })));
+    const retryBtnA = Array.from(fdoc.querySelectorAll("button")).find((b) => b.textContent.trim() === "Retry request delivery");
+    retryBtnA.focus();
+    assert.equal(fdoc.activeElement, retryBtnA);
+    await React.act(async () => focusRoot.render(WorkspaceBriefStage({
+      ...stageProps, brief: retryBrief(true, true, "sent"), workspaceAdoption: depAdoption,
+    })));
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(fdoc.activeElement, fdoc.querySelector("h1"), "settling Retry moves focus from removed Retry button to h1");
+
+    // Case B: user moved focus to Start designing before Retry settles -> focus stays on Start designing.
+    await React.act(async () => focusRoot.render(WorkspaceBriefStage({
+      ...stageProps, brief: retryBrief(true, true), workspaceAdoption: depAdoption,
+    })));
+    const startBtnB = Array.from(fdoc.querySelectorAll("button")).find((b) => b.textContent.trim() === "Start designing");
+    startBtnB.focus();
+    assert.equal(fdoc.activeElement, startBtnB);
+    await React.act(async () => focusRoot.render(WorkspaceBriefStage({
+      ...stageProps, brief: retryBrief(true, true, "sent"), workspaceAdoption: depAdoption,
+    })));
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(fdoc.activeElement, startBtnB, "settling Retry leaves focus alone when user moved elsewhere");
+  } finally {
+    await React.act(async () => focusRoot.unmount());
+    Object.assign(globalThis, prevFocusGlobals);
+    focusDom.window.close();
+  }
 
   // 4. delivery.css pins container query and 2-row narrow .brief-submit so Plan change cannot shift at 390px/200% zoom.
   const deliveryCSS = fs.readFileSync(path.join(dirname, "src/styles/delivery.css"), "utf8");
