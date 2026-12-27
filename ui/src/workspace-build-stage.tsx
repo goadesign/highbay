@@ -349,6 +349,7 @@ export function WorkspaceBuildStage({
       loadingSlices={loadingSlices}
       services={services}
       testerStatus={shownTesterStatus}
+      reusesProjectSuite={currentDetails?.test_writer.tests.state === "not_used"}
       checkNotice={combinedNotice(unmatchedUpdates)}
       testerRecovery={testerRecovery}
       testerRole={testerRole}

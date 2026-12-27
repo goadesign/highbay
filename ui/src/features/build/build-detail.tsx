@@ -9,6 +9,7 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
+import { agentIsRunning } from "../../domain/launch-choices";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import { attemptMissingTestsOnly } from "../../domain/verification";
 import type {
@@ -82,6 +83,9 @@ export interface BuildDetailPaneProps {
   preparationSteps: readonly BuildSetupStepRow[];
   services: readonly BuildServiceDetailRow[];
   testerStatus?: BuildTesterStatus;
+  // reusesProjectSuite is true when the saved build details show the build
+  // verifies with the project's existing suite instead of Tester-written tests.
+  reusesProjectSuite?: boolean;
   testerRecovery?: React.ReactNode;
   testerRole?: TeamRoleState;
   // testerActivity is the Tester's activity while it owes work, for its actions.
@@ -458,7 +462,7 @@ export function BuildCopyReview({
 export function BuildDetailPane({
   selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
-  testerStatus, testerRecovery, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
+  testerStatus, reusesProjectSuite = false, testerRecovery, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
   onNavigate, onFocusAgent, onReviewFiles, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup,
   startupChanges,
@@ -697,7 +701,21 @@ export function BuildDetailPane({
       {missingCount === 1 ? "1 required test is also missing." : `${missingCount} required tests are also missing.`}
     </p>
   );
-  const testerAfterRepair = missingCount === undefined || missingOnly ? "" : " After these checks pass, the Tester adds the missing tests.";
+  // Highbay assigns the Tester missing tests only when the build reuses the
+  // project's suite. Tests a Tester already wrote get no new assignment: a
+  // running Tester can take the person's request, an ended one cannot, and
+  // without saved details the page states only what approval requires.
+  const missingNext = reusesProjectSuite ? "the Tester adds the missing tests" : "approval still requires the missing tests";
+  const testerAfterRepair = missingCount === undefined || missingOnly ? "" : ` After these checks pass, ${missingNext}.`;
+  const acceptedTests = !reusesProjectSuite && testerStatus?.state === "accepted";
+  const askTester = acceptedTests && agentIsRunning(testerRole) && onMessageTester !== undefined;
+  const missingOnlyNext = reusesProjectSuite
+    ? "Highbay keeps the checked service work. The Tester adds the missing tests, then Highbay checks the build again."
+    : askTester
+      ? "Highbay keeps the checked service work. Ask the Tester to add the missing tests and submit them again."
+      : acceptedTests
+        ? "Highbay keeps the checked service work. Approval requires the missing tests, and the Tester’s session has ended."
+        : "Highbay keeps the checked service work. Approval requires the missing tests.";
   const waitingActions = onOpenRow === undefined ? null : waits.map(({ key, title }) => (
     <React.Fragment key={key}>
       {" "}<LinkButton variant="text" onClick={() => onOpenRow(key)}>Open {title}</LinkButton>
@@ -795,11 +813,10 @@ export function BuildDetailPane({
     {missingFact}
     {!paused && phase === "verification_failed" ? (
       <p className="build-detail-note">
-        {missingOnly
-          ? "Highbay keeps the checked service work. The Tester adds the missing tests, then Highbay checks the build again."
-          : `Highbay sends these failures to the Builders for repair.${testerAfterRepair}`}
+        {missingOnly ? missingOnlyNext : `Highbay sends these failures to the Builders for repair.${testerAfterRepair}`}
         {waitingNote === undefined ? null : ` ${waitingNote}`}
         {waitingActions}
+        {missingOnly && askTester ? <>{" "}<LinkButton variant="text" onClick={onMessageTester}>Message Tester</LinkButton></> : null}
       </p>
     ) : null}
     {!paused && phase === "repairing" ? (

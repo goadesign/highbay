@@ -186,8 +186,9 @@ export function VerdictView({
 
   const { approval, story_context: story } = result.review;
   const passed = verificationPassed(result);
-  // A suite with missing required tests goes to the Tester. When its declared
-  // checks also failed, Builders repair those first.
+  // A suite with missing required tests cannot approve the build. When its
+  // declared checks also failed, Builders repair those first. Validate does
+  // not read which suite the build uses, so it promises no Tester work.
   const missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0;
   const missingTests = result.state.type !== "completed" || missingCount === 0 ? undefined : {
     label: missingCount === 1 ? "the missing test" : `the ${missingCount} missing tests`,
@@ -667,12 +668,12 @@ export function VerdictView({
             ) : missingTests.afterRepair ? (
               <>
                 <li>Builders repair the failing services.</li>
-                <li>After these checks pass, the Tester adds {missingTests.label}.</li>
+                <li>After these checks pass, approval still requires {missingTests.label}. The current build shows the next step.</li>
               </>
             ) : (
               <>
                 <li>Highbay keeps the checked service work on this build.</li>
-                <li>The Tester adds {missingTests.label}, then Highbay checks the build again.</li>
+                <li>Approval requires {missingTests.label}. The current build shows the next step.</li>
               </>
             )}
             <li>This failed result stays on record for comparison.</li>

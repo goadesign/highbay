@@ -19199,7 +19199,7 @@ test("a Set aside menu open when Build becomes unavailable stays open and offers
   }
 });
 
-test("a failed check with a missing test goes to Builders first, and missing tests alone go to the Tester", () => {
+test("a failed check with a missing test goes to Builders first, and the next step for missing tests follows the suite and the Tester", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { createElement } = uiRequire("react");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
@@ -19211,7 +19211,7 @@ test("a failed check with a missing test goes to Builders first, and missing tes
     ...(missing === undefined ? {} : { missing_required_test_count: missing }),
   });
   const failedCheck = [{ reason: "Expected the refund to be capped at $500." }];
-  const render = (phase, latest, paused = false) => {
+  const render = (phase, latest, paused = false, tester = { reusesProjectSuite: true }) => {
     const verification = { latest_attempt: latest };
     const target = {
       target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] }, paused, phase,
@@ -19221,10 +19221,15 @@ test("a failed check with a missing test goes to Builders first, and missing tes
     const summary = buildVerifySummary(phase, verification, undefined, false, paused);
     const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
       selectedRow: { kind: "verify", ...summary }, phase, paused, verification, services: [],
-      onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
+      onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {}, ...tester,
     }));
     return { bar: buildBarStatus(open, target, null, [], new Set())?.label, row: summary.summary, detail };
   };
+  const acceptedTests = { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false };
+  const tester = (availability) => ({
+    role: "test_writer", handle: "tester-1", availability, state: availability === "running" ? "waiting" : "ended",
+    attention: "none", assignment: "no_work", has_terminal: availability === "running", terminal_managed: true,
+  });
 
   // No Builder has taken the repair yet: the failure leads and no repair is claimed.
   const mixed = render("verification_failed", attempt(failedCheck, 1));
@@ -19249,6 +19254,22 @@ test("a failed check with a missing test goes to Builders first, and missing tes
   assert.match(missingOnly.detail,
     /Highbay keeps the checked service work\. The Tester adds the missing tests, then Highbay checks the build again\./);
   assert.doesNotMatch(missingOnly.detail, /Builders for repair/);
+
+  // Tests the Tester already wrote get no new assignment: a running Tester
+  // can take the person's request, an ended one cannot.
+  const notReused = render("verification_failed", attempt(failedCheck, 1), false, {});
+  assert.match(notReused.detail,
+    /Highbay sends these failures to the Builders for repair\. After these checks pass, approval still requires the missing tests\./);
+  assert.doesNotMatch(notReused.detail, /Tester adds/);
+  const running = render("verification_failed", attempt([], 1), false, { testerStatus: acceptedTests, testerRole: tester("running") });
+  assert.match(running.detail,
+    /Highbay keeps the checked service work\. Ask the Tester to add the missing tests and submit them again\. <button[^>]*>Message Tester<\/button>/);
+  const ended = render("verification_failed", attempt([], 1), false, { testerStatus: acceptedTests, testerRole: tester("stopped") });
+  assert.match(ended.detail, /Approval requires the missing tests, and the Tester’s session has ended\./);
+  assert.doesNotMatch(ended.detail, /Message Tester|Tester adds/);
+  const unknown = render("verification_failed", attempt([], 1), false, {});
+  assert.match(unknown.detail, /Highbay keeps the checked service work\. Approval requires the missing tests\.</);
+  assert.doesNotMatch(unknown.detail, /Message Tester|Tester adds|session has ended/);
 
   // A failure with no missing test keeps its existing copy.
   const failedOnly = render("verification_failed", attempt(failedCheck));
@@ -21149,6 +21170,46 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     !blockedBuildHtml.includes("Writing tests"),
     "blocked service and Tester rows replace active Building / Writing tests labels with attention status",
   );
+
+  // The stage tells Verify which suite the saved build details name, so only a
+  // reused project suite promises Tester work for the missing tests.
+  const mixedTarget = {
+    ...targetFixture, phase: "verification_failed", verification: { latest_attempt: {
+      number: 2, run_id: "run-2", target_id: "tgt-1", state: "failed", inputs_current: true,
+      accepted_at: "2026-12-27T12:00:00Z", failure_reasons: [{ reason: "Cap exceeded." }], missing_required_test_count: 1,
+    } },
+  };
+  const mixedStage = (tests) => {
+    const saved = { ...savedBuildFixture, slices: [{ ...savedBuildFixture.slices[0], state: "checked" }], test_writer: { read: true, report: 1, tests } };
+    return renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+      adoption: { state: { evidence: null }, checkNotice: () => null },
+      heading: "Verification failed", buildAddress: { kind: "change", id: "chg-orders" }, buildVerdict: undefined,
+      missingAgreementTitle: false,
+      agreementRow: () => ({ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }),
+      included: [{ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }], waitingAgreements: [],
+      work: buildStageWork(mixedTarget, saved, [], []),
+      buildDesign: null, testFindings: null, testFindingsError: undefined, buildError: undefined, subjectError: null,
+      buildAvailability: "available", disconnected: false,
+      workspace: {
+        version: "v1",
+        open_build: { ...openBuildFixture, checked_slices: 1, target_progress: mixedTarget },
+        team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+        designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+        waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      },
+      serviceTitles: new Map(), singleServiceKey: "orders",
+      agents: {
+        state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
+        openChannel: () => {}, focusAgentInChannel: () => {}, toggleTerminal: () => {}, openTerminal: () => {}, replyToMessage: () => {},
+      },
+      onNavigate: () => {}, onRefresh: () => {}, onUpdateBuild: () => {},
+    }));
+  };
+  assert.match(mixedStage({ state: "not_used" }), /After these checks pass, the Tester adds the missing tests\./);
+  const acceptedStage = mixedStage({ state: "accepted", checked_at: "2026-12-27T11:00:00Z", commit: "c".repeat(40),
+    not_judged: "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert." });
+  assert.match(acceptedStage, /After these checks pass, approval still requires the missing tests\./);
+  assert.doesNotMatch(acceptedStage, /Tester adds/, "a Tester suite that was already accepted gets no new assignment");
 
   // verdictRunKey keeps tab switches on the same run flicker-free while separating earlier runs.
   const { verdictRunKey } = bundleModule("src/workspace-route.ts");
@@ -27132,8 +27193,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   }));
   assert.match(missingTestEvidence, /<h3>[\s\S]*Export audit log[\s\S]*<\/h3>[\s\S]*>No test ran<\/span>/);
   assert.match(missingTestEvidence, /Approve refund[\s\S]*>Passed<\/span>/);
-  assert.match(missingTestHtml, /<li>The Tester adds the missing test, then Highbay checks the build again\.<\/li>/,
-    "passing checks with a missing test name the Tester as the next actor");
+  assert.match(missingTestHtml, /<li>Approval requires the missing test\. The current build shows the next step\.<\/li>/,
+    "Validate does not read which suite the build uses, so it promises no Tester work");
   assert.ok(missingTestEvidence.indexOf('aria-label="Missing required tests"') < missingTestEvidence.indexOf(">Passed</span>"),
     "a missing test leads when every reported check passed");
 
@@ -27160,7 +27221,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const mixedHtml = renderToStaticMarkup(React.createElement(VerdictView, mixedView));
   assert.match(mixedHtml, /<h1>1 scenario failed · 1 required test missing<\/h1>/);
   assert.match(mixedHtml,
-    /<li>Builders repair the failing services\.<\/li><li>After these checks pass, the Tester adds the missing test\.<\/li>/);
+    /<li>Builders repair the failing services\.<\/li><li>After these checks pass, approval still requires the missing test\. The current build shows the next step\.<\/li>/);
   assert.doesNotMatch(mixedHtml, /Highbay keeps the checked service work|re-runs all/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(VerdictView, { ...mixedView, repairing: false })),
     /What happens next/, "Validate describes next steps only for the build that is still working on this run");
