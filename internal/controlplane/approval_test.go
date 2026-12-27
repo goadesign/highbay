@@ -772,6 +772,9 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 					Environment: "written-env", Artifacts: maps.Clone(artifacts),
 				}
 				target.report = passingReport(t, card.RequestRevision, candidate, spec)
+				if !tc.stored && tc.startBuild {
+					target.report = coveringRefundReport(t, target.report)
+				}
 				srv := roleServer(t, cp)
 				payload := &genhighbay.ApproveMergePayload{
 					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidate,
@@ -904,7 +907,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	candidate := commitBuilderCandidateFixture(t, cp, card)
 
 	spec := reportSpec{SuiteID: "shop_acceptance", SuiteCommit: commitT, Environment: "sim", Artifacts: maps.Clone(artifacts)}
-	target.report = passingReport(t, card.RequestRevision, candidate, spec)
+	target.report = coveringRefundReport(t, passingReport(t, card.RequestRevision, candidate, spec))
 	approved, err := cp.ApproveMerge(user, approveTargetFixture(t, cp, target.report))
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
@@ -973,9 +976,9 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", commitT)
 	candidate := commitBuilderCandidateFixture(t, cp, card)
-	target.report = passingReport(t, card.RequestRevision, candidate, reportSpec{
+	target.report = coveringRefundReport(t, passingReport(t, card.RequestRevision, candidate, reportSpec{
 		SuiteID: "shop_acceptance", SuiteCommit: commitT, Environment: "sim", Artifacts: maps.Clone(artifacts),
-	})
+	}))
 
 	payload := approveTargetFixture(t, cp, target.report)
 	errc := make(chan error, 1)
@@ -983,7 +986,11 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 		_, err := cp.ApproveMerge(user, payload)
 		errc <- err
 	}()
-	<-target.loading
+	select {
+	case <-target.loading:
+	case err := <-errc:
+		t.Fatalf("approval returned before loading the report: %v", err)
+	}
 	acceptTests(t, cp, "chg", commitU)
 	close(target.release)
 
