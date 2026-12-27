@@ -29,9 +29,18 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 	fakes.core.add(hc.Terminal{Address: "other-repair", State: hc.StateLive, Labels: map[string]string{
 		labelProject: state.Record.ID, labelRole: role, labelManaged: "true", "chorus.handle": "repair-other",
 	}, Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}}})
+	record, _ := server.currentTeam()
+	keptLabels := roleLabels(record, teamRole{Role: role, Handle: handle})
+	keptLabels[labelManaged] = "true"
+	fakes.core.add(hc.Terminal{Address: "kept-repair", State: hc.StateLive, Reason: "exited", Labels: keptLabels})
 
 	require.NoError(t, server.StartTestRepairWorker(t.Context(), handle, folder, genhighbay.RepairReasonKindFailedBaseline))
 	require.Len(t, fakes.core.runs, 1)
+	kept, found := fakes.core.record("kept-repair")
+	require.True(t, found)
+	assert.Empty(t, kept.Labels, "leave the ended pane open without repair labels")
+	assert.Empty(t, fakes.core.kills)
+	assert.Empty(t, fakes.core.removes)
 	run := fakes.core.runs[0]
 	assert.Equal(t, role, run.Labels[labelRole])
 	assert.Equal(t, handle, run.Labels["chorus.handle"])

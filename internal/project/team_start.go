@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 )
 
@@ -30,7 +31,7 @@ func (e *occupiedRoleStart) Error() string {
 // The team operation lock is held.
 func (s *Server) startRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
-	env map[string]string,
+	requested *genhighbay.RoleAgentChoice, env map[string]string,
 ) error {
 	if err := s.checkRoleFolder(ctx, role); err != nil {
 		return err
@@ -43,12 +44,15 @@ func (s *Server) startRole(
 	if err := s.releaseStoppedRoleTerminals(ctx, client, record, role); err != nil {
 		return err
 	}
+	if err := s.saveRoleLaunch(ctx, record, role, requested); err != nil {
+		return err
+	}
 	return s.runRole(ctx, client, record, role, launch, env)
 }
 
 // releaseStoppedRoleTerminals makes room for the role's next session. A
 // concurrent agent leaves the inventory untouched. A finished managed
-// terminal can be removed, and an idle shell only loses its role labels.
+// terminal can be removed. A kept terminal or an idle shell stays open.
 func (s *Server) releaseStoppedRoleTerminals(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole,
 ) error {
@@ -71,14 +75,6 @@ func (s *Server) releaseStoppedRoleTerminals(
 		}
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
-	// A stopped role can include incomplete Core records. Require a finished
-	// record or a confirmed idle foreground before changing terminal labels.
-	for _, terminal := range terminals {
-		if terminal.State != hc.StateFinished &&
-			(terminal.State != hc.StateLive || hc.RoleRunning(terminal, s.team.dependencies.Shell)) {
-			return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
-		}
-	}
 	for _, terminal := range terminals {
 		managed := terminal.Labels[labelManaged] == "true"
 		finished := terminal.State == hc.StateFinished
@@ -92,7 +88,7 @@ func (s *Server) releaseStoppedRoleTerminals(
 			return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 		}
 		if managed {
-			if finished || errors.Is(err, hc.ErrNotFound) {
+			if terminalProgramEnded(terminal) || errors.Is(err, hc.ErrNotFound) {
 				err = s.state.confirmManagedTerminalEnded(terminal.Address)
 			} else {
 				err = s.state.releaseManagedTerminal(terminal.Address)
@@ -103,6 +99,32 @@ func (s *Server) releaseStoppedRoleTerminals(
 		}
 	}
 	return nil
+}
+
+// saveRoleLaunch binds the admitted role to the project and saves any choice
+// explicitly made for this launch. The Skeptic is registered when runRole
+// reserves its program, so a refused first launch can still be recognized.
+func (s *Server) saveRoleLaunch(
+	ctx context.Context, record Record, role teamRole, requested *genhighbay.RoleAgentChoice,
+) error {
+	if err := s.saveTeamName(ctx, record.Team); err != nil {
+		return userTeamError(err)
+	}
+	agent := agentRecord{Role: role.Role, Folder: role.Folder}
+	switch role.Role {
+	case "guide":
+		if _, err := s.registerAgent(role.Handle, agent); err != nil {
+			return userTeamError(stateUnavailable(ctx, "register_guide", err))
+		}
+	case string(controlplane.CallerTestRepair), string(controlplane.CallerLegacyCleanup):
+		if _, err := s.registerSlotAgent(role.Handle, false, agent); err != nil {
+			return userTeamError(stateUnavailable(ctx, "register_repository_worker", err))
+		}
+	}
+	if requested == nil {
+		return nil
+	}
+	return s.saveChoices(ctx, map[string]*genhighbay.RoleAgentChoice{role.Role: requested})
 }
 
 // removeFinishedReviewerTerminals requires evidence that every listed

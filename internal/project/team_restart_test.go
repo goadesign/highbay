@@ -488,18 +488,36 @@ func TestSimultaneousStartsKeepOneManagedTerminal(t *testing.T) {
 }
 
 // TestStartRoleRefusesTerminalThatBecameAvailable covers a session that Core
-// first lists while Highbay is preparing a start for the same role.
+// first lists while Highbay is preparing a start for the same role. Neither
+// that refusal nor a repeat with the session already visible saves the choice.
 func TestStartRoleRefusesTerminalThatBecameAvailable(t *testing.T) {
-	for _, name := range []string{"managed", "attached"} {
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name, refusal string
+		terminal      hc.Terminal
+		managed       bool
+	}{
+		{name: "managed", refusal: "conflict", terminal: hc.Terminal{State: hc.StateLive, PID: 42}, managed: true},
+		{name: "attached", refusal: "conflict", terminal: hc.Terminal{State: hc.StateLive, PID: 42}},
+		{name: "pending spawn", refusal: "conflict", managed: true, terminal: hc.Terminal{
+			State: hc.StateLive, Reason: "spawn_pending", Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+		}},
+		{name: "unknown terminal state", refusal: "team_unavailable", terminal: hc.Terminal{State: "unknown"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
+			user := userContext(server.state)
+			claude := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}
+			require.NoError(t, server.saveChoices(user, map[string]*genhighbay.RoleAgentChoice{"guide": claude}))
+			before, err := Open(server.state.Dir)
+			require.NoError(t, err)
 			record, roles := server.currentTeam()
-			terminal := hc.Terminal{
-				Address: "concurrent-agent", State: hc.StateLive, PID: 42, Cwd: record.Directory,
-				Labels: roleLabels(record, server.guide(record, roles)),
-			}
+			guide := server.guide(record, roles)
+			require.NotContains(t, before.Record.Agents, guide.Handle)
+			terminal := tc.terminal
+			terminal.Address, terminal.Cwd = "concurrent-agent", record.Directory
+			terminal.Labels = roleLabels(record, guide)
 			terminal.Labels["user.workspace"] = "planning"
-			if name == "managed" {
+			if tc.managed {
 				terminal.Labels[labelManaged] = "true"
 			}
 			agentEnv := server.team.dependencies.AgentEnv
@@ -508,8 +526,13 @@ func TestStartRoleRefusesTerminalThatBecameAvailable(t *testing.T) {
 				return agentEnv(ctx, state)
 			}
 
-			err := server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide"})
-			assert.Equal(t, "conflict", errorName(err))
+			request := &genhighbay.StartTeamRolePayload{
+				Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
+			}
+			for _, phase := range []string{"listed at the final read", "listed at the initial read"} {
+				err = server.StartRole(user, request)
+				assert.Equal(t, tc.refusal, errorName(err), phase)
+			}
 			assert.Empty(t, fakes.core.kills)
 			assert.Empty(t, fakes.core.removes)
 			assert.Empty(t, fakes.core.labels)
@@ -517,6 +540,12 @@ func TestStartRoleRefusesTerminalThatBecameAvailable(t *testing.T) {
 			remaining, found := fakes.core.record(terminal.Address)
 			require.True(t, found)
 			assert.Equal(t, terminal, remaining)
+			saved, err := Open(server.state.Dir)
+			require.NoError(t, err)
+			assert.Equal(t, before.Record.SavedChoices, saved.Record.SavedChoices)
+			assert.Equal(t, before.Record.Team, saved.Record.Team)
+			assert.NotContains(t, saved.Record.Agents, guide.Handle)
+			assert.NoFileExists(t, server.state.AgentFile(guide.Handle))
 		})
 	}
 }

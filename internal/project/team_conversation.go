@@ -841,11 +841,10 @@ func (s *Server) startDesignRole(
 	}
 	launch := choices[role.Role]
 	launch.firstTask = &task
-	choices[role.Role] = launch
-	if err := s.prepareRoleLaunches(ctx, record, []teamRole{role}, choices, explicit); err != nil {
+	if err := s.prepareWorkerTrust(ctx, record, []teamRole{role}, choices, true); err != nil {
 		return false, nil, err
 	}
-	err = s.startRole(ctx, client, record, role, launch, env)
+	err = s.startRole(ctx, client, record, role, launch, requested, env)
 	var occupied *occupiedRoleStart
 	if errors.As(err, &occupied) {
 		carrying, terminal := s.runningDesignTask(occupied.availability, occupied.terminals, firstTask)
@@ -869,7 +868,8 @@ func (s *Server) runningDesignTask(
 	var existing *hc.Terminal
 	var liveCount int
 	for _, terminal := range terminals {
-		if terminal.Labels[labelManaged] != "true" || !hc.RoleRunning(terminal, s.team.dependencies.Shell) {
+		running, _ := roleTerminalProgram(terminal, s.team.dependencies.Shell)
+		if terminal.Labels[labelManaged] != "true" || !running {
 			continue
 		}
 		if parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key && terminal.Turn == 0 {

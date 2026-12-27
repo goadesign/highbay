@@ -362,8 +362,49 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	assert.Empty(t, fakes.core.kills, "reopening a project ends no running worker")
 }
 
+// TestStartAgentsSavesChoicesOnlyForAdmittedRoles gives the Builder to a
+// session that appears after the Architect starts in the same request.
+func TestStartAgentsSavesChoicesOnlyForAdmittedRoles(t *testing.T) {
+	server, fakes := teamServer(t)
+	buildTeam(t, server)
+	user := userContext(server.state)
+	claude := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}
+	codex := &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}
+	require.NoError(t, server.saveChoices(user, map[string]*genhighbay.RoleAgentChoice{"builder": claude}))
+	record, _ := server.currentTeam()
+	oldBuilderChoice := record.SavedChoices["builder"]
+	builder := teamRole{Role: "builder", Handle: builderSlotHandle(0, record.ID)}
+	require.Contains(t, record.Agents, builder.Handle)
+	terminal := hc.Terminal{
+		Address: "concurrent-builder", State: hc.StateLive, PID: 42, Labels: roleLabels(record, builder),
+		Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
+	}
+	fakes.core.onRun = func(request hc.RunRequest) {
+		if request.Labels[labelRole] == "guide" {
+			fakes.core.add(terminal)
+		}
+	}
+
+	_, err := server.StartAgents(user, map[string]*genhighbay.RoleAgentChoice{"guide": codex, "builder": codex})
+	require.NoError(t, err)
+	require.Equal(t, 2, len(fakes.core.runs))
+	assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
+	assert.Equal(t, "test_writer", fakes.core.runs[1].Labels[labelRole])
+	assert.Empty(t, fakes.core.kills)
+	assert.Empty(t, fakes.core.removes)
+	assert.Empty(t, fakes.core.labels)
+	remaining, found := fakes.core.record(terminal.Address)
+	require.True(t, found)
+	assert.Equal(t, terminal, remaining)
+	saved, err := Open(server.state.Dir)
+	require.NoError(t, err)
+	assert.Equal(t, oldBuilderChoice, saved.Record.SavedChoices["builder"], "a skipped role keeps its preference")
+	assert.Equal(t, "codex", saved.Record.SavedChoices["guide"].Client, "the role that started saves its choice")
+	assert.NotContains(t, saved.Record.SavedChoices, "test_writer", "a default launch saves no preference")
+}
+
 // TestStartAgentsReplacesWhatIsLeftOfARole checks that a finished managed
-// terminal is removed and idle shells keep running without role labels.
+// record is removed and that kept terminals and idle shells lose only labels.
 func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	server, fakes := teamServer(t)
 	buildTeam(t, server)
@@ -388,6 +429,14 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	oldShell.Labels[labelLaunchClient] = "codex"
 	oldShell.Labels["user.workspace"] = "planning"
 	fakes.core.add(oldShell)
+	kept := []hc.Terminal{
+		{Address: "managed-kept", State: hc.StateLive, Reason: "exited", Labels: labels("builder", true)},
+		{Address: "attached-kept", State: hc.StateLive, Reason: "exited", Labels: labels("test_writer", false)},
+	}
+	for _, terminal := range kept {
+		terminal.Labels["user.workspace"] = "planning"
+		fakes.core.add(terminal)
+	}
 	fakes.core.add(hc.Terminal{
 		Address: "attached", State: hc.StateLive, Labels: labels("test_writer", false), Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
 	})
@@ -408,6 +457,12 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	require.True(t, found, "an idle shell remains usable")
 	oldShell.Labels = map[string]string{"user.workspace": "planning"}
 	assert.Equal(t, oldShell, shell, "release only the role labels")
+	for _, terminal := range kept {
+		pane, found := fakes.core.record(terminal.Address)
+		require.True(t, found, "the pane of an ended agent stays available")
+		terminal.Labels = map[string]string{"user.workspace": "planning"}
+		assert.Equal(t, terminal, pane)
+	}
 	attached, found := fakes.core.record("attached")
 	require.True(t, found, "a terminal the user attached keeps running")
 	assert.Equal(t, hc.StateLive, attached.State)

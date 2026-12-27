@@ -244,10 +244,10 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
 	}
-	if err := s.prepareRoleLaunches(ctx, record, wanted, choices, requested); err != nil {
+	if err := s.prepareWorkerTrust(ctx, record, wanted, choices, true); err != nil {
 		return err
 	}
-	err = s.startRole(ctx, client, record, target, choices[target.Role], env)
+	err = s.startRole(ctx, client, record, target, choices[target.Role], p.Choice, env)
 	var occupied *occupiedRoleStart
 	if errors.As(err, &occupied) {
 		return genhighbay.MakeConflict(occupied)
@@ -484,7 +484,10 @@ func (s *Server) restartTargetLocked(
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
-	if err := s.prepareRoleLaunches(ctx, record, []teamRole{target}, choices, explicit); err != nil {
+	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
+		return err
+	}
+	if err := s.saveRoleLaunch(ctx, record, target, requested); err != nil {
 		return err
 	}
 	if err := s.checkRoleFolder(ctx, target); err != nil {
@@ -541,11 +544,11 @@ func (s *Server) startRoles(
 	if err != nil {
 		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
 	}
-	if err := s.prepareRoleLaunches(ctx, record, missing, choices, requested); err != nil {
+	if err := s.prepareWorkerTrust(ctx, record, missing, choices, true); err != nil {
 		return err
 	}
 	for _, role := range missing {
-		err := s.startRole(ctx, client, record, role, choices[role.Role], env)
+		err := s.startRole(ctx, client, record, role, choices[role.Role], requested[role.Role], env)
 		var occupied *occupiedRoleStart
 		if errors.As(err, &occupied) {
 			if role.Role == "guide" && refuseRunningGuide {
@@ -558,34 +561,6 @@ func (s *Server) startRoles(
 		}
 	}
 	return nil
-}
-
-// prepareRoleLaunches checks its roles' coding clients, registers the guide,
-// and saves explicitly chosen launch options. The team lock is held.
-func (s *Server) prepareRoleLaunches(
-	ctx context.Context, record Record, roles []teamRole,
-	choices map[string]roleLaunch, requested map[string]*genhighbay.RoleAgentChoice,
-) error {
-	if err := s.prepareWorkerTrust(ctx, record, roles, choices, true); err != nil {
-		return err
-	}
-	if err := s.saveTeamName(ctx, record.Team); err != nil {
-		return userTeamError(err)
-	}
-	saved := make(map[string]*genhighbay.RoleAgentChoice)
-	for _, role := range roles {
-		if role.Role == "guide" {
-			if _, err := s.registerAgent(role.Handle, agentRecord{Role: role.Role, Folder: role.Folder}); err != nil {
-				return userTeamError(stateUnavailable(ctx, "register_"+role.Role, err))
-			}
-		}
-		if choice, explicit := requested[role.Role]; explicit {
-			saved[role.Role] = choice
-		}
-	}
-	// Resolved defaults are launch facts. Saving one here could overwrite a
-	// preference the user set while the terminal was being prepared.
-	return s.saveChoices(ctx, saved)
 }
 
 // startableRole resolves a design role or a worker with the named current
