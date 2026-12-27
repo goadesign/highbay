@@ -127919,9 +127919,8 @@ return missing;
 
 var import_react45 = __toESM(require_react());
 
-function dependencyNotice(adoption, mode, designAfter) {
-let check2 = mode === "retry" ? "Retrying the dependency check may download Go modules" : mode === "interrupted" ? "Continuing retries the dependency check and may download Go modules" : "Highbay may download Go modules", then = mode === "first" ? "then runs" : "then Highbay runs";
-return adoption.baseline?.state === "passed" && adoption.baseline.commit === adoption.repository.commit ? designAfter ? "".concat(check2, ", ").concat(then, " your Goa design locally if needed.") : "".concat(check2, ". No project code runs.") : "".concat(check2, ", ").concat(then, " your tests and, if needed, your Goa design locally.");
+function dependencyNotice(adoption, designAfter) {
+return adoption.baseline?.state === "passed" && adoption.baseline.commit === adoption.repository.commit ? designAfter ? "This check may download Go modules. Highbay then runs your Goa design locally if needed." : "This check may download Go modules. No project code runs." : "This check may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally.";
 }
 function designStartNotice(adoption, options) {
 let standalone = options?.standalone === !0, migration = options?.migration === !0 || standalone, carded = options?.carded === !0, commit = carded ? void 0 : options?.commit, goa = adoption !== void 0 && adoption.repository.class !== "go";
@@ -127933,20 +127932,20 @@ let failed = standalone ? "the migration stays saved and planning waits." : "you
 return goa ? "Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally. If tests fail, ".concat(failed) : "Highbay runs your tests locally to catch existing failures before ".concat(standalone ? "planning" : "design", ". If they fail, ").concat(failed);
 }
 case "wait_for_baseline":
-return adoption.baseline?.state === "stopping" ? void 0 : carded ? goa ? "Tests are already running on this commit. Choosing Check current commit lets Highbay download Go modules and run your Goa design locally if needed once they pass." : "Tests are already running on this commit. Choosing Check current commit lets Highbay use this commit once they pass." : goa ? "Once the running tests pass, Highbay may download Go modules and run your Goa design locally if needed." : "Design waits until the running tests pass.";
+return adoption.baseline?.state === "stopping" ? void 0 : carded ? goa ? "Tests are running. Choose \u2018Check current commit\u2019 to use this commit once they pass. Highbay may then download Go modules and run your Goa design locally if needed." : "Tests are running. Choose \u2018Check current commit\u2019 to use this commit once they pass." : goa ? "Once the running tests pass, Highbay may download Go modules and run your Goa design locally if needed." : "Design waits until the running tests pass.";
 case "prepare_service_imports":
 case "retry_service_imports": {
-let design = commit === void 0 ? "your Goa design" : "the Goa design on commit ".concat(commit), prefix = adoption.next_action === "retry_service_imports" ? "Retrying may download Go modules, then Highbay runs" : "Highbay may download Go modules, then runs";
-return "".concat(prefix, " ").concat(design, " locally to check service boundaries").concat(migration ? " before migration" : "", ".");
+let design = commit === void 0 ? "your Goa design" : "the Goa design on commit ".concat(commit);
+return "This check may download Go modules. Highbay then runs ".concat(design, " locally to check service boundaries").concat(migration ? " before migration" : "", ".");
 }
 case "checking_service_imports":
 return "Highbay is comparing service imports with the committed Goa design.";
 case "check_design_dependencies":
-return dependencyNotice(adoption, adoption.dependency_check?.state === "interrupted" ? "interrupted" : "first", !1);
+return dependencyNotice(adoption, !1);
 case "retry_design_dependencies":
-return dependencyNotice(adoption, "retry", !0);
+return dependencyNotice(adoption, !0);
 case "review_service_imports":
-return adoption.dependency_check?.state === "passed" ? void 0 : dependencyNotice(adoption, adoption.dependency_check?.state === "interrupted" ? "interrupted" : "first", !1);
+return adoption.dependency_check?.state === "passed" ? void 0 : dependencyNotice(adoption, !1);
 case "checking_design_dependencies":
 return adoption.dependency_check?.state === "stopping" ? heldDesign("dependencies") : void 0;
 case "restart_check":
