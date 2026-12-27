@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewRecovery, TeamRoleState } from "../../types";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
-import { Alert, Button, WorkspaceLink } from "../../ui";
+import { Alert, Button, WorkspaceLink, WorkspaceWriteButton } from "../../ui";
 
 // ReviewRecoveryTerminal describes the browser's observed access to the
 // current Skeptic terminal so reconnect guidance only names reachable actions.
@@ -108,10 +108,10 @@ export function ProposalReviewRecovery({
     <Alert variant="warning" data-review-recovery="">
       <p role="status">The independent review is incomplete.</p>
       {failure === undefined ? null : <p role="alert">{failure}</p>}
-      <Button variant={secondary ? "secondary" : "primary"} availability={availability}
+      <WorkspaceWriteButton variant={secondary ? "secondary" : "primary"} availability={availability}
         busy={starting} busyLabel="Retrying review…" onClick={(event) => void retry(event.currentTarget, action.review_id)}>
         Retry review
-      </Button>
+      </WorkspaceWriteButton>
     </Alert>
   );
 }

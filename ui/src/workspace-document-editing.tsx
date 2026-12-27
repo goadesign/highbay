@@ -8,7 +8,7 @@ import type { WorkspaceAddress } from "./domain/journey";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DesignUpdate } from "./types";
-import { Button, WorkspaceLink } from "./ui";
+import { Button, WorkspaceLink, WorkspaceWriteButton } from "./ui";
 import type { CompanionController } from "./workspace-companion-controller";
 import { lastDocumentEdit, pendingDocumentEdit } from "./workspace-route";
 
@@ -44,10 +44,10 @@ export function proposalDocumentEditing({
       const path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file
         ? companionState.editablePath : undefined;
       const opening = path !== undefined && path.path === undefined && path.error === undefined;
-      return <Button variant="ghost" disabled={disabled || opening}
+      return <WorkspaceWriteButton variant="ghost" disabled={disabled || opening}
         onClick={(event) => void companion.copyEditablePath(changeID, requestRevision, file, event.currentTarget)}>
         {opening ? "Opening…" : "Copy path"}
-      </Button>;
+      </WorkspaceWriteButton>;
     },
     pending: (file) => documentDrafts.status(changeID, file).accepted || pendingDocumentEdit(updates, file) !== undefined,
     feedback: (file, jump) => {
@@ -64,13 +64,13 @@ export function proposalDocumentEditing({
           {draft.paused && draft.error === null ? (
             <div className="workspace-actions document-save-prompt">
               <p role="status">Autosave paused. Keep editing to resume it.</p>
-              <Button variant="secondary" disabled={disabled} onClick={draft.retry}>Save edits</Button>
+              <WorkspaceWriteButton variant="secondary" disabled={disabled} onClick={draft.retry}>Save edits</WorkspaceWriteButton>
             </div>
           ) : null}
           {draft.error === null ? null : (
             <div role="alert">
               <p>{draft.error}</p>
-              <Button variant="ghost" disabled={disabled} onClick={draft.retry}>Retry save</Button>
+              <WorkspaceWriteButton variant="ghost" disabled={disabled} onClick={draft.retry}>Retry save</WorkspaceWriteButton>
             </div>
           )}
           {pending?.source === "outside_file" ? (
@@ -92,13 +92,13 @@ export function proposalDocumentEditing({
                   {change.title}
                 </WorkspaceLink>
               ))}
-              <Button
+              <WorkspaceWriteButton
                 variant="ghost"
                 disabled={disabled || companionState.designUpdatePending}
                 onClick={() => companion.requestDesignAction(changeID, requestRevision, "undo", applied.update_id)}
               >
                 Undo
-              </Button>
+              </WorkspaceWriteButton>
               {dismissKey === undefined ? null : (
                 <Button variant="ghost" onClick={() => { saveStoredValue(dismissKey, "true"); onRender(); }}>
                   Dismiss

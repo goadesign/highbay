@@ -9,7 +9,7 @@ import type {
 } from "../../types";
 import {
   Badge, BuildScopeCard, Button, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, ProgressChecklist, StageLead, StageRail,
-  WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
+  WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, renderMessageMarkdown,
 } from "../../ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { missingTestsNoun, verificationPassed } from "../../domain/verification";
@@ -614,7 +614,8 @@ export function VerdictView({
                   <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
                 </>
               )}
-              {offer === undefined || preparingDestination || preparation.recorded ? null : (
+              {offer === undefined || preparingDestination || preparation.recorded
+                || (preparation.needsReload && reviewOpener === undefined) ? null : (
                 <>
                   {" "}
                   <LinkButton ref={reviewAction} variant="text" disabled={offline} aria-expanded={reviewOpener !== undefined}
@@ -634,14 +635,14 @@ export function VerdictView({
             </p>
             {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
-                <Button variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
+                <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
                   {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
-                </Button>
+                </WorkspaceWriteButton>
               )}
               {previous === undefined ? null : (
-                <Button variant="secondary" {...mergeControl} onClick={() => setConfirmPrevious(previous)}>
+                <WorkspaceWriteButton variant="secondary" {...mergeControl} onClick={() => setConfirmPrevious(previous)}>
                   Merge last verified result
-                </Button>
+                </WorkspaceWriteButton>
               )}
             </div>}
           </section>
@@ -721,11 +722,11 @@ export function VerdictView({
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmPrevious(undefined)}>Cancel</Button>
-            <Button variant="primary" {...mergeControl} onClick={() => {
+            <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => {
               const merge = previousReview?.merge;
               setConfirmPrevious(undefined);
               void applyReview(merge);
-            }}>Merge verified result</Button>
+            }}>Merge verified result</WorkspaceWriteButton>
           </>
         }
       >

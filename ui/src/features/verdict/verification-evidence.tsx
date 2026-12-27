@@ -7,8 +7,8 @@ import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import { readVerificationReplyDraftKeys, verificationReplyDraftKey } from "../../domain/verification-reply-drafts";
 import type { BuildVerificationList, VerificationCheckLocation, VerificationReviewResult, VerificationScenario } from "../../types";
 import {
-  Badge, Button, CopyRecoveryDialog, Icon, Ledger, LedgerRow, LinkButton,
-  Select, WorkspaceLink, canFocusCopyRecovery, writeClipboardText,
+  Badge, CopyRecoveryDialog, Icon, Ledger, LedgerRow, LinkButton,
+  Select, WorkspaceLink, WorkspaceWriteButton, canFocusCopyRecovery, writeClipboardText,
 } from "../../ui";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { EvidenceReply } from "./evidence-reply";
@@ -46,9 +46,9 @@ export function CheckAgainButton({ onCheckAgain, availability, pending, currentR
   resultRunID?: string;
 }) {
   return (
-    <Button variant="secondary" availability={availability} busy={pending} onClick={onCheckAgain}>
+    <WorkspaceWriteButton variant="secondary" availability={availability} busy={pending} onClick={onCheckAgain}>
       {pending ? "Starting check…" : currentRunID !== undefined && resultRunID !== undefined && currentRunID !== resultRunID ? "Check current build" : "Check again"}
-    </Button>
+    </WorkspaceWriteButton>
   );
 }
 

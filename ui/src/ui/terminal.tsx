@@ -2,7 +2,7 @@
 // FitAddon + ResizeObserver sizing, live bottom tailing with wheel scrollback +
 // "Jump to live output", focused OSC 52 writes, and keyboard copy and exit.
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import {
@@ -22,6 +22,7 @@ import {
   roleNeedsUserInput,
 } from "../domain/roles";
 import { Button } from "./primitives";
+import { WorkspaceReloadContext, WorkspaceWriteButton } from "./workspace-recovery";
 import { CopyRecoveryText, writeClipboardText } from "./clipboard-recovery";
 import { bytesToBase64 } from "../domain/attachments";
 
@@ -30,7 +31,9 @@ export type TerminalTicketOutcome =
   | { ok: true; ticket: string }
   | { ok: false; message: string };
 
-type ConnectionStatus = "connecting" | "connected" | "closed" | "error";
+// ConnectionStatus is this pane's socket state. "reload" means this page is
+// from an earlier Highbay build, so it requested no terminal ticket.
+type ConnectionStatus = "connecting" | "connected" | "closed" | "error" | "reload";
 
 interface ClosedDetails {
   reason: string;
@@ -183,6 +186,11 @@ export function TerminalPane({
   onConsumeAutoFocusRef.current = onConsumeAutoFocus;
   onCreateTicketRef.current = onCreateTicket;
   onFocusEscapeRef.current = onFocusEscape;
+  // A connection reads the reload need when it starts, so a build change never
+  // closes a socket that is already open.
+  const reload = useContext(WorkspaceReloadContext);
+  const requiresReloadRef = useRef(reload !== undefined);
+  requiresReloadRef.current = reload !== undefined;
 
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [connectError, setConnectError] = useState<string | null>(null);
@@ -232,6 +240,11 @@ export function TerminalPane({
     setScrolledUp(false);
     setCopyRecovery(undefined);
     followLiveRef.current = true;
+    if (requiresReloadRef.current) {
+      // Each new connection requests a ticket, which this page can no longer send.
+      setStatus("reload");
+      return;
+    }
 
     const abortController = new AbortController();
     let disposed = false;
@@ -626,21 +639,21 @@ export function TerminalPane({
         {emptyMessage === null ? null : <p className="highbay-muted">{emptyMessage}</p>}
         {hasEmptyError ? <p role="alert">{toolbarError}</p> : null}
         {canRestartError ? (
-          <Button
+          <WorkspaceWriteButton
             variant="secondary"
             disabled={disabled || restarting}
             onClick={() => onRestart(role)}
           >
             {restarting ? "Restarting…" : "Restart " + ROLE_TITLES[role]}
-          </Button>
+          </WorkspaceWriteButton>
         ) : canStartStopped ? (
-          <Button
+          <WorkspaceWriteButton
             variant="secondary"
             disabled={disabled || startPending}
             onClick={onStart}
           >
             {starting ? "Starting…" : "Start " + ROLE_TITLES[role]}
-          </Button>
+          </WorkspaceWriteButton>
         ) : null}
       </div>
     );
@@ -655,6 +668,8 @@ export function TerminalPane({
             closedDetails.exitCode !== undefined ? ` (exit ${closedDetails.exitCode})` : ""
           }.`
         : "Terminal connection lost."
+      : status === "reload"
+      ? "This terminal is not connected."
       : null;
 
   return (
@@ -690,21 +705,27 @@ export function TerminalPane({
         </div>
       ) : null}
 
-      {disconnectedMessage !== null ? (
+      {reload !== undefined && status !== "connected" && status !== "connecting" ? (
+        <div className="highbay-terminal-notice" data-tone="warning" role="status">
+          <span>{status === "reload" ? "Reload this page to connect to this terminal."
+            : `${disconnectedMessage ?? "Terminal connection lost."} Reload this page to reconnect.`}</span>
+          <Button id={"highbay-terminal-reload-" + role} variant="secondary" onClick={reload.run}>Reload</Button>
+        </div>
+      ) : disconnectedMessage !== null ? (
         <div
           className="highbay-terminal-notice"
           data-tone={connectError !== null ? "error" : "warning"}
           role={connectError !== null ? "alert" : "status"}
         >
           <span>{disconnectedMessage}</span>
-          <Button
+          <WorkspaceWriteButton
             id={"highbay-terminal-reconnect-" + role}
             variant="secondary"
             disabled={disabled || restarting}
             onClick={() => setReconnectNonce((n) => n + 1)}
           >
             Reconnect
-          </Button>
+          </WorkspaceWriteButton>
         </div>
       ) : null}
 

@@ -2,7 +2,7 @@
 // build, states the consequence and stays open until the press settles.
 import React, { useLayoutEffect, useRef } from "react";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
-import { Alert, Button, ModalDialog } from "../../ui";
+import { Alert, Button, ModalDialog, WorkspaceWriteButton } from "../../ui";
 import {
   currentSetAsideOrigin, focusLeftPage, setAsideOrigin, setAsideRowFocus, setAsideRowLeft, type SetAsideOrigin,
 } from "./build-row-focus";
@@ -143,8 +143,8 @@ export function SetAsideDialog({ selection, outcome, rows, availability, home, o
     onClose={onClose} returnFocusTo={() => setAsideRowFocus(origin.current)}
     footer={closeOnly ? undefined : <div className="build-confirm-actions">
       {keep === undefined ? null : <Button variant="primary" onClick={onClose}>{keep}</Button>}
-      <Button variant="secondary" availability={availability} busy={pending} busyLabel="Setting aside…"
-        onClick={confirm}>Set aside</Button>
+      <WorkspaceWriteButton variant="secondary" availability={availability} busy={pending} busyLabel="Setting aside…"
+        onClick={confirm}>Set aside</WorkspaceWriteButton>
     </div>}>
     {selection === undefined ? null : <>
       {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}

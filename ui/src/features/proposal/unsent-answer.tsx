@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Button, ProjectChannelAudience, WorkspaceLink } from "../../ui";
+import { Button, ProjectChannelAudience, WorkspaceLink, WorkspaceWriteButton } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { clearProposalAnswer, proposalAnswerDiscardChanged, proposalAnswerDiscardFailure,
   type ProposalAnswerDraft } from "../../domain/proposal-answer-storage";
@@ -60,9 +60,9 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
         {draft.revision === currentRevision ? null : <WorkspaceLink ref={earlierLink} variant="quiet"
           address={{ kind: "change", id: changeID, proposal: { revision: draft.revision, saved: true } }}
           onNavigate={onNavigate}>Read the earlier proposal</WorkspaceLink>}
-        {sent || replaced ? null : <Button variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
+        {sent || replaced ? null : <WorkspaceWriteButton variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
           {state === "sending" ? "Sending…" : "Send as a new message"}
-        </Button>}
+        </WorkspaceWriteButton>}
         {replaced ? null : <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard draft</Button>}
       </div>
       {replaced ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
