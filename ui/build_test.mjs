@@ -12912,6 +12912,7 @@ test("an occupied saved answer gives one History recovery message and allows an 
       choices: [{ key: "when", question: prompt, answer: "Earlier", seenRevision: "revision", updateID: "applied" }],
       onChange() {}, onNavigate: (next) => visited.push(next),
       draftActions: {
+        availability: "available",
         readCurrent: async () => ({ ok: true, result: { request_revision: "revision", decisions: [{ key: "when", prompt }] } }),
         send: async () => assert.fail("reviewing an existing answer must never send an answer"),
       },
@@ -23528,9 +23529,12 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(dom.window.document.getElementById("highbay-agents-models").querySelector('button[aria-label^="Architect model,"]').disabled, true,
             "lasting unavailability disables Models controls natively");
 
-          // 7. AnswerReceipt Unsent change dialog pauses Check proposal and Send
-          //    as a new answer during reconnect while keeping textarea editing
-          //    and Discard draft local, with zero auto-submit on recovery.
+          // 7. AnswerReceipt Unsent change dialog derives its read/send
+          //    availability from draftActions (so a read-only historical
+          //    proposal still checks the current proposal when connected),
+          //    pauses Check proposal and Send as a new answer during reconnect
+          //    while keeping textarea editing and Discard draft local, keeps
+          //    unavailable distinct from reconnecting, and never auto-submits.
           const { AnswerReceipt } = bundleChannelModule("src/features/proposal/answer-receipt.tsx", new Map(), dialogRuntime);
           const { proposalDecisionStorageKey, editProposalAnswer } = bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), dialogRuntime);
           const receiptKey = proposalDecisionStorageKey("orders", "chg-r", "rev-1", "q1", "upd-1");
@@ -23542,21 +23546,25 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             update: { update_id: "upd-1", accepted_at: "2026-12-09T12:00:00Z", status: { state: "applied", request_revision: "rev-2", changes: [] } },
             choices: [{ key: "q1", updateID: "upd-1", question: "Which timeout?", seenRevision: "rev-1", answer: "10 seconds" }],
             compact: false,
-            draftActions: {
-              readCurrent: async () => {
-                receiptReads++;
-                return { ok: true, result: { request_revision: "rev-2", decisions: [{ key: "q1", prompt: "Which timeout?" }] } };
-              },
-              send: async (_rev, attempt) => {
-                receiptSends++;
-                lastSentWords = attempt.answer.value;
-                return { ok: true, result: {} };
-              },
-            },
+            // Historical superseded proposal is always read-only (disabled: true),
+            // while draftActions.availability governs current-proposal check/send.
+            disabled: true,
             onChange: () => {}, onNavigate: () => {},
           };
+          const receiptDraftActions = (availability) => ({
+            availability,
+            readCurrent: async () => {
+              receiptReads++;
+              return { ok: true, result: { request_revision: "rev-2", decisions: [{ key: "q1", prompt: "Which timeout?" }] } };
+            },
+            send: async (_rev, attempt) => {
+              receiptSends++;
+              lastSentWords = attempt.answer.value;
+              return { ok: true, result: {} };
+            },
+          });
           const renderReceipt = (availability) => React.act(() => modalRoot.render(React.createElement(AnswerReceipt, {
-            ...receiptBase, disabled: availability !== "available", availability,
+            ...receiptBase, draftActions: receiptDraftActions(availability),
           })));
           await renderReceipt("available");
           await React.act(async () => {
@@ -23564,7 +23572,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             await Promise.resolve();
           });
           let unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(receiptReads, 1, "read-only historical proposal still checks current proposal when draftActions is available");
+          assert.equal(receiptSends, 0, "opening Unsent change never auto-submits");
           const sendNewBtn = btnNamed(unsentDlg, "Send as a new answer");
+          assert.equal(sendNewBtn.disabled, false, "Send as a new answer is enabled on a read-only superseded proposal");
           sendNewBtn.focus();
           await renderReceipt("reconnecting");
           unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
@@ -23583,9 +23594,27 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(receiptSends, 1);
           assert.equal(lastSentWords, "Use 30 seconds");
 
+          // Opening Unsent change while draftActions is unavailable (e.g. ended
+          // session, not reconnecting) stays read-only with no false reconnect
+          // failure and preserves the draft.
+          seedDraft();
+          const readsBeforeUnavailableOpen = receiptReads;
+          await renderReceipt("unavailable");
+          await React.act(async () => {
+            modalHost.querySelector('button[data-answer-key="q1"]').click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptReads, readsBeforeUnavailableOpen, "unavailable draftActions sends zero reads");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelector(".highbay-modal-status"), null, "unavailable dialog shows no reconnect notice");
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 30 seconds");
+          assert.equal(unsentDlg.querySelector("textarea")?.readOnly, true);
+          assert.doesNotMatch(unsentDlg.textContent, /reconnects|Check proposal|Send as a new answer/);
+          assert.equal(btnNamed(unsentDlg, "Discard draft").disabled, false);
+          await React.act(() => unsentDlg.querySelector(`button[aria-label="Close Unsent change"]`).click());
+
           // Opening Unsent change while already reconnecting skips readCurrent
           // and keeps Check proposal paused until explicit retry after recovery.
-          seedDraft();
           const readsBeforeOfflineOpen = receiptReads;
           await renderReceipt("reconnecting");
           await React.act(async () => {
@@ -23606,6 +23635,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             await Promise.resolve();
           });
           assert.equal(receiptReads, readsBeforeOfflineOpen + 1, "explicit Check proposal runs once after recovery");
+          assert.equal(receiptSends, 1, "explicit Check proposal never auto-submits the draft");
           dom.window.localStorage.removeItem(receiptKey);
 
           // 8. CheckedFileSourceContent consumes availability directly without

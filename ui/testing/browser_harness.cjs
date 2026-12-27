@@ -2843,7 +2843,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const unavailable = { status: 503, body: {
     name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
   } };
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to Highbay')`;
+  const reconnecting = `Array.from(document.querySelectorAll('.recovery-banner')).some((banner) => banner.textContent.includes('Reconnecting to Highbay'))`;
   const beginBuildReconnect = async () => {
     await gateRequest(overview, "hold");
     await gateRequest("GET /change-updates", "reply", unavailable);
@@ -2891,8 +2891,10 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const reconnectGeometry = await evaluate(tab, `(() => {
     const top = document.querySelector(".workspace-top")?.getBoundingClientRect();
     const bar = document.querySelector(".workspace-bar")?.getBoundingClientRect();
-    const banner = document.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]')?.getBoundingClientRect();
-    const inNotices = Boolean(document.querySelector('#highbay-workspace-notices .recovery-banner[data-tone="reconnecting"]'));
+    const banners = Array.from(document.querySelectorAll('.recovery-banner')).filter((el) => el.textContent.includes('Reconnecting to Highbay'));
+    const bannerEl = banners[0] ?? null;
+    const bannerStyle = bannerEl ? getComputedStyle(bannerEl) : null;
+    const banner = bannerEl?.getBoundingClientRect();
     const pane = document.querySelector(".dp")?.getBoundingClientRect();
     const btn = (${add})?.getBoundingClientRect();
     const hit = btn ? document.elementFromPoint(btn.left + btn.width / 2, btn.top + btn.height / 2) : null;
@@ -2900,15 +2902,17 @@ async function runWorkingCopyReviewScenario(dt, input) {
       topY: top ? Math.round(top.top) : null,
       topBottom: top ? Math.round(top.bottom) : null,
       barBottom: bar ? Math.round(bar.bottom) : null,
+      bannerCount: banners.length,
+      bannerVisible: Boolean(banner && bannerStyle && bannerStyle.display !== "none" && bannerStyle.visibility !== "hidden" && banner.height > 0),
       bannerTop: banner ? Math.round(banner.top) : null,
       bannerHeight: banner ? Math.round(banner.height) : null,
-      inNotices,
       paneTop: pane ? Math.round(pane.top) : null,
       btnTop: btn ? Math.round(btn.top) : null,
       btnHit: hit === (${add}) || Boolean(hit?.closest("button") === (${add})),
     };
   })()`);
-  if (reconnectGeometry.topY !== 0 || reconnectGeometry.bannerTop === null || reconnectGeometry.inNotices ||
+  if (reconnectGeometry.topY !== 0 || reconnectGeometry.bannerCount !== 1 || !reconnectGeometry.bannerVisible ||
+      reconnectGeometry.bannerTop === null ||
       reconnectGeometry.bannerTop < reconnectGeometry.barBottom - 1 ||
       reconnectGeometry.bannerHeight > 60 ||
       reconnectGeometry.paneTop < reconnectGeometry.topBottom - 1 ||
@@ -3946,7 +3950,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   const unavailable = { status: 503, body: {
     name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
   } };
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to Highbay')`;
+  const reconnecting = `Array.from(document.querySelectorAll('.recovery-banner')).some((banner) => banner.textContent.includes('Reconnecting to Highbay'))`;
   const beginBuildReconnect = async () => {
     await gateRequest(overview, "hold");
     await gateRequest("GET /change-updates", "reply", unavailable);
@@ -7875,7 +7879,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   // Drop the workspace read that follows the commit while scrolled down. The
   // sticky reconnect strip must stay visible at the viewport top, and reconnect
   // must show the new commit.
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to Highbay')`;
+  const reconnecting = `Array.from(document.querySelectorAll('.recovery-banner')).some((banner) => banner.textContent.includes('Reconnecting to Highbay'))`;
   await evaluate(tab, `(() => {
     const spacer = document.createElement('div');
     spacer.id = 'highbay-reconnect-scroll-spacer';
@@ -7899,18 +7903,23 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     if ((await until(tab, reconnecting)).timed_out) throw new Error("Discover did not show the dropped workspace connection");
     const scrolledReconnect = await evaluate(tab, `(() => {
       const top = document.querySelector('.workspace-top')?.getBoundingClientRect();
-      const banner = document.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]')?.getBoundingClientRect();
+      const banners = Array.from(document.querySelectorAll('.recovery-banner')).filter((el) => el.textContent.includes('Reconnecting to Highbay'));
+      const bannerEl = banners[0] ?? null;
+      const bannerStyle = bannerEl ? getComputedStyle(bannerEl) : null;
+      const banner = bannerEl?.getBoundingClientRect();
       return {
         bodyScrollTop: Math.round(document.body.scrollTop),
         topY: top ? Math.round(top.top) : null,
+        bannerCount: banners.length,
+        bannerVisible: Boolean(banner && bannerStyle && bannerStyle.display !== "none" && bannerStyle.visibility !== "hidden" && banner.height > 0),
         bannerTop: banner ? Math.round(banner.top) : null,
         bannerBottom: banner ? Math.round(banner.bottom) : null,
-        inNotices: Boolean(document.querySelector('#highbay-workspace-notices .recovery-banner[data-tone="reconnecting"]')),
         vh: window.innerHeight,
       };
     })()`);
-    if (scrolledReconnect.bodyScrollTop < 200 || scrolledReconnect.topY !== 0 || scrolledReconnect.bannerTop === null ||
-        scrolledReconnect.inNotices || scrolledReconnect.bannerTop < 0 || scrolledReconnect.bannerBottom > scrolledReconnect.vh) {
+    if (scrolledReconnect.bodyScrollTop < 200 || scrolledReconnect.topY !== 0 || scrolledReconnect.bannerCount !== 1 ||
+        !scrolledReconnect.bannerVisible || scrolledReconnect.bannerTop === null ||
+        scrolledReconnect.bannerTop < 0 || scrolledReconnect.bannerBottom > scrolledReconnect.vh) {
       throw new Error("Scrolled page lost sticky reconnect banner: " + JSON.stringify(scrolledReconnect));
     }
   } finally {

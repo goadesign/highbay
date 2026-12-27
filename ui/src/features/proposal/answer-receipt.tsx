@@ -193,6 +193,10 @@ export function useAnswerEditorFocus(editing: string | undefined, updateID: stri
 // ReceiptDraftActions lets an applied receipt show the current evaluated question
 // and submit a draft against the exact revision the person reviewed.
 export interface ReceiptDraftActions {
+  // availability governs reading and sending a retained draft against the
+  // current proposal, independent of whether the historical proposal on
+  // screen is read-only.
+  availability: ActionAvailability;
   readCurrent: () => Promise<Outcome<StudioSnapshot>>;
   send: (revision: string, answer: DecisionSubmission, draft: SubmittedAnswerDraft) => Promise<Outcome<AnswerDecisionsResponseBody> | undefined>;
 }
@@ -291,7 +295,6 @@ interface AnswerReceiptProps {
   decisions?: StudioSnapshot["decisions"];
   compact: boolean;
   disabled: boolean;
-  availability?: ActionAvailability;
   editor?: { key: string; comparison?: boolean; render: (labelledBy: string) => React.ReactNode };
   draftActions?: ReceiptDraftActions;
   onChange: (key: string) => void;
@@ -301,9 +304,9 @@ interface AnswerReceiptProps {
 
 // AnswerReceipt shows accepted words and results after the question is sent.
 export function AnswerReceipt({
-  draftScope, draftRevision, changeID, update, choices, decisions = [], compact, disabled, availability, editor, draftActions, onChange, onOpenChannel, onNavigate,
+  draftScope, draftRevision, changeID, update, choices, decisions = [], compact, disabled, editor, draftActions, onChange, onOpenChannel, onNavigate,
 }: AnswerReceiptProps) {
-  const draftAvailability: ActionAvailability = availability ?? (disabled ? "unavailable" : "available");
+  const draftAvailability: ActionAvailability = draftActions?.availability ?? "unavailable";
   const questionID = useId();
   const editorRef = useRef<HTMLDivElement>(null);
   const receiptRef = useRef<HTMLElement>(null);
@@ -344,7 +347,11 @@ export function AnswerReceipt({
 
   async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer) {
     setKeptNewerDraft(undefined);
-    if (draftAvailability !== "available" && draftActions !== undefined) {
+    if (draftActions === undefined || draftAvailability === "unavailable") {
+      setDraft({ choice, storage, value: saved, check: { state: "unavailable" }, sending: false });
+      return;
+    }
+    if (draftAvailability === "reconnecting") {
       setDraft({
         choice, storage, value: saved, sending: false,
         check: { state: "failed", message: "Check the current proposal once Highbay reconnects." },
@@ -352,10 +359,9 @@ export function AnswerReceipt({
       return;
     }
     const opened: OpenReceiptDraft = { choice, storage, value: saved,
-      check: { state: draftActions === undefined ? "unavailable" : "checking" }, sending: false };
+      check: { state: "checking" }, sending: false };
     setDraft(opened);
-    const current = await draftActions?.readCurrent();
-    if (current === undefined) return;
+    const current = await draftActions.readCurrent();
     if (!current.ok) {
       setDraft((value) => value === opened ? { ...value, check: { state: "failed", message: current.message } } : value);
       return;

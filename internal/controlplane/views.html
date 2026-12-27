@@ -145183,14 +145183,13 @@ choices,
 decisions = [],
 compact,
 disabled,
-availability,
 editor,
 draftActions,
 onChange,
 onOpenChannel,
 onNavigate
 }) {
-let draftAvailability = availability ?? (disabled ? "unavailable" : "available"), questionID = (0, import_react94.useId)(), editorRef = (0, import_react94.useRef)(null), receiptRef = (0, import_react94.useRef)(null), receiptHeading = (0, import_react94.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react94.useState)(!1), [draft, setDraft] = (0, import_react94.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react94.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let draftAvailability = draftActions?.availability ?? "unavailable", questionID = (0, import_react94.useId)(), editorRef = (0, import_react94.useRef)(null), receiptRef = (0, import_react94.useRef)(null), receiptHeading = (0, import_react94.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react94.useState)(!1), [draft, setDraft] = (0, import_react94.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react94.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 (0, import_react94.useLayoutEffect)(() => {
 let opened = editorRef.current;
 if (opened === null) return;
@@ -145200,7 +145199,11 @@ let target = opened.querySelector(
 revealAnswerEditor(opened, target);
 }, [editing]);
 async function openDraft(choice, storage, saved) {
-if (setKeptNewerDraft(void 0), draftAvailability !== "available" && draftActions !== void 0) {
+if (setKeptNewerDraft(void 0), draftActions === void 0 || draftAvailability === "unavailable") {
+setDraft({ choice, storage, value: saved, check: { state: "unavailable" }, sending: !1 });
+return;
+}
+if (draftAvailability === "reconnecting") {
 setDraft({
 choice,
 storage,
@@ -145214,12 +145217,11 @@ let opened = {
 choice,
 storage,
 value: saved,
-check: { state: draftActions === void 0 ? "unavailable" : "checking" },
+check: { state: "checking" },
 sending: !1
 };
 setDraft(opened);
-let current = await draftActions?.readCurrent();
-if (current === void 0) return;
+let current = await draftActions.readCurrent();
 if (!current.ok) {
 setDraft((value) => value === opened ? { ...value, check: { state: "failed", message: current.message } } : value);
 return;
@@ -145688,7 +145690,6 @@ choices: [...receiptChoices.values()],
 decisions: snapshot.decisions,
 compact: nextQuestion !== void 0,
 disabled,
-availability,
 draftActions: receiptDrafts,
 editor: editingAnswer === void 0 ? void 0 : {
 key: editingAnswer,
@@ -147037,6 +147038,7 @@ id: card.change_id,
 proposal: { revision: (successor ?? card).request_revision }
 })
 }, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 ? void 0 : {
+availability: actionAvailability,
 readCurrent: () => request("get_studio_snapshot", {
 change_id: card.change_id,
 request_revision: (successor ?? card).request_revision
@@ -147480,7 +147482,6 @@ draftScope,
 choices: [...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()],
 compact: !1,
 disabled: !0,
-availability: actionAvailability,
 onChange: () => {
 },
 onOpenChannel: askAboutPendingAnswer,
