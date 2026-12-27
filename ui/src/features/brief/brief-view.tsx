@@ -427,19 +427,19 @@ export function BriefView({
   // nothing more, even while a check runs: the Send block says what is next.
   const reachedArchitect = sent || brief.architect_read_at !== undefined || direction !== undefined;
   // A current-commit plan reports its known Architect delivery state rather
-  // than collapsing to "Your request is saved." when Start is also offered.
+  // than "Your request is saved." beside Start. A report outranks a read.
   const planDelivery = delivery?.planning === true && !staleDelivery && delivery.state !== "saved" ? delivery : undefined;
   const deliveryStatus = planDelivery !== undefined
-    ? brief.architect_read_at !== undefined ? "The Architect read this request."
-      : direction !== undefined ? "The Architect reported the scope and outcomes."
+    ? direction !== undefined ? "The Architect reported the scope and outcomes."
+      : brief.architect_read_at !== undefined ? "The Architect read this request."
         : planDelivery.state === "sent" ? "Sent to the Architect for planning."
           : planDelivery.state === "sending" ? "Sending to the Architect for planning."
             : "Saved. Highbay couldn’t confirm that the Architect received this request for planning."
     : (showSavedStatus && !waitsOnCheck) || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved) ||
       delivery?.state === "saved"
       ? "Your request is saved."
-      : brief.architect_read_at !== undefined ? "The Architect read this request."
-        : direction !== undefined ? "The Architect reported the scope and outcomes."
+      : direction !== undefined ? "The Architect reported the scope and outcomes."
+        : brief.architect_read_at !== undefined ? "The Architect read this request."
         : sent ? "Sent to the Architect. It hasn’t been opened yet."
           : importReview !== undefined ? "Your request is saved."
           : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
@@ -452,7 +452,8 @@ export function BriefView({
   // that card, so the request's status says it then.
   const migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check === undefined;
   const planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved;
-  const statusSentence = <p className="stage-subtitle">{deliveryStatus}</p>;
+  // requestStatus follows the submitted request: a block such as the Architect's
+  // report, nothing (null), or the delivery sentence as a string, placed below.
   const requestStatus = blockedByTests && !planningOnFailed ? null
     : planningOnFailed && direction !== undefined ? (architectReport ?? null)
     : architectNeedsStart ? (
@@ -474,14 +475,13 @@ export function BriefView({
       ((continueNotice || (showManualRetry && retryingDelivery)) && !reachedArchitect) ||
       (landedMigrationReady && canStartSaved) ||
       (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ||
-      (planningOnFailed && !reachedArchitect) ? null : statusSentence);
-  // A current plan beside Start states its delivery in the heading's status
-  // line instead of beside the submitted request: the heading takes focus
-  // when the plan is accepted, and the side pane sits below the choices on
-  // narrow screens. requestStatus still decides whether the sentence shows,
-  // so Retry, held, changed-commit and Architect report states keep theirs.
-  const planStatusLeads = planDelivery !== undefined && startBlock && requestStatus === statusSentence;
-  const statusBesideRequest = planStatusLeads ? null : requestStatus;
+      (planningOnFailed && !reachedArchitect) ? null : deliveryStatus);
+  // A current plan beside Start states its delivery under the heading that takes
+  // focus when it is accepted; narrow screens put the request below the choices.
+  // requestStatus still decides whether it shows, as for Retry, holds or a report.
+  const planStatusLeads = planDelivery !== undefined && startBlock && typeof requestStatus === "string";
+  const statusBesideRequest = typeof requestStatus !== "string" ? requestStatus
+    : planStatusLeads ? null : <p className="stage-subtitle">{requestStatus}</p>;
 
   const stage: StageHeading = missedPlanRetry
     ? { text: "The Architect may not have received your request", namesRequest: false }

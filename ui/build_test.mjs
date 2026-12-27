@@ -2605,13 +2605,16 @@ test("Discover views derive manual actions strictly from server brief.actions an
     revision: 1,
     direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
   };
-  const directReportHtml = renderToStaticMarkup(React.createElement(BriefView, {
-    ...baseBriefProps,
-    adoption: undefined,
-    brief: { ...sentBrief, delivery: undefined, outcomes: earlyDirection },
-  }));
-  assert.match(directReportHtml, /The Architect reported the scope and outcomes/);
-  assert.doesNotMatch(directReportHtml, /The Architect read this request|Send to Architect|Retry request delivery/);
+  // The report is stated whether or not the read time was recorded first.
+  for (const architectReadAt of [undefined, sentBrief.submitted_at]) {
+    const directReportHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      adoption: undefined,
+      brief: { ...sentBrief, delivery: undefined, outcomes: earlyDirection, architect_read_at: architectReadAt },
+    }));
+    assert.match(directReportHtml, /The Architect reported the scope and outcomes/, `the report is stated (read at ${architectReadAt})`);
+    assert.doesNotMatch(directReportHtml, /The Architect read this request|Send to Architect|Retry request delivery/);
+  }
 
   const earlyRead = { ...sentBrief, architect_read_at: sentBrief.submitted_at, outcomes: earlyDirection };
   const runningArchitect = { ...idleTeam, roles: [{
@@ -33173,6 +33176,14 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     });
     assert.equal(doc.querySelector(".architect-work") !== null && !doc.body.textContent.includes("The Architect read this request."), true,
       "the Architect's report replaces the read line");
+    // A report recorded on the plan's commit outranks the read time, while the
+    // proposal it describes sits below the choices.
+    await React.act(async () => root.render(WorkspaceBriefStage({
+      ...stageProps, workspaceAdoption: importReview, brief: { ...accepted, architect_read_at: "2026-12-27T10:00:00Z", state: "reading",
+        outcomes: { revision: 2, planned_commit: commit, direction: { system_scope: "Refunds keep caps.", outcomes: ["See the cap."] } } },
+    })));
+    assert.equal(doc.querySelector("h1").nextElementSibling?.textContent, "The Architect reported the scope and outcomes.",
+      "a recorded report outranks the read time");
 
     // The person moved on before the plan was accepted; focus stays there.
     const renderReview = (brief) => React.act(async () => root.render(WorkspaceBriefStage({
