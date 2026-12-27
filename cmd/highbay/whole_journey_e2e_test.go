@@ -347,6 +347,7 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		RunBaselineCheckEndpoint:        transport.RunBaselineCheck(),
 		StartRepositoryBriefEndpoint:    transport.StartRepositoryBrief(),
 		GetBuildEndpoint:                transport.GetBuild(),
+		GetVerificationEndpoint:         transport.GetVerification(),
 		DropBuildEndpoint:               transport.DropBuild(),
 		GetTestFindingsEndpoint:         transport.GetTestFindings(),
 		ListChangesEndpoint:             transport.ListChanges(),
@@ -653,7 +654,7 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 	assert.EqualValues(t, accepted.Commit, acceptedWork.Commit)
 	assert.Equal(t, 3, acceptedWork.Report)
 
-	assert.Empty(t, j.builderOutcome(t, ctx).NextActions, "Highbay owns verification of the checked candidate")
+	j.assertBuilderWaits(t, ctx, "Highbay owns verification of the checked candidate")
 	j.testsCommit = accepted.Commit
 }
 
@@ -773,7 +774,7 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	assert.EqualValues(t, accepted.Commit, acceptedWork.Commit)
 	assert.Equal(t, 4, acceptedWork.Report)
 
-	assert.Empty(t, j.builderOutcome(t, ctx).NextActions, "accepting new tests leaves verification with Highbay")
+	j.assertBuilderWaits(t, ctx, "accepting new tests leaves verification with Highbay")
 
 	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: j.passed.RunID})
 	require.NoError(t, err)

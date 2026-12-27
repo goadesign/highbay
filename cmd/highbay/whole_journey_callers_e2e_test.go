@@ -334,6 +334,59 @@ func (j *wholeJourney) builderOutcome(t *testing.T, ctx context.Context) *genhig
 	return out
 }
 
+// assertBuilderWaits asserts that this Builder has no next action, because
+// Highbay owns verification of the checked candidate. When it has one,
+// logLatestAttempt records what the build reads next.
+func (j *wholeJourney) assertBuilderWaits(t *testing.T, ctx context.Context, why string) {
+	t.Helper()
+	out := j.builderOutcome(t, ctx)
+	if !assert.Empty(t, out.NextActions, why) {
+		j.logLatestAttempt(t, ctx, out.Work.Kind())
+	}
+}
+
+// logLatestAttempt logs what the build reads after the Builder read returned
+// work of kind: the current target's latest verification attempt and, when
+// that attempt failed or stopped with current inputs, its run's typed result.
+// This later read can differ from what the Builder read saw. It logs no
+// summaries, findings or error text, and a failed read never ends the test.
+func (j *wholeJourney) logLatestAttempt(t *testing.T, ctx context.Context, kind genhighbay.BuilderWorkKind) {
+	t.Helper()
+	page, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.changeID})
+	if err != nil {
+		t.Logf("Builder work %s; then the build could not be read", kind)
+		return
+	}
+	var attempt *genhighbay.VerificationAttempt
+	if started, ok := page.Build.AsStarted(); ok && started.TargetProgress != nil &&
+		started.TargetProgress.Verification != nil {
+		attempt = started.TargetProgress.Verification.LatestAttempt
+	}
+	if attempt == nil {
+		t.Logf("Builder work %s; then the current target had no verification attempt", kind)
+		return
+	}
+	t.Logf("Builder work %s; then the latest attempt %d of target %s was run %s, %s, inputs current %t",
+		kind, attempt.Number, attempt.TargetID, attempt.RunID, attempt.State, attempt.InputsCurrent)
+	if !attempt.InputsCurrent || attempt.State != "failed" && attempt.State != "not_completed" {
+		return
+	}
+	run, err := j.user.GetVerification(ctx, &genhighbay.GetVerificationPayload{RunID: attempt.RunID})
+	if err != nil {
+		t.Logf("run %s could not be read", attempt.RunID)
+		return
+	}
+	if stopped, ok := run.State.AsNotCompleted(); ok {
+		t.Logf("run %s did not complete: %s at stage %s", run.RunID, stopped.Kind, stopped.Stage)
+	}
+	if completed, ok := run.State.AsCompleted(); ok {
+		counts := completed.Report.Counts
+		t.Logf("run %s completed: suite failed %t, %d required, %d passed, %d failed, %d not run, %d harness errors",
+			run.RunID, completed.Report.SuiteFailed, counts.Required, counts.Passed, counts.Failed, counts.NotRun,
+			counts.HarnessError)
+	}
+}
+
 // journeyBuilderMaterial returns the assignment on an outcome that allows work.
 func journeyBuilderMaterial(t *testing.T, out *genhighbay.BuilderAssignmentOutcome) *genhighbay.BuilderAssignment {
 	t.Helper()
