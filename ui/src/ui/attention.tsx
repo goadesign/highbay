@@ -181,7 +181,7 @@ export function NeedsYouTray({
           <div className="needs-you-tray-body">
             {reviewCount === 0 && unreadable.length === 0 ? (
               <div className="needs-you-tray-empty">
-                <strong>{disconnected && reload !== undefined ? "No requests in the last update" : "All caught up"}</strong>
+                <strong>{disconnected && reload !== undefined ? "No pending requests when last checked" : "All caught up"}</strong>
                 {disconnected && reload === undefined ? <p>Reconnect to check for new requests.</p> : null}
               </div>
             ) : null}
