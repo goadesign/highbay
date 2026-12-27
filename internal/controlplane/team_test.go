@@ -472,7 +472,7 @@ func (f *teamServiceFixture) CreateTerminalTicket(
 			return state.Role == "builder" && state.Handle == p.AgentHandle &&
 				state.ServiceKey != nil && *state.ServiceKey == *p.ServiceKey
 		}) {
-			return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+			return nil, genhighbay.MakeTerminalUnavailable(errors.New("The terminal selection is no longer valid. Choose an agent again in Agents."))
 		}
 		f.calls = append(f.calls, "ticket:builder/"+*p.ServiceKey)
 	}

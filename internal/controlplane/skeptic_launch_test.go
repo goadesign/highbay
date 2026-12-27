@@ -311,7 +311,7 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 		team.ticketErr = genhighbay.MakeTerminalUnavailable(errors.New("The Skeptic has no live terminal."))
 		team.startRole = func(context.Context, *genhighbay.StartTeamRolePayload) error {
 			setSkeptic("unknown", "unknown", "none", "unconfirmed")
-			return genhighbay.MakeConflict(errors.New("Highbay cannot confirm that the Skeptic stopped. Reconnect the existing session to Project channel if it is available."))
+			return genhighbay.MakeConflict(errors.New("Highbay cannot confirm that the Skeptic stopped. Reconnect the existing Skeptic to Project channel. If you know it exited and left an unused shell, close that terminal in Herdr and retry."))
 		}
 		team.mu.Unlock()
 		setSkeptic("stopped", "ended", "none", "unconfirmed")

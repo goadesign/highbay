@@ -348,15 +348,19 @@ func TestAttachTerminalEnds(t *testing.T) {
 func TestTerminalRefusals(t *testing.T) {
 	t.Run("a ticket for a role without a live terminal", func(t *testing.T) {
 		server, _ := teamServer(t)
+		buildTeam(t, server)
 		_, err := server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
 		assert.Equal(t, "terminal_unavailable", errorName(err))
+		assert.ErrorContains(t, err, "Check its status in Agents")
 	})
 
 	t.Run("a ticket when herdr-core cannot be reached", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		fakes.core.dialErr = errors.New("hc is not installed")
+		buildTeam(t, server)
 		_, err := server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
 		assert.Equal(t, "terminal_unavailable", errorName(err))
+		assert.ErrorContains(t, err, "Check that Herdr is running")
 	})
 
 	t.Run("a ticket while several live terminals carry the agent's labels", func(t *testing.T) {
