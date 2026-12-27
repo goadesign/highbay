@@ -5844,10 +5844,11 @@ Highbay checks a report only in the working copy it was made in. When it
 accepts a report, it keeps two folders open: the copy's folder and the
 folder Git keeps for that copy in the project's `.git/worktrees`. They stay
 open until the report has its verdict, a newer report or the end of the
-build replaces it, or the server stops. Before it checks, carries or records
-the report, Highbay confirms that `.highbay-tests` still opens those
-folders. A folder put at that path in the meantime is never checked or
-written to, even an exact copy with the same `.git` file, branch and files:
+build replaces it, or the server stops. Before it checks or records the
+report, Highbay confirms that `.highbay-tests` still opens those folders. A
+folder put at that path in the meantime and left there is found at the next
+confirmation, even an exact copy with the same `.git` file, branch and files,
+and Highbay records nothing from it:
 
 - If the copy's folder is away from its path while Git still registers it
   there, the verdict is `could_not_run`, with the step to return the folder
@@ -5875,10 +5876,13 @@ its coverage statements, and gives the step to return the copy to
 report again. A report whose earlier check's commands may still run waits
 for the owner to [confirm they stopped](#confirm_check_stopped) instead.
 
-Git itself opens the copy by its path. Highbay confirms the folders just
-before each Git command and writes its own files, such as the index lock,
-through the folders it keeps open. It does not detect a folder swapped in
-between that confirmation and the Git command that follows it.
+Git itself opens the copy and its folder in `.git/worktrees` by their
+paths. Highbay confirms both folders just before each Git command, and
+again after the reads whose paths a verdict names, such as the copy's
+uncommitted files. It writes its own files, such as the generated tests and
+the index lock, through the folders it keeps open. A folder swapped in just
+before one Git command and swapped back before the next confirmation goes
+unnoticed, and that command reads the folder swapped in.
 
 When Highbay cannot confirm that a report's commands stopped, it keeps the
 files they may still use and tries to save `could_not_run` for that report,

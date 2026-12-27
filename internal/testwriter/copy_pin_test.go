@@ -201,6 +201,89 @@ func TestAPinnedCopyWritesItsIndexInTheFolderItHolds(t *testing.T) {
 	assert.Equal(t, before, registrationEntries(t, wc.gitDir), "nothing is written in the copy")
 }
 
+// TestFindingsFromAPinnedCopyNameOnlyTheFoldersItHolds puts a copy of the
+// pinned copy's folder, or of its registration folder, at its path just as
+// Git starts the read whose paths a finding quotes: the status that Facts
+// reads last, and the last index listing that stagedOnlyPaths reads. Git
+// reads the copy at the path, and both readers refuse with ErrCopyReplaced
+// rather than return what it holds. It sets PATH, so it cannot run in
+// parallel.
+func TestFindingsFromAPinnedCopyNameOnlyTheFoldersItHolds(t *testing.T) {
+	realGit, err := exec.LookPath("git")
+	require.NoError(t, err)
+	const shim = `#!/bin/sh
+case "$*" in
+  *"$HIGHBAY_TEST_GIT_SWAP_AT"*)
+    if mkdir "$HIGHBAY_TEST_GIT_SWAPPED" 2>/dev/null; then
+        mv "$HIGHBAY_TEST_GIT_FOLDER" "$HIGHBAY_TEST_GIT_ASIDE" &&
+            cp -Rp "$HIGHBAY_TEST_GIT_ASIDE" "$HIGHBAY_TEST_GIT_FOLDER" &&
+            : > "$HIGHBAY_TEST_GIT_FOLDER/replacement-only.txt" || exit 2
+    fi ;;
+esac
+exec "$HIGHBAY_TEST_GIT" "$@"
+`
+	for _, tc := range []struct {
+		name string
+		// swapAt is part of the one Git command before which the shim swaps
+		// the folder.
+		swapAt string
+		// registration swaps the registration folder rather than the copy's.
+		registration bool
+		// read reads the evidence from pinned, whose HEAD is head.
+		read func(t *testing.T, pinned WorkingCopy, head string) error
+	}{
+		{
+			name:   "the status of a detached copy",
+			swapAt: strings.Join(copyStatusArgs, " "),
+			read: func(t *testing.T, pinned WorkingCopy, _ string) error {
+				_, err := pinned.Facts(t.Context())
+				return err
+			},
+		},
+		{
+			name:         "the staged entries recording would drop",
+			swapAt:       "-z HEAD^{tree} --",
+			registration: true,
+			read: func(t *testing.T, pinned WorkingCopy, head string) error {
+				_, err := stagedOnlyPaths(t.Context(), pinned, head, "HEAD^{tree}")
+				return err
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+			wc, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), "HEAD")
+			require.NoError(t, err)
+			head := runGit(t, wc.Dir(), "rev-parse", "HEAD")
+			writeFiles(t, wc.Dir(), map[string]string{"staged.txt": "staged\n"})
+			runGit(t, wc.Dir(), "add", "--", "staged.txt")
+			runGit(t, wc.Dir(), "checkout", "--quiet", "--detach")
+			pin, err := wc.Pin()
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, pin.Close()) })
+
+			folder := wc.Dir()
+			if tc.registration {
+				folder = wc.gitDir
+			}
+			parent, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			bin := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700))
+			swapped := filepath.Join(parent, "swapped")
+			t.Setenv("HIGHBAY_TEST_GIT", realGit)
+			t.Setenv("HIGHBAY_TEST_GIT_SWAP_AT", tc.swapAt)
+			t.Setenv("HIGHBAY_TEST_GIT_SWAPPED", swapped)
+			t.Setenv("HIGHBAY_TEST_GIT_FOLDER", folder)
+			t.Setenv("HIGHBAY_TEST_GIT_ASIDE", filepath.Join(parent, "aside"))
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			require.ErrorIs(t, tc.read(t, pin.Copy(), head), ErrCopyReplaced)
+			assert.DirExists(t, swapped, "Git started on the copy put at the path")
+		})
+	}
+}
+
 // registrationEntries lists the names in the registration folder dir, in
 // os.ReadDir's sorted order.
 func registrationEntries(t *testing.T, dir string) []string {

@@ -590,7 +590,9 @@ func resetFilesToHead(
 // index; an unmerged path matches neither. Replacing the index would drop those
 // entries, so the caller, holding the index lock, refuses instead. Rename
 // detection is off, so a staged rename keeps both of its paths. Working files
-// are not consulted: they can change at any time.
+// are not consulted: they can change at any time. For a pinned copy, a
+// folder put at the registration's path and still there after the last
+// listing fails the pin's Check, so no path read from it is returned.
 func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, objectEnv ...string) ([]string, error) {
 	fromHead, err := indexChanges(ctx, wc, head)
 	if err != nil || len(fromHead) == 0 {
@@ -598,6 +600,11 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, 
 	}
 	fromTree, err := indexChanges(ctx, wc, treeish, objectEnv...)
 	if err != nil {
+		return nil, err
+	}
+	// The pin was confirmed before each listing; confirm it after the last
+	// one, whose paths the caller's finding names.
+	if err := wc.checkPin(wc.dir); err != nil {
 		return nil, err
 	}
 	differs := make(map[string]bool, len(fromTree))

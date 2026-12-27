@@ -401,7 +401,9 @@ func (w WorkingCopy) readFacts(ctx context.Context) (string, CopyFacts, error) {
 
 // readFactsAndChanges reads what readFacts reads and also returns the copy's
 // whole status, sorted by path, so a reader that needs every change reads
-// status once.
+// status once. For a pinned copy, a folder put at either path and still
+// there when status ends fails the pin's Check, so no fact read from it is
+// returned.
 func (w WorkingCopy) readFactsAndChanges(ctx context.Context) (string, CopyFacts, []CopyPathChange, error) {
 	if err := w.opened(); err != nil {
 		return "", CopyFacts{}, nil, err
@@ -431,6 +433,11 @@ func (w WorkingCopy) readFactsAndChanges(ctx context.Context) (string, CopyFacts
 	}
 	changes, err := w.ChangedPaths(ctx)
 	if err != nil {
+		return "", CopyFacts{}, nil, err
+	}
+	// Status's own confirmation covers the reads before it; confirm after
+	// status too, since findings quote its uncommitted files.
+	if err := w.checkPin(w.dir); err != nil {
 		return "", CopyFacts{}, nil, err
 	}
 	facts.Uncommitted, facts.UncommittedCount = uncommittedEvidence(changes)

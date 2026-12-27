@@ -1385,9 +1385,9 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 
 // TestCarryTesterWorkUncommittedEvalOnTargetAdvance verifies that the
 // assignment read carries uncommitted authored eval/ tests across a target
-// advance, that a report check never moves the tests branch and refuses one
-// without the build's current base, and that refusals never instruct the
-// Tester to "Save" tests.
+// advance, that a report check refuses a tests branch without the build's
+// current base instead of moving it onto that base, and that refusals never
+// instruct the Tester to "Save" tests.
 func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 	t.Parallel()
 	repo := t.TempDir()
@@ -1458,7 +1458,8 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 	assert.Equal(t, "package eval\nconst Added = true\n", string(gotAdded))
 
 	// A report check confirms that the tests branch holds the build's current
-	// base and never moves it: base1 is held, conflictBase is not.
+	// base instead of moving it onto that base: base1 is held, conflictBase is
+	// not.
 	checker := &reportChecker{cp: &ControlPlane{activeWorkspaceDir: repo}}
 	assert.NoError(t, checker.requireReportedTestsBase(t.Context(), nextBuild))
 	movedBuild := buildFile{
