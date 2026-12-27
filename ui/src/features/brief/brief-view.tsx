@@ -228,9 +228,9 @@ export function BriefView({
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
   const noticeID = useId();
-  // When a reread removes the Start or Send button that held focus, focus
-  // moves to the page heading without scrolling, so keyboard users keep their
-  // place on the page.
+  // When a reread removes the Start, Plan change, Refresh or Send button that
+  // held focus, focus moves to the page heading without scrolling, so keyboard
+  // users keep their place on the page.
   const headingRef = useRef<HTMLHeadingElement>(null);
   const recoverFocus = useFocusOnRemoval(headingRef);
   const migrationIntent = check === undefined && scopeRecheck === undefined &&
@@ -776,7 +776,7 @@ export function BriefView({
               startRunsChecks={startRunsChecks} actionAvailability={actionAvailability}
               showRefresh={check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined}
               disabled={disabled} start={start} startProgress={startProgress}
-              startChoiceRequired={startChoiceRequired} sending={sending}
+              startChoiceRequired={startChoiceRequired} sending={sending} recoverFocus={recoverFocus}
               onPlanSaved={planHandler} onRefresh={onRefresh} />
             {landedMigrationReady && onNavigate !== undefined ? (
               <WorkspaceLink variant="quiet" address={{ kind: "change", id: migration.migration_change_id }} onNavigate={onNavigate}>

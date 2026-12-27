@@ -31,17 +31,25 @@ export function resolveFocusFallback(
   heading: HTMLElement | null,
   stage: HTMLElement | null,
   fallbackSelectors: readonly string[] | undefined,
-): { target: HTMLElement | null; usedFallback: boolean } {
-  if (isVisibleTarget(heading)) return { target: heading, usedFallback: false };
-  const target = fallbackTarget(stage, fallbackSelectors);
-  return { target, usedFallback: target !== null };
+): HTMLElement | null {
+  return isVisibleTarget(heading) ? heading : fallbackTarget(stage, fallbackSelectors);
+}
+
+// showsAt reports whether the window shows element, or something inside it,
+// at the point (x, y), rather than chrome drawn over it or nothing at all.
+function showsAt(element: Element, x: number, y: number): boolean {
+  return element.contains(element.ownerDocument.elementFromPoint?.(x, y) ?? null);
 }
 
 // useFocusOnRemoval records focus before React detaches the content. Normal
 // navigation can place focus during the commit before the heading recovers it.
 // Callers whose card can remount or leave the page pass fallbackSelector to
 // name the surviving page's marked recovery destination inside main.
-// A visible control that leaves its card can bring the fallback into view.
+// When the person could see the control that held focus, the destination's
+// first line is brought into view too: nearest scrolls only as far as the
+// page's scroll padding needs, so the top bar and the Agents bar never cover
+// it. A destination whose first line shows, such as the Agents list inside
+// that padding or a tall view, is not moved.
 export function useFocusOnRemoval(heading: RefObject<HTMLElement | null>, fallbackSelector?: string) {
   return useCallback((node: HTMLElement | null) => {
     if (node === null) return;
@@ -50,17 +58,20 @@ export function useFocusOnRemoval(heading: RefObject<HTMLElement | null>, fallba
       const active = doc.activeElement;
       if (active === null || !node.contains(active)) return;
       const stage = fallbackSelector === undefined ? null : node.closest<HTMLElement>("main");
-      const bounds = stage === null ? undefined : active.getBoundingClientRect();
-      const wasInView = bounds !== undefined &&
-        active.contains(doc.elementFromPoint?.(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2) ?? null);
+      const bounds = active.getBoundingClientRect();
+      const wasInView = showsAt(active, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
 
       queueMicrotask(() => {
         const current = doc.activeElement;
         if (active.isConnected || (current !== doc.body && current !== doc.documentElement)) return;
         const selectors = fallbackSelector === undefined ? undefined : [fallbackSelector];
-        const { target, usedFallback } = resolveFocusFallback(heading.current, stage, selectors);
-        if (usedFallback && wasInView) target?.scrollIntoView?.({ block: "nearest" });
-        target?.focus({ preventScroll: true });
+        const target = resolveFocusFallback(heading.current, stage, selectors);
+        if (target === null) return;
+        const start = target.getBoundingClientRect();
+        if (wasInView && !showsAt(target, start.left + start.width / 2, start.top + 1)) {
+          target.scrollIntoView?.({ block: "nearest" });
+        }
+        target.focus({ preventScroll: true });
       });
     };
   }, [heading, fallbackSelector]);

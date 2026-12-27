@@ -47832,9 +47832,10 @@ if (isVisibleTarget(candidate)) return candidate;
 return null;
 }
 function resolveFocusFallback(heading, stage, fallbackSelectors) {
-if (isVisibleTarget(heading)) return { target: heading, usedFallback: !1 };
-let target = fallbackTarget(stage, fallbackSelectors);
-return { target, usedFallback: target !== null };
+return isVisibleTarget(heading) ? heading : fallbackTarget(stage, fallbackSelectors);
+}
+function showsAt(element, x2, y2) {
+return element.contains(element.ownerDocument.elementFromPoint?.(x2, y2) ?? null);
 }
 function useFocusOnRemoval(heading, fallbackSelector) {
 return (0, import_react13.useCallback)((node2) => {
@@ -47842,12 +47843,14 @@ if (node2 !== null)
 return () => {
 let doc = node2.ownerDocument, active = doc.activeElement;
 if (active === null || !node2.contains(active)) return;
-let stage = fallbackSelector === void 0 ? null : node2.closest("main"), bounds = stage === null ? void 0 : active.getBoundingClientRect(), wasInView = bounds !== void 0 && active.contains(doc.elementFromPoint?.(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2) ?? null);
+let stage = fallbackSelector === void 0 ? null : node2.closest("main"), bounds = active.getBoundingClientRect(), wasInView = showsAt(active, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
 queueMicrotask(() => {
 let current = doc.activeElement;
 if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
-let selectors = fallbackSelector === void 0 ? void 0 : [fallbackSelector], { target, usedFallback } = resolveFocusFallback(heading.current, stage, selectors);
-usedFallback && wasInView && target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 });
+let selectors = fallbackSelector === void 0 ? void 0 : [fallbackSelector], target = resolveFocusFallback(heading.current, stage, selectors);
+if (target === null) return;
+let start = target.getBoundingClientRect();
+wasInView && !showsAt(target, start.left + start.width / 2, start.top + 1) && target.scrollIntoView?.({ block: "nearest" }), target.focus({ preventScroll: !0 });
 });
 };
 }, [heading, fallbackSelector]);
@@ -95664,7 +95667,7 @@ heading?.checkVisibility({ visibilityProperty: !0 }) && heading.focus({ preventS
 return workspace.addEventListener("focusout", returnToReading), () => workspace.removeEventListener("focusout", returnToReading);
 }, []), (0, import_react27.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
-let opener = openerRef.current, underlying = remainingHeading.current, fallbackRef = fallbackFocusRef.current, fallbackSelectors = fallbackSelectorsRef.current, fallback = underlying === void 0 && fallbackRef === void 0 && fallbackSelectors === void 0 ? void 0 : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors).target, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
+let opener = openerRef.current, underlying = remainingHeading.current, fallbackRef = fallbackFocusRef.current, fallbackSelectors = fallbackSelectorsRef.current, fallback = underlying === void 0 && fallbackRef === void 0 && fallbackSelectors === void 0 ? void 0 : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors), restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
 if (underlying === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
 let previousFocus = document.activeElement;
 window.requestAnimationFrame(() => {
@@ -128186,6 +128189,7 @@ draft,
 files,
 saving,
 submittingProgress = null,
+uncertainSend,
 disabled,
 message,
 architect,
@@ -128208,7 +128212,7 @@ onWords,
 onFiles,
 onSubmit
 }) {
-let field = (0, import_react38.useId)(), noticeID = startNotice === void 0 ? void 0 : field + "-start", planNoteID = secondaryPlan?.note === void 0 ? void 0 : field + "-plan-note", cueID = field + "-shortcut-cue", input2 = (0, import_react38.useRef)(null), [fileError, setFileError] = (0, import_react38.useState)(null), [shortcutCue, setShortcutCue] = (0, import_react38.useState)(null), pending = draft.attempted, disallowEditing = saving || pending, missingNames = namesNotAttached(draft.fileNames, files), canInteract = !disabled && (pending || draft.words.trim() !== "" && missingNames.length === 0), canSubmit = canInteract && !saving, hasSecondary = !pending && secondaryPlan !== void 0, visibleChoices = pending ? [] : reviewActions !== void 0 ? [...reviewChoiceLabels ?? [], ...secondaryPlan !== void 0 ? [secondaryPlan.label] : []] : secondaryPlan !== void 0 ? [submitLabel, secondaryPlan.label] : [], hasMultipleChoices = visibleChoices.length > 1, canSubmitDirectly = canSubmit && reviewActions === void 0 && !hasMultipleChoices, choiceScope = visibleChoices.join("\n"), activeCue = !saving && canSubmit && hasMultipleChoices && shortcutCue !== null && shortcutCue.scope === choiceScope && shortcutCue.words === draft.words ? "Choose ".concat(disjunctionList.format(visibleChoices), ".") : null, primaryBusy = saving && (pending ? submittingProgress === "check" || submittingProgress === null : submittingProgress !== "plan"), planBusy = saving && submittingProgress === "plan";
+let field = (0, import_react38.useId)(), noticeID = startNotice === void 0 ? void 0 : field + "-start", planNoteID = secondaryPlan?.note === void 0 ? void 0 : field + "-plan-note", cueID = field + "-shortcut-cue", input2 = (0, import_react38.useRef)(null), fieldRef = (0, import_react38.useRef)(null), recoverFocus = useFocusOnRemoval(fieldRef), [fileError, setFileError] = (0, import_react38.useState)(null), [shortcutCue, setShortcutCue] = (0, import_react38.useState)(null), disallowEditing = saving || uncertainSend, missingNames = namesNotAttached(draft.fileNames, files), canInteract = !disabled && (uncertainSend || draft.words.trim() !== "" && missingNames.length === 0), canSubmit = canInteract && !saving, hasSecondary = !uncertainSend && secondaryPlan !== void 0, visibleChoices = uncertainSend ? [] : reviewActions !== void 0 ? [...reviewChoiceLabels ?? [], ...secondaryPlan !== void 0 ? [secondaryPlan.label] : []] : secondaryPlan !== void 0 ? [submitLabel, secondaryPlan.label] : [], hasMultipleChoices = visibleChoices.length > 1, canSubmitDirectly = canSubmit && reviewActions === void 0 && !hasMultipleChoices, choiceScope = visibleChoices.join("\n"), activeCue = !saving && canSubmit && hasMultipleChoices && shortcutCue !== null && shortcutCue.scope === choiceScope && shortcutCue.words === draft.words ? "Choose ".concat(disjunctionList.format(visibleChoices), ".") : null, primaryBusy = saving && (uncertainSend ? submittingProgress === "check" || submittingProgress === null : submittingProgress !== "plan"), planBusy = saving && submittingProgress === "plan", reviewStarting = saving && submittingProgress === "start";
 function addFiles(picked) {
 if (disallowEditing) return;
 let error62 = attachmentError(files, picked);
@@ -128233,6 +128237,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Textarea,
 {
+ref: fieldRef,
 id: field,
 "aria-describedby": [noticeID, activeCue !== null ? cueID : void 0].filter(Boolean).join(" ") || void 0,
 name: "brief",
@@ -128250,7 +128255,7 @@ hasMultipleChoices ? setShortcutCue({ scope: choiceScope, words: draft.words }) 
 }
 }
 ),
-missingNames.length > 0 && !pending ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "brief-file-message", children: [
+missingNames.length > 0 && !uncertainSend ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "brief-file-message", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { role: "status", children: [
 "Attach these files again to include them: ",
 missingNames.join(", "),
@@ -128291,9 +128296,10 @@ addFiles(Array.from(event.currentTarget.files ?? [])), event.currentTarget.value
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Icon, { name: "paperclip" }),
 " Attach files"
 ] }),
-reviewActions === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "brief-submit-actions", children: pending ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+reviewActions === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "brief-submit-actions", children: uncertainSend ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
+ref: recoverFocus,
 type: "submit",
 variant: submitVariant,
 disabled: !canInteract || saving && !primaryBusy,
@@ -128307,6 +128313,7 @@ children: "Check saved request"
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
+ref: recoverFocus,
 type: "button",
 variant: submitVariant,
 disabled: !canInteract || saving && !primaryBusy,
@@ -128323,6 +128330,7 @@ primaryActionKey
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
+ref: recoverFocus,
 type: "button",
 variant: "secondary",
 disabled: !canInteract || saving && !planBusy,
@@ -128339,6 +128347,7 @@ children: secondaryPlan.label
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
+ref: recoverFocus,
 type: "submit",
 variant: submitVariant,
 disabled: !canInteract || saving && !primaryBusy,
@@ -128351,12 +128360,13 @@ primaryActionKey
 ) }) : null
 ] }),
 activeCue === null ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { id: cueID, className: "brief-submit-note brief-shortcut-cue", role: "status", children: activeCue }),
-reviewActions?.(!canSubmit),
+reviewActions?.(!canInteract || saving && !reviewStarting, reviewStarting, recoverFocus),
 reviewActions !== void 0 && hasSecondary ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "brief-plan-under-review", children: [
 secondaryPlan.note === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "brief-submit-note", id: planNoteID, children: secondaryPlan.note }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
+ref: recoverFocus,
 type: "button",
 variant: "secondary",
 disabled: !canInteract || saving && !planBusy,
@@ -128378,7 +128388,7 @@ startNoticeAction
 ] }),
 reviewActions === void 0 && hasSecondary && secondaryPlan.note !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "brief-submit-note", id: planNoteID, children: secondaryPlan.note }) : null,
 submitHint !== void 0 || architect !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "brief-submit-note", children: [submitHint, architect].filter((part) => part !== void 0).join(" \xB7 ") }) : null,
-pending ? null : launchOptions
+uncertainSend ? null : launchOptions
 ] });
 }
 function namesNotAttached(names, files) {
@@ -129225,7 +129235,8 @@ outputOpen,
 onChoose,
 onNavigate,
 onOpenOutput,
-onOpenFiles
+onOpenFiles,
+ref
 }) {
 let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions", keepLabel = total === 1 ? "Keep existing exception" : "Keep existing exceptions", keepBusyLabel = total === 1 ? "Confirming exception\u2026" : "Confirming exceptions\u2026", carded = subjectKind !== void 0, [pressed, setPressed] = (0, import_react46.useState)(null), [expandedOpID, setExpandedOpID] = (0, import_react46.useState)(null), orderedGroups = prioritizeBoundaryGroups(groups, unowned), canCollapse = previewGroups !== void 0 && orderedGroups.length > previewGroups, expanded = expandedOpID === baseline.op_id, visibleGroups = canCollapse && !expanded ? orderedGroups.slice(0, previewGroups) : orderedGroups, hiddenGroups = canCollapse && !expanded ? orderedGroups.slice(previewGroups) : [], hiddenFindings = hiddenGroups.reduce((sum, group) => sum + group.count, 0), unownedLinkedAbove = unowned !== void 0 && visibleGroups.some((group) => group.file === unowned.file), unownedExampleLink = unowned === void 0 || unownedLinkedAbove ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 LinkButton,
@@ -129248,7 +129259,7 @@ onClick: () => {
 setPressed(option), onChoose?.(option);
 }
 });
-return /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("section", { className: "adoption-service adoption-boundary-review", "data-embedded": "true", "aria-label": "Service boundary exceptions", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("section", { ref, className: "adoption-service adoption-boundary-review", "data-embedded": "true", "aria-label": "Service boundary exceptions", children: [
 compactHead ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "boundary-review-summary", children: [
 /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(Badge, { variant: "warning", children: [
 total,
@@ -130323,7 +130334,7 @@ let result = await send2();
 result.ok && host.visit() === visit2 && host.announceStatus("The Architect was notified."), await settleAfterReread(changeID, action2, result, settle2);
 }
 function renderComposer(workspace, pageDisabled, keepImportsAt) {
-let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
+let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, uncertainSend = state.draft.attempted && action !== "submit", launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !uncertainSend && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 "Starting design keeps ",
 keepCount === 1 ? "this boundary exception" : "these ".concat(keepCount, " boundary exceptions"),
 " on commit ",
@@ -130339,7 +130350,7 @@ opID: review.baseline.op_id,
 commit: review.baseline.commit,
 opening: { kind: "list" },
 opener: event.currentTarget
-}), children: "Review affected files" }) : void 0, secondaryPlan = state.draft.attempted || !submission.canPlanAlongside ? void 0 : {
+}), children: "Review affected files" }) : void 0, secondaryPlan = uncertainSend || !submission.canPlanAlongside ? void 0 : {
 label: "Plan change",
 submittingLabel: "Planning\u2026",
 note: review !== void 0 ? review.findings.total === 1 ? "Planning leaves this exception undecided." : "Planning leaves these exceptions undecided." : startNotice !== void 0 ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design.",
@@ -130352,6 +130363,7 @@ draft: state.draft,
 files: state.files,
 saving,
 submittingProgress,
+uncertainSend,
 disabled: disabled || !state.draft.attempted && (host.needsReload() || launch.unavailableRole !== void 0 || blocked),
 architect,
 savingForRepair,
@@ -130365,12 +130377,14 @@ startNotice,
 startNoticeAction,
 submitHint: host.needsReload() && !state.draft.attempted ? "Reload before sending this request." : submitHint,
 reviewChoiceLabels,
-reviewActions: review === void 0 || keepReviewedImports ? void 0 : (inactive) => /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+reviewActions: review === void 0 || keepReviewedImports ? void 0 : (inactive, starting, recoverFocus) => /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 ServiceBoundaryReview,
 {
+ref: recoverFocus,
 review,
 continuingRequest: !1,
 disabled: inactive,
+starting,
 outputOpen: host.adoption.isOutputOpen(review.baseline.op_id),
 onOpenOutput: host.adoption.openOutput,
 onOpenFiles: host.adoption.openAffectedFiles,
@@ -138332,12 +138346,14 @@ start,
 startProgress: startProgress2,
 startChoiceRequired,
 sending,
+recoverFocus,
 onPlanSaved,
 onRefresh
 }) {
 let planNoticeID = (0, import_react75.useId)(), starting = start === "starting", startingPlan = starting && startProgress2 === "plan", exceptions = importExceptionCount === 1 ? "this exception" : "these exceptions", planButton = /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 WorkspaceWriteButton,
 {
+ref: recoverFocus,
 variant: "secondary",
 availability: actionAvailability,
 disabled: start === "held" || startChoiceRequired || starting && !startingPlan || sending,
@@ -138363,7 +138379,7 @@ planButton
 startWithPlan || showRefresh ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "workspace-actions", children: [
 startButton,
 startWithPlan ? planButton : null,
-showRefresh && onRefresh !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { variant: "ghost", disabled: disabled || starting, onClick: onRefresh, children: "Refresh repository status" }) : null
+showRefresh && onRefresh !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { ref: recoverFocus, variant: "ghost", disabled: disabled || starting, onClick: onRefresh, children: "Refresh repository status" }) : null
 ] }) : startButton,
 startWithPlan ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "brief-submit-note", id: planNoticeID, children: startRunsChecks ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design." }) : null
 ] });
@@ -138744,6 +138760,7 @@ start,
 startProgress: startProgress2,
 startChoiceRequired,
 sending,
+recoverFocus,
 onPlanSaved: planHandler,
 onRefresh
 }

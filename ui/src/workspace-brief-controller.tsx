@@ -572,11 +572,17 @@ export function createBriefController(host: BriefControllerHost) {
     const adoption = workspace.adoption;
     const savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== undefined;
     const saving = action !== null;
+    // uncertainSend is true when this draft may already have been sent and
+    // this page has no send of it in flight: after a reopen or a lost reply,
+    // the form checks the saved request instead of sending it again. While
+    // the page's own send waits for its reply, the form keeps the choices as
+    // the person pressed them, with the pressed one busy.
+    const uncertainSend = state.draft.attempted && action !== "submit";
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
     const blocked = adoptionBlocksStart(adoption);
-    const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
+    const review = !uncertainSend && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
     const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
     const plainGo = strategyRepository?.class === "go";
@@ -593,7 +599,7 @@ export function createBriefController(host: BriefControllerHost) {
     // keepNotice says what keeping the exceptions lets Highbay run before
     // design: the dependency check while it has no result, else nothing.
     const keepNotice = designStartNotice(adoption);
-    const startNotice: React.ReactNode = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds
+    const startNotice: React.ReactNode = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds
       ? undefined
       : keepReviewedImports && review !== undefined
         ? <>
@@ -608,7 +614,7 @@ export function createBriefController(host: BriefControllerHost) {
         opening: { kind: "list" }, opener: event.currentTarget,
       })}>Review affected files</LinkButton>
     ) : undefined;
-    const secondaryPlan = state.draft.attempted || !submission.canPlanAlongside ? undefined : {
+    const secondaryPlan = uncertainSend || !submission.canPlanAlongside ? undefined : {
       label: "Plan change",
       submittingLabel: "Planning…",
       note: review !== undefined
@@ -650,6 +656,7 @@ export function createBriefController(host: BriefControllerHost) {
         files={state.files}
         saving={saving}
         submittingProgress={submittingProgress}
+        uncertainSend={uncertainSend}
         disabled={disabled || (!state.draft.attempted && (host.needsReload() || launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         savingForRepair={savingForRepair}
@@ -663,8 +670,9 @@ export function createBriefController(host: BriefControllerHost) {
         startNoticeAction={startNoticeAction}
         submitHint={host.needsReload() && !state.draft.attempted ? "Reload before sending this request." : submitHint}
         reviewChoiceLabels={reviewChoiceLabels}
-        reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive) => (
-          <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}
+        reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive, starting, recoverFocus) => (
+          <ServiceBoundaryReview ref={recoverFocus} review={review} continuingRequest={false} disabled={inactive}
+            starting={starting}
             outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
             onOpenOutput={host.adoption.openOutput} onOpenFiles={host.adoption.openAffectedFiles}
             onChoose={(strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id }, "start")} />

@@ -44,7 +44,7 @@ function prioritizeBoundaryGroups(
 // to accept exceptions before inspecting them.
 export function ServiceBoundaryReview({
   review, continuingRequest, subjectKind, omitHeading = false, omitCommit = false, statusLine, leadInspect = false,
-  previewGroups, disabled, starting = false, outputOpen, onChoose, onNavigate, onOpenOutput, onOpenFiles,
+  previewGroups, disabled, starting = false, outputOpen, onChoose, onNavigate, onOpenOutput, onOpenFiles, ref,
 }: {
   review: BoundaryReview;
   continuingRequest: boolean;
@@ -71,6 +71,9 @@ export function ServiceBoundaryReview({
   onNavigate?: (address: WorkspaceAddress) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenFiles: (selection: AffectedFilesSelection) => void;
+  // ref goes on the review's section, so a caller can recover focus that was
+  // inside the review when the review leaves the page.
+  ref?: React.Ref<HTMLElement>;
 }) {
   const { baseline, findings: { total, groups, migration } } = review;
   // A migration assigns each repair to the service that owns its file, so a
@@ -112,7 +115,7 @@ export function ServiceBoundaryReview({
     },
   });
   return (
-    <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
+    <section ref={ref} className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       {compactHead ? (
         <div className="boundary-review-summary">
           <Badge variant="warning">

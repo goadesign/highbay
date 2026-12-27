@@ -205,7 +205,7 @@ function workBriefPage() {
     setItem: (key, value) => stored.set(key, value),
   } };
   vm.runInNewContext(briefControllerSource, {
-    module, exports: module.exports, window, document: { getElementById: () => null }, crypto: webcrypto,
+    module, exports: module.exports, window, document: { getElementById: () => null }, crypto: webcrypto, queueMicrotask,
     require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
   });
   const { codex, cursor, claude } = briefAgents;
@@ -32584,11 +32584,20 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
   // The first-use composer: each case sets the draft it types and mounts the step it needs.
   let currentAdoption = { repository: goaGolden, next_action: "run_baseline" };
   const calls = [];
+  // holdNextReply makes the next request wait until the case releases it,
+  // with the given reply or else the accepted one, so a case sees the form
+  // while its send is in flight.
+  const heldReplies = [];
+  const holdNextReply = () => {
+    let release;
+    heldReplies.push(new Promise((resolve) => { release = resolve; }));
+    return release;
+  };
   const ctrl = controllerWith({
     getAdoption: () => currentAdoption,
     request: async (operation, payload) => {
       calls.push({ operation, payload });
-      return {
+      const accepted = {
         ok: true,
         result: {
           change_id: "chg-plan-1",
@@ -32599,6 +32608,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
           delivery: { commit, state: "sent", planning: payload.progress === "plan" },
         },
       };
+      return heldReplies.length === 0 ? accepted : heldReplies.shift().then((reply) => reply ?? accepted);
     },
   });
   const ws = (adoption, extra = {}) => ({ ...baseWorkspace, adoption, designing: [], migration: undefined, test_repair: undefined, ...extra });
@@ -32746,6 +32756,71 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       "Start designing mounts to the left of right-anchored Plan change");
     assert.equal(startBtnAfter.type, "button", "Start designing is not an implicit default form submit when two choices exist");
     assert.equal(planBtnAfter.type, "button", "Plan change is explicit type=button when two choices exist");
+
+    // A send in flight has saved its attempted marker, yet the form keeps the
+    // choices as pressed: the pressed one keeps its node, focus and busy
+    // state, and Check saved request waits for a reopen or a lost reply.
+    const settle = (release, reply) => React.act(async () => {
+      release(reply);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const pressHeld = async (adoption, label) => {
+      // Typing through the form saves the draft, as a reopen needs.
+      typeDraft("");
+      renderEl(adoption).props.onWords("Add instant refund caps.");
+      await mountComposer(adoption);
+      const pressed = buttonNamed(label);
+      assert.ok(pressed !== undefined, `${label} is offered`);
+      pressed.focus();
+      const release = holdNextReply();
+      await clickSending(label);
+      try {
+        assert.equal(ctrl.state.draft.attempted, true, `${label}: the attempted marker is set before the reply`);
+        await mountComposer(adoption);
+        assert.equal(pressed.isConnected && doc.activeElement === pressed && pressed.getAttribute("aria-busy") === "true", true,
+          `${label}: keeps its node, focus and busy state while its send is in flight`);
+        assert.equal(buttonNamed("Check saved request") === undefined, true,
+          `${label}: a send in flight is not offered as Check saved request`);
+      } catch (error) {
+        // Settle the held send so later cases start without it.
+        await settle(release);
+        throw error;
+      }
+      return { pressed, release };
+    };
+    const sendRequest = { repository: goaGolden, next_action: "send_request", baseline };
+    for (const [adoption, label, waiting] of [
+      [sendRequest, "Plan change", "Start designing"],
+      [sendRequest, "Start designing", "Plan change"],
+      [importReview, "Keep and start design", "Fix imports first"],
+      [importReview, "Plan change", "Keep and start design"],
+    ]) {
+      const { release } = await pressHeld(adoption, label);
+      assert.equal(buttonNamed(waiting)?.disabled, true, `${label}: ${waiting} waits while the send is in flight`);
+      await settle(release);
+      assert.equal(ctrl.state.draft.attempted, false, `${label}: the accepted send clears the draft`);
+    }
+
+    // A lost reply keeps the words and offers Check saved request, here and
+    // after a reopen, without sending again. Focus moves from the pressed
+    // choice to the request field, never to another action.
+    for (const [adoption, label] of [[sendRequest, "Plan change"], [importReview, "Keep and start design"]]) {
+      const { pressed, release } = await pressHeld(adoption, label);
+      const sends = calls.length;
+      await settle(release, { ok: false, kind: "network", status: 0, message: "The Highbay server did not answer." });
+      await mountComposer(adoption);
+      await new Promise((resolve) => queueMicrotask(resolve));
+      const field = doc.querySelector('textarea[name="brief"]');
+      assert.equal(pressed.isConnected, false, `${label}: a lost reply replaces the pressed choice`);
+      assert.ok(buttonNamed("Check saved request") !== undefined, `${label}: a lost reply offers Check saved request`);
+      assert.equal(field.value, "Add instant refund caps.", `${label}: a lost reply keeps the words`);
+      assert.equal(doc.activeElement === field, true, `${label}: focus moves from the replaced choice to the request field`);
+      assert.equal(calls.length, sends, `${label}: a lost reply sends nothing again`);
+      await React.act(async () => root.render(controllerWith({ getAdoption: () => currentAdoption })
+        .renderComposer(ws(adoption), false)));
+      assert.ok(buttonNamed("Check saved request") !== undefined,
+        `${label}: a reopened page offers Check saved request for the lost reply`);
+    }
   });
 
   await t.test("Cmd/Ctrl+Enter names the visible choices instead of choosing one", async () => {
@@ -33050,5 +33125,98 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     await renderStage(retryBrief(true, true, "sent"));
     await new Promise((r) => queueMicrotask(r));
     assert.equal(doc.activeElement === startBtnB, true, "settling Retry leaves focus alone when user moved elsewhere");
+  });
+
+  await t.test("an accepted Plan change returns focus to the heading, never to a Start choice", async () => {
+    const planning = new Map([["chg-saved", { step: "start", progress: "plan", pending: true, error: null }]]);
+    const accepted = retryBrief(true, true, "sent");
+    for (const [placement, workspaceAdoption] of [
+      ["beside Start designing", stageProps.workspaceAdoption],
+      ["under an import review", importReview],
+    ]) {
+      const renderStage = (brief, requestActions = new Map()) => React.act(async () => root.render(WorkspaceBriefStage({
+        ...stageProps, brief, workspaceAdoption, requestActions,
+      })));
+      // Plan change keeps focus while busy; the accepted plan removes it, and
+      // focus moves to the page heading.
+      await renderStage(stageProps.brief);
+      const plan = buttonNamed("Plan change");
+      assert.ok(plan !== undefined, `${placement}: the saved request offers Plan change`);
+      plan.focus();
+      await renderStage(stageProps.brief, planning);
+      assert.equal(doc.activeElement === plan && plan.getAttribute("aria-busy") === "true", true,
+        `${placement}: the pressed Plan change stays focused while busy`);
+      await renderStage(accepted);
+      await new Promise((r) => queueMicrotask(r));
+      assert.equal(plan.isConnected, false, `${placement}: the accepted plan removes Plan change`);
+      assert.equal(doc.activeElement === doc.querySelector("h1"), true,
+        `${placement}: focus moves from the removed Plan change to the page heading`);
+    }
+
+    // The person moved on before the plan was accepted; focus stays there.
+    const renderReview = (brief) => React.act(async () => root.render(WorkspaceBriefStage({
+      ...stageProps, brief, workspaceAdoption: importReview,
+    })));
+    await renderReview(stageProps.brief);
+    buttonNamed("Plan change").focus();
+    const files = buttonNamed("Review affected files");
+    files.focus();
+    await renderReview(accepted);
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(files.isConnected && doc.activeElement === files, true,
+      "an accepted plan leaves focus where the person moved it");
+
+    // Refresh repository status hands focus to the heading when the next
+    // repository state removes it.
+    const renderImports = (workspaceAdoption) => React.act(async () => root.render(WorkspaceBriefStage({
+      ...stageProps, workspaceAdoption,
+    })));
+    await renderImports({ repository: goaGolden, next_action: "retry_service_imports", baseline });
+    const refresh = buttonNamed("Refresh repository status");
+    assert.ok(refresh !== undefined, "a failed import check offers Refresh repository status");
+    refresh.focus();
+    await renderImports({ repository: goaGolden, next_action: "checking_service_imports", baseline });
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(refresh.isConnected === false && doc.activeElement === doc.querySelector("h1"), true,
+      "focus moves from the removed Refresh repository status to the page heading");
+
+    // When the pressed Plan change showed, a heading whose first line does not
+    // show is scrolled into view; a heading that shows, or a Plan change the
+    // person had scrolled away from, scrolls nothing. The window below shows
+    // rows 56 to 410, under a top bar.
+    const renderPlain = (brief) => React.act(async () => root.render(WorkspaceBriefStage({ ...stageProps, brief })));
+    const scrolls = [];
+    const scrollIntoView = dom.window.HTMLElement.prototype.scrollIntoView;
+    dom.window.HTMLElement.prototype.scrollIntoView = function (options) { scrolls.push(`${this.tagName} ${options?.block}`); };
+    const place = (element, top) => {
+      element.getBoundingClientRect = () => ({ left: 0, top, width: 200, height: 30, right: 200, bottom: top + 30 });
+    };
+    try {
+      for (const [name, planTop, headingTop, expected] of [
+        ["a heading hidden above the top bar", 300, -139, ["H1 nearest"]],
+        ["a heading in view", 300, 120, []],
+        ["a Plan change scrolled out of view", 900, -139, []],
+      ]) {
+        scrolls.length = 0;
+        await renderPlain(stageProps.brief);
+        const plan = buttonNamed("Plan change");
+        const heading = doc.querySelector("h1");
+        place(plan, planTop);
+        place(heading, headingTop);
+        doc.elementFromPoint = (x, y) => y < 56 || y >= 410 ? null
+          : [plan, heading].find((element) => {
+            const box = element.getBoundingClientRect();
+            return y >= box.top && y < box.bottom;
+          }) ?? doc.body;
+        plan.focus();
+        await renderPlain(accepted);
+        await new Promise((r) => queueMicrotask(r));
+        assert.equal(doc.activeElement === heading, true, `${name}: focus moves to the heading`);
+        assert.deepEqual(scrolls, expected, `${name}: scrolls`);
+      }
+    } finally {
+      dom.window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+      delete doc.elementFromPoint;
+    }
   });
 });

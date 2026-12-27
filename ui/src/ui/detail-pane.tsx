@@ -188,7 +188,7 @@ export function DetailPane({
       const fallbackSelectors = fallbackSelectorsRef.current;
       const fallback = underlying === undefined && fallbackRef === undefined && fallbackSelectors === undefined
         ? undefined
-        : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors).target;
+        : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors);
       const restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
       // Closing Details releases the slot before React reveals Agents.
       // Restore only after the opener is visible and focus still belongs

@@ -70,6 +70,10 @@ export interface BriefStartActionsProps {
   startProgress?: SavedBriefProgress;
   startChoiceRequired: boolean;
   sending: boolean;
+  // recoverFocus is BriefView's focus recovery: when an accepted plan or a
+  // reread removes Plan change or Refresh while it holds focus, focus moves
+  // to the page heading, unless the person has moved on.
+  recoverFocus: (node: HTMLElement | null) => (() => void) | void;
   onPlanSaved?: () => void;
   onRefresh?: () => void;
 }
@@ -89,6 +93,7 @@ export function BriefStartActions({
   startProgress,
   startChoiceRequired,
   sending,
+  recoverFocus,
   onPlanSaved,
   onRefresh,
 }: BriefStartActionsProps) {
@@ -97,7 +102,7 @@ export function BriefStartActions({
   const startingPlan = starting && startProgress === "plan";
   const exceptions = importExceptionCount === 1 ? "this exception" : "these exceptions";
   const planButton = (
-    <WorkspaceWriteButton key="plan" variant="secondary" availability={actionAvailability}
+    <WorkspaceWriteButton key="plan" ref={recoverFocus} variant="secondary" availability={actionAvailability}
       disabled={start === "held" || startChoiceRequired || (starting && !startingPlan) || sending}
       busy={startingPlan} busyLabel="Planning…"
       aria-describedby={planNoticeID}
@@ -128,7 +133,7 @@ export function BriefStartActions({
           {startButton}
           {startWithPlan ? planButton : null}
           {showRefresh && onRefresh !== undefined ? (
-            <Button variant="ghost" disabled={disabled || starting} onClick={onRefresh}>
+            <Button ref={recoverFocus} variant="ghost" disabled={disabled || starting} onClick={onRefresh}>
               Refresh repository status
             </Button>
           ) : null}
