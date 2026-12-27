@@ -7810,14 +7810,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     state: "proposal", action: "start", delivery: movedProposal.delivery,
   };
   const draftedSnapshot = {
-    subject_kind: "proposal", skeptic_status: "pending", repository_document_commit: startCommit,
-  };
-  const reviewedSnapshot = {
-    subject_kind: "proposal", skeptic_status: "reviewed", repository_document_commit: startCommit,
+    subject_kind: "proposal", repository_document_commit: startCommit,
   };
   const agreedSnapshot = {
-    subject_kind: "confirmed", skeptic_status: "reviewed", repository_document_commit: startCommit,
+    subject_kind: "confirmed", repository_document_commit: startCommit,
   };
+  const startShort = startCommit.slice(0, 7);
   for (const [label, adoption, savedChoices, disabledBtn, expectedCopy, expectedService] of [
     [
       "serving entry point omits earlier service",
@@ -7860,8 +7858,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     });
     const html = renderToStaticMarkup(el);
     assert.match(html, expectedCopy, label);
-    assert.match(html, /The code changed since this proposal was drafted\./, `${label}: drafted copy without false reviewed claim`);
-    assert.doesNotMatch(html, /was reviewed|role="alert"|ui-alert|Agreeing builds/, `${label}: no duplicate alert, false reviewed claim, or build promise`);
+    assert.match(html, new RegExp(`This proposal is based on a different commit\\.[\\s\\S]*from commit <code title="${startCommit}">${startShort}<\\/code>`),
+      `${label}: neutral commit-basis heading and shown commit`);
+    assert.doesNotMatch(html, /changed since|was reviewed|role="alert"|ui-alert|Agreeing builds/,
+      `${label}: no time/file inference, false reviewed claim, duplicate alert, or build promise`);
     const btn = findButton(el, "Start update for current code");
     assert.equal(btn?.props.variant, "secondary", `${label}: secondary when proposal keeps its own primary action`);
     assert.equal(Boolean(btn?.props.disabled), disabledBtn, `${label}: button disabled state`);
@@ -7870,24 +7870,72 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assertStartCall(calls.pop(), "chg-prop", migrationCommit, expectedService, undefined, "start");
     }
   }
-  // Heading matches the shown revision's real status: reviewed, drafted, or agreed.
-  // After Start updates brief.delivery.commit before a new revision exists,
-  // snapshot.repository_document_commit still proves the shown revision's base.
-  const reviewedHtml = renderToStaticMarkup(WorkspaceProposalCommitStart({
-    brief: { ...movedProposalBrief, delivery: { ...movedProposal.delivery, commit: migrationCommit } },
-    snapshot: reviewedSnapshot, leadAction: false, workspaceAdoption: firstUseOnMigration,
+  // Only snapshot.repository_document_commit establishes the saved design's
+  // repository basis; Changes-tab base_commit alone never triggers the notice.
+  const comparisonOnlySnapshot = WorkspaceProposalCommitStart({
+    brief: { ...movedProposalBrief, action: "none" },
+    snapshot: { subject_kind: "proposal", base_commit: startCommit }, leadAction: false,
+    workspaceAdoption: { ...firstUseOnMigration, next_action: "fix_tests" },
     adoption: briefStageProps.adoption, actionAvailability: "available", requestActions: new Map(),
     savedServiceChoices: {}, onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
-  }));
-  assert.match(reviewedHtml, /The code changed since this proposal was reviewed\./);
+  });
+  assert.equal(comparisonOnlySnapshot, null, "base_commit alone without repository_document_commit emits no notice");
+  // After Start updates brief.delivery.commit to commit B while rev 1 from A is
+  // still in view (next_action=send_request, action=none), the notice stays
+  // visible across refresh and names which commit is in view with no Start button.
+  const startedOnCurrentBrief = {
+    ...movedProposalBrief, action: "none",
+    delivery: { ...movedProposal.delivery, commit: migrationCommit, state: "sent", planning: false },
+  };
+  for (const [label, snap, briefState, expectedCopy] of [
+    [
+      "proposal after Start on current checkout (sent)",
+      draftedSnapshot,
+      startedOnCurrentBrief,
+      new RegExp(`This proposal is based on a different commit\\.[\\s\\S]*An update for the current checkout has started\\. This view still shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code> until a newer revision is ready\\.`),
+    ],
+    [
+      "agreed design after Start on current checkout (sent)",
+      agreedSnapshot,
+      startedOnCurrentBrief,
+      new RegExp(`This agreed design is based on a different commit\\.[\\s\\S]*An update for the current checkout has started\\. This view still shows the agreed design from commit <code title="${startCommit}">${startShort}<\\/code> until you agree to a newer revision\\.`),
+    ],
+    [
+      "proposal while Start notice is sending",
+      draftedSnapshot,
+      { ...startedOnCurrentBrief, delivery: { ...startedOnCurrentBrief.delivery, state: "sending" } },
+      new RegExp(`Starting an update for the current checkout\\. This view still shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code>`),
+    ],
+    [
+      "proposal when Start notice needs retry",
+      draftedSnapshot,
+      { ...startedOnCurrentBrief, delivery: { ...startedOnCurrentBrief.delivery, state: "retry" } },
+      new RegExp(`Highbay could not confirm the update notice for the current checkout\\. This view still shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code>`),
+    ],
+    [
+      "proposal on different commit without active Start",
+      draftedSnapshot,
+      { ...movedProposalBrief, action: "none" },
+      new RegExp(`This view shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code> while the repository is on another checkout\\.`),
+    ],
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceProposalCommitStart({
+      brief: briefState, snapshot: snap, leadAction: false, workspaceAdoption: firstUseOnMigration,
+      adoption: briefStageProps.adoption, actionAvailability: "available", requestActions: new Map(),
+      savedServiceChoices: {}, onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
+    }));
+    assert.match(html, expectedCopy, label);
+    assert.doesNotMatch(html, /Start update for current code|Open in Work|changed since|role="alert"|ui-alert/,
+      `${label}: informational context only, no Start button or duplicate alert`);
+  }
   const afterStartSameCommit = WorkspaceProposalCommitStart({
-    brief: { ...movedProposalBrief, action: "none", delivery: { ...movedProposal.delivery, commit: migrationCommit } },
+    brief: startedOnCurrentBrief,
     snapshot: { ...draftedSnapshot, repository_document_commit: migrationCommit }, leadAction: false,
     workspaceAdoption: { ...firstUseOnMigration, next_action: "fix_tests" },
     adoption: briefStageProps.adoption, actionAvailability: "available", requestActions: new Map(),
     savedServiceChoices: {}, onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
   });
-  assert.equal(afterStartSameCommit, null, "unchanged snapshot base commit emits no code-changed notice when action=none");
+  assert.equal(afterStartSameCommit, null, "matching repository_document_commit emits no notice when action=none");
   const boundaryCommitAdoption = {
     ...firstUseOnMigration,
     next_action: "review_service_imports",
@@ -7925,7 +7973,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ],
     [
       "stopped check (confirm)",
-      reviewedSnapshot,
+      draftedSnapshot,
       {
         ...firstUseOnMigration, next_action: "confirm_check_stopped",
         unconfirmed_check: { op_id: "op-stop", check: "baseline", commit: migrationCommit, accepts_requests: false, message: "Baseline tests did not confirm stopping." },
@@ -7935,7 +7983,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ],
     [
       "stopped check (restart)",
-      reviewedSnapshot,
+      draftedSnapshot,
       {
         ...firstUseOnMigration, next_action: "restart_check",
         baseline: { op_id: "op-stopped", commit: migrationCommit, state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." },
@@ -7958,7 +8006,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ],
     [
       "boundaries review",
-      reviewedSnapshot,
+      draftedSnapshot,
       boundaryCommitAdoption,
       /Next in Work: Review boundaries\./,
       /Fix imports first[\s\S]*Keep and describe a change[\s\S]*Review affected files[\s\S]*View check output/,
@@ -7973,7 +8021,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     });
     const html = renderToStaticMarkup(el);
     assert.match(html, expectedStep, `${label}: reuses Work's exact step label`);
-    assert.doesNotMatch(html, /Start update for current code|once the check finishes/, `${label}: never offers Start or promises check success`);
+    assert.match(html, new RegExp(`from commit <code title="${startCommit}">${startShort}<\\/code>`),
+      `${label}: identifies which commit is in view`);
+    assert.doesNotMatch(html, /Start update for current code|once the check finishes|changed since/,
+      `${label}: never offers Start, promises check success, or infers changes`);
     const link = findLink(el, "Open in Work");
     assert.ok(link !== undefined, `${label}: links directly to Work`);
     const workDestHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -7987,7 +8038,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // secondary when leadAction is false, and leads as primary when true.
   for (const [leadAction, expectedVariant] of [[false, "secondary"], [true, "primary"]]) {
     const boundaryHtml = renderToStaticMarkup(WorkspaceProposalCommitStart({
-      brief: movedProposalBrief, snapshot: reviewedSnapshot, leadAction,
+      brief: movedProposalBrief, snapshot: draftedSnapshot, leadAction,
       workspaceAdoption: boundaryCommitAdoption, adoption: briefStageProps.adoption,
       actionAvailability: "available", requestActions: new Map(), savedServiceChoices: {},
       onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
@@ -8033,7 +8084,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       address: { kind: "change", id: "chg-prop", proposal: proposalAddr },
       workspace: { ...stageBase.workspace, ...workspaceOverrides },
       selected: {
-        brief: movedProposalBrief,
+        brief: extraSelected.brief ?? movedProposalBrief,
+        newerProposal: extraSelected.newerProposal,
         card: snapshotOverrides.subject_kind === "confirmed" ? { ...proposalCard, status: "confirmed" } : proposalCard,
         design: {
           revision: proposalCard,
@@ -8046,16 +8098,37 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // Ready proposal keeps Agree and build as the single visible primary action; commit update is secondary.
   const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } });
   const visibleReadyHtml = readyProposalHtml.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
-  assert.match(visibleReadyHtml, /The code changed since this proposal was reviewed\./);
+  assert.match(visibleReadyHtml, /This proposal is based on a different commit\./);
   assert.match(visibleReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Start update for current code/);
   assert.match(visibleReadyHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Agree and build/);
   assert.equal([...visibleReadyHtml.matchAll(/data-primary-action="true"/g)].length, 1,
     "ready proposal with commit update renders exactly one visible primary button");
+  // After Start on commit B while rev 1 from A is still shown (across refresh),
+  // ProposalView shows the commit context once without duplicating ProposalVersionNotice.
+  const startedStageHtml = renderMovedStage(
+    { revision: "rev-1" },
+    { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+    {},
+    { brief: startedOnCurrentBrief },
+  );
+  assert.equal([...startedStageHtml.matchAll(/This proposal is based on a different commit\./g)].length, 1,
+    "post-Start proposal stage renders commit context exactly once");
+  assert.match(startedStageHtml, new RegExp(`An update for the current checkout has started\\. This view still shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code>`));
+  assert.doesNotMatch(startedStageHtml, /Start update for current code/);
+  // Once a newer revision arrives, ProposalVersionNotice replaces commit context (no duplicate).
+  const supersededStageHtml = renderMovedStage(
+    { revision: "rev-1" },
+    {},
+    {},
+    { brief: startedOnCurrentBrief, newerProposal: "rev-2" },
+  );
+  assert.doesNotMatch(supersededStageHtml, /This proposal is based on a different commit\./,
+    "newerProposal hides commit-basis card so ProposalVersionNotice is not duplicated");
   // Blocked proposal with no remaining user action promotes Start update for current code to primary.
   const blockedProposalHtml = renderMovedStage({ revision: "rev-1" }, {
     agreement: { state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
   });
-  assert.match(blockedProposalHtml, /The code changed since this proposal was drafted\./);
+  assert.match(blockedProposalHtml, /This proposal is based on a different commit\./);
   assert.match(blockedProposalHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Start update for current code/);
   // Historical saved bookmark of an open proposal still omits commit Start.
   assert.equal(renderMovedStage({ revision: "rev-1", saved: true }).includes("Start update for current code"), false,
@@ -8067,7 +8140,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     { subject_kind: "confirmed" },
     { ready_agreements: [{ change_id: "chg-prop", request_revision: "rev-1" }] },
   );
-  assert.match(confirmedReadyHtml, /The code changed since this design was agreed\./);
+  assert.match(confirmedReadyHtml, /This agreed design is based on a different commit\./);
   assert.match(confirmedReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Start update for current code/);
   const confirmedBlockedHtml = renderMovedStage(
     { revision: "rev-1", saved: true, design: { kind: "overview" } },
@@ -8075,6 +8148,17 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     { ready_agreements: [] },
   );
   assert.match(confirmedBlockedHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Start update for current code/);
+  // Confirmed agreement after Start on commit B still identifies commit A across refresh, once.
+  const confirmedStartedHtml = renderMovedStage(
+    { revision: "rev-1", saved: true, design: { kind: "overview" } },
+    { subject_kind: "confirmed" },
+    { ready_agreements: [] },
+    { brief: startedOnCurrentBrief },
+  );
+  assert.equal([...confirmedStartedHtml.matchAll(/This agreed design is based on a different commit\./g)].length, 1,
+    "post-Start confirmed stage renders commit context exactly once");
+  assert.match(confirmedStartedHtml, new RegExp(`An update for the current checkout has started\\. This view still shows the agreed design from commit <code title="${startCommit}">${startShort}<\\/code>`));
+  assert.doesNotMatch(confirmedStartedHtml, /Start update for current code/);
 
   // Post-merge saved or planned brief (SubmittedBrief.scope_recheck) starts
   // without setup checks or strategy and distinguishes obsolete preferences.
