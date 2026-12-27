@@ -721,6 +721,13 @@ type ExportAgreedDesignViewRequestBody struct {
 	Presentation *string `form:"presentation,omitempty" json:"presentation,omitempty" xml:"presentation,omitempty"`
 }
 
+// RetryDesignReviewRequestBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP request body.
+type RetryDesignReviewRequestBody struct {
+	// Exact proposal revision shown with the retry offer.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+}
+
 // SubmitDesignReviewRequestBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP request body.
 type SubmitDesignReviewRequestBody struct {
@@ -2435,8 +2442,9 @@ type GetWorkspaceResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -3423,8 +3431,9 @@ type DeferProposalResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -3795,8 +3804,9 @@ type SetAsideChangeResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -3873,8 +3883,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Accepted briefs and changes being designed or reviewed, newest original
 	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including deferred proposals, newest
-	// original brief submission first, with ties by change ID.
+	// Proposals available for agreement, including explicit review waivers and
+	// deferred proposals, newest original brief submission first, with ties by
+	// change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -4208,8 +4219,13 @@ type GetStudioSnapshotResponseBody struct {
 	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
-	// Skeptic review state for this revision.
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
+	// How the owner can recover the current proposal's incomplete review,
+	// including while other conditions block Agreement.
+	ReviewRecovery *ReviewRecoveryResponseBody `form:"review_recovery,omitempty" json:"review_recovery,omitempty" xml:"review_recovery,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -15894,6 +15910,80 @@ type GetSkepticAssignmentForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RetryDesignReviewConflictResponseBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP response body for the "conflict" error.
+type RetryDesignReviewConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryDesignReviewUnprocessableResponseBody is the type of the "highbay"
+// service "retry_design_review" endpoint HTTP response body for the
+// "unprocessable" error.
+type RetryDesignReviewUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryDesignReviewTeamUnavailableResponseBody is the type of the "highbay"
+// service "retry_design_review" endpoint HTTP response body for the
+// "team_unavailable" error.
+type RetryDesignReviewTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryDesignReviewForbiddenResponseBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP response body for the "forbidden" error.
+type RetryDesignReviewForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // SubmitDesignReviewNotFoundResponseBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP response body for the "not_found" error.
 type SubmitDesignReviewNotFoundResponseBody struct {
@@ -18120,6 +18210,9 @@ type TeamRoleStateResponseBody struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability string `form:"availability" json:"availability" xml:"availability"`
+	// Whether a registered Skeptic can receive review notices in Project channel.
+	// Absent for other roles.
+	ReviewDelivery *string `form:"review_delivery,omitempty" json:"review_delivery,omitempty" xml:"review_delivery,omitempty"`
 	// Whether a running managed role finished its first assigned turn before
 	// making an admitted Highbay tool call. A later tool call clears this
 	// observation.
@@ -18889,7 +18982,10 @@ type WorkspaceChangeResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// The owner's choice to review this exact proposed revision later, when saved.
+	// How to recover the incomplete review for the exact proposal at
+	// request_revision.
+	ReviewRecovery *ReviewRecoveryResponseBody `form:"review_recovery,omitempty" json:"review_recovery,omitempty" xml:"review_recovery,omitempty"`
+	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
@@ -18897,11 +18993,32 @@ type WorkspaceChangeResponseBody struct {
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
+// ReviewRecoveryResponseBody is used to define fields on response body types.
+type ReviewRecoveryResponseBody struct {
+	// The currently available recovery for this review.
+	Action ReviewRecoveryActionResponseBody `form:"action" json:"action" xml:"action"`
+}
+
+// OwedProposalReviewResponseBody is used to define fields on response body
+// types.
+type OwedProposalReviewResponseBody struct {
+	// Review waiting for the Skeptic's report.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
+}
+
+// ReviewerConnectionResponseBody is used to define fields on response body
+// types.
+type ReviewerConnectionResponseBody struct {
+}
+
 // ProposalDeferralResponseBody is used to define fields on response body types.
 type ProposalDeferralResponseBody struct {
 	// Decision keys and ambiguity IDs still available to answer on this proposal.
 	// An empty list means there are no open questions.
 	QuestionKeys []string `form:"question_keys" json:"question_keys" xml:"question_keys"`
+	// Whether ordinary Agreement can proceed on the kept proposal without a review
+	// waiver.
+	AgreementReady bool `form:"agreement_ready" json:"agreement_ready" xml:"agreement_ready"`
 }
 
 // BriefDeliveryResponseBody is used to define fields on response body types.
@@ -18991,8 +19108,9 @@ type CurrentDesignSourceResponseBody struct {
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
-	// The proposal, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// The proposal ready for agreement, incomplete review to retry, design
+	// question, Design update, agent request, person question, working copy
+	// review, or passing verdict.
 	Request WorkspaceRequestResponseBody `form:"request" json:"request" xml:"request"`
 }
 
@@ -37075,6 +37193,188 @@ func (u *RepositoryReviewRequestBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ReviewRecoveryActionResponseBody holds exactly one of its branch values.
+type ReviewRecoveryActionResponseBody struct {
+	kind      ReviewRecoveryActionResponseBodyKind
+	retry     *OwedProposalReviewResponseBody
+	reconnect *ReviewerConnectionResponseBody
+}
+
+// ReviewRecoveryActionResponseBodyKind records which ReviewRecoveryActionResponseBody branch is selected.
+type ReviewRecoveryActionResponseBodyKind string
+
+const (
+	// ReviewRecoveryActionResponseBodyKindRetry identifies the retry branch.
+	ReviewRecoveryActionResponseBodyKindRetry ReviewRecoveryActionResponseBodyKind = "retry"
+	// ReviewRecoveryActionResponseBodyKindReconnect identifies the reconnect branch.
+	ReviewRecoveryActionResponseBodyKindReconnect ReviewRecoveryActionResponseBodyKind = "reconnect"
+)
+
+// Kind returns the selected branch.
+func (u ReviewRecoveryActionResponseBody) Kind() ReviewRecoveryActionResponseBodyKind {
+	return u.kind
+}
+
+// NewReviewRecoveryActionResponseBodyRetry constructs ReviewRecoveryActionResponseBody with the retry branch set.
+func NewReviewRecoveryActionResponseBodyRetry(v *OwedProposalReviewResponseBody) ReviewRecoveryActionResponseBody {
+	return ReviewRecoveryActionResponseBody{
+		kind:  ReviewRecoveryActionResponseBodyKindRetry,
+		retry: v,
+	}
+}
+
+// AsRetry returns the value when the retry branch is selected.
+func (u ReviewRecoveryActionResponseBody) AsRetry() (_ *OwedProposalReviewResponseBody, ok bool) {
+	if u.kind != ReviewRecoveryActionResponseBodyKindRetry {
+		return
+	}
+	return u.retry, true
+}
+
+// SetRetry selects the retry branch and stores v.
+func (u *ReviewRecoveryActionResponseBody) SetRetry(v *OwedProposalReviewResponseBody) {
+	*u = ReviewRecoveryActionResponseBody{
+		kind:  ReviewRecoveryActionResponseBodyKindRetry,
+		retry: v,
+	}
+}
+
+// NewReviewRecoveryActionResponseBodyReconnect constructs ReviewRecoveryActionResponseBody with the reconnect branch set.
+func NewReviewRecoveryActionResponseBodyReconnect(v *ReviewerConnectionResponseBody) ReviewRecoveryActionResponseBody {
+	return ReviewRecoveryActionResponseBody{
+		kind:      ReviewRecoveryActionResponseBodyKindReconnect,
+		reconnect: v,
+	}
+}
+
+// AsReconnect returns the value when the reconnect branch is selected.
+func (u ReviewRecoveryActionResponseBody) AsReconnect() (_ *ReviewerConnectionResponseBody, ok bool) {
+	if u.kind != ReviewRecoveryActionResponseBodyKindReconnect {
+		return
+	}
+	return u.reconnect, true
+}
+
+// SetReconnect selects the reconnect branch and stores v.
+func (u *ReviewRecoveryActionResponseBody) SetReconnect(v *ReviewerConnectionResponseBody) {
+	*u = ReviewRecoveryActionResponseBody{
+		kind:      ReviewRecoveryActionResponseBodyKindReconnect,
+		reconnect: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ReviewRecoveryActionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ReviewRecoveryActionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ReviewRecoveryActionResponseBodyKindRetry),
+			string(ReviewRecoveryActionResponseBodyKindReconnect),
+		})
+	case ReviewRecoveryActionResponseBodyKindRetry:
+		if u.retry == nil {
+			return nil, goa.MissingFieldError("value", "ReviewRecoveryActionResponseBody")
+		}
+		return u.retry, nil
+	case ReviewRecoveryActionResponseBodyKindReconnect:
+		if u.reconnect == nil {
+			return nil, goa.MissingFieldError("value", "ReviewRecoveryActionResponseBody")
+		}
+		return u.reconnect, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ReviewRecoveryActionResponseBodyKindRetry),
+			string(ReviewRecoveryActionResponseBodyKindReconnect),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ReviewRecoveryActionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReviewRecoveryActionResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ReviewRecoveryActionResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ReviewRecoveryActionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ReviewRecoveryActionResponseBodyKindRetry):
+		var v *OwedProposalReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRetry(v)
+	case string(ReviewRecoveryActionResponseBodyKindReconnect):
+		var v *ReviewerConnectionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReconnect(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ReviewRecoveryActionResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ReviewRecoveryActionResponseBodyKindRetry),
+			string(ReviewRecoveryActionResponseBodyKindReconnect),
+		})
+	}
+	return nil
+}
+
 // RolePermissionResponseBody holds exactly one of its branch values.
 type RolePermissionResponseBody struct {
 	kind           RolePermissionResponseBodyKind
@@ -43059,6 +43359,7 @@ type WorkspaceRequestResponseBody struct {
 	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
 	personQuestion    *PersonQuestionRequestResponseBody
 	verdict           *WorkspaceVerdictResponseBody
+	reviewRecovery    *WorkspaceProposalResponseBody
 }
 
 // WorkspaceRequestResponseBodyKind records which WorkspaceRequestResponseBody branch is selected.
@@ -43079,6 +43380,8 @@ const (
 	WorkspaceRequestResponseBodyKindPersonQuestion WorkspaceRequestResponseBodyKind = "person_question"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
 	WorkspaceRequestResponseBodyKindVerdict WorkspaceRequestResponseBodyKind = "verdict"
+	// WorkspaceRequestResponseBodyKindReviewRecovery identifies the review_recovery branch.
+	WorkspaceRequestResponseBodyKindReviewRecovery WorkspaceRequestResponseBodyKind = "review_recovery"
 )
 
 // Kind returns the selected branch.
@@ -43254,6 +43557,30 @@ func (u *WorkspaceRequestResponseBody) SetVerdict(v *WorkspaceVerdictResponseBod
 	}
 }
 
+// NewWorkspaceRequestResponseBodyReviewRecovery constructs WorkspaceRequestResponseBody with the review_recovery branch set.
+func NewWorkspaceRequestResponseBodyReviewRecovery(v *WorkspaceProposalResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindReviewRecovery,
+		reviewRecovery: v,
+	}
+}
+
+// AsReviewRecovery returns the value when the review_recovery branch is selected.
+func (u WorkspaceRequestResponseBody) AsReviewRecovery() (_ *WorkspaceProposalResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindReviewRecovery {
+		return
+	}
+	return u.reviewRecovery, true
+}
+
+// SetReviewRecovery selects the review_recovery branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetReviewRecovery(v *WorkspaceProposalResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindReviewRecovery,
+		reviewRecovery: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u WorkspaceRequestResponseBody) Validate() error {
 	_, err := u.Value()
@@ -43273,6 +43600,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
+			string(WorkspaceRequestResponseBodyKindReviewRecovery),
 		})
 	case WorkspaceRequestResponseBodyKindProposal:
 		if u.proposal == nil {
@@ -43309,6 +43637,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.verdict, nil
+	case WorkspaceRequestResponseBodyKindReviewRecovery:
+		if u.reviewRecovery == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.reviewRecovery, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceRequestResponseBodyKindProposal),
@@ -43318,6 +43651,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
+			string(WorkspaceRequestResponseBodyKindReviewRecovery),
 		})
 	}
 }
@@ -43395,6 +43729,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetVerdict(v)
+	case string(WorkspaceRequestResponseBodyKindReviewRecovery):
+		var v *WorkspaceProposalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReviewRecovery(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceRequestResponseBody")
@@ -43407,6 +43747,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
+			string(WorkspaceRequestResponseBodyKindReviewRecovery),
 		})
 	}
 	return nil
@@ -49784,6 +50125,9 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.DecisionAnswers = []*DecisionAnswerStateResponseBody{}
+	}
+	if res.ReviewRecovery != nil {
+		body.ReviewRecovery = marshalHighbayReviewRecoveryToReviewRecoveryResponseBody(res.ReviewRecovery)
 	}
 	if res.SkepticFindings != nil {
 		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
@@ -60338,6 +60682,64 @@ func NewGetSkepticAssignmentForbiddenResponseBody(res *goa.ServiceError) *GetSke
 	return body
 }
 
+// NewRetryDesignReviewConflictResponseBody builds the HTTP response body from
+// the result of the "retry_design_review" endpoint of the "highbay" service.
+func NewRetryDesignReviewConflictResponseBody(res *goa.ServiceError) *RetryDesignReviewConflictResponseBody {
+	body := &RetryDesignReviewConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryDesignReviewUnprocessableResponseBody builds the HTTP response body
+// from the result of the "retry_design_review" endpoint of the "highbay"
+// service.
+func NewRetryDesignReviewUnprocessableResponseBody(res *goa.ServiceError) *RetryDesignReviewUnprocessableResponseBody {
+	body := &RetryDesignReviewUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryDesignReviewTeamUnavailableResponseBody builds the HTTP response
+// body from the result of the "retry_design_review" endpoint of the "highbay"
+// service.
+func NewRetryDesignReviewTeamUnavailableResponseBody(res *goa.ServiceError) *RetryDesignReviewTeamUnavailableResponseBody {
+	body := &RetryDesignReviewTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryDesignReviewForbiddenResponseBody builds the HTTP response body from
+// the result of the "retry_design_review" endpoint of the "highbay" service.
+func NewRetryDesignReviewForbiddenResponseBody(res *goa.ServiceError) *RetryDesignReviewForbiddenResponseBody {
+	body := &RetryDesignReviewForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSubmitDesignReviewNotFoundResponseBody builds the HTTP response body from
 // the result of the "submit_design_review" endpoint of the "highbay" service.
 func NewSubmitDesignReviewNotFoundResponseBody(res *goa.ServiceError) *SubmitDesignReviewNotFoundResponseBody {
@@ -62817,6 +63219,18 @@ func NewExportAgreedDesignViewPayload(body *ExportAgreedDesignViewRequestBody) *
 	return v
 }
 
+// NewRetryDesignReviewPayload builds a highbay service retry_design_review
+// endpoint payload.
+func NewRetryDesignReviewPayload(body *RetryDesignReviewRequestBody, changeID string, reviewID string) *highbay.RetryDesignReviewPayload {
+	v := &highbay.RetryDesignReviewPayload{
+		RequestRevision: *body.RequestRevision,
+	}
+	v.ChangeID = changeID
+	v.ReviewID = highbay.ReviewID(reviewID)
+
+	return v
+}
+
 // NewSubmitDesignReviewPayload builds a highbay service submit_design_review
 // endpoint payload.
 func NewSubmitDesignReviewPayload(body *SubmitDesignReviewRequestBody, changeID string) *highbay.SubmitDesignReviewPayload {
@@ -64502,6 +64916,15 @@ func ValidateExportAgreedDesignViewRequestBody(body *ExportAgreedDesignViewReque
 		if !(*body.Presentation == "spatial" || *body.Presentation == "sequence") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.presentation", *body.Presentation, []any{"spatial", "sequence"}))
 		}
+	}
+	return
+}
+
+// ValidateRetryDesignReviewRequestBody runs the validations defined on
+// RetryDesignReviewRequestBody
+func ValidateRetryDesignReviewRequestBody(body *RetryDesignReviewRequestBody) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
 	return
 }

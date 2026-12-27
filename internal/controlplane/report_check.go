@@ -572,14 +572,14 @@ func (r *reportChecker) check(
 func (c *ControlPlane) openReportCopy(
 	ctx context.Context, pin *testwriter.CopyPin, base string, designDeps map[string]string,
 ) (buildCopy, error) {
-	layout, workspace, err := c.buildSuiteLayout(ctx, base)
+	command, workspace, err := c.buildSuiteCommand(ctx, base)
 	if err != nil {
 		return nil, err
 	}
 	if c.buildCopyFactory != nil {
-		return c.buildCopyFactory(ctx, workspace, layout)
+		return c.buildCopyFactory(ctx, workspace)
 	}
-	return c.newWriterBuildCopy(pin.Copy(), layout, designDeps)
+	return c.newWriterBuildCopy(pin.Copy(), command, designDeps)
 }
 
 // checkReportedTestsTip checks pin's copy of the tests and its branch tip

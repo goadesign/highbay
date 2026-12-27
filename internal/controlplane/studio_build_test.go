@@ -34,7 +34,6 @@ import (
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -796,7 +795,7 @@ func TestStudioBuildTesterOnlyResumeAndZeroDiffRefusal(t *testing.T) {
 	// This fixture tests which builds need a Tester and how their branches
 	// move. Its minimal evaluator files only record whether a suite exists.
 	testCopy := &buildCopyFixture{folder: filepath.Join(repo, testwriter.Folder)}
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return testCopy, nil
 	}
 	starterHead := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -910,7 +909,7 @@ func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 		opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute}
 	})
 	testCopy := &buildCopyFixture{folder: filepath.Join(repo, testwriter.Folder)}
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return testCopy, nil
 	}
 	twoFiles, _, twoDeps, goMod := studioTwoServiceDesign(t)

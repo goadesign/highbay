@@ -546,7 +546,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	revision, found, err := loadChange(t, cp, agreement.ChangeID).revisionAt(agreement.RequestRevision)
 	require.NoError(t, err)
 	require.True(t, found)
-	base, _, err := cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceStarterLayout,
+	base, _, err := cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceWrittenSuite,
 		repo, "", buildTarget{ProjectCommit: moved}, 1, 0, buildFile{})
 	assert.Empty(t, base)
 	assert.ErrorContains(t, err, "the selected program at "+command+" needs a func main")

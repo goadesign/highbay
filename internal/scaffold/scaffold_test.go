@@ -20,6 +20,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitenv"
@@ -146,6 +148,30 @@ func TestNewDataValidatesTheModuleAndReadsHighbaysVersions(t *testing.T) {
 	assert.NotEmpty(t, d.GoaAIVersion)
 	assert.NotEmpty(t, d.ModelVersion)
 	assert.NotEmpty(t, d.GoVersion)
+
+	t.Run("versioned starter", func(t *testing.T) {
+		const parent = "example.com/shop/v2"
+		d, err := newData(Options{Module: parent, HighbayVersion: published})
+		require.NoError(t, err)
+		assert.Equal(t, "v2", d.Name)
+		for _, templates := range []string{blankTemplates, exampleTemplates} {
+			t.Run(templates, func(t *testing.T) {
+				var raw []byte
+				err := visitTemplates(templates+"/eval", d, func(_ string, content []byte) error {
+					raw = content
+					return nil
+				}, func(name string) bool { return name == "go.mod.tmpl" })
+				require.NoError(t, err)
+				manifest, err := modfile.Parse("eval/go.mod", raw, nil)
+				require.NoError(t, err)
+				require.NotNil(t, manifest.Module)
+				assert.Equal(t, parent+"/eval", manifest.Module.Mod.Path)
+				assert.True(t, slices.ContainsFunc(manifest.Require, func(req *modfile.Require) bool {
+					return req.Mod.Path == parent && req.Mod.Version == "v2.0.0"
+				}), "eval/go.mod must require the system at v2.0.0")
+			})
+		}
+	})
 
 	for _, tc := range []struct {
 		module, version, wantErr string
@@ -353,11 +379,11 @@ func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
 	require.NoError(t, err)
 	evalGoMod, err := os.ReadFile(filepath.Join(dir, "eval", "go.mod"))
 	require.NoError(t, err)
-	layout, err := StarterLayout(rootGoMod, evalGoMod)
+	command, err := designeval.SuiteCommandFromManifests(rootGoMod, evalGoMod)
 	require.NoError(t, err, "the project server accepts the modules Init writes")
-	assert.Equal(t, name, layout.Service)
+	assert.Equal(t, "./gen/cmd/"+name+"-evals", command)
 	assert.NoDirExists(t, filepath.Join(dir, SuiteDir, "cmd"),
-		"the evaluator suite's only program is the generated one, "+layout.GeneratedSuiteCommand())
+		"the evaluator suite's only program is the generated one, "+command)
 	info, err := os.Stat(dir)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o755), info.Mode().Perm())
@@ -655,92 +681,37 @@ func TestPrepareFailsClosedWhenGitIdentityIsMissing(t *testing.T) {
 	assertOnly(t, parent)
 }
 
-// TestStarterLayoutValidatesModulesAndDerivesPaths verifies that StarterLayout
-// derives the same service name and command paths as Init, including when the
-// service name is reserved in generated Go code (such as "errors"), and
-// rejects malformed, missing, invalid or mismatched module declarations.
-func TestStarterLayoutValidatesModulesAndDerivesPaths(t *testing.T) {
-	cases := []struct {
-		name      string
-		rootGoMod string
-		evalGoMod string
-		want      Layout
-		wantErr   string
+// TestAdoptedSuiteRequiresTheParentsMajorVersion checks that the compiler can
+// require the rendered suite and that it still loads the versioned parent.
+func TestAdoptedSuiteRequiresTheParentsMajorVersion(t *testing.T) {
+	for _, tc := range []struct {
+		parent string
+		suite  string
 	}{
-		{
-			name:      "standard starter module pair",
-			rootGoMod: "module example.com/shop\n\ngo 1.26\n",
-			evalGoMod: "module example.com/shop/eval\n\ngo 1.26\n",
-			want:      Layout{Service: "shop", CandidatePackage: "./services/shop/cmd/shop"},
-		},
-		{
-			name:      "service name reserved in generated Go code",
-			rootGoMod: "module example.com/errors\n\ngo 1.26\n",
-			evalGoMod: "module example.com/errors/eval\n\ngo 1.26\n",
-			want:      Layout{Service: "errors", CandidatePackage: "./services/errors/cmd/errors"},
-		},
-		{
-			name:      "missing root module directive",
-			rootGoMod: "go 1.26\n",
-			evalGoMod: "module example.com/shop/eval\n\ngo 1.26\n",
-			wantErr:   "go.mod does not declare a module path",
-		},
-		{
-			name:      "invalid service name in root module",
-			rootGoMod: "module example.com/my-shop\n\ngo 1.26\n",
-			evalGoMod: "module example.com/my-shop/eval\n\ngo 1.26\n",
-			wantErr:   "must end in a service name of lowercase letters and digits",
-		},
-		{
-			name:      "missing eval module directive",
-			rootGoMod: "module example.com/shop\n\ngo 1.26\n",
-			evalGoMod: "go 1.26\n",
-			wantErr:   "eval/go.mod does not declare a module path",
-		},
-		{
-			name:      "mismatched eval module path",
-			rootGoMod: "module example.com/shop\n\ngo 1.26\n",
-			evalGoMod: "module example.com/other/eval\n\ngo 1.26\n",
-			wantErr:   `eval/go.mod declares module "example.com/other/eval", want "example.com/shop/eval"`,
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := StarterLayout([]byte(tc.rootGoMod), []byte(tc.evalGoMod))
-			if tc.wantErr != "" {
-				require.ErrorContains(t, err, tc.wantErr)
-				return
-			}
+		{parent: "example.com/shop/v2", suite: "example.com/shop/v2/eval"},
+		{parent: "gopkg.in/shop.v2", suite: "gopkg.in/shop.v2/eval.v0"},
+	} {
+		t.Run(tc.parent, func(t *testing.T) {
+			files, err := AdoptedSuite(tc.parent, published, "")
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
+			manifest, err := modfile.Parse("eval/go.mod", []byte(files["eval/go.mod"]), nil)
+			require.NoError(t, err)
+			require.NotNil(t, manifest.Module)
+			assert.Equal(t, tc.suite, manifest.Module.Mod.Path)
+			assert.NoError(t, module.Check(manifest.Module.Mod.Path, "v0.0.0"))
+			assert.Contains(t, files["eval/acceptance/acceptance.go"], `"`+tc.suite+`/gen/topology"`)
+			parent := slices.IndexFunc(manifest.Require, func(req *modfile.Require) bool {
+				return req.Mod.Path == tc.parent
+			})
+			require.NotEqual(t, -1, parent, "eval/go.mod must require the adopted project module")
+			assert.Equal(t, "v2.0.0", manifest.Require[parent].Mod.Version)
 		})
 	}
-}
-
-// TestGeneratedSuiteCommandNamesTheGeneratedEntryPoint checks the path of the
-// test module's generated program from both layout readers: the package
-// designeval.SuiteCommandPackage names, the rule the generator writes it by.
-func TestGeneratedSuiteCommandNamesTheGeneratedEntryPoint(t *testing.T) {
-	cases := []struct {
-		module, want string
-	}{
-		{module: "example.com/shop", want: "./gen/cmd/shop-evals"},
-		{module: "github.com/acme/orders2", want: "./gen/cmd/orders2-evals"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.module, func(t *testing.T) {
-			fromModule, err := LayoutForModule(tc.module)
-			require.NoError(t, err)
-			fromFiles, err := StarterLayout(
-				[]byte("module "+tc.module+"\n\ngo 1.26\n"),
-				[]byte("module "+tc.module+"/"+SuiteDir+"\n\ngo 1.26\n"),
-			)
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, fromModule.GeneratedSuiteCommand())
-			assert.Equal(t, tc.want, fromFiles.GeneratedSuiteCommand())
-			assert.Equal(t, designeval.SuiteCommandPackage(fromFiles.Service), fromFiles.GeneratedSuiteCommand())
-		})
-	}
+	t.Run("invalid parent version", func(t *testing.T) {
+		files, err := AdoptedSuite("example.com/shop/v1", published, "")
+		assert.ErrorContains(t, err, "invalid major version suffix")
+		assert.Empty(t, files)
+	})
 }
 
 // fakeGo stands in for the go command: `go mod tidy` writes the module's

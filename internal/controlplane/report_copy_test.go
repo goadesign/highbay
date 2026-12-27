@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -47,7 +46,7 @@ func verifyReplacementAfterReport(t *testing.T, held bool) {
 	require.NoError(t, err)
 	head := productionBuildGit(t, folder, "rev-parse", "HEAD")
 	opened := make(chan struct{}, 1)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		select {
 		case opened <- struct{}{}:
 		default:

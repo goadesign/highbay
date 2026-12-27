@@ -270,7 +270,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .ui-button { transition: transform 80ms var(--ease-standard); }
-  .ui-button:active:not(:disabled, :where([aria-busy="true"][aria-disabled="true"])) { transform: scale(0.985); }
+  .ui-button:active:not(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])) { transform: scale(0.985); }
 }
 .ui-button:focus-visible,
 .ui-link-button[data-variant="text"]:focus-visible,
@@ -278,7 +278,7 @@ summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.ui-button:is(:disabled, :where([aria-busy="true"][aria-disabled="true"])) {
+.ui-button:is(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])) {
   opacity: 0.55;
   cursor: not-allowed;
   box-shadow: none;
@@ -293,15 +293,15 @@ summary:focus-visible {
   font-size: 14.5px;
   font-weight: 600;
 }
-.ui-button[data-variant="primary"]:hover:not(:disabled, :where([aria-busy="true"][aria-disabled="true"])) {
+.ui-button[data-variant="primary"]:hover:not(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])) {
   opacity: 0.92;
   background-color: var(--accent);
 }
-/* Disabled primary buttons and focusable busy secondary buttons use opaque
+/* Disabled primary buttons and focusable waiting buttons use opaque
    muted tokens rather than whole-element opacity so keyboard focus rings stay
    at full contrast while unavailable. */
-.ui-button[data-variant="primary"]:is(:disabled, :where([aria-busy="true"][aria-disabled="true"])),
-.ui-button[data-variant="secondary"][aria-busy="true"][aria-disabled="true"]:not(:disabled) {
+.ui-button[data-variant="primary"]:is(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])),
+.ui-button[data-variant="secondary"]:where([data-waiting], [aria-busy="true"][aria-disabled="true"]):not(:disabled) {
   opacity: 1;
   background-color: var(--surface-2);
   border-color: var(--border-strong);
@@ -444,6 +444,8 @@ summary:focus-visible {
   box-shadow: var(--shadow-card);
 }
 .ui-alert > p { overflow-wrap: anywhere; }
+.ui-alert > p + p { margin-block-start: var(--s2); }
+.ui-alert > p + .ui-button { margin-block-start: var(--s3); }
 .ui-alert[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
 .ui-alert[data-variant="destructive"] {
   border-color: var(--danger);
@@ -584,6 +586,14 @@ summary:focus-visible {
   gap: 0.5rem;
   padding: 1rem 1.25rem;
 }
+.highbay-terminal-empty > .highbay-terminal-pane-label {
+  align-self: stretch;
+}
+.highbay-terminal-empty > [role="alert"] {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
 
 /* Native Modal <dialog> and Right-Hand Side Sheet */
 .highbay-modal {
@@ -628,13 +638,15 @@ summary:focus-visible {
   background: var(--surface);
 }
 
-/* Keep the finished paint in the top layer while the native dialog releases focus. */
+/* Keep the finished paint in the top layer while the native dialog releases focus.
+   Center dialogs fade without a transform so <dialog> never becomes a transient
+   position:fixed containing block for portaled Radix menus opened mid-transition,
+   and their triggers never shift underneath an open menu. */
 @supports (overlay: auto) and (transition-behavior: allow-discrete) {
   .highbay-modal {
     opacity: 0;
     transition:
       opacity var(--dialog-motion-duration) var(--ease-standard),
-      transform var(--dialog-motion-duration) var(--ease-standard),
       display var(--dialog-motion-duration) allow-discrete,
       overlay var(--dialog-motion-duration) allow-discrete;
   }
@@ -647,10 +659,6 @@ summary:focus-visible {
   .highbay-modal[data-variant="sheet"] { --dialog-motion-duration: var(--dur-panel); }
   .highbay-modal[data-variant="sheet"][data-closing] { --dialog-motion-duration: var(--dur-panel-exit); }
   .highbay-modal[data-closing]::backdrop { pointer-events: none; }
-
-  .highbay-modal[data-variant="center"]:not([open]) {
-    transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
-  }
 
   .highbay-modal[open] { opacity: 1; }
 
@@ -677,9 +685,6 @@ summary:focus-visible {
   @starting-style {
     .highbay-modal[open],
     .highbay-modal[open]::backdrop { opacity: 0; }
-    .highbay-modal[data-variant="center"][open] {
-      transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
-    }
     .highbay-modal[data-variant="sheet"][open] .highbay-modal-surface {
       transform: translateX(100%);
     }

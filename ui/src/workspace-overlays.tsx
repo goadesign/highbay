@@ -26,6 +26,7 @@ import {
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
+import { agentStartResolved, matchesStart } from "./domain/launch-choices";
 import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
   serverRoleAttentionByHandle, type RoleAttentionMap,
@@ -39,7 +40,7 @@ import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  stageKeyFor,
+  proposalReviewArrival, stageKeyFor,
   type ProposalArrival, type SelectedChangeContent, type SessionStatus, type WorkspaceActionAvailability,
 } from "./workspace-route";
 
@@ -778,11 +779,18 @@ function WorkspaceTerminals({
 }) {
   const switcher = React.useRef<HTMLButtonElement>(null);
   const agentsState = agents.state;
-  const terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
-  if (terminalRole === null) return null;
+  const terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle);
+  if (terminalRole === undefined) return null;
   const eligibleTerminals = roles.filter((item) => item.handle === terminalRole.handle || canInspectTerminal(item));
   if (!eligibleTerminals.some((item) => item.handle === terminalRole.handle)) eligibleTerminals.push(terminalRole);
   const name = formatSenderName(terminalRole.role, terminalRole.service_key, serviceTitles, singleServiceKey);
+  const configurableRole = isConfigurableAgentRole(terminalRole.role) ? terminalRole.role : undefined;
+  const startFailure = agentsState.modelActionFailure;
+  const startError = !terminalRole.has_terminal && !agentStartResolved(terminalRole) && !agentsState.modelsOpen &&
+    startFailure !== null && matchesStart(startFailure.target, terminalRole.role, terminalRole.service_key)
+    ? `Couldn't start ${name}. ${startFailure.message}` : undefined;
+  const restartError = agentsState.restartFailure?.source === "workspace" && agentsState.restartFailure.handle === terminalRole.handle
+    ? agentsState.restartFailure.message : undefined;
   return (
     <section className="workspace-terminal" aria-label={name + " terminal"}>
       <TerminalPane
@@ -796,10 +804,11 @@ function WorkspaceTerminals({
         restartSeq={agentsState.terminalRevisions.get(terminalRole.handle) ?? 0}
         disabled={disabled}
         restarting={agentsState.restartingHandle === terminalRole.handle}
+        starting={matchesStart(agentsState.pendingModelAction, terminalRole.role, terminalRole.service_key)}
+        startPending={agentsState.pendingModelAction !== null}
         showPaneLabel
         labelledByTab={false}
-        toolbarError={agentsState.restartFailure?.source === "workspace" && agentsState.restartFailure.handle === terminalRole.handle
-          ? agentsState.restartFailure.message : undefined}
+        toolbarError={startError ?? restartError}
         showEscapeHint
         dockControls={{
           navigation: <>
@@ -823,7 +832,8 @@ function WorkspaceTerminals({
         }}
         onConsumeAutoFocus={() => agents.consumeTerminalAutoFocus(terminalRole.handle)}
         onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
-        onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}
+        onStart={configurableRole === undefined ? undefined : () => void agents.startModelRole(configurableRole, terminalRole.service_key)}
+        onRestart={configurableRole === undefined ? undefined : () => void agents.restartTerminal(terminalRole)}
         onFocusEscape={() => document.getElementById("highbay-terminal-back")?.focus()}
       />
     </section>
@@ -867,9 +877,7 @@ export function WorkspaceNeedsYouTray({
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       questionDismissals={agents.state.questionDismissals}
-      onNavigate={(next, proposal) => onNavigate(next, null, proposal === undefined ? undefined : {
-        arrival: { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision },
-      })}
+      onNavigate={(next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) })}
       onOpenAgent={agents.openTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       onOpenRecovery={agents.focusActivityRole}

@@ -72,7 +72,7 @@ func (e *Evaluator) ResolveSuiteManifests(
 			authoredDesignPatterns(snapshot.Authored, ".")); err != nil {
 			return err
 		}
-		suiteDir := filepath.Join(dir, TestModuleDir)
+		suiteDir := filepath.Join(dir, gomod.TestModuleDir)
 		if err := os.Mkdir(suiteDir, 0o700); err != nil {
 			return err
 		}

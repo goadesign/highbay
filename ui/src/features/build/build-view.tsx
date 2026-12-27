@@ -3,7 +3,6 @@
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
 import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
@@ -914,7 +913,7 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
   // The heading stays one short question; the request is named once, as the
   // dialog's description, so it is announced with the dialog when focus
   // lands on Close.
-  const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
+  return <ModalDialog id="build-set-aside" open={selection !== undefined}
     title="Set this request aside?" description={selection?.title}
     onClose={onClose} returnFocusTo={setAsideFocusTarget}
     footer={<div className="build-confirm-actions">
@@ -935,7 +934,6 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
         : <p>The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again.</p>}
     </>}
   </ModalDialog>;
-  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
 // sameSetAside reports whether a row's current Set aside action is the one a

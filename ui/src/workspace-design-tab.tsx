@@ -6,7 +6,7 @@
 import React, { useRef } from "react";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { DocumentEditing } from "./features/inspect/design-document";
-import { ReviewRecordContent } from "./features/proposal/proposal-view";
+import { ReviewRecordContent, reviewRecordSubtitle } from "./features/proposal/review-record";
 import { DetailPane, type AgreedDiagramExport } from "./ui";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
@@ -29,6 +29,7 @@ export interface WorkspaceDesignTabProps {
   documentEditing?: DocumentEditing;
   documentHistory?: React.ReactNode;
   notice?: React.ReactNode;
+  reviewRecovery?: React.ReactNode;
   historical: boolean;
   exportAgreed?: AgreedDiagramExport;
   onQuestion: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
@@ -41,7 +42,7 @@ export interface WorkspaceDesignTabProps {
 // question in the record closes the review and navigates to it.
 export function WorkspaceDesignTab({
   request, onRefresh, snapshot, position, openDecisionKeys, onNavigate,
-  reviewOpen, onToggleReview, documentEditing, documentHistory, notice,
+  reviewOpen, onToggleReview, documentEditing, documentHistory, notice, reviewRecovery,
   historical, exportAgreed, onQuestion, subject,
 }: WorkspaceDesignTabProps) {
   const activeTab = useRef<HTMLAnchorElement>(null);
@@ -66,6 +67,7 @@ export function WorkspaceDesignTab({
         documentEditing={documentEditing}
         documentHistory={documentHistory}
         notice={notice}
+        designNotices={reviewRecovery}
         historical={historical}
         exportAgreed={exportAgreed}
         onQuestion={onQuestion}
@@ -74,7 +76,7 @@ export function WorkspaceDesignTab({
       />
       {reviewOpen && position.kind === "architecture" ? (
         <DetailPane place="overlay" title="Independent review" returnTo="the design"
-          sub={snapshot.skeptic_findings.length > 0 ? "Reviewed by the Skeptic" : undefined}
+          sub={reviewRecordSubtitle(snapshot)}
           returnFocusTo={activeTab} onClose={onToggleReview}>
           <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={openReviewDecision} />
         </DetailPane>

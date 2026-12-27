@@ -623,9 +623,13 @@ Run `highbay reset` in the project folder to permanently remove the work Highbay
 saved for that project. The command takes no arguments. It previews the full
 project path and what it will remove, stop, and keep. Confirm in an interactive
 terminal by entering the exact folder name. If the prompt says `Type the folder
-name "shop" to confirm`, enter `shop`. Without an exact answer, the project is
-untouched. Run `highbay` in the same folder after a successful reset to start a
-new project with a new Project channel. Earlier messages stay in Chorus.
+name "shop" to confirm`, enter `shop`. Stopping the project server or its
+managed agents and removing the saved project work require that exact
+confirmation. The preview may finish removing verified temporary files from
+idle checks. After a successful reset, run `highbay` from the original project
+folder to start again. Startup looks for a saved project in that folder and
+its parents, so it can reopen a parent project. Earlier Project channel
+messages stay in Chorus.
 
 The reset removes the project's saved changes, designs, builds, verification
 results, questions, settings, attachments, and agent credentials. It removes
@@ -658,9 +662,16 @@ the unreadable record; it never appears under `Leaves:`. A separate `Warning:`
 block states that Highbay could not check for open working-copy reviews or
 earlier restoration attempt folders, that any saved reviews in that record will
 be lost permanently, and to check working copies, `git worktree list`, and the
-repository's Git directory for work to keep before confirming. If the previewed
-reviews, attempt folders, or check lists change before the reset starts,
-Highbay removes nothing; run the command again to review them.
+repository's Git directory for work to keep before confirming.
+
+Before stopping live work, Highbay checks that the saved working-copy reviews
+and earlier restoration attempts still match the preview. If they changed, run
+`highbay reset` again to review them. Highbay checks the full scope again before
+removing saved state. If a check refuses the reset after Highbay stops live
+work, the refusal names the confirmed stops and what to do next. If removal
+hasn't begun, the refusal confirms that the saved project and its checkouts
+stay in place. Run `highbay` to reopen the project when the refusal offers that
+step. Follow the refusal's instructions before retrying `highbay reset`.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
@@ -685,11 +696,17 @@ verification run or project check to finish. If Highbay names a leftover live
 target folder, confirm its service has stopped before removing that folder and
 retrying. Highbay checks each private working tree again before removing it. If
 Highbay finds new work, a replacement at the same path, or a new private
-working tree, it stops, lists any working trees already removed, and keeps the
-project so you can review the changes before trying again. If Highbay reports
-that the project was reset but file removal was interrupted,
-[`highbay down`](#highbay-down) finishes the removal when you are ready to stop
-all local projects.
+working tree, it keeps the project so you can review the changes before trying
+again. If the reset stops after removing working trees, it lists the removals
+Git confirmed. If Highbay could not confirm whether its saved state was moved,
+run `highbay reset` from the original project folder to see the preview. Check
+the full path: the preview may find a parent project. Press Ctrl+C at the
+prompt without entering the folder name. If the preview does not name the
+original folder, cleanup is still unconfirmed. If Highbay reports that the
+project was reset but file removal was interrupted, wait until you are ready
+to stop all local Highbay projects and possibly shared Chorus and Herdr Core
+services. Then run [`highbay down`](#highbay-down) to finish removing the
+project's saved files.
 
 <a id="hbay-status"></a>
 ### `highbay status`
@@ -942,7 +959,7 @@ requirements so you can run `go mod tidy`.
 | --- | --- |
 | Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. For a system with service designs under `services/<svc>/design/`, generation places the typed clients declared by C4 relationships under each implementation's `clients/<package>/` directory. `gen/highbay_imports.json` records each service's location and the generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
-| Is a Highbay test module generated from its own design: its path is `<module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`, for one binary named `acceptance.Name`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. A system's test module is generated from the system instead; see [the system's test module](#system-test-module). |
+| Declares evaluation suites in its own design | Typed packages under `gen/evals/` declare the scenario hooks and inputs. The application's evaluator command supplies the hooks and runs the suites. For a runnable evaluator that Highbay generates from a system's design, see [the system's test module](#system-test-module). |
 
 Each kind of C4 relationship gives the caller one client package:
 
@@ -1009,32 +1026,49 @@ only refreshes the mocks of external clients.
 
 <a id="system-test-module"></a>
 
-**The system's test module.** `eval/` is a separate Go module whose path ends
-in `/eval`. Highbay's Tester preparation and report check (see
+**The system's test module.** `eval/` is a separate Go module. Its `go.mod`
+declares `<system>/eval`, or `<system>/eval.v0` for a system whose module path
+starts with `gopkg.in/`. For example, `gopkg.in/shop.v2` uses
+`gopkg.in/shop.v2/eval.v0` for its tests and keeps its `v2` parent requirement.
+Highbay's Tester preparation and report check (see
 [builds and assignments](#builds-and-assignments)) generate it against the
-build's base commit: they write the Story table `eval/design/story_tests.go`
-and `eval/gen/`, including `eval/gen/topology/cluster_gen.go` and the
-evaluator program `eval/gen/cmd/<system>-evals/main.go`.
+build's base commit. They write the Story table `eval/design/story_tests.go`,
+the topology in `eval/gen/topology/cluster_gen.go`, and the evaluator program
+in `eval/gen/cmd/`.
+
+When the last element of the system's module path is a valid starter service
+name, Highbay uses it for the evaluator command. For `example.com/shop`, the
+command is `./gen/cmd/shop-evals` inside `eval/`. For a module such as
+`example.com/my-service`, the command is `./gen/cmd/highbay-evals`. The
+evaluator starts the programs declared in the build's design.
 
 The evaluator declares the `scripted-model` profile when the system runs
 a Goa-AI agent with scripted replies. Systems with no such agent declare
 `service-test`. The result records the declared profile for promotion checks.
 
-`highbay gen -dir eval` generates the same files from a shell. It takes this
-path when `eval/go.mod` names the module `<system>/eval` and replaces
-`<system>` with `..`. It reads the system's authored design at `..`, writes
-the Story table from the system's finished flows, and generates `eval/gen/`;
-it reads none of the system's generated files, so they need not be current.
-It refuses, changing nothing, when:
+`highbay gen -dir eval` generates the same files from a shell when `eval/go.mod`
+declares the test module and replaces `<system>` with `..`. It reads the
+system's authored design at `..`, writes the Story table from the system's
+finished flows, and generates `eval/gen/`. The system's generated files can
+be out of date. Highbay leaves the test module's files untouched when it
+refuses for either of these reasons:
 
 - the module at `..` is another one: `the module at .. is "<module>", but
   eval/go.mod names "<system>"`;
-- the system's module path does not end in a valid service name;
 - the system's design reports any diagnostic: `the Studio system design has
   a diagnostic (<code>): <message>`.
 
 It then prints `The evaluator was generated. Run GOWORK=off go test ./... in
 <dir> to check the acceptance package against it.`
+
+If your existing `gopkg.in` test module declares `<system>/eval`, keep its files
+in `eval/` and change the declaration in `eval/go.mod` to `<system>/eval.v0`.
+Keep the replacement for `<system>` at `..`. Update suite-local imports in
+the Go files you wrote to use the new path. With the design's dependencies
+recorded in `go.mod` and `go.sum`, run `highbay gen -dir eval` from the project
+folder to replace the old generated imports. Then run `GOWORK=off go mod tidy`
+and `GOWORK=off go test ./...` inside `eval/`. Commit the test module updates
+before retrying the draft.
 
 The generated `gen/topology` package starts an isolated copy of the services
 for each scenario. The Tester supplies fake handlers for outbound external
@@ -1156,7 +1190,7 @@ func main() {
 }
 ```
 
-A system's generated evaluator, `eval/gen/cmd/<system>-evals/main.go`, uses
+A system's [generated evaluator](#system-test-module) uses
 `Setup` instead of `Suite`: it starts the generated topology harness
 (`gentopology.New`), which starts the infrastructure the design needs and an
 isolated copy of the services per scenario, and passes it to the test
@@ -2715,12 +2749,23 @@ project. It shows its ordinary reconnect state for a lost connection.
 - `designing` and `ready_proposals` list the newest original brief submissions
   first. `merged` lists the latest landings first. Both orders use change ID
   for ties. `waiting` lists unanswered Project channel requests oldest first.
+  `ready_proposals` includes proposals that allow Agreement with an explicit
+  review waiver. The `proposal` entry in `waiting` asks the owner to act when
+  the proposal is ready for ordinary Agreement.
+  A `review_recovery` entry opens the exact proposal's Overview when its
+  review needs a retry or Highbay cannot confirm that the Skeptic can receive
+  it. It carries the proposal's `change_id`, `request_revision`, and
+  `summary`. Independent questions can still show in `waiting` during review.
 - Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
   and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or
   merged agreement — `request_revision` names that exact proposed revision.
+  `review_recovery` names the action for the incomplete review at that
+  revision. It stays on the Work row when the owner keeps the proposal for later.
   When the owner chose **Not now**, `deferral.question_keys` lists the
-  questions they can still answer when they reopen that revision.
+  questions they can still answer when they reopen that revision, and
+  `deferral.agreement_ready` reports whether ordinary Agreement can proceed
+  without a review waiver.
   Saved briefs carry `delivery` (during repository setup) and server-computed
   `action`.
 - Before the project has a published starter or a saved evaluated design,
@@ -3188,6 +3233,8 @@ After updating an existing project, Highbay starts a new review for a waiting
 proposal whose earlier records cannot establish coverage of its current design.
 An existing Agreement and its findings remain available.
 
+If Highbay knows the Skeptic could not start or stopped before submitting, the owner can [retry the proposal’s review](#retry_design_review).
+
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
@@ -3242,7 +3289,8 @@ If evaluation of the checked-out commit times out, the method returns
 | Subject identity (`subject_kind`, `head_commit`, and the card's `change_id`/`request_revision`) | Which exact design this overview describes, as selected by the input table above. |
 | `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the overview shows the last design that evaluated. |
-| `skeptic_status` | The Skeptic's review status for this revision. It is `did_not_run` for `repository_head`. |
+| `skeptic_status` | The saved review status for this revision. `running` records that the Skeptic started. The status is `did_not_run` for `repository_head`. |
+| `review_recovery` | The current proposal’s recovery action. `action.kind: retry` includes its exact `review_id`. `action.kind: reconnect` means Highbay observed that the current Skeptic session is not connected to Project channel. Overview offers **Open Skeptic terminal** when Highbay manages a live Skeptic terminal, directs user-started sessions to the original terminal, or refers to an existing Skeptic session when no terminal is attached, asking it to join Project channel and check for a design review. |
 | `agreement_state` | The [agreement gate](#agreement-gate)'s verdict for the current proposal. Values are `ready`, `skeptic_running`, or `blocked`. |
 | `compared_with` | The baseline for the change list. Values are `none`, `base_commit`, or `confirmed_revision`. |
 | `head_verified` | `true` when the latest verification run of one of the owner's changes passed at `head_commit` or an approval names it. |
@@ -3622,6 +3670,23 @@ again and a review is still owed.
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at
 once instead of waiting for a new notice.
+
+#### `retry_design_review`
+
+The project owner sends `POST /studio/changes/{change_id}/reviews/{review_id}/retry`
+using the proposal’s `change_id` and retry action’s `review_id`, with the
+same proposal’s `request_revision` in the JSON body. Highbay verifies that the
+exact review is still current and that the latest team observation allows a
+retry, then runs a live check under the Skeptic launch lock. A `204` means
+Highbay either started a Skeptic for the review or reused a live Skeptic that
+became available before launch, leaving the review owed until Highbay accepts a
+report.
+
+| Refusal | When |
+| --- | --- |
+| `conflict` (`409`) | The review finished or was superseded, the latest team observation already shows a Skeptic or cannot confirm a stop, or the live check before launch still cannot confirm the Skeptic stopped. Reopen the current proposal. |
+| `unprocessable` (`422`) | A coding-agent setting must be corrected. The message names the next step. |
+| `team_unavailable` (`503`) | Highbay could not read the review, check or start the Skeptic, or save the launch result. |
 
 #### `submit_design_review`
 
@@ -4599,7 +4664,7 @@ building continues if the caller disconnects.
 | `not_found` (`404`), `forbidden` (`403`) | The change does not exist or belongs to another owner. Take `change_id` from the Builder's assignments. |
 | `conflict` (`409`) | The change is not confirmed, the commit is not in the repository, or the project folder was replaced. Without stored verification settings, a candidate that changes hand-written files of the test module or shares no history with the accepted tests is also refused. Follow the named user or builder step; after restoring and committing the test module, retry the intended verification or live-target start. |
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
-| `no_test_layout` (`409`) | The required starter test layout is missing; follow the same layout step as verification. |
+| `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
 | `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model set. Start Highbay again if it is stopping. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model), then retry. |
 
@@ -4797,7 +4862,7 @@ Which tests run depends on the project:
 
 | The project has | Tests that run |
 | --- | --- |
-| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the test program `eval/gen/cmd/<system>-evals` from the tests commit, both read from Git, never from working files; `<system>` is the last element of the root module path. In a system, the build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated test program. |
+| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod`. The tests commit must also include the generated evaluator command. |
 | Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
 
 For an explicit call, read `assembled_commit` in the
@@ -5600,8 +5665,7 @@ the suite command after the build starts. [Build controls](#build-controls).
 module's Story table, `eval/design/story_tests.go`, which declares one scenario
 per finished flow of the saved Story, and generates `eval/gen/` against the
 base commit `g0`, including `eval/gen/topology/cluster_gen.go` and the
-evaluator program `eval/gen/cmd/<system>-evals/main.go` (see
-[the system's test module](#system-test-module)). For example, a finished
+[evaluator command](#system-test-module). For example, a finished
 flow `auto_triage_and_rollback` requires scenario `auto_triage_and_rollback`
 and the hook method `AutoTriageAndRollback`; a flow key such as
 `rollback-requires-approval` gives scenario `rollback_requires_approval` and
@@ -5752,8 +5816,7 @@ against the build's saved Story:
    in progress and that only files inside the test module changed since the
    commit the tests branch started from (`g0` for a system), regenerates the
    generated folder in a private snapshot, downloads the module's
-   dependencies, builds the test program `./gen/cmd/<system>-evals` (10
-   minutes), and lists its
+   dependencies, builds the [evaluator command](#system-test-module) (10 minutes), and lists its
    scenarios (60 seconds). The build and the listing run as ordinary
    processes with your file and network access, each in its own process
    group that the check stops; a process that starts its own session leaves

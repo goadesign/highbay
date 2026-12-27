@@ -215,8 +215,7 @@ const suiteTopologyOutput = `func(plan *generator.Plan, files []*codegen.File) (
 			files = retainC4EvalExternals(files, fakes)
 			launcher, liveOptions, err := topology.evalTopologyFile(generation, fakes)
 			if err != nil { return nil, err }
-			command, err := c4SuiteCommandFile(plan.Generation().GenPkg(), evalexpr.Root.Suites[0].Name, topology.temporal, liveOptions)
-			if err != nil { return nil, err }
+			command := c4SuiteCommandFile(plan.Generation().GenPkg(), evalexpr.Root.Suites[0].Name, topology.temporal, liveOptions)
 			return append(files, launcher, command), nil
 		}`
 

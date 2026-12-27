@@ -41,6 +41,7 @@ import (
 	"golang.org/x/mod/modfile"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
 // dependencyLists is the content of a module's go.mod and go.sum, the two
@@ -192,7 +193,7 @@ func (c *Checker) downloadLists(
 			return nil, fmt.Errorf("stage the agreed system's replacement manifests for comparison: %w", err)
 		}
 	}
-	module := filepath.Join(dir, designeval.TestModuleDir)
+	module := filepath.Join(dir, gomod.TestModuleDir)
 	if err := os.Mkdir(module, 0o700); err != nil {
 		return nil, fmt.Errorf("stage the evaluator's manifests for comparison: %w", err)
 	}

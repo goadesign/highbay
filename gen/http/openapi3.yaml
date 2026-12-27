@@ -722,6 +722,7 @@ paths:
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -737,11 +738,15 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -757,11 +762,15 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -777,11 +786,15 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -797,6 +810,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -1246,6 +1262,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -1318,6 +1335,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -1459,21 +1477,19 @@ paths:
                                 version: Et accusamus necessitatibus et modi id.
                                 waiting:
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                 waiting_agreement_details:
                                     approval_blockers:
                                         - change_id: "0"
@@ -1847,6 +1863,7 @@ paths:
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -1862,11 +1879,15 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -1882,6 +1903,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -2318,6 +2342,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -2390,6 +2415,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -2535,21 +2561,19 @@ paths:
                                 version: Ducimus aspernatur.
                                 waiting:
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                 waiting_agreement_details:
                                     approval_blockers:
                                         - change_id: "0"
@@ -9708,6 +9732,7 @@ paths:
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -9723,11 +9748,15 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -9743,6 +9772,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -10164,6 +10196,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -10236,6 +10269,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -10377,21 +10411,19 @@ paths:
                                 version: Numquam ipsa aut sunt mollitia odit.
                                 waiting:
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                 waiting_agreement_details:
                                     approval_blockers:
                                         - change_id: "0"
@@ -23921,6 +23953,97 @@ paths:
                                         name: update_not_confirmed
                                         temporary: false
                                         timeout: false
+    /studio/changes/{change_id}/reviews/{review_id}/retry:
+        post:
+            tags:
+                - highbay
+            summary: retry_design_review highbay
+            description: Start a Skeptic terminal for the current proposal's incomplete review. Highbay checks the exact owed review and starts a Skeptic terminal if a new session is still needed. The review remains owed until Highbay accepts the report.
+            operationId: highbay#retry_design_review
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card holding the current proposal whose review needs a Skeptic.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card holding the current proposal whose review needs a Skeptic.
+                    example: Totam laborum eum eligendi doloribus nobis voluptatem.
+                  example: Totam laborum eum eligendi doloribus nobis voluptatem.
+                - name: review_id
+                  in: path
+                  description: The review ID in the retry offer on that proposal's Studio snapshot.
+                  required: true
+                  schema:
+                    type: string
+                    description: The review ID in the retry offer on that proposal's Studio snapshot.
+                    example: review_zzfyiqx5rzacotkkrchx27jrqz
+                    pattern: ^review_[a-z2-7]{26}$
+                  example: review_zzfyiqx5rzacotkkrchx27jrqz
+            requestBody:
+                description: Request body for retry_design_review.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RetryDesignReviewRequestBody'
+                        example:
+                            request_revision: Quia suscipit est quod quo modi.
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The proposal changed, the review finished, or the team does not show that a Skeptic needs to start. Read the current proposal again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: A coding-agent setting must be corrected before the Skeptic can start.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the current review, start the Skeptic, or save the launch result.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
     /studio/diagram/export:
         post:
             tags:
@@ -26388,6 +26511,9 @@ paths:
                                         - Facilis ea recusandae nihil ut consequatur quam.
                                     state: unavailable
                                 request_revision: Exercitationem modi iure qui.
+                                review_recovery:
+                                    action:
+                                        kind: reconnect
                                 service_contracts:
                                     - agent_tools:
                                         - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -27980,6 +28106,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -28052,6 +28179,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -28124,6 +28252,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -28196,6 +28325,7 @@ paths:
                                               status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
+                                      review_delivery: unconfirmed
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -36020,6 +36150,7 @@ paths:
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -36035,11 +36166,15 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
                                       deferral:
+                                        agreement_ready: true
                                         question_keys:
                                             - Fugit voluptatum.
                                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -36055,6 +36190,9 @@ paths:
                                         state: retry
                                         strategy: leave_as_is
                                       request_revision: Qui incidunt aperiam quasi modi.
+                                      review_recovery:
+                                        action:
+                                            kind: reconnect
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: true
@@ -36482,6 +36620,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -36554,6 +36693,7 @@ paths:
                                                   status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
+                                          review_delivery: unconfirmed
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -36699,29 +36839,26 @@ paths:
                                 version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
                                 waiting:
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                     - request:
-                                        type: agent
+                                        type: design_update
                                         value:
-                                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                            kind: question
-                                            role: test_writer
-                                            service_key: Expedita dolores fugit vero.
-                                            summary: Debitis eligendi ut dignissimos delectus.
+                                            change_id: Est amet et consectetur.
+                                            request_revision: Soluta libero aut qui.
+                                            summary: Debitis sit minus ratione.
+                                            update_id: Est hic vitae.
                                 waiting_agreement_details:
                                     approval_blockers:
                                         - change_id: "0"
@@ -55809,6 +55946,10 @@ components:
         ProposalDeferral:
             type: object
             properties:
+                agreement_ready:
+                    type: boolean
+                    description: Whether ordinary Agreement can proceed on the kept proposal without a review waiver.
+                    example: true
                 question_keys:
                     type: array
                     items:
@@ -55820,8 +55961,9 @@ components:
                         - Nihil est non praesentium cupiditate repudiandae doloremque.
                         - Ducimus rem ullam incidunt similique.
                         - Maxime velit est adipisci et.
-            description: A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.
+            description: A proposal kept for later, with the questions the owner can answer in Work and its current Agreement readiness.
             example:
+                agreement_ready: true
                 question_keys:
                     - Fugit voluptatum.
                     - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -55829,6 +55971,7 @@ components:
                     - Maxime velit est adipisci et.
             required:
                 - question_keys
+                - agreement_ready
         ProposeChangePayload:
             type: object
             properties:
@@ -59432,6 +59575,58 @@ components:
                 outcome: released
             required:
                 - outcome
+        RetryDesignReviewRequestBody:
+            type: object
+            properties:
+                request_revision:
+                    type: string
+                    description: Exact proposal revision shown with the retry offer.
+                    example: Quia suscipit est quod quo modi.
+            description: Request body for retry_design_review.
+            example:
+                request_revision: Quia suscipit est quod quo modi.
+            required:
+                - request_revision
+        ReviewRecovery:
+            type: object
+            properties:
+                action:
+                    type: object
+                    description: The currently available recovery for this review.
+                    example:
+                        kind: reconnect
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - retry
+                            review_id:
+                                type: string
+                                description: Review waiting for the Skeptic's report.
+                                example: review_zzfyiqx5rzacotkkrchx27jrqz
+                                pattern: ^review_[a-z2-7]{26}$
+                          example:
+                            review_id: review_zzfyiqx5rzacotkkrchx27jrqz
+                          required:
+                            - review_id
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - reconnect
+                          example: {}
+                          required:
+                            - kind
+            description: The project owner can retry the exact review when the Skeptic stopped, or check the current reviewer's connection when Highbay observes it is not connected to Project channel.
+            example:
+                action:
+                    kind: reconnect
+            required:
+                - action
         ReviseChangePayload:
             type: object
             properties:
@@ -71894,6 +72089,8 @@ components:
                     type: string
                     description: Bound request_revision when subject_kind is proposal or confirmed.
                     example: Exercitationem modi iure qui.
+                review_recovery:
+                    $ref: '#/components/schemas/ReviewRecovery'
                 service_contracts:
                     type: array
                     items:
@@ -72976,7 +73173,7 @@ components:
                           title: c
                 skeptic_status:
                     type: string
-                    description: Skeptic review state for this revision.
+                    description: Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.
                     example: did_not_run
                     enum:
                         - pending
@@ -75239,6 +75436,9 @@ components:
                         - Facilis ea recusandae nihil ut consequatur quam.
                     state: unavailable
                 request_revision: Exercitationem modi iure qui.
+                review_recovery:
+                    action:
+                        kind: reconnect
                 service_contracts:
                     - agent_tools:
                         - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -77978,6 +78178,15 @@ components:
                     maxLength: 120
                 progress:
                     $ref: '#/components/schemas/TeamRoleProgress'
+                review_delivery:
+                    type: string
+                    description: Whether a registered Skeptic can receive review notices in Project channel. Absent for other roles.
+                    example: unconfirmed
+                    enum:
+                        - subscribed
+                        - joining
+                        - unknown
+                        - unconfirmed
                 role:
                     type: string
                     description: Registered role.
@@ -78085,6 +78294,7 @@ components:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                review_delivery: unconfirmed
                 role: test_writer
                 service_key: cd
                 state: ended
@@ -78295,6 +78505,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78367,6 +78578,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78439,6 +78651,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78511,6 +78724,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -78698,6 +78912,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -78770,6 +78985,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -78842,6 +79058,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -78914,6 +79131,7 @@ components:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -88748,15 +88966,14 @@ components:
             properties:
                 request:
                     type: object
-                    description: The proposal, design question, Design update, agent request, person question, working copy review, or passing verdict.
+                    description: The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.
                     example:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                     anyOf:
                         - type: object
                           properties:
@@ -88835,16 +89052,26 @@ components:
                           required:
                             - type
                             - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - review_recovery
+                            value:
+                                $ref: '#/components/schemas/WorkspaceProposal'
+                          required:
+                            - type
+                            - value
             description: One request for the project owner's attention.
             example:
                 request:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
             required:
                 - request
         WorkspaceChange:
@@ -88871,6 +89098,8 @@ components:
                     type: string
                     description: The proposed revision when state is proposal.
                     example: Qui incidunt aperiam quasi modi.
+                review_recovery:
+                    $ref: '#/components/schemas/ReviewRecovery'
                 state:
                     type: string
                     description: Current stage of the saved change.
@@ -88888,6 +89117,7 @@ components:
                 action: none
                 change_id: Amet vitae.
                 deferral:
+                    agreement_ready: true
                     question_keys:
                         - Fugit voluptatum.
                         - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -88903,6 +89133,9 @@ components:
                     state: retry
                     strategy: leave_as_is
                 request_revision: Qui incidunt aperiam quasi modi.
+                review_recovery:
+                    action:
+                        kind: reconnect
                 state: reading
                 summary: Nesciunt odit rerum molestias quos temporibus.
             required:
@@ -89283,6 +89516,7 @@ components:
                         - action: none
                           change_id: Amet vitae.
                           deferral:
+                            agreement_ready: true
                             question_keys:
                                 - Fugit voluptatum.
                                 - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89298,11 +89532,15 @@ components:
                             state: retry
                             strategy: leave_as_is
                           request_revision: Qui incidunt aperiam quasi modi.
+                          review_recovery:
+                            action:
+                                kind: reconnect
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                         - action: none
                           change_id: Amet vitae.
                           deferral:
+                            agreement_ready: true
                             question_keys:
                                 - Fugit voluptatum.
                                 - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89318,6 +89556,9 @@ components:
                             state: retry
                             strategy: leave_as_is
                           request_revision: Qui incidunt aperiam quasi modi.
+                          review_recovery:
+                            action:
+                                kind: reconnect
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design:
@@ -89390,7 +89631,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceProposal'
-                    description: Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.
+                    description: Proposals available for agreement, including explicit review waivers and deferred proposals, newest original brief submission first, with ties by change ID.
                     example:
                         - change_id: Impedit iure ipsum non.
                           request_revision: Aut iure adipisci.
@@ -89448,29 +89689,26 @@ components:
                     description: Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.
                     example:
                         - request:
-                            type: agent
+                            type: design_update
                             value:
-                                handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                kind: question
-                                role: test_writer
-                                service_key: Expedita dolores fugit vero.
-                                summary: Debitis eligendi ut dignissimos delectus.
+                                change_id: Est amet et consectetur.
+                                request_revision: Soluta libero aut qui.
+                                summary: Debitis sit minus ratione.
+                                update_id: Est hic vitae.
                         - request:
-                            type: agent
+                            type: design_update
                             value:
-                                handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                kind: question
-                                role: test_writer
-                                service_key: Expedita dolores fugit vero.
-                                summary: Debitis eligendi ut dignissimos delectus.
+                                change_id: Est amet et consectetur.
+                                request_revision: Soluta libero aut qui.
+                                summary: Debitis sit minus ratione.
+                                update_id: Est hic vitae.
                         - request:
-                            type: agent
+                            type: design_update
                             value:
-                                handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                                kind: question
-                                role: test_writer
-                                service_key: Expedita dolores fugit vero.
-                                summary: Debitis eligendi ut dignissimos delectus.
+                                change_id: Est amet et consectetur.
+                                request_revision: Soluta libero aut qui.
+                                summary: Debitis sit minus ratione.
+                                update_id: Est hic vitae.
                 waiting_agreement_details:
                     $ref: '#/components/schemas/WaitingAgreementDetails'
                 waiting_agreements:
@@ -89711,6 +89949,7 @@ components:
                     - action: none
                       change_id: Amet vitae.
                       deferral:
+                        agreement_ready: true
                         question_keys:
                             - Fugit voluptatum.
                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89726,11 +89965,15 @@ components:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
                       change_id: Amet vitae.
                       deferral:
+                        agreement_ready: true
                         question_keys:
                             - Fugit voluptatum.
                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89746,6 +89989,9 @@ components:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design: true
@@ -90173,6 +90419,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -90245,6 +90492,7 @@ components:
                                   status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
+                          review_delivery: unconfirmed
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -90390,29 +90638,26 @@ components:
                 version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
                 waiting:
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                 waiting_agreement_details:
                     approval_blockers:
                         - change_id: "0"
@@ -90485,7 +90730,7 @@ components:
                     type: string
                     description: Plain-English summary of the proposed revision.
                     example: Eos sunt autem ut optio molestiae.
-            description: A saved change proposal awaiting the user's review.
+            description: A saved change proposal identified by its exact revision.
             example:
                 change_id: Impedit iure ipsum non.
                 request_revision: Aut iure adipisci.

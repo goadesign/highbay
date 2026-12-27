@@ -4,6 +4,7 @@
 import React from "react";
 import {
   agentIsRunning,
+  agentStartResolved,
   choicesEqual,
   describeChoice,
   installedClient,
@@ -184,7 +185,21 @@ export function ModelsView({
                     (!choicesEqual(item.launched, selected) ||
                       (selected !== undefined && item.launched.skip_permissions !== nextSkipsPrompts)));
 
-                  const hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
+                  const startFailureTarget = actionFailure !== null &&
+                    actionFailure.target.kind === "start" &&
+                    actionFailure.target.role === role &&
+                    actionFailure.target.deliveryMessageKey === undefined
+                    ? actionFailure.target : null;
+                  const unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null &&
+                    !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) &&
+                    !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item))
+                    ? {
+                        label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
+                        message: actionFailure.message,
+                      }
+                    : undefined;
+
+                  const hasPending = startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== undefined;
 
                   return (
                     <AgentChoiceFields
@@ -238,6 +253,11 @@ export function ModelsView({
                               </div>
                             );
                           })}
+                          {unmatchedStartFailure === undefined ? null : (
+                            <p role="alert" className="model-error">
+                              Couldn't start {unmatchedStartFailure.label}. {unmatchedStartFailure.message}
+                            </p>
+                          )}
                           {mismatchedRunning.map((item) => {
                             const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
                             const currentDesc = item.launched === undefined ? "an earlier choice" : describeChoice(item.launched, agents);

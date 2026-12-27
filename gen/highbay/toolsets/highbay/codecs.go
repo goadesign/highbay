@@ -37428,7 +37428,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
 		JSONType:    "string",
-		Description: "Skeptic review state for this revision.",
+		Description: "Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement_state")},
@@ -95954,7 +95954,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "skeptic_status":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Skeptic review state for this revision.",
+				typed[key], "Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.",
 			); err != nil {
 				return err
 			}

@@ -723,10 +723,18 @@ Skeptic. The server starts it in its private folder with a coding agent of a dif
 saved choice when one is installed. When both use the same family, or only one
 family is installed, the card's `skeptic_status` reads `same_model_family`.
 When the Skeptic cannot start, the card reports `did_not_run` and the review
-stays owed. The person can explicitly waive that review when all other
-Agreement checks pass. The Skeptic's findings carry over
-to later revisions by their target key, and a finding whose target changed is
-marked stale.
+stays owed. A successful launch records `running` even if the Skeptic later
+stops before submitting the report. The project owner can retry the exact
+incomplete review when the team confirms the Skeptic stopped or has no
+registered reviewer. The project server serializes the review check, agent
+launch and outcome write with its existing agent launch lock. It checks Herdr
+Core before starting a reviewer, and checks Chorus when a registered reviewer
+could be attached outside the observed terminals. The control plane releases
+the card lock during launch and saves the outcome only while the current
+proposal still owes that review. A report accepted during launch keeps its
+result. The person can explicitly waive a review when all other Agreement
+checks pass. The Skeptic's findings carry over to later revisions by their
+target key, and a finding whose target changed is marked stale.
 
 An agreement's revision ID includes the owner's finalized Story choices.
 The card store checks the saved choices against that ID each time it opens
@@ -752,7 +760,8 @@ records the landing. A Skeptic who already took the review can still submit
 it by ID. Highbay derives the next assignment before publishing a new report,
 so a failed read leaves its receipt and findings unsaved. A waiting legacy
 proposal with no proof of current coverage gets a new review when the project
-reopens.
+reopens. One startup attempt makes the Skeptic available for the saved queue.
+Its outcome is saved on each current proposal that still owes the same review.
 
 After the review completes, the control plane reports current, undismissed
 review notes that need decisions and lack a linked Decision as work for the
@@ -1226,9 +1235,15 @@ includes, trusted filesystem hooks and signing keep their existing behavior.
 
 The browser reads `get_workspace` for the saved changes, the agents' state,
 and the requests shown in **Needs you**. The control plane reads them from
-the same sources as `list_changes`. It uses the Agreement gate to decide
-whether a proposal can enter **Needs you**, using the saved evaluations and
-the changed file paths between their recorded designs. Unreadable cards
+the same sources as `list_changes`. It uses the Agreement gate to list proposals
+the owner may agree to, including proposals that allow an explicit review
+waiver. The same owner supplies proposal attention to Work, **Needs you**,
+and project status. An outstanding review needs attention only when Highbay can
+confirm a stopped reviewer (`Retry`) or observes with healthy terminal and
+Chorus views that the current Skeptic is neither subscribed nor in its first
+managed startup turn (`Reconnect`); unavailable observations report uncertainty
+without prompting intervention. The retry action rechecks the exact review and
+proposal revision under the project's Skeptic launch lock. Unreadable cards
 are reported alongside readable work in the workspace. Agents using
 `list_changes` receive an error if a card cannot be read.
 
@@ -1426,8 +1441,8 @@ assignment, and again at each report, `Checker.Prepare` and `Checker.Check` in
 [`internal/testwriter/check.go`](../internal/testwriter/check.go) read the
 contract files of the base commit, render `eval/design/story_tests.go` from the
 build's saved Story, and generate `eval/gen/` with `GenerateSuite`: the
-evaluation packages, `eval/gen/topology/cluster_gen.go` and
-`eval/gen/cmd/<system>-evals/main.go`. Prepare writes them into
+evaluation packages, `eval/gen/topology/cluster_gen.go` and the
+[evaluator command](REFERENCE.md#system-test-module). Prepare writes them into
 `.highbay-tests`; Check writes them into its private copy, so the Tester
 cannot change what is required. An accepted-tests commit records every file
 the check built, including the regenerated Story table and `eval/gen/`, so a
@@ -1537,7 +1552,7 @@ changes a design dependency's archive or the contents of a local package the
 design imports, or when the import guard reports a finding against the base
 commit's inventory. A run that uses the project's Highbay test suite builds
 the command packages recorded in the base commit's `gen/highbay_imports.json`
-and the test program `eval/gen/cmd/<system>-evals` from the tests commit.
+and the [evaluator command](REFERENCE.md#system-test-module) from the tests commit.
 For example, a service whose existing main is in `services/orders-api/cmd/run`
 keeps that command path. A configured evaluator supplies its own build and
 startup commands. Before Highbay compiles the project's test program, it

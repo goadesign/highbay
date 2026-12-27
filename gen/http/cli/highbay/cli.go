@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -599,6 +599,11 @@ func ParseEndpoint(
 
 		highbayGetSkepticAssignmentFlags = flag.NewFlagSet("get-skeptic-assignment", flag.ExitOnError)
 
+		highbayRetryDesignReviewFlags        = flag.NewFlagSet("retry-design-review", flag.ExitOnError)
+		highbayRetryDesignReviewBodyFlag     = new(cliStringFlag)
+		highbayRetryDesignReviewChangeIDFlag = new(cliStringFlag)
+		highbayRetryDesignReviewReviewIDFlag = new(cliStringFlag)
+
 		highbaySubmitDesignReviewFlags        = flag.NewFlagSet("submit-design-review", flag.ExitOnError)
 		highbaySubmitDesignReviewBodyFlag     = new(cliStringFlag)
 		highbaySubmitDesignReviewChangeIDFlag = new(cliStringFlag)
@@ -866,6 +871,9 @@ func ParseEndpoint(
 	highbayChangeDesignAnswerFlags.Var(highbayChangeDesignAnswerChangeIDFlag, "change-id", "Change Card owning the update.")
 	highbayChangeDesignAnswerFlags.Var(highbayChangeDesignAnswerUpdateIDFlag, "update-id", "Saved Design update to act on.")
 	highbayExportAgreedDesignViewFlags.Var(highbayExportAgreedDesignViewBodyFlag, "body", "")
+	highbayRetryDesignReviewFlags.Var(highbayRetryDesignReviewBodyFlag, "body", "")
+	highbayRetryDesignReviewFlags.Var(highbayRetryDesignReviewChangeIDFlag, "change-id", "Change Card holding the current proposal whose review needs a Skeptic.")
+	highbayRetryDesignReviewFlags.Var(highbayRetryDesignReviewReviewIDFlag, "review-id", "The review ID in the retry offer on that proposal's Studio snapshot.")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewBodyFlag, "body", "")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewChangeIDFlag, "change-id", "Reviewed Change Card identifier.")
 	highbayRecordDissentResponseFlags.Var(highbayRecordDissentResponseBodyFlag, "body", "")
@@ -1050,6 +1058,7 @@ func ParseEndpoint(
 	highbayChangeDesignAnswerFlags.Usage = highbayChangeDesignAnswerUsage
 	highbayExportAgreedDesignViewFlags.Usage = highbayExportAgreedDesignViewUsage
 	highbayGetSkepticAssignmentFlags.Usage = highbayGetSkepticAssignmentUsage
+	highbayRetryDesignReviewFlags.Usage = highbayRetryDesignReviewUsage
 	highbaySubmitDesignReviewFlags.Usage = highbaySubmitDesignReviewUsage
 	highbayRecordDissentResponseFlags.Usage = highbayRecordDissentResponseUsage
 	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
@@ -1566,6 +1575,9 @@ func ParseEndpoint(
 			case "get-skeptic-assignment":
 				epf = highbayGetSkepticAssignmentFlags
 
+			case "retry-design-review":
+				epf = highbayRetryDesignReviewFlags
+
 			case "submit-design-review":
 				epf = highbaySubmitDesignReviewFlags
 
@@ -2066,6 +2078,9 @@ func ParseEndpoint(
 				data, err = highbayc.BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBodyFlag.value)
 			case "get-skeptic-assignment":
 				endpoint = c.GetSkepticAssignment()
+			case "retry-design-review":
+				endpoint = c.RetryDesignReview()
+				data, err = highbayc.BuildRetryDesignReviewPayload(highbayRetryDesignReviewBodyFlag.value, highbayRetryDesignReviewChangeIDFlag.value, highbayRetryDesignReviewReviewIDFlag.value)
 			case "submit-design-review":
 				endpoint = c.SubmitDesignReview()
 				data, err = highbayc.BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBodyFlag.value, highbaySubmitDesignReviewChangeIDFlag.value)
@@ -2466,6 +2481,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    change-design-answer: Replace one accepted answer in its exact Design update on the proposal the person read if the choice still matches the receipt they opened. Keep the update ID and the other choices in order. Repeating an identical accepted replacement on the current proposal returns the saved update. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment.`)
 	fmt.Fprintln(os.Stderr, `    export-agreed-design-view: Render one diagram from the owner's exact agreed revision, including an earlier agreement. Spatial views use the saved arrangement and flow views can render as sequences. Export does not change the design.`)
 	fmt.Fprintln(os.Stderr, `    get-skeptic-assignment: Return the authenticated Skeptic's next review and the calls valid from it. The read returns when work is owed or waits up to about 30 seconds for work to appear. A waived review of a replaced Agreement is offered while the exact Agreement is in the open build's newest accepted target. A landing Highbay sees in Git closes the build for this decision. Reading it marks nothing read. Every owed outcome carries the change, exact revision, and how to reach the original request.`)
+	fmt.Fprintln(os.Stderr, `    retry-design-review: Start a Skeptic terminal for the current proposal's incomplete review. Highbay checks the exact owed review and starts a Skeptic terminal if a new session is still needed. The review remains owed until Highbay accepts the report.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the exact revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A waived review is saved against the Agreement that adopted it. Highbay checks the next work before accepting a new report and returns that work in the same envelope as get_skeptic_assignment. An exact replay returns the current work or confirms prior acceptance if Highbay cannot read the next assignment.`)
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
@@ -5201,6 +5217,28 @@ func highbayGetSkepticAssignmentUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-skeptic-assignment")
+}
+
+func highbayRetryDesignReviewUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay retry-design-review", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -review-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Start a Skeptic terminal for the current proposal's incomplete review. Highbay checks the exact owed review and starts a Skeptic terminal if a new session is still needed. The review remains owed until Highbay accepts the report.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card holding the current proposal whose review needs a Skeptic.`)
+	fmt.Fprintln(os.Stderr, `    -review-id STRING: The review ID in the retry offer on that proposal's Studio snapshot.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay retry-design-review --body '{\n      \"request_revision\": \"Quia suscipit est quod quo modi.\"\n   }' --change-id \"Totam laborum eum eligendi doloribus nobis voluptatem.\" --review-id \"review_oxykivj4hqxuldowgjpql6r327\"")
 }
 
 func highbaySubmitDesignReviewUsage() {

@@ -200,6 +200,7 @@ var operationRoles = map[string][]CallerKind{
 	"answer_decisions":          {CallerUser},
 	"change_design_answer":      {CallerUser},
 	"export_agreed_design_view": {CallerUser},
+	"retry_design_review":       {CallerUser},
 	"submit_design_review":      {CallerSkeptic},
 	"get_skeptic_assignment":    {CallerSkeptic},
 	"record_dissent_response":   {CallerGuide},
@@ -437,6 +438,7 @@ func applyOperationPolicy(
 	e.AnswerDecisions = wrap("answer_decisions", e.AnswerDecisions)
 	e.ChangeDesignAnswer = wrap("change_design_answer", e.ChangeDesignAnswer)
 	e.ExportAgreedDesignView = wrap("export_agreed_design_view", e.ExportAgreedDesignView)
+	e.RetryDesignReview = wrap("retry_design_review", e.RetryDesignReview)
 	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
 	e.GetSkepticAssignment = wrap("get_skeptic_assignment", e.GetSkepticAssignment)
 	e.RecordDissentResponse = wrap("record_dissent_response", e.RecordDissentResponse)

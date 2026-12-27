@@ -453,7 +453,7 @@ func (c *ControlPlane) studioBuildRoles(
 		return buildRolesBuilderOnly, false, nil
 	}
 	suiteDir := path.Join(prefix, scaffold.SuiteDir)
-	layout, err := starterLayoutAt(ctx, repo, base, prefix, suiteDir, testWriterActs)
+	command, err := suiteCommandAt(ctx, repo, base, prefix, testWriterActs)
 	if err != nil {
 		return "", false, err
 	}
@@ -463,7 +463,7 @@ func (c *ControlPlane) studioBuildRoles(
 	case changesFlows:
 		return buildRolesBuilderAndTestWriter, false, nil
 	}
-	if err := requireLayoutTree(ctx, repo, base, path.Join(suiteDir, layout.GeneratedSuiteCommand()), testWriterActs); err != nil {
+	if err := requireLayoutTree(ctx, repo, base, path.Join(suiteDir, command), testWriterActs); err != nil {
 		if isLayoutRefusal(err) {
 			return buildRolesBuilderAndTestWriter, false, nil
 		}
@@ -508,7 +508,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		return "", nil, fmt.Errorf("open staged build module: %w", err)
 	}
 	defer func() { resultErr = errors.Join(resultErr, root.Close()) }()
-	if source == testSourceStarterLayout {
+	if source == testSourceWrittenSuite {
 		kind, err := gitEntry(ctx, repo, projectCommit, path.Join(prefix, scaffold.SuiteDir))
 		if err != nil {
 			return "", nil, err

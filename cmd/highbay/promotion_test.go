@@ -387,7 +387,11 @@ func (f *workflowTeamFixture) StopWorkers(context.Context, controlplane.BuildIde
 }
 
 // EnsureSkeptic completes immediately because this fixture never starts processes.
-func (f *workflowTeamFixture) EnsureSkeptic(context.Context) error { return nil }
+func (f *workflowTeamFixture) EnsureSkeptic(
+	ctx context.Context, review func(context.Context, func() error) error,
+) error {
+	return review(ctx, func() error { return nil })
+}
 
 // Close completes immediately because this fixture owns no workers.
 func (f *workflowTeamFixture) Close() error { return nil }

@@ -60,7 +60,7 @@ func (c *ControlPlane) prepareDraftSuite(
 		modPath := path.Join(scaffold.SuiteDir, "go.mod")
 		suiteMod, err := designeval.ReadRegularFile(project, modPath, maxLayoutFileBytes)
 		if err == nil {
-			if _, err := scaffold.StarterLayout([]byte(manifests["go.mod"]), suiteMod); err != nil {
+			if _, err := designeval.SuiteCommandFromManifests([]byte(manifests["go.mod"]), suiteMod); err != nil {
 				return nil, errors.New(draftSuiteConflict)
 			}
 			return nil, nil

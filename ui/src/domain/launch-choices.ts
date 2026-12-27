@@ -155,3 +155,9 @@ export function uninstalledClientTitles(agents: readonly InstalledAgentOption[])
 export function agentIsRunning(role: TeamRoleState | undefined): boolean {
   return role?.availability === "running" || role?.availability === "connected";
 }
+
+// agentStartResolved reports that a role is already live or starting, so an
+// earlier Start refusal for that exact role and service no longer applies.
+export function agentStartResolved(role: TeamRoleState | undefined): boolean {
+  return agentIsRunning(role) || role?.state === "starting";
+}

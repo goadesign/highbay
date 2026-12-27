@@ -284,7 +284,7 @@ func indexWorkspaceEntries(
 		if strings.HasPrefix(e.RelPath, "gen/") {
 			idx.hasGenDir = true
 		}
-		if strings.HasPrefix(e.RelPath, "eval/") {
+		if strings.HasPrefix(e.RelPath, gomod.TestModuleDir+"/") {
 			idx.evalFiles++
 		}
 	}
@@ -487,7 +487,8 @@ func inspectNestedModules(
 				modPath = parsed.Module.Mod.Path
 			}
 		}
-		if modDir == "eval" && rootModFile != nil && modPath == rootModFile.Module.Mod.Path+"/eval" {
+		if modDir == gomod.TestModuleDir && rootModFile != nil &&
+			modPath == gomod.TestModulePath(rootModFile.Module.Mod.Path) {
 			insp.GoldenPath.HasEvalModule = true
 			continue
 		}
@@ -831,8 +832,12 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 	if insp.GoldenPath.HasNonHighbayEvalDir {
 		addFinding(insp, FindingNonHighbayEvalDir, SeverityWarning,
 			"Existing eval/ directory is not a Highbay test module",
-			"Found files under eval/ without an eval/go.mod matching <module>/eval. Configure highbay verification set or move the existing eval/ package before adopting Highbay's evaluator layout.",
-			findingEntryPath(insp, idx.nestedModDirs["eval"]))
+			fmt.Sprintf("Highbay expects eval/go.mod to declare %q. "+
+				"If this is your Highbay test module, update its declaration and imports that use its old path. "+
+				"To use a separate evaluator, run highbay verification set. "+
+				"Move any unrelated eval/ package before Highbay creates its test module.",
+				gomod.TestModulePath(insp.Module.Path)),
+			findingEntryPath(insp, idx.nestedModDirs[gomod.TestModuleDir]))
 	}
 
 	if insp.Class == ClassGoaGoldenPath {

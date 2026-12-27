@@ -4,6 +4,7 @@
 // modal semantics without manual focus-trap scripts or body scroll hacks.
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./primitives";
 
 const DialogPortalContext = createContext<HTMLDialogElement | undefined>(undefined);
@@ -79,8 +80,10 @@ export function restoreDialogReturnFocus(
   }
 }
 
-// ModalDialog synchronizes React open state with HTMLDialogElement.showModal()
-// and falls back to the open attribute only in DOM test shims lacking showModal.
+// ModalDialog synchronizes React open state with HTMLDialogElement.showModal(),
+// portals to document.body in the browser so ancestor page heading, layout, and
+// visibility rules never inherit into modal dialogs, and falls back to inline
+// markup and the open attribute only when document or showModal is absent.
 export function ModalDialog({
   id,
   open,
@@ -212,7 +215,7 @@ export function ModalDialog({
     );
   }
 
-  return (
+  const dialog = (
     <dialog
       ref={(node) => {
         dialogRef.current = node;
@@ -268,6 +271,7 @@ export function ModalDialog({
       </DialogPortalContext.Provider>
     </dialog>
   );
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
 // isAvailableFocusTarget excludes controls left mounted by hidden or inert panels.

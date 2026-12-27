@@ -9,7 +9,6 @@ import (
 	"testing/synctest"
 
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,7 +38,7 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 			<-release
 			return errors.New("generation subprocess exited after cancellation")
 		}
-		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+		cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 		type outcome struct {
 			result *testWriterAssignmentRead
 			err    error

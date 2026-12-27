@@ -1,10 +1,10 @@
 // This file renders a first test module for a project that already has a system.
 package scaffold
 
-// AdoptedSuite renders the starter test module without the native readiness
-// example. Story refresh resolves its dependencies against the authored design.
+// AdoptedSuite renders the first test module for an existing project from
+// its module path. Story refresh resolves dependencies against its design.
 func AdoptedSuite(modulePath, highbayVersion, projectSums string) (map[string]string, error) {
-	d, err := newData(Options{Module: modulePath, HighbayVersion: highbayVersion})
+	d, err := moduleData(modulePath, highbayVersion)
 	if err != nil {
 		return nil, err
 	}

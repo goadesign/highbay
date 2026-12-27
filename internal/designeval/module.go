@@ -19,8 +19,10 @@ import (
 	"syscall"
 
 	"github.com/goadesign/highbay/internal/gitenv"
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 )
 
 type (
@@ -89,9 +91,6 @@ type (
 const (
 	// harnessModulePath is the evaluator program's module path.
 	harnessModulePath = "highbay.local/designeval"
-	// targetPseudoVersion is the version the harness requires the staged
-	// target at; a replace directive points it at the staged copy.
-	targetPseudoVersion = "v0.0.0-00010101000000-000000000000"
 	// harnessGoaModule and harnessGoaAIModule are the generator modules the
 	// harness always imports. Their versions come from the target when it
 	// requires them; otherwise from the evaluator's own go.mod.
@@ -254,10 +253,15 @@ func prepareHarnessModule(
 
 	harness := &modfile.File{}
 	targetPath := target.Module.Mod.Path
+	major, err := gomod.LocalModuleMajor(targetPath)
+	if err != nil {
+		return preparedHarness{}, err
+	}
+	targetVersion := module.ZeroPseudoVersion(major)
 	for _, step := range []func() error{
 		func() error { return harness.AddModuleStmt(harnessModulePath) },
 		func() error { return harness.AddGoStmt(evalMod.Go.Version) },
-		func() error { return harness.AddRequire(targetPath, targetPseudoVersion) },
+		func() error { return harness.AddRequire(targetPath, targetVersion) },
 		func() error { return harness.AddReplace(targetPath, "", "./"+filepath.ToSlash(input.moduleDir), "") },
 	} {
 		if err := step(); err != nil {

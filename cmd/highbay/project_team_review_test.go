@@ -74,7 +74,7 @@ func testBuild(t *testing.T) string {
 // serveFixtureIdentity serves the given build and its current change while the
 // project card store is held. The stand-in serves identity, status and stop.
 // The returned channel closes when the fixture stops and releases the store.
-func serveFixtureIdentity(t *testing.T, state *project.State, build string) <-chan struct{} {
+func serveFixtureIdentity(t *testing.T, state *project.State, build string, stopReply ...func(http.ResponseWriter)) <-chan struct{} {
 	t.Helper()
 	cp, err := openFixtureProjectCards(state)
 	require.NoError(t, err)
@@ -104,6 +104,10 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) <-ch
 			}
 			assert.NoError(t, json.NewEncoder(w).Encode(genprojectserver.NewStatusResponseBody(status)))
 		case "/project/stop":
+			if len(stopReply) != 0 {
+				stopReply[0](w)
+				return
+			}
 			w.WriteHeader(http.StatusAccepted)
 			go closeStore()
 		default:
