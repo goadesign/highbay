@@ -5871,17 +5871,19 @@ Highbay sees a branch switch in `.highbay-tests` only through what Git has
 written. `git switch` writes the other branch's files and index, releases the
 index lock, and only then points the copy's `HEAD` at the other branch.
 Highbay reads the copy's branch, the commit it points at and the changes
-Git's index stages when it reads the copy, and checks them again before it
-writes or records. Suppose a switch has
-written the files and the index but not yet `HEAD` when Highbay first reads
-the copy, and it stays there until Highbay has written or recorded. The copy
-then looks like the other branch's files staged on purpose on
-`highbay/tests-<n>`. Highbay accepts that as the Tester's work: it writes the
-generated files beside those files, and an accepted report records them on
-the tests branch. A report refuses such a copy before anything is generated
-or written when the two branches differ outside the test module. The
-Tester's first assignment read has no such check. Finish any branch switch in
-`.highbay-tests` before reading the assignment or reporting.
+Git's index stages when it reads the copy. It writes or records only after
+confirming them again under the index lock. Suppose a switch has written the
+files and the index, but has not yet moved `HEAD`, both when Highbay reads
+the copy and when it confirms them again. The copy then looks like the other
+branch's files staged on purpose on `highbay/tests-<n>`. Highbay accepts
+that as the Tester's work: it writes the generated files beside those files,
+and an accepted report records them on the tests branch. The switch can also
+move `HEAD` after that last confirmation, while Highbay writes or records,
+so the copy ends up on the other branch with what Highbay wrote. A report
+refuses such a copy before anything is generated or written when the two
+branches differ outside the test module. The Tester's first assignment read
+has no such check. Finish any branch switch in `.highbay-tests` before
+reading the assignment or reporting.
 
 Highbay checks a report only in the working copy it was made in. When it
 accepts a report, it keeps two folders open: the copy's folder and the

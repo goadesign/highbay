@@ -79,7 +79,8 @@ type (
 // paths. It generates from that read with no lock held, since the generator
 // runs the module's design code, and writes the result with publishOnBranch,
 // only while the copy holds the branch's commit and the staged entries it
-// read. A generation that fails writes nothing.
+// read. A generation that fails, or a write that publishOnBranch refuses,
+// writes nothing else into the copy.
 //
 // A failure the copy's author can fix is an *AuthorError carrying the finding
 // Check would give, worded relative to the copy. It is FindingWorkingCopy when
@@ -153,13 +154,14 @@ func (c *Checker) Prepare(
 	switch {
 	case errors.As(err, &busy):
 		return nil, &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: WithoutAbsolutePaths(
-			"Highbay did not write the tests the Story requires into your working copy. " +
+			"Highbay did not write the generated code in " + modulePath + "/gen into your working copy. " +
 				IndexLockStep("report_tests_finished", busy.Path))}, cause: err}
 	case errors.As(err, &moved):
 		return nil, &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: fmt.Sprintf(
 			"Your tests branch %s moved from commit %s to %s while Highbay generated the tests the Story requires, "+
-				"so Highbay wrote none of them into your working copy. Report your tests on %s.",
-			ShownBranch(branch), moved.From, moved.To, ShownBranch(branch))}, cause: err}
+				"so Highbay did not write the generated code in %s/gen into your working copy. "+
+				"Report your tests on %s.",
+			ShownBranch(branch), moved.From, moved.To, modulePath, ShownBranch(branch))}, cause: err}
 	case err != nil:
 		return nil, err
 	}
@@ -243,9 +245,9 @@ func publishOnBranch(
 		if !slices.Equal(heldStaged, staged) {
 			return &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: fmt.Sprintf(
 				"Git's index in your working copy (%s) stages other entries than when Highbay read your files, "+
-					"as after a branch switch or a git add. Highbay wrote none of the tests the Story requires into it "+
-					"and recorded nothing. Finish any branch switch, then report again on %s.",
-				TestsRole.Folder, ShownBranch(branch))}}
+					"as after a branch switch or a git add. Highbay did not write the generated code in %s/gen "+
+					"into it and recorded nothing. Finish any branch switch, then report again on %s.",
+				TestsRole.Folder, out.modulePath, ShownBranch(branch))}}
 		}
 		return publishGenerated(ctx, wc, filepath.Dir(wc.dir), filepath.Base(wc.dir), out)
 	})
@@ -262,6 +264,8 @@ func publishOnBranch(
 // the lock, but has not yet moved HEAD, is indistinguishable here from that
 // branch's files staged on purpose: the branch, its tip and the copy's
 // registration read as before, and the staged entries are the switch's.
+// Such a switch can also move HEAD while read runs, since moving HEAD takes
+// no index lock, so the copy can leave branch with what read wrote.
 //
 // A copy that is not on branch, is detached or has a Git operation in
 // progress is an *AuthorError holding the working-copy finding, which names

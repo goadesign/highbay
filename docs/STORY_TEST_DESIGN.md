@@ -503,8 +503,9 @@ because the generator runs the module's design code. It writes only while it
 holds the lock again, and only if the copy is still on `highbay/tests-<n>` at
 the same commit with the same changes staged. A refresh of the index that
 changes no staged entry passes. Otherwise, and when another Git command holds
-the lock, it writes nothing, and the state is `needs_changes` with a
-working-copy finding: the Tester's next report writes the tests. A branch
+the lock, it writes neither the table nor the generated folder, and the
+state is `needs_changes` with a working-copy finding: the Tester's next
+report writes the tests. A branch
 switch that has not yet moved `HEAD` is not seen, as
 [branch switches during a check](REFERENCE.md#branch-switches-during-a-check)
 describes. A problem the Tester can
