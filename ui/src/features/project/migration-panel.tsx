@@ -288,7 +288,7 @@ export function RepositoryMigrationPanel({
       ) : null}
 
       {retainedCleanup !== undefined && diffProblem !== undefined && candidate !== undefined ? (
-        <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} disabled={busy} hideBehindDiff={diffOpen} canReviewFiles={canReviewFiles}
+        <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} availability={busy ? "unavailable" : "available"} hideBehindDiff={diffOpen} canReviewFiles={canReviewFiles}
           onRestore={() => onRestoreCleanupDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
           onRead={() => onReadRestoredDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
           onRefresh={() => {

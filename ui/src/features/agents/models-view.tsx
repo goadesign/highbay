@@ -21,7 +21,7 @@ import {
   ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice } from "../../ui";
+import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, type ActionAvailability } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentModel, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
@@ -35,7 +35,11 @@ interface ModelsViewProps {
   restartingHandle: string | null;
   restartFailure: AgentRestartFailure | null;
   refreshing: boolean;
+  // working reflects an active model/start/restart mutation; availability
+  // separates reconnect pauses so local draft choices stay editable while
+  // server actions pause without dropping keyboard focus.
   working: boolean;
+  availability?: ActionAvailability;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onRefresh: () => void;
@@ -110,6 +114,7 @@ export function ModelsView({
   restartFailure,
   refreshing,
   working,
+  availability = "available",
   serviceTitles,
   singleServiceKey,
   onRefresh,
@@ -133,7 +138,8 @@ export function ModelsView({
   return (
     <section className="models-controls" aria-label="Coding agents and models">
       <div className="models-discovery">
-        <CheckInstalledAgentsButton refreshing={refreshing} onRefresh={onRefresh} />
+        <CheckInstalledAgentsButton refreshing={refreshing} availability={availability}
+          onRefresh={() => { if (availability === "available") onRefresh(); }} />
         {discoveryError === null ? null : <p role="alert" className="model-error">{discoveryError}</p>}
         <LaunchOptionsNotice agents={agents} />
       </div>
@@ -199,7 +205,11 @@ export function ModelsView({
                       }
                     : undefined;
 
-                  const hasPending = startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== undefined;
+                  const roleDraft = draft[role];
+                  const savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]);
+                  const hasUnsavedDraft = roleDraft !== undefined && available && !choicesEqual(roleDraft, savedOrSuggested);
+                  const savingDraft = pendingAction?.kind === "model" && pendingAction.role === role;
+                  const hasPending = hasUnsavedDraft || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== undefined;
 
                   return (
                     <AgentChoiceFields
@@ -209,29 +219,44 @@ export function ModelsView({
                       agents={agents}
                       statusLabel={roleStatusLabel(role, instances, roleAttention)}
                       disabled={working}
+                      availability={availability}
                       modelError={actionFailure?.target.kind === "model" && actionFailure.target.role === role
                         ? actionFailure.message : undefined}
                       permissionError={actionFailure?.target.kind === "permissions" && actionFailure.target.role === role
                         ? actionFailure.message : undefined}
-                      permission={selected === undefined || draft[role] !== undefined ? undefined : {
+                      permission={selected === undefined || hasUnsavedDraft ? undefined : {
                         unattended,
-                        onChange: (next) => onPermissions(role, selected, next),
+                        onChange: (next) => { if (availability === "available") onPermissions(role, selected, next); },
                       }}
                       parallelBuilders={role === "builder" ? {
                         value: team.max_parallel_builders,
                         error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : undefined,
-                        onChange: onLimit,
+                        onChange: (limit) => { if (availability === "available") onLimit(limit); },
                       } : undefined}
                       onChange={(nextChoice) => {
                         onChoice(role, nextChoice);
-                        if (installedClient(agents, nextChoice) !== undefined) {
+                        if (availability === "available" && installedClient(agents, nextChoice) !== undefined) {
                           onSave(role, nextChoice);
                         }
                       }}
                       pendingContent={!hasPending ? undefined : (
                         <div className="model-pending">
+                          {hasUnsavedDraft ? (
+                            <div className="model-pending-line">
+                              <Button
+                                variant="secondary"
+                                availability={availability}
+                                busy={savingDraft}
+                                disabled={working && !savingDraft}
+                                onClick={() => onSave(role, roleDraft)}
+                              >
+                                {savingDraft ? `Saving ${ROLE_TITLES[role]}…` : `Save ${ROLE_TITLES[role]}`}
+                              </Button>
+                            </div>
+                          ) : null}
                           {startTargets.map(({ handle, service_key }) => {
                             const label = formatSenderName(role, service_key, serviceTitles, singleServiceKey);
+                            const startingRole = matchesStart(pendingAction, role, service_key);
                             const startError = actionFailure !== null && matchesStart(actionFailure.target, role, service_key)
                               ? `Couldn't start ${label}. ${actionFailure.message}` : undefined;
                             const restartError = handle !== undefined && restartFailure?.handle === handle
@@ -242,10 +267,12 @@ export function ModelsView({
                                 {role === "guide" ? null : <span>{label} stopped before finishing its assignment.</span>}
                                 <Button
                                   variant="secondary"
-                                  disabled={working || !available}
-                                  onClick={() => onStart(role, service_key, draft[role])}
+                                  availability={availability}
+                                  busy={startingRole}
+                                  disabled={(working && !startingRole) || !available}
+                                  onClick={() => onStart(role, service_key, roleDraft)}
                                 >
-                                  {matchesStart(pendingAction, role, service_key) ? `Starting ${label}…` : `Start ${label}`}
+                                  {startingRole ? `Starting ${label}…` : `Start ${label}`}
                                 </Button>
                                 {error !== undefined ? (
                                   <p role="alert" className="model-error">{error}</p>
@@ -261,6 +288,7 @@ export function ModelsView({
                           {mismatchedRunning.map((item) => {
                             const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
                             const currentDesc = item.launched === undefined ? "an earlier choice" : describeChoice(item.launched, agents);
+                            const restartingItem = restartingHandle === item.handle;
                             return (
                               <div key={item.handle} className="model-pending-line">
                                 <span>
@@ -268,10 +296,12 @@ export function ModelsView({
                                 </span>
                                 <Button
                                   variant="secondary"
-                                  disabled={working || !available}
-                                  onClick={() => onRestart(item, draft[role])}
+                                  availability={availability}
+                                  busy={restartingItem}
+                                  disabled={(working && !restartingItem) || !available}
+                                  onClick={() => onRestart(item, roleDraft)}
                                 >
-                                  {restartingHandle === item.handle
+                                  {restartingItem
                                     ? `Restarting ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}…`
                                     : `Restart ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}`}
                                 </Button>

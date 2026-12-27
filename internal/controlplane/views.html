@@ -828,43 +828,23 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     block-size: 100dvh;
     overflow: hidden;
   }
-  #highbay-workspace-view[hidden],
-  #highbay-workspace-bar:empty,
-  #highbay-workspace-notices:empty {
+  #highbay-workspace-view[hidden] {
     display: none !important;
   }
-  #highbay-workspace-top {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 32;
-    flex: 0 0 auto;
-    display: flex;
-    flex-direction: column;
-    min-block-size: 0;
-    background: var(--surface);
-  }
-  #highbay-workspace-bar {
-    flex: 0 0 auto;
+  #highbay-workspace-notices:empty {
+    display: none;
   }
   #highbay-workspace-notices {
-    flex: 0 1 auto;
-    min-block-size: 0;
-    max-block-size: 45dvh;
-    overflow-y: auto;
-    padding: 0;
-  }
-  #highbay-workspace-notices:has(> :not(.recovery-banner[data-tone=reconnecting])) {
+    flex: 0 0 auto;
     padding: .35rem 1rem 0;
   }
-  body:has(dialog.highbay-modal[open] .highbay-modal-status) #highbay-workspace-notices .recovery-banner[data-tone=reconnecting] {
-    visibility: hidden;
-  }
-  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-top {
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-notices {
     flex: 0 1 auto;
     min-block-size: 0;
+    overflow-y: auto;
   }
-  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) #highbay-workspace-notices {
-    max-block-size: none;
+  body:has(dialog.highbay-modal[open] .highbay-modal-status) .workspace-top > .recovery-banner[data-tone=reconnecting] {
+    visibility: hidden;
   }
   #highbay-workspace-view {
     display: flex;
@@ -1697,6 +1677,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  .ui-checkbox[data-waiting] {
+    opacity: .6;
+    cursor: not-allowed;
+  }
   .ui-select {
     appearance: none;
     display: inline-flex;
@@ -2131,14 +2115,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --sticky-top: 0px;
   }
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > main {
-    --stage-avail-h: calc(100cqb - var(--workspace-dock-h));
+    --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
   }
   .ui-dock {
     position: relative;
     flex: 0 1 auto;
     display: flex;
     flex-direction: column;
-    --dock-maximum: min(75dvh, calc(100cqb - 48px) );
+    --dock-maximum: min(75dvh, calc(100cqb - var(--topbar-h) - 48px));
     --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
     block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
     min-block-size: 0;
@@ -2169,14 +2153,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow: hidden;
     scrollbar-gutter: auto;
   }
-  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open][data-expanded=true]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar > .workspace-bar {
+  #highbay-workspace-view:has(> .ui-dock[data-state=open][data-expanded=true]:not([hidden])) > .workspace-top > .workspace-bar {
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
   .ui-dock[data-expanded=true] {
     position: absolute;
-    inset: 0;
+    inset: var(--topbar-h) 0 0;
     z-index: 24;
     block-size: auto;
     min-block-size: 0;
@@ -2216,7 +2200,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       overflow: hidden;
       scrollbar-gutter: auto;
     }
-    #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar > .workspace-bar {
+    #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > .workspace-top > .workspace-bar {
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-gutter: stable;
@@ -2233,7 +2217,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: absolute;
-      inset-block: 0;
+      inset-block: var(--topbar-h) 0;
       inset-inline: auto 0;
       z-index: 24;
       inline-size: var(--dock-width);
@@ -2488,7 +2472,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 600px) {
-    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, dialog, [role=dialog]) {
+    #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open][data-terminal]:not([hidden])) > #highbay-workspace-notices,
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, .workspace-top[data-reconnecting], dialog, [role=dialog]) {
       --dp-visibility: hidden;
       visibility: hidden;
     }
@@ -2496,7 +2481,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       --dock-place: sheet;
     }
     .ui-dock[data-state=open] {
-      max-block-size: 100cqb;
+      max-block-size: calc(100cqb - var(--topbar-h));
     }
     .ui-dock[data-tab=channel] {
       --dock-default-height: round(down, 72dvh, 1px);
@@ -2514,9 +2499,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       min-block-size: 0;
       max-block-size: none;
     }
-    #highbay-workspace-root:has(#highbay-workspace-notices:not(:empty)) .ui-dock[data-state=open][data-terminal] {
-      inset-block-start: var(--topbar-h);
-      block-size: calc(100dvh - var(--topbar-h));
+    #highbay-workspace-view:has(> .workspace-top[data-reconnecting]) .ui-dock[data-state=open][data-terminal] {
+      position: fixed;
+      inset: var(--topbar-h) 0 0;
+      block-size: auto;
     }
     .ui-dock[data-tab=activity] .ui-dock-grip,
     .ui-dock[data-terminal] .ui-dock-header,
@@ -2735,8 +2721,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: none;
     padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
   }
-  #highbay-workspace-view > :is(.change-header, .project-header-band, .recovery-banner) {
+  #highbay-workspace-view > :is(.workspace-top, .change-header, .project-header-band, .recovery-banner) {
     flex: none;
+  }
+  #highbay-workspace-view > .workspace-top {
+    margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
+  }
+  .workspace-top {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 32;
+    background: var(--surface);
   }
   .workspace-bar {
     min-height: var(--topbar-min-h);
@@ -3034,7 +3029,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .workspace-run-stop[aria-disabled=true] {
     border-inline-start-color: color-mix(in srgb, var(--border) 55%, transparent);
-    color: var(--muted);
+    background: var(--surface-2);
+    color: var(--faint);
+    font-weight: 500;
   }
   .workspace-run-stop .icon {
     width: 12px;
@@ -3315,7 +3312,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) {
     flex: 1 1 0;
-    min-block-size: min(100%, calc(var(--dock-resize-minimum) + 48px));
+    min-block-size: min(100%, calc(var(--topbar-h) + var(--dock-resize-minimum) + 48px));
     container: workspace / size;
     overflow: hidden;
   }
@@ -3437,6 +3434,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .workspace-journey li + li:before {
       left: -11px;
       width: 8px;
+    }
+  }
+  @media (max-width: 600px) {
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > .workspace-top[data-reconnecting] {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 34;
+      margin-inline-end: 0;
+    }
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > .workspace-top[data-reconnecting] > .workspace-bar {
+      display: none;
     }
   }
   @media (max-width: 480px) {
@@ -10086,6 +10094,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-block-end: var(--s4);
   }
   .build-workspace {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);
     gap: var(--s6);
@@ -12487,14 +12496,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font: 500 12.5px/1 var(--font);
     cursor: pointer;
   }
-  .model-segment:hover:not(:disabled) {
+  .model-segment:hover:not(:disabled, [data-waiting]) {
     background: var(--hover);
+  }
+  .model-segment[data-waiting] {
+    color: var(--muted);
+    cursor: not-allowed;
   }
   .model-segment[data-state=checked] {
     color: var(--accent);
     background: var(--surface);
     font-weight: 650;
     box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .model-segment[data-waiting][data-state=checked] {
+    color: var(--muted);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
   }
   .model-segment:focus-visible {
     position: relative;
@@ -13662,10 +13679,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   <div id="highbay-workspace-root" data-session="starting">
     <a id="highbay-skip-link" class="highbay-skip-link" href="#highbay-workspace-view">Skip to the current stage</a>
     <p id="highbay-workspace-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
-    <div id="highbay-workspace-top">
-      <div id="highbay-workspace-bar"></div>
-      <div id="highbay-workspace-notices"></div>
-    </div>
+    <div id="highbay-workspace-notices"></div>
     <div id="highbay-workspace-view" data-stage="starting" tabindex="-1"></div>
   </div>
   <script>
@@ -13702,6 +13716,247 @@ mod
 ));
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key != "symbol" ? key + "" : key, value), __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
 var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj)), __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value), __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
+
+var require_scheduler_production = __commonJS({
+"node_modules/scheduler/cjs/scheduler.production.js"(exports) {
+"use strict";
+/**
+* @license React
+* scheduler.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+function push(heap, node2) {
+var index2 = heap.length;
+heap.push(node2);
+a: for (; 0 < index2; ) {
+var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
+if (0 < compare(parent, node2))
+heap[parentIndex] = node2, heap[index2] = parent, index2 = parentIndex;
+else break a;
+}
+}
+function peek(heap) {
+return heap.length === 0 ? null : heap[0];
+}
+function pop(heap) {
+if (heap.length === 0) return null;
+var first = heap[0], last = heap.pop();
+if (last !== first) {
+heap[0] = last;
+a: for (var index2 = 0, length = heap.length, halfLength = length >>> 1; index2 < halfLength; ) {
+var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
+if (0 > compare(left, last))
+rightIndex < length && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last, index2 = leftIndex);
+else if (rightIndex < length && 0 > compare(right, last))
+heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex;
+else break a;
+}
+}
+return first;
+}
+function compare(a2, b3) {
+var diff = a2.sortIndex - b3.sortIndex;
+return diff !== 0 ? diff : a2.id - b3.id;
+}
+exports.unstable_now = void 0;
+typeof performance == "object" && typeof performance.now == "function" ? (localPerformance = performance, exports.unstable_now = function() {
+return localPerformance.now();
+}) : (localDate = Date, initialTime = localDate.now(), exports.unstable_now = function() {
+return localDate.now() - initialTime;
+});
+var localPerformance, localDate, initialTime, taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = !1, isHostCallbackScheduled = !1, isHostTimeoutScheduled = !1, needsPaint = !1, localSetTimeout = typeof setTimeout == "function" ? setTimeout : null, localClearTimeout = typeof clearTimeout == "function" ? clearTimeout : null, localSetImmediate = typeof setImmediate < "u" ? setImmediate : null;
+function advanceTimers(currentTime) {
+for (var timer = peek(timerQueue); timer !== null; ) {
+if (timer.callback === null) pop(timerQueue);
+else if (timer.startTime <= currentTime)
+pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
+else break;
+timer = peek(timerQueue);
+}
+}
+function handleTimeout(currentTime) {
+if (isHostTimeoutScheduled = !1, advanceTimers(currentTime), !isHostCallbackScheduled)
+if (peek(taskQueue) !== null)
+isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
+else {
+var firstTimer = peek(timerQueue);
+firstTimer !== null && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
+}
+}
+var isMessageLoopRunning = !1, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
+function shouldYieldToHost() {
+return needsPaint ? !0 : !(exports.unstable_now() - startTime < frameInterval);
+}
+function performWorkUntilDeadline() {
+if (needsPaint = !1, isMessageLoopRunning) {
+var currentTime = exports.unstable_now();
+startTime = currentTime;
+var hasMoreWork = !0;
+try {
+a: {
+isHostCallbackScheduled = !1, isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1), isPerformingWork = !0;
+var previousPriorityLevel = currentPriorityLevel;
+try {
+b: {
+for (advanceTimers(currentTime), currentTask = peek(taskQueue); currentTask !== null && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
+var callback = currentTask.callback;
+if (typeof callback == "function") {
+currentTask.callback = null, currentPriorityLevel = currentTask.priorityLevel;
+var continuationCallback = callback(
+currentTask.expirationTime <= currentTime
+);
+if (currentTime = exports.unstable_now(), typeof continuationCallback == "function") {
+currentTask.callback = continuationCallback, advanceTimers(currentTime), hasMoreWork = !0;
+break b;
+}
+currentTask === peek(taskQueue) && pop(taskQueue), advanceTimers(currentTime);
+} else pop(taskQueue);
+currentTask = peek(taskQueue);
+}
+if (currentTask !== null) hasMoreWork = !0;
+else {
+var firstTimer = peek(timerQueue);
+firstTimer !== null && requestHostTimeout(
+handleTimeout,
+firstTimer.startTime - currentTime
+), hasMoreWork = !1;
+}
+}
+break a;
+} finally {
+currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
+}
+hasMoreWork = void 0;
+}
+} finally {
+hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
+}
+}
+}
+var schedulePerformWorkUntilDeadline;
+typeof localSetImmediate == "function" ? schedulePerformWorkUntilDeadline = function() {
+localSetImmediate(performWorkUntilDeadline);
+} : typeof MessageChannel < "u" ? (channel = new MessageChannel(), port = channel.port2, channel.port1.onmessage = performWorkUntilDeadline, schedulePerformWorkUntilDeadline = function() {
+port.postMessage(null);
+}) : schedulePerformWorkUntilDeadline = function() {
+localSetTimeout(performWorkUntilDeadline, 0);
+};
+var channel, port;
+function requestHostTimeout(callback, ms2) {
+taskTimeoutID = localSetTimeout(function() {
+callback(exports.unstable_now());
+}, ms2);
+}
+exports.unstable_IdlePriority = 5;
+exports.unstable_ImmediatePriority = 1;
+exports.unstable_LowPriority = 4;
+exports.unstable_NormalPriority = 3;
+exports.unstable_Profiling = null;
+exports.unstable_UserBlockingPriority = 2;
+exports.unstable_cancelCallback = function(task) {
+task.callback = null;
+};
+exports.unstable_forceFrameRate = function(fps) {
+0 > fps || 125 < fps ? console.error(
+"forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
+) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
+};
+exports.unstable_getCurrentPriorityLevel = function() {
+return currentPriorityLevel;
+};
+exports.unstable_next = function(eventHandler) {
+switch (currentPriorityLevel) {
+case 1:
+case 2:
+case 3:
+var priorityLevel = 3;
+break;
+default:
+priorityLevel = currentPriorityLevel;
+}
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = priorityLevel;
+try {
+return eventHandler();
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+exports.unstable_requestPaint = function() {
+needsPaint = !0;
+};
+exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
+switch (priorityLevel) {
+case 1:
+case 2:
+case 3:
+case 4:
+case 5:
+break;
+default:
+priorityLevel = 3;
+}
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = priorityLevel;
+try {
+return eventHandler();
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
+var currentTime = exports.unstable_now();
+switch (typeof options == "object" && options !== null ? (options = options.delay, options = typeof options == "number" && 0 < options ? currentTime + options : currentTime) : options = currentTime, priorityLevel) {
+case 1:
+var timeout = -1;
+break;
+case 2:
+timeout = 250;
+break;
+case 5:
+timeout = 1073741823;
+break;
+case 4:
+timeout = 1e4;
+break;
+default:
+timeout = 5e3;
+}
+return timeout = options + timeout, priorityLevel = {
+id: taskIdCounter++,
+callback,
+priorityLevel,
+startTime: options,
+expirationTime: timeout,
+sortIndex: -1
+}, options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), peek(taskQueue) === null && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline()))), priorityLevel;
+};
+exports.unstable_shouldYield = shouldYieldToHost;
+exports.unstable_wrapCallback = function(callback) {
+var parentPriorityLevel = currentPriorityLevel;
+return function() {
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = parentPriorityLevel;
+try {
+return callback.apply(this, arguments);
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+};
+}
+});
+
+var require_scheduler = __commonJS({
+"node_modules/scheduler/index.js"(exports, module) {
+"use strict";
+module.exports = require_scheduler_production();
+}
+});
 
 var require_react_production = __commonJS({
 "node_modules/react/cjs/react.production.js"(exports) {
@@ -14297,247 +14552,6 @@ console.error(err);
 }
 }
 checkDCE(), module.exports = require_react_dom_production();
-}
-});
-
-var require_scheduler_production = __commonJS({
-"node_modules/scheduler/cjs/scheduler.production.js"(exports) {
-"use strict";
-/**
-* @license React
-* scheduler.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-function push(heap, node2) {
-var index2 = heap.length;
-heap.push(node2);
-a: for (; 0 < index2; ) {
-var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
-if (0 < compare(parent, node2))
-heap[parentIndex] = node2, heap[index2] = parent, index2 = parentIndex;
-else break a;
-}
-}
-function peek(heap) {
-return heap.length === 0 ? null : heap[0];
-}
-function pop(heap) {
-if (heap.length === 0) return null;
-var first = heap[0], last = heap.pop();
-if (last !== first) {
-heap[0] = last;
-a: for (var index2 = 0, length = heap.length, halfLength = length >>> 1; index2 < halfLength; ) {
-var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
-if (0 > compare(left, last))
-rightIndex < length && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last, index2 = leftIndex);
-else if (rightIndex < length && 0 > compare(right, last))
-heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex;
-else break a;
-}
-}
-return first;
-}
-function compare(a2, b3) {
-var diff = a2.sortIndex - b3.sortIndex;
-return diff !== 0 ? diff : a2.id - b3.id;
-}
-exports.unstable_now = void 0;
-typeof performance == "object" && typeof performance.now == "function" ? (localPerformance = performance, exports.unstable_now = function() {
-return localPerformance.now();
-}) : (localDate = Date, initialTime = localDate.now(), exports.unstable_now = function() {
-return localDate.now() - initialTime;
-});
-var localPerformance, localDate, initialTime, taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = !1, isHostCallbackScheduled = !1, isHostTimeoutScheduled = !1, needsPaint = !1, localSetTimeout = typeof setTimeout == "function" ? setTimeout : null, localClearTimeout = typeof clearTimeout == "function" ? clearTimeout : null, localSetImmediate = typeof setImmediate < "u" ? setImmediate : null;
-function advanceTimers(currentTime) {
-for (var timer = peek(timerQueue); timer !== null; ) {
-if (timer.callback === null) pop(timerQueue);
-else if (timer.startTime <= currentTime)
-pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
-else break;
-timer = peek(timerQueue);
-}
-}
-function handleTimeout(currentTime) {
-if (isHostTimeoutScheduled = !1, advanceTimers(currentTime), !isHostCallbackScheduled)
-if (peek(taskQueue) !== null)
-isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
-else {
-var firstTimer = peek(timerQueue);
-firstTimer !== null && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
-}
-}
-var isMessageLoopRunning = !1, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
-function shouldYieldToHost() {
-return needsPaint ? !0 : !(exports.unstable_now() - startTime < frameInterval);
-}
-function performWorkUntilDeadline() {
-if (needsPaint = !1, isMessageLoopRunning) {
-var currentTime = exports.unstable_now();
-startTime = currentTime;
-var hasMoreWork = !0;
-try {
-a: {
-isHostCallbackScheduled = !1, isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1), isPerformingWork = !0;
-var previousPriorityLevel = currentPriorityLevel;
-try {
-b: {
-for (advanceTimers(currentTime), currentTask = peek(taskQueue); currentTask !== null && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
-var callback = currentTask.callback;
-if (typeof callback == "function") {
-currentTask.callback = null, currentPriorityLevel = currentTask.priorityLevel;
-var continuationCallback = callback(
-currentTask.expirationTime <= currentTime
-);
-if (currentTime = exports.unstable_now(), typeof continuationCallback == "function") {
-currentTask.callback = continuationCallback, advanceTimers(currentTime), hasMoreWork = !0;
-break b;
-}
-currentTask === peek(taskQueue) && pop(taskQueue), advanceTimers(currentTime);
-} else pop(taskQueue);
-currentTask = peek(taskQueue);
-}
-if (currentTask !== null) hasMoreWork = !0;
-else {
-var firstTimer = peek(timerQueue);
-firstTimer !== null && requestHostTimeout(
-handleTimeout,
-firstTimer.startTime - currentTime
-), hasMoreWork = !1;
-}
-}
-break a;
-} finally {
-currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
-}
-hasMoreWork = void 0;
-}
-} finally {
-hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
-}
-}
-}
-var schedulePerformWorkUntilDeadline;
-typeof localSetImmediate == "function" ? schedulePerformWorkUntilDeadline = function() {
-localSetImmediate(performWorkUntilDeadline);
-} : typeof MessageChannel < "u" ? (channel = new MessageChannel(), port = channel.port2, channel.port1.onmessage = performWorkUntilDeadline, schedulePerformWorkUntilDeadline = function() {
-port.postMessage(null);
-}) : schedulePerformWorkUntilDeadline = function() {
-localSetTimeout(performWorkUntilDeadline, 0);
-};
-var channel, port;
-function requestHostTimeout(callback, ms2) {
-taskTimeoutID = localSetTimeout(function() {
-callback(exports.unstable_now());
-}, ms2);
-}
-exports.unstable_IdlePriority = 5;
-exports.unstable_ImmediatePriority = 1;
-exports.unstable_LowPriority = 4;
-exports.unstable_NormalPriority = 3;
-exports.unstable_Profiling = null;
-exports.unstable_UserBlockingPriority = 2;
-exports.unstable_cancelCallback = function(task) {
-task.callback = null;
-};
-exports.unstable_forceFrameRate = function(fps) {
-0 > fps || 125 < fps ? console.error(
-"forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
-) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
-};
-exports.unstable_getCurrentPriorityLevel = function() {
-return currentPriorityLevel;
-};
-exports.unstable_next = function(eventHandler) {
-switch (currentPriorityLevel) {
-case 1:
-case 2:
-case 3:
-var priorityLevel = 3;
-break;
-default:
-priorityLevel = currentPriorityLevel;
-}
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = priorityLevel;
-try {
-return eventHandler();
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-exports.unstable_requestPaint = function() {
-needsPaint = !0;
-};
-exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
-switch (priorityLevel) {
-case 1:
-case 2:
-case 3:
-case 4:
-case 5:
-break;
-default:
-priorityLevel = 3;
-}
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = priorityLevel;
-try {
-return eventHandler();
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
-var currentTime = exports.unstable_now();
-switch (typeof options == "object" && options !== null ? (options = options.delay, options = typeof options == "number" && 0 < options ? currentTime + options : currentTime) : options = currentTime, priorityLevel) {
-case 1:
-var timeout = -1;
-break;
-case 2:
-timeout = 250;
-break;
-case 5:
-timeout = 1073741823;
-break;
-case 4:
-timeout = 1e4;
-break;
-default:
-timeout = 5e3;
-}
-return timeout = options + timeout, priorityLevel = {
-id: taskIdCounter++,
-callback,
-priorityLevel,
-startTime: options,
-expirationTime: timeout,
-sortIndex: -1
-}, options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), peek(taskQueue) === null && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline()))), priorityLevel;
-};
-exports.unstable_shouldYield = shouldYieldToHost;
-exports.unstable_wrapCallback = function(callback) {
-var parentPriorityLevel = currentPriorityLevel;
-return function() {
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = parentPriorityLevel;
-try {
-return callback.apply(this, arguments);
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-};
-}
-});
-
-var require_scheduler = __commonJS({
-"node_modules/scheduler/index.js"(exports, module) {
-"use strict";
-module.exports = require_scheduler_production();
 }
 });
 
@@ -39077,7 +39091,7 @@ return _coercedDate(ZodDate, params);
 
 external_exports.config({ jitless: !0 });
 
-var import_react_dom4 = __toESM(require_react_dom()), import_client = __toESM(require_client());
+var import_client = __toESM(require_client());
 
 var needsYouLabel = "Needs you";
 function isConfigurableAgentRole(role) {
@@ -39908,8 +39922,8 @@ return found !== void 0 && (found.blocker.kind === "needs_attention" || slice.st
 var import_react34 = __toESM(require_react());
 
 var import_jsx_runtime = __toESM(require_jsx_runtime()), RECONNECTING_NOTICE = {
-heading: "Reconnecting to the Highbay server\u2026",
-detail: "Actions are paused until the page catches up."
+heading: "Reconnecting to Highbay\u2026",
+detail: "Some actions are unavailable."
 };
 function Button(props) {
 let {
@@ -39971,8 +39985,28 @@ return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", { className: "ui-
 function TextInput({ type = "text", ...props }) {
 return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { className: "ui-text-input", type, ...props });
 }
-function Checkbox(props) {
-return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { className: "ui-checkbox", type: "checkbox", ...props });
+function Checkbox({
+availability = "available",
+disabled,
+"aria-disabled": ariaDisabled,
+onClick,
+onChange,
+...props
+}) {
+let waiting = availability === "reconnecting";
+return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+"input",
+{
+className: "ui-checkbox",
+type: "checkbox",
+disabled: disabled === !0 || availability === "unavailable",
+"aria-disabled": waiting ? !0 : ariaDisabled,
+"data-waiting": waiting || void 0,
+onClick: waiting ? (event) => event.preventDefault() : onClick,
+onChange: waiting ? (event) => event.preventDefault() : onChange,
+...props
+}
+);
 }
 var externalBranchRecoveryURL = "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery";
 function ExternalBranchRecoveryLink() {
@@ -47888,6 +47922,7 @@ agents,
 launch = !1,
 statusLabel,
 disabled = !1,
+availability = "available",
 modelError,
 permissionError,
 parallelBuilders,
@@ -47895,6 +47930,10 @@ pendingContent,
 onChange,
 permission
 }) {
+let localDisabled = disabled || availability === "unavailable", segmentControl = actionControl({ availability, disabled });
+function changeParallelLimit(next) {
+availability === "available" && parallelBuilders?.onChange(Number(next));
+}
 let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react14.useId)(), listID = (0, import_react14.useId)(), permissionEffectID = (0, import_react14.useId)(), triggerRef = (0, import_react14.useRef)(null), customInputRef = (0, import_react14.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react14.useState)(!1), active = import_react14.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react14.useState)(null), [customDraft, setCustomDraft] = (0, import_react14.useState)(""), [activeIndex, setActiveIndex] = (0, import_react14.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
 (0, import_react14.useEffect)(() => {
 editingCustomClient !== null && customInputRef.current?.focus();
@@ -47978,7 +48017,7 @@ dist_exports6.Root,
 open: active && menuOpen,
 onOpenChange: (nextOpen) => {
 if (nextOpen) {
-if (!active || disabled || agents.length === 0) return;
+if (!active || localDisabled || agents.length === 0) return;
 let currentIdx = flatEntries.findIndex((item) => item.key === selectedKey);
 setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
 }
@@ -47991,7 +48030,7 @@ dist_exports6.Trigger,
 ref: triggerRef,
 type: "button",
 className: "ui-select",
-disabled: !active || disabled || agents.length === 0,
+disabled: !active || localDisabled || agents.length === 0,
 "aria-label": "".concat(title, " model, ").concat(triggerText),
 "aria-haspopup": "listbox",
 "aria-controls": active && menuOpen ? listID : void 0,
@@ -48095,7 +48134,7 @@ choice !== void 0 && agent?.model_supported && isCustomOrUnlisted && editingCust
 {
 type: "button",
 className: "model-edit-id",
-disabled,
+disabled: localDisabled,
 onClick: () => {
 setCustomDraft(choice.model ?? ""), setEditingCustomClient(agent);
 },
@@ -48110,7 +48149,7 @@ Select2,
 "aria-label": "".concat(title, " effort"),
 value: choice.thinking ?? "",
 options: effortOptions,
-disabled,
+disabled: localDisabled,
 onValueChange: (nextEffort) => {
 onChange({ ...choice, thinking: nextEffort === "" ? void 0 : nextEffort });
 }
@@ -48129,6 +48168,7 @@ Checkbox,
 "aria-label": "".concat(title, ": Skip permission prompts"),
 "aria-describedby": showPermissionDescription ? permissionEffectID : void 0,
 checked: permission.unattended,
+availability,
 disabled,
 onChange: (event) => permission.onChange(event.currentTarget.checked)
 }
@@ -48169,7 +48209,7 @@ placeholder: "Enter model ID",
 autoCorrect: "off",
 autoCapitalize: "none",
 spellCheck: !1,
-disabled,
+disabled: localDisabled,
 onChange: (event) => setCustomDraft(event.currentTarget.value),
 onBlur: commitCustomModel,
 onKeyDown: (event) => {
@@ -48190,7 +48230,7 @@ agent.title,
 Button,
 {
 variant: "ghost",
-disabled,
+disabled: localDisabled,
 onClick: () => selectModelChoice(agent, void 0),
 children: "Use default model"
 }
@@ -48213,13 +48253,14 @@ dist_exports7.Root,
 className: "model-segments",
 "aria-label": "Parallel Builders",
 value: String(parallelBuilders.value),
-disabled,
-onValueChange: (next) => parallelBuilders.onChange(Number(next)),
+disabled: localDisabled,
+onValueChange: changeParallelLimit,
 children: [1, 2, 3, 4].map((limit) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
 dist_exports7.Item,
 {
 value: String(limit),
 className: "model-segment",
+...segmentControl,
 children: limit
 },
 limit
@@ -48236,8 +48277,8 @@ parallelBuilders.error
 pendingContent
 ] });
 }
-function CheckInstalledAgentsButton({ refreshing, onRefresh }) {
-return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { variant: "secondary", disabled: refreshing, onClick: onRefresh, children: refreshing ? "Checking for agents\u2026" : "Check installed agents" });
+function CheckInstalledAgentsButton({ refreshing, availability, onRefresh }) {
+return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { variant: "secondary", availability, busy: refreshing, onClick: onRefresh, children: refreshing ? "Checking for agents\u2026" : "Check installed agents" });
 }
 function AgentDiscoveryNotice({ checking, error: error62, onRefresh }) {
 return checking ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "model-discovery-progress", role: "status", children: "Looking for installed coding agents\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "model-install", children: [
@@ -49005,6 +49046,7 @@ agreed,
 merged = !1,
 needsYouTray,
 disconnected,
+reconnecting = !1,
 address,
 buildStatus,
 buildStatusAttention,
@@ -49017,8 +49059,30 @@ onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
-return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
+let topRef = (0, import_react16.useRef)(null), topHeight = (0, import_react16.useRef)(0), pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0), measureTop = (0, import_react16.useCallback)(() => {
+let element = topRef.current;
+if (element === null) return;
+let doc = element.ownerDocument, root = doc.documentElement, nextHeight = element.offsetHeight;
+if (nextHeight <= 0) return;
+root.style.setProperty("--topbar-h", "".concat(nextHeight, "px"));
+let growth = topHeight.current > 0 ? nextHeight - topHeight.current : 0;
+if (topHeight.current = nextHeight, growth <= 0 || element.dataset.reconnecting !== "true") return;
+let active = doc.activeElement, HTMLEl = doc.defaultView?.HTMLElement;
+if (HTMLEl === void 0 || !(active instanceof HTMLEl) || element.contains(active) || active.closest("dialog") !== null || active.closest("#highbay-workspace-view > main") === null) return;
+let topBottom = element.getBoundingClientRect().bottom, activeRect = active.getBoundingClientRect(), coveredAtTop = activeRect.top >= topBottom - growth - 1 && activeRect.top < topBottom, view = doc.defaultView, bottomPad = Number.parseFloat(view?.getComputedStyle(doc.body).scrollPaddingBlockEnd ?? "0") || 0, safeBottom = (view?.innerHeight ?? 0) - bottomPad, coveredAtBottom = safeBottom > 0 && activeRect.bottom > safeBottom && activeRect.bottom - growth <= safeBottom + 1;
+(coveredAtTop || coveredAtBottom) && active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}, []);
+return (0, import_react16.useLayoutEffect)(() => {
+measureTop();
+}, [reconnecting, measureTop]), (0, import_react16.useLayoutEffect)(() => {
+let element = topRef.current;
+if (element === null) return;
+let root = element.ownerDocument.documentElement, ResizeObs = element.ownerDocument.defaultView?.ResizeObserver, observer = ResizeObs === void 0 ? void 0 : new ResizeObs(measureTop);
+return observer?.observe(element), () => {
+observer?.disconnect(), topHeight.current = 0, root.style.removeProperty("--topbar-h");
+};
+}, [measureTop]), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { ref: topRef, className: "workspace-top", "data-reconnecting": reconnecting || void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
 WorkspaceLink,
@@ -49117,6 +49181,11 @@ pendingOption.current = onSupport;
 }
 )
 ] })
+] }),
+reconnecting ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "recovery-banner", "data-tone": "reconnecting", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime33.jsx)("strong", { children: RECONNECTING_NOTICE.heading }),
+/* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: RECONNECTING_NOTICE.detail })
+] }) : null
 ] });
 }
 function ChangeHeader({ stage, stageAddresses, build, merged = !1, onNavigate }) {
@@ -92605,7 +92674,7 @@ function keepSelectionVisibleAboveSheet(stage, panel) {
 if (stage === null || panel === null) return;
 let selected = stage.querySelector("g.node.selected, g.edge.mdl-selected") ?? stage, sheetRect = panel.getBoundingClientRect(), selectedRect = selected.getBoundingClientRect();
 if (sheetRect.height === 0 || selectedRect.height === 0) return;
-let visibleTop = ((document.getElementById("highbay-workspace-top") ?? document.querySelector(".workspace-bar"))?.getBoundingClientRect().bottom ?? 0) + 12, visibleBottom = window.innerHeight - sheetRect.height - 16;
+let visibleTop = (document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0) + 12, visibleBottom = window.innerHeight - sheetRect.height - 16;
 if (visibleBottom <= visibleTop) return;
 let delta = 0;
 if (selectedRect.bottom > visibleBottom) {
@@ -95277,7 +95346,7 @@ if (slot === null) return;
 let rect = slot.getBoundingClientRect();
 if (rect.width <= 0) return;
 let stageEnd = window.innerWidth - Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w")), studioHead = document.querySelector(".design-studio-head");
-if (watch(document.getElementById("highbay-workspace-top") ?? document.querySelector(".workspace-bar")), watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
+if (watch(document.querySelector(".workspace-top")), watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
 let anchor2 = studioHead?.nextElementSibling ?? slot, railRect = anchor2.querySelector(".stage-rail")?.getBoundingClientRect();
 railRect !== void 0 && railRect.width > 0 && railRect.width < stageEnd * 0.98 ? (aside.dataset.measured = "true", aside.style.left = "".concat(railRect.left, "px")) : (delete aside.dataset.measured, aside.style.left = "".concat(Math.max(0, stageEnd - Math.min(520, stageEnd)), "px")), aside.style.setProperty("--dp-rest-top", "".concat(restTop(anchor2), "px"));
 } else
@@ -122748,12 +122817,12 @@ role.composer
 }
 
 var import_jsx_runtime56 = __toESM(require_jsx_runtime());
-function SignedOutView({ reason, message, showBar = !0 }) {
+function SignedOutView({ reason, message }) {
 return /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)(import_jsx_runtime56.Fragment, { children: [
-showBar ? /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("header", { className: "workspace-bar", children: /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("div", { className: "workspace-where", children: [
+/* @__PURE__ */ (0, import_jsx_runtime56.jsx)("header", { className: "workspace-bar", children: /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("div", { className: "workspace-where", children: [
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("span", { className: "workspace-mark", "aria-hidden": "true", children: "H" }),
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("strong", { children: "Highbay" })
-] }) }) : null,
+] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(WorkspaceStage, { layout: "recovery", view: "signed-out", children: /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("section", { id: "highbay-signed-out", className: "recovery-card recovery-stack", "aria-labelledby": "highbay-signed-out-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("h1", { id: "highbay-signed-out-title", children: reason === "link-used" ? "This sign-in link was already used or expired." : reason === "link-failed" ? "Highbay could not open this link." : "Open this project in Highbay" }),
 reason === "link-used" ? /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("p", { id: "highbay-link-used", className: "recovery-notice", role: "alert", children: [
@@ -130767,7 +130836,7 @@ let view = document.getElementById("highbay-workspace-view");
 return view === null ? null : [
 ...view.querySelectorAll("main h1[tabindex], main h2[tabindex]"),
 ...view.querySelectorAll("[data-detail-pane] .dp-head h2"),
-document.querySelector("#highbay-workspace-bar .workspace-where a[href], #highbay-workspace-view .workspace-where a[href]")
+view.querySelector(".workspace-where a[href]")
 ].find((target) => {
 if (target === null || target.closest("[hidden], [inert]") !== null) return !1;
 let bounds = target.getBoundingClientRect();
@@ -131013,15 +131082,15 @@ recovery,
 controls,
 availability
 }) {
-let busy = availability !== "available", [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), shownRow = (0, import_react49.useRef)({}), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
+let busy = availability !== "available", [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), shownRow = (0, import_react49.useRef)({}), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), workspaceRef = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
 (0, import_react49.useLayoutEffect)(() => {
-let rail = railRef.current;
-if (rail === null) return;
+let workspace = workspaceRef.current, rail = railRef.current;
+if (workspace === null || rail === null) return;
 let previous = railLayout.current, items = rail.querySelectorAll(
 ".build-waiting > h2, .build-waiting .project-build-agreement, .build-proposal-card, .build-agreement-card"
 ), positions = /* @__PURE__ */ new Map();
 for (let item of items) positions.set(item, item.offsetTop);
-let width = rail.offsetWidth;
+let width = workspace.offsetWidth;
 railLayout.current = { width, positions }, !(previous === void 0 || previous.width !== width) && animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
 }), (0, import_react49.useEffect)(() => {
 focusPinned === void 0 || detailRef.current === null || typeof document > "u" || detailRef.current.contains(document.activeElement) || setFocusPinned(void 0);
@@ -131162,7 +131231,7 @@ notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("div", 
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: notice }),
 onRetryRead === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", availability, onClick: onRetryRead, children: "Retry reading build" })
 ] }) }),
-/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-workspace", children: [
+/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { ref: workspaceRef, className: "build-workspace", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { ref: railRef, className: "build-sidebar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("ul", { className: "build-list", role: "tablist", "aria-orientation": "vertical", "aria-label": "Build stages", children: rows.map((row, index2) => {
 let selected = row.key === selectedRow?.key, descriptionID = "build-tab-description-".concat(row.key);
@@ -131730,7 +131799,6 @@ function CheckedFileSourceContent({
 read,
 commit,
 versionLabel,
-disabled,
 availability,
 focusOnRemoval,
 onReopen,
@@ -131748,7 +131816,7 @@ versionLabel,
 read.status === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { role: "status", children: "Reading the complete file\u2026" }) : null,
 read.status === "stale" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { role: "status", children: "This file no longer belongs to the current review." }),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onReopen, children: "Reopen current review" })
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, onClick: onReopen, children: "Reopen current review" })
 ] }) : null,
 read.status === "ready" && lines !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 SourceCode,
@@ -131760,14 +131828,13 @@ lines: lines.map((line, index2) => ({ text: line, number: index2 + 1 }))
 ) : null,
 omission === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: omission === "too_large" ? "This version is too large to show here." : "Highbay can show regular text files here." }),
 read.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "workspace-error", role: "alert", children: read.message }) : null,
-read.status === "unavailable" && read.retryable ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onRetry, children: "Try again" }) : null,
+read.status === "unavailable" && read.retryable ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, onClick: onRetry, children: "Try again" }) : null,
 unavailable && onOpenSavedDiff !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 Button,
 {
 ref: focusOnRemoval,
 variant: "secondary",
 availability,
-disabled,
 onClick: (event) => onOpenSavedDiff(event.currentTarget),
 children: "Open saved diff"
 }
@@ -131891,7 +131958,7 @@ ReviewDiffNotice,
 {
 ref: recoverFocus,
 problem: diffProblem,
-disabled: busy,
+availability: busy ? "unavailable" : "available",
 hideBehindDiff: diffOpen,
 canReviewFiles,
 onRestore: () => onRestoreDiff(repair.repair_id, candidate.commit, candidate.candidate_check.op_id),
@@ -132057,7 +132124,7 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard ".concat(workNam
 }
 );
 }
-function ReviewDiffNotice({ ref, problem, disabled, availability, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }) {
+function ReviewDiffNotice({ ref, problem, availability, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }) {
 let { action, message } = problem, restoring = action === "restoring";
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Alert, { variant: "warning", "data-hide-behind-diff": hideBehindDiff || void 0, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "repair-alert-row", ref, children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("span", { children: [
@@ -132069,14 +132136,13 @@ Button,
 {
 variant: "secondary",
 availability,
-disabled,
 busy: restoring,
 busyLabel: "Restoring diff\u2026",
 "data-checked-diff-action": !0,
 onClick: onRestore,
 children: "Restore diff"
 }
-) : action === "read" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, disabled, "data-checked-diff-action": !0, onClick: onRead, children: "Check restored diff" }) : action === "refresh" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onRefresh, children: "Refresh review" }) : null
+) : action === "read" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, "data-checked-diff-action": !0, onClick: onRead, children: "Check restored diff" }) : action === "refresh" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, onClick: onRefresh, children: "Refresh review" }) : null
 ] }) });
 }
 function RepairDiffDialog({
@@ -132119,12 +132185,42 @@ return;
 let place = patchPlace.current;
 patchPlace.current = void 0, place !== void 0 && (body !== null && (body.scrollTop = place.scrollTop), place.opener instanceof HTMLElement && place.opener.isConnected && place.opener.focus({ preventScroll: !0 }));
 }, [openPath]);
-let title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix", initialError = error62 !== null && !stale && source === null && diff.nextCursor === void 0, canLoadMore = !stale && source === null && diff.nextCursor !== void 0 && error62 === null, hasServerAction = continuationFailed && canRetry || stale && canReload || initialError && canRetry || problem !== void 0 && problem.action !== "files" || canLoadMore || !stale && source !== null && (source.read.status === "stale" || source.read.status === "unavailable" && source.read.retryable);
+let title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix", initialError = error62 !== null && !stale && source === null && diff.nextCursor === void 0, canLoadMore = !stale && source === null && diff.nextCursor !== void 0 && error62 === null;
 function focusHeadingBefore(action) {
 return () => {
 headingRef.current?.focus({ preventScroll: !0 }), action();
 };
 }
+let continuationRetryButton = continuationFailed && canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, onClick: focusHeadingBefore(onRetry), children: "Try again" }) : null, staleReloadButton = stale && canReload ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+ref: recoverFocus,
+variant: "secondary",
+availability,
+busy: diff.loading,
+onClick: focusHeadingBefore(onReload),
+children: "Reload current diff"
+}
+) : null, initialRetryButton = initialError && canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: diff.loading,
+onClick: focusHeadingBefore(onRetry),
+children: "Try again"
+}
+) }) : null, loadMoreButton = canLoadMore ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: diff.loading,
+busyLabel: "Loading\u2026",
+onClick: focusHeadingBefore(onLoadMore),
+children: "Load more diff"
+}
+) }) : null, sourceHasServerAction = !stale && source !== null && (source.read.status === "stale" || source.read.status === "unavailable" && source.read.retryable), hasServerAction = continuationRetryButton !== null || staleReloadButton !== null || initialRetryButton !== null || loadMoreButton !== null || problem !== void 0 && problem.action !== "files" || sourceHasServerAction;
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(
 ModalDialog,
 {
@@ -132139,7 +132235,7 @@ bodyRef,
 headingRef,
 footer: continuationFailed ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "adoption-actions", ref: recoverFocus, children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, onClick: focusHeadingBefore(onRetry), children: "Try again" }) : null,
+continuationRetryButton,
 errorDetails
 ] }) : void 0,
 children: [
@@ -132150,30 +132246,11 @@ commitLabel,
 ] }),
 stale ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "repair-alert-row", ref: recoverFocus, children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { children: "This saved diff is out of date." }),
-canReload ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
-Button,
-{
-ref: recoverFocus,
-variant: "secondary",
-availability,
-busy: diff.loading,
-onClick: focusHeadingBefore(onReload),
-children: "Reload current diff"
-}
-) : null
+staleReloadButton
 ] }) }) : null,
 initialError ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
-Button,
-{
-variant: "secondary",
-availability,
-busy: diff.loading,
-onClick: focusHeadingBefore(onRetry),
-children: "Try again"
-}
-) }) : null,
+initialRetryButton,
 errorDetails
 ] }) : null,
 problem === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
@@ -132220,17 +132297,7 @@ onOpenSavedDiff: void 0
 }
 )
 ] }),
-canLoadMore ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
-Button,
-{
-variant: "secondary",
-availability,
-busy: diff.loading,
-busyLabel: "Loading\u2026",
-onClick: focusHeadingBefore(onLoadMore),
-children: "Load more diff"
-}
-) }) : null
+loadMoreButton
 ]
 }
 );
@@ -132361,7 +132428,7 @@ ReviewDiffNotice,
 {
 ref: recoverFocus,
 problem: diffProblem,
-disabled: busy,
+availability: busy ? "unavailable" : "available",
 hideBehindDiff: diffOpen,
 canReviewFiles,
 onRestore: () => onRestoreCleanupDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id),
@@ -132718,7 +132785,7 @@ function RepairFilePane({
 file: file2,
 source,
 dependencyUpdate = !1,
-disabled,
+availability,
 onClose,
 onBackToFiles,
 onReopen,
@@ -132749,7 +132816,7 @@ children: source !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 CheckedFileSourceContent,
 {
 read: source,
-disabled,
+availability,
 focusOnRemoval: recoverFocus,
 onReopen,
 onRetry: retryFile,
@@ -132776,22 +132843,22 @@ comparison.after_kind === "regular" ? null : " \xB7 ".concat(fileKindLabel[compa
 file2.status === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { role: "status", children: "Comparing this file\u2026" }) : null,
 file2.status === "stale" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { role: "status", children: "This file no longer belongs to the current review." }),
-/* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", disabled, onClick: onReopen, children: "Reopen current review" })
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", availability, onClick: onReopen, children: "Reopen current review" })
 ] }) : null,
 comparison !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
-selectedHasNoText ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { ref: fullFileButton, variant: "secondary", disabled, onClick: () => {
+selectedHasNoText ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { ref: fullFileButton, variant: "secondary", availability, onClick: () => {
 comparisonScroll.current = body.current?.scrollTop ?? 0, onOpenSource();
 }, children: openSourceLabel }),
 comparison.content.type === "patch" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(RepairPatch, { path: comparison.path, patch: comparison.content.value }) : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { children: selectedHasNoText ? "This version has no readable text." : omissionMessage[comparison.content.value] })
 ] }) : null,
 file2.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { className: "workspace-error", role: "alert", children: file2.message }) : null,
-file2.status === "unavailable" && file2.retryable ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", disabled, onClick: retryFile, children: "Try again" }) : null,
+file2.status === "unavailable" && file2.retryable ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", availability, onClick: retryFile, children: "Try again" }) : null,
 onOpenSavedDiff !== void 0 && (file2.status === "unavailable" || comparison?.content.type === "omitted") ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 Button,
 {
 ref: recoverFocus,
 variant: "secondary",
-disabled,
+availability,
 onClick: (event) => onOpenSavedDiff(event.currentTarget),
 children: "Open saved diff"
 }
@@ -134256,6 +134323,7 @@ restartingHandle,
 restartFailure,
 refreshing,
 working,
+availability = "available",
 serviceTitles,
 singleServiceKey,
 onRefresh,
@@ -134275,7 +134343,16 @@ return draft[role] ?? shownAgentModel(team.saved_choices[role], options?.suggest
 }
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("section", { className: "models-controls", "aria-label": "Coding agents and models", children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "models-discovery", children: [
-/* @__PURE__ */ (0, import_jsx_runtime88.jsx)(CheckInstalledAgentsButton, { refreshing, onRefresh }),
+/* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
+CheckInstalledAgentsButton,
+{
+refreshing,
+availability,
+onRefresh: () => {
+availability === "available" && onRefresh();
+}
+}
+),
 discoveryError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "alert", className: "model-error", children: discoveryError }),
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(LaunchOptionsNotice, { agents })
 ] }),
@@ -134292,7 +134369,7 @@ return canStartRoleSession(item) && !guideNeedsRestart;
 }), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
 label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
 message: actionFailure.message
-} : void 0, hasPending = startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
+} : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, hasPending = hasUnsavedDraft || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 AgentChoiceFields,
 {
@@ -134301,23 +134378,39 @@ choice: selected,
 agents,
 statusLabel: roleStatusLabel(role, instances, roleAttention),
 disabled: working,
+availability,
 modelError: actionFailure?.target.kind === "model" && actionFailure.target.role === role ? actionFailure.message : void 0,
 permissionError: actionFailure?.target.kind === "permissions" && actionFailure.target.role === role ? actionFailure.message : void 0,
-permission: selected === void 0 || draft[role] !== void 0 ? void 0 : {
+permission: selected === void 0 || hasUnsavedDraft ? void 0 : {
 unattended,
-onChange: (next) => onPermissions(role, selected, next)
+onChange: (next) => {
+availability === "available" && onPermissions(role, selected, next);
+}
 },
 parallelBuilders: role === "builder" ? {
 value: team.max_parallel_builders,
 error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : void 0,
-onChange: onLimit
+onChange: (limit) => {
+availability === "available" && onLimit(limit);
+}
 } : void 0,
 onChange: (nextChoice) => {
-onChoice(role, nextChoice), installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice);
+onChoice(role, nextChoice), availability === "available" && installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice);
 },
 pendingContent: hasPending ? /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending", children: [
+hasUnsavedDraft ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("div", { className: "model-pending-line", children: /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: savingDraft,
+disabled: working && !savingDraft,
+onClick: () => onSave(role, roleDraft),
+children: savingDraft ? "Saving ".concat(ROLE_TITLES[role], "\u2026") : "Save ".concat(ROLE_TITLES[role])
+}
+) }) : null,
 startTargets.map(({ handle, service_key }) => {
-let label = formatSenderName(role, service_key, serviceTitles, singleServiceKey), startError2 = actionFailure !== null && matchesStart(actionFailure.target, role, service_key) ? "Couldn't start ".concat(label, ". ").concat(actionFailure.message) : void 0, restartError = handle !== void 0 && restartFailure?.handle === handle ? "Couldn't restart ".concat(label, ". ").concat(restartFailure.message) : void 0, error62 = startError2 ?? restartError;
+let label = formatSenderName(role, service_key, serviceTitles, singleServiceKey), startingRole = matchesStart(pendingAction, role, service_key), startError2 = actionFailure !== null && matchesStart(actionFailure.target, role, service_key) ? "Couldn't start ".concat(label, ". ").concat(actionFailure.message) : void 0, restartError = handle !== void 0 && restartFailure?.handle === handle ? "Couldn't restart ".concat(label, ". ").concat(restartFailure.message) : void 0, error62 = startError2 ?? restartError;
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending-line", children: [
 role === "guide" ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("span", { children: [
 label,
@@ -134327,9 +134420,11 @@ label,
 Button,
 {
 variant: "secondary",
-disabled: working || !available,
-onClick: () => onStart(role, service_key, draft[role]),
-children: matchesStart(pendingAction, role, service_key) ? "Starting ".concat(label, "\u2026") : "Start ".concat(label)
+availability,
+busy: startingRole,
+disabled: working && !startingRole || !available,
+onClick: () => onStart(role, service_key, roleDraft),
+children: startingRole ? "Starting ".concat(label, "\u2026") : "Start ".concat(label)
 }
 ),
 error62 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "alert", className: "model-error", children: error62 }) : null
@@ -134342,16 +134437,18 @@ unmatchedStartFailure.label,
 unmatchedStartFailure.message
 ] }),
 mismatchedRunning.map((item) => {
-let label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey), currentDesc = item.launched === void 0 ? "an earlier choice" : describeChoice(item.launched, agents);
+let label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey), currentDesc = item.launched === void 0 ? "an earlier choice" : describeChoice(item.launched, agents), restartingItem = restartingHandle === item.handle;
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending-line", children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("span", { children: role === "builder" ? "".concat(label, " is running ").concat(currentDesc) : "Running ".concat(currentDesc) }),
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 Button,
 {
 variant: "secondary",
-disabled: working || !available,
-onClick: () => onRestart(item, draft[role]),
-children: restartingHandle === item.handle ? "Restarting ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role], "\u2026") : "Restart ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role])
+availability,
+busy: restartingItem,
+disabled: working && !restartingItem || !available,
+onClick: () => onRestart(item, roleDraft),
+children: restartingItem ? "Restarting ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role], "\u2026") : "Restart ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role])
 }
 ),
 restartFailure?.handle === item.handle ? /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("p", { role: "alert", className: "model-error", children: [
@@ -135638,9 +135735,6 @@ readBlocked && readError.workspaceReplaced ? /* @__PURE__ */ (0, import_jsx_runt
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("code", { children: "highbay" }),
 ". Restore the original folder if prompted."
 ] })
-] }) : readBlocked && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "recovery-banner", "data-tone": "reconnecting", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("strong", { children: RECONNECTING_NOTICE.heading }),
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: RECONNECTING_NOTICE.detail })
 ] }) : null,
 otherProject !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { id: "highbay-pending-link", className: "recovery-notice recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("p", { children: [
@@ -135794,7 +135888,7 @@ isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.serv
 },
 pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
-}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react68.useRef)(null), cleanupHeading = (0, import_react68.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
+}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionLocally = newerProposal === void 0 && (designNote?.words.trim() ?? "") !== "", sendingInspectionQuestion = companionState.sendingDesignNote, canSubmitInspectionNow = actionAvailability === "available" && canSendInspectionLocally && !sendingInspectionQuestion, evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react68.useRef)(null), cleanupHeading = (0, import_react68.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
 }, update = workspace.test_repair?.reason.type === "dependency_floor", filePane;
 if (evidence?.kind === "repair_file")
@@ -135804,7 +135898,7 @@ RepairFilePane,
 file: evidence.file,
 source: evidence.source,
 dependencyUpdate: update,
-disabled,
+availability: actionAvailability,
 onClose: backToFiles ?? adoption.closeEvidence,
 onBackToFiles: backToFiles,
 onReopen: adoption.reopenCheckedReview,
@@ -135833,7 +135927,7 @@ CheckedFileSourceContent,
 read: evidence.source,
 commit: evidence.baseCommit,
 versionLabel: "Migration version before deletion",
-disabled,
+availability: actionAvailability,
 focusOnRemoval: recoverCleanupFocus,
 onReopen: adoption.reopenCheckedReview,
 onRetry: () => {
@@ -136013,7 +136107,7 @@ id: "workspace-design-note",
 open: designNote !== null && designNote.context.kind === "inspection",
 title: "Ask the Architect",
 availability: actionAvailability,
-dismissible: !companionState.sendingDesignNote,
+dismissible: !sendingInspectionQuestion,
 onClose: companion.closeDesignNote,
 footer: /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
 Button,
@@ -136021,8 +136115,10 @@ Button,
 variant: "primary",
 type: "submit",
 form: "workspace-design-note-form",
-disabled: !canSendInspectionQuestion,
-children: companionState.sendingDesignNote ? "Sending\u2026" : "Send to Architect"
+availability: actionAvailability,
+busy: sendingInspectionQuestion,
+disabled: !canSendInspectionLocally,
+children: sendingInspectionQuestion ? "Sending\u2026" : "Send to Architect"
 }
 ),
 children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
@@ -136051,7 +136147,7 @@ companion.closeDesignNote(), onNavigate({ kind: "change", id: designNote.changeI
 id: "workspace-design-note-form",
 className: "document-question-form",
 onSubmit: (event) => {
-event.preventDefault(), canSendInspectionQuestion && companion.sendDesignNote();
+event.preventDefault(), canSubmitInspectionNow && companion.sendDesignNote();
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
@@ -136063,10 +136159,10 @@ placeholder: "Write your question",
 value: designNote.words,
 rows: 4,
 maxLength: 3e3,
-readOnly: companionState.sendingDesignNote,
+readOnly: sendingInspectionQuestion,
 onChange: (event) => companion.draftDesignNote(event.currentTarget.value),
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendInspectionQuestion && (event.preventDefault(), companion.sendDesignNote());
+event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmitInspectionNow && (event.preventDefault(), companion.sendDesignNote());
 }
 }
 ),
@@ -136140,7 +136236,8 @@ pendingAction: agentsState.pendingModelAction,
 restartingHandle: agentsState.restartingHandle,
 restartFailure: agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null,
 refreshing: agentsState.refreshingOptions,
-working: disabled || agentsState.pendingModelAction !== null || agentsState.restartRole,
+working: agentsState.pendingModelAction !== null || agentsState.restartRole,
+availability: actionAvailability,
 serviceTitles,
 singleServiceKey,
 onRefresh: agents.refreshPickerOptions,
@@ -136669,16 +136766,6 @@ host.resetCompanionSession(returnToUpdate), host.clearRequestErrors(), host.rend
 return { navigate, replaceAddress, onPopState };
 }
 
-function observeTopbarHeight(topElement) {
-let root = topElement.ownerDocument.documentElement, measure = () => {
-root.style.setProperty("--topbar-h", "".concat(topElement.offsetHeight, "px"));
-};
-measure();
-let ResizeObs = topElement.ownerDocument.defaultView?.ResizeObserver, observer = ResizeObs === void 0 ? void 0 : new ResizeObs(measure);
-return observer?.observe(topElement), () => {
-observer?.disconnect(), root.style.removeProperty("--topbar-h");
-};
-}
 function listenForPageEvents(host) {
 document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
 event.preventDefault(), host.view.focus();
@@ -141579,7 +141666,7 @@ targetRect.left - containerRect.left + container.scrollLeft - Math.round(contain
 ));
 }
 if (typeof window < "u") {
-let updated = line.getBoundingClientRect(), topbarBottom = (document.getElementById("highbay-workspace-top") ?? document.querySelector(".workspace-bar"))?.getBoundingClientRect().bottom ?? 52, desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
+let updated = line.getBoundingClientRect(), topbarBottom = document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 52, desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
 (!hasScrollableBox || updated.top < topbarBottom + 16 || updated.bottom > window.innerHeight - 64) && window.scrollBy(0, updated.top - desiredTop);
 }
 return;
@@ -145096,13 +145183,14 @@ choices,
 decisions = [],
 compact,
 disabled,
+availability,
 editor,
 draftActions,
 onChange,
 onOpenChannel,
 onNavigate
 }) {
-let questionID = (0, import_react94.useId)(), editorRef = (0, import_react94.useRef)(null), receiptRef = (0, import_react94.useRef)(null), receiptHeading = (0, import_react94.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react94.useState)(!1), [draft, setDraft] = (0, import_react94.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react94.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let draftAvailability = availability ?? (disabled ? "unavailable" : "available"), questionID = (0, import_react94.useId)(), editorRef = (0, import_react94.useRef)(null), receiptRef = (0, import_react94.useRef)(null), receiptHeading = (0, import_react94.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react94.useState)(!1), [draft, setDraft] = (0, import_react94.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react94.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 (0, import_react94.useLayoutEffect)(() => {
 let opened = editorRef.current;
 if (opened === null) return;
@@ -145112,7 +145200,16 @@ let target = opened.querySelector(
 revealAnswerEditor(opened, target);
 }, [editing]);
 async function openDraft(choice, storage, saved) {
-setKeptNewerDraft(void 0);
+if (setKeptNewerDraft(void 0), draftAvailability !== "available" && draftActions !== void 0) {
+setDraft({
+choice,
+storage,
+value: saved,
+sending: !1,
+check: { state: "failed", message: "Check the current proposal once Highbay reconnects." }
+});
+return;
+}
 let opened = {
 choice,
 storage,
@@ -145131,7 +145228,7 @@ let { request_revision: revision, decisions: decisions2 } = current.result, ques
 setDraft((value) => value === opened ? { ...value, check: check2 } : value);
 }
 async function sendDraft() {
-if (draft?.check.state !== "current" || draftActions === void 0 || draft.sending) return;
+if (draftAvailability !== "available" || draft?.check.state !== "current" || draftActions === void 0 || draft.sending) return;
 let answer = draft.value.attempt?.answer ?? (draft.value.words.trim() === "" ? void 0 : { type: "custom_answer", value: draft.value.words });
 if (answer === void 0) return;
 let sending = { ...draft, sending: !0, error: void 0 };
@@ -145266,16 +145363,19 @@ ModalDialog,
 id: draftDialogID,
 open: draft !== void 0,
 title: "Unsent change",
+availability: draft !== void 0 && (draft.check.state === "failed" || draft.check.state === "current" && draft.value.conflict === void 0) ? draftAvailability : void 0,
 onClose: () => setDraft(void 0),
 returnFocusTo: () => receiptHeading.current ?? receiptRef.current,
 footer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime126.jsxs)(import_jsx_runtime126.Fragment, { children: [
-draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", onClick: (event) => {
+draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", availability: draftAvailability, onClick: (event) => {
 event.currentTarget.closest("dialog")?.querySelector("#".concat(draftDialogID, "-close"))?.focus({ preventScroll: !0 }), openDraft(draft.choice, draft.storage, draft.value);
 }, children: "Check proposal" }) : draft.check.state !== "current" ? null : draft.value.conflict !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", onClick: reviewDraftConflict, children: "Review saved answer" }) : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
 Button,
 {
 variant: "primary",
-disabled: draft.sending || draft.value.words.trim() === "" && draft.value.attempt === void 0,
+availability: draftAvailability,
+busy: draft.sending,
+disabled: draft.value.words.trim() === "" && draft.value.attempt === void 0,
 onClick: () => void sendDraft(),
 children: draft.sending ? "Sending\u2026" : "Send as a new answer"
 }
@@ -145538,7 +145638,7 @@ return;
 forgetDraft(editorKey, activeDraft), setInlineDrafts((drafts) => ({ ...drafts, [destination]: next.draft })), setAnswerEdit({ scope: JSON.stringify([revision.request_revision, nextReceipt]), key, previous: conflict.current_answer }), onNavigate({ kind: "change", id: changeID, proposal: { revision: revision.request_revision, receipt: nextReceipt } });
 }
 let deferNoteID = (0, import_react95.useId)(), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)("div", { className: "proposal-defer", children: [
-/* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", disabled, "aria-describedby": deferNoteID, onClick: onDefer.run, children: "Not now" }),
+/* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", availability, "aria-describedby": deferNoteID, onClick: onDefer.run, children: "Not now" }),
 /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)("p", { id: deferNoteID, className: "proposal-agreement-note", children: [
 replacingBuild ? "This update stays in Build" : "This proposal stays in Work",
 onDefer.leavesNeedsYou ? " and leaves Needs you." : "."
@@ -145588,6 +145688,7 @@ choices: [...receiptChoices.values()],
 decisions: snapshot.decisions,
 compact: nextQuestion !== void 0,
 disabled,
+availability,
 draftActions: receiptDrafts,
 editor: editingAnswer === void 0 ? void 0 : {
 key: editingAnswer,
@@ -145669,7 +145770,7 @@ footer: /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(
 Button,
 {
 variant: "primary",
-disabled,
+availability,
 onClick: () => {
 setDeclining(!1), onDecline?.();
 },
@@ -145916,7 +146017,7 @@ onNavigate
 ) : void 0,
 moreActions: (reviewLater === void 0 || questionCard !== null) && !canDecline ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)(import_jsx_runtime127.Fragment, { children: [
 questionCard === null ? reviewLater : null,
-canDecline ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", disabled, onClick: () => setDeclining(!0), children: declineLabel }) : null
+canDecline ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", availability, onClick: () => setDeclining(!0), children: declineLabel }) : null
 ] })
 }
 ) }), decision = /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)(import_jsx_runtime127.Fragment, { children: [
@@ -146935,7 +147036,7 @@ kind: "change",
 id: card.change_id,
 proposal: { revision: (successor ?? card).request_revision }
 })
-}, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 || disabled ? void 0 : {
+}, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 ? void 0 : {
 readCurrent: () => request("get_studio_snapshot", {
 change_id: card.change_id,
 request_revision: (successor ?? card).request_revision
@@ -147379,6 +147480,7 @@ draftScope,
 choices: [...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()],
 compact: !1,
 disabled: !0,
+availability: actionAvailability,
 onChange: () => {
 },
 onOpenChannel: askAboutPendingAnswer,
@@ -147426,20 +147528,13 @@ return { state, merge: merge2, checkTargetAgain };
 
 var import_jsx_runtime132 = __toESM(require_jsx_runtime()), waitRetryMS = 4e3;
 function bootstrapViewsPage() {
-let rootElement = document.getElementById("highbay-workspace-root"), topElement = document.getElementById("highbay-workspace-top"), barElement = document.getElementById("highbay-workspace-bar"), viewElement = document.getElementById("highbay-workspace-view"), statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
-if (rootElement === null || topElement === null || barElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-observeTopbarHeight(topElement);
+let rootElement = document.getElementById("highbay-workspace-root"), viewElement = document.getElementById("highbay-workspace-view"), statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
+if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
 let root = rootElement, view = viewElement, status = statusElement, viewRoot = (0, import_client.createRoot)(viewElement), sessionCtrl = createSessionController(
 () => {
-root.dataset.session = "signed-out", view.dataset.stage = "signed-out", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime132.jsxs)(import_jsx_runtime132.Fragment, { children: [
-(0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("header", { className: "workspace-bar", children: /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "workspace-where", children: [
-/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { className: "workspace-mark", "aria-hidden": "true", children: "H" }),
-/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("strong", { children: "Highbay" })
-] }) }), barElement),
-/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(SignedOutView, { ...sessionCtrl.state.signedOut, showBar: !1 })
-] }));
+root.dataset.session = "signed-out", view.dataset.stage = "signed-out", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(SignedOutView, { ...sessionCtrl.state.signedOut }));
 },
-(draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, barElement, viewRoot, (0, import_client.createRoot)(noticesElement))
+(draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, (0, import_client.createRoot)(noticesElement))
 );
 function readLink() {
 let link = browserLink();
@@ -147452,7 +147547,7 @@ let link = readLink();
 link !== null && sessionCtrl.signIn(link);
 }), viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" })), sessionCtrl.signIn(readLink());
 }
-function openWorkspace(sessionCtrl, draftScope, root, view, status, barHost, viewRoot, notices) {
+function openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, notices) {
 let address = addressFromReadingEntry(), visit2 = 0, review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, pendingBuild, buildError, buildAdmission, buildToPause, verdictRead = null, verdictError = null, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, agreementAction, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), reconnect = (error62) => {
 reconnecting = !0, readError = error62, loseServerContact();
 }, canAct = () => sessionCtrl.isActive() && !reconnecting, workspaceActions = {
@@ -147835,7 +147930,7 @@ endOpenBuild?.setAside
 ), buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending), agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
-}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
+}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, showReconnectBanner = sessionStatus === "active" && readError !== null && !readError.workspaceReplaced && !sessionState.buildChanged, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
 address,
 workspace,
 subjectError === null || selected?.design !== void 0 ? selected : null,
@@ -147862,7 +147957,7 @@ selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_prop
 });
 viewRoot.render(
 /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)(import_jsx_runtime132.Fragment, { children: [
-(0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
 WorkspaceBar,
 {
 project: projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption) ? session.project_name : "Highbay",
@@ -147872,6 +147967,7 @@ agreed: agreedSubject,
 merged: mergedSubject,
 address,
 disconnected,
+reconnecting: showReconnectBanner,
 needsYouTray: /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
 WorkspaceNeedsYouTray,
 {
@@ -147905,7 +148001,7 @@ field instanceof HTMLTextAreaElement && field.focus();
 });
 }
 }
-), barHost),
+),
 !showChangeHeader || stage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
 ChangeHeader,
 {

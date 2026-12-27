@@ -385,7 +385,7 @@ export function keepSelectionVisibleAboveSheet(stage: HTMLDivElement | null, pan
   const sheetRect = panel.getBoundingClientRect();
   const selectedRect = selected.getBoundingClientRect();
   if (sheetRect.height === 0 || selectedRect.height === 0) return;
-  const topbar = document.getElementById("highbay-workspace-top") ?? document.querySelector<HTMLElement>(".workspace-bar");
+  const topbar = document.querySelector<HTMLElement>(".workspace-top");
   const visibleTop = (topbar?.getBoundingClientRect().bottom ?? 0) + 12;
   // Reserve the sheet's settled space while its visual entrance is in progress.
   const visibleBottom = window.innerHeight - sheetRect.height - 16;

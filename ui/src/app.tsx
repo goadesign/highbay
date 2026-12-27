@@ -1,7 +1,6 @@
 // The Highbay workspace opens its browser session and follows the saved project.
 import "./zod-jitless";
 import React from "react";
-import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild } from "./features/build/build-view";
@@ -49,7 +48,7 @@ import {
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
-import { listenForPageEvents, observeTopbarHeight } from "./workspace-page-events";
+import { listenForPageEvents } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import { CopyUpdateReviews, openBuildExit } from "./workspace-copy-updates";
 import { createVerdictActions, type MergeNotice } from "./workspace-verdict-actions";
@@ -60,23 +59,20 @@ const waitRetryMS = 4000;
 
 // bootstrapViewsPage owns session, navigation, and the saved state behind /views.
 export function bootstrapViewsPage() {
-  const rootElement = document.getElementById("highbay-workspace-root"), topElement = document.getElementById("highbay-workspace-top");
-  const barElement = document.getElementById("highbay-workspace-bar"), viewElement = document.getElementById("highbay-workspace-view");
-  const statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
-  if (rootElement === null || topElement === null || barElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-  observeTopbarHeight(topElement);
+  const rootElement = document.getElementById("highbay-workspace-root");
+  const viewElement = document.getElementById("highbay-workspace-view");
+  const statusElement = document.getElementById("highbay-workspace-status");
+  const noticesElement = document.getElementById("highbay-workspace-notices");
+  if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
   const root = rootElement, view = viewElement, status = statusElement;
   const viewRoot = createRoot(viewElement);
   const sessionCtrl: SessionController = createSessionController(
     () => {
       root.dataset.session = "signed-out";
       view.dataset.stage = "signed-out";
-      viewRoot.render(<>
-        {createPortal(<header className="workspace-bar"><div className="workspace-where"><span className="workspace-mark" aria-hidden="true">H</span><strong>Highbay</strong></div></header>, barElement)}
-        <SignedOutView {...sessionCtrl.state.signedOut} showBar={false} />
-      </>);
+      viewRoot.render(<SignedOutView {...sessionCtrl.state.signedOut} />);
     },
-    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, barElement, viewRoot, createRoot(noticesElement)),
+    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, createRoot(noticesElement)),
   );
 
   function readLink() {
@@ -100,7 +96,7 @@ export function bootstrapViewsPage() {
 // openWorkspace keeps draft owners and editors across credentials for this project.
 function openWorkspace(
   sessionCtrl: SessionController, draftScope: string, root: HTMLElement, view: HTMLElement,
-  status: HTMLElement, barHost: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
+  status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
 ): SessionControllerHost {
   let address = addressFromReadingEntry();
   let visit = 0;
@@ -710,6 +706,8 @@ function openWorkspace(
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
     const disconnected = sessionStatus === "ended" || reconnecting;
+    const showReconnectBanner = sessionStatus === "active" && readError !== null &&
+      !readError.workspaceReplaced && !sessionState.buildChanged;
     const { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
       buildDetails, showBuild, disconnected, verdictError === null ? verdict : null);
@@ -746,11 +744,12 @@ function openWorkspace(
 
     viewRoot.render(
       <>
-        {createPortal(<WorkspaceBar
+        <WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
           subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
-          agreed={agreedSubject} merged={mergedSubject} address={address} disconnected={disconnected}
+          agreed={agreedSubject} merged={mergedSubject} address={address}
+          disconnected={disconnected} reconnecting={showReconnectBanner}
           needsYouTray={
             <WorkspaceNeedsYouTray workspace={workspace} changes={changes} disconnected={disconnected} disabled={disabled}
               showChannelLink={showAgents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
@@ -771,7 +770,7 @@ function openWorkspace(
               if (field instanceof HTMLTextAreaElement) field.focus();
             });
           }}
-        />, barHost)}
+        />
         {!showChangeHeader || stage === undefined ? null : (
           <ChangeHeader
             stage={stage}

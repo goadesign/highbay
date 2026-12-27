@@ -181,7 +181,7 @@ export function setAsideFocusTarget(): HTMLElement | null {
   const targets = [
     ...view.querySelectorAll<HTMLElement>("main h1[tabindex], main h2[tabindex]"),
     ...view.querySelectorAll<HTMLElement>("[data-detail-pane] .dp-head h2"),
-    document.querySelector<HTMLElement>("#highbay-workspace-bar .workspace-where a[href], #highbay-workspace-view .workspace-where a[href]"),
+    view.querySelector<HTMLElement>(".workspace-where a[href]"),
   ];
   return targets.find((target) => {
     if (target === null || target.closest("[hidden], [inert]") !== null) return false;

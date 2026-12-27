@@ -42,22 +42,19 @@
   transform: translateY(0);
 }
 
-/* One sticky top region holds the navigation bar and any global notices,
-   measured once into --topbar-h. With the Agents dock open, root owns viewport
-   height and notices scroll locally inside the space left above the stage. */
+/* Global notices sit above the workspace. When the Agents dock is open, root
+   owns the viewport height so notices keep their natural height and scroll
+   only if taller than the space left above the workspace's minimum. */
 #highbay-workspace-root { display: flex; flex-direction: column; min-block-size: 100dvh; }
 #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) { block-size: 100dvh; overflow: hidden; }
-#highbay-workspace-view[hidden], #highbay-workspace-bar:empty, #highbay-workspace-notices:empty { display: none !important; }
-#highbay-workspace-top { position: sticky; inset-block-start: 0; z-index: 32; flex: 0 0 auto; display: flex; flex-direction: column; min-block-size: 0; background: var(--surface); }
-#highbay-workspace-bar { flex: 0 0 auto; }
-#highbay-workspace-notices { flex: 0 1 auto; min-block-size: 0; max-block-size: 45dvh; overflow-y: auto; padding: 0; }
-#highbay-workspace-notices:has(> :not(.recovery-banner[data-tone="reconnecting"])) { padding: 0.35rem 1rem 0; }
-/* While an open modal renders its own reconnect status strip, keep the page
-   banner's measured box height so --topbar-h never shifts on close, without
-   visually repeating the notice or letting the dialog cut through it. */
-body:has(dialog.highbay-modal[open] .highbay-modal-status) #highbay-workspace-notices .recovery-banner[data-tone="reconnecting"] { visibility: hidden; }
-#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) > #highbay-workspace-top { flex: 0 1 auto; min-block-size: 0; }
-#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) #highbay-workspace-notices { max-block-size: none; }
+#highbay-workspace-view[hidden] { display: none !important; }
+#highbay-workspace-notices:empty { display: none; }
+#highbay-workspace-notices { flex: 0 0 auto; padding: 0.35rem 1rem 0; }
+#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) > #highbay-workspace-notices { flex: 0 1 auto; min-block-size: 0; overflow-y: auto; }
+/* While an open modal renders its own reconnect status strip, keep the bar's
+   reconnect strip height so --topbar-h never shifts on close, without visually
+   repeating the notice behind the dialog. */
+body:has(dialog.highbay-modal[open] .highbay-modal-status) .workspace-top > .recovery-banner[data-tone="reconnecting"] { visibility: hidden; }
 #highbay-workspace-view { display: flex; flex: 1 1 auto; flex-direction: column; min-block-size: 0; }
 
 /* Status & Role Dots and Circular Role Avatars (DDD .hb-who) */

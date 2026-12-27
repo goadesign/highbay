@@ -516,7 +516,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const receiptUpdate = receipt?.kind === "update"
     ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID)
     : undefined;
-  const receiptDrafts: ReceiptDraftActions | undefined = card === undefined || disabled
+  const receiptDrafts: ReceiptDraftActions | undefined = card === undefined
     ? undefined : {
       readCurrent: () => request("get_studio_snapshot", {
         change_id: card.change_id, request_revision: (successor ?? card).request_revision,
@@ -985,7 +985,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
         <AnswerReceipt changeID={address.id} update={receiptUpdate} key={receiptUpdate.update_id} draftScope={draftScope}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
-          compact={false} disabled onChange={() => {}} onOpenChannel={askAboutPendingAnswer} draftActions={receiptDrafts}
+          compact={false} disabled availability={actionAvailability} onChange={() => {}} onOpenChannel={askAboutPendingAnswer} draftActions={receiptDrafts}
           onNavigate={onNavigate} />
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}

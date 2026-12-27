@@ -455,7 +455,7 @@ export function ProposalView({
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
     : onDefer === undefined ? undefined : (
       <div className="proposal-defer">
-        <Button variant="ghost" disabled={disabled} aria-describedby={deferNoteID} onClick={onDefer.run}>Not now</Button>
+        <Button variant="ghost" availability={availability} aria-describedby={deferNoteID} onClick={onDefer.run}>Not now</Button>
         <p id={deferNoteID} className="proposal-agreement-note">
           {replacingBuild ? "This update stays in Build" : "This proposal stays in Work"}{onDefer.leavesNeedsYou ? " and leaves Needs you." : "."}
         </p>
@@ -496,7 +496,7 @@ export function ProposalView({
   const savedReceipt = receiptChoices.size === 0 ? null : (
     <AnswerReceipt draftScope={draftScope} draftRevision={revision.request_revision} key={receiptUpdate?.update_id}
       changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]} decisions={snapshot.decisions}
-      compact={nextQuestion !== undefined} disabled={disabled} draftActions={receiptDrafts}
+      compact={nextQuestion !== undefined} disabled={disabled} availability={availability} draftActions={receiptDrafts}
       editor={editingAnswer === undefined ? undefined : { key: editingAnswer, comparison: currentAnswer !== undefined,
         render: (labelledBy) => renderQuestion({
         labelledBy,
@@ -550,7 +550,7 @@ export function ProposalView({
     <ModalDialog id="workspace-decline-proposal" open={declining && canDecline}
       title={replacingBuild ? "Discard this update?" : "Decline this proposal?"}
       availability={availability}
-      onClose={() => setDeclining(false)} footer={<Button variant="primary" disabled={disabled}
+      onClose={() => setDeclining(false)} footer={<Button variant="primary" availability={availability}
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
       <p>Continue with the design you already agreed to.</p>
     </ModalDialog>
@@ -742,7 +742,7 @@ export function ProposalView({
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
         {questionCard === null ? reviewLater : null}
-        {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
+        {canDecline ? <Button variant="ghost" availability={availability} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
       </>} />}
   </ProposalCarriedAnswers>;
   const decision = <>

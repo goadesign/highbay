@@ -853,10 +853,7 @@ export function is${name}(value: unknown): value is ${name} {
 const pageShell = `  <div id="highbay-workspace-root" data-session="starting">
     <a id="highbay-skip-link" class="highbay-skip-link" href="#highbay-workspace-view">Skip to the current stage</a>
     <p id="highbay-workspace-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
-    <div id="highbay-workspace-top">
-      <div id="highbay-workspace-bar"></div>
-      <div id="highbay-workspace-notices"></div>
-    </div>
+    <div id="highbay-workspace-notices"></div>
     <div id="highbay-workspace-view" data-stage="starting" tabindex="-1"></div>
   </div>`;
 

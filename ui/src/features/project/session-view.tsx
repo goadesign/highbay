@@ -6,20 +6,17 @@ import { Button, Icon, WorkspaceStage } from "../../ui";
 export type SignedOutReason = "no-link" | "link-used" | "link-failed";
 
 // SignedOutView gives the person the same routes to reopen the project from any browser.
-export function SignedOutView({ reason, message, showBar = true }: {
+export function SignedOutView({ reason, message }: {
   reason: SignedOutReason;
   message: string;
-  showBar?: boolean;
 }) {
   const heading = reason === "link-used" ? "This sign-in link was already used or expired."
     : reason === "link-failed" ? "Highbay could not open this link." : "Open this project in Highbay";
   return (
     <>
-      {showBar ? (
-        <header className="workspace-bar">
-          <div className="workspace-where"><span className="workspace-mark" aria-hidden="true">H</span><strong>Highbay</strong></div>
-        </header>
-      ) : null}
+      <header className="workspace-bar">
+        <div className="workspace-where"><span className="workspace-mark" aria-hidden="true">H</span><strong>Highbay</strong></div>
+      </header>
       <WorkspaceStage layout="recovery" view="signed-out">
         <section id="highbay-signed-out" className="recovery-card recovery-stack" aria-labelledby="highbay-signed-out-title">
           <h1 id="highbay-signed-out-title">{heading}</h1>

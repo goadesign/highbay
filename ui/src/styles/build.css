@@ -50,7 +50,10 @@
   margin-block-end: var(--s4);
 }
 
+/* .build-workspace is the offset parent for rail motion (build-view.tsx), so
+   page chrome above <main> never shifts rail item offsets. */
 .build-workspace {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);
   gap: var(--s6);

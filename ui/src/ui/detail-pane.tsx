@@ -245,7 +245,7 @@ export function DetailPane({
       const stageEnd = window.innerWidth -
         Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w"));
       const studioHead = document.querySelector(".design-studio-head");
-      watch(document.getElementById("highbay-workspace-top") ?? document.querySelector(".workspace-bar"));
+      watch(document.querySelector(".workspace-top"));
       watch(slot);
       watch(studioHead);
       watch(studioHead?.nextElementSibling);

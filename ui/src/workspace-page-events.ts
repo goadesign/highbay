@@ -21,25 +21,6 @@ export interface PageEventsHost {
   followHistory: () => void;
 }
 
-// observeTopbarHeight publishes the combined height of the sticky top shell
-// (navigation bar plus any active global notices) onto :root as --topbar-h so
-// fixed detail panes, scroll anchors, and phone full-screen terminals stay
-// flush beneath it from one ResizeObserver.
-export function observeTopbarHeight(topElement: HTMLElement): () => void {
-  const root = topElement.ownerDocument.documentElement;
-  const measure = () => {
-    root.style.setProperty("--topbar-h", `${topElement.offsetHeight}px`);
-  };
-  measure();
-  const ResizeObs = topElement.ownerDocument.defaultView?.ResizeObserver;
-  const observer = ResizeObs === undefined ? undefined : new ResizeObs(measure);
-  observer?.observe(topElement);
-  return () => {
-    observer?.disconnect();
-    root.style.removeProperty("--topbar-h");
-  };
-}
-
 // listenForPageEvents adds the open workspace's listeners to the page for
 // the rest of its life; openWorkspace calls it once.
 export function listenForPageEvents(host: PageEventsHost) {

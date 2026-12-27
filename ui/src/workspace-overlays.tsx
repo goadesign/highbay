@@ -21,7 +21,7 @@ import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
-  RECONNECTING_NOTICE, Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
+  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
@@ -89,11 +89,6 @@ export function WorkspaceNotices({
           <p className="workspace-reopen">Once work finishes, the project owner can reopen Highbay.
             In the project folder, run <code>highbay stop</code>, then <code>highbay</code>.
             Restore the original folder if prompted.</p>
-        </div>
-      ) : readBlocked && !uiBuildChanged ? (
-        <div className="recovery-banner" data-tone="reconnecting" role="status">
-          <strong>{RECONNECTING_NOTICE.heading}</strong>
-          <span>{RECONNECTING_NOTICE.detail}</span>
         </div>
       ) : null}
       {otherProject !== undefined ? (
@@ -355,8 +350,9 @@ export function WorkspaceOverlays({
   const proposalStatusKey = address.kind === "change"
     ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved])
     : session.draft_scope;
-  const canSendInspectionQuestion = !disabled && newerProposal === undefined &&
-    !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
+  const canSendInspectionLocally = newerProposal === undefined && (designNote?.words.trim() ?? "") !== "";
+  const sendingInspectionQuestion = companionState.sendingDesignNote;
+  const canSubmitInspectionNow = actionAvailability === "available" && canSendInspectionLocally && !sendingInspectionQuestion;
   const evidence = adoption.state.evidence;
   const finder = evidence !== null && "finder" in evidence ? evidence.finder : undefined;
   const reviewed = finder === undefined ? undefined : adoption.currentReviewFiles(finder);
@@ -378,7 +374,7 @@ export function WorkspaceOverlays({
       file={evidence.file}
       source={evidence.source}
       dependencyUpdate={update}
-      disabled={disabled}
+      availability={actionAvailability}
       onClose={backToFiles ?? adoption.closeEvidence}
       onBackToFiles={backToFiles}
       onReopen={adoption.reopenCheckedReview}
@@ -396,7 +392,7 @@ export function WorkspaceOverlays({
       headingRef={cleanupHeading} sourcePositionKey={fileKey}
       back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
       <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
-        versionLabel="Migration version before deletion" disabled={disabled} focusOnRemoval={recoverCleanupFocus}
+        versionLabel="Migration version before deletion" availability={actionAvailability} focusOnRemoval={recoverCleanupFocus}
         onReopen={adoption.reopenCheckedReview}
         onRetry={() => {
           (cleanupBack.current ?? cleanupHeading.current)?.focus({ preventScroll: true });
@@ -531,16 +527,18 @@ export function WorkspaceOverlays({
         open={designNote !== null && designNote.context.kind === "inspection"}
         title="Ask the Architect"
         availability={actionAvailability}
-        dismissible={!companionState.sendingDesignNote}
+        dismissible={!sendingInspectionQuestion}
         onClose={companion.closeDesignNote}
         footer={
           <Button
             variant="primary"
             type="submit"
             form="workspace-design-note-form"
-            disabled={!canSendInspectionQuestion}
+            availability={actionAvailability}
+            busy={sendingInspectionQuestion}
+            disabled={!canSendInspectionLocally}
           >
-            {companionState.sendingDesignNote ? "Sending…" : "Send to Architect"}
+            {sendingInspectionQuestion ? "Sending…" : "Send to Architect"}
           </Button>
         }
       >
@@ -566,7 +564,7 @@ export function WorkspaceOverlays({
               className="document-question-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (canSendInspectionQuestion) void companion.sendDesignNote();
+                if (canSubmitInspectionNow) void companion.sendDesignNote();
               }}
             >
               <Textarea
@@ -576,11 +574,11 @@ export function WorkspaceOverlays({
                 value={designNote.words}
                 rows={4}
                 maxLength={3000}
-                readOnly={companionState.sendingDesignNote}
+                readOnly={sendingInspectionQuestion}
                 onChange={(event) => companion.draftDesignNote(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return;
-                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendInspectionQuestion) {
+                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmitInspectionNow) {
                     event.preventDefault();
                     void companion.sendDesignNote();
                   }
@@ -643,7 +641,8 @@ export function WorkspaceOverlays({
           restartingHandle={agentsState.restartingHandle}
           restartFailure={agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null}
           refreshing={agentsState.refreshingOptions}
-          working={disabled || agentsState.pendingModelAction !== null || agentsState.restartRole}
+          working={agentsState.pendingModelAction !== null || agentsState.restartRole}
+          availability={actionAvailability}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           onRefresh={agents.refreshPickerOptions}
