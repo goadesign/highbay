@@ -12,6 +12,10 @@ type (
 	// ProjectWork names an operation that needs the project server to keep running.
 	ProjectWork string
 
+	// WorkGeneration identifies the finite work admitted by this server so far.
+	// Two idle observations with different generations had work start between them.
+	WorkGeneration uint64
+
 	// workKind preserves the shutdown order of checks, build starts and Story refreshes.
 	workKind int
 
@@ -25,8 +29,10 @@ type (
 
 	// ownedWork tracks actual work once for both idle detection and shutdown.
 	ownedWork struct {
-		// mu protects all counts and each batch's current drain channel.
+		// mu protects admissions, counts, and each batch's current drain channel.
 		mu sync.Mutex
+		// generation advances before newly admitted work can run.
+		generation WorkGeneration
 		// batches preserve the independent lifetimes of each kind of work.
 		batches [workKindCount]workBatch
 	}
@@ -65,10 +71,12 @@ var projectWorkNames = [workKindCount]ProjectWork{
 }
 
 // StopWhileIdle calls stop while no accepted background work, live target or
-// verification run needs the server. The host's callback must recheck request
-// admission before cancelling the server lifetime. It returns the first owned
-// operation that blocked the decision, when there is one.
-func (c *ControlPlane) StopWhileIdle(ctx context.Context, stop func() bool) (bool, ProjectWork, error) {
+// verification run needs the server. It passes the work generation under the
+// admission lock. The host rechecks it and request activity before stopping.
+// The result names the first owned operation that blocked the decision.
+func (c *ControlPlane) StopWhileIdle(
+	ctx context.Context, stop func(WorkGeneration) bool,
+) (bool, ProjectWork, error) {
 	if err := ctx.Err(); err != nil {
 		return false, NoProjectWork, err
 	}
@@ -88,7 +96,7 @@ func (c *ControlPlane) StopWhileIdle(ctx context.Context, stop func() bool) (boo
 			return false, RunningVerification, nil
 		}
 	}
-	return stop(), NoProjectWork, nil
+	return stop(c.work.generation), NoProjectWork, nil
 }
 
 // ReplaceWhileIdle calls replace while no work this process owns would be
@@ -171,6 +179,7 @@ func (c *ControlPlane) holdIdleLocked() (work ProjectWork, release func()) {
 func (w *ownedWork) begin(kind workKind) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.generation++
 	batch := &w.batches[kind]
 	if batch.running == 0 {
 		batch.drained = make(chan struct{})

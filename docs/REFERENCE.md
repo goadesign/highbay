@@ -397,8 +397,10 @@ When a project goes 30 minutes without an authenticated request, Highbay stops
 its server if it can confirm the project is idle. Requests from a visible
 workspace page count as activity. Highbay keeps the server running while it
 owns ongoing work, such as a build setup, check, verification, or live prompt
-target. A running managed agent or an unavailable view of the terminal state
-also keeps it running. Run `highbay` in the project folder to open a fresh
+target. Before stopping, Highbay checks whether a finished verification still
+needs a repair worker and gives the worker time to start. A running managed
+agent or an unavailable view of the terminal state also keeps it running.
+Run `highbay` in the project folder to open a fresh
 session after the server stops. An open page keeps its unsent text available to
 copy.
 
