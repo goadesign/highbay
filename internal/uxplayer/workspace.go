@@ -32,7 +32,8 @@ type (
 		Source string
 		// BuildCache is shared by this run's Go design evaluations.
 		BuildCache string
-		// Executable runs the fixture check and verification subprocesses.
+		// Executable runs the fixture check and verification subprocesses. The
+		// program must dispatch RunFixtureCommand before entering its normal path.
 		Executable string
 	}
 
@@ -270,11 +271,14 @@ func (ws *workspace) connectUser(ctx context.Context) error {
 	return nil
 }
 
-// startGuide starts the Architect through the real user endpoint. The
-// scripted Architect uses the same launch identity as the real relay.
+// startGuide starts the Architect through the real user endpoint when no
+// managed Architect terminal is already running, then binds the scripted
+// Architect client to the observed launch identity.
 func (ws *workspace) startGuide(ctx context.Context) error {
-	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
-		return err
+	if term, ok := ws.team.Terminal(ws.guideHandle); !ok || term.Labels["highbay.managed"] != "true" {
+		if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
+			return err
+		}
 	}
 	return ws.connectManagedGuide()
 }

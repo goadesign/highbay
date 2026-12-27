@@ -478,13 +478,18 @@ func postLookalike(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// showDesignProject starts a project with authored Go and Story declarations.
-func showDesignProject(_ context.Context, ws *workspace) error {
+// showDesignProject verifies awaiting_start before Start, authorizes design on
+// the current commit, and leaves the project ready for System design inspection.
+func showDesignProject(ctx context.Context, ws *workspace) error {
+	if _, err := ws.startFirstUseDesign(ctx, "Inspect the community library's current system design.", true); err != nil {
+		return err
+	}
 	ws.run.summary = "Open System design to inspect the library's Go contracts and flows."
 	return nil
 }
 
-// evaluateDesign loads the real repository snapshot and verifies its scale.
+// evaluateDesign loads the real repository snapshot on the authorized commit
+// and verifies its scale.
 func evaluateDesign(ctx context.Context, ws *workspace) error {
 	result, err := invoke[genhighbay.StudioSnapshot](
 		ctx, ws.user.GetStudioSnapshot(), &genhighbay.GetStudioSnapshotPayload{},
@@ -503,15 +508,20 @@ func evaluateDesign(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// showFailedDesignProject starts a Golden Path repository whose Goa design has
-// a real compiler error alongside readable design documentation.
-func showFailedDesignProject(_ context.Context, ws *workspace) error {
+// showFailedDesignProject verifies awaiting_start before Start, authorizes
+// design on the current commit whose Goa design fails to compile, and waits
+// for initial repository checks to settle before the browser opens.
+func showFailedDesignProject(ctx context.Context, ws *workspace) error {
+	if _, err := ws.startFirstUseDesign(ctx, "Inspect why the library's current Goa design fails to compile.", false); err != nil {
+		return err
+	}
 	ws.run.summary = "Open Current design to inspect design failure diagnostics while Goa source and Design doc stay readable."
 	return nil
 }
 
-// evaluateFailedDesign loads the real repository snapshot and confirms that
-// evaluation failed with diagnostics instead of rendering an empty flow list.
+// evaluateFailedDesign loads the real repository snapshot on the authorized
+// commit and confirms that evaluation failed with diagnostics instead of
+// rendering an empty flow list.
 func evaluateFailedDesign(ctx context.Context, ws *workspace) error {
 	result, err := invoke[genhighbay.StudioSnapshot](
 		ctx, ws.user.GetStudioSnapshot(), &genhighbay.GetStudioSnapshotPayload{},

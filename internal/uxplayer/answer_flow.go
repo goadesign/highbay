@@ -21,13 +21,24 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 	if err := ws.passBaseline(ctx); err != nil {
 		return err
 	}
+	nextAction, err := ws.requireAwaitingStart(ctx)
+	if err != nil {
+		return err
+	}
 	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
 		&genhighbay.BeginChangePayload{Brief: "Help members understand when an unclaimed reservation expires."})
 	if err != nil {
 		return err
 	}
+	if err := requirePersonStartAction(begun.NextAction, nextAction, "saveAnswerBrief begin_change"); err != nil {
+		return err
+	}
 	ws.run.changeID = begun.ChangeID
-	if _, err := ws.guide.GetBrief()(ctx, &genhighbay.GetBriefPayload{ChangeID: begun.ChangeID}); err != nil {
+	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(), &genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
+	if err != nil {
+		return err
+	}
+	if err := requirePersonStartAction(brief.NextAction, nextAction, "saveAnswerBrief get_brief"); err != nil {
 		return err
 	}
 	if err := ws.setTerminalStatus(ws.guideHandle, "working"); err != nil {
@@ -90,16 +101,16 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	var outcomesRevision int64
-	if brief.Outcomes != nil {
-		outcomesRevision = brief.Outcomes.Revision
+	// Wait for the browser's Start designing click to authorize design on this commit.
+	if brief.NextAction != nil && brief.NextAction.Action.Kind() == genhighbay.BriefNextActionKindStartRequest {
+		return errAwaitInput
 	}
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err
 	}
 	_, err = invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
-		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: outcomesRevision,
+		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: brief.Revision,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Explain how reservation holds expire",
 			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
