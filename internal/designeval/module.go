@@ -192,7 +192,11 @@ func prepareHarnessModule(
 			return preparedHarness{}, fmt.Errorf("load the authored Model packages: %w", err)
 		}
 	}
-	for name, src := range program(loaded) {
+	files, err := program(loaded)
+	if err != nil {
+		return preparedHarness{}, err
+	}
+	for name, src := range files {
 		src = strings.ReplaceAll(src, "{{DESIGN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/design"))
 		src = strings.ReplaceAll(src, "{{GEN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/gen"))
 		if err := os.WriteFile(filepath.Join(buildDir, name), []byte(src), 0o600); err != nil {

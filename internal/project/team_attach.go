@@ -27,9 +27,12 @@ const ProgramHeader = "X-Highbay-Program"
 // named by its terminal ID or found by the session's process IDs, Highbay
 // labels that terminal as the guide: the page can then open it, and Chorus
 // can wake it. Such a terminal is the user's own; Highbay never ends it. A
-// session anywhere else, such as an editor, can attach only when no project
-// terminal runs the Architect. A conflict preserves the live Architect's
-// terminal and credential.
+// session anywhere else, such as an editor, can attach when Core's terminal
+// inventory shows no Architect running or starting. If Core is unreachable,
+// this attach is available only without a saved managed terminal. A refusal
+// preserves the current Architect's terminal and credential. After a
+// successful attach, the former Architect's idle shell stays open and loses
+// its old role labels.
 //
 // The attach is committed when the program is saved in the project's managed
 // agent sessions. Every refusal comes before that save, or from a save that
@@ -63,6 +66,10 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 		var managed bool
 		var err error
 		if terminal, managed, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
+			var recovering *occupiedRoleStart
+			if errors.As(err, &recovering) {
+				return nil, guideRecovering()
+			}
 			return nil, teamUnavailable(ctx, "label_guide", "hc")
 		}
 		if managed {
@@ -85,9 +92,6 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	if err := s.state.bindAgentSession(handle, managedTerminal); err != nil {
 		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
 	}
-	if !attached {
-		s.forgetEndedGuideTerminals(ctx)
-	}
 	// The user's own shell can keep its terminal and PID across programs, so
 	// only the program_id tells a new program apart from the one that
 	// attached last.
@@ -103,6 +107,9 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 		// The program is attached, so nothing below may refuse this call.
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "the attached program was saved but its folder could not be synced")
+	}
+	if !attached {
+		s.releaseInactiveGuideTerminals(ctx)
 	}
 	if newProgram {
 		s.team.observed.clearWorkerActivity(teamRole{Role: "guide", Handle: handle})
@@ -128,6 +135,12 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, guide teamRole) 
 		return teamUnavailable(ctx, "check_guide_terminal", "hc")
 	}
 	for _, terminal := range terminals {
+		if terminal.State != hc.StateLive && terminal.State != hc.StateFinished {
+			return teamUnavailable(ctx, "check_guide_terminal", "hc")
+		}
+		if terminal.ProgramRecovering() {
+			return guideRecovering()
+		}
 		if hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 			return genproject.MakeArchitectActive(errors.New(
 				"The Architect is already running in Highbay. Continue with it in Project channel.",
@@ -135,6 +148,14 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, guide teamRole) 
 		}
 	}
 	return nil
+}
+
+// guideRecovering tells an incoming session to wait for Herdr to finish
+// restoring a terminal before attaching another session.
+func guideRecovering() error {
+	return genproject.MakeArchitectActive(errors.New(
+		"Herdr is restoring a terminal. Wait for it to recover before attaching another session.",
+	))
 }
 
 // validProgramID accepts what attach_guide's program_id pattern accepts:
@@ -200,6 +221,9 @@ func (s *Server) labelGuideTerminal(
 		// None, or several that cannot be told apart: label nothing.
 		return "", false, nil
 	}
+	if found[0].ProgramRecovering() {
+		return "", false, &occupiedRoleStart{availability: "running"}
+	}
 	// The session's own terminal is kept: a guide Highbay started calls
 	// this from inside the terminal that already stands for the guide.
 	if err := s.replaceWorkerTerminals(ctx, client, record, guide, found[0].Address); err != nil {
@@ -217,12 +241,10 @@ func (s *Server) labelGuideTerminal(
 	return terminal.Address, terminal.Labels[labelManaged] == "true", nil
 }
 
-// forgetEndedGuideTerminals removes the guide's terminals whose program has
-// ended, after a guide session attached from outside herdr-core. An ended
-// terminal would otherwise make the guide look ended although the attached
-// session is at work. It is best effort: when herdr-core cannot be asked,
-// the terminals stay until the next start or attach.
-func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
+// releaseInactiveGuideTerminals releases the previous guide's role labels
+// after an outside attachment is saved. Idle shells stay open with their
+// unrelated labels intact. Finished managed records can be removed.
+func (s *Server) releaseInactiveGuideTerminals(ctx context.Context) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return
@@ -234,10 +256,11 @@ func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
 	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive {
+		finished := terminal.State == hc.StateFinished
+		if !finished && (terminal.State != hc.StateLive || hc.RoleRunning(terminal, s.team.dependencies.Shell)) {
 			continue
 		}
-		if terminal.Labels[labelManaged] == "true" {
+		if finished && terminal.Labels[labelManaged] == "true" {
 			err = s.removeTerminal(ctx, client, terminal)
 		} else {
 			_, err = client.Label(ctx, terminal.Address, clearedRoleLabels(record, guide, terminal))

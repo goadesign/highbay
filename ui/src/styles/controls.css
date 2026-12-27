@@ -107,6 +107,11 @@
   outline-offset: 2px;
 }
 
+.ui-checkbox[data-waiting] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Branded Radix Select (DDD .hb-select + .hb-popover + .hb-popover-option) */
 .ui-select {
   appearance: none;

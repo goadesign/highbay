@@ -2,10 +2,10 @@
 import React, { useState } from "react";
 import { describeRoleChip, serverRoleAttentionByHandle, type ChangeTitle } from "../../domain/roles";
 import type { BrowserSession, TraceSpan, WorkspaceOverview } from "../../types";
-import { Button, ModalDialog } from "../../ui";
+import { Button, ModalDialog, type ActionAvailability } from "../../ui";
 
 /** SupportInfo copies the same named facts and operations shown in its report. */
-export function SupportInfo({ open, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error, disabled, onClose, onRefresh }: {
+export function SupportInfo({ open, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error, availability, onClose, onRefresh }: {
   open: boolean;
   session: BrowserSession;
   workspace: WorkspaceOverview;
@@ -15,7 +15,7 @@ export function SupportInfo({ open, session, workspace, changes, buildStatus, tr
   refreshing: boolean;
   refreshed: boolean;
   error: string | null;
-  disabled: boolean;
+  availability: ActionAvailability;
   onClose: () => void;
   onRefresh: () => void;
 }) {
@@ -61,14 +61,15 @@ export function SupportInfo({ open, session, workspace, changes, buildStatus, tr
     }
   }
 
-  return <ModalDialog id="workspace-support" variant="sheet" open={open} title="Support info" onClose={() => {
+  return <ModalDialog id="workspace-support" variant="sheet" open={open} title="Support info" availability={availability} onClose={() => {
     setCopyResult(undefined);
     onClose();
   }}>
     <div className="workspace-actions">
       <Button variant="secondary" onClick={() => void copy()}>Copy support info</Button>
-      <Button variant="ghost" disabled={disabled || refreshing} onClick={() => { setCopyResult(undefined); onRefresh(); }}>
-        {refreshing ? "Refreshing…" : "Refresh operations"}
+      <Button variant="ghost" availability={availability} busy={refreshing} busyLabel="Refreshing…"
+        onClick={() => { setCopyResult(undefined); onRefresh(); }}>
+        Refresh operations
       </Button>
     </div>
     {copyResult === undefined ? null : <p role="status">{copyResult}</p>}

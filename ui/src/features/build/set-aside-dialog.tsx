@@ -139,7 +139,7 @@ export function SetAsideDialog({ selection, outcome, rows, availability, home, o
   // once, as the dialog's description, so it is announced with the dialog
   // when focus lands on Close.
   return <ModalDialog id="build-set-aside" open={selection !== undefined}
-    title={title} description={selection?.title}
+    title={title} description={selection?.title} availability={closeOnly ? undefined : availability}
     onClose={onClose} returnFocusTo={() => setAsideRowFocus(origin.current)}
     footer={closeOnly ? undefined : <div className="build-confirm-actions">
       {keep === undefined ? null : <Button variant="primary" onClick={onClose}>{keep}</Button>}

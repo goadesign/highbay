@@ -54,7 +54,7 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 	require.NoError(t, unparsable)
 	scan, err := readServiceImports(moved)
 	require.NoError(t, err)
-	assert.Equal(t, noServiceDesign, scan.Outcome)
+	assert.Equal(t, noServiceBoundaries, scan.Outcome)
 	require.NoError(t, op.reportServiceImports())
 	capture := baselineTestCapture{output: out, finished: true}
 	require.NoError(t, capture.save(true))

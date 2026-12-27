@@ -340,7 +340,7 @@ export function PauseBuildDialog({ build, availability, onClose }: {
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
-  return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" onClose={onClose}
+  return <ModalDialog id="pause-build" open={build !== undefined} title="Pause the active build?" availability={availability} onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>Keep building</Button>
       <Button variant="secondary" availability={availability} onClick={() => {
@@ -383,19 +383,25 @@ export function BuildView({
   const buildHeading = useRef<HTMLHeadingElement>(null);
   const waitingHeading = useRef<HTMLHeadingElement>(null);
   const addWaitingButton = useRef<HTMLButtonElement>(null);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
   const railLayout = useRef<{ width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
 
   useLayoutEffect(() => {
+    const workspace = workspaceRef.current;
     const rail = railRef.current;
-    if (rail === null) return;
+    if (workspace === null || rail === null) return;
+    // .build-workspace is positioned (build.css) so item.offsetTop stays
+    // relative to Build's workspace even when page chrome grows above <main>,
+    // and workspace.offsetWidth tracks viewport width even below 860px where
+    // .build-sidebar uses display: contents.
     const previous = railLayout.current;
     const items = rail.querySelectorAll<HTMLElement>(
       ".build-waiting > h2, .build-waiting .project-build-agreement, .build-proposal-card, .build-agreement-card",
     );
     const positions = new Map<HTMLElement, number>();
     for (const item of items) positions.set(item, item.offsetTop);
-    const width = rail.offsetWidth;
+    const width = workspace.offsetWidth;
     railLayout.current = { width, positions };
     if (previous === undefined || previous.width !== width) return;
     // Keep each part of the rail readable when a proposal arrives or leaves.
@@ -613,7 +619,7 @@ export function BuildView({
           </Alert>
         </div>
       )}
-      <div className="build-workspace">
+      <div ref={workspaceRef} className="build-workspace">
         {/* Keyed by target: each target mounts a fresh rail, so the layout
             memory below never slides its cards from the previous target's
             positions, for example after Add to this build now. */}

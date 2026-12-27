@@ -430,8 +430,10 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	oldShell.Labels["user.workspace"] = "planning"
 	fakes.core.add(oldShell)
 	kept := []hc.Terminal{
-		{Address: "managed-kept", State: hc.StateLive, Reason: "exited", Labels: labels("builder", true)},
-		{Address: "attached-kept", State: hc.StateLive, Reason: "exited", Labels: labels("test_writer", false)},
+		{Address: "managed-kept", State: hc.StateLive, PID: 43, Labels: labels("builder", true),
+			Foreground: &hc.Foreground{Argv: []string{"-zsh"}}},
+		{Address: "attached-kept", State: hc.StateLive, PID: 44, Labels: labels("test_writer", false),
+			Foreground: &hc.Foreground{Argv: []string{"-zsh"}}},
 	}
 	for _, terminal := range kept {
 		terminal.Labels["user.workspace"] = "planning"
@@ -459,7 +461,7 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	assert.Equal(t, oldShell, shell, "release only the role labels")
 	for _, terminal := range kept {
 		pane, found := fakes.core.record(terminal.Address)
-		require.True(t, found, "the pane of an ended agent stays available")
+		require.True(t, found, "the pane with a restored shell stays available")
 		terminal.Labels = map[string]string{"user.workspace": "planning"}
 		assert.Equal(t, terminal, pane)
 	}
@@ -1126,6 +1128,65 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad\nterm"}))
 }
 
+// TestManagedGuideTerminalSurvivesCoreRecovery follows the Lost and Restarted
+// records in Core's lost_kept_terminal_restarts_in_place_in_its_last_folder.
+// A loss is recoverable even when the subscription reconnects during it.
+func TestManagedGuideTerminalSurvivesCoreRecovery(t *testing.T) {
+	for _, useSnapshot := range []bool{false, true} {
+		name := "events"
+		if useSnapshot {
+			name = "reconnect snapshots"
+		}
+		t.Run(name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			user := userContext(server.state)
+			require.NoError(t, server.StartRole(user, &genhighbay.StartTeamRolePayload{Role: "guide"}))
+			require.Len(t, fakes.core.runs, 1)
+			terminal, found := fakes.core.record(fakes.core.runs[0].address)
+			require.True(t, found)
+			handle := terminal.Labels["chorus.handle"]
+			record, _ := server.currentTeam()
+			observeCore(t, server, fakes)
+
+			apply := func(terminal hc.Terminal, change hc.Change) {
+				t.Helper()
+				fakes.core.add(terminal)
+				if useSnapshot {
+					server.team.observed.terminalsLost()
+					observeCore(t, server, fakes)
+					server.reconcileManagedTerminalInventory(t.Context())
+				} else {
+					event := hc.Event{Terminal: terminal.Address, Change: change}
+					server.team.observed.applyTerminals(event, record.ID)
+					server.reconcileManagedTerminalEvent(t.Context(), event, record.ID)
+				}
+			}
+			for _, foreground := range []string{"/bin/claude", "-zsh"} {
+				originalPID := terminal.PID
+				terminal.PID, terminal.Foreground, terminal.Reason = 0, nil, "holder_lost"
+				apply(terminal, hc.Lost{End: hc.CloseReason{Reason: terminal.Reason}})
+				saved, err := Open(server.state.Dir)
+				require.NoError(t, err)
+				assert.Equal(t, terminal.Address, saved.Record.Agents[handle].Terminal)
+				state := roleOf(t, server, "guide")
+				assert.Equal(t, "starting", state.State)
+				assert.EqualValues(t, "running", state.Availability)
+
+				terminal.PID, terminal.Reason = originalPID+1, ""
+				apply(terminal, hc.Restarted{Terminal: terminal})
+				terminal.Foreground = &hc.Foreground{Argv: []string{foreground}}
+				apply(terminal, hc.ForegroundChanged{Foreground: terminal.Foreground})
+				state = roleOf(t, server, "guide")
+				if foreground == "-zsh" {
+					assert.EqualValues(t, "stopped", state.Availability)
+				} else {
+					assert.EqualValues(t, "running", state.Availability)
+				}
+			}
+		})
+	}
+}
+
 // ensureSkepticForTest exercises the real terminal start with a saved review supplied by the test.
 func ensureSkepticForTest(server *Server, ctx context.Context) error {
 	return server.EnsureSkeptic(ctx, func(_ context.Context, start func() error) error {
@@ -1166,7 +1227,10 @@ func TestEnsureSkepticChecksTerminalLessReviewer(t *testing.T) {
 		require.Equal(t, genhighbay.RoleAvailability("unknown"), role.Availability)
 		require.NotNil(t, role.ReviewDelivery)
 		require.Equal(t, genhighbay.ReviewDelivery("unconfirmed"), *role.ReviewDelivery)
-		require.Equal(t, "conflict", errorName(ensureSkepticForTest(server, t.Context())))
+		ensureErr := ensureSkepticForTest(server, t.Context())
+		require.Equal(t, "conflict", errorName(ensureErr))
+		assert.Contains(t, ensureErr.Error(), "Reconnect the existing Skeptic")
+		assert.Contains(t, ensureErr.Error(), "unused shell")
 		require.Equal(t, "conflict", errorName(server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "skeptic"})))
 		require.Equal(t, "conflict", errorName(server.RestartRole(userContext(server.state), "skeptic", nil)))
 		require.Empty(t, fakes.core.runs)
@@ -1342,6 +1406,41 @@ func TestSkepticRetryReadsExactStopAfterReopening(t *testing.T) {
 // family when only one exists), wakes @skeptic in Chorus on pending Studio
 // reviews, and starts a missing skeptic when messaged directly.
 func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
+	t.Run("a lost reviewer and its recovered shell do not confirm an end", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		fixtureAssignments(server, false)
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
+		require.Len(t, fakes.core.runs, 1)
+		terminal, found := fakes.core.record(fakes.core.runs[0].address)
+		require.True(t, found)
+		observeCore(t, server, fakes)
+		project := server.state.Record.ID
+		event := hc.Event{Terminal: terminal.Address, Change: hc.Lost{End: hc.CloseReason{Reason: "holder_lost"}}}
+		terminal.PID, terminal.Reason = 0, "holder_lost"
+		fakes.core.add(terminal)
+		server.team.observed.applyTerminals(event, project)
+		server.reconcileManagedTerminalEvent(t.Context(), event, project)
+		assert.Equal(t, "starting", roleOf(t, server, "skeptic").State)
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
+		assert.Len(t, fakes.core.runs, 1)
+
+		// Seeing a shell at the recovered address cannot rule out a
+		// reviewer attached outside the foreground.
+		terminal.PID, terminal.Reason = 42, ""
+		terminal.Foreground = &hc.Foreground{Argv: []string{"-zsh"}}
+		fakes.core.add(terminal)
+		observeCore(t, server, fakes)
+		assert.EqualValues(t, "unknown", roleOf(t, server, "skeptic").Availability)
+		assert.Equal(t, "conflict", errorName(ensureSkepticForTest(server, t.Context())))
+		assert.Len(t, fakes.core.runs, 1)
+
+		terminal.State, terminal.Reason, terminal.Foreground = hc.StateFinished, "exited", nil
+		fakes.core.add(terminal)
+		observeCore(t, server, fakes)
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
+		assert.Len(t, fakes.core.runs, 2)
+	})
+
 	t.Run("prefers distinct family from saved guide even when guide uses claude", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		fixtureAssignments(server, false)

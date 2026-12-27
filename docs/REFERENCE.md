@@ -440,8 +440,21 @@ shell* when both hold:
 - Neither of the first two arguments after the program is `-c` or a
   single-dash flag group containing `c`, such as `-lic`.
 
-A shell started with such a command flag counts as running. A live terminal that
-reports no foreground program also counts as running.
+A shell started with such a command flag counts as running. By default, a live
+terminal that reports no foreground program also counts as running.
+
+When you choose **Start** for an agent or attach the Architect from an editor,
+Highbay also checks Herdr Core's program state. A program that is starting or
+recovering holds its role. Wait for Herdr Core to finish recovering the pane
+before starting a replacement. Core can resume the agent or open an idle shell.
+An unknown terminal state also prevents a new session from taking the role.
+
+A finished terminal releases the role. If the Architect's pane recovers to an
+idle shell, you can start another Architect or attach from an editor. Highbay
+leaves the shell open and releases the old role labels after saving an editor
+attachment. For the Skeptic, Highbay needs confirmation that the previous
+session ended. If its pane is still open at a shell, close that terminal in
+Herdr or reconnect the existing Skeptic to Project channel.
 
 <a id="project-state-folder"></a>
 
@@ -957,7 +970,7 @@ requirements so you can run `go mod tidy`.
 
 | The module | What generation also writes |
 | --- | --- |
-| Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. For a system with service designs under `services/<svc>/design/`, generation places the typed clients declared by C4 relationships under each implementation's `clients/<package>/` directory. `gen/highbay_imports.json` records each service's location and the generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
+| Loads a Model from `diagram/`, or links a Model in a module with service designs under `services/<svc>/design/` | `diagram/design.json` for the C4 views. When the Model binds those Goa services, generation places their typed clients under each implementation's `clients/<package>/` directory. `gen/highbay_imports.json` records each service's location and the generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
 | Declares evaluation suites in its own design | Typed packages under `gen/evals/` declare the scenario hooks and inputs. The application's evaluator command supplies the hooks and runs the suites. For a runnable evaluator that Highbay generates from a system's design, see [the system's test module](#system-test-module). |
 
@@ -2797,9 +2810,19 @@ project. It shows its ordinary reconnect state for a lost connection.
   starts it again. After the baseline passes,
   `prepare_service_imports` waits for the owner to start design, and
   `checking_service_imports` means the server is checking the committed design.
+  If no inventory is saved and the commit has modular service designs, the
+  authorized check looks for a Model that binds those services. A completed
+  check with no bindings records that there are no service boundaries to
+  review. It grants no import exceptions.
   On `retry_service_imports`, `import_check_failure.message` explains why the
   check stopped. Retry from the [saved request](#start_saved_repository_brief).
   **Refresh repository status** reads the latest checkout and saved result.
+  When upgrading a passing check that skipped the boundary scan, Highbay
+  rechecks the files at that exact commit. Return to the tested checkout or
+  check the current commit if it moved. Any design evaluation still needs
+  the owner's Start. Use the upgraded binary to reopen workspaces where it
+  has recorded that the checked design has no service boundaries. Earlier
+  binaries cannot read that result.
   When Highbay finds existing violations on the current `repository.commit`,
   `service_imports` gives `total` and `groups` (each
   `ServiceImportGroup` carrying `policy`, `count`, `file`, and `detail` for the

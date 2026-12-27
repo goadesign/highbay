@@ -79,7 +79,8 @@ const checkRecovery = async (tab) => {
     "the old server did not explain why it cannot read this folder");
   expect(tab.$$(".recovery-banner code").map((item) => item.textContent).join(",") === "highbay stop,highbay",
     "Discover did not show the commands for reopening this project in order");
-  expect(!tab.text(".recovery-banner").includes("Reconnecting"), "the old server appeared to be reconnecting");
+  expect(!tab.$$(".recovery-banner").some((banner) => banner.textContent.includes("Reconnecting")),
+    "the old server appeared to be reconnecting");
 };
 await checkRecovery(page);
 await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
@@ -215,11 +216,12 @@ await control(origin, "reply", {
   key: "GET /change-updates", status: 500,
   body: { name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true },
 });
-await until(() => send().disabled && page.text("#highbay-workspace-notices").includes("Reconnecting"),
+const showingReconnect = () => page.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting"));
+await until(() => send().disabled && showingReconnect(),
   "the outage did not pause sending");
 await control(origin, "release", { key: previousRead });
 await new Promise((resolve) => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
-expect(send().disabled, "a proposal read already in flight before the outage restored sending");
+expect(send().disabled && showingReconnect(), "a proposal read already in flight before the outage restored sending");
 await control(origin, "act", { key: "revise" });
 const key = "GET /changes/" + input.change;
 await control(origin, "hold", { key });
@@ -230,7 +232,7 @@ expect(send().disabled && note.value === "Show how the refund limit applies.",
   "the workspace enabled sending or changed the draft before reading the selected proposal");
 expect(page.sent("POST", "/team/messages").length === 0, "the workspace sent the draft while reconnecting");
 await control(origin, "release", { key });
-await until(() => page.text(".workspace-subject") === "Confirm large refunds" && !send().disabled,
+await until(() => page.text(".workspace-subject") === "Confirm large refunds" && !send().disabled && !showingReconnect(),
   "the fresh proposal did not restore the channel action");
 expect(note.value === "Show how the refund limit applies.", "reconnection changed the draft");
 expect(page.doc.activeElement === note && page.win.history.length === historyLength && view.scrollTop === 36,
@@ -1549,14 +1551,15 @@ await control(origin, "reply", {
   key: "GET /change-updates", status: 500,
   body: { name: "fault", id: "x", message: "The connection failed.", temporary: false, timeout: false, fault: true },
 });
-await until(() => page.text("#highbay-workspace-notices").includes("Reconnecting") &&
+const showingReconnect = () => page.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting"));
+await until(() => showingReconnect() &&
   page.$("[data-brief-form] button[type=submit]").disabled, "the outage did not disable sending");
 expect(field.value === "Track parcels.", "the draft changed during the outage");
 const reads = page.sent("GET", "/workspace/overview").length;
 await sleep(200);
 expect(page.sent("GET", "/workspace/overview").length === reads, "the workspace retried the overview without waiting");
 await retry();
-await until(() => !page.$("[data-brief-form] button[type=submit]").disabled, "the draft was not enabled after reconnecting");
+await until(() => !showingReconnect() && !page.$("[data-brief-form] button[type=submit]").disabled, "the draft was not enabled after reconnecting");
 expect(page.sent("GET", "/workspace/overview").length > reads, "the draft was enabled before reading fresh project state");
 expect(field.value === "Track parcels.", "the draft changed during recovery");
 expect(page.sent("POST", "/changes/briefs").length === 0, "reconnection submitted the draft");

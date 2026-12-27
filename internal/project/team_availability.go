@@ -25,7 +25,9 @@ func (e *unconfirmedReviewer) Unwrap() error { return e.error }
 // reviewerConnectionConflict refuses a launch without confirmed availability.
 func reviewerConnectionConflict() error {
 	return &unconfirmedReviewer{genhighbay.MakeConflict(
-		errors.New("Highbay cannot confirm that the Skeptic stopped. Reconnect the existing session to Project channel if it is available."))}
+		errors.New("Highbay cannot confirm that the Skeptic stopped. " +
+			"Reconnect the existing Skeptic to Project channel. " +
+			"If you know it exited and left an unused shell, close that terminal in Herdr and retry."))}
 }
 
 // liveRoleAvailability checks the terminals from a fresh Herdr Core read.
@@ -53,7 +55,7 @@ func (s *Server) liveRoleAvailability(
 			if err != nil && !errors.Is(err, hc.ErrNotFound) {
 				return "unknown", userTeamError(teamUnavailable(ctx, "observe_skeptic", "hc"))
 			}
-			ended = errors.Is(err, hc.ErrNotFound) || terminalProgramEnded(bound)
+			ended = errors.Is(err, hc.ErrNotFound) || bound.State == hc.StateFinished
 			if !ended {
 				role.ManagedStopped = false
 			} else {
@@ -206,9 +208,8 @@ func roleTerminalAvailability(
 	var sawTerminal, managedRunning, managedEnded bool
 	for terminal := range terminals {
 		sawTerminal = true
-		running, ended := roleTerminalProgram(terminal, shell)
-		if !running {
-			managedEnded = managedEnded || (ended &&
+		if !hc.RoleRunning(terminal, shell) {
+			managedEnded = managedEnded || (terminal.State == hc.StateFinished &&
 				(terminal.Address == role.ManagedTerminal || terminal.Address == role.ReleasedReviewerTerminal))
 			continue
 		}
@@ -224,22 +225,6 @@ func roleTerminalAvailability(
 		return "stopped", managedEnded
 	}
 	return "unknown", false
-}
-
-// roleTerminalProgram distinguishes an ended program from an idle shell.
-// Core can still be starting the program when there is no foreground yet.
-func roleTerminalProgram(terminal hc.Terminal, shell string) (running, ended bool) {
-	if terminalProgramEnded(terminal) {
-		return false, true
-	}
-	return terminal.Reason == "spawn_pending" || hc.RoleRunning(terminal, shell), false
-}
-
-// terminalProgramEnded recognizes Core's finished record or the exit reason
-// of a kept terminal whose program ended.
-func terminalProgramEnded(terminal hc.Terminal) bool {
-	return terminal.State == hc.StateFinished ||
-		(terminal.Reason != "" && terminal.Reason != "spawn_pending" && terminal.PID == 0)
 }
 
 // reviewerAvailability lets a verified stop or a previously unregistered

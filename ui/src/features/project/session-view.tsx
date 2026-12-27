@@ -6,7 +6,10 @@ import { Button, Icon, WorkspaceStage } from "../../ui";
 export type SignedOutReason = "no-link" | "link-used" | "link-failed";
 
 // SignedOutView gives the person the same routes to reopen the project from any browser.
-export function SignedOutView({ reason, message }: { reason: SignedOutReason; message: string }) {
+export function SignedOutView({ reason, message }: {
+  reason: SignedOutReason;
+  message: string;
+}) {
   const heading = reason === "link-used" ? "This sign-in link was already used or expired."
     : reason === "link-failed" ? "Highbay could not open this link." : "Open this project in Highbay";
   return (

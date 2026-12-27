@@ -7,6 +7,7 @@ import (
 	"embed"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,6 +30,13 @@ type studioGeneration struct {
 	// project holds the repository facts for CLI generation. A Build already
 	// knows its locations and does not inspect the working repository.
 	project *ProjectServiceLayout
+	// repositoryRoot supplies package metadata to repository generation. Builds
+	// already have their agreed locations and don't read a CLI checkout.
+	repositoryRoot *os.Root
+	// locationFailure is reported only if the evaluated model needs the graph.
+	locationFailure error
+	// inventoryOnly skips ordinary generation when the package load finds no Model.
+	inventoryOnly bool
 	// workingDir and priorOutputs let CLI generation inspect the selected new
 	// directories after the Model has been evaluated.
 	workingDir   string
@@ -197,14 +205,21 @@ const generateClients = `
 		if err != nil {
 			fail(err)
 		}
-		generator.RegisterPluginLast("highbay-c4-clients", "gen", func() generator.Plugin {
-			return generator.Plugin{Plan: {{CLIENT_PLANNER}}, Generate: clients.{{CLIENT_RENDERER}}}
-		})
+		if len(clients.targets) == 0 {
+			clients = nil
+		} else {
+			generator.RegisterPluginLast("highbay-c4-clients", "gen", func() generator.Plugin {
+				return generator.Plugin{Plan: {{CLIENT_PLANNER}}, Generate: clients.{{CLIENT_RENDERER}}}
+			})
+		}
 	}`
 
 // generateClientSources returns scaffolds for external clients without source.
 const generateClientSources = `
 	if clients != nil {
+		if len(sources[InventoryPath]) == 0 {
+			fail(fmt.Errorf("the C4 planner did not generate the service inventory"))
+		}
 		if err := clients.addExternalScaffolds(sources); err != nil {
 			fail(err)
 		}
@@ -283,6 +298,10 @@ func generateProgram(studio studioGeneration) map[string]string {
 			if !renderComposition {
 				renderer = "renderContracts"
 			}
+		}
+		if studio.locationFailure != nil {
+			planner = fmt.Sprintf("func(*generator.Plan) error { return fmt.Errorf(\"read project service locations: %%s\", %q) }",
+				studio.locationFailure.Error())
 		}
 		clientPlugin = strings.NewReplacer(
 			"{{PULSE_PREPARE}}", prepare,
