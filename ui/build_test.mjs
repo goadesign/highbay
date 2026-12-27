@@ -375,8 +375,8 @@ test("Start designing binds the request to the shown commit and names the check 
     });
     if (next_action === "check_design_dependencies") {
       assert.equal(composer().startNotice, dependency === "interrupted"
-        ? "Continuing retries the dependency check and may download Go modules, then Highbay runs your tests and, if needed, your Goa design locally."
-        : "Highbay may download Go modules. No project code runs.");
+        ? "This check may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
+        : "This check may download Go modules. No project code runs.");
     } else if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
       assert.equal(composer().startNotice, next_action === "run_baseline" ? goaBaselinePurpose
         : "Once the running tests pass, Highbay may download Go modules and run your Goa design locally if needed.");
@@ -385,7 +385,7 @@ test("Start designing binds the request to the shown commit and names the check 
       assert.match(composer().startNotice, /comparing service imports with the committed Goa design/);
     } else {
       assert.equal(composer().startNotice,
-        "Highbay may download Go modules, then runs your Goa design locally to check service boundaries.");
+        "This check may download Go modules. Highbay then runs your Goa design locally to check service boundaries.");
     }
     assert.equal(composer().submitLabel, "Start designing", `${next_action} ${dependency ?? ""}: a ready check lets the request start`);
     const count = calls.length;
@@ -5756,7 +5756,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards(homeHeldProps));
   assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved.</p>`));
-  assert.ok(homeHeldRetry.includes("Retrying may download Go modules, then Highbay runs your Goa design locally to check service boundaries before migration."),
+  assert.ok(homeHeldRetry.includes("This check may download Go modules. Highbay then runs your Goa design locally to check service boundaries before migration."),
     "the notice names the design run once, without repeating the commit or sounding automatic");
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
   assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
@@ -5932,7 +5932,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ["migration card", renderToStaticMarkup(WorkspaceAdoptionCards(failedOn))],
   ]) {
     assert.match(html,
-      /role="alert"[^>]*>Highbay could not resolve the committed design dependencies\. Check go\.mod and go\.sum, then retry\.<[\s\S]*Retrying the dependency check may download Go modules[\s\S]*>Retry dependency check</,
+      /role="alert"[^>]*>Highbay could not resolve the committed design dependencies\. Check go\.mod and go\.sum, then retry\.<[\s\S]*This check may download Go modules\. Highbay then runs (?:your tests and, if needed, )?your Goa design locally[\s\S]*>Retry dependency check</,
       surface);
     assert.doesNotMatch(html, /Highbay retries the dependency check|committed Go dependencies|repository tests and Goa design checks/, surface);
   }
@@ -8139,7 +8139,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         {},
         false,
         "Retry dependency check",
-        /Retrying the dependency check may download Go modules, then Highbay runs your Goa design locally if needed\./,
+        /This check may download Go modules\. Highbay then runs your Goa design locally if needed\./,
         undefined,
       ],
       [
@@ -8148,7 +8148,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         {},
         false,
         "Retry boundary check",
-        /Retrying may download Go modules, then Highbay runs your Goa design locally to check service boundaries\./,
+        /This check may download Go modules\. Highbay then runs your Goa design locally to check service boundaries\./,
         undefined,
       ],
       [
@@ -8157,7 +8157,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         {},
         false,
         "Check current commit",
-        /Tests are already running on this commit\. Choosing Check current commit lets Highbay download Go modules and run your Goa design locally if needed once they pass\./,
+        /Tests are running\. Choose ‘Check current commit’ to use this commit once they pass\. Highbay may then download Go modules and run your Goa design locally if needed\./,
         undefined,
       ],
       [
@@ -8171,7 +8171,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         {},
         false,
         "Check current commit",
-        /Tests are already running on this commit\. Choosing Check current commit lets Highbay use this commit once they pass\./,
+        /Tests are running\. Choose ‘Check current commit’ to use this commit once they pass\./,
         undefined,
       ],
     ]) {
@@ -8657,7 +8657,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.match(doc.body.textContent, /Plan service boundary fixes/);
       // Without a dependency result, the plan's Start checks dependencies first.
       assert.match(doc.body.textContent,
-        /preserving existing behavior\. Highbay may download Go modules\. No project code runs\. You review the plan/);
+        /preserving existing behavior\. This check may download Go modules\. No project code runs\. You review the plan/);
       const backFromMigration = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back"));
       React.act(() => backFromMigration.click());
       assert.equal(doc.activeElement?.querySelector?.("strong")?.textContent?.trim(), "Fix imports first",
@@ -8672,7 +8672,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.equal(stored.get("highbay.discover-delta.discover-goal"), `feature:${commitA}:op-avail-1`,
         "stored goal scopes Request a change to exact commit and check op_id");
       assert.match(doc.body.textContent,
-        /Submitting keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\. Highbay may download Go modules\. No project code runs\./);
+        /Submitting keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\. This check may download Go modules\. No project code runs\./);
       const submitBtn = () => doc.querySelector('button[type="submit"]');
       assert.equal(submitBtn()?.textContent, "Keep exceptions and start design");
       const composerFilesBtn = [...doc.querySelectorAll("button")].find((b) => b.textContent === "Review affected files");
@@ -8700,7 +8700,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       // nothing before design, and the note says nothing more.
       mount({ ...availableMany, dependency_check: { op_id: "d".repeat(32), commit: commitA, state: "passed" } }, "reloaded-same");
       assert.match(doc.body.textContent, /blocks new violations\./);
-      assert.doesNotMatch(doc.body.textContent, /Highbay may download Go modules/);
+      assert.doesNotMatch(doc.body.textContent, /download Go modules/);
       mount(availableMany, "reloaded-same");
 
       // 5. Same commit, NEW check op_id while composer is open -> forces return to
@@ -11258,7 +11258,7 @@ test("Discover's opening states a stopped check's hold beside the step each view
         ["tests not run yet", { next_action: "run_baseline" },
           "Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally. If tests fail, the migration stays saved and planning waits."],
         ["dependencies to check", { next_action: "check_design_dependencies", baseline: baseline({ state: "passed", verdict: "passed" }) },
-          "Highbay may download Go modules. No project code runs."],
+          "This check may download Go modules. No project code runs."],
         ["checks passed", { next_action: "send_request", baseline: baseline({ state: "passed", verdict: "passed" }) },
           "Planning starts now."],
       ]) {

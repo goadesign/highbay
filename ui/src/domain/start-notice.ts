@@ -20,24 +20,12 @@ export interface DesignStartNoticeOptions {
 // comes first: Go selects the commit's modules, which can download them, then
 // Highbay runs each check the commit still needs. Untested commits run the
 // tests and, when the tests find services the design must name, the design.
-// mode distinguishes a first run from retrying a failed or interrupted check so
-// retry copy stays conditional on the user's click. designAfter says whether
-// the design can still run once the tests passed.
-function dependencyNotice(
-  adoption: WorkspaceAdoption,
-  mode: "first" | "interrupted" | "retry",
-  designAfter: boolean,
-): string {
-  const check = mode === "retry"
-    ? "Retrying the dependency check may download Go modules"
-    : mode === "interrupted"
-      ? "Continuing retries the dependency check and may download Go modules"
-      : "Highbay may download Go modules";
-  const then = mode === "first" ? "then runs" : "then Highbay runs";
+// designAfter says whether the design can still run once the tests passed.
+function dependencyNotice(adoption: WorkspaceAdoption, designAfter: boolean): string {
   const tested = adoption.baseline?.state === "passed" && adoption.baseline.commit === adoption.repository.commit;
-  return !tested ? `${check}, ${then} your tests and, if needed, your Goa design locally.`
-    : designAfter ? `${check}, ${then} your Goa design locally if needed.`
-      : `${check}. No project code runs.`;
+  return !tested ? "This check may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
+    : designAfter ? "This check may download Go modules. Highbay then runs your Goa design locally if needed."
+      : "This check may download Go modules. No project code runs.";
 }
 
 // Start and retry actions say what the click lets Highbay run on the person's
@@ -69,35 +57,31 @@ export function designStartNotice(
       if (adoption.baseline?.state === "stopping") return undefined;
       if (carded) {
         return goa
-          ? "Tests are already running on this commit. Choosing Check current commit lets Highbay download Go modules and run your Goa design locally if needed once they pass."
-          : "Tests are already running on this commit. Choosing Check current commit lets Highbay use this commit once they pass.";
+          ? "Tests are running. Choose ‘Check current commit’ to use this commit once they pass. Highbay may then download Go modules and run your Goa design locally if needed."
+          : "Tests are running. Choose ‘Check current commit’ to use this commit once they pass.";
       }
       return goa ? "Once the running tests pass, Highbay may download Go modules and run your Goa design locally if needed."
         : "Design waits until the running tests pass.";
     case "prepare_service_imports":
     case "retry_service_imports": {
       const design = commit === undefined ? "your Goa design" : `the Goa design on commit ${commit}`;
-      const prefix = adoption.next_action === "retry_service_imports"
-        ? "Retrying may download Go modules, then Highbay runs"
-        : "Highbay may download Go modules, then runs";
-      return `${prefix} ${design} locally to check service boundaries${migration ? " before migration" : ""}.`;
+      return `This check may download Go modules. Highbay then runs ${design} locally to check service boundaries${migration ? " before migration" : ""}.`;
     }
     case "checking_service_imports":
       return "Highbay is comparing service imports with the committed Goa design.";
     case "check_design_dependencies":
       // The services are known once the tests passed here: a commit whose
       // design must run to find them offers prepare_service_imports instead.
-      // A Start runs an interrupted check again.
-      return dependencyNotice(adoption, adoption.dependency_check?.state === "interrupted" ? "interrupted" : "first", false);
+      return dependencyNotice(adoption, false);
     case "retry_design_dependencies":
       // After the retry, the design runs when the tests found services it
       // must name.
-      return dependencyNotice(adoption, "retry", true);
+      return dependencyNotice(adoption, true);
     case "review_service_imports":
       // The review's findings come from the committed service inventory, so
       // its Starts run no design. A passed check leaves nothing to run.
       return adoption.dependency_check?.state === "passed" ? undefined
-        : dependencyNotice(adoption, adoption.dependency_check?.state === "interrupted" ? "interrupted" : "first", false);
+        : dependencyNotice(adoption, false);
     case "checking_design_dependencies":
       // The running check's card says why it runs, and a passed check keeps
       // the slot with nothing running. Only a stop holds design meanwhile.
