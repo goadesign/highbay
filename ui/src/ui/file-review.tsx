@@ -3,7 +3,7 @@ import React, { useId, useLayoutEffect, useRef } from "react";
 import { Tabs } from "radix-ui";
 import type { FileChangeDetail } from "../types";
 import { FileComparison, FileVersion } from "./file-text";
-import { Button, LinkButton } from "./primitives";
+import { Button, LinkButton, type ActionAvailability } from "./primitives";
 
 export interface FileReviewEntry {
   key: string;
@@ -16,10 +16,11 @@ export interface FileReviewEntry {
 // FileReviewRows labels consecutive files in the same folder while keeping page order.
 // A grouped path that cannot open shows its name under that folder label, and
 // keeps its full path as text for assistive technology.
-export function FileReviewRows({ label, files, disabled, onOpen }: {
+export function FileReviewRows({ label, files, disabled = false, availability, onOpen }: {
   label: string;
   files: readonly FileReviewEntry[];
-  disabled: boolean;
+  disabled?: boolean;
+  availability?: ActionAvailability;
   onOpen?: (key: string, opener: HTMLButtonElement) => void;
 }) {
   const listID = useId();
@@ -49,7 +50,7 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
           </>
         ) : (
           <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`}
-            aria-describedby={detailsID} disabled={disabled}
+            aria-describedby={detailsID} disabled={disabled} availability={availability}
             onClick={(event) => onOpen(file.key, event.currentTarget)}>
             <code className="file-review-name">{grouped ? basename : file.name}</code>
             {withDetails ? <span className="file-review-details" id={detailsID}>{details}</span> : null}
@@ -71,6 +72,7 @@ export function FileReviewPager({ offset, shown, total, matching = false, unit =
   rangeRef?: React.RefObject<HTMLParagraphElement | null>;
   navigation?: {
     busy: boolean;
+    availability?: ActionAvailability;
     onPrevious?: () => void;
     onNext?: () => void;
   };
@@ -92,9 +94,10 @@ export function FileReviewPager({ offset, shown, total, matching = false, unit =
   const previous = useRef<HTMLButtonElement>(null);
   const pageRange = useRef<HTMLParagraphElement>(null);
   // A response can exhaust the focused paging direction. A temporary loading
-  // state or a focus move the reader made during the request leaves focus alone.
+  // or reconnect state, or a focus move the reader made during the request,
+  // leaves focus alone.
   useLayoutEffect(() => {
-    if (navigation?.busy || navigation === undefined) return;
+    if (navigation?.busy || navigation?.availability === "reconnecting" || navigation === undefined) return;
     const focused = document.activeElement;
     if ((previousDisabled && focused === previous.current) || (nextDisabled && focused === next.current)) {
       pageRange.current?.focus({ preventScroll: true });
@@ -107,9 +110,11 @@ export function FileReviewPager({ offset, shown, total, matching = false, unit =
       if (rangeRef !== undefined) rangeRef.current = node;
     }} role="status" tabIndex={-1}>{range}</p>
     {navigation === undefined ? null : <div className="workspace-actions">
-      <Button ref={previous} variant="secondary" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : undefined}
+      <Button ref={previous} variant="secondary" availability={navigation.availability}
+        aria-disabled={previousDisabled || undefined} tabIndex={previousDisabled ? -1 : undefined}
         onClick={() => { if (!previousDisabled) navigation.onPrevious?.(); }}>Previous {unit}s</Button>
-      <Button ref={next} variant="secondary" aria-disabled={nextDisabled} tabIndex={nextDisabled ? -1 : undefined}
+      <Button ref={next} variant="secondary" availability={navigation.availability}
+        aria-disabled={nextDisabled || undefined} tabIndex={nextDisabled ? -1 : undefined}
         onClick={() => { if (!nextDisabled) navigation.onNext?.(); }}>Next {unit}s</Button>
     </div>}
   </div>;

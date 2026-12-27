@@ -1,7 +1,7 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, useFocusOnRemoval } from "../../ui";
+import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, useFocusOnRemoval, type ActionAvailability } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
@@ -725,7 +725,8 @@ interface BaselineOutputPaneProps {
   opener: HTMLButtonElement;
   fallbackFocus?: React.RefObject<HTMLElement | null>;
   baselineEvidence?: BaselineEvidence;
-  disabled: boolean;
+  availability?: ActionAvailability;
+  disabled?: boolean;
   onClose: () => void;
   onLoadMore: () => void;
   onLoadFailures: () => void;
@@ -759,7 +760,7 @@ interface LogReturn {
 // checked source beside Work. Expand opens the full-width sheet for longer
 // evidence and Collapse returns the reader to the side.
 export function BaselineOutputPane({
-  output, opener, fallbackFocus, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onOpenFailure, onReadFullOutput,
+  output, opener, fallbackFocus, baselineEvidence, availability, disabled = false, onClose, onLoadMore, onLoadFailures, onOpenFailure, onReadFullOutput,
   onReturnToResults, onReadSource,
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
@@ -890,7 +891,7 @@ export function BaselineOutputPane({
           text: logReturn.current?.test !== undefined ? "Back to test" : details === undefined ? "All failed tests" : "Check details" }}
         bodyRef={body}
         readingHeader={{ action: index !== undefined && canOpenSavedLog && !showingDetails ? (
-          <LinkButton hidden={showingLog} ref={fullLogOpener} variant="text" disabled={disabled}
+          <LinkButton hidden={showingLog} ref={fullLogOpener} variant="text" availability={availability} disabled={disabled}
             onClick={(event) => openFullLog(event.currentTarget)}>
             Full check log
           </LinkButton>
@@ -903,7 +904,7 @@ export function BaselineOutputPane({
               : details.summary.text}</p>
             {!canOpenSavedLog && !details.diagnostic ? null : <div className="adoption-actions">
               {canOpenSavedLog ? (
-                <Button ref={fullLogOpener} variant="secondary" disabled={disabled}
+                <Button ref={fullLogOpener} variant="secondary" availability={availability} disabled={disabled}
                   onClick={(event) => openFullLog(event.currentTarget)}>View saved log</Button>
               ) : null}
               {details.diagnostic ? (
@@ -924,13 +925,14 @@ export function BaselineOutputPane({
         {showingLog || selectedTest !== undefined ? (
           <div ref={content} role="region" aria-label={title}
             className="check-output-log" data-test-evidence={selectedTest !== undefined || undefined}>
-            {selectedTest === undefined ? <CheckOutputLog output={output} disabled={disabled} onLoadMore={onLoadMore} /> : (
+            {selectedTest === undefined ? <CheckOutputLog output={output} availability={availability} disabled={disabled} onLoadMore={onLoadMore} /> : (
               <>
                 <section className="check-output-log" aria-label="Saved check output">
-                  <CheckOutputLog output={output} disabled={disabled} onLoadMore={onLoadMore} />
+                  <CheckOutputLog output={output} availability={availability} disabled={disabled} onLoadMore={onLoadMore} />
                 </section>
                 {output.source === undefined ? null : <BaselineTestSourceView source={output.source}
-                  positions={testReadingPosition.current?.test?.sources} onRetry={onReadSource} />}
+                  positions={testReadingPosition.current?.test?.sources}
+                  availability={availability} disabled={disabled} onRetry={onReadSource} />}
               </>
             )}
           </div>
@@ -943,6 +945,7 @@ export function BaselineOutputPane({
               evidence={index}
               modulePath={baselineEvidence?.modulePath}
               viewport={body}
+              availability={availability}
               disabled={disabled}
               returned={returned}
               onLoad={onLoadFailures}

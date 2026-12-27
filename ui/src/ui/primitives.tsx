@@ -87,11 +87,24 @@ export function actionControl({
 
 interface LinkButtonProps extends Omit<React.ComponentPropsWithRef<"button">, "className"> {
   variant?: "navigation" | "text" | "quiet";
+  // availability keeps a link-styled action keyboard-focusable and inert while
+  // Highbay reconnects, sharing actionControl with Button.
+  availability?: ActionAvailability;
 }
 
 // LinkButton opens a view or an inline disclosure while retaining button semantics.
-export function LinkButton({ variant = "navigation", ...props }: LinkButtonProps) {
-  return <button className="ui-link-button" type="button" data-variant={variant} {...props} />;
+export function LinkButton({
+  variant = "navigation", availability, disabled, "aria-disabled": ariaDisabled, onClick, ...props
+}: LinkButtonProps) {
+  return (
+    <button
+      className="ui-link-button"
+      type="button"
+      data-variant={variant}
+      {...props}
+      {...actionControl({ availability, disabled, "aria-disabled": ariaDisabled, onClick })}
+    />
+  );
 }
 
 interface BadgeProps extends Omit<React.ComponentPropsWithRef<"span">, "className"> {

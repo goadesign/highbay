@@ -10,6 +10,7 @@ import {
   installedClient,
   keepsPromptsAnyway,
   matchesStart,
+  sameExecutable,
   shownAgentModel,
   skipsPermissionPrompts,
   type AgentModels,
@@ -44,7 +45,7 @@ interface ModelsViewProps {
   singleServiceKey?: string;
   onRefresh: () => void;
   onChoice: (role: ConfigurableAgentRole, choice: RoleAgentModel) => void;
-  onSave: (role: ConfigurableAgentRole, choice: RoleAgentModel) => void;
+  onSave: (role: ConfigurableAgentRole, choice: RoleAgentModel, source: "auto" | "explicit") => void;
   onPermissions: (role: ConfigurableAgentRole, choice: RoleAgentModel, unattended: boolean) => void;
   onStart: (role: ConfigurableAgentRole, service?: string, choice?: RoleAgentModel) => void;
   onRestart: (role: TeamRoleState, choice?: RoleAgentModel) => void;
@@ -209,7 +210,17 @@ export function ModelsView({
                   const savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]);
                   const hasUnsavedDraft = roleDraft !== undefined && available && !choicesEqual(roleDraft, savedOrSuggested);
                   const savingDraft = pendingAction?.kind === "model" && pendingAction.role === role;
-                  const hasPending = hasUnsavedDraft || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== undefined;
+                  const autoSavingModel = savingDraft && pendingAction.source === "auto";
+                  const showExplicitSave = hasUnsavedDraft && !autoSavingModel;
+                  // Keep the permission checkbox mounted (and disabled via working)
+                  // during a same-executable connected auto-save so following rows
+                  // do not jump; hide it on executable changes or unsaved drafts
+                  // until the server confirms that executable's saved permission.
+                  const showPermission = selected !== undefined && (
+                    !hasUnsavedDraft ||
+                    (autoSavingModel && savedOrSuggested !== undefined && sameExecutable(selected, savedOrSuggested))
+                  );
+                  const hasPending = showExplicitSave || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== undefined;
 
                   return (
                     <AgentChoiceFields
@@ -224,7 +235,7 @@ export function ModelsView({
                         ? actionFailure.message : undefined}
                       permissionError={actionFailure?.target.kind === "permissions" && actionFailure.target.role === role
                         ? actionFailure.message : undefined}
-                      permission={selected === undefined || hasUnsavedDraft ? undefined : {
+                      permission={!showPermission ? undefined : {
                         unattended,
                         onChange: (next) => { if (availability === "available") onPermissions(role, selected, next); },
                       }}
@@ -236,21 +247,22 @@ export function ModelsView({
                       onChange={(nextChoice) => {
                         onChoice(role, nextChoice);
                         if (availability === "available" && installedClient(agents, nextChoice) !== undefined) {
-                          onSave(role, nextChoice);
+                          onSave(role, nextChoice, showExplicitSave ? "explicit" : "auto");
                         }
                       }}
                       pendingContent={!hasPending ? undefined : (
                         <div className="model-pending">
-                          {hasUnsavedDraft ? (
+                          {showExplicitSave ? (
                             <div className="model-pending-line">
                               <Button
                                 variant="secondary"
                                 availability={availability}
                                 busy={savingDraft}
+                                busyLabel={`Saving ${ROLE_TITLES[role]}…`}
                                 disabled={working && !savingDraft}
-                                onClick={() => onSave(role, roleDraft)}
+                                onClick={() => onSave(role, roleDraft, "explicit")}
                               >
-                                {savingDraft ? `Saving ${ROLE_TITLES[role]}…` : `Save ${ROLE_TITLES[role]}`}
+                                {`Save ${ROLE_TITLES[role]}`}
                               </Button>
                             </div>
                           ) : null}

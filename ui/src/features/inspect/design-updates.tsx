@@ -10,7 +10,7 @@ import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domai
 import { needsYouLabel } from "../../domain/roles";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel, reviewableUpdateAnswers } from "../../workspace-route";
-import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
+import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown, useNarrowViewport, type ActionAvailability } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
 
@@ -22,7 +22,11 @@ interface DesignUpdatesProps {
   shownReceipt?: string;
   open: boolean;
   selected?: string;
-  disabled: boolean;
+  // availability keeps history server actions focusable during transient
+  // reconnect; pending reflects an in-flight update mutation.
+  availability?: ActionAvailability;
+  pending?: boolean;
+  disabled?: boolean;
   error: string | null;
   onClose: () => void;
   onNavigate: (next: WorkspaceAddress) => void;
@@ -175,6 +179,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const { input, source, status, update_id: id } = item;
   const current = isCurrentUpdate(item);
   const pill = statusPill(item);
+  const actionBusy = Boolean(controls.pending || controls.disabled);
   const canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== undefined &&
     reviewableUpdateAnswers(item, controls.decisions).size > 0;
 
@@ -182,7 +187,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   // Restore it within this update while leaving focus elsewhere untouched.
   useLayoutEffect(() => {
     const withdrawal = withdrawing.current;
-    if (withdrawal !== null && !controls.disabled) {
+    if (withdrawal !== null && !actionBusy) {
       withdrawing.current = null;
       if (document.activeElement === document.body) {
         (withdrawal.isConnected ? withdrawal : heading.current)?.focus();
@@ -191,7 +196,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
     const focused = focusedControl.current;
     if (focused === null || document.activeElement !== document.body) return;
     (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: true });
-  }, [controls.disabled, current, canReviewAnswers]);
+  }, [actionBusy, current, canReviewAnswers]);
 
   const request = input.kind === "change_request" ? input : undefined;
   const canCancel = status.state === "pending" || (request !== undefined && status.state === "applying") ||
@@ -320,7 +325,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
             } }} onNavigate={openUpdateLink}>Review answers</WorkspaceLink>
           ) : null}
           {canCancel ? (
-            <Button variant="secondary" disabled={controls.disabled}
+            <Button variant="secondary" availability={controls.availability} disabled={actionBusy}
               aria-label={request === undefined ? undefined : `Withdraw request for ${subjectLabel}`}
               onClick={(event) => {
               if (request !== undefined && document.activeElement === event.currentTarget) {
@@ -337,9 +342,9 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
                 onNavigate={request === undefined ? viewVersion : openUpdateLink}>
                 {request === undefined ? "View this version" : "View resulting version"}
               </WorkspaceLink>
-              <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onUndo(id)}>Undo</Button>
+              <Button variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>Undo</Button>
               {status.request_revision === controls.revision ? null : (
-                <Button variant="ghost" disabled={controls.disabled}
+                <Button variant="ghost" availability={controls.availability} disabled={actionBusy}
                   onClick={() => controls.onRestore(status.request_revision)}>Restore this version</Button>
               )}
             </>
@@ -375,7 +380,8 @@ function UpdateAttention({ attention, id, controls }: {
       );
     case "cannot_apply":
       return renderMessageMarkdown(attention.reason, { softBreak: "space" });
-    case "conflict":
+    case "conflict": {
+      const actionBusy = Boolean(controls.pending || controls.disabled);
       return (
         <section className="request-comparison">
           <p>Conflicting edits on the same lines.</p>
@@ -383,11 +389,12 @@ function UpdateAttention({ attention, id, controls }: {
           <div><strong>Your edit</strong>{renderMessageMarkdown(attention.user_text, { softBreak: "space" })}</div>
           <div><strong>Architect</strong>{renderMessageMarkdown(attention.architect_text, { softBreak: "space" })}</div>
           <div className="request-actions">
-            <Button variant="secondary" disabled={controls.disabled} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</Button>
-            <Button variant="ghost" disabled={controls.disabled}
+            <Button variant="secondary" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</Button>
+            <Button variant="ghost" availability={controls.availability} disabled={actionBusy}
               onClick={() => controls.onResolve(id, "keep_architect_version")}>Keep Architect’s version</Button>
           </div>
         </section>
       );
+    }
   }
 }

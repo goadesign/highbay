@@ -13,7 +13,8 @@ export type AgentModels = Partial<Record<ConfigurableAgentRole, RoleAgentModel>>
 // ModelAction identifies the control that submitted a launch or preference change.
 export type ModelAction =
   | { kind: "start"; role: ConfigurableAgentRole; serviceKey: string | undefined; deliveryMessageKey?: string }
-  | { kind: "model" | "permissions"; role: ConfigurableAgentRole }
+  | { kind: "model"; role: ConfigurableAgentRole; source: "auto" | "explicit" }
+  | { kind: "permissions"; role: ConfigurableAgentRole }
   | { kind: "builder-limit" };
 
 // ModelActionFailure keeps the server's refusal with the control that can retry it.
@@ -103,7 +104,7 @@ export function keepsPromptsAnyway(agent: InstalledAgentOption | undefined): boo
 }
 
 // sameExecutable compares the exact executable two choices name.
-function sameExecutable(left: AgentExecutable, right: AgentExecutable): boolean {
+export function sameExecutable(left: AgentExecutable, right: AgentExecutable): boolean {
   return left.client === right.client && left.program === right.program;
 }
 

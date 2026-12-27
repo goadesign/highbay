@@ -1,6 +1,6 @@
 // Source from the starting commit, with the recorded failure and test declaration marked.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, Icon, LinkButton, SourceCode, preservePaneSource } from "../../ui";
+import { Button, Icon, LinkButton, SourceCode, preservePaneSource, type ActionAvailability } from "../../ui";
 import type { BaselineSourceRead } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import type { BaselineSourceLocation, BaselineTestSourceFile } from "../../types";
@@ -22,9 +22,11 @@ export interface BaselineSourcePosition {
 
 // BaselineTestSourceView shows exactly the files the original check can
 // identify.
-export function BaselineTestSourceView({ source, positions, onRetry }: {
+export function BaselineTestSourceView({ source, positions, availability, disabled, onRetry }: {
   source: BaselineSourceRead;
   positions?: ReadonlyMap<string, BaselineSourcePosition>;
+  availability?: ActionAvailability;
+  disabled?: boolean;
   onRetry: () => void;
 }) {
   return (
@@ -34,7 +36,7 @@ export function BaselineTestSourceView({ source, positions, onRetry }: {
       {source.state === "unavailable" ? (
         <div>
           <p className="workspace-error" role="alert">{source.message}</p>
-          <Button variant="secondary" onClick={onRetry}>Try again</Button>
+          <Button variant="secondary" availability={availability} disabled={disabled} onClick={onRetry}>Try again</Button>
         </div>
       ) : null}
       {source.state !== "ready" ? null : source.result.files.length === 0 ? (

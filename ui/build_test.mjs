@@ -6023,6 +6023,102 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.equal(doc.querySelector(".dp"), null, "Escape closes BaselineOutputPane");
       assert.equal(doc.activeElement === opener, true, "closing returns focus to the still-connected output opener");
 
+      // BaselineOutputPane and ReviewFilesPane share the actionControl reconnect
+      // contract: server-backed Buttons and LinkButtons stay focusable and inert
+      // through reconnect while local filter/pagination remain interactive.
+      {
+        const { ReviewFilesPane: InteractiveReviewFiles } = bundleChannelModule("src/features/project/review-files-pane.tsx", new Map(), runtime);
+        const host = doc.createElement("div");
+        doc.body.appendChild(host);
+        const paneRoot = createRoot(host);
+        const paneBtn = (text) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
+        const assertPausedFocus = (target, rerender, label) => {
+          target.focus();
+          rerender("reconnecting");
+          assert.equal(doc.activeElement, target, `${label} keeps focus during reconnect`);
+          assert.equal(target.disabled, false, `${label} is not natively disabled during reconnect`);
+          assert.equal(target.getAttribute("aria-disabled"), "true", `${label} announces unavailable during reconnect`);
+          React.act(() => target.click());
+        };
+        try {
+          let calls = 0;
+          const paneOutput = {
+            opID: "failed-op", title: "Baseline tests failed", loading: false, error: null,
+            pages: [], capturedBytes: 0, droppedBytes: 0,
+            failures: {
+              loading: false, error: null,
+              page: {
+                op_id: "failed-op", commit: migrationCommit, capture: "partial", next_cursor: "c2", log_status: "available",
+                failures: [
+                  { package: "example.com/shop/orders", test: "TestTotals" },
+                  { package: "example.com/shop/billing", test: "TestRates" },
+                ],
+              },
+            },
+          };
+          const renderOut = (availability, output = paneOutput) => React.act(() => paneRoot.render(React.createElement(OutputPane, {
+            output, opener, availability, onClose: () => {},
+            onLoadMore: () => { calls++; }, onLoadFailures: () => { calls++; },
+            onOpenFailure: () => { calls++; return false; }, onReadFullOutput: () => { calls++; return false; },
+            onReturnToResults: () => {}, onReadSource: () => { calls++; },
+          })));
+          renderOut("available");
+          for (const [el, label] of [
+            [paneBtn("Full check log"), "BaselineOutputPane Full check log"],
+            [host.querySelector(".baseline-failure-row button"), "BaselineOutputPane failed test row"],
+            [paneBtn("Load more failed tests"), "BaselineOutputPane Load more failed tests"],
+          ]) assertPausedFocus(el, renderOut, label);
+          assert.equal(calls, 0, "reconnecting BaselineOutputPane sends zero callbacks");
+          assert.ok(Array.from(host.querySelectorAll('[role="tab"], button')).some((b) => b.textContent.trim() === "billing" && !b.disabled),
+            "BaselineOutputPane local package filter stays enabled during reconnect");
+          renderOut("available");
+          React.act(() => paneBtn("Load more failed tests").click());
+          assert.equal(calls, 1, "recovered BaselineOutputPane action runs once clicked");
+          const testOutput = {
+            ...paneOutput,
+            selection: { kind: "test", failure: { package: "example.com/shop/orders", test: "TestTotals", output_cursor: "t1" } },
+            error: { status: 503, message: "Log read interrupted." },
+            source: { state: "unavailable", message: "Source read interrupted." },
+          };
+          calls = 0;
+          renderOut("available", testOutput);
+          for (const [el, label] of [
+            [paneBtn("Retry log read"), "CheckOutputLog Retry log read"],
+            [paneBtn("Try again"), "BaselineTestSourceView Try again"],
+          ]) assertPausedFocus(el, (a) => renderOut(a, testOutput), label);
+          assert.equal(calls, 0, "reconnecting selected-test output sends zero callbacks");
+          renderOut("unavailable", testOutput);
+          assert.deepEqual([paneBtn("Retry log read").disabled, paneBtn("Try again").disabled], [true, true]);
+
+          calls = 0;
+          const manyFiles = Array.from({ length: 10 }, (_, i) => ({ path: `services/orders/file_${i}.go`, change: "modified" }));
+          const renderFiles = (availability, files = manyFiles) => React.act(() => paneRoot.render(React.createElement(InteractiveReviewFiles, {
+            title: "Files in the fix", returnTo: "repair review", files: files === null ? undefined : files, availability,
+            onClose: () => {}, onReopen: () => { calls++; }, onOpenFile: () => { calls++; }, onOpenDiff: () => { calls++; },
+          })));
+          renderFiles("available");
+          assertPausedFocus(paneBtn("View full diff"), renderFiles, "ReviewFilesPane View full diff");
+          assertPausedFocus(host.querySelector("button[data-file-key]"), renderFiles, "ReviewFilesPane file row");
+          assert.equal(calls, 0, "reconnecting ReviewFilesPane sends zero callbacks");
+          assert.equal(host.querySelector('input[type="search"]').disabled, false, "ReviewFilesPane local filter stays enabled");
+          React.act(() => paneBtn("Next files").click());
+          assert.match(host.textContent, /Files 9–10 of 10/, "ReviewFilesPane client pagination stays usable during reconnect");
+          renderFiles("available");
+          React.act(() => paneBtn("View full diff").click());
+          React.act(() => host.querySelector("button[data-file-key]").click());
+          assert.equal(calls, 2, "recovered ReviewFilesPane actions run once clicked");
+          calls = 0;
+          renderFiles("available", null);
+          assertPausedFocus(paneBtn("Return to review"), (a) => renderFiles(a, null), "ReviewFilesPane Return to review");
+          assert.equal(calls, 0);
+          renderFiles("unavailable", null);
+          assert.equal(paneBtn("Return to review").disabled, true, "lasting unavailability disables ReviewFilesPane natively");
+        } finally {
+          React.act(() => paneRoot.unmount());
+          host.remove();
+        }
+      }
+
       // Losing focused View check output recovers to this repository card's heading
       // (not BriefView's h1), and leaves focus moved elsewhere untouched.
       const runningBaseline = {
@@ -19419,8 +19515,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.startModelRole("builder", "billing");
   assert.equal(ctrl.state.modelActionFailure, null);
 
-  const saving = ctrl.saveModelChoice("builder", { client: "codex", program: "/bin/codex" });
-  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.pendingModelAction)), { kind: "model", role: "builder" });
+  const saving = ctrl.saveModelChoice("builder", { client: "codex", program: "/bin/codex" }, "explicit");
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.pendingModelAction)), {
+    kind: "model", role: "builder", source: "explicit",
+  });
   await saving;
   assert.equal(ctrl.state.pendingModelAction, null);
 
@@ -21261,6 +21359,51 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(row().querySelector(".st").textContent, "Withdrawn");
       assert.doesNotMatch(row().textContent, /Withdraw request/);
       assert.equal(new URL(original().href).href, source.href);
+
+      // Reconnecting pauses DesignUpdates actions focusably without dropping
+      // keyboard focus to body, while keeping Read saved text local.
+      let reconnectCalls = 0;
+      const docEdit = {
+        update_id: "doc-edit-reconn", source: "document", accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: "r1" } },
+        input: { kind: "document_edit", path: "docs/design.md", markdown: "Kept locally." },
+        status: { state: "applied", request_revision: "r1", changes: [] },
+      };
+      const conflictEdit = {
+        ...docEdit, update_id: "conflict-reconn",
+        input: { kind: "document_edit", path: "docs/design.md", markdown: "My lines." },
+        status: { state: "needs_attention", attention: {
+          kind: "conflict", base_text: "Base", user_text: "Mine", architect_text: "Theirs",
+        } },
+      };
+      const renderReconnectUpdates = (availability, pending = false) => React.act(() => root.render(React.createElement(DesignUpdates, {
+        key: "reconnect-updates", changeID: "chg-1", revision: "r2",
+        updates: { items: [secondRequest, conflictEdit, docEdit] },
+        open: true, availability, pending, error: null, onClose() {}, onNavigate() {},
+        onCancel() { reconnectCalls++; }, onResolve() { reconnectCalls++; },
+        onUndo() { reconnectCalls++; }, onRestore() { reconnectCalls++; },
+      })));
+      const uBtn = (text) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
+      renderReconnectUpdates("available");
+      for (const label of ["Withdraw request", "Undo", "Restore this version", "Use your edit", "Keep Architect’s version"]) {
+        const target = uBtn(label);
+        target.focus();
+        renderReconnectUpdates("reconnecting");
+        assert.equal(dom.window.document.activeElement, target, `DesignUpdates ${label} keeps focus during reconnect`);
+        assert.equal(target.disabled, false);
+        assert.equal(target.getAttribute("aria-disabled"), "true");
+        React.act(() => target.click());
+        renderReconnectUpdates("available");
+      }
+      assert.equal(reconnectCalls, 0, "reconnecting DesignUpdates sends zero callbacks");
+      renderReconnectUpdates("reconnecting");
+      React.act(() => uBtn("Read saved text").click());
+      assert.match(host.textContent, /My lines\./, "DesignUpdates Read saved text remains local during reconnect");
+      renderReconnectUpdates("available");
+      React.act(() => uBtn("Withdraw request").click());
+      assert.equal(reconnectCalls, 1, "recovered DesignUpdates Withdraw request runs on click");
+      renderReconnectUpdates("unavailable");
+      assert.equal(uBtn("Withdraw request").disabled, true, "lasting unavailability disables DesignUpdates natively");
     });
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
@@ -23428,12 +23571,16 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           const { ModalDialog } = bundleChannelModule("src/ui/dialog.tsx", new Map(), dialogRuntime);
           const { ModelsView } = bundleChannelModule("src/features/agents/models-view.tsx", new Map(), dialogRuntime);
           const codexChoice = { client: "codex", program: "/bin/codex", model: "gpt-5" };
+          const codexNextChoice = { client: "codex", program: "/bin/codex", model: "gpt-5.4" };
           const claudeChoice = { client: "claude", program: "/bin/claude", model: "sonnet" };
           let modelDraft = {};
           let modelRefreshes = 0, modelSaves = 0, modelPerms = 0, modelStarts = 0, modelRestarts = 0, modelLimits = 0;
-          let lastSavedChoice = null;
+          let lastSavedChoice = null, lastSaveSource = null;
           const modelsTeam = {
-            saved_choices: { guide: codexChoice, skeptic: claudeChoice },
+            saved_choices: {
+              guide: { ...codexChoice, permission: { type: "unattended", value: { client: "codex", program: "/bin/codex" } } },
+              skeptic: claudeChoice,
+            },
             max_parallel_builders: 1,
             roles: [
               { role: "skeptic", handle: "skeptic-1", state: "idle", attention: "none", assignment: "no_work",
@@ -23445,7 +23592,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             agents: [
               { client: "codex", program: "/bin/codex", title: "Codex", model_supported: true, thinking_supported: false,
                 default_efforts: [], launch_options_status: "reported", yolo_supported: true,
-                models: [{ id: "gpt-5", display_name: "GPT-5", efforts: [] }] },
+                models: [
+                  { id: "gpt-5", display_name: "GPT-5", efforts: [] },
+                  { id: "gpt-5.4", display_name: "GPT-5.4", efforts: [] },
+                ] },
               { client: "claude", program: "/bin/claude", title: "Claude Code", model_supported: true, thinking_supported: false,
                 default_efforts: [], launch_options_status: "reported", yolo_supported: true,
                 models: [{ id: "sonnet", display_name: "Sonnet", efforts: [] }] },
@@ -23454,7 +23604,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             suggested_choices: { guide: codexChoice, skeptic: claudeChoice },
           };
           let currentModelsAvail = "available";
-          const renderModels = (availability = currentModelsAvail) => {
+          const renderModels = (availability = currentModelsAvail, extra = {}) => {
             currentModelsAvail = availability;
             return React.act(() => modalRoot.render(React.createElement(ModalDialog, {
               id: "highbay-agents-models", open: true, title: "Models", variant: "sheet", availability, onClose: () => {},
@@ -23464,15 +23614,52 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
               refreshing: false, working: false, availability, serviceTitles: new Map(),
               onRefresh: () => { modelRefreshes++; },
               onChoice: (role, choice) => { modelDraft = { ...modelDraft, [role]: choice }; },
-              onSave: (_role, choice) => { modelSaves++; lastSavedChoice = choice; },
+              onSave: (_role, choice, source) => { modelSaves++; lastSavedChoice = choice; lastSaveSource = source; },
               onPermissions: () => { modelPerms++; },
               onStart: () => { modelStarts++; },
               onRestart: () => { modelRestarts++; },
               onLimit: () => { modelLimits++; },
+              ...extra,
             }))));
           };
+          // Connected auto-save (same executable) keeps permission mounted and omits transient Saving button;
+          // cross-executable auto-save omits unconfirmed permission; failed save surfaces steady explicit Save retry.
           await renderModels("available");
           let modelsDlg = dom.window.document.getElementById("highbay-agents-models");
+          await React.act(() => modelsDlg.querySelector('button[aria-label^="Architect model,"]').click());
+          await React.act(() => Array.from(dom.window.document.querySelectorAll('[role="option"]'))
+            .find((opt) => opt.textContent.includes("GPT-5.4")).click());
+          assert.deepEqual([modelSaves, lastSaveSource], [1, "auto"], "connected picker selection auto-saves with source auto");
+          await renderModels("available", { pendingAction: { kind: "model", role: "guide", source: "auto" }, working: true });
+          assert.equal(btnNamed(modelsDlg, "Saving Architect…"), undefined, "connected auto-save omits transient Saving button");
+          const sameExecPerm = modelsDlg.querySelector('input[aria-label="Architect: Skip permission prompts"]');
+          assert.deepEqual([Boolean(sameExecPerm), sameExecPerm?.checked, sameExecPerm?.disabled], [true, true, true],
+            "same-executable auto-save keeps real saved permission mounted and disabled while working");
+          modelDraft = { guide: claudeChoice };
+          await renderModels("available", { pendingAction: { kind: "model", role: "guide", source: "auto" }, working: true });
+          assert.deepEqual([btnNamed(modelsDlg, "Saving Architect…"), modelsDlg.querySelector('input[aria-label="Architect: Skip permission prompts"]')],
+            [undefined, null], "cross-client auto-save omits transient Saving button and unconfirmed permission toggle");
+          modelDraft = { guide: codexNextChoice };
+          await renderModels("available", {
+            actionFailure: { target: { kind: "model", role: "guide", source: "auto" }, message: "server busy" },
+          });
+          assert.match(modelsDlg.textContent, /Couldn't save the model\. server busy/);
+          const retrySaveBtn = btnNamed(modelsDlg, "Save Architect");
+          retrySaveBtn.focus();
+          await React.act(() => retrySaveBtn.click());
+          assert.equal(lastSaveSource, "explicit", "failed-save retry uses explicit source");
+          await renderModels("available", { pendingAction: { kind: "model", role: "guide", source: "explicit" }, working: true });
+          const savingRetryBtn = btnNamed(modelsDlg, "Saving Architect…");
+          assert.equal(dom.window.document.activeElement, savingRetryBtn, "explicit Save Architect keeps focus while saving");
+          assert.equal(savingRetryBtn.querySelector(".ui-button-label")?.getAttribute("data-reserve"), "Save Architect",
+            "explicit Save Architect reserves width via busyLabel");
+          modelDraft = {};
+          modelSaves = 0;
+          lastSavedChoice = null;
+          lastSaveSource = null;
+
+          await renderModels("available");
+          modelsDlg = dom.window.document.getElementById("highbay-agents-models");
           const checkAgentsBtn = btnNamed(modelsDlg, "Check installed agents");
           checkAgentsBtn.focus();
           await renderModels("reconnecting");
@@ -27446,20 +27633,30 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     const beforeReconnect = requests.length;
     await showAvailability("reconnecting");
     assert.equal(document.activeElement === input, true, "the query editor keeps focus across reconnect");
-    assert.deepEqual([input.disabled, input.selectionStart, input.selectionEnd, button("Search").disabled],
-      [false, 1, 4, true], "the draft is editable while searching is disabled");
+    assert.deepEqual([input.disabled, input.selectionStart, input.selectionEnd, button("Search").disabled, button("Search").getAttribute("aria-disabled")],
+      [false, 1, 4, false, "true"], "the draft is editable while Search pauses focusably");
     await React.act(() => {
       editSearch("orders");
       submitSearch();
     });
     assert.equal(requests.length, beforeReconnect, "typing and submitting while disconnected do not read files");
+    for (const [el, label] of [[button("Search"), "Search"], [fileRows()[0], "file row"]]) {
+      el.focus();
+      await showAvailability("reconnecting");
+      assert.equal(document.activeElement, el, `AffectedFilesPane ${label} keeps focus across reconnect`);
+      assert.equal(el.disabled, false);
+      assert.equal(el.getAttribute("aria-disabled"), "true");
+      await React.act(() => el.click());
+    }
+    assert.equal(requests.length, beforeReconnect, "reconnecting AffectedFilesPane actions send zero requests");
     await showAvailability("available");
     assert.equal(input.value, "orders", "restoring the connection keeps the local draft");
     assert.equal(requests.length, beforeReconnect, "restoring the connection does not apply the draft");
     await React.act(submitSearch);
     assert.equal(requests.at(-1).query, "orders", "explicit Search uses the edited draft");
     await showAvailability("unavailable");
-    assert.equal(input.disabled, true, "a hard-unavailable session still disables the query editor");
+    assert.deepEqual([input.disabled, button("Search").disabled], [true, true],
+      "a hard-unavailable session disables the query editor and Search natively");
     await showAvailability("available");
     await React.act(async () => button("Next paths").click());
     assert.deepEqual(pagePaths(), paths.slice(0, 15), "a failed page read keeps the last usable list");

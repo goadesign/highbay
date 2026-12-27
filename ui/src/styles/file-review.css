@@ -77,7 +77,7 @@
   text-underline-offset: 3px;
 }
 
-.file-review-row > .ui-link-button:is(:hover, :focus-visible):not(:disabled) .file-review-name {
+.file-review-row > .ui-link-button:is(:hover:not([data-waiting]), :focus-visible):not(:disabled) .file-review-name {
   text-decoration-color: currentColor;
 }
 

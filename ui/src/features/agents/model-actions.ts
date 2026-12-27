@@ -129,8 +129,15 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
   }
 
   // A model edit sends no permission: the server keeps the role's saved one.
-  async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentModel) {
-    const saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role });
+  // source distinguishes connected picker auto-save ("auto") from an explicit
+  // Save/Start/Restart press ("explicit") so ModelsView avoids mounting a
+  // transient Saving button during connected auto-save.
+  async function saveModelChoice(
+    role: ConfigurableAgentRole,
+    choice: RoleAgentModel,
+    source: "auto" | "explicit",
+  ) {
+    const saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role, source });
     if (saved && state.options?.suggested_choices[role]?.program !== choice.program) {
       void refreshInstalledChoices();
       await refreshOptions();
@@ -153,7 +160,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
   async function startModelRole(
     role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentModel, deliveryMessageKey?: string,
   ) {
-    if (choice !== undefined && !await saveModelChoice(role, choice)) return;
+    if (choice !== undefined && !await saveModelChoice(role, choice, "explicit")) return;
     const started = await applyAgentChange("start_team_role", { role, service_key: serviceKey },
       { kind: "start", role, serviceKey, deliveryMessageKey });
     if (started && choice !== undefined && state.modelDraft[role] === choice) {
@@ -166,7 +173,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
     const roleKind = role.role;
     const source = state.modelsOpen ? "models" : "workspace";
-    if (choice !== undefined && !await saveModelChoice(roleKind, choice)) return;
+    if (choice !== undefined && !await saveModelChoice(roleKind, choice, "explicit")) return;
     state.restartRole = true;
     state.restartingHandle = role.handle;
     if (state.restartFailure?.handle === role.handle) state.restartFailure = null;
