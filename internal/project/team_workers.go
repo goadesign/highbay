@@ -228,11 +228,8 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return err
 	}
-	switch availability {
-	case "running":
-		return genhighbay.MakeConflict(errors.New("this agent is already running"))
-	case "connected":
-		return genhighbay.MakeConflict(errors.New("this agent is running in an attached session"))
+	if availability == "running" || availability == "connected" {
+		return genhighbay.MakeConflict(&occupiedRoleStart{availability: availability})
 	}
 	requested := map[string]*genhighbay.RoleAgentChoice{}
 	if p.Choice != nil {
@@ -247,7 +244,15 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
 	}
-	return s.launchRoles(ctx, client, record, wanted, choices, requested, env)
+	if err := s.prepareWorkerTrust(ctx, record, wanted, choices, true); err != nil {
+		return err
+	}
+	err = s.startRole(ctx, client, record, target, choices[target.Role], p.Choice, env)
+	var occupied *occupiedRoleStart
+	if errors.As(err, &occupied) {
+		return genhighbay.MakeConflict(occupied)
+	}
+	return err
 }
 
 // RestartRole ends the terminal Highbay started for role, if any, and starts
@@ -356,17 +361,29 @@ func roleLabels(record Record, role teamRole) map[string]string {
 	}
 }
 
-// clearedRoleLabels releases the attachment. If the terminal still carries
-// this role's Chorus assignment, clear those labels too. An attached terminal
-// can carry its own Chorus identity independently of Highbay.
+// clearedRoleLabels releases a terminal that no longer stands for role. Only
+// a managed terminal loses its launch labels. An attached terminal can carry
+// its own Chorus identity independently of Highbay.
 func clearedRoleLabels(record Record, role teamRole, terminal hc.Terminal) map[string]string {
 	labels := map[string]string{labelProject: "", labelRole: ""}
+	managed := terminal.Labels[labelManaged] == "true"
+	if managed {
+		for _, key := range [...]string{
+			labelManaged, labelLaunchClient, labelLaunchTask, labelLaunchModel,
+			labelLaunchEffort, labelLaunchSkipPermissions,
+		} {
+			labels[key] = ""
+		}
+	}
 	if terminal.Labels["chorus.swarm"] == record.Team && terminal.Labels["chorus.handle"] == role.Handle &&
-		terminal.Labels[labelAssignedChorusIdentity] != "true" {
+		(managed || terminal.Labels[labelAssignedChorusIdentity] != "true") {
 		labels["chorus.project"] = ""
 		labels["chorus.swarm"] = ""
 		labels["chorus.role"] = ""
 		labels["chorus.handle"] = ""
+		if managed {
+			labels[labelAssignedChorusIdentity] = ""
+		}
 	}
 	return labels
 }
@@ -467,7 +484,23 @@ func (s *Server) restartTargetLocked(
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
-	return s.launchRoles(ctx, client, record, []teamRole{target}, choices, explicit, env)
+	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
+		return err
+	}
+	if err := s.saveRoleLaunch(ctx, record, target, requested); err != nil {
+		return err
+	}
+	if err := s.checkRoleFolder(ctx, target); err != nil {
+		return err
+	}
+	if err := s.replaceWorkerTerminals(ctx, client, record, target, ""); err != nil {
+		var unconfirmed *unconfirmedReviewer
+		if errors.As(err, &unconfirmed) {
+			return err
+		}
+		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
+	}
+	return s.runRole(ctx, client, record, target, launch, env)
 }
 
 // startRoles starts a terminal for each wanted role that has no running
@@ -511,40 +544,19 @@ func (s *Server) startRoles(
 	if err != nil {
 		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
 	}
-	return s.launchRoles(ctx, client, record, missing, choices, requested, env)
-}
-
-// launchRoles registers and starts the roles whose eligibility and terminal
-// state have already been checked. The team operation lock is held.
-func (s *Server) launchRoles(
-	ctx context.Context, client TeamTerminals, record Record, missing []teamRole,
-	choices map[string]roleLaunch, requested map[string]*genhighbay.RoleAgentChoice,
-	env map[string]string,
-) error {
 	if err := s.prepareWorkerTrust(ctx, record, missing, choices, true); err != nil {
 		return err
 	}
-	if err := s.saveTeamName(ctx, record.Team); err != nil {
-		return userTeamError(err)
-	}
-	saved := make(map[string]*genhighbay.RoleAgentChoice)
 	for _, role := range missing {
-		if role.Role == "guide" {
-			if _, err := s.registerAgent(role.Handle, agentRecord{Role: role.Role, Folder: role.Folder}); err != nil {
-				return userTeamError(stateUnavailable(ctx, "register_"+role.Role, err))
+		err := s.startRole(ctx, client, record, role, choices[role.Role], requested[role.Role], env)
+		var occupied *occupiedRoleStart
+		if errors.As(err, &occupied) {
+			if role.Role == "guide" && refuseRunningGuide {
+				return guideAlreadyRunning()
 			}
+			continue
 		}
-		if choice, explicit := requested[role.Role]; explicit {
-			saved[role.Role] = choice
-		}
-	}
-	// Resolved defaults are launch facts. Saving one here could overwrite a
-	// preference the user set while the terminal was being prepared.
-	if err := s.saveChoices(ctx, saved); err != nil {
-		return err
-	}
-	for _, role := range missing {
-		if err := s.startRole(ctx, client, record, role, choices[role.Role], env); err != nil {
+		if err != nil {
 			return err
 		}
 	}
@@ -581,32 +593,6 @@ func (s *Server) startableRole(
 		}
 	}
 	return teamRole{}, genhighbay.MakeConflict(errors.New("this agent no longer has the selected build assignment"))
-}
-
-// startRole clears what is left of the role's earlier terminals and starts a
-// new one running the chosen coding agent in the role's folder. The terminal
-// has no parent and outlives this server, so the agent keeps working across a
-// server restart.
-func (s *Server) startRole(
-	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
-	env map[string]string,
-) error {
-	if err := s.checkRoleFolder(ctx, role); err != nil {
-		return err
-	}
-	task, err := s.firstRoleTask(ctx, role, launch.firstTask)
-	if err != nil {
-		return err
-	}
-	launch.firstTask = &task
-	if err := s.replaceWorkerTerminals(ctx, client, record, role, ""); err != nil {
-		var unconfirmed *unconfirmedReviewer
-		if errors.As(err, &unconfirmed) {
-			return err
-		}
-		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
-	}
-	return s.runRole(ctx, client, record, role, launch, env)
 }
 
 // checkRoleFolder verifies the terminal's working directory before launch.
@@ -838,20 +824,10 @@ func (s *Server) replaceWorkerTerminals(
 	if err != nil {
 		return err
 	}
+	if role.Role == "skeptic" {
+		return removeFinishedReviewerTerminals(ctx, client, terminals)
+	}
 	for _, terminal := range terminals {
-		if role.Role == "skeptic" {
-			if !terminalProgramEnded(terminal) {
-				return reviewerConnectionConflict()
-			}
-			// Core removes only finished records. A terminal restarted by the
-			// owner during the retry is never sent a kill.
-			if terminal.State == hc.StateFinished && terminal.Labels[labelManaged] == "true" {
-				if err := client.Remove(ctx, terminal.Address); err != nil && !errors.Is(err, hc.ErrNotFound) {
-					return err
-				}
-			}
-			continue
-		}
 		switch {
 		case terminal.Address == keep:
 		case terminal.Labels[labelManaged] == "true":
