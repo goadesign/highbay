@@ -10368,7 +10368,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
     }));
   }
   if ((await until(tab, `Boolean(${fixImports} && ${discoverGoal("Keep and describe a change")}) &&
-    document.querySelector('main')?.textContent.includes('Examples by policy')`)).timed_out) {
+    document.querySelector('main [aria-label="Service boundary findings"] .adoption-finding') !== null`)).timed_out) {
     const state = await evaluate(tab, overview);
     throw new Error("Discover did not offer the reviewed import choices and evidence: " +
       JSON.stringify({ next: state.adoption.next_action, findings: state.adoption.service_imports?.total,
@@ -10388,8 +10388,8 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   await activateLogControl(tab, fixImports);
   if (!await evaluate(tab, `(() => {
     const preview = document.querySelector('.discover-preview')?.textContent;
-    return preview?.includes('replace imports that cross service boundaries') && preview.includes('uses the passing test results');
-  })()`)) throw new Error("The preview did not describe repairing the reviewed imports and reusing the passing check");
+    return preview?.includes('Highbay plans how each affected service can resolve') && preview.includes('Tests passed.');
+  })()`)) throw new Error("The preview did not describe resolving the reviewed exceptions on the passing check");
   const previewHeading = "document.querySelector('.discover-opening h1[tabindex=\"-1\"]')";
   if (!await evaluate(tab, `document.activeElement === ${previewHeading} &&
     getComputedStyle(${previewHeading}).outlineStyle === 'none'`)) {
@@ -10445,7 +10445,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   if ((await until(tab, `document.activeElement === (${importOutput})[0]`)).timed_out) {
     throw new Error("Closing the passing check output did not return to its opener");
   }
-  await evaluate(tab, `(${button("Start planning import fixes")}).click()`);
+  await evaluate(tab, `(${button("Start planning boundary fixes")}).click()`);
   if ((await until(tab, `Boolean(${button("Stop migration")})`)).timed_out) throw new Error("The import plan did not offer Stop migration");
   const after = await evaluate(tab, overview);
   if (after.migration?.starting_commit !== before.adoption.baseline.commit || after.migration.feature_change_id !== undefined ||
