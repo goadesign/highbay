@@ -423,7 +423,7 @@ export function scrollSourceLineIntoUpperView(
     }
     if (typeof window !== "undefined") {
       const updated = line.getBoundingClientRect();
-      const topbarBottom = document.querySelector<HTMLElement>(".workspace-bar")?.getBoundingClientRect().bottom ?? 52;
+      const topbarBottom = document.querySelector<HTMLElement>(".workspace-top")?.getBoundingClientRect().bottom ?? 52;
       const desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
       if (!hasScrollableBox || updated.top < topbarBottom + 16 || updated.bottom > window.innerHeight - 64) {
         window.scrollBy(0, updated.top - desiredTop);

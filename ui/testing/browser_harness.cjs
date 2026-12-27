@@ -2867,7 +2867,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const unavailable = { status: 503, body: {
     name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
   } };
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  const reconnecting = `Array.from(document.querySelectorAll('.recovery-banner')).some((banner) => banner.textContent.includes('Reconnecting to Highbay'))`;
   const beginBuildReconnect = async () => {
     await gateRequest(overview, "hold");
     await gateRequest("GET /change-updates", "reply", unavailable);
@@ -2912,6 +2912,37 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const additionsBefore = additions();
   await evaluate(tab, `window.highbayAddOpener = (${add}), window.highbayAddOpener.focus(), true`);
   await beginBuildReconnect();
+  const reconnectGeometry = await evaluate(tab, `(() => {
+    const top = document.querySelector(".workspace-top")?.getBoundingClientRect();
+    const bar = document.querySelector(".workspace-bar")?.getBoundingClientRect();
+    const banners = Array.from(document.querySelectorAll('.recovery-banner')).filter((el) => el.textContent.includes('Reconnecting to Highbay'));
+    const bannerEl = banners[0] ?? null;
+    const bannerStyle = bannerEl ? getComputedStyle(bannerEl) : null;
+    const banner = bannerEl?.getBoundingClientRect();
+    const pane = document.querySelector(".dp")?.getBoundingClientRect();
+    const btn = (${add})?.getBoundingClientRect();
+    const hit = btn ? document.elementFromPoint(btn.left + btn.width / 2, btn.top + btn.height / 2) : null;
+    return {
+      topY: top ? Math.round(top.top) : null,
+      topBottom: top ? Math.round(top.bottom) : null,
+      barBottom: bar ? Math.round(bar.bottom) : null,
+      bannerCount: banners.length,
+      bannerVisible: Boolean(banner && bannerStyle && bannerStyle.display !== "none" && bannerStyle.visibility !== "hidden" && banner.height > 0),
+      bannerTop: banner ? Math.round(banner.top) : null,
+      bannerHeight: banner ? Math.round(banner.height) : null,
+      paneTop: pane ? Math.round(pane.top) : null,
+      btnTop: btn ? Math.round(btn.top) : null,
+      btnHit: hit === (${add}) || Boolean(hit?.closest("button") === (${add})),
+    };
+  })()`);
+  if (reconnectGeometry.topY !== 0 || reconnectGeometry.bannerCount !== 1 || !reconnectGeometry.bannerVisible ||
+      reconnectGeometry.bannerTop === null ||
+      reconnectGeometry.bannerTop < reconnectGeometry.barBottom - 1 ||
+      reconnectGeometry.bannerHeight > 60 ||
+      reconnectGeometry.paneTop < reconnectGeometry.topBottom - 1 ||
+      reconnectGeometry.btnTop < reconnectGeometry.topBottom - 1 || !reconnectGeometry.btnHit) {
+    throw new Error("Reconnect banner overlapped the files pane or hid the focused action: " + JSON.stringify(reconnectGeometry));
+  }
   await wait(`(() => {
     const button = (${add});
     return button === window.highbayAddOpener && document.activeElement === button && !button.disabled &&
@@ -2924,6 +2955,14 @@ async function runWorkingCopyReviewScenario(dt, input) {
     throw new Error("Add to this build now acted or lost focus before the overview returned");
   }
   await finishBuildReconnect();
+  const recoveredTopbar = await evaluate(tab, `(() => ({
+    topbar: Math.round(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0),
+    bar: Math.round(document.querySelector(".workspace-bar")?.offsetHeight || 0),
+    paneTop: Math.round(document.querySelector(".dp")?.getBoundingClientRect().top || 0),
+  }))()`);
+  if (Math.abs(recoveredTopbar.topbar - recoveredTopbar.bar) > 1 || recoveredTopbar.paneTop < recoveredTopbar.bar - 1) {
+    throw new Error("Clearing reconnect did not restore --topbar-h and files pane top: " + JSON.stringify(recoveredTopbar));
+  }
   await wait(`document.activeElement === window.highbayAddOpener && !window.highbayAddOpener.hasAttribute('aria-disabled')`,
     "The fresh overview did not restore Add to this build now in place");
   await pressEnter(tab);
@@ -2993,11 +3032,36 @@ async function runWorkingCopyReviewScenario(dt, input) {
 
   await openSetAside();
   await retryableConfirmation(confirmSetAside, "POST /build/set-aside");
+  const modalBannerHidden = await evaluate(tab, `(() => {
+    const status = document.querySelector('#build-set-aside[open] .highbay-modal-status');
+    const banner = document.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]');
+    return {
+      statusText: status?.textContent?.trim() ?? "",
+      bannerVisibility: banner ? getComputedStyle(banner).visibility : "",
+      bannerHeight: banner ? Math.round(banner.getBoundingClientRect().height) : 0,
+      topbar: Math.round(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0),
+    };
+  })()`);
+  if (!modalBannerHidden.statusText.includes("Reconnecting to Highbay") ||
+      modalBannerHidden.bannerVisibility !== "hidden" || modalBannerHidden.bannerHeight <= 0) {
+    throw new Error("Open modal with reconnect status did not hide background banner while keeping its height: " + JSON.stringify(modalBannerHidden));
+  }
   await tapKey("Escape", 27);
   const requestStillShown = `Array.from(document.querySelectorAll('main li a'))
     .some(link => link.textContent.trim() === 'Hold refunds for returns')`;
   await wait(`!(${dialogOpen}) && ${requestStillShown} && ${shipmentsSelected} && ${earlierFiles}`,
     "Escape during reconnect did not dismiss Set aside and preserve the request and earlier files");
+  const afterModalBanner = await evaluate(tab, `(() => {
+    const banner = document.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]');
+    return {
+      bannerVisibility: banner ? getComputedStyle(banner).visibility : "",
+      topbar: Math.round(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0),
+    };
+  })()`);
+  if (afterModalBanner.bannerVisibility !== "visible" || Math.abs(afterModalBanner.topbar - modalBannerHidden.topbar) > 1) {
+    throw new Error("Closing modal did not restore background reconnect banner with stable --topbar-h: " +
+      JSON.stringify({ before: modalBannerHidden, after: afterModalBanner }));
+  }
   // The request's actions stay through a reconnect, so focus returns to
   // them as it does when the page is current.
   await wait(`document.activeElement === (${actions})`,
@@ -3213,13 +3277,14 @@ async function runWorkingCopyReviewScenario(dt, input) {
       .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
   }
 
+  const waitingActions = `document.querySelector('[aria-label="Actions for waiting request Hold refunds for returns"]')`;
+
   // Setting aside the only waiting request empties Waiting, so no request
   // takes its place: the Build heading takes focus, and Tab reaches the next
   // Build action, Pause build.
   await fixtureControl("act", { key: "offer-addition" }, "resume the change that was set aside");
   await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "addition-resumed" } },
     "publish the resumed change");
-  const waitingActions = `document.querySelector('[aria-label="Actions for waiting request Hold refunds for returns"]')`;
   // The arriving row fades in, and its actions take focus once shown.
   await wait(`(${waitingActions})?.checkVisibility({ visibilityProperty: true }) === true`,
     "Build did not show the resumed change under Waiting requests");
@@ -3314,6 +3379,86 @@ async function runWorkingCopyReviewScenario(dt, input) {
   if (!published.ok) throw new Error("Could not publish the fixture's new build");
   await wait(`!document.querySelector('.dp') && document.activeElement === document.querySelector('main h1')`,
     "A new build kept the earlier build's files or did not give its heading focus");
+
+  // On a narrow phone (320x844, 390x844) from fresh load and after reload,
+  // setting aside a waiting request while the follow-up overview fails keeps
+  // the sticky Reconnecting banner, Set aside card, focused trigger, and
+  // Agents toggle unobstructed. Reuses the existing tab and overview gates.
+  for (const phase of ["fresh", "reload"]) {
+    await fixtureControl("act", { key: "offer-addition" }, `offer waiting change for ${phase}`);
+    await setViewport(tab, 320, 844, true);
+    if (phase === "fresh") await navigate(tab, input.origin + "/views?view=build");
+    else await tab.dt.send("Page.reload", { ignoreCache: true }, tab.sessionId);
+    await wait(`(${waitingActions})?.checkVisibility({ visibilityProperty: true }) === true`,
+      `Phone ${phase} load did not show the waiting request's Actions trigger`);
+    await evaluate(tab, `(${waitingActions}).focus(), true`);
+    await tapKey("ArrowDown", 40);
+    await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+      `Phone ${phase} menu did not offer Set aside`);
+    await pressEnter(tab);
+    await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`,
+      `Phone ${phase} Set aside did not open confirmation`);
+    const setAsideKey = "POST /build/set-aside";
+    await gateRequest(setAsideKey, "hold");
+    try {
+      await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+      await pressEnter(tab);
+      await gateRequest(setAsideKey, "wait-held");
+      await gateRequest(overview, "reply", unavailable);
+      await gateRequest("GET /change-updates", "reply", unavailable);
+      await gateRequest(setAsideKey, "release");
+      await wait(`!(${dialogOpen}) && Boolean(document.querySelector('.recovery-banner[data-tone="reconnecting"]')) &&
+        Boolean(document.querySelector('.set-aside-notice')?.textContent.includes('The page hasn’t caught up yet.'))`,
+        `Phone ${phase} held read did not show both Reconnecting banner and persistent Set aside card`);
+      await gateRequest(overview, "hold");
+      for (const [vpLabel, width, height] of [["320x844", 320, 844], ["390x844", 390, 844]]) {
+        await setViewport(tab, width, height, true);
+        const geom = await evaluate(tab, `(() => {
+          const hit = (el, r) => Boolean(el && r && r.width > 0 && r.height > 0 &&
+            el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)));
+          const bar = document.querySelector(".workspace-bar")?.getBoundingClientRect();
+          const bannerEl = document.querySelector('.recovery-banner[data-tone="reconnecting"]');
+          const banner = bannerEl?.getBoundingClientRect();
+          const cardEl = document.querySelector(".set-aside-notice");
+          const card = cardEl?.getBoundingClientRect();
+          const agentsEl = document.getElementById("highbay-agents-toggle");
+          const agents = agentsEl?.getBoundingClientRect();
+          const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          const focus = active?.getBoundingClientRect();
+          const controls = Array.from(cardEl?.querySelectorAll("a, button") ?? []).map((el) => {
+            const r = el.getBoundingClientRect();
+            return { inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, onTop: hit(el, r) };
+          });
+          return {
+            innerHeight, innerWidth, barBottom: bar ? Math.round(bar.bottom) : null,
+            banner: banner ? { top: Math.round(banner.top), bottom: Math.round(banner.bottom), onTop: hit(bannerEl, banner) } : null,
+            card: card ? { top: Math.round(card.top), bottom: Math.round(card.bottom), left: Math.round(card.left), right: Math.round(card.right) } : null,
+            agents: agents ? { top: Math.round(agents.top), onTop: hit(agentsEl, agents) } : null,
+            focus: focus ? { top: Math.round(focus.top), bottom: Math.round(focus.bottom), inView: focus.top >= 0 && focus.bottom <= innerHeight, onTop: hit(active, focus) } : null,
+            controls,
+          };
+        })()`);
+        if (!geom.banner || geom.banner.top < 0 || geom.banner.top < geom.barBottom - 1 || geom.banner.bottom > geom.innerHeight || !geom.banner.onTop ||
+            !geom.card || geom.card.top < geom.banner.bottom - 1 || geom.card.left < 0 || geom.card.right > geom.innerWidth ||
+            !geom.agents || geom.card.bottom > geom.agents.top + 1 || !geom.agents.onTop ||
+            !geom.focus || !geom.focus.inView || !geom.focus.onTop ||
+            geom.focus.top < geom.banner.bottom - 1 || geom.focus.bottom > geom.card.top + 1 ||
+            geom.controls.length < 2 || !geom.controls.every((c) => c.inView && c.onTop)) {
+          throw new Error(`Phone ${phase} held-read geometry failed at ${vpLabel}: ` + JSON.stringify(geom));
+        }
+      }
+    } finally {
+      await gateRequest(setAsideKey, "release");
+      await gateRequest(overview, "release");
+    }
+    await returnToBuildTab();
+    await wait(`!document.querySelector('.recovery-banner[data-tone="reconnecting"]') &&
+      !document.querySelector('.set-aside-notice')?.textContent.includes('The page hasn’t caught up yet.')`,
+      `Phone ${phase} held read did not recover once overview resumed`);
+    await evaluate(tab, `Array.from(document.querySelectorAll('.set-aside-notice button'))
+      .find((button) => button.textContent.trim() === 'Dismiss')?.click(), true`);
+    await wait(`document.querySelector('.set-aside-notice') === null`, `Phone ${phase} Dismiss did not remove Set aside notice`);
+  }
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
@@ -3829,7 +3974,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   const unavailable = { status: 503, body: {
     name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
   } };
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  const reconnecting = `Array.from(document.querySelectorAll('.recovery-banner')).some((banner) => banner.textContent.includes('Reconnecting to Highbay'))`;
   const beginBuildReconnect = async () => {
     await gateRequest(overview, "hold");
     await gateRequest("GET /change-updates", "reply", unavailable);
@@ -3923,11 +4068,43 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pressEnter(tab);
   await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})`,
     "Direct Set aside action did not open the confirmation dialog on phone");
+  assert.equal(
+    await evaluate(tab, `Boolean((${setAsideDialog})?.querySelector(".highbay-modal-status"))`),
+    false,
+    "Healthy Set aside dialog should not show reconnect status",
+  );
   const blockedUnderBackdrop = await evaluate(tab, `document.elementFromPoint(24, 24)?.closest("#build-set-aside") !== null`);
   assert.equal(blockedUnderBackdrop, true, "Modal backdrop did not intercept background pointer hits on phone");
   await beginBuildReconnect();
   await wait(`(${confirmSetAside})?.getAttribute("aria-disabled") === "true" && !(${confirmSetAside})?.disabled`,
     "Set aside confirmation did not enter aria-disabled reconnect state");
+  const modalStatus = await evaluate(tab, `(() => {
+    const root = (${setAsideDialog});
+    const status = root?.querySelector(".highbay-modal-status");
+    const footer = root?.querySelector(".highbay-modal-footer");
+    const close = root?.querySelector("#build-set-aside-close");
+    const cancel = (${cancelSetAside});
+    const bgBanner = document.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]');
+    if (!status || !footer || !close || !cancel || !bgBanner) return { missing: true };
+    const rect = status.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      text: status.textContent.trim(),
+      inViewport: rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight,
+      unobscured: status.contains(hit),
+      aboveFooter: rect.bottom <= footer.getBoundingClientRect().top + 1,
+      closeEnabled: !close.disabled, cancelEnabled: !cancel.disabled,
+      bgHidden: getComputedStyle(bgBanner).visibility === "hidden",
+      bgHeight: Math.round(bgBanner.getBoundingClientRect().height),
+      topbarH: Math.round(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0),
+    };
+  })()`);
+  if (modalStatus.missing || !modalStatus.text.includes("Reconnecting to Highbay…") ||
+      !modalStatus.inViewport || !modalStatus.unobscured || !modalStatus.aboveFooter ||
+      !modalStatus.closeEnabled || !modalStatus.cancelEnabled ||
+      !modalStatus.bgHidden || modalStatus.bgHeight <= 0) {
+    throw new Error("Open Set aside dialog reconnect status or no-repeat background hide failed: " + JSON.stringify(modalStatus));
+  }
   await tapKey("Escape", 27);
   await wait(`(() => {
     const button = (${endBuildDirect});
@@ -3935,6 +4112,29 @@ async function runDeletedCopyReleaseScenario(dt, input) {
       !button.disabled && button.getAttribute("aria-disabled") === "true" && button.matches(":focus-visible") &&
       (${paneCondition})?.textContent.includes(${JSON.stringify(`Set “${firstTitle}” aside to end the build.`)});
   })()`, "Escape during reconnect did not return focus to the same Set aside… action and wording");
+  for (const [label, width, height] of [["phone portrait", 390, 844], ["phone landscape", 844, 390]]) {
+    await setViewport(tab, width, height);
+    const phoneReconnect = await evaluate(tab, `(() => {
+      const top = document.querySelector(".workspace-top")?.getBoundingClientRect();
+      const bannerEl = document.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]');
+      const banner = bannerEl?.getBoundingClientRect();
+      const pane = document.querySelector(".dp")?.getBoundingClientRect();
+      const btn = (${endBuildDirect})?.getBoundingClientRect();
+      return {
+        topY: top ? Math.round(top.top) : null, topBottom: top ? Math.round(top.bottom) : null,
+        bannerVisible: bannerEl ? getComputedStyle(bannerEl).visibility === "visible" : false,
+        bannerBottom: banner ? Math.round(banner.bottom) : null,
+        paneTop: pane ? Math.round(pane.top) : null, btnTop: btn ? Math.round(btn.top) : null, vh: innerHeight,
+        topbarH: Math.round(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0),
+      };
+    })()`);
+    if (phoneReconnect.topY !== 0 || !phoneReconnect.bannerVisible || phoneReconnect.bannerBottom > phoneReconnect.vh ||
+        phoneReconnect.paneTop < phoneReconnect.topBottom - 1 || phoneReconnect.btnTop < phoneReconnect.topBottom - 1 ||
+        (label === "phone portrait" && Math.abs(phoneReconnect.topbarH - modalStatus.topbarH) > 1)) {
+      throw new Error(`Reconnect notice shifted or overlapped sheet on ${label}: ${JSON.stringify({ modalTopbarH: modalStatus.topbarH, phoneReconnect })}`);
+    }
+  }
+  await setViewport(tab, 390, 844);
   const reconnectingEndBuildStyle = await evaluate(tab, `(() => {
     const style = getComputedStyle(${endBuildDirect});
     return { opacity: style.opacity, backgroundColor: style.backgroundColor, cursor: style.cursor };
@@ -3962,6 +4162,11 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pointerPress(endBuildDirect);
   await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
     "A pointer press on Set aside… after reconnect did not open its confirmation dialog");
+  assert.equal(
+    await evaluate(tab, `Boolean((${setAsideDialog})?.querySelector(".highbay-modal-status"))`),
+    false,
+    "Reopened Set aside dialog kept reconnect status after recovery",
+  );
   // The server ends the build at once and its reply waits. The page reads the
   // ended build under the confirmation, which stays open and busy, keeps
   // focus on Set aside and ignores more presses until the reply settles it.
@@ -5471,7 +5676,7 @@ async function runFirstBriefScenario(dt, input, facts) {
           const rect = element.getBoundingClientRect();
           return { left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width), bottom: Math.round(rect.bottom) };
         };
-        const open = { ...box(pane), bar: Math.round(document.querySelector("#highbay-workspace-view > .workspace-bar").getBoundingClientRect().bottom) };
+        const open = { ...box(pane), bar: Math.round((document.querySelector(".workspace-top") ?? document.querySelector(".workspace-bar")).getBoundingClientRect().bottom) };
         document.getElementById("highbay-dock-close").click();
         await new Promise(requestAnimationFrame);
         const motions = pane.getAnimations().map(animation => animation.transitionProperty ?? animation.animationName);
@@ -6461,7 +6666,7 @@ async function checkExpandedTerminalKeyboard(tab, escape, captureQuickMessage) {
     const element = document.activeElement;
     if (element === null || element === document.body) return "outside the page";
     if (element.matches(".xterm-helper-textarea")) return "terminal";
-    const shown = element.closest("#highbay-agents, #highbay-workspace-view > .workspace-bar, #highbay-skip-link") !== null &&
+    const shown = element.closest("#highbay-agents, .workspace-top, #highbay-skip-link") !== null &&
       getComputedStyle(element).visibility === "visible";
     return shown ? "in view" : "behind: " + (element.id || element.getAttribute("aria-label") || element.textContent.trim().slice(0, 40));
   })()`;
@@ -7718,11 +7923,22 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       JSON.stringify(plannedCheck));
   }
 
-  // Drop the workspace read that follows the commit. Reconnect must show the new commit.
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  // Drop the workspace read that follows the commit while scrolled down. The
+  // sticky reconnect strip must stay visible at the viewport top, and reconnect
+  // must show the new commit.
+  const reconnecting = `Array.from(document.querySelectorAll('.recovery-banner')).some((banner) => banner.textContent.includes('Reconnecting to Highbay'))`;
   await evaluate(tab, `(() => {
+    const spacer = document.createElement('div');
+    spacer.id = 'highbay-reconnect-scroll-spacer';
+    spacer.style.height = '1600px';
+    document.getElementById('highbay-workspace-view')?.appendChild(spacer);
+    document.body.scrollTop = 480;
     const read = window.fetch;
-    window.__restoreAdoptionConnection = () => { window.fetch = read; };
+    window.__restoreAdoptionConnection = () => {
+      window.fetch = read;
+      document.getElementById('highbay-reconnect-scroll-spacer')?.remove();
+      document.body.scrollTop = 0;
+    };
     window.fetch = (route, options) => new URL(route, location.origin).pathname === '/workspace/overview'
       ? Promise.reject(new TypeError('The workspace connection dropped'))
       : read(route, options);
@@ -7732,6 +7948,27 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
     if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
     if ((await until(tab, reconnecting)).timed_out) throw new Error("Discover did not show the dropped workspace connection");
+    const scrolledReconnect = await evaluate(tab, `(() => {
+      const top = document.querySelector('.workspace-top')?.getBoundingClientRect();
+      const banners = Array.from(document.querySelectorAll('.recovery-banner')).filter((el) => el.textContent.includes('Reconnecting to Highbay'));
+      const bannerEl = banners[0] ?? null;
+      const bannerStyle = bannerEl ? getComputedStyle(bannerEl) : null;
+      const banner = bannerEl?.getBoundingClientRect();
+      return {
+        bodyScrollTop: Math.round(document.body.scrollTop),
+        topY: top ? Math.round(top.top) : null,
+        bannerCount: banners.length,
+        bannerVisible: Boolean(banner && bannerStyle && bannerStyle.display !== "none" && bannerStyle.visibility !== "hidden" && banner.height > 0),
+        bannerTop: banner ? Math.round(banner.top) : null,
+        bannerBottom: banner ? Math.round(banner.bottom) : null,
+        vh: window.innerHeight,
+      };
+    })()`);
+    if (scrolledReconnect.bodyScrollTop < 200 || scrolledReconnect.topY !== 0 || scrolledReconnect.bannerCount !== 1 ||
+        !scrolledReconnect.bannerVisible || scrolledReconnect.bannerTop === null ||
+        scrolledReconnect.bannerTop < 0 || scrolledReconnect.bannerBottom > scrolledReconnect.vh) {
+      throw new Error("Scrolled page lost sticky reconnect banner: " + JSON.stringify(scrolledReconnect));
+    }
   } finally {
     await evaluate(tab, "window.__restoreAdoptionConnection(); delete window.__restoreAdoptionConnection; true");
   }

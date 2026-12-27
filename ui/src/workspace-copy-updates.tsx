@@ -583,7 +583,7 @@ function CopyUpdateReview({
         file={selected.file} diffLabel={selected.diffLabel} availability={availability} request={request} />}
       <ModalDialog id={`copy-recreate-${update.id}`} open={restorationOpen}
         title={confirmRestoration?.previous === undefined ? "Recreate deleted copy?" : "Create a new copy?"}
-        initialFocus={cancelRestoration} dismissible={!resolving}
+        availability={availability} initialFocus={cancelRestoration} dismissible={!resolving}
         onClose={() => setConfirmRestoration(undefined)}
         footer={<>
           <Button ref={cancelRestoration} variant="secondary" disabled={resolving}
@@ -609,7 +609,7 @@ function CopyUpdateReview({
       </ModalDialog>
       <ModalDialog id={`copy-resolve-confirm-${update.id}`} open={resolutionConfirmOpen}
         title={`${confirmResolution?.label ?? "Release working copy"}?`}
-        initialFocus={cancelResolution} dismissible={!resolving}
+        availability={availability} initialFocus={cancelResolution} dismissible={!resolving}
         onClose={() => setConfirmResolution(undefined)}
         footer={<>
           <Button ref={cancelResolution} variant="secondary" disabled={resolving}
@@ -639,7 +639,7 @@ function CopyUpdateReview({
       </ModalDialog>
       <ModalDialog id={`copy-release-deleted-${update.id}`} open={releaseDeletedOpen}
         title="Stop waiting for this missing copy?"
-        initialFocus={cancelReleaseDeleted} dismissible={!resolving}
+        availability={availability} initialFocus={cancelReleaseDeleted} dismissible={!resolving}
         onClose={() => setConfirmReleaseDeleted(undefined)}
         footer={<>
           <Button ref={cancelReleaseDeleted} variant="secondary" disabled={resolving}

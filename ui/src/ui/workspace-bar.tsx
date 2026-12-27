@@ -3,11 +3,11 @@
 // right opens the team), while ChangeHeader anchors the four-stage
 // Discover → Validate stepper inside a change so global controls never drift
 // horizontally across live updates.
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useCallback, useLayoutEffect, useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
-import { actionControl } from "./primitives";
+import { actionControl, RECONNECTING_NOTICE } from "./primitives";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { BuildRunActionState } from "../workspace-route";
 
@@ -23,6 +23,9 @@ export interface WorkspaceBarProps {
   merged?: boolean;
   needsYouTray?: React.ReactNode;
   disconnected: boolean;
+  // reconnecting shows the sticky temporary reconnect status strip beneath the
+  // bar while keeping other global notices in normal document flow.
+  reconnecting?: boolean;
   address: WorkspaceAddress;
   buildStatus?: string;
   buildStatusAttention?: boolean;
@@ -38,41 +41,72 @@ export interface WorkspaceBarProps {
 
 // WorkspaceBar keeps Project name and Needs you at invariant horizontal
 // positions across live updates: cross-scope build status lives in the left
-// context rail.
+// context rail. When reconnecting, the sticky top region includes the temporary
+// reconnect strip and measures both together into --topbar-h.
 export function WorkspaceBar({
-  project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, address,
+  project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, reconnecting = false, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
   pauseBuild, pausedBuild,
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
-  const barRef = useRef<HTMLElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const topHeight = useRef(0);
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const pausedBuildLink = useRef<HTMLAnchorElement>(null);
   const recoverPauseFocus = useFocusOnRemoval(pausedBuildLink);
   const pausing = pauseBuild?.state === "pausing";
   const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
-  // Publish the measured top-bar height on :root so phone sheets, docks, and
-  // scroll anchors stay flush below the bar whenever narrow widths wrap it.
+  // Publish the measured top-region height (bar plus any reconnect strip) on
+  // :root synchronously when reconnecting toggles and on resize, so fixed
+  // detail panes, docks, and scroll anchors never lag a frame behind the strip.
+  // When an arriving reconnect strip grows the sticky header over an already
+  // visible focused control in main, nudge it into view without jumping recovery.
+  const measureTop = useCallback(() => {
+    const element = topRef.current;
+    if (element === null) return;
+    const doc = element.ownerDocument;
+    const root = doc.documentElement;
+    const nextHeight = element.offsetHeight;
+    if (nextHeight <= 0) return;
+    root.style.setProperty("--topbar-h", `${nextHeight}px`);
+    const growth = topHeight.current > 0 ? nextHeight - topHeight.current : 0;
+    topHeight.current = nextHeight;
+    if (growth <= 0 || element.dataset.reconnecting !== "true") return;
+    const active = doc.activeElement;
+    const HTMLEl = doc.defaultView?.HTMLElement;
+    if (HTMLEl === undefined || !(active instanceof HTMLEl)) return;
+    if (element.contains(active) || active.closest("dialog") !== null) return;
+    if (active.closest("#highbay-workspace-view > main") === null) return;
+    const topBottom = element.getBoundingClientRect().bottom;
+    const activeRect = active.getBoundingClientRect();
+    const coveredAtTop = activeRect.top >= topBottom - growth - 1 && activeRect.top < topBottom;
+    const view = doc.defaultView;
+    const bottomPad = Number.parseFloat(view?.getComputedStyle(doc.body).scrollPaddingBlockEnd ?? "0") || 0;
+    const safeBottom = (view?.innerHeight ?? 0) - bottomPad;
+    const coveredAtBottom = safeBottom > 0 && activeRect.bottom > safeBottom && activeRect.bottom - growth <= safeBottom + 1;
+    if (coveredAtTop || coveredAtBottom) {
+      active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+  }, []);
   useLayoutEffect(() => {
-    const element = barRef.current;
+    measureTop();
+  }, [reconnecting, measureTop]);
+  useLayoutEffect(() => {
+    const element = topRef.current;
     if (element === null) return;
     const root = element.ownerDocument.documentElement;
-    const measure = () => {
-      if (element.offsetHeight > 0) {
-        root.style.setProperty("--topbar-h", `${element.offsetHeight}px`);
-      }
-    };
-    measure();
     const ResizeObs = element.ownerDocument.defaultView?.ResizeObserver;
-    const observer = ResizeObs === undefined ? undefined : new ResizeObs(measure);
+    const observer = ResizeObs === undefined ? undefined : new ResizeObs(measureTop);
     observer?.observe(element);
     return () => {
       observer?.disconnect();
+      topHeight.current = 0;
       root.style.removeProperty("--topbar-h");
     };
-  }, []);
+  }, [measureTop]);
   return (
-    <header ref={barRef} className="workspace-bar">
+    <div ref={topRef} className="workspace-top" data-reconnecting={reconnecting || undefined}>
+      <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
         <WorkspaceLink address={{ kind: "project" }} title={`Go to ${project}`}
           current={address.kind === "project"} onNavigate={onNavigate}>
@@ -151,6 +185,13 @@ export function WorkspaceBar({
         </DropdownMenu>
       </nav>
     </header>
+      {reconnecting ? (
+        <div className="recovery-banner" data-tone="reconnecting" role="status">
+          <strong>{RECONNECTING_NOTICE.heading}</strong>
+          <span>{RECONNECTING_NOTICE.detail}</span>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -78,6 +78,9 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
 		journey.addition = &genhighbay.BuildAgreement{ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision}
+		journey.setAside = slices.DeleteFunc(journey.setAside, func(item *genhighbay.BuildAgreement) bool {
+			return item.ChangeID == addition.ChangeID && item.RequestRevision == addition.RequestRevision
+		})
 		if !slices.ContainsFunc(fixture.summaries,
 			func(summary *genhighbay.AgreedChangeSummary) bool { return summary.ChangeID == addition.ChangeID }) {
 			fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{

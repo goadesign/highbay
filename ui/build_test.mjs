@@ -4458,7 +4458,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       staleCandidate: true,
     },
     canReload: true,
-    disabled: false,
+    availability: "available",
     onClose: () => {},
     onLoadMore: () => {},
     onReload: () => {},
@@ -4478,7 +4478,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       moduleDirectory: ".",
       files: [], source: null, loading: false, text, nextCursor, error: null, staleCandidate: false,
     },
-    canReload: false, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
+    canReload: false, availability: "available", onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
     onOpenFile: () => {}, onCloseFile: () => {},
   }));
   const firstPage = [
@@ -4567,7 +4567,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     announceStatus: () => {},
   });
   const sheetMarkup = () => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: sheet.state.diff, canReload: true, disabled: false, onClose: () => {}, onLoadMore: () => {},
+    diff: sheet.state.diff, canReload: true, availability: "available", onClose: () => {}, onLoadMore: () => {},
     onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }));
   const headings = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".saved-patch-file .saved-patch-path"),
@@ -4589,7 +4589,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   ], "only the module's folder comes off, once, and only saved files open");
   assert.equal(sheet.state.diff.text, nestedPatch, "the saved diff keeps Git's repository paths");
   assert.deepEqual(headings(renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: { ...sheet.state.diff, moduleDirectory: "." }, canReload: true, disabled: false,
+    diff: { ...sheet.state.diff, moduleDirectory: "." }, canReload: true, availability: "available",
     onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }))).slice(0, 2), [["svc/svc/a.go", null], ["svc/a.go", "svc/a.go"]], "a root module keeps the repository path");
   // A diff an earlier build saved proves no file names, so each file keeps
@@ -5115,7 +5115,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retainedDiffHtml = renderCleanupReview({
     ...cleanupMigration, state: "checkout_changed", cleanup: savedCleanup,
   }, retainedDiffProblem);
-  assert.match(retainedDiffHtml, /The saved diff is unavailable\.[\s\S]*>Restore diff<\/button>/);
+  assert.match(retainedDiffHtml, /The saved diff is unavailable\.[\s\S]*>Restore diff(?:<\/span>)?<\/button>/);
   assert.match(retainedDiffHtml, />Review files<\/button>/);
   const corruptDiffHtml = renderCleanupReview(cleanupMigration, retainedDiffProblem);
   assert.equal(Array.from(corruptDiffHtml.matchAll(/The saved diff is unavailable\./g)).length, 1);
@@ -7702,7 +7702,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   } });
   await new Promise((resolve) => setImmediate(resolve));
   const cleanupMarkup = () => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: cleanupSheet.state.diff, canReload: true, disabled: false, onClose: () => {}, onLoadMore: () => {},
+    diff: cleanupSheet.state.diff, canReload: true, availability: "available", onClose: () => {}, onLoadMore: () => {},
     onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }));
   assert.equal(JSDOM.fragment(cleanupMarkup()).querySelector("button[data-patch-file]")?.dataset.patchFile, "cmd/legacy/main.go");
@@ -7721,7 +7721,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(ctrlCalls[2].op, "get_verification");
   assert.equal(ctrlCalls[2].payload.run_id, storyRunID);
   assert.match(renderToStaticMarkup(React.createElement(CleanupStoryReportDialog, {
-    report: ctrl.state.storyReport, disabled: false, onClose: () => {}, onRetry: () => {},
+    report: ctrl.state.storyReport, availability: "available", onClose: () => {}, onRetry: () => {},
   })), /The saved version is unavailable\.[\s\S]*Try again/);
   ctrl.retryCleanupStoryReport();
   await new Promise((resolve) => setImmediate(resolve));
@@ -9520,8 +9520,8 @@ test("Set aside asks one fixed question about the request it names once, and an 
       return Promise.resolve();
     } });
     let closed = 0;
-    const show = (rows, outcome) => React.act(() => root.render(React.createElement(SetAsideDialog, {
-      selection, outcome, rows, availability: "available", home: "Work", onClose() { closed++; },
+    const show = (rows, outcome, availability = "available") => React.act(() => root.render(React.createElement(SetAsideDialog, {
+      selection, outcome, rows, availability, home: "Work", onClose() { closed++; },
     })));
     const buttons = () => Array.from(dialog().querySelectorAll("button"), (button) => button.textContent.trim());
     const setAsideButton = () => Array.from(dialog().querySelectorAll("button")).at(-1);
@@ -9568,6 +9568,15 @@ test("Set aside asks one fixed question about the request it names once, and an 
     assert.deepEqual([dialog().querySelector("h2").textContent, alert(), buttons(), dialog().textContent.includes(gone), closed],
       ["Request not set aside", "Review the current Build first.", ["Close"], true, 0],
       "a refusal for an option no longer offered leaves only Close");
+    // Reconnecting shows an inline status bar while Set aside is offered, and
+    // omits it when only Close remains.
+    await show(offered, undefined, "reconnecting");
+    assert.match(dialog().querySelector(".highbay-modal-status")?.textContent ?? "",
+      /Reconnecting to Highbay…[\s\S]*Some actions are unavailable\./,
+      "SetAsideDialog shows reconnect status while Set aside is offered");
+    await show(offered, { kind: "unconfirmed" }, "reconnecting");
+    assert.equal(dialog().querySelector(".highbay-modal-status"), null,
+      "SetAsideDialog omits reconnect pause status once only Close remains");
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -9705,7 +9714,7 @@ test("a Set aside that removes its request's row hands focus to the next request
   const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
   const { window } = new JSDOM("<!doctype html><body></body>", { url: "http://localhost/views?view=build" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement };
-  const { currentSetAsideOrigin, setAsideOrigin, setAsideRowFocus, setAsideRowLeft } =
+  const { currentSetAsideOrigin, setAsideFocusTarget, setAsideOrigin, setAsideRowFocus, setAsideRowLeft } =
     bundleChannelModule("src/features/build/build-row-focus.ts", new Map(), runtime);
   // list shows one request list with these requests, in order.
   const list = (ids) => {
@@ -9743,6 +9752,16 @@ test("a Set aside that removes its request's row hands focus to the next request
     ["no request remains", true, null],
     ["a new order read while the request still shows", ["d", "b", "a"], "#a"],
   ]);
+  // When main has no focusable heading (e.g. ending a build and landing on
+  // Work), fallback focus lands on the workspace home link inside .workspace-top.
+  window.document.body.innerHTML = `<div id="highbay-workspace-view">` +
+    `<div class="workspace-top"><header class="workspace-bar"><nav class="workspace-where"><a href="/views">Refunds</a></nav></header></div>` +
+    `<main><h1>Work</h1></main></div>`;
+  const homeLink = window.document.querySelector("#highbay-workspace-view .workspace-where a");
+  homeLink.getBoundingClientRect = () => ({ left: 12, top: 8, width: 80, height: 32, right: 92, bottom: 40 });
+  window.document.elementFromPoint = () => homeLink;
+  assert.equal(setAsideFocusTarget(), homeLink,
+    "setAsideFocusTarget locates the workspace home link inside #highbay-workspace-view");
   window.close();
 });
 
@@ -14102,9 +14121,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const readUnknownReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: readUnknown }));
   assert.match(readUnknownReceipt, /Sent · Read status unavailable/);
 
-  // A page that cannot read the workspace after the server's build changed
-  // predates the server's data: it asks for a reload instead of promising to
-  // catch up.
+  // WorkspaceNotices keeps UpdateBanner and reload-required notices in normal
+  // flow without rendering the temporary reconnect strip (which WorkspaceBar
+  // owns inside sticky .workspace-top).
   const noticeProps = {
     sessionStatus: "active", unsavedLines: [], fileNames: [], readError: { workspaceReplaced: false },
     openFailed: false, replacementLinkRejected: false,
@@ -14112,11 +14131,18 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     selectedFileNames: [], disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
     onReloadPage: () => {},
   };
-  const reconnecting = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: false }));
-  assert.match(reconnecting, /Reconnecting to the Highbay server/);
+  const noticesWhenReconnecting = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: false }));
+  assert.doesNotMatch(noticesWhenReconnecting, /Reconnecting to Highbay/,
+    "WorkspaceNotices must not render the temporary reconnect strip");
   const outdatedPage = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: true }));
   assert.doesNotMatch(outdatedPage, /Reconnecting|catches up/);
   assert.match(outdatedPage, /Highbay was updated\. Reload this page to continue\./);
+  const stickyBarReconnecting = renderToStaticMarkup(React.createElement(ui.WorkspaceBar, {
+    project: "Demo", disconnected: true, reconnecting: true, address: { kind: "project" },
+    onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
+  }));
+  assert.match(stickyBarReconnecting, /class="workspace-top" data-reconnecting="true"/);
+  assert.match(stickyBarReconnecting, /Reconnecting to Highbay/);
 
   // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
   const blockedTracker = conv.messageDeliveryStatus(
@@ -14972,6 +14998,7 @@ test("an occupied saved answer gives one History recovery message and allows an 
       choices: [{ key: "when", question: prompt, answer: "Earlier", seenRevision: "revision", updateID: "applied" }],
       onChange() {}, onNavigate: (next) => visited.push(next),
       draftActions: {
+        availability: "available",
         readCurrent: async () => ({ ok: true, result: { request_revision: "revision", decisions: [{ key: "when", prompt }] } }),
         send: async () => assert.fail("reviewing an existing answer must never send an answer"),
       },
@@ -18625,9 +18652,10 @@ test("a Set aside menu open when Build becomes unavailable stays open and offers
   class ResizeObserver { observe() {} unobserve() {} disconnect() {} }
   const runtime = { window, document, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of ["HTMLElement", "Element", "Node", "DocumentFragment", "CustomEvent", "Event", "MutationObserver",
-    "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
+    "requestAnimationFrame", "cancelAnimationFrame"]) {
     runtime[key] = window[key];
   }
+  runtime.getComputedStyle = (...args) => window.getComputedStyle(...args);
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
   const { BuildView } = bundleChannelModule("src/features/build/build-view.tsx", new Map(), runtime);
@@ -18665,6 +18693,44 @@ test("a Set aside menu open when Build becomes unavailable stays open and offers
     key(document.activeElement, "Escape");
     await React.act(() => nextTurn());
     assert.equal(item() === null && selected.length === 0, true, "a disabled Set aside closes on Escape without opening its confirmation");
+
+    // Genuine rail reorders animate at a steady .build-workspace width even
+    // when .build-sidebar uses display: contents (offsetWidth === 0), while
+    // viewport width changes and reduced motion suppress animation cleanly.
+    const workspaceEl = document.querySelector(".build-workspace");
+    const sidebarEl = document.querySelector(".build-sidebar");
+    const rowEl = document.querySelector(".build-agreement-card");
+    const animated = [];
+    let workspaceWidth = 320;
+    let rowTop = 500;
+    let durMedium = "240ms";
+    Object.defineProperty(workspaceEl, "offsetWidth", { configurable: true, get: () => workspaceWidth });
+    Object.defineProperty(sidebarEl, "offsetWidth", { configurable: true, get: () => 0 });
+    Object.defineProperty(rowEl, "offsetTop", { configurable: true, get: () => rowTop });
+    sidebarEl.getAnimations = () => [];
+    rowEl.getAnimations = () => [];
+    rowEl.animate = (keyframes) => { animated.push(keyframes); return { id: "live-item-position", cancel() {} }; };
+    const restoreComputedStyle = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = window.getComputedStyle = () => ({
+      getPropertyValue: (prop) => (prop === "--dur-medium" ? durMedium : prop === "--dur-short" ? "140ms" : "ease"),
+      transform: "none",
+    });
+    try {
+      render("available");
+      rowTop = 560;
+      render("available");
+      assert.equal(animated.length, 1, "genuine same-width rail movement still animates when .build-sidebar is display: contents");
+      workspaceWidth = 390;
+      rowTop = 510;
+      render("available");
+      assert.equal(animated.length, 1, "viewport width change on .build-workspace resets layout memory without animating");
+      durMedium = "0ms";
+      rowTop = 580;
+      render("available");
+      assert.equal(animated.length, 1, "reduced motion suppresses rail animation");
+    } finally {
+      globalThis.getComputedStyle = window.getComputedStyle = restoreComputedStyle;
+    }
   } finally {
     React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -18929,6 +18995,27 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   }, React.createElement("p", null, "Details")));
   assert.ok(html.includes('<h2 id="orders-dialog-title"'), "ModalDialog uses h2 so pages keep one primary h1");
   assert.equal(html.includes('<h1 id="orders-dialog-title"'), false, "ModalDialog must not emit a competing h1");
+  assert.equal(html.includes("highbay-modal-status"), false, "ModalDialog omits reconnect status when availability is omitted");
+  for (const [label, props] of [
+    ["available", { open: true, availability: "available" }],
+    ["unavailable", { open: true, availability: "unavailable" }],
+    ["closed reconnecting", { open: false, availability: "reconnecting" }],
+  ]) {
+    const markup = renderToStaticMarkup(React.createElement(ModalDialog, {
+      id: "orders-dialog", title: "Set aside?", onClose: () => {}, ...props,
+      footer: React.createElement("button", null, "Set aside"),
+    }, React.createElement("p", null, "Details")));
+    assert.equal(markup.includes("highbay-modal-status"), false, `ModalDialog omits reconnect status when ${label}`);
+  }
+  const reconnectingHtml = renderToStaticMarkup(React.createElement(ModalDialog, {
+    id: "orders-dialog", open: true, title: "Set aside?", availability: "reconnecting", onClose: () => {},
+    footer: React.createElement("button", null, "Set aside"),
+  }, React.createElement("p", null, "Details")));
+  assert.match(reconnectingHtml, /<p class="highbay-modal-status" role="status"><strong>Reconnecting to Highbay…<\/strong> <span>Some actions are unavailable\.<\/span><\/p>/);
+  assert.ok(
+    reconnectingHtml.indexOf("highbay-modal-status") < reconnectingHtml.indexOf("highbay-modal-footer"),
+    "ModalDialog renders reconnect status above the action footer",
+  );
 
   const available = { isConnected: true, closest: () => null };
   const body = { ...available };
@@ -19052,18 +19139,19 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     // heading/visibility rules cannot leak into it and live updates keep focus.
     openerBtn.focus();
     assert.ok(dom.window.document.activeElement === openerBtn, "the connected opener receives focus");
-    const renderInMain = (open, activityTick) => ReactDOM.flushSync(() => {
+    const renderInMain = (open, activityTick, availability) => ReactDOM.flushSync(() => {
       root.render(React.createElement("main", { className: "workspace-main" },
         React.createElement("p", { id: "live-activity" }, `Activity ${activityTick}`),
         React.createElement(DomModalDialog, {
           id: "unmount-opener-dialog",
           open,
           title: "Keep in build",
+          availability,
           onClose: () => {},
         }, React.createElement("button", { id: "inside-action" }, "Confirm")),
       ));
     });
-    renderInMain(true, 1);
+    renderInMain(true, 1, "available");
     const mountedDialog = dom.window.document.getElementById("unmount-opener-dialog");
     assert.ok(mountedDialog !== null, "mounted ModalDialog renders in document");
     assert.ok(mountedDialog.parentElement === dom.window.document.body,
@@ -19074,11 +19162,18 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     assert.ok(insideAction !== null, "mounted ModalDialog renders its children");
     insideAction.focus();
     assert.ok(dom.window.document.activeElement === insideAction, "focus moves to the action in the open dialog");
-    renderInMain(true, 2);
+    renderInMain(true, 2, "reconnecting");
     assert.equal(dom.window.document.getElementById("live-activity").textContent, "Activity 2");
+    assert.ok(mountedDialog.querySelector(".highbay-modal-status")?.textContent.includes("Reconnecting to Highbay…"),
+      "open ModalDialog shows reconnect status when availability becomes reconnecting");
+    assert.equal(dom.window.document.getElementById("unmount-opener-dialog-close").disabled, false,
+      "Close stays enabled inside a reconnecting ModalDialog");
     assert.ok(dom.window.document.activeElement === insideAction,
-      "live activity rerenders preserve focus inside the open portaled dialog");
-    renderInMain(false, 3);
+      "live activity rerenders and reconnect status preserve focus inside the open portaled dialog");
+    renderInMain(true, 3, "available");
+    assert.equal(mountedDialog.querySelector(".highbay-modal-status"), null,
+      "ModalDialog clears reconnect status when availability returns");
+    renderInMain(false, 4, "available");
     assert.ok(dom.window.document.activeElement === openerBtn,
       "closing an open ModalDialog returns focus to its opener");
     renderInMain(true, 4);
@@ -24328,7 +24423,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
   const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
     url: "http://localhost/views?change=chg-lib",
   });
-  dom.window.matchMedia = () => ({ matches: false });
+  dom.window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} });
   const domGlobals = {
     window: dom.window,
     document: dom.window.document,
@@ -25046,44 +25141,696 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       true,
     ], "top-bar Pause keeps focus through a refusal during reconnect, reaches Build paused on success, and preserves moved focus");
 
-    // 10e. WorkspaceBar publishes measured height onto --topbar-h, shrinks back
-    //      without feedback loops, and clears --topbar-h on unmount.
+    // 10e. WorkspaceBar owns sticky .workspace-top (bar + temporary reconnect
+    //      strip only) and its single ResizeObserver publishing --topbar-h,
+    //      while WorkspaceNotices keeps unrelated notices (such as UpdateBanner)
+    //      outside .workspace-top in normal flow.
     const origResizeObserver = dom.window.ResizeObserver;
-    let barObserverCallback;
-    let barDisconnected = false;
-    dom.window.ResizeObserver = class {
-      constructor(cb) { barObserverCallback = cb; }
-      observe() {}
-      disconnect() { barDisconnected = true; }
-    };
     try {
-      let measuredHeight = 92;
       const barHost = dom.window.document.createElement("div");
       dom.window.document.body.appendChild(barHost);
-      const measuredRoot = createRoot(barHost);
-      const origOffsetHeight = Object.getOwnPropertyDescriptor(dom.window.HTMLElement.prototype, "offsetHeight");
-      Object.defineProperty(dom.window.HTMLElement.prototype, "offsetHeight", {
-        configurable: true, get() { return this.classList?.contains("workspace-bar") ? measuredHeight : 0; },
-      });
       try {
-        React.act(() => {
-          measuredRoot.render(React.createElement(WorkspaceBar, {
-            project: "Orders", disconnected: false, address: { kind: "project" },
+        const { WorkspaceNotices } = bundleModule("src/workspace-overlays.tsx");
+        const { SignedOutView } = bundleModule("src/features/project/session-view.tsx");
+        let observerCount = 0;
+        let topHeight = 56;
+        let topCb;
+        let topDisconnected = false;
+        let observedEl = null;
+        dom.window.ResizeObserver = class {
+          constructor(cb) { observerCount++; topCb = cb; }
+          observe(el) {
+            observedEl = el;
+            Object.defineProperty(el, "offsetHeight", { configurable: true, get: () => topHeight });
+          }
+          disconnect() { topDisconnected = true; }
+        };
+        const topRoot = createRoot(barHost);
+        const renderWorkspaceBar = (reconnecting) => React.act(() => {
+          topRoot.render(React.createElement(WorkspaceBar, {
+            project: "Orders", disconnected: reconnecting, reconnecting, address: { kind: "project" },
             onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
           }));
         });
-        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "92px",
-          "WorkspaceBar publishes wrapped header height onto --topbar-h");
-        measuredHeight = 56;
-        barObserverCallback?.();
-        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "56px",
-          "WorkspaceBar shrinks --topbar-h back when header unwraps");
-        React.act(() => { measuredRoot.unmount(); });
-        assert.equal(barDisconnected, true, "WorkspaceBar disconnects ResizeObserver on unmount");
-        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "",
-          "WorkspaceBar removes inline --topbar-h on unmount");
+        try {
+          renderWorkspaceBar(false);
+          assert.equal(observerCount, 1, "WorkspaceBar creates one ResizeObserver for .workspace-top");
+          assert.equal(observedEl?.className, "workspace-top");
+          topCb?.();
+          assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "56px");
+          assert.equal(barHost.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]'), null);
+          renderWorkspaceBar(true);
+          assert.equal(observerCount, 1, "toggling reconnecting reuses WorkspaceBar's single ResizeObserver");
+          assert.equal(barHost.querySelector(".workspace-top")?.getAttribute("data-reconnecting"), "true");
+          assert.match(barHost.querySelector('.workspace-top > .recovery-banner[data-tone="reconnecting"]')?.textContent ?? "",
+            /Reconnecting to Highbay…[\s\S]*Some actions are unavailable\./);
+          // Focused draft inside main covered by arriving reconnect strip is nudged into view once; recovery never jumps.
+          const mainWrap = dom.window.document.createElement("div");
+          mainWrap.id = "highbay-workspace-view";
+          const mainEl = dom.window.document.createElement("main");
+          const draftInput = dom.window.document.createElement("button");
+          let nudges = 0;
+          draftInput.scrollIntoView = () => { nudges++; };
+          draftInput.getBoundingClientRect = () => ({ top: 68, bottom: 100, left: 0, right: 100, width: 100, height: 32 });
+          observedEl.getBoundingClientRect = () => ({ top: 0, bottom: topHeight, left: 0, right: 390, width: 390, height: topHeight });
+          mainEl.appendChild(draftInput);
+          mainWrap.appendChild(mainEl);
+          dom.window.document.body.appendChild(mainWrap);
+          draftInput.focus();
+          topHeight = 96;
+          topCb?.();
+          assert.equal(nudges, 1, "arriving reconnect strip nudges newly covered focused control in main into view");
+          assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "96px",
+            "sticky .workspace-top publishes combined bar and reconnect strip height onto --topbar-h");
+          renderWorkspaceBar(false);
+          topHeight = 56;
+          topCb?.();
+          assert.equal(nudges, 1, "clearing reconnect never jumps scroll position");
+          assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "56px",
+            "sticky .workspace-top shrinks --topbar-h when reconnect clears");
+          // Growing .workspace-top in flow also nudges a focused control pushed across bottom scroll padding.
+          const prevInnerH = dom.window.innerHeight;
+          const prevScrollPadEnd = dom.window.document.body.style.scrollPaddingBlockEnd;
+          Object.defineProperty(dom.window, "innerHeight", { configurable: true, value: 844 });
+          dom.window.document.body.style.scrollPaddingBlockEnd = "230px";
+          draftInput.getBoundingClientRect = () => ({ top: 618, bottom: 654, left: 0, right: 100, width: 100, height: 36 });
+          renderWorkspaceBar(true);
+          topHeight = 107;
+          topCb?.();
+          assert.equal(nudges, 2, "arriving reconnect strip nudges focused control pushed into bottom scroll padding");
+          Object.defineProperty(dom.window, "innerHeight", { configurable: true, value: prevInnerH });
+          dom.window.document.body.style.scrollPaddingBlockEnd = prevScrollPadEnd;
+          mainWrap.remove();
+          React.act(() => { topRoot.unmount(); });
+        } finally {
+          if (!topDisconnected) React.act(() => { topRoot.unmount(); });
+        }
+        assert.equal(topDisconnected, true, "WorkspaceBar disconnects its ResizeObserver on unmount");
+        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "");
+        const noticesRoot = createRoot(barHost);
+        try {
+          React.act(() => noticesRoot.render(React.createElement(WorkspaceNotices, {
+            sessionStatus: "active", unsavedLines: [], fileNames: [], readError: {},
+            openFailed: false, replacementLinkRejected: false, onOpenOtherProject: () => {},
+            onStayOnPage: () => {}, updateStatus: {
+              current_version: "v1.0.0", latest_version: "v1.1.0", update_available: true,
+              can_auto_update: true, release_url: "https://example.invalid/v1.1.0",
+            }, updateProgress: null, uiBuildChanged: false,
+            selectedFileNames: [], disabled: true, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {}, onReloadPage: () => {},
+          })));
+          assert.ok(barHost.querySelector("#highbay-update-banner"),
+            "unrelated notices such as UpdateBanner remain in WorkspaceNotices");
+          assert.equal(barHost.querySelector('[data-tone="reconnecting"]'), null,
+            "WorkspaceNotices never renders the sticky reconnect strip");
+        } finally {
+          React.act(() => noticesRoot.unmount());
+        }
+        const { renderToStaticMarkup } = uiRequire("react-dom/server");
+        const signedOutHtml = renderToStaticMarkup(React.createElement(SignedOutView, { reason: "no-link", message: "" }));
+        assert.equal(signedOutHtml.includes('class="workspace-bar"'), true, "SignedOutView renders its own workspace bar directly");
+
+        // SupportInfo, CleanupStoryReportDialog, and RepairDiffDialog share
+        // temporary (reconnecting) vs lasting (unavailable) semantics, keep
+        // focus during transient reconnect, keep local copy/read/close controls
+        // usable, and omit modal reconnect status when read-only.
+        const dialogRuntime = {
+          window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
+          HTMLButtonElement: dom.window.HTMLButtonElement, HTMLFormElement: dom.window.HTMLFormElement,
+          HTMLInputElement: dom.window.HTMLInputElement, Element: dom.window.Element, Node: dom.window.Node,
+          NodeFilter: dom.window.NodeFilter, CSS: { escape: (value) => String(value) },
+          Event: dom.window.Event, KeyboardEvent: dom.window.KeyboardEvent, MouseEvent: dom.window.MouseEvent,
+          CustomEvent: dom.window.CustomEvent, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+          requestAnimationFrame: (cb) => setTimeout(cb, 0), cancelAnimationFrame: clearTimeout,
+          IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask, TextEncoder, TextDecoder,
+        };
+        const prevDialogGlobals = Object.fromEntries(Object.keys(dialogRuntime).map((k) => [k, Object.hasOwn(globalThis, k) ? globalThis[k] : Symbol.for("absent")]));
+        Object.assign(globalThis, dialogRuntime);
+        const origShowModal = dom.window.HTMLDialogElement.prototype.showModal;
+        const origDialogClose = dom.window.HTMLDialogElement.prototype.close;
+        dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+        dom.window.HTMLDialogElement.prototype.close = function close() {
+          this.removeAttribute("open");
+          this.dispatchEvent(new dom.window.Event("close"));
+        };
+        const modalHost = dom.window.document.createElement("div");
+        dom.window.document.body.appendChild(modalHost);
+        const modalRoot = createRoot(modalHost);
+        try {
+          const { SupportInfo } = bundleChannelModule("src/features/project/support-info.tsx", new Map(), dialogRuntime);
+          const { CleanupStoryReportDialog } = bundleChannelModule("src/features/project/migration-panel.tsx", new Map(), dialogRuntime);
+          const { RepairDiffDialog } = bundleChannelModule("src/features/project/test-repair-panel.tsx", new Map(), dialogRuntime);
+          const btnNamed = (dlg, text) => Array.from(dlg.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
+
+          // 1. SupportInfo: Refresh pauses with focus preserved; Copy & Close stay usable; dismiss/reopen works.
+          let supportRefreshes = 0, supportCloses = 0;
+          const renderSupport = (open, availability) => React.act(() => modalRoot.render(React.createElement(SupportInfo, {
+            open, availability,
+            session: { project_name: "Demo", version: "1.0.0" },
+            workspace: { target_branch: "main", designing: [], waiting: [], waiting_agreements: [], preparing_agreements: [], team: { roles: [] } },
+            changes: [], traces: [], refreshing: false, refreshed: false, error: null,
+            onClose: () => { supportCloses++; }, onRefresh: () => { supportRefreshes++; },
+          })));
+          await renderSupport(true, "available");
+          let supportDlg = dom.window.document.getElementById("workspace-support");
+          assert.equal(Boolean(supportDlg.querySelector(".highbay-modal-status")), false);
+          const refreshBtn = btnNamed(supportDlg, "Refresh operations");
+          refreshBtn.focus();
+          await renderSupport(true, "reconnecting");
+          supportDlg = dom.window.document.getElementById("workspace-support");
+          assert.match(supportDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(dom.window.document.activeElement, refreshBtn, "SupportInfo Refresh keeps focus on transient reconnect");
+          assert.equal(refreshBtn.disabled, false);
+          assert.equal(refreshBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => refreshBtn.click());
+          assert.equal(supportRefreshes, 0, "reconnecting Refresh ignores presses");
+          const copyBtn = btnNamed(supportDlg, "Copy support info");
+          assert.equal(copyBtn.disabled, false, "Copy support info stays usable during reconnect");
+          assert.equal(btnNamed(supportDlg, "Close").disabled, false, "Close stays usable during reconnect");
+          await React.act(() => btnNamed(supportDlg, "Close").click());
+          assert.equal(supportCloses, 1, "SupportInfo dismisses during reconnect");
+          await renderSupport(false, "reconnecting");
+          await renderSupport(true, "available");
+          supportDlg = dom.window.document.getElementById("workspace-support");
+          assert.equal(Boolean(supportDlg.querySelector(".highbay-modal-status")), false, "reopened healthy SupportInfo clears status");
+          await React.act(() => btnNamed(supportDlg, "Refresh operations").click());
+          assert.equal(supportRefreshes, 1, "Refresh runs again after recovery");
+          await renderSupport(true, "unavailable");
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-support"), "Refresh operations").disabled, true,
+            "lasting unavailability disables Refresh natively");
+
+          // 2. CleanupStoryReportDialog: retryable error shows status & preserves focus; read-only report omits status.
+          let storyRetries = 0, storyCloses = 0;
+          const renderStory = (open, availability, report) => React.act(() => modalRoot.render(React.createElement(CleanupStoryReportDialog, {
+            open, availability, report: { open, ...report },
+            onClose: () => { storyCloses++; }, onRetry: () => { storyRetries++; },
+          })));
+          const retryableErr = { loading: false, runID: "run-1", run: null, error: { message: "Temporary failure", retryable: true } };
+          await renderStory(true, "available", retryableErr);
+          let storyDlg = dom.window.document.getElementById("workspace-cleanup-story-report");
+          const storyTry = btnNamed(storyDlg, "Try again");
+          storyTry.focus();
+          await renderStory(true, "reconnecting", retryableErr);
+          storyDlg = dom.window.document.getElementById("workspace-cleanup-story-report");
+          assert.match(storyDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(dom.window.document.activeElement, storyTry, "CleanupStoryReportDialog Try again keeps focus on reconnect");
+          assert.equal(storyTry.disabled, false);
+          assert.equal(storyTry.getAttribute("aria-disabled"), "true");
+          await React.act(() => storyTry.click());
+          assert.equal(storyRetries, 0);
+          await React.act(() => btnNamed(storyDlg, "Close").click());
+          assert.equal(storyCloses, 1);
+          await renderStory(false, "reconnecting", retryableErr);
+          await renderStory(true, "unavailable", retryableErr);
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-cleanup-story-report"), "Try again").disabled, true,
+            "lasting unavailability disables Story Try again natively");
+          await renderStory(true, "reconnecting", { loading: false, runID: "run-1", run: null, error: null });
+          assert.equal(Boolean(dom.window.document.getElementById("workspace-cleanup-story-report").querySelector(".highbay-modal-status")), false,
+            "read-only CleanupStoryReportDialog omits modal reconnect status so page notice stays visible");
+
+          // 3. RepairDiffDialog: Load more pauses with focus preserved while Files/Raw/Close stay usable; read-only omits status.
+          let diffLoads = 0, diffCloses = 0;
+          const baseDiff = {
+            open: true, kind: "repair", subjectID: "rep-1", candidateCommit: "a".repeat(40), checkOpID: "1".repeat(32),
+            moduleDirectory: ".", files: [], source: null, loading: false,
+            text: "diff --git a/a.go b/a.go\n@@ -1 +1 @@\n-old\n+new\n", nextCursor: "cur-2", error: null, staleCandidate: false,
+          };
+          const renderDiff = (diff, availability) => React.act(() => modalRoot.render(React.createElement(RepairDiffDialog, {
+            diff, canReload: true, availability,
+            onClose: () => { diffCloses++; }, onLoadMore: () => { diffLoads++; },
+            onReload: () => {}, onRetry: () => {}, onRestore: () => {}, onRead: () => {}, onRefresh: () => {},
+            onOpenFile: () => {}, onCloseFile: () => {},
+          })));
+          await renderDiff(baseDiff, "available");
+          let diffDlg = dom.window.document.getElementById("workspace-repair-diff");
+          const loadMoreBtn = btnNamed(diffDlg, "Load more diff");
+          loadMoreBtn.focus();
+          await renderDiff(baseDiff, "reconnecting");
+          diffDlg = dom.window.document.getElementById("workspace-repair-diff");
+          assert.match(diffDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(dom.window.document.activeElement, loadMoreBtn, "RepairDiffDialog Load more keeps focus on reconnect");
+          assert.equal(loadMoreBtn.disabled, false);
+          assert.equal(loadMoreBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => loadMoreBtn.click());
+          assert.equal(diffLoads, 0);
+          const rawBtn = btnNamed(diffDlg, "Raw");
+          assert.equal(rawBtn.disabled, false, "local Raw switch stays usable during reconnect");
+          await React.act(() => rawBtn.click());
+          assert.equal(rawBtn.getAttribute("aria-pressed"), "true", "local Files/Raw toggle acts during reconnect");
+          await React.act(() => btnNamed(diffDlg, "Close").click());
+          assert.equal(diffCloses, 1);
+          await renderDiff({ ...baseDiff, open: false }, "reconnecting");
+          await renderDiff(baseDiff, "unavailable");
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-repair-diff"), "Load more diff").disabled, true,
+            "lasting unavailability disables Load more diff natively");
+          await renderDiff({ ...baseDiff, nextCursor: undefined }, "reconnecting");
+          assert.equal(Boolean(dom.window.document.getElementById("workspace-repair-diff").querySelector(".highbay-modal-status")), false,
+            "read-only RepairDiffDialog without server actions omits modal reconnect status");
+
+          // 4. ProposalView Decline confirmation keeps focus and pauses confirm
+          //    during reconnect, sends nothing automatically on recovery, and
+          //    disables natively when lasting unavailability applies.
+          const { ProposalView } = bundleChannelModule("src/features/proposal/proposal-view.tsx", new Map(), dialogRuntime);
+          let declines = 0;
+          const declineSnapshot = {
+            change_id: "chg-decline", request_revision: "rev-1", summary: "Refunds proposal",
+            status: "needs_confirmation", refresh_state: "succeeded",
+            decisions: [], decision_answers: [], decision_removals: [], skeptic_findings: [],
+            services: [], flows: [], changes: [], design_docs: [], design_checks: [], story_sources: [],
+            agreement: { state: "ready", blockers: [] },
+          };
+          const renderDecline = (availability) => React.act(() => modalRoot.render(React.createElement(ProposalView, {
+            draftScope: "orders", changeID: "chg-decline",
+            revision: { change_id: "chg-decline", summary: "Refunds proposal", status: "needs_confirmation", request_revision: "rev-1", earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
+            snapshot: declineSnapshot, decisionKey: undefined, designUpdates: [], questionsToAnswer: new Set(),
+            original: React.createElement("p", null, "Request"), availability, error: null,
+            draft: { choice: "", words: "" }, activeNote: null, sendingNote: false, onDraft: () => {},
+            agreement: {
+              state: "ready", prominent: true, availability, launchUnavailable: false,
+              updating: false, includes: [], newServiceCode: [],
+              waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
+              onNavigate: () => {}, onAgree: () => {},
+              coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-decline", revision: "rev-1" },
+            },
+            walkFlows: [], walkAddress: (walk) => ({ kind: "change", id: "chg-decline", proposal: { revision: "rev-1", walk } }),
+            designAddress: (tab) => ({ kind: "change", id: "chg-decline", proposal: { revision: "rev-1", design: { tab } } }),
+            overviewAddress: { kind: "change", id: "chg-decline", proposal: { revision: "rev-1" } },
+            onNavigate: () => {}, onDecision: () => {}, reviewOpen: false, onToggleReview: () => {},
+            onAnswer: () => {}, onChangeAnswer: () => {}, replacingBuild: false,
+            onDecline: () => { declines++; }, onCorrect: () => {}, onDraftNote: () => {}, onCancelNote: () => {}, onSendNote: () => {},
+          })));
+          await renderDecline("available");
+          const openDeclineBtn = btnNamed(modalHost, "Decline proposal");
+          await React.act(() => openDeclineBtn.click());
+          let declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
+          const declineConfirmBtn = btnNamed(declineDlg, "Decline proposal");
+          declineConfirmBtn.focus();
+          await renderDecline("reconnecting");
+          declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
+          assert.match(declineDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(dom.window.document.activeElement, declineConfirmBtn, "Decline confirm keeps focus during reconnect");
+          assert.equal(declineConfirmBtn.disabled, false);
+          assert.equal(declineConfirmBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => declineConfirmBtn.click());
+          assert.equal(declines, 0, "reconnecting Decline confirm sends nothing");
+          assert.equal(dom.window.document.getElementById("workspace-decline-proposal-close").disabled, false,
+            "Decline close stays usable during reconnect");
+          await renderDecline("available");
+          assert.equal(declines, 0, "recovering from reconnect never auto-submits Decline");
+          assert.equal(declineConfirmBtn.getAttribute("aria-disabled"), null);
+          await React.act(() => declineConfirmBtn.click());
+          assert.equal(declines, 1, "explicit Decline after recovery submits once");
+          await React.act(() => btnNamed(modalHost, "Decline proposal").click());
+          await renderDecline("unavailable");
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-decline-proposal"), "Decline proposal").disabled, true,
+            "lasting unavailability disables Decline confirm natively");
+
+          // 5. Ask the Architect keeps the textarea editable locally during
+          //    reconnect, pauses Send to Architect without dropping focus, blocks
+          //    click/submit/Cmd+Enter RPCs, and never auto-submits on recovery.
+          const { WorkspaceOverlays } = bundleChannelModule("src/workspace-overlays.tsx", new Map(), dialogRuntime);
+          const { createAdoptionController } = bundleChannelModule("src/workspace-adoption-controller.ts", new Map(), dialogRuntime);
+          const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), dialogRuntime);
+          const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", new Map(), dialogRuntime);
+          let noteSends = 0;
+          const noteCompanion = createCompanionController({
+            request: async () => { noteSends++; return { ok: true, result: {} }; },
+            refresh: async () => true, render: () => {}, announceStatus: () => {},
+            agents: { openChannel: () => {}, rememberAcceptedMessage: () => {} },
+            canAct: () => true, isSessionActive: () => true,
+            draftScope: "orders",
+          });
+          noteCompanion.state.designNote = {
+            changeID: "chg-1", revision: "rev-1", subject: "Orders service",
+            context: { kind: "inspection", position: { kind: "document", path: "docs/orders.md" } },
+            words: "Why split retries?", error: null,
+          };
+          const noteAdoption = createAdoptionController({});
+          const noteAgents = createAgentsController({ draftScope: "orders", render: () => {} });
+          const renderAsk = (actionAvailability) => React.act(() => modalRoot.render(React.createElement(WorkspaceOverlays, {
+            address: { kind: "project" }, backgroundWork: [], stageAgents: [], working: new Set(),
+            disabled: actionAvailability !== "available", actionAvailability, buildAvailability: actionAvailability,
+            buildToPause: undefined, onClosePauseBuild: () => {}, setAside: undefined, setAsideOffers: [],
+            onCloseSetAside: () => {}, setAsideNotices: [], onDismissSetAsideNotice: () => {},
+            card: undefined, selected: null, mergedDesign: null,
+            session: { project_name: "Orders", authenticated: true, workspace_dir: "/tmp/orders" },
+            workspace: {
+              waiting: [], designing: [], merged: [], waiting_agreements: [], preparing_agreements: [],
+              set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
+              team: { team: "orders", channel: "#orders", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+            },
+            changes: [], buildStatus: undefined, serviceTitles: new Map(), singleServiceKey: undefined,
+            adoption: noteAdoption, agents: noteAgents, companion: noteCompanion,
+            onNavigate: () => {}, onRender: () => {},
+          })));
+          await renderAsk("available");
+          let askDlg = dom.window.document.getElementById("workspace-design-note");
+          const askSendBtn = btnNamed(askDlg, "Send to Architect");
+          askSendBtn.focus();
+          await renderAsk("reconnecting");
+          askDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.match(askDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(dom.window.document.activeElement, askSendBtn, "Ask the Architect Send keeps focus during reconnect");
+          assert.equal(askSendBtn.disabled, false);
+          assert.equal(askSendBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => askSendBtn.click());
+          await React.act(() => {
+            dom.window.document.getElementById("workspace-design-note-form").dispatchEvent(
+              new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+          });
+          const askArea = askDlg.querySelector("textarea");
+          // React can load before JSDOM and use its fallback input event setup.
+          askArea.attachEvent = () => {};
+          askArea.detachEvent = () => {};
+          assert.equal(askArea.readOnly, false, "Ask the Architect textarea stays editable locally during reconnect");
+          assert.equal(askArea.disabled, false);
+          askArea.focus();
+          await React.act(() => {
+            askArea.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
+          });
+          askArea.blur();
+          assert.equal(noteSends, 0, "reconnecting Ask the Architect sends nothing on click, submit, or Cmd+Enter");
+          await renderAsk("available");
+          assert.equal(noteSends, 0, "recovering from reconnect never auto-submits Ask the Architect");
+          await React.act(async () => {
+            dom.window.document.getElementById("workspace-design-note-form").dispatchEvent(
+              new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+            await Promise.resolve();
+          });
+          assert.equal(noteSends, 1, "explicit submit after recovery sends Ask the Architect once");
+          await renderAsk("unavailable");
+          assert.equal(btnNamed(dom.window.document.getElementById("workspace-design-note"), "Send to Architect").disabled, true,
+            "lasting unavailability disables Send to Architect natively");
+
+          // 6. Models sheet pauses server-immediate controls without dropping
+          //    focus, keeps local model drafts editable with explicit Save
+          //    after recovery, and sends zero RPCs during reconnect or recovery.
+          const { ModalDialog } = bundleChannelModule("src/ui/dialog.tsx", new Map(), dialogRuntime);
+          const { ModelsView } = bundleChannelModule("src/features/agents/models-view.tsx", new Map(), dialogRuntime);
+          const codexChoice = { client: "codex", program: "/bin/codex", model: "gpt-5" };
+          const claudeChoice = { client: "claude", program: "/bin/claude", model: "sonnet" };
+          let modelDraft = {};
+          let modelRefreshes = 0, modelSaves = 0, modelPerms = 0, modelStarts = 0, modelRestarts = 0, modelLimits = 0;
+          let lastSavedChoice = null;
+          const modelsTeam = {
+            saved_choices: { guide: codexChoice, skeptic: claudeChoice },
+            max_parallel_builders: 1,
+            roles: [
+              { role: "skeptic", handle: "skeptic-1", state: "idle", attention: "none", assignment: "no_work",
+                has_terminal: true, terminal_managed: true, availability: "running",
+                launched: { ...codexChoice, skip_permissions: false } },
+            ],
+          };
+          const modelsOptions = {
+            agents: [
+              { client: "codex", program: "/bin/codex", title: "Codex", model_supported: true, thinking_supported: false,
+                default_efforts: [], launch_options_status: "reported", yolo_supported: true,
+                models: [{ id: "gpt-5", display_name: "GPT-5", efforts: [] }] },
+              { client: "claude", program: "/bin/claude", title: "Claude Code", model_supported: true, thinking_supported: false,
+                default_efforts: [], launch_options_status: "reported", yolo_supported: true,
+                models: [{ id: "sonnet", display_name: "Sonnet", efforts: [] }] },
+            ],
+            build_roles: ["builder", "test_writer"],
+            suggested_choices: { guide: codexChoice, skeptic: claudeChoice },
+          };
+          let currentModelsAvail = "available";
+          const renderModels = (availability = currentModelsAvail) => {
+            currentModelsAvail = availability;
+            return React.act(() => modalRoot.render(React.createElement(ModalDialog, {
+              id: "highbay-agents-models", open: true, title: "Models", variant: "sheet", availability, onClose: () => {},
+            }, React.createElement(ModelsView, {
+              team: modelsTeam, roleAttention: new Map(), options: modelsOptions, draft: modelDraft,
+              discoveryError: null, actionFailure: null, pendingAction: null, restartingHandle: null, restartFailure: null,
+              refreshing: false, working: false, availability, serviceTitles: new Map(),
+              onRefresh: () => { modelRefreshes++; },
+              onChoice: (role, choice) => { modelDraft = { ...modelDraft, [role]: choice }; },
+              onSave: (_role, choice) => { modelSaves++; lastSavedChoice = choice; },
+              onPermissions: () => { modelPerms++; },
+              onStart: () => { modelStarts++; },
+              onRestart: () => { modelRestarts++; },
+              onLimit: () => { modelLimits++; },
+            }))));
+          };
+          await renderModels("available");
+          let modelsDlg = dom.window.document.getElementById("highbay-agents-models");
+          const checkAgentsBtn = btnNamed(modelsDlg, "Check installed agents");
+          checkAgentsBtn.focus();
+          await renderModels("reconnecting");
+          modelsDlg = dom.window.document.getElementById("highbay-agents-models");
+          assert.match(modelsDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(dom.window.document.activeElement, checkAgentsBtn, "Models Check installed agents keeps focus during reconnect");
+          assert.equal(checkAgentsBtn.disabled, false);
+          assert.equal(checkAgentsBtn.getAttribute("aria-disabled"), "true");
+          const permCheckbox = modelsDlg.querySelector('input[aria-label="Architect: Skip permission prompts"]');
+          assert.equal(permCheckbox.disabled, false);
+          assert.equal(permCheckbox.getAttribute("aria-disabled"), "true");
+          const parallelTwo = modelsDlg.querySelector('[aria-label="Parallel Builders"] button[value="2"]');
+          assert.equal(parallelTwo.disabled, false);
+          assert.equal(parallelTwo.getAttribute("aria-disabled"), "true");
+          const startGuideBtn = btnNamed(modelsDlg, "Start Architect");
+          const restartSkepticBtn = btnNamed(modelsDlg, "Restart Skeptic");
+          assert.equal(startGuideBtn.disabled, false);
+          assert.equal(startGuideBtn.getAttribute("aria-disabled"), "true");
+          assert.equal(restartSkepticBtn.disabled, false);
+          assert.equal(restartSkepticBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => {
+            checkAgentsBtn.click();
+            permCheckbox.click();
+            parallelTwo.click();
+            startGuideBtn.click();
+            restartSkepticBtn.click();
+          });
+          assert.deepEqual([modelRefreshes, modelSaves, modelPerms, modelStarts, modelRestarts, modelLimits], [0, 0, 0, 0, 0, 0],
+            "reconnecting Models sheet sends zero server RPCs");
+          // Local model draft editing remains open during reconnect without saving.
+          const archPicker = modelsDlg.querySelector('button[aria-label^="Architect model,"]');
+          assert.equal(archPicker.disabled, false, "Architect model picker stays locally editable during reconnect");
+          await React.act(() => archPicker.click());
+          const sonnetOption = Array.from(dom.window.document.querySelectorAll('[role="option"]'))
+            .find((opt) => opt.textContent.includes("Sonnet"));
+          assert.ok(sonnetOption, "reconnecting picker lists installed options for local draft editing");
+          await React.act(() => sonnetOption.click());
+          await renderModels("reconnecting");
+          assert.equal(modelSaves, 0, "picking a model during reconnect updates only the local draft");
+          const saveGuideBtn = btnNamed(dom.window.document.getElementById("highbay-agents-models"), "Save Architect");
+          assert.ok(saveGuideBtn, "unsaved draft during reconnect exposes explicit Save Architect button");
+          assert.equal(saveGuideBtn.disabled, false);
+          assert.equal(saveGuideBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => saveGuideBtn.click());
+          assert.equal(modelSaves, 0, "reconnecting Save Architect ignores presses");
+          await renderModels("available");
+          assert.deepEqual([modelRefreshes, modelSaves, modelPerms, modelStarts, modelRestarts, modelLimits], [0, 0, 0, 0, 0, 0],
+            "recovering Models sheet never auto-submits drafted choices or actions");
+          await React.act(() => btnNamed(dom.window.document.getElementById("highbay-agents-models"), "Save Architect").click());
+          assert.equal(modelSaves, 1);
+          assert.equal(lastSavedChoice?.model, "sonnet", "explicit Save Architect after recovery submits the drafted choice");
+          await renderModels("unavailable");
+          assert.equal(btnNamed(dom.window.document.getElementById("highbay-agents-models"), "Check installed agents").disabled, true);
+          assert.equal(dom.window.document.getElementById("highbay-agents-models").querySelector('button[aria-label^="Architect model,"]').disabled, true,
+            "lasting unavailability disables Models controls natively");
+
+          // 7. AnswerReceipt Unsent change dialog derives its read/send
+          //    availability from draftActions (so a read-only historical
+          //    proposal still checks the current proposal when connected),
+          //    pauses Check proposal and Send as a new answer during reconnect
+          //    while keeping textarea editing and Discard draft local, keeps
+          //    unavailable distinct from reconnecting, and never auto-submits.
+          const { AnswerReceipt } = bundleChannelModule("src/features/proposal/answer-receipt.tsx", new Map(), dialogRuntime);
+          const { proposalDecisionStorageKey, editProposalAnswer } = bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), dialogRuntime);
+          const receiptKey = proposalDecisionStorageKey("orders", "chg-r", "rev-1", "q1", "upd-1");
+          const seedDraft = () => editProposalAnswer({ key: receiptKey }, { choice: "", words: "Use 30 seconds" }, "Which timeout?");
+          seedDraft();
+          let receiptReads = 0, receiptSends = 0, lastSentWords = "";
+          const receiptBase = {
+            draftScope: "orders", changeID: "chg-r",
+            update: { update_id: "upd-1", accepted_at: "2026-12-09T12:00:00Z", status: { state: "applied", request_revision: "rev-2", changes: [] } },
+            choices: [{ key: "q1", updateID: "upd-1", question: "Which timeout?", seenRevision: "rev-1", answer: "10 seconds" }],
+            compact: false,
+            // Historical superseded proposal is always read-only (disabled: true),
+            // while draftActions.availability governs current-proposal check/send.
+            disabled: true,
+            onChange: () => {}, onNavigate: () => {},
+          };
+          const receiptDraftActions = (availability, readFailure = undefined) => ({
+            availability,
+            readCurrent: async () => {
+              receiptReads++;
+              if (readFailure !== undefined) return { ok: false, message: readFailure };
+              return { ok: true, result: { request_revision: "rev-2", decisions: [{ key: "q1", prompt: "Which timeout?" }] } };
+            },
+            send: async (_rev, attempt) => {
+              receiptSends++;
+              lastSentWords = attempt.answer.value;
+              return { ok: true, result: {} };
+            },
+          });
+          const renderReceipt = (availability, readFailure = undefined) => React.act(() => modalRoot.render(React.createElement(AnswerReceipt, {
+            ...receiptBase, draftActions: receiptDraftActions(availability, readFailure),
+          })));
+          await renderReceipt("available");
+          await React.act(async () => {
+            modalHost.querySelector('button[data-answer-key="q1"]').click();
+            await Promise.resolve();
+          });
+          let unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(receiptReads, 1, "read-only historical proposal still checks current proposal when draftActions is available");
+          assert.equal(receiptSends, 0, "opening Unsent change never auto-submits");
+          const sendNewBtn = btnNamed(unsentDlg, "Send as a new answer");
+          assert.equal(sendNewBtn.disabled, false, "Send as a new answer is enabled on a read-only superseded proposal");
+          sendNewBtn.focus();
+          await renderReceipt("reconnecting");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.match(unsentDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(dom.window.document.activeElement, sendNewBtn, "Unsent change Send keeps focus during reconnect");
+          assert.equal(sendNewBtn.disabled, false);
+          assert.equal(sendNewBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => sendNewBtn.click());
+          assert.equal(receiptSends, 0, "reconnecting Unsent change Send ignores presses");
+          const unsentArea = unsentDlg.querySelector("textarea");
+          assert.equal(unsentArea.readOnly, false, "Unsent change textarea stays locally editable during reconnect");
+          assert.equal(btnNamed(unsentDlg, "Discard draft").disabled, false, "Discard draft stays usable during reconnect");
+          await renderReceipt("available");
+          assert.equal(receiptSends, 0, "recovering Unsent change never auto-submits");
+          await React.act(async () => { sendNewBtn.click(); await Promise.resolve(); });
+          assert.equal(receiptSends, 1);
+          assert.equal(lastSentWords, "Use 30 seconds");
+
+          // Opening Unsent change while draftActions is unavailable (e.g. ended
+          // session, not reconnecting) stays read-only with no false reconnect
+          // failure and preserves the draft.
+          seedDraft();
+          const readsBeforeUnavailableOpen = receiptReads;
+          await renderReceipt("unavailable");
+          await React.act(async () => {
+            modalHost.querySelector('button[data-answer-key="q1"]').click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptReads, readsBeforeUnavailableOpen, "unavailable draftActions sends zero reads");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelector(".highbay-modal-status")?.textContent ?? null, null, "unavailable dialog shows no reconnect notice");
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "unavailable dialog shows no fabricated error");
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 30 seconds");
+          assert.equal(unsentDlg.querySelector("textarea")?.readOnly, true);
+          assert.doesNotMatch(unsentDlg.textContent, /reconnects|Check proposal|Send as a new answer/);
+          assert.equal(btnNamed(unsentDlg, "Discard draft").disabled, false);
+          await React.act(() => unsentDlg.querySelector(`button[aria-label="Close Unsent change"]`).click());
+
+          // Opening Unsent change while already reconnecting stays honestly
+          // unchecked (zero reads, zero fabricated error, one reconnect status,
+          // local edits still allowed). After recovery, no stale reconnect text
+          // or error remains, words stay preserved, Check proposal enables
+          // without auto-checking or auto-sending, and genuine read failures
+          // stay inspectable and retryable.
+          const readsBeforeOfflineOpen = receiptReads;
+          await renderReceipt("reconnecting");
+          await React.act(async () => {
+            modalHost.querySelector('button[data-answer-key="q1"]').click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptReads, readsBeforeOfflineOpen, "opening Unsent change during reconnect sends zero reads");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelectorAll(".highbay-modal-status").length, 1, "unchecked dialog shows one reconnect status");
+          assert.match(unsentDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "unchecked dialog fabricates no read error");
+          assert.match(unsentDlg.textContent, /Check the current proposal before sending\./);
+          const offlineArea = unsentDlg.querySelector("textarea");
+          assert.equal(offlineArea.readOnly, false, "unchecked draft stays locally editable while reconnecting");
+          const setTextarea = Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, "value").set;
+          offlineArea.attachEvent = () => {};
+          offlineArea.detachEvent = () => {};
+          await React.act(() => {
+            offlineArea.focus();
+            setTextarea.call(offlineArea, "Use 45 seconds");
+            offlineArea.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+            offlineArea.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
+          });
+          assert.equal(offlineArea.value, "Use 45 seconds", "local edit persists while reconnecting");
+          assert.equal(JSON.parse(dom.window.localStorage.getItem(receiptKey)).words, "Use 45 seconds",
+            "local edit while reconnecting saves to localStorage");
+          const checkPropBtn = btnNamed(unsentDlg, "Check proposal");
+          assert.equal(checkPropBtn.disabled, false);
+          assert.equal(checkPropBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => checkPropBtn.click());
+          assert.equal(receiptReads, readsBeforeOfflineOpen, "reconnecting Check proposal ignores presses");
+
+          // Just-reconnected transition: reconnect notice clears, zero error,
+          // edited words stay preserved, Check proposal enables with no auto-check.
+          await renderReceipt("available", "Proposal service returned 503.");
+          assert.equal(receiptReads, readsBeforeOfflineOpen, "recovering Unsent change never auto-checks proposal");
+          assert.equal(receiptSends, 1, "recovering Unsent change never auto-submits");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelector(".highbay-modal-status")?.textContent ?? null, null, "recovered unchecked dialog clears reconnect status");
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "recovered unchecked dialog has no stale error");
+          assert.doesNotMatch(unsentDlg.textContent, /once Highbay reconnects/i);
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
+          assert.equal(unsentDlg.querySelector("textarea")?.readOnly, false, "recovered unchecked draft stays editable");
+          const recoveredCheckBtn = btnNamed(unsentDlg, "Check proposal");
+          assert.equal(recoveredCheckBtn.disabled, false);
+          assert.equal(recoveredCheckBtn.getAttribute("aria-disabled"), null);
+
+          // Explicit Check proposal that genuinely fails keeps the real error
+          // inspectable and preserves locally edited words.
+          await React.act(async () => {
+            recoveredCheckBtn.click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptReads, readsBeforeOfflineOpen + 1, "explicit Check proposal runs once after recovery");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.match(unsentDlg.querySelector(".workspace-error")?.textContent ?? "", /Proposal service returned 503\./,
+            "genuine read error stays inspectable");
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
+          assert.equal(unsentDlg.querySelector("textarea")?.readOnly, false, "failed check keeps draft locally editable");
+
+          // Explicit retry after transient failure succeeds, preserving edited
+          // words and requiring an explicit Send click.
+          await renderReceipt("available");
+          await React.act(async () => {
+            btnNamed(dom.window.document.getElementById("workspace-receipt-unsent-change"), "Check proposal").click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptReads, readsBeforeOfflineOpen + 2);
+          assert.equal(receiptSends, 1, "successful Check proposal never auto-submits");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "successful retry clears prior read error");
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
+          await React.act(async () => {
+            btnNamed(unsentDlg, "Send as a new answer").click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptSends, 2);
+          assert.equal(lastSentWords, "Use 45 seconds");
+          dom.window.localStorage.removeItem(receiptKey);
+
+          // 8. CheckedFileSourceContent consumes availability directly without
+          //    a parallel disabled prop.
+          const { CheckedFileSourceContent } = bundleChannelModule("src/features/project/checked-file-source.tsx", new Map(), dialogRuntime);
+          let fileRetries = 0;
+          const renderSource = (availability) => React.act(() => modalRoot.render(React.createElement(CheckedFileSourceContent, {
+            read: { status: "unavailable", message: "Temporary read failure.", retryable: true },
+            commit: "a".repeat(40), versionLabel: "Checked version", availability,
+            onReopen: () => {}, onRetry: () => { fileRetries++; }, onOpenSavedDiff: undefined,
+          })));
+          await renderSource("available");
+          const retryFileBtn = btnNamed(modalHost, "Try again");
+          retryFileBtn.focus();
+          await renderSource("reconnecting");
+          assert.equal(dom.window.document.activeElement, retryFileBtn, "CheckedFileSourceContent Try again keeps focus during reconnect");
+          assert.equal(retryFileBtn.disabled, false);
+          assert.equal(retryFileBtn.getAttribute("aria-disabled"), "true");
+          await React.act(() => retryFileBtn.click());
+          assert.equal(fileRetries, 0);
+          await renderSource("unavailable");
+          assert.equal(btnNamed(modalHost, "Try again").disabled, true, "lasting unavailability disables Try again natively");
+        } finally {
+          await React.act(() => modalRoot.unmount());
+          modalHost.remove();
+          dom.window.HTMLDialogElement.prototype.showModal = origShowModal;
+          dom.window.HTMLDialogElement.prototype.close = origDialogClose;
+          for (const [k, v] of Object.entries(prevDialogGlobals)) {
+            if (v === Symbol.for("absent")) delete globalThis[k];
+            else globalThis[k] = v;
+          }
+        }
       } finally {
-        if (origOffsetHeight) Object.defineProperty(dom.window.HTMLElement.prototype, "offsetHeight", origOffsetHeight);
         barHost.remove();
       }
     } finally {

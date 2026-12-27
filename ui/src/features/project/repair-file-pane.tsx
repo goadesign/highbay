@@ -4,7 +4,7 @@ import type { RepairFileComparison } from "../../types";
 import { shortCommit } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import { repairFileChangeLabel, type RepairFileState } from "../../domain/test-repair";
-import { Button, DetailPane, SourceCode, patchLines, useFocusOnRemoval } from "../../ui";
+import { Button, DetailPane, SourceCode, patchLines, useFocusOnRemoval, type ActionAvailability } from "../../ui";
 import type { CheckedFileSourceRead } from "../../domain/test-repair";
 import { CheckedFileSourceContent } from "./checked-file-source";
 
@@ -28,7 +28,7 @@ interface RepairFilePaneProps {
   file: RepairFileState;
   source: CheckedFileSourceRead | undefined;
   dependencyUpdate?: boolean;
-  disabled: boolean;
+  availability: ActionAvailability;
   onClose: () => void;
   onBackToFiles?: () => void;
   onReopen: () => void;
@@ -39,7 +39,7 @@ interface RepairFilePaneProps {
 }
 
 // RepairFilePane keeps the selected path visible while its comparison loads or needs a new review.
-export function RepairFilePane({ file, source, dependencyUpdate = false, disabled, onClose, onBackToFiles, onReopen, onRetry,
+export function RepairFilePane({ file, source, dependencyUpdate = false, availability, onClose, onBackToFiles, onReopen, onRetry,
   onOpenSource, onBackToComparison, onOpenSavedDiff }: RepairFilePaneProps) {
   const comparison = file.status === "ready" ? file.comparison : undefined;
   const showingSource = source !== undefined;
@@ -85,7 +85,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
       back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
         onBackToFiles === undefined ? undefined : { onClick: onBackToFiles, ref: backButton }} onClose={onClose}>
       {source !== undefined ? (
-        <CheckedFileSourceContent read={source} disabled={disabled} focusOnRemoval={recoverFocus} onReopen={onReopen} onRetry={retryFile}
+        <CheckedFileSourceContent read={source} availability={availability} focusOnRemoval={recoverFocus} onReopen={onReopen} onRetry={retryFile}
           onOpenSavedDiff={onOpenSavedDiff}
           commit={deleted ? comparison?.base_commit : comparison?.candidate_commit}
           versionLabel={deleted ? "Starting version before deletion" : versionLabel} />
@@ -109,13 +109,13 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
             {file.status === "stale" ? (
               <>
                 <p role="status">This file no longer belongs to the current review.</p>
-                <Button variant="secondary" disabled={disabled} onClick={onReopen}>Reopen current review</Button>
+                <Button variant="secondary" availability={availability} onClick={onReopen}>Reopen current review</Button>
               </>
             ) : null}
             {comparison !== undefined ? (
               <>
                 {selectedHasNoText ? null : (
-                  <Button ref={fullFileButton} variant="secondary" disabled={disabled} onClick={() => {
+                  <Button ref={fullFileButton} variant="secondary" availability={availability} onClick={() => {
                     comparisonScroll.current = body.current?.scrollTop ?? 0;
                     onOpenSource();
                   }}>{openSourceLabel}</Button>
@@ -127,10 +127,10 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
             ) : null}
             {file.status === "unavailable" ? <p className="workspace-error" role="alert">{file.message}</p> : null}
             {file.status === "unavailable" && file.retryable ? (
-              <Button variant="secondary" disabled={disabled} onClick={retryFile}>Try again</Button>
+              <Button variant="secondary" availability={availability} onClick={retryFile}>Try again</Button>
             ) : null}
             {onOpenSavedDiff !== undefined && (file.status === "unavailable" || comparison?.content.type === "omitted") ? (
-              <Button ref={recoverFocus} variant="secondary" disabled={disabled}
+              <Button ref={recoverFocus} variant="secondary" availability={availability}
                 onClick={(event) => onOpenSavedDiff(event.currentTarget)}>Open saved diff</Button>
             ) : null}
           </div>

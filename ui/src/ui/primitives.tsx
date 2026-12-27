@@ -1,10 +1,18 @@
 // Native controls use a closed set of workspace variants and keep browser input behavior.
 import React from "react";
 
-// ActionAvailability says whether an action can run now. "reconnecting"
-// means it runs again after the workspace's next fresh read, with nothing for
-// the person to do here; "unavailable" means a lasting reason stops it.
+// ActionAvailability says whether an action is available now. "reconnecting"
+// means the action is temporarily unavailable until the next fresh read
+// succeeds (presses are ignored, never queued, and nothing runs automatically
+// on recovery); "unavailable" means a lasting reason disables it.
 export type ActionAvailability = "available" | "reconnecting" | "unavailable";
+
+// RECONNECTING_NOTICE is the single wording shown when Highbay loses contact
+// with the server, shared by the page banner and active modal dialogs.
+export const RECONNECTING_NOTICE = {
+  heading: "Reconnecting to Highbay…",
+  detail: "Some actions are unavailable.",
+} as const;
 
 // ActionControl is what decides whether a native button acts: the action's
 // availability, the person's own outstanding request, a caller's lasting
@@ -121,9 +129,27 @@ export function TextInput({ type = "text", ...props }: Omit<React.ComponentProps
   return <input className="ui-text-input" type={type} {...props} />;
 }
 
-// Checkbox changes an explicitly labeled boolean choice.
-export function Checkbox(props: Omit<React.ComponentPropsWithRef<"input">, "className" | "type">) {
-  return <input className="ui-checkbox" type="checkbox" {...props} />;
+// Checkbox changes an explicitly labeled boolean choice. When availability is
+// "reconnecting", it stays keyboard-focusable, announces unavailable, and
+// ignores activation until a fresh read succeeds.
+export function Checkbox({
+  availability = "available", disabled, "aria-disabled": ariaDisabled, onClick, onChange, ...props
+}: Omit<React.ComponentPropsWithRef<"input">, "className" | "type"> & {
+  availability?: ActionAvailability;
+}) {
+  const waiting = availability === "reconnecting";
+  return (
+    <input
+      className="ui-checkbox"
+      type="checkbox"
+      disabled={disabled === true || availability === "unavailable"}
+      aria-disabled={waiting ? true : ariaDisabled}
+      data-waiting={waiting || undefined}
+      onClick={waiting ? (event) => event.preventDefault() : onClick}
+      onChange={waiting ? (event) => event.preventDefault() : onChange}
+      {...props}
+    />
+  );
 }
 
 const externalBranchRecoveryURL =

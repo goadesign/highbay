@@ -692,6 +692,7 @@ export function VerdictView({
         title={confirmPrevious === undefined
           ? "Merge the last verified result?"
           : `Merge the verified result for ${new Intl.ListFormat("en").format(confirmPrevious.agreements.map((item) => `“${item.summary}”`))}?`}
+        availability={availability}
         onClose={() => setConfirmPrevious(undefined)}
         footer={
           <>

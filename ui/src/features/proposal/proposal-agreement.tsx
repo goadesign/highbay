@@ -279,6 +279,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     )}
     <ModalDialog id="workspace-agree-early" open={earlyOpen}
       title={earlyTitle}
+      availability={availability}
       onClose={closeEarlyAgreement} footer={<>
         <Button variant="secondary" availability={availability} disabled={launchUnavailable} aria-describedby={describesCoverage}
           onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID); } }}>{earlyConfirmLabel}</Button>
