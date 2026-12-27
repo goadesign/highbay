@@ -23551,10 +23551,11 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             disabled: true,
             onChange: () => {}, onNavigate: () => {},
           };
-          const receiptDraftActions = (availability) => ({
+          const receiptDraftActions = (availability, readFailure = undefined) => ({
             availability,
             readCurrent: async () => {
               receiptReads++;
+              if (readFailure !== undefined) return { ok: false, message: readFailure };
               return { ok: true, result: { request_revision: "rev-2", decisions: [{ key: "q1", prompt: "Which timeout?" }] } };
             },
             send: async (_rev, attempt) => {
@@ -23563,8 +23564,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
               return { ok: true, result: {} };
             },
           });
-          const renderReceipt = (availability) => React.act(() => modalRoot.render(React.createElement(AnswerReceipt, {
-            ...receiptBase, draftActions: receiptDraftActions(availability),
+          const renderReceipt = (availability, readFailure = undefined) => React.act(() => modalRoot.render(React.createElement(AnswerReceipt, {
+            ...receiptBase, draftActions: receiptDraftActions(availability, readFailure),
           })));
           await renderReceipt("available");
           await React.act(async () => {
@@ -23606,15 +23607,20 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           });
           assert.equal(receiptReads, readsBeforeUnavailableOpen, "unavailable draftActions sends zero reads");
           unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
-          assert.equal(unsentDlg.querySelector(".highbay-modal-status"), null, "unavailable dialog shows no reconnect notice");
+          assert.equal(unsentDlg.querySelector(".highbay-modal-status")?.textContent ?? null, null, "unavailable dialog shows no reconnect notice");
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "unavailable dialog shows no fabricated error");
           assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 30 seconds");
           assert.equal(unsentDlg.querySelector("textarea")?.readOnly, true);
           assert.doesNotMatch(unsentDlg.textContent, /reconnects|Check proposal|Send as a new answer/);
           assert.equal(btnNamed(unsentDlg, "Discard draft").disabled, false);
           await React.act(() => unsentDlg.querySelector(`button[aria-label="Close Unsent change"]`).click());
 
-          // Opening Unsent change while already reconnecting skips readCurrent
-          // and keeps Check proposal paused until explicit retry after recovery.
+          // Opening Unsent change while already reconnecting stays honestly
+          // unchecked (zero reads, zero fabricated error, one reconnect status,
+          // local edits still allowed). After recovery, no stale reconnect text
+          // or error remains, words stay preserved, Check proposal enables
+          // without auto-checking or auto-sending, and genuine read failures
+          // stay inspectable and retryable.
           const readsBeforeOfflineOpen = receiptReads;
           await renderReceipt("reconnecting");
           await React.act(async () => {
@@ -23623,19 +23629,76 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           });
           assert.equal(receiptReads, readsBeforeOfflineOpen, "opening Unsent change during reconnect sends zero reads");
           unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelectorAll(".highbay-modal-status").length, 1, "unchecked dialog shows one reconnect status");
+          assert.match(unsentDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "unchecked dialog fabricates no read error");
+          assert.match(unsentDlg.textContent, /Check the current proposal before sending\./);
+          const offlineArea = unsentDlg.querySelector("textarea");
+          assert.equal(offlineArea.readOnly, false, "unchecked draft stays locally editable while reconnecting");
+          const setTextarea = Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, "value").set;
+          offlineArea.attachEvent = () => {};
+          offlineArea.detachEvent = () => {};
+          await React.act(() => {
+            offlineArea.focus();
+            setTextarea.call(offlineArea, "Use 45 seconds");
+            offlineArea.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+            offlineArea.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
+          });
+          assert.equal(offlineArea.value, "Use 45 seconds", "local edit persists while reconnecting");
+          assert.equal(JSON.parse(dom.window.localStorage.getItem(receiptKey)).words, "Use 45 seconds",
+            "local edit while reconnecting saves to localStorage");
           const checkPropBtn = btnNamed(unsentDlg, "Check proposal");
           assert.equal(checkPropBtn.disabled, false);
           assert.equal(checkPropBtn.getAttribute("aria-disabled"), "true");
           await React.act(() => checkPropBtn.click());
           assert.equal(receiptReads, readsBeforeOfflineOpen, "reconnecting Check proposal ignores presses");
-          await renderReceipt("available");
+
+          // Just-reconnected transition: reconnect notice clears, zero error,
+          // edited words stay preserved, Check proposal enables with no auto-check.
+          await renderReceipt("available", "Proposal service returned 503.");
           assert.equal(receiptReads, readsBeforeOfflineOpen, "recovering Unsent change never auto-checks proposal");
+          assert.equal(receiptSends, 1, "recovering Unsent change never auto-submits");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelector(".highbay-modal-status")?.textContent ?? null, null, "recovered unchecked dialog clears reconnect status");
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "recovered unchecked dialog has no stale error");
+          assert.doesNotMatch(unsentDlg.textContent, /once Highbay reconnects/i);
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
+          assert.equal(unsentDlg.querySelector("textarea")?.readOnly, false, "recovered unchecked draft stays editable");
+          const recoveredCheckBtn = btnNamed(unsentDlg, "Check proposal");
+          assert.equal(recoveredCheckBtn.disabled, false);
+          assert.equal(recoveredCheckBtn.getAttribute("aria-disabled"), null);
+
+          // Explicit Check proposal that genuinely fails keeps the real error
+          // inspectable and preserves locally edited words.
+          await React.act(async () => {
+            recoveredCheckBtn.click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptReads, readsBeforeOfflineOpen + 1, "explicit Check proposal runs once after recovery");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.match(unsentDlg.querySelector(".workspace-error")?.textContent ?? "", /Proposal service returned 503\./,
+            "genuine read error stays inspectable");
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
+          assert.equal(unsentDlg.querySelector("textarea")?.readOnly, false, "failed check keeps draft locally editable");
+
+          // Explicit retry after transient failure succeeds, preserving edited
+          // words and requiring an explicit Send click.
+          await renderReceipt("available");
           await React.act(async () => {
             btnNamed(dom.window.document.getElementById("workspace-receipt-unsent-change"), "Check proposal").click();
             await Promise.resolve();
           });
-          assert.equal(receiptReads, readsBeforeOfflineOpen + 1, "explicit Check proposal runs once after recovery");
-          assert.equal(receiptSends, 1, "explicit Check proposal never auto-submits the draft");
+          assert.equal(receiptReads, readsBeforeOfflineOpen + 2);
+          assert.equal(receiptSends, 1, "successful Check proposal never auto-submits");
+          unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
+          assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "successful retry clears prior read error");
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
+          await React.act(async () => {
+            btnNamed(unsentDlg, "Send as a new answer").click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptSends, 2);
+          assert.equal(lastSentWords, "Use 45 seconds");
           dom.window.localStorage.removeItem(receiptKey);
 
           // 8. CheckedFileSourceContent consumes availability directly without

@@ -145204,13 +145204,7 @@ setDraft({ choice, storage, value: saved, check: { state: "unavailable" }, sendi
 return;
 }
 if (draftAvailability === "reconnecting") {
-setDraft({
-choice,
-storage,
-value: saved,
-sending: !1,
-check: { state: "failed", message: "Check the current proposal once Highbay reconnects." }
-});
+setDraft({ choice, storage, value: saved, check: { state: "unchecked" }, sending: !1 });
 return;
 }
 let opened = {
@@ -145365,11 +145359,11 @@ ModalDialog,
 id: draftDialogID,
 open: draft !== void 0,
 title: "Unsent change",
-availability: draft !== void 0 && (draft.check.state === "failed" || draft.check.state === "current" && draft.value.conflict === void 0) ? draftAvailability : void 0,
+availability: draft !== void 0 && (draft.check.state === "unchecked" || draft.check.state === "failed" || draft.check.state === "current" && draft.value.conflict === void 0) ? draftAvailability : void 0,
 onClose: () => setDraft(void 0),
 returnFocusTo: () => receiptHeading.current ?? receiptRef.current,
 footer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime126.jsxs)(import_jsx_runtime126.Fragment, { children: [
-draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", availability: draftAvailability, onClick: (event) => {
+draft.check.state === "unchecked" || draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", availability: draftAvailability, onClick: (event) => {
 event.currentTarget.closest("dialog")?.querySelector("#".concat(draftDialogID, "-close"))?.focus({ preventScroll: !0 }), openDraft(draft.choice, draft.storage, draft.value);
 }, children: "Check proposal" }) : draft.check.state !== "current" ? null : draft.value.conflict !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", onClick: reviewDraftConflict, children: "Review saved answer" }) : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
 Button,
@@ -145392,7 +145386,7 @@ Textarea,
 "aria-label": "Unsent answer",
 value: draft.value.words,
 rows: 3,
-readOnly: draft.check.state !== "current" || draft.sending,
+readOnly: draft.sending || draft.check.state !== "current" && draft.check.state !== "unchecked" && draft.check.state !== "failed",
 "aria-describedby": hasNotice ? "".concat(questionID, "-draft-save") : void 0,
 onChange: (event) => {
 let words = event.currentTarget.value, value = editProposalAnswer(
@@ -145410,7 +145404,7 @@ readError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p"
 draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: draft.error }),
 saveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: saveNotice })
 ] }) : null,
-draft.check.state === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.check.state === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "The current proposal has changed this question." }) : draft.check.state === "current" && draft.value.conflict === void 0 && (hasVisibleWords || attemptedAnswer !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "Sending starts a new design update on the current proposal." }) : null
+draft.check.state === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.check.state === "unchecked" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "Check the current proposal before sending." }) : draft.check.state === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "The current proposal has changed this question." }) : draft.check.state === "current" && draft.value.conflict === void 0 && (hasVisibleWords || attemptedAnswer !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "Sending starts a new design update on the current proposal." }) : null
 ] })
 }
 )

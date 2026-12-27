@@ -202,8 +202,10 @@ export interface ReceiptDraftActions {
 }
 
 // DraftProposalCheck records whether the current proposal still asks the saved question.
+// "unchecked" means the dialog opened while Highbay was reconnecting so no
+// read has been attempted yet; "failed" records a genuine read failure.
 type DraftProposalCheck =
-  | { state: "unavailable" | "checking" | "changed" }
+  | { state: "unavailable" | "unchecked" | "checking" | "changed" }
   | { state: "failed"; message: string }
   | { state: "current"; revision: string };
 
@@ -352,10 +354,7 @@ export function AnswerReceipt({
       return;
     }
     if (draftAvailability === "reconnecting") {
-      setDraft({
-        choice, storage, value: saved, sending: false,
-        check: { state: "failed", message: "Check the current proposal once Highbay reconnects." },
-      });
+      setDraft({ choice, storage, value: saved, check: { state: "unchecked" }, sending: false });
       return;
     }
     const opened: OpenReceiptDraft = { choice, storage, value: saved,
@@ -515,13 +514,13 @@ export function AnswerReceipt({
       ) : null}
       <ModalDialog id={draftDialogID} open={draft !== undefined}
         title="Unsent change"
-        availability={draft !== undefined && (draft.check.state === "failed" ||
+        availability={draft !== undefined && (draft.check.state === "unchecked" || draft.check.state === "failed" ||
           (draft.check.state === "current" && draft.value.conflict === undefined))
           ? draftAvailability : undefined}
         onClose={() => setDraft(undefined)}
         returnFocusTo={() => receiptHeading.current ?? receiptRef.current}
         footer={draft === undefined ? undefined : <>
-          {draft.check.state === "failed" ? (
+          {draft.check.state === "unchecked" || draft.check.state === "failed" ? (
             <Button variant="primary" availability={draftAvailability} onClick={(event) => {
               event.currentTarget.closest("dialog")?.querySelector<HTMLElement>(`#${draftDialogID}-close`)?.focus({ preventScroll: true });
               void openDraft(draft.choice, draft.storage, draft.value);
@@ -543,7 +542,8 @@ export function AnswerReceipt({
           {draft.choice.question === undefined ? null : <p>{draft.choice.question}</p>}
           {shownChoice !== undefined
             ? <p>{submittedAnswerLabel(shownChoice)}</p>
-            : <Textarea aria-label="Unsent answer" value={draft.value.words} rows={3} readOnly={draft.check.state !== "current" || draft.sending}
+            : <Textarea aria-label="Unsent answer" value={draft.value.words} rows={3}
+            readOnly={draft.sending || (draft.check.state !== "current" && draft.check.state !== "unchecked" && draft.check.state !== "failed")}
             aria-describedby={hasNotice ? `${questionID}-draft-save` : undefined}
             onChange={(event) => {
               const words = event.currentTarget.value;
@@ -560,9 +560,10 @@ export function AnswerReceipt({
             </div>
           )}
           {draft.check.state === "checking" ? <p role="status">Checking the current proposal…</p>
-            : draft.check.state === "changed" ? <p>The current proposal has changed this question.</p>
-              : draft.check.state === "current" && draft.value.conflict === undefined && (hasVisibleWords || attemptedAnswer !== undefined)
-                ? <p>Sending starts a new design update on the current proposal.</p> : null}
+            : draft.check.state === "unchecked" ? <p>Check the current proposal before sending.</p>
+              : draft.check.state === "changed" ? <p>The current proposal has changed this question.</p>
+                : draft.check.state === "current" && draft.value.conflict === undefined && (hasVisibleWords || attemptedAnswer !== undefined)
+                  ? <p>Sending starts a new design update on the current proposal.</p> : null}
         </div>}
       </ModalDialog>
     </section>
