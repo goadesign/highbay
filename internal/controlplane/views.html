@@ -13217,6 +13217,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: var(--s4);
     min-inline-size: 0;
+    scroll-margin-top: calc(var(--topbar-h, 56px) + var(--s4));
   }
   .discover-repository {
     display: flex;
@@ -138409,22 +138410,24 @@ renderComposer,
 renderReadiness,
 recoveryOffered
 }) {
-let viewKey = draftKey(scope, "discover-goal"), [goal, setGoal] = (0, import_react74.useState)(
-() => discoverIntent !== void 0 ? { kind: "start" } : parseStoredGoal(storedValue(viewKey))
-), [service, setService] = (0, import_react74.useState)(), [comparison, setComparison] = (0, import_react74.useState)(), container = (0, import_react74.useRef)(null), featureButton = (0, import_react74.useRef)(null), migrationButton = (0, import_react74.useRef)(null), focus2 = (0, import_react74.useRef)(void 0), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", importFixesAvailable = review !== void 0 && review.findings.migration.type === "available", activeImportIntent = discoverIntent === "import-fixes" && importFixesAvailable, staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, currentReviewKey = boundaryReviewKey(review), goalMatchesReview = currentReviewKey !== void 0 && goal.reviewKey === currentReviewKey, view = direct ? "feature" : activeImportIntent ? "migration" : staleImportIntent ? "start" : review !== void 0 ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration" : goal.kind === "feature" && goalMatchesReview ? "feature" : "start" : goal.reviewKey !== void 0 || goal.kind === "migration" && !canOfferMigration ? "start" : goal.kind, previousView = (0, import_react74.useRef)(view), serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", stopped = stoppedCheckName(adoption), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
+let viewKey = draftKey(scope, "discover-goal"), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", importFixesAvailable = review !== void 0 && review.findings.migration.type === "available", currentReviewKey = boundaryReviewKey(review), [goal, setGoal] = (0, import_react74.useState)(
+() => discoverIntent === "import-fixes" ? importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" } : parseStoredGoal(storedValue(viewKey))
+), [syncedIntent, setSyncedIntent] = (0, import_react74.useState)(discoverIntent), [displacedReviewKey, setDisplacedReviewKey] = (0, import_react74.useState)(), [service, setService] = (0, import_react74.useState)(), [comparison, setComparison] = (0, import_react74.useState)(), container = (0, import_react74.useRef)(null), featureButton = (0, import_react74.useRef)(null), migrationButton = (0, import_react74.useRef)(null), focus2 = (0, import_react74.useRef)(void 0), tabLocal = (0, import_react74.useRef)(discoverIntent !== void 0);
+discoverIntent !== void 0 && (tabLocal.current = !0), syncedIntent !== discoverIntent && (setSyncedIntent(discoverIntent), discoverIntent === "import-fixes" && (setGoal(importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" }), setDisplacedReviewKey(void 0)));
+let staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, goalMatchesReview = currentReviewKey !== void 0 && goal.reviewKey === currentReviewKey, view = direct ? "feature" : staleImportIntent ? "start" : review !== void 0 ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration" : goal.kind === "feature" && goalMatchesReview ? "feature" : "start" : goal.reviewKey !== void 0 || goal.kind === "migration" && !canOfferMigration ? "start" : goal.kind, previousView = (0, import_react74.useRef)(view), serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", stopped = stoppedCheckName(adoption), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
 (0, import_react74.useLayoutEffect)(() => {
 let movedFrom = previousView.current;
 if (previousView.current = view, focus2.current !== void 0) {
 view === "start" ? ((focus2.current === "feature" ? featureButton.current : migrationButton.current) ?? featureButton.current)?.focus() : container.current?.querySelector("h1[tabindex='-1']")?.focus(), focus2.current = void 0;
 return;
 }
-movedFrom !== view && view === "start" && (document.activeElement === document.body || document.activeElement === null) && container.current?.querySelector("h1[tabindex='-1']")?.focus();
-}, [view]);
+movedFrom !== "start" && view === "start" && currentReviewKey !== void 0 && (setDisplacedReviewKey(currentReviewKey), container.current?.scrollIntoView?.({ block: "start" }), (document.activeElement === document.body || document.activeElement === null) && container.current?.querySelector("h1[tabindex='-1']")?.focus({ preventScroll: !0 }));
+}, [view, currentReviewKey]);
 function show(next) {
 focus2.current = next === "start" ? view : next;
 let nextGoal = next === "start" ? { kind: "start" } : { kind: next, reviewKey: currentReviewKey };
-if (setGoal(nextGoal), discoverIntent !== void 0) {
-onClearDiscoverIntent?.();
+if (setGoal(nextGoal), setDisplacedReviewKey(void 0), tabLocal.current) {
+discoverIntent !== void 0 && onClearDiscoverIntent?.();
 return;
 }
 saveStoredValue(viewKey, encodeStoredGoal(nextGoal));
@@ -138468,6 +138471,7 @@ commit === void 0 ? "this checkout" : /* @__PURE__ */ (0, import_jsx_runtime101.
 ] }) : null,
 view === "start" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "discover-choices", "aria-label": "Choose how to start", children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h1", { tabIndex: -1, "data-check-destination": review !== void 0 ? "" : void 0, children: review === void 0 ? layoutHeading : "Review service boundary exceptions" }),
+review !== void 0 && displacedReviewKey === currentReviewKey ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "discover-goals-note", role: "status", children: "Check results changed. Review them again." }) : null,
 review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { className: "discover-finding", children: [
 plain ? "Highbay uses a Goa design to generate API code." : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
 "Highbay groups each service\u2019s Goa design with its code.",
