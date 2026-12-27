@@ -5,7 +5,6 @@ package controlplane
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,7 +12,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/repoclass"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -214,7 +212,7 @@ func (c *ControlPlane) claimDesignImports(
 		return errors.Join(err, releaseCheckLock(lock))
 	}
 	checkID := opID
-	if scan.Outcome != importsChecked {
+	if !scan.Outcome.finishedDesignCheck() {
 		if scan.Outcome != needsDesignInventory {
 			c.activeAdoptionBaseline = opID
 			return errors.Join(errors.New("the baseline has no design import scan"), releaseCheckLock(lock))
@@ -386,7 +384,7 @@ func (c *ControlPlane) generateDesignImports(
 	if err != nil {
 		return serviceImportScan{}, "Highbay could not read the saved service check evidence.", err
 	}
-	if scan.Outcome == importsChecked {
+	if scan.Outcome.finishedDesignCheck() {
 		return scan, "", nil
 	}
 	if scan.Generation == nil || scan.Generation.Confirmed {
@@ -413,7 +411,7 @@ func (c *ControlPlane) generateDesignImports(
 	if err != nil {
 		return serviceImportScan{}, prepare, err
 	}
-	generated, err := c.evaluator.GenerateRepositoryWithScratch(ctx, lock.Name(), root, designeval.ModuleSnapshot{
+	raw, err := c.evaluator.GenerateRepositoryInventory(ctx, lock.Name(), root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	if err != nil {
@@ -423,10 +421,8 @@ func (c *ControlPlane) generateDesignImports(
 		}
 		return serviceImportScan{}, message, err
 	}
-	raw, ok := generated[importguard.InventoryPath]
-	if !ok {
-		message := "Generation finished without a service inventory. Check the system diagram and service declarations."
-		return serviceImportScan{}, message, fmt.Errorf("the committed design did not generate %s", importguard.InventoryPath)
+	if raw == nil {
+		return serviceImportScan{Outcome: noServiceBoundaries}, "", nil
 	}
 	scan, err = checkServiceSources(ctx, snapshot, raw)
 	if err != nil {

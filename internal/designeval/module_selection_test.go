@@ -89,10 +89,10 @@ func TestPrepareHarnessScopesBothModuleLists(t *testing.T) {
 			require.NoError(t, err)
 			input := harnessTarget{module: target, moduleDir: "target", contractPatterns: []string{"./design/...", "./diagram/..."}}
 			prepared, err := prepareHarnessModule(t.Context(), goCommand{bin: filepath.Join(runtime.GOROOT(), "bin", "go")},
-				buildDir, logDir, input, evalMod, func(loaded designLoad) map[string]string {
+				buildDir, logDir, input, evalMod, func(loaded designLoad) (map[string]string, error) {
 					assert.True(t, loaded.modules[diagram])
 					return map[string]string{"main.go": fmt.Sprintf("package main\nimport ( _ %q; _ %q; _ %q )\nfunc main() {}\n",
-						targetPath+"/design", harnessGoaModule, harnessGoaAIModule)}
+						targetPath+"/design", harnessGoaModule, harnessGoaAIModule)}, nil
 				}, true)
 			if test.raisesCore {
 				require.ErrorContains(t, err, harnessGoaModule+": target selects "+goaVersion+", evaluator build selects v3.37.0")
@@ -180,9 +180,9 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 			input := harnessTarget{module: target, moduleDir: moduleDir, suiteParent: parent, agreedDeps: agreed,
 				contractPatterns: []string{parent + "/design/...", parent + "/diagram/..."}}
 			prepared, err := prepareHarnessModule(t.Context(), goCommand{bin: filepath.Join(runtime.GOROOT(), "bin", "go")},
-				buildDir, logDir, input, evalMod, func(designLoad) map[string]string {
+				buildDir, logDir, input, evalMod, func(designLoad) (map[string]string, error) {
 					return map[string]string{"main.go": fmt.Sprintf("package main\nimport ( _ %q; _ %q; _ %q )\nfunc main() {}\n",
-						suite+"/design", harnessGoaModule, harnessGoaAIModule)}
+						suite+"/design", harnessGoaModule, harnessGoaAIModule)}, nil
 				}, true)
 			switch {
 			case test.changed:

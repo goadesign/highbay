@@ -21,13 +21,15 @@ func (saved savedAdoption) needsImportScan() bool {
 			saved.ServiceImports != nil && saved.ServiceImports.Migration.Kind() == "")
 }
 
-// needsStaticScan also reclassifies the old no-inventory result for Goa modules.
-// A new scan records whether the owner needs to start a check of the design.
+// needsStaticScan reclassifies previous Goa checks that could not establish
+// whether modular services had a linked Model. It uses the exact tested commit
+// and never evaluates the design. Remove the old outcomes once no supported
+// upgrade can reopen a baseline saved by those writers.
 func (outcome importScanOutcome) needsStaticScan(class repoclass.Class) bool {
 	switch outcome {
-	case legacyNoImportInventory:
+	case legacyNoImportInventory, legacyNoServiceDesign:
 		return class.IsGoa()
-	case importsChecked, noServiceDesign, needsDesignInventory:
+	case importsChecked, noServiceBoundaries, needsDesignInventory:
 		return false
 	default:
 		return true

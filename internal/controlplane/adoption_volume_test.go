@@ -63,7 +63,7 @@ func TestAdoptionReopensOnRenumberedVolume(t *testing.T) {
 					Volume string `json:"volume_id,omitempty"`
 				} `json:"baseline_target"`
 			}{
-				Scan: noServiceDesign,
+				Scan: noServiceBoundaries,
 				Baseline: &genhighbay.BaselineCheck{
 					OpID: opID, Commit: live.Commit, ModulePath: live.Module, State: tc.state,
 				},

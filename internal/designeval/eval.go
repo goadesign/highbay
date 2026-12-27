@@ -282,7 +282,7 @@ type (
 
 	// harnessProgram returns the main package files by name for the target's
 	// loaded module set, with {{DESIGN_IMPORT}} and {{GEN_IMPORT}} placeholders.
-	harnessProgram func(loaded designLoad) map[string]string
+	harnessProgram func(loaded designLoad) (map[string]string, error)
 
 	// Evaluator evaluates design snapshots for one owner, such as a
 	// ControlPlane or one `highbay preview` or `highbay diff` command. Its
@@ -508,8 +508,8 @@ func evaluateWithMatrix(
 ) (evaluatedDesign, map[string]string, error) {
 	var res evaluatedDesign
 	deps, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
-		func(loaded designLoad) map[string]string {
-			return evaluateProgram(loaded, requireSystemMatrix)
+		func(loaded designLoad) (map[string]string, error) {
+			return evaluateProgram(loaded, requireSystemMatrix), nil
 		},
 		programExecution{
 			requireSystemMatrix: requireSystemMatrix,

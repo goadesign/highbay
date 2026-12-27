@@ -50,8 +50,11 @@ const (
 	importReportFile = "service-imports.log"
 	// legacyNoImportInventory did not distinguish a missing design from an unindexed one.
 	legacyNoImportInventory importScanOutcome = "no_inventory"
-	// noServiceDesign means no inventory or C4 service design was present.
-	noServiceDesign importScanOutcome = "no_service_design"
+	// legacyNoServiceDesign inferred absence from the old diagram directory check.
+	legacyNoServiceDesign importScanOutcome = "no_service_design"
+	// noServiceBoundaries records a non-modular design or an authorized check
+	// that found no Model bindings to modular services in the checked commit.
+	noServiceBoundaries importScanOutcome = "no_service_boundaries"
 	// needsDesignInventory requires an owner's Start before the generator runs.
 	needsDesignInventory importScanOutcome = "needs_design"
 	// importsChecked includes a completed scan with zero findings.
@@ -84,26 +87,29 @@ func captureServiceImports(ctx context.Context, source string, evidence *os.Root
 func scanServiceImports(ctx context.Context, snapshot string) (serviceImportScan, error) {
 	raw, found, err := readNoFollow(snapshot, importguard.InventoryPath)
 	if errors.Is(err, os.ErrNotExist) || (err == nil && !found) {
-		// The same design roots determine whether generation can supply
-		// service ownership. Nothing from this module runs during a test check.
-		info, err := os.Lstat(filepath.Join(snapshot, "diagram"))
+		// Modular service sources need the authorized design check. A
+		// missing diagram directory does not rule out linked Model code.
+		info, err := os.Lstat(filepath.Join(snapshot, "services"))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return serviceImportScan{}, err
+		}
+		if err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return serviceImportScan{}, errors.New("the services directory is a symbolic link")
 		}
 		if err == nil && info.IsDir() {
 			root, err := os.OpenRoot(snapshot)
 			if err != nil {
 				return serviceImportScan{}, err
 			}
-			files, _, err := designeval.ReadSystemDesignFromRoot(root)
+			modular, err := designeval.HasModularServiceDesignFromRoot(root)
 			if err := errors.Join(err, root.Close()); err != nil {
 				return serviceImportScan{}, err
 			}
-			if (designeval.ModuleSnapshot{Files: files}).HasC4ServiceDesign() {
+			if modular {
 				return serviceImportScan{Outcome: needsDesignInventory}, nil
 			}
 		}
-		return serviceImportScan{Outcome: noServiceDesign}, nil
+		return serviceImportScan{Outcome: noServiceBoundaries}, nil
 	}
 	if err != nil {
 		return serviceImportScan{}, fmt.Errorf("read %s: %w", importguard.InventoryPath, err)
@@ -157,12 +163,18 @@ func readServiceImportsAt(fd int) (serviceImportScan, error) {
 	switch scan.Outcome {
 	case importsChecked:
 		return scan, nil
-	case legacyNoImportInventory, noServiceDesign, needsDesignInventory:
+	case legacyNoImportInventory, legacyNoServiceDesign, noServiceBoundaries, needsDesignInventory:
 		if len(scan.Findings) == 0 {
 			return scan, nil
 		}
 	}
 	return serviceImportScan{}, errors.New("saved service import evidence has an invalid outcome")
+}
+
+// finishedDesignCheck reports whether the operation already saved its result.
+// A restart can publish it without evaluating the design again.
+func (outcome importScanOutcome) finishedDesignCheck() bool {
+	return outcome == importsChecked || outcome == noServiceBoundaries
 }
 
 // saveLocked persists scan in the exact operation directory the caller holds.
