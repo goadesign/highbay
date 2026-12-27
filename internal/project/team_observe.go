@@ -235,7 +235,7 @@ func (o *teamObservation) managedTerminalNeedsCheck(binding managedTerminalBindi
 		return false
 	}
 	terminal, ok := o.terminals[binding.address]
-	return !ok || terminalProgramEnded(terminal.Terminal) || (!binding.detached && !binding.matches(terminal.Labels, project))
+	return !ok || terminal.State == hc.StateFinished || (!binding.detached && !binding.matches(terminal.Labels, project))
 }
 
 // chorusRead records the outcome of a Chorus read. A nil view leaves prior
@@ -380,7 +380,7 @@ func (o *teamObservation) observeRole(
 	var live []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive && (role.Role != "skeptic" || !terminalProgramEnded(terminal.Terminal)) {
+		if terminal.State == hc.StateLive {
 			live = append(live, terminal)
 		}
 	}
@@ -880,14 +880,8 @@ func terminalState(
 	now time.Time, terminal observedTerminal, shell string,
 ) (state, attention string, since time.Time) {
 	switch {
-	case terminal.Reason == "spawn_pending":
+	case terminal.ProgramStarting():
 		return "starting", "none", time.Time{}
-	case terminal.PID == 0 && terminal.Reason != "":
-		// A kept terminal can outlive its program and its last status.
-		if terminalProgramFailed(terminal.Terminal) {
-			return "error", "none", time.Time{}
-		}
-		return "ended", "none", time.Time{}
 	case !hc.RoleRunning(terminal.Terminal, shell):
 		// The agent exited and left its terminal at a shell prompt.
 		return "ended", "none", time.Time{}
@@ -919,8 +913,8 @@ func terminalState(
 	return "unknown", "none", time.Time{}
 }
 
-// terminalProgramFailed recognizes an abnormal exit even when Herdr knows
-// only why the program was lost and cannot supply its exit code.
+// terminalProgramFailed recognizes an abnormal end even when Herdr has
+// only a reason and cannot supply an exit code.
 func terminalProgramFailed(terminal hc.Terminal) bool {
 	return terminal.ExitCode != nil && *terminal.ExitCode != 0 || terminal.Signal != nil ||
 		terminal.Reason == "signaled" || terminal.Reason == "holder_lost"
@@ -930,7 +924,7 @@ func terminalProgramFailed(terminal hc.Terminal) bool {
 // window without ever reporting status so the workspace can show the gap.
 func silentAgentTerminal(terminal hc.Terminal, shell string, now time.Time) bool {
 	if terminal.Reported || terminal.Status != nil || terminal.CreatedMS == 0 ||
-		terminal.Reason == "spawn_pending" || terminal.PID == 0 && terminal.Reason != "" ||
+		terminal.ProgramStarting() ||
 		!hc.RoleRunning(terminal, shell) {
 		return false
 	}

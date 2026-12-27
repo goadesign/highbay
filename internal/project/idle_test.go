@@ -179,6 +179,14 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 		synctest.Wait()
 		require.NoError(t, ctx.Err(), "a live managed terminal without a known foreground may be running an agent")
 
+		server.team.observed.applyTerminals(hc.Event{
+			Terminal: managed.Address, Change: hc.Lost{End: hc.CloseReason{Reason: "holder_lost"}},
+		}, state.Record.ID)
+		time.Sleep(idleWorkRecheck)
+		synctest.Wait()
+		require.NoError(t, ctx.Err(), "Core may still resume the managed program")
+
+		managed.PID = 42
 		managed.Foreground = &hc.Foreground{Argv: []string{"/bin/zsh"}}
 		server.team.observed.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{managed, attached}}, state.Record.ID)
 		server.team.Lock()

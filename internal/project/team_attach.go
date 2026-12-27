@@ -31,8 +31,8 @@ const ProgramHeader = "X-Highbay-Program"
 // inventory shows no Architect running or starting. If Core is unreachable,
 // this attach is available only without a saved managed terminal. A refusal
 // preserves the current Architect's terminal and credential. After a
-// successful attach, any pane Core kept after the previous program exited
-// stays open and loses its old role labels.
+// successful attach, the former Architect's idle shell stays open and loses
+// its old role labels.
 //
 // The attach is committed when the program is saved in the project's managed
 // agent sessions. Every refusal comes before that save, or from a save that
@@ -66,6 +66,10 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 		var managed bool
 		var err error
 		if terminal, managed, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
+			var recovering *occupiedRoleStart
+			if errors.As(err, &recovering) {
+				return nil, guideRecovering()
+			}
 			return nil, teamUnavailable(ctx, "label_guide", "hc")
 		}
 		if managed {
@@ -105,7 +109,7 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 		span.SetStatus(codes.Error, "the attached program was saved but its folder could not be synced")
 	}
 	if !attached {
-		s.forgetEndedGuideTerminals(ctx)
+		s.releaseInactiveGuideTerminals(ctx)
 	}
 	if newProgram {
 		s.team.observed.clearWorkerActivity(teamRole{Role: "guide", Handle: handle})
@@ -134,13 +138,24 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, guide teamRole) 
 		if terminal.State != hc.StateLive && terminal.State != hc.StateFinished {
 			return teamUnavailable(ctx, "check_guide_terminal", "hc")
 		}
-		if running, _ := roleTerminalProgram(terminal, s.team.dependencies.Shell); running {
+		if terminal.ProgramRecovering() {
+			return guideRecovering()
+		}
+		if hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 			return genproject.MakeArchitectActive(errors.New(
 				"The Architect is already running in Highbay. Continue with it in Project channel.",
 			))
 		}
 	}
 	return nil
+}
+
+// guideRecovering tells an incoming session to wait for Core to finish
+// restoring the previous Architect's pane.
+func guideRecovering() error {
+	return genproject.MakeArchitectActive(errors.New(
+		"Herdr is restoring the Architect's terminal. Wait for it to recover before attaching another session.",
+	))
 }
 
 // validProgramID accepts what attach_guide's program_id pattern accepts:
@@ -206,6 +221,9 @@ func (s *Server) labelGuideTerminal(
 		// None, or several that cannot be told apart: label nothing.
 		return "", false, nil
 	}
+	if found[0].ProgramRecovering() {
+		return "", false, &occupiedRoleStart{availability: "running"}
+	}
 	// The session's own terminal is kept: a guide Highbay started calls
 	// this from inside the terminal that already stands for the guide.
 	if err := s.replaceWorkerTerminals(ctx, client, record, guide, found[0].Address); err != nil {
@@ -223,11 +241,10 @@ func (s *Server) labelGuideTerminal(
 	return terminal.Address, terminal.Labels[labelManaged] == "true", nil
 }
 
-// forgetEndedGuideTerminals releases the prior guide's ended terminal after
-// an outside attachment is saved. Kept panes stay open with unrelated
-// labels intact. Finished managed records can be removed. Cleanup is best
-// effort, so the next start or attach can retry after a Core failure.
-func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
+// releaseInactiveGuideTerminals releases the previous guide's role labels
+// after an outside attachment is saved. Idle shells stay open with their
+// unrelated labels intact. Finished managed records can be removed.
+func (s *Server) releaseInactiveGuideTerminals(ctx context.Context) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return
@@ -240,7 +257,7 @@ func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
 	guide := s.guide(record, roles)
 	for _, terminal := range terminals {
 		finished := terminal.State == hc.StateFinished
-		if !finished && (terminal.State != hc.StateLive || !terminalProgramEnded(terminal)) {
+		if !finished && (terminal.State != hc.StateLive || hc.RoleRunning(terminal, s.team.dependencies.Shell)) {
 			continue
 		}
 		if finished && terminal.Labels[labelManaged] == "true" {

@@ -96,9 +96,12 @@ func TestArchitectAttachIsCommittedWhenItsProgramIsSaved(t *testing.T) {
 
 	// A new program whose save cannot replace the sessions file attaches
 	// nothing. The prior program stays attached and the pane keeps its labels.
-	kept := hc.Terminal{Address: "kept", State: hc.StateLive, Reason: "exited", Labels: map[string]string{
-		labelProject: state.Record.ID, labelRole: "guide", labelManaged: "true", "user.workspace": "planning",
-	}}
+	kept := hc.Terminal{
+		Address: "kept", State: hc.StateLive, PID: 42, Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+		Labels: map[string]string{
+			labelProject: state.Record.ID, labelRole: "guide", labelManaged: "true", "user.workspace": "planning",
+		},
+	}
 	fakes.core.add(kept)
 	sessions, err := os.ReadFile(sessionsFile)
 	require.NoError(t, err)

@@ -53,7 +53,7 @@ func (s *Server) liveRoleAvailability(
 			if err != nil && !errors.Is(err, hc.ErrNotFound) {
 				return "unknown", userTeamError(teamUnavailable(ctx, "observe_skeptic", "hc"))
 			}
-			ended = errors.Is(err, hc.ErrNotFound) || terminalProgramEnded(bound)
+			ended = errors.Is(err, hc.ErrNotFound) || bound.State == hc.StateFinished
 			if !ended {
 				role.ManagedStopped = false
 			} else {
@@ -206,9 +206,8 @@ func roleTerminalAvailability(
 	var sawTerminal, managedRunning, managedEnded bool
 	for terminal := range terminals {
 		sawTerminal = true
-		running, ended := roleTerminalProgram(terminal, shell)
-		if !running {
-			managedEnded = managedEnded || (ended &&
+		if !hc.RoleRunning(terminal, shell) {
+			managedEnded = managedEnded || (terminal.State == hc.StateFinished &&
 				(terminal.Address == role.ManagedTerminal || terminal.Address == role.ReleasedReviewerTerminal))
 			continue
 		}
@@ -224,22 +223,6 @@ func roleTerminalAvailability(
 		return "stopped", managedEnded
 	}
 	return "unknown", false
-}
-
-// roleTerminalProgram distinguishes an ended program from an idle shell.
-// Core can still be starting the program when there is no foreground yet.
-func roleTerminalProgram(terminal hc.Terminal, shell string) (running, ended bool) {
-	if terminalProgramEnded(terminal) {
-		return false, true
-	}
-	return terminal.Reason == "spawn_pending" || hc.RoleRunning(terminal, shell), false
-}
-
-// terminalProgramEnded recognizes Core's finished record or the exit reason
-// of a kept terminal whose program ended.
-func terminalProgramEnded(terminal hc.Terminal) bool {
-	return terminal.State == hc.StateFinished ||
-		(terminal.Reason != "" && terminal.Reason != "spawn_pending" && terminal.PID == 0)
 }
 
 // reviewerAvailability lets a verified stop or a previously unregistered

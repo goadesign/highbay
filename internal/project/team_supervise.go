@@ -195,7 +195,7 @@ func (s *Server) subscribeTerminals(ctx context.Context, project string, changed
 // delivered by the terminal subscription.
 func (s *Server) reconcileManagedTerminalEvent(ctx context.Context, event hc.Event, project string) {
 	switch change := event.Change.(type) {
-	case hc.Finished, hc.Removed, hc.Lost:
+	case hc.Finished, hc.Removed:
 		s.recordObservedTerminalEnd(ctx, event.Terminal)
 	case hc.LabelsChanged:
 		for _, binding := range s.state.trackedTerminalBindings() {
@@ -238,7 +238,7 @@ func (s *Server) reconcileManagedTerminalInventory(ctx context.Context) {
 			teamOutage(ctx, "highbay.team.check_managed_terminal", "hc", err)
 			continue
 		}
-		if err != nil || terminalProgramEnded(terminal) {
+		if err != nil || terminal.State == hc.StateFinished {
 			s.recordObservedTerminalEnd(ctx, binding.address)
 		} else if !binding.detached && !binding.matches(terminal.Labels, project) {
 			s.recordObservedTerminalRelease(ctx, binding.address)

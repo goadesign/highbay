@@ -88,7 +88,7 @@ func (s *Server) releaseStoppedRoleTerminals(
 			return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 		}
 		if managed {
-			if terminalProgramEnded(terminal) || errors.Is(err, hc.ErrNotFound) {
+			if finished || errors.Is(err, hc.ErrNotFound) {
 				err = s.state.confirmManagedTerminalEnded(terminal.Address)
 			} else {
 				err = s.state.releaseManagedTerminal(terminal.Address)
@@ -132,7 +132,7 @@ func (s *Server) saveRoleLaunch(
 // available and removes only finished records owned by Highbay.
 func removeFinishedReviewerTerminals(ctx context.Context, client TeamTerminals, terminals []hc.Terminal) error {
 	for _, terminal := range terminals {
-		if !terminalProgramEnded(terminal) {
+		if terminal.State != hc.StateFinished {
 			return reviewerConnectionConflict()
 		}
 	}
