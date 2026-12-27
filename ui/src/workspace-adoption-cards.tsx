@@ -546,20 +546,20 @@ export function WorkspaceBriefStage({
   const start = startState(requestActions, changeID);
   const migrationForBrief = migration?.feature_change_id === changeID ? migration : undefined;
   const checkAdoption = workspaceAdoption ?? migrationForBrief?.recovery;
-  const scopeRecheck = brief.action === "start" ? brief.scope_recheck : undefined;
+  const scopeRecheck = brief.actions.start ? brief.scope_recheck : undefined;
   const postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== undefined;
   const migrationRestart = migrationForBrief?.state === "restart";
   const currentCommit = postMigrationReady ? migrationForBrief.feature_commit
     : scopeRecheck?.commit ?? checkAdoption?.repository.commit ??
       (migrationRestart ? migrationForBrief.checkout_commit : undefined);
   const serviceStep = serviceCheckStep(checkAdoption, migrationForBrief);
-  const savedProgress: SavedBriefProgress | undefined = brief.action === "plan"
-    ? "plan" : brief.action === "start" ? "start" : undefined;
+  const savedProgress: SavedBriefProgress | undefined = brief.actions.plan
+    ? "plan" : brief.actions.start ? "start" : undefined;
   const canStartSaved = savedProgress === "start" && currentCommit !== undefined;
   const canPlanSaved = savedProgress === "plan" && currentCommit !== undefined;
   // Continue names the saved commit whose checks passed. A feature behind its
   // migration continues from the migration's card instead.
-  const continueCommit = brief.action !== "continue" ? undefined : brief.delivery?.commit;
+  const continueCommit = brief.actions.notice !== "continue" ? undefined : brief.delivery?.commit;
   const offersImportReview = scopeRecheck !== undefined ? false : migrationForBrief === undefined
     ? checkAdoption?.next_action === "review_service_imports"
     : migrationOffersImportReview(migrationForBrief);
@@ -624,7 +624,7 @@ export function WorkspaceBriefStage({
   const openRequest: OpenRequestCheck | undefined = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : undefined;
   const delivery = brief.delivery;
   // A current-commit plan explains that testing alone doesn't start design even
-  // when Start is also offered on the same screen; brief.action === "none" gates
+  // when Start is also offered on the same screen; offering nothing gates
   // only the queued pass promise (where Start is absent because design is queued).
   const currentCommitDelivery = migrationForBrief === undefined && delivery !== undefined &&
     currentCommit !== undefined && delivery.commit === currentCommit ? delivery : undefined;
@@ -633,7 +633,8 @@ export function WorkspaceBriefStage({
       ? canStartSaved
         ? "Runs your tests locally without starting design."
         : "Runs your tests locally. Once checks pass, you choose when to start design."
-      : brief.action === "none" && currentCommitDelivery.state === "queued"
+      : !brief.actions.start && !brief.actions.plan && brief.actions.notice === "none" &&
+          currentCommitDelivery.state === "queued"
         ? "Runs your tests locally. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
         : undefined;
   const showAdoptionPanel = checkAdoption !== undefined && !isUnblockedNewWorkspace(checkAdoption);
@@ -812,7 +813,7 @@ export function WorkspaceProposalCommitStart({
   if (currentCommit === undefined) return null;
   const isConfirmed = snapshot.subject_kind === "confirmed";
   if (!isConfirmed && snapshot.subject_kind !== "proposal") return null;
-  const canStart = brief.action === "start";
+  const canStart = brief.actions.start;
   const designCommit = snapshot.repository_document_commit;
   const differentCommit = designCommit !== undefined && designCommit !== currentCommit;
   const setupStep = canStart || designCommit === undefined || firstUseBuildAdmitted(workspaceAdoption)

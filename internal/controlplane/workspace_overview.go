@@ -92,7 +92,7 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			}
 			continue
 		}
-		action := genhighbay.BriefAction("none")
+		action := briefAction("none")
 		if brief, found := saved[row.ChangeID]; found && err == nil && c.initPhase.Load() == nil {
 			var migration *genhighbay.RepositoryMigration
 			if overview.Migration != nil && overview.Migration.FeatureChangeID != nil && *overview.Migration.FeatureChangeID == row.ChangeID {
@@ -100,7 +100,7 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			}
 			action = c.briefNextAction(brief, reading, migration)
 		}
-		row.Action = &action
+		row.Actions = action.actions()
 	}
 	return overview, err
 }
@@ -114,9 +114,7 @@ func (c *ControlPlane) addProposalStart(row *genhighbay.WorkspaceChange, reading
 		return err
 	}
 	row.Delivery = brief.deliveryResult()
-	if action := c.cardStartAction(brief, reading); action == "start" {
-		row.Action = &action
-	}
+	row.Actions = c.cardStartAction(brief, reading).actions()
 	return nil
 }
 
@@ -172,6 +170,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	for _, brief := range list.Designing {
 		overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
 			ChangeID: brief.ChangeID, Summary: brief.Summary, State: stages[brief.ChangeID], Delivery: brief.Delivery,
+			Actions: briefAction("none").actions(),
 		})
 	}
 
@@ -190,7 +189,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		if latest.Status == StatusNeedsConfirmation {
 			row := &genhighbay.WorkspaceChange{
 				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
-				RequestRevision: new(latest.RequestRevision),
+				RequestRevision: new(latest.RequestRevision), Actions: briefAction("none").actions(),
 			}
 			if record.proposalDeferred() {
 				row.Deferral = &genhighbay.ProposalDeferral{QuestionKeys: []string{}}

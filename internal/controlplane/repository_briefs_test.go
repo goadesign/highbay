@@ -147,7 +147,7 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, waiting.Delivery)
 	assert.EqualValues(t, "queued", waiting.Delivery.State, "the Start on the earlier folder authorizes nothing here")
-	assert.EqualValues(t, "start", waiting.Action)
+	assert.Equal(t, "start", offeredActions(waiting.Actions))
 	assert.Equal(t, "Add a readiness endpoint.", waiting.Brief)
 
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
@@ -294,7 +294,7 @@ var _ = Service("shop", func() {})
 		require.NoError(t, err)
 		assert.EqualValues(t, 1, inspections.Load()-before,
 			"the submit admits its baseline and answers from the same reading")
-		assert.EqualValues(t, "none", saved.Action, "the response offers no step while its baseline runs")
+		assert.Equal(t, "none", offeredActions(saved.Actions), "the response offers no step while its baseline runs")
 		reading, err := cp.readWorkspaceAdoption(user)
 		adoption := reading.adoption
 		require.NoError(t, err)
@@ -488,8 +488,8 @@ var _ = Service("shop", func() {})
 		require.NoError(t, err)
 		require.NotNil(t, concurrent)
 		assert.Equal(t, concurrent.ChangeID, saved.ChangeID)
-		assert.EqualValues(t, "none", concurrent.Action, "the concurrent save answers from its own reading")
-		assert.EqualValues(t, "start", saved.Action, "the later answer offers the request on the moved checkout")
+		assert.Equal(t, "none", offeredActions(concurrent.Actions), "the concurrent save answers from its own reading")
+		assert.Equal(t, "start", offeredActions(saved.Actions), "the later answer offers the request on the moved checkout")
 	})
 
 	t.Run("a request saved before a restart starts its baseline after one inspection", func(t *testing.T) {
@@ -906,13 +906,13 @@ var _ = Service("shop", func() {})
 		first, err := cp.StartRepositoryBrief(user, request(commit))
 		require.NoError(t, err)
 		cp.work.wait(checkWork)
-		require.EqualValues(t, "none", first.Action, "a server without a check runner only saves the request")
+		require.Equal(t, "none", offeredActions(first.Actions), "a server without a check runner only saves the request")
 		adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Move on")
 		before := inspections.Load()
 		replay, err := cp.StartRepositoryBrief(user, request(commit))
 		require.NoError(t, err)
 		assert.Equal(t, first.ChangeID, replay.ChangeID)
-		assert.EqualValues(t, "start", replay.Action, "the replay offers to start the request on the new commit")
+		assert.Equal(t, "start", offeredActions(replay.Actions), "the replay offers to start the request on the new commit")
 		assert.EqualValues(t, 1, inspections.Load()-before, "the replay reads the checkout once, for its reply")
 	})
 
@@ -1174,9 +1174,9 @@ var _ = Service("shop", func() {})
 				reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 				require.NoError(t, err)
 				if !tc.toldToWait {
-					require.EqualValues(t, "none", reopened.Action, "the Architect's next read reports the passed checks")
+					require.Equal(t, "none", offeredActions(reopened.Actions), "the Architect's next read reports the passed checks")
 				} else {
-					require.EqualValues(t, "continue", reopened.Action)
+					require.Equal(t, "continue", offeredActions(reopened.Actions))
 					require.NoError(t, cp.ContinueRepositoryDesign(user, &genhighbay.ContinueRepositoryDesignPayload{
 						ChangeID: saved.ChangeID, Commit: original.Commit,
 					}))
@@ -1209,7 +1209,7 @@ var _ = Service("shop", func() {})
 				firstAgain, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 				require.NoError(t, err)
 				assert.EqualValues(t, "sent", firstAgain.Delivery.State)
-				assert.EqualValues(t, "start", firstAgain.Action, "the person restarts it on the current commit")
+				assert.Equal(t, "start", offeredActions(firstAgain.Actions), "the person restarts it on the current commit")
 				fixture := team.Service.(*teamServiceFixture)
 				fixture.mu.Lock()
 				assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+saved.ChangeID))
@@ -1319,7 +1319,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, first.Delivery)
 	assert.Equal(t, "queued", first.Delivery.State)
-	assert.Equal(t, genhighbay.BriefAction("none"), first.Action)
+	assert.Equal(t, "none", offeredActions(first.Actions))
 	select {
 	case <-checkStarted:
 	case <-time.After(15 * time.Second):
@@ -1419,7 +1419,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	pending, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: attached.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, pending.ArchitectReadAt)
-	assert.Equal(t, genhighbay.BriefAction("start"), pending.Action)
+	assert.Equal(t, "start", offeredActions(pending.Actions))
 	scoped, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
 		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
@@ -1478,7 +1478,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	told.State = "sent"
 	assert.Equal(t, stale.ChangeID, replay.ChangeID)
 	assert.Equal(t, &told, replay.Delivery)
-	assert.Equal(t, genhighbay.BriefAction("start"), replay.Action)
+	assert.Equal(t, "start", offeredActions(replay.Actions))
 	work, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, work, "an earlier request bound to an old commit cannot take the next launch")
@@ -1574,7 +1574,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	saved, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: unsent.ChangeID})
 	require.NoError(t, err)
 	require.Equal(t, "retry", saved.Delivery.State)
-	require.Equal(t, genhighbay.BriefAction("retry"), saved.Action)
+	require.Equal(t, "retry", offeredActions(saved.Actions))
 	waited, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: behind.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, "sent", waited.Delivery.State, "a request still queued at the stop is delivered after the restart")
@@ -1582,7 +1582,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Show the release notes.", kept.Brief)
 	assert.Equal(t, "queued", kept.Delivery.State, "a Start without a folder authorizes no checks after the restart")
-	assert.Equal(t, genhighbay.BriefAction("start"), kept.Action)
+	assert.Equal(t, "start", offeredActions(kept.Actions))
 	fixture.mu.Lock()
 	assert.Zero(t, slicesCount(fixture.calls, "wake:"+unsent.ChangeID))
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+behind.ChangeID))
@@ -1606,7 +1606,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		name, state, next, resume string
 		commit                    genhighbay.RepositoryCommit
 		read, answered            bool
-		action                    genhighbay.BriefAction
+		action                    briefAction
 		refusal                   string
 		// stopping names the checkout's check the owner is stopping.
 		stopping string
@@ -1702,7 +1702,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 	for _, tc := range []struct {
 		next   genhighbay.WorkspaceNextAction
 		state  string
-		action genhighbay.BriefAction
+		action briefAction
 	}{
 		{"check_design_dependencies", "waiting_for_baseline", "start"},
 		{"retry_design_dependencies", "waiting_for_baseline", "start"},
@@ -1717,7 +1717,30 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		firstUse := cp.briefNextAction(held, adoptionReading{adoption: checks, checkout: checkout}, card)
 		recovering := &genhighbay.RepositoryMigration{State: tc.state, Recovery: checks}
 		landed := cp.briefNextAction(held, adoptionReading{established: true, checkout: checkout}, recovering)
-		assert.Equal(t, [2]genhighbay.BriefAction{tc.action, tc.action}, [2]genhighbay.BriefAction{firstUse, landed},
+		assert.Equal(t, [2]briefAction{tc.action, tc.action}, [2]briefAction{firstUse, landed},
 			"held feature at %s on %s", tc.next, tc.state)
 	}
+}
+
+// offeredActions names what actions offer, as the tests compare it: "start",
+// "plan" and a notice to send, in that order and joined by "+", or "none"
+// when nothing is offered.
+func offeredActions(actions *genhighbay.BriefActions) string {
+	if actions == nil {
+		return "absent"
+	}
+	var offered []string
+	if actions.Start {
+		offered = append(offered, "start")
+	}
+	if actions.Plan {
+		offered = append(offered, "plan")
+	}
+	if actions.Notice != "none" {
+		offered = append(offered, string(actions.Notice))
+	}
+	if len(offered) == 0 {
+		return "none"
+	}
+	return strings.Join(offered, "+")
 }

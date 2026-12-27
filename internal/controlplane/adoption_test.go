@@ -553,7 +553,7 @@ func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
 	assert.Contains(t, view.Designing, &genhighbay.WorkspaceChange{
 		ChangeID: intent.ChangeID, Summary: intent.Summary, State: "proposal",
-		RequestRevision: new(intent.RequestRevision), Action: new(genhighbay.BriefAction("start")),
+		RequestRevision: new(intent.RequestRevision), Actions: &genhighbay.BriefActions{Start: true, Notice: "none"},
 	}, "the proposal drafted in the empty folder needs the person's Start on the existing app's commit")
 	_, err = cp.UpdateDraft(guide)
 	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit: its project checks have not passed")

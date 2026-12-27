@@ -797,7 +797,10 @@ paths:
                                     layout_version: Magnam qui libero.
                                     verified: true
                                 designing:
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -822,7 +825,10 @@ paths:
                                             kind: reconnect
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -8794,7 +8800,10 @@ paths:
                                     layout_version: Magnam qui libero.
                                     verified: true
                                 designing:
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -8819,7 +8828,10 @@ paths:
                                             kind: reconnect
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -14363,7 +14375,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "1990-08-12T23:23:18Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -14558,7 +14573,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "1972-08-09T15:24:38Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -30921,7 +30939,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "1998-06-26T16:37:37Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -31136,7 +31157,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "2002-09-20T17:38:19Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -35748,7 +35772,10 @@ paths:
                                     layout_version: Magnam qui libero.
                                     verified: true
                                 designing:
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -35773,7 +35800,10 @@ paths:
                                             kind: reconnect
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -40363,16 +40393,28 @@ components:
             required:
                 - branch
                 - head_commit
-        BriefAction:
-            type: string
-            description: The next action the owner can take. Start selects scope for a current commit; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.
-            example: start
-            enum:
+        BriefActions:
+            type: object
+            properties:
+                notice:
+                    $ref: '#/components/schemas/BriefNoticeAction'
+                plan:
+                    type: boolean
+                    description: True when the owner can let the Architect record the scope and outcomes on the current commit while its tests fail. Planning runs nothing, and a request already started keeps that start.
+                    example: true
+                start:
+                    type: boolean
+                    description: 'True when the owner can start the request: on first use it runs the request''s checks and design on the current commit with the chosen scope; after the project''s first merge it sends a request saved or planned before then, with the choices scope_recheck names.'
+                    example: false
+            description: What the owner can do now with a saved request, as its page and its Work row offer it. A request with nothing to offer has start and plan false and notice none.
+            example:
+                notice: continue
+                plan: true
+                start: false
+            required:
                 - start
                 - plan
-                - continue
-                - retry
-                - none
+                - notice
         BriefAttachmentInfo:
             type: object
             properties:
@@ -41114,6 +41156,14 @@ components:
             required:
                 - actor
                 - action
+        BriefNoticeAction:
+            type: string
+            description: 'The notice the owner can have Highbay send the Architect about a saved request. retry sends an unsent or unconfirmed notice. continue sends the notice the request waits for after its checks passed while the checkout was on another commit. none: no notice is owed.'
+            example: continue
+            enum:
+                - none
+                - retry
+                - continue
         BriefOutcomeNumber:
             type: object
             properties:
@@ -77231,8 +77281,8 @@ components:
         SubmittedBrief:
             type: object
             properties:
-                action:
-                    $ref: '#/components/schemas/BriefAction'
+                actions:
+                    $ref: '#/components/schemas/BriefActions'
                 architect_read_at:
                     type: string
                     description: When the Architect first opened the brief at its current scope. Absent until that read succeeds.
@@ -77281,7 +77331,10 @@ components:
                     format: date-time
             description: The saved words and file metadata the workspace shows when a person reopens a brief.
             example:
-                action: start
+                actions:
+                    notice: continue
+                    plan: true
+                    start: false
                 architect_read_at: "1990-08-12T23:23:18Z"
                 attachments:
                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -77395,7 +77448,7 @@ components:
                 - attachments
                 - submitted_at
                 - state
-                - action
+                - actions
         TeamConversation:
             type: object
             properties:
@@ -88807,8 +88860,8 @@ components:
         WorkspaceChange:
             type: object
             properties:
-                action:
-                    $ref: '#/components/schemas/BriefAction'
+                actions:
+                    $ref: '#/components/schemas/BriefActions'
                 change_id:
                     type: string
                     description: Server-issued identifier used to open the brief or evaluated Change Card.
@@ -88831,7 +88884,10 @@ components:
                     example: Nesciunt odit rerum molestias quos temporibus.
             description: One saved change as seen from the project workspace.
             example:
-                action: start
+                actions:
+                    notice: continue
+                    plan: true
+                    start: false
                 change_id: Amet vitae.
                 deferral:
                     agreement_ready: true
@@ -88860,6 +88916,7 @@ components:
                 - change_id
                 - summary
                 - state
+                - actions
         WorkspaceDesignUpdate:
             type: object
             properties:
@@ -89265,7 +89322,10 @@ components:
                         $ref: '#/components/schemas/WorkspaceChange'
                     description: Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.
                     example:
-                        - action: start
+                        - actions:
+                            notice: continue
+                            plan: true
+                            start: false
                           change_id: Amet vitae.
                           deferral:
                             agreement_ready: true
@@ -89290,7 +89350,10 @@ components:
                                 kind: reconnect
                           state: proposal
                           summary: Nesciunt odit rerum molestias quos temporibus.
-                        - action: start
+                        - actions:
+                            notice: continue
+                            plan: true
+                            start: false
                           change_id: Amet vitae.
                           deferral:
                             agreement_ready: true
@@ -89700,7 +89763,10 @@ components:
                     layout_version: Magnam qui libero.
                     verified: true
                 designing:
-                    - action: start
+                    - actions:
+                        notice: continue
+                        plan: true
+                        start: false
                       change_id: Amet vitae.
                       deferral:
                         agreement_ready: true
@@ -89725,7 +89791,10 @@ components:
                             kind: reconnect
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
-                    - action: start
+                    - actions:
+                        notice: continue
+                        plan: true
+                        start: false
                       change_id: Amet vitae.
                       deferral:
                         agreement_ready: true

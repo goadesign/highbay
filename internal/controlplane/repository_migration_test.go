@@ -425,19 +425,19 @@ func TestMigrationContinuesAfterChecksPassAway(t *testing.T) {
 
 // assertMigrationBriefAction checks both places the owner can open the saved feature.
 func assertMigrationBriefAction(
-	t *testing.T, cp *ControlPlane, ctx context.Context, changeID string, expected genhighbay.BriefAction,
+	t *testing.T, cp *ControlPlane, ctx context.Context, changeID, expected string,
 ) {
 	t.Helper()
 	saved, err := cp.ReadSubmittedBrief(ctx, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
 	require.NoError(t, err)
-	assert.Equal(t, expected, saved.Action)
+	assert.Equal(t, expected, offeredActions(saved.Actions))
 	workspace, err := cp.GetWorkspace(ctx)
 	require.NoError(t, err)
 	index := slices.IndexFunc(workspace.Designing, func(row *genhighbay.WorkspaceChange) bool {
 		return row.ChangeID == changeID
 	})
 	require.NotEqual(t, -1, index)
-	assert.Equal(t, &expected, workspace.Designing[index].Action)
+	assert.Equal(t, expected, offeredActions(workspace.Designing[index].Actions))
 }
 
 // startAwayMigration accepts a migration on the fixture's checked commit and

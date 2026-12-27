@@ -2653,8 +2653,8 @@ type SubmitBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action string `form:"action" json:"action" xml:"action"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions" json:"actions" xml:"actions"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -2686,8 +2686,8 @@ type StartRepositoryBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action string `form:"action" json:"action" xml:"action"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions" json:"actions" xml:"actions"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -2719,8 +2719,8 @@ type StartSavedRepositoryBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action string `form:"action" json:"action" xml:"action"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions" json:"actions" xml:"actions"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -2759,8 +2759,8 @@ type ReadSubmittedBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action string `form:"action" json:"action" xml:"action"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions" json:"actions" xml:"actions"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -19047,8 +19047,10 @@ type WorkspaceChangeResponseBody struct {
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for a saved brief. Absent on a proposal.
-	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What the owner can do now with this change from Work: for a saved request,
+	// what its page offers; for a proposal in first use, only the start its
+	// request's page also offers.
+	Actions *BriefActionsResponseBody `form:"actions" json:"actions" xml:"actions"`
 }
 
 // ReviewRecoveryResponseBody is used to define fields on response body types.
@@ -19114,6 +19116,21 @@ type ExistingServiceResponseBody struct {
 
 // NewServiceResponseBody is used to define fields on response body types.
 type NewServiceResponseBody struct {
+}
+
+// BriefActionsResponseBody is used to define fields on response body types.
+type BriefActionsResponseBody struct {
+	// True when the owner can start the request: on first use it runs the
+	// request's checks and design on the current commit with the chosen scope;
+	// after the project's first merge it sends a request saved or planned before
+	// then, with the choices scope_recheck names.
+	Start bool `form:"start" json:"start" xml:"start"`
+	// True when the owner can let the Architect record the scope and outcomes on
+	// the current commit while its tests fail. Planning runs nothing, and a
+	// request already started keeps that start.
+	Plan bool `form:"plan" json:"plan" xml:"plan"`
+	// The notice the owner can have Highbay send the Architect now.
+	Notice string `form:"notice" json:"notice" xml:"notice"`
 }
 
 // WorkspaceProposalResponseBody is used to define fields on response body
@@ -20608,8 +20625,8 @@ type SubmittedBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action string `form:"action" json:"action" xml:"action"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions" json:"actions" xml:"actions"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -47731,7 +47748,6 @@ func NewSubmitBriefResponseBody(res *highbay.SubmittedBrief) *SubmitBriefRespons
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
 		State:           string(res.State),
-		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
 		body.Attachments = make([]*BriefAttachmentInfoResponseBody, len(res.Attachments))
@@ -47753,6 +47769,9 @@ func NewSubmitBriefResponseBody(res *highbay.SubmittedBrief) *SubmitBriefRespons
 	}
 	if res.Delivery != nil {
 		body.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(res.Delivery)
+	}
+	if res.Actions != nil {
+		body.Actions = marshalHighbayBriefActionsToBriefActionsResponseBody(res.Actions)
 	}
 	if res.ScopeRecheck != nil {
 		body.ScopeRecheck = marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(res.ScopeRecheck)
@@ -47769,7 +47788,6 @@ func NewStartRepositoryBriefResponseBody(res *highbay.SubmittedBrief) *StartRepo
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
 		State:           string(res.State),
-		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
 		body.Attachments = make([]*BriefAttachmentInfoResponseBody, len(res.Attachments))
@@ -47791,6 +47809,9 @@ func NewStartRepositoryBriefResponseBody(res *highbay.SubmittedBrief) *StartRepo
 	}
 	if res.Delivery != nil {
 		body.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(res.Delivery)
+	}
+	if res.Actions != nil {
+		body.Actions = marshalHighbayBriefActionsToBriefActionsResponseBody(res.Actions)
 	}
 	if res.ScopeRecheck != nil {
 		body.ScopeRecheck = marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(res.ScopeRecheck)
@@ -47808,7 +47829,6 @@ func NewStartSavedRepositoryBriefResponseBody(res *highbay.SubmittedBrief) *Star
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
 		State:           string(res.State),
-		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
 		body.Attachments = make([]*BriefAttachmentInfoResponseBody, len(res.Attachments))
@@ -47830,6 +47850,9 @@ func NewStartSavedRepositoryBriefResponseBody(res *highbay.SubmittedBrief) *Star
 	}
 	if res.Delivery != nil {
 		body.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(res.Delivery)
+	}
+	if res.Actions != nil {
+		body.Actions = marshalHighbayBriefActionsToBriefActionsResponseBody(res.Actions)
 	}
 	if res.ScopeRecheck != nil {
 		body.ScopeRecheck = marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(res.ScopeRecheck)
@@ -47875,7 +47898,6 @@ func NewReadSubmittedBriefResponseBody(res *highbay.SubmittedBrief) *ReadSubmitt
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
 		State:           string(res.State),
-		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
 		body.Attachments = make([]*BriefAttachmentInfoResponseBody, len(res.Attachments))
@@ -47897,6 +47919,9 @@ func NewReadSubmittedBriefResponseBody(res *highbay.SubmittedBrief) *ReadSubmitt
 	}
 	if res.Delivery != nil {
 		body.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(res.Delivery)
+	}
+	if res.Actions != nil {
+		body.Actions = marshalHighbayBriefActionsToBriefActionsResponseBody(res.Actions)
 	}
 	if res.ScopeRecheck != nil {
 		body.ScopeRecheck = marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(res.ScopeRecheck)

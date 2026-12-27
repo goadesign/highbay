@@ -45,7 +45,7 @@ func TestSaveTellsNobodyUntilThePersonPlansOrStarts(t *testing.T) {
 	id := saved.ChangeID
 	want := &genhighbay.BriefDelivery{Commit: p.commit, Service: save.Service, Strategy: save.Strategy, State: "saved"}
 	assert.Equal(t, want, saved.Delivery)
-	assert.EqualValues(t, "plan", saved.Action)
+	assert.Equal(t, "plan", offeredActions(saved.Actions))
 	assert.EqualValues(t, "brief_saved", saved.State)
 	checks := len(p.goCommands.recorded())
 	waits := func(when string) {
@@ -79,7 +79,7 @@ func TestSaveTellsNobodyUntilThePersonPlansOrStarts(t *testing.T) {
 
 	p.passTests(t)
 	waits("after the tests pass")
-	assert.EqualValues(t, "start", p.read(t, id).Action)
+	assert.Equal(t, "start", offeredActions(p.read(t, id).Actions))
 }
 
 // TestPlanLetsTheArchitectPlanButNotDesign covers Plan change on a saved
@@ -99,7 +99,7 @@ func TestPlanLetsTheArchitectPlanButNotDesign(t *testing.T) {
 	planned, err := p.cp.StartSavedRepositoryBrief(p.user, plan)
 	require.NoError(t, err)
 	assert.True(t, planned.Delivery.Planning)
-	assert.EqualValues(t, "none", planned.Action)
+	assert.Equal(t, "none", offeredActions(planned.Actions))
 	p.cp.work.wait(checkWork)
 	checks := len(p.goCommands.recorded())
 	assert.Equal(t, []string{"wake:" + id}, p.told(id))
@@ -132,7 +132,7 @@ func TestPlanLetsTheArchitectPlanButNotDesign(t *testing.T) {
 
 	p.passTests(t)
 	assert.Equal(t, []string{"wake:" + id}, p.told(id), "passing tests authorize no design")
-	assert.EqualValues(t, "start", p.read(t, id).Action)
+	assert.Equal(t, "start", offeredActions(p.read(t, id).Actions))
 	waiting, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BriefNextActionKindStartRequest, waiting.NextAction.Action.Kind())
@@ -235,7 +235,7 @@ func TestPlanKeepsAnEarlierStart(t *testing.T) {
 	id := started.ChangeID
 	p.cp.work.wait(checkWork)
 	assert.Empty(t, p.told(id), "a start waits for passing tests")
-	assert.EqualValues(t, "plan", p.read(t, id).Action)
+	assert.Equal(t, "plan", offeredActions(p.read(t, id).Actions))
 
 	_, err = p.cp.StartSavedRepositoryBrief(p.user, &genhighbay.StartSavedRepositoryBriefPayload{
 		Progress: "plan", ChangeID: id, Commit: p.commit, Service: start.Service, Strategy: start.Strategy,
@@ -266,7 +266,7 @@ func TestPlanIsRefusedWhenItNoLongerHolds(t *testing.T) {
 	migrating, err := p.cp.StartRepositoryBrief(p.user, migrate)
 	require.NoError(t, err)
 	assert.Equal(t, migrate.Strategy, p.read(t, migrating.ChangeID).Delivery.Strategy)
-	assert.EqualValues(t, "none", migrating.Action)
+	assert.Equal(t, "none", offeredActions(migrating.Actions))
 	save := p.request("7f2c0e98-4b1a-4d63-9e5f-0a8b3c6d2e71", "save", "adopt_with_request")
 	saved, err := p.cp.StartRepositoryBrief(p.user, save)
 	require.NoError(t, err)
@@ -301,15 +301,15 @@ func TestAFailedPlanNoticeIsRetriedWhileTheTestsFail(t *testing.T) {
 	id := planned.ChangeID
 	p.cp.work.wait(checkWork)
 	unconfirmed := p.read(t, id)
-	assert.Equal(t, [3]any{genhighbay.BriefAction("retry"), "retry", true},
-		[3]any{unconfirmed.Action, unconfirmed.Delivery.State, unconfirmed.Delivery.Planning})
+	assert.Equal(t, [3]any{"retry", "retry", true},
+		[3]any{offeredActions(unconfirmed.Actions), unconfirmed.Delivery.State, unconfirmed.Delivery.Planning})
 
 	p.setWakeErr(nil)
 	require.NoError(t, p.cp.SendBriefToArchitect(p.user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
 	assert.Equal(t, []string{"wake:" + id, "wake:" + id}, p.told(id))
 	sent := p.read(t, id)
-	assert.Equal(t, [3]any{genhighbay.BriefAction("none"), "sent", true},
-		[3]any{sent.Action, sent.Delivery.State, sent.Delivery.Planning})
+	assert.Equal(t, [3]any{"none", "sent", true},
+		[3]any{offeredActions(sent.Actions), sent.Delivery.State, sent.Delivery.Planning})
 }
 
 // TestStartAfterAPlanSendsOnlyAMissingNotice covers the person's Start, once
@@ -340,7 +340,7 @@ func TestStartAfterAPlanSendsOnlyAMissingNotice(t *testing.T) {
 			p.setWakeErr(nil)
 
 			p.passTests(t)
-			assert.EqualValues(t, "start", p.read(t, id).Action)
+			assert.Equal(t, "start", offeredActions(p.read(t, id).Actions))
 			_, err = p.cp.StartSavedRepositoryBrief(p.user, &genhighbay.StartSavedRepositoryBriefPayload{
 				Progress: "start", ChangeID: id, Commit: p.commit, Service: plan.Service, Strategy: plan.Strategy,
 			})
@@ -348,8 +348,8 @@ func TestStartAfterAPlanSendsOnlyAMissingNotice(t *testing.T) {
 			p.cp.work.wait(checkWork)
 			assert.Equal(t, slices.Repeat([]string{"wake:" + id}, tc.notices), p.told(id))
 			started := p.read(t, id)
-			assert.Equal(t, [3]any{genhighbay.BriefAction("none"), "sent", false},
-				[3]any{started.Action, started.Delivery.State, started.Delivery.Planning})
+			assert.Equal(t, [3]any{"none", "sent", false},
+				[3]any{offeredActions(started.Actions), started.Delivery.State, started.Delivery.Planning})
 		})
 	}
 }
@@ -417,7 +417,7 @@ func TestStartOnTheRepairedCommitRechecksThePlan(t *testing.T) {
 	_, err = p.cp.RunBaselineCheck(p.user, &genhighbay.RunBaselineCheckPayload{Commit: repaired})
 	require.NoError(t, err)
 	p.cp.work.wait(checkWork)
-	assert.EqualValues(t, "start", p.read(t, id).Action)
+	assert.Equal(t, "start", offeredActions(p.read(t, id).Actions))
 	_, err = p.cp.StartSavedRepositoryBrief(p.user, &genhighbay.StartSavedRepositoryBriefPayload{
 		Progress: "start", ChangeID: id, Commit: repaired, Service: plan.Service, Strategy: plan.Strategy,
 	})

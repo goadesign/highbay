@@ -429,7 +429,7 @@ esac`)
 				require.EventuallyWithT(t, func(collect *assert.CollectT) {
 					fresh, err := cp.ReadSubmittedBrief(owner, read)
 					if assert.NoError(collect, err) {
-						assert.Equal(collect, genhighbay.BriefAction("retry"), fresh.Action)
+						assert.Equal(collect, &genhighbay.BriefActions{Notice: "retry"}, fresh.Actions)
 					}
 				}, 5*time.Second, 20*time.Millisecond)
 			}

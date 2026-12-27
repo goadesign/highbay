@@ -63,9 +63,9 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("outcomes", BriefOutcomes, "The Architect's saved direction, once it has reported what the proposed design should deliver.")
 	Attribute("feedback", BriefFeedback, "Saved corrections and their results when the browser requests correction_details.")
 	Attribute("delivery", BriefDelivery, "Notification state when the owner asked Highbay to start design after a repository baseline.")
-	Attribute("action", BriefAction, "The action the workspace can offer for this request now.")
+	Attribute("actions", BriefActions, "What the owner can do now with this request.")
 	Attribute("scope_recheck", SavedScopeRecheck, "Present only for a request the person saved, or let the Architect only plan, before the project's first merge, read after that merge: the commit and service its start sends now. delivery keeps the earlier choices.")
-	Required("change_id", "brief", "attachments", "submitted_at", "state", "action")
+	Required("change_id", "brief", "attachments", "submitted_at", "state", "actions")
 })
 
 // SavedScopeRecheck tells the owner how a request saved before the project's first merge starts now.
@@ -98,10 +98,19 @@ var ServiceChoiceRequired = Type("ServiceChoiceRequired", func() {
 	Required("main_packages")
 })
 
-// BriefAction tells the workspace which action can advance the saved request.
-var BriefAction = Type("BriefAction", String, func() {
-	Description("The next action the owner can take. Start selects scope for a current commit; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.")
-	Enum("start", "plan", "continue", "retry", "none")
+// BriefActions is what the owner can do now with a saved request.
+var BriefActions = Type("BriefActions", func() {
+	Description("What the owner can do now with a saved request, as its page and its Work row offer it. A request with nothing to offer has start and plan false and notice none.")
+	Attribute("start", Boolean, "True when the owner can start the request: on first use it runs the request's checks and design on the current commit with the chosen scope; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names.")
+	Attribute("plan", Boolean, "True when the owner can let the Architect record the scope and outcomes on the current commit while its tests fail. Planning runs nothing, and a request already started keeps that start.")
+	Attribute("notice", BriefNoticeAction, "The notice the owner can have Highbay send the Architect now.")
+	Required("start", "plan", "notice")
+})
+
+// BriefNoticeAction is the notice the owner can have Highbay send now.
+var BriefNoticeAction = Type("BriefNoticeAction", String, func() {
+	Description("The notice the owner can have Highbay send the Architect about a saved request. retry sends an unsent or unconfirmed notice. continue sends the notice the request waits for after its checks passed while the checkout was on another commit. none: no notice is owed.")
+	Enum("none", "retry", "continue")
 })
 
 // BriefProgress is how far the person lets Highbay take a request now.

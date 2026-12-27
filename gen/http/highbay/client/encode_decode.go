@@ -28385,10 +28385,6 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 		State:           highbay.ChangeStage(*v.State),
 		RequestRevision: v.RequestRevision,
 	}
-	if v.Action != nil {
-		action := highbay.BriefAction(*v.Action)
-		res.Action = &action
-	}
 	if v.ReviewRecovery != nil {
 		res.ReviewRecovery = unmarshalReviewRecoveryResponseBodyToHighbayReviewRecovery(v.ReviewRecovery)
 	}
@@ -28398,6 +28394,7 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 	if v.Delivery != nil {
 		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
 	}
+	res.Actions = unmarshalBriefActionsResponseBodyToHighbayBriefActions(v.Actions)
 
 	return res
 }
@@ -28520,6 +28517,18 @@ func unmarshalExistingServiceResponseBodyToHighbayExistingService(v *ExistingSer
 // *highbay.NewService from a value of type *NewServiceResponseBody.
 func unmarshalNewServiceResponseBodyToHighbayNewService(v *NewServiceResponseBody) *highbay.NewService {
 	res := &highbay.NewService{}
+
+	return res
+}
+
+// unmarshalBriefActionsResponseBodyToHighbayBriefActions builds a value of
+// type *highbay.BriefActions from a value of type *BriefActionsResponseBody.
+func unmarshalBriefActionsResponseBodyToHighbayBriefActions(v *BriefActionsResponseBody) *highbay.BriefActions {
+	res := &highbay.BriefActions{
+		Start:  *v.Start,
+		Plan:   *v.Plan,
+		Notice: highbay.BriefNoticeAction(*v.Notice),
+	}
 
 	return res
 }
@@ -30936,7 +30945,6 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 		SubmittedAt:     *v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 		State:           highbay.ChangeStage(*v.State),
-		Action:          highbay.BriefAction(*v.Action),
 	}
 	res.Attachments = make([]*highbay.BriefAttachmentInfo, len(v.Attachments))
 	for i, val := range v.Attachments {
@@ -30955,6 +30963,7 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 	if v.Delivery != nil {
 		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
 	}
+	res.Actions = unmarshalBriefActionsResponseBodyToHighbayBriefActions(v.Actions)
 	if v.ScopeRecheck != nil {
 		res.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(v.ScopeRecheck)
 	}

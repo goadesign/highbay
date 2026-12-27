@@ -21817,10 +21817,6 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 		State:           string(v.State),
 		RequestRevision: v.RequestRevision,
 	}
-	if v.Action != nil {
-		action := string(*v.Action)
-		res.Action = &action
-	}
 	if v.ReviewRecovery != nil {
 		res.ReviewRecovery = marshalHighbayReviewRecoveryToReviewRecoveryResponseBody(v.ReviewRecovery)
 	}
@@ -21829,6 +21825,9 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 	}
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
+	}
+	if v.Actions != nil {
+		res.Actions = marshalHighbayBriefActionsToBriefActionsResponseBody(v.Actions)
 	}
 
 	return res
@@ -21960,6 +21959,18 @@ func marshalHighbayExistingServiceToExistingServiceResponseBody(v *highbay.Exist
 // *NewServiceResponseBody from a value of type *highbay.NewService.
 func marshalHighbayNewServiceToNewServiceResponseBody(v *highbay.NewService) *NewServiceResponseBody {
 	res := &NewServiceResponseBody{}
+
+	return res
+}
+
+// marshalHighbayBriefActionsToBriefActionsResponseBody builds a value of type
+// *BriefActionsResponseBody from a value of type *highbay.BriefActions.
+func marshalHighbayBriefActionsToBriefActionsResponseBody(v *highbay.BriefActions) *BriefActionsResponseBody {
+	res := &BriefActionsResponseBody{
+		Start:  v.Start,
+		Plan:   v.Plan,
+		Notice: string(v.Notice),
+	}
 
 	return res
 }
@@ -24555,7 +24566,6 @@ func marshalHighbaySubmittedBriefToSubmittedBriefResponseBody(v *highbay.Submitt
 		SubmittedAt:     v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 		State:           string(v.State),
-		Action:          string(v.Action),
 	}
 	if v.Attachments != nil {
 		res.Attachments = make([]*BriefAttachmentInfoResponseBody, len(v.Attachments))
@@ -24577,6 +24587,9 @@ func marshalHighbaySubmittedBriefToSubmittedBriefResponseBody(v *highbay.Submitt
 	}
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
+	}
+	if v.Actions != nil {
+		res.Actions = marshalHighbayBriefActionsToBriefActionsResponseBody(v.Actions)
 	}
 	if v.ScopeRecheck != nil {
 		res.ScopeRecheck = marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(v.ScopeRecheck)

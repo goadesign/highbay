@@ -609,7 +609,7 @@ test("Save keeps a request for the Restart or Retry of a stopping, stopped or fa
   };
   // A failed dependency or boundary check offers Retry on its card when its
   // saved request on this commit can start again: retryable is that request.
-  const retryable = [{ change_id: "chg-held", summary: "Show order totals.", state: "brief_saved", action: "start",
+  const retryable = [{ change_id: "chg-held", summary: "Show order totals.", state: "brief_saved", actions: { start: true, plan: false, notice: "none" },
     delivery: { commit: adoption.repository.commit, state: "queued" } }];
   for (const [name, hint, recovery, fields] of [
     ["a stopping dependency check", restartHint("the dependency check"), "primary", { next_action: "checking_design_dependencies",
@@ -652,7 +652,7 @@ test("Save keeps a request for the Restart or Retry of a stopping, stopped or fa
   assert.equal(composer().submitVariant, "secondary", "Run a fresh check leads the page");
   assert.equal(composer().submitHint, "Saves your request only. Start it after you run a fresh check.");
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_design_dependencies", baseline: adoption.baseline });
-  assert.equal(composer([{ ...retryable[0], action: "none" }]).submitVariant, "primary",
+  assert.equal(composer([{ ...retryable[0], actions: { start: false, plan: false, notice: "none" } }]).submitVariant, "primary",
     "with no Retry on the card, the form's action leads");
   // While the tests run, a started request can reach the Architect before
   // they finish, so the announcement names only what waits: design.
@@ -983,7 +983,7 @@ test("after the first landing, a migration's recovery checks keep the Work form 
     adoption: { ...host.adoption, beginCheckAction: () => { recoveryStarts++; } },
     request: async (operation, payload) => {
       establishedOps.push(operation);
-      return { ok: true, result: { change_id: "chg-est", brief: payload.brief ?? "", attachments: [], submitted_at: "2026-12-08T12:00:00Z", state: "brief_saved", action: "none" } };
+      return { ok: true, result: { change_id: "chg-est", brief: payload.brief ?? "", attachments: [], submitted_at: "2026-12-08T12:00:00Z", state: "brief_saved", actions: { start: false, plan: false, notice: "none" } } };
     },
   });
   const pendingMigration = {
@@ -1357,7 +1357,7 @@ test("the recovery contract validates the saved brief or unsubmitted branch", ()
   const { decode, encode } = generated.ROUTES.recover_brief_submission;
   const brief = {
     change_id: "change-1", brief: "Track parcels.", attachments: [],
-    submitted_at: "2026-11-14T08:00:00Z", state: "brief_saved", action: "none",
+    submitted_at: "2026-11-14T08:00:00Z", state: "brief_saved", actions: { start: false, plan: false, notice: "none" },
   };
   assert.equal(decode({ submission: { type: "unsubmitted", value: {} } }), true);
   assert.equal(decode({ submission: { type: "saved", value: brief } }), true);
@@ -1665,7 +1665,10 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const newer = { change_id: "pickup", request_revision: "pickup@3", status: "needs_confirmation", based_on: [] };
     for (const [name, card, latest, bare] of [
       ["a newer proposal waits beside the agreement", { ...agreed, proposed_revision: newer }, {
-        ...listed, waiting: [], designing: [{ change_id: "pickup", summary: "Email a pickup code, revised", state: "proposal", request_revision: "pickup@3" }],
+        ...listed, waiting: [], designing: [{
+          change_id: "pickup", summary: "Email a pickup code, revised", state: "proposal", request_revision: "pickup@3",
+          actions: { start: false, plan: false, notice: "none" },
+        }],
       }, { kind: "ok", revision: "pickup@3" }],
       ["a verification result waits for the agreement", agreed, {
         ...listed, waiting: [{ request: { type: "verdict", value: { change_id: "pickup", request_revision: "pickup@2", run_id: "run-1" } } }],
@@ -1721,8 +1724,8 @@ test("workspace reads explain known recovery failures and preserve other errors"
     // The workspace listed refunds@1 and the card already holds refunds@2.
     const latest = { unreadable: [], merged: [], agreement_summaries: [],
       designing: [{ change_id: "refunds", state: "proposal", request_revision: "refunds@1" }] };
-    const newer = { change_id: "refunds", brief: "Cap refunds", action: "none" };
-    const older = { change_id: "refunds", brief: "Cap refunds", action: "continue" };
+    const newer = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "none" } };
+    const older = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "continue" } };
     const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
     const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : card });
     const page = { kind: "change", id: "refunds" };
@@ -2134,21 +2137,21 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     "There are no Go tests to check in this repository.",
   );
 
-  // Row labels in Requests and designs follow the server-projected action before state.
+  // Row labels in Requests and designs follow the server-projected actions before state.
   assert.equal(
     deliveryRowLabel(
-      { state: "reading", action: "start", delivery: { commit: commitA, state: "sent" } },
+      { state: "reading", actions: { start: true, plan: false, notice: "none" }, delivery: { commit: commitA, state: "sent" } },
       staleBaseline,
     ),
     "Commit changed",
   );
   assert.equal(
-    deliveryRowLabel({ state: "brief_saved", action: "start" }, ambiguousGo),
+    deliveryRowLabel({ state: "brief_saved", actions: { start: true, plan: false, notice: "none" } }, ambiguousGo),
     "Choose service",
   );
-  const savedReader = { state: "reading", action: "none", delivery: { commit: commitA, state: "sent" } };
+  const savedReader = { state: "reading", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: commitA, state: "sent" } };
   const unreadRequest = { ...savedReader, state: "brief_saved" };
-  const queuedRequest = { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } };
+  const queuedRequest = { state: "brief_saved", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: commitA, state: "queued" } };
   const failedCurrent = {
     ...staleBaseline,
     next_action: "fix_tests",
@@ -2198,9 +2201,9 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     assert.equal(deliveryRowLabel(savedReader, setup), heading, `a read request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel(unreadRequest, setup), heading, `a sent, unread request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel(queuedRequest, setup), heading, `a queued request waits for ${setup.next_action}`);
-    assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, setup), heading);
+    assert.equal(deliveryRowLabel({ state: "brief_saved", actions: { start: false, plan: false, notice: "none" } }, setup), heading);
   }
-  const queuedOnB = { change_id: "chg-1", state: "brief_saved", action: "none", delivery: { commit: commitB, state: "queued" } };
+  const queuedOnB = { change_id: "chg-1", state: "brief_saved", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: commitB, state: "queued" } };
   const migWaiting = { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", module_path: "example.com/shop", starting_commit: commitB };
   assert.equal(deliveryRowLabel(queuedOnB, depUnobserved), "Dependency check started earlier");
   assert.equal(deliveryRowLabel(queuedOnB, depUnsaved), "Dependency check result not saved");
@@ -2245,15 +2248,15 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     baselineSummary({ ...baseUnobserved, baseline: { ...baseUnobserved.baseline, commit: commitA } }).detail,
     /started earlier\./,
   );
-  assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Existing tests failed");
-  assert.equal(deliveryRowLabel({ state: "recheck", action: "none" }, failedCurrent), "Existing tests failed");
-  assert.equal(deliveryRowLabel({ state: "recheck", action: "none", delivery: { commit: commitB, state: "sent" } }, { ...staleBaseline, next_action: "send_request" }), "Recheck plan");
-  assert.equal(deliveryRowLabel({ state: "recheck", action: "retry", delivery: { commit: commitB, state: "retry" } }, { ...staleBaseline, next_action: "send_request" }), "Needs retry");
-  assert.equal(deliveryRowLabel({ state: "recheck", action: "start", delivery: { commit: commitA, state: "sent" } }, { ...staleBaseline, repository: { ...staleBaseline.repository, commit: commitB }, next_action: "send_request" }), "Commit changed");
-  assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none", delivery: { commit: commitB, state: "saved", planning: false } }, { ...staleBaseline, next_action: "send_request" }), "Saved");
-  assert.equal(deliveryRowLabel({ state: "brief_saved", action: "plan", delivery: { commit: commitB, state: "saved", planning: false } }, failedCurrent), "Existing tests failed");
-  assert.equal(deliveryRowLabel({ state: "brief_saved", action: "start", delivery: { commit: commitB, state: "saved", planning: false } }, { ...staleBaseline, repository: { ...staleBaseline.repository, findings: [] }, next_action: "send_request" }), "Ready to start");
-  assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, { ...failedCurrent, next_action: "resolve_findings" }), "Resolve repository blockers");
+  assert.equal(deliveryRowLabel({ state: "reading", actions: { start: false, plan: false, notice: "none" } }, failedCurrent), "Existing tests failed");
+  assert.equal(deliveryRowLabel({ state: "recheck", actions: { start: false, plan: false, notice: "none" } }, failedCurrent), "Existing tests failed");
+  assert.equal(deliveryRowLabel({ state: "recheck", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: commitB, state: "sent" } }, { ...staleBaseline, next_action: "send_request" }), "Recheck plan");
+  assert.equal(deliveryRowLabel({ state: "recheck", actions: { start: false, plan: false, notice: "retry" }, delivery: { commit: commitB, state: "retry" } }, { ...staleBaseline, next_action: "send_request" }), "Needs retry");
+  assert.equal(deliveryRowLabel({ state: "recheck", actions: { start: true, plan: false, notice: "none" }, delivery: { commit: commitA, state: "sent" } }, { ...staleBaseline, repository: { ...staleBaseline.repository, commit: commitB }, next_action: "send_request" }), "Commit changed");
+  assert.equal(deliveryRowLabel({ state: "brief_saved", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: commitB, state: "saved", planning: false } }, { ...staleBaseline, next_action: "send_request" }), "Saved");
+  assert.equal(deliveryRowLabel({ state: "brief_saved", actions: { start: false, plan: true, notice: "none" }, delivery: { commit: commitB, state: "saved", planning: false } }, failedCurrent), "Existing tests failed");
+  assert.equal(deliveryRowLabel({ state: "brief_saved", actions: { start: true, plan: false, notice: "none" }, delivery: { commit: commitB, state: "saved", planning: false } }, { ...staleBaseline, repository: { ...staleBaseline.repository, findings: [] }, next_action: "send_request" }), "Ready to start");
+  assert.equal(deliveryRowLabel({ state: "brief_saved", actions: { start: false, plan: false, notice: "none" } }, { ...failedCurrent, next_action: "resolve_findings" }), "Resolve repository blockers");
   assert.equal(deliveryRowLabel({ ...savedReader, state: "proposal" }, failedCurrent), undefined);
   assert.equal(deliveryRowLabel(savedReader, { ...staleBaseline, next_action: "send_request" }), "Being drafted");
   const workingRepair = {
@@ -2278,7 +2281,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   );
   assert.equal(
     deliveryRowLabel(
-      { state: "brief_saved", action: "retry", delivery: { commit: commitA, state: "retry" } },
+      { state: "brief_saved", actions: { start: false, plan: false, notice: "retry" }, delivery: { commit: commitA, state: "retry" } },
       { ...ambiguousGo, next_action: "send_request" },
     ),
     "Needs retry",
@@ -2304,17 +2307,17 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     { commit: commitB, modulePath: "example.com/shop", earlier: false, state: "tests_failed" },
   );
   for (const [label, change, adoption, mig, expected] of [
-    ["open first-use proposal", { change_id: "chg-a", state: "proposal", action: "none", delivery: { commit: commitB, state: "sent", planning: false } }, ambiguousGo, undefined, undefined],
-    ["moved first-use proposal", { change_id: "chg-a", state: "proposal", action: "start", delivery: { commit: commitA, state: "sent", planning: false } }, ambiguousGo, undefined, "Commit changed"],
-    ["post-merge saved brief", { change_id: "chg-b", state: "brief_saved", action: "start", delivery: { commit: commitA, state: "saved", planning: false, strategy: "migrate_first" } }, undefined, undefined, "Ready to start"],
-    ["post-merge held feature on failed recovery", { change_id: "chg-held", state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued", planning: false, strategy: "migrate_first" } }, undefined, recoveryMig, "Fix baseline tests"],
-    ["post-merge unrelated request beside recovery", { change_id: "chg-est", state: "brief_saved", action: "none" }, undefined, recoveryMig, "Starting the Architect"],
+    ["open first-use proposal", { change_id: "chg-a", state: "proposal", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: commitB, state: "sent", planning: false } }, ambiguousGo, undefined, undefined],
+    ["moved first-use proposal", { change_id: "chg-a", state: "proposal", actions: { start: true, plan: false, notice: "none" }, delivery: { commit: commitA, state: "sent", planning: false } }, ambiguousGo, undefined, "Commit changed"],
+    ["post-merge saved brief", { change_id: "chg-b", state: "brief_saved", actions: { start: true, plan: false, notice: "none" }, delivery: { commit: commitA, state: "saved", planning: false, strategy: "migrate_first" } }, undefined, undefined, "Ready to start"],
+    ["post-merge held feature on failed recovery", { change_id: "chg-held", state: "brief_saved", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: commitA, state: "queued", planning: false, strategy: "migrate_first" } }, undefined, recoveryMig, "Fix baseline tests"],
+    ["post-merge unrelated request beside recovery", { change_id: "chg-est", state: "brief_saved", actions: { start: false, plan: false, notice: "none" } }, undefined, recoveryMig, "Starting the Architect"],
   ]) {
     assert.equal(deliveryRowLabel(change, adoption, undefined, mig), expected, label);
   }
 });
 
-test("Discover views derive manual actions strictly from server brief.action and keep pure libraries dropdown-free", () => {
+test("Discover views derive manual actions strictly from server brief.actions and keep pure libraries dropdown-free", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -2390,13 +2393,13 @@ test("Discover views derive manual actions strictly from server brief.action and
     onToggleChannel: () => {},
   };
 
-  // Sent-before-read with no running Architect: action is "none" -> zero manual Send/Start buttons.
+  // Sent-before-read with no running Architect: actions offer nothing -> zero manual Send/Start buttons.
   const sentBrief = {
     change_id: "chg-sent",
     brief: "Add refund webhooks.",
     attachments: [],
     submitted_at: "2026-12-08T12:00:00Z",
-    action: "none",
+    actions: { start: false, plan: false, notice: "none" },
     delivery: { commit: commitA, state: "sent", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
   };
   const sentHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -2420,7 +2423,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.doesNotMatch(newProjectHtml, /adds the starter files/);
   const attachedBrief = {
     ...baseBriefProps,
-    brief: { ...sentBrief, action: "start", delivery: undefined },
+    brief: { ...sentBrief, actions: { start: true, plan: false, notice: "none" }, delivery: undefined },
     adoption: {
       ...passingAdoption,
       repository: { ...passingAdoption.repository, class: "goa_golden_path" },
@@ -2463,7 +2466,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   const waitingHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: undefined,
-    brief: { ...sentBrief, action: "retry", delivery: undefined },
+    brief: { ...sentBrief, actions: { start: false, plan: false, notice: "retry" }, delivery: undefined },
     team: { ...idleTeam, roles: [{
       role: "guide", handle: "guide-1", state: "waiting", availability: "running",
       attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
@@ -2475,13 +2478,13 @@ test("Discover views derive manual actions strictly from server brief.action and
   const unsentHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: undefined,
-    brief: { ...sentBrief, action: "retry", delivery: undefined },
+    brief: { ...sentBrief, actions: { start: false, plan: false, notice: "retry" }, delivery: undefined },
   }));
   assert.match(unsentHtml, />Send to Architect</);
   assert.doesNotMatch(unsentHtml, /Retry test result notice/);
 
 
-  // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
+  // Queued on current commit after baseline passed (before automatic claim): actions offer nothing -> zero manual Send button.
   const queuedHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: {
@@ -2489,7 +2492,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       brief: "Add refund webhooks.",
       attachments: [],
       submitted_at: "2026-12-08T12:00:00Z",
-      action: "none",
+      actions: { start: false, plan: false, notice: "none" },
       delivery: { commit: commitA, state: "queued" },
     },
   }));
@@ -2513,7 +2516,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         brief: "Add refund webhooks.",
         attachments: [],
         submitted_at: "2026-12-08T12:00:00Z",
-        action: "retry",
+        actions: { start: false, plan: false, notice: "retry" },
         delivery: { commit: commitA, state: "retry" },
       },
     }));
@@ -2543,7 +2546,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
       ...baseBriefProps,
       team: runningArchitect,
-      brief: { ...earlyRead, action: "retry", architect_read_at: architectReadAt },
+      brief: { ...earlyRead, actions: { start: false, plan: false, notice: "retry" }, architect_read_at: architectReadAt },
     }));
     assert.match(resumeHtml, /could not confirm that the Architect was told your tests passed\.[\s\S]*>Retry test result notice</);
     assert.doesNotMatch(resumeHtml, /Retry request delivery|Send to Architect/);
@@ -2554,7 +2557,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       ...baseBriefProps,
       team: runningArchitect,
       adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
-      brief: { ...acceptedProgress, action: "retry", delivery: { ...sentBrief.delivery, state: "retry" } },
+      brief: { ...acceptedProgress, actions: { start: false, plan: false, notice: "retry" }, delivery: { ...sentBrief.delivery, state: "retry" } },
     }));
     assert.match(firstRetryDuringChecks, /Retry request delivery/);
     assert.doesNotMatch(firstRetryDuringChecks, /Retry test result notice/);
@@ -2568,7 +2571,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(runningChecksHtml, /The Architect waits for the project checks before drafting/);
   assert.doesNotMatch(runningChecksHtml, /Retry test result notice|Send to Architect/);
 
-  // Stale commit: action is "start" -> shows Start designing for the new commit even when previously read.
+  // Stale commit: actions offer start -> shows Start designing for the new commit even when previously read.
   const staleHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: { ...passingAdoption, repository: { ...passingAdoption.repository, commit: commitB }, next_action: "run_baseline" },
@@ -2578,7 +2581,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       attachments: [],
       submitted_at: "2026-12-08T12:00:00Z",
       architect_read_at: "2026-12-08T12:01:00Z",
-      action: "start",
+      actions: { start: true, plan: false, notice: "none" },
       delivery: { commit: commitA, state: "sent" },
     },
   }));
@@ -2694,7 +2697,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(readOnFailed, new RegExp(`<p id="${currentRerunID}"[^>]*>Runs tests locally on commit <code>aaaaaaa</code>\\. Commit your fix to test it\\.</p>`));
   assert.match(readOnFailed, /The Architect read this request\./);
   const retryOnFailed = sameCommitFailed({
-    action: "retry",
+    actions: { start: false, plan: false, notice: "retry" },
     delivery: { ...sentBrief.delivery, state: "retry" },
   });
   assert.match(retryOnFailed,
@@ -2711,7 +2714,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   const returnedAfterRepair = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: passedAfterRepair,
-    brief: { ...sentBrief, action: "start", outcomes: earlyDirection },
+    brief: { ...sentBrief, actions: { start: true, plan: false, notice: "none" }, outcomes: earlyDirection },
     onStartSaved() {},
     testRepair: {
       repair_id: "repair-merged", base_commit: commitA, state: "merged", target_branch: "main",
@@ -2740,7 +2743,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   const recheckBrief = {
     ...sentBrief,
     state: "recheck",
-    action: "none",
+    actions: { start: false, plan: false, notice: "none" },
     delivery: { commit: commitB, state: "sent" },
     outcomes: { ...earlyDirection, planned_commit: commitA },
   };
@@ -2784,7 +2787,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   const recheckRetry = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: recheckAdoption,
-    brief: { ...recheckBrief, action: "retry", delivery: { commit: commitB, state: "retry" } },
+    brief: { ...recheckBrief, actions: { start: false, plan: false, notice: "retry" }, delivery: { commit: commitB, state: "retry" } },
   }));
   assert.match(recheckRetry, /The code changed\. The Architect needs to check your plan again before design starts\./);
   assert.match(recheckRetry, new RegExp(`data-variant="primary"[^>]*${labelled("Retry request delivery")}`));
@@ -2797,7 +2800,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   const planSavedBrief = (delivery, extra = {}) => renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: failedOnMain,
-    brief: { ...sentBrief, state: "brief_saved", action: "plan", delivery },
+    brief: { ...sentBrief, state: "brief_saved", actions: { start: false, plan: true, notice: "none" }, delivery },
     startSavedLabel: "Plan change",
     onStartSaved() {},
     adoptionPanel: () => React.createElement(AdoptionPanel, {
@@ -2863,7 +2866,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     adoption: { ...passingAdoption, repository: { ...passingAdoption.repository, branch: "main", commit: commitA },
       baseline: { ...passingAdoption.baseline, commit: commitA, state: "passed" }, next_action: "send_request" },
-    brief: { ...sentBrief, state: "reading", action: "start", architect_read_at: "2026-12-08T12:01:00Z",
+    brief: { ...sentBrief, state: "reading", actions: { start: true, plan: false, notice: "none" }, architect_read_at: "2026-12-08T12:01:00Z",
       delivery: { commit: commitA, state: "sent", planning: true }, outcomes: earlyDirection },
     onStartSaved() {},
   }));
@@ -3375,7 +3378,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         brief: "Add refund alerts.",
         attachments: [],
         submitted_at: "2026-12-08T12:00:00Z",
-        action: "none",
+        actions: { start: false, plan: false, notice: "none" },
         delivery: { commit: commitA, state: "queued", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
       },
     },
@@ -3467,7 +3470,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         brief: "Add refund alerts.",
         attachments: [],
         submitted_at: "2026-12-08T12:00:00Z",
-        action: "none",
+        actions: { start: false, plan: false, notice: "none" },
       },
     },
   }));
@@ -3604,7 +3607,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assert.equal(
     deliveryRowLabel(
-      { state: "brief_saved", action: "none", delivery: { commit: baseCommit, state: "queued" } },
+      { state: "brief_saved", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: baseCommit, state: "queued" } },
       failedAdoption,
       readyRepair,
     ),
@@ -5556,7 +5559,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // The Requests and designs row label reflects migration state on the held feature.
   assert.equal(
     deliveryRowLabel(
-      { change_id: "chg-feature", state: "brief_saved", action: "none", delivery: { commit: startCommit, state: "queued", strategy: "migrate_first" } },
+      { change_id: "chg-feature", state: "brief_saved", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: startCommit, state: "queued", strategy: "migrate_first" } },
       undefined,
       undefined,
       cleanupMigration,
@@ -5579,7 +5582,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       brief: "Add refund alerts.",
       attachments: [],
       submitted_at: "2026-12-08T12:00:00Z",
-      action: "start",
+      actions: { start: true, plan: false, notice: "none" },
       delivery: {
         commit: startCommit,
         state: "queued",
@@ -5659,7 +5662,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.deepEqual(alerts(movedNotice), ["Highbay could not connect to Chorus. Run highbay up, then try again."]);
   assert.match(movedNotice, new RegExp(`${labelled("Start designing")}<p class="workspace-error" role="alert">Highbay could not connect`));
   const checking = {
-    ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
+    ...checkedCommit, brief: { ...checkedCommit.brief, actions: { start: false, plan: false, notice: "none" } },
     workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "checking_service_imports" },
   };
   const active = renderToStaticMarkup(WorkspaceBriefStage(checking));
@@ -5694,7 +5697,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const continued = [];
   const continueProps = {
     ...checkedCommit,
-    brief: { ...checkedCommit.brief, action: "continue" },
+    brief: { ...checkedCommit.brief, actions: { start: false, plan: false, notice: "continue" } },
     workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "send_request" },
   };
   const continueRequest = WorkspaceBriefStage({ ...continueProps, onContinueDesign: (...args) => continued.push(args) });
@@ -5723,18 +5726,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // A notice's error whose reread page offers no action still shows once, in
   // the stage.
   const sentElsewhere = renderToStaticMarkup(WorkspaceBriefStage({
-    ...continueProps, brief: { ...continueProps.brief, action: "none", delivery: { ...continueProps.brief.delivery, state: "sent" } },
+    ...continueProps, brief: { ...continueProps.brief, actions: { start: false, plan: false, notice: "none" }, delivery: { ...continueProps.brief.delivery, state: "sent" } },
     requestActions: new Map([["chg-feature", { step: "notify", pending: false, error: "Highbay could not connect to Chorus. Run highbay up, then try again." }]]),
   }));
   assert.doesNotMatch(sentElsewhere, />Ask for a design<|>Start designing</);
   assert.deepEqual(alerts(sentElsewhere), ["Highbay could not connect to Chorus. Run highbay up, then try again."]);
   assert.equal(deliveryRowLabel({
-    change_id: "chg-feature", state: "reading", action: "continue", delivery: checkedCommit.brief.delivery,
+    change_id: "chg-feature", state: "reading", actions: { start: false, plan: false, notice: "continue" }, delivery: checkedCommit.brief.delivery,
   }, { ...checkedCommit.workspaceAdoption, next_action: "send_request" }), "Ready to continue");
   continueRequest.props.onSend();
   const planProps = {
     ...briefStageProps, onContinueDesign: (...args) => continued.push(args),
-    brief: { ...briefStageProps.brief, action: "continue" },
+    brief: { ...briefStageProps.brief, actions: { start: false, plan: false, notice: "continue" } },
     migration: { ...cleanupMigration, state: "ready_to_plan", cleanup: undefined, migration_commit: undefined,
       checkout_commit: startCommit, can_stop: false },
   };
@@ -5863,7 +5866,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   );
 
   const wrongBranch = { ...queuedMigration, state: "checkout_changed", checkout_commit: migrationCommit };
-  const blockedBrief = { ...heldCheckBrief, action: "none" };
+  const blockedBrief = { ...heldCheckBrief, actions: { start: false, plan: false, notice: "none" } };
   const wrongBranchHome = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: wrongBranch }));
   const wrongBranchBrief = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit, brief: blockedBrief, migration: wrongBranch,
@@ -5900,25 +5903,27 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(staleGoaMarkup, /Once checks pass, you choose when to start design\./);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
   // Baseline pass consequences, right-rail delivery status, and saved target
-  // copy mirror real server brief.action states across plan, queued, saved-only,
+  // copy mirror real server brief.actions states across plan, queued, saved-only,
   // and stale-commit briefs.
   const planStartNote = "Runs your tests locally without starting design.";
   const planNoStartNote = "Runs your tests locally. Once checks pass, you choose when to start design.";
   const queuedEffect = "Runs your tests locally. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect.";
-  for (const [label, action, commit, delivery, expected, absent, status, scope] of [
-    ["plan with start", "start", migrationCommit, { state: "sent", planning: true }, planStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting |Saved target:/, "Sent to the Architect for planning.", "Selected service: <code>cmd/legacy</code>"],
-    ["plan sending", "none", migrationCommit, { state: "sending", planning: true }, planNoStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting |Saved target:/, "Sending to the Architect for planning.", "Selected service: <code>cmd/legacy</code>"],
-    ["plan retry", "start", migrationCommit, { state: "retry", planning: true }, planStartNote, /Sent to the Architect for planning\.|Your request is saved\.|Adopting |Saved target:/, "Saved. Highbay couldn’t confirm that the Architect received this request for planning.", "Selected service: <code>cmd/legacy</code>"],
-    ["queued", "none", migrationCommit, { state: "queued", planning: false }, queuedEffect, /without starting design|Once checks pass, you choose when to start design\.|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
-    ["folder replaced or legacy untargeted start", "start", migrationCommit, { state: "queued", planning: false }, "Runs your tests locally.", /before sending your saved request to the Architect|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
-    ["saved", "start", migrationCommit, { state: "saved", planning: false }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Adopting |Saved target:/, "Your request is saved.", "Selected service: <code>cmd/legacy</code>"],
-    ["stale plan", "start", cleanupCommitA, { state: "sent", planning: true }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Sent to the Architect for planning\.|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
-    ["stale queued start", "start", cleanupCommitA, { state: "queued", planning: false }, "Runs your tests locally.", /before sending your saved request to the Architect|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
+  const startOnly = { start: true, plan: false, notice: "none" };
+  const nothing = { start: false, plan: false, notice: "none" };
+  for (const [label, actions, commit, delivery, expected, absent, status, scope] of [
+    ["plan with start", startOnly, migrationCommit, { state: "sent", planning: true }, planStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting |Saved target:/, "Sent to the Architect for planning.", "Selected service: <code>cmd/legacy</code>"],
+    ["plan sending", nothing, migrationCommit, { state: "sending", planning: true }, planNoStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting |Saved target:/, "Sending to the Architect for planning.", "Selected service: <code>cmd/legacy</code>"],
+    ["plan retry", startOnly, migrationCommit, { state: "retry", planning: true }, planStartNote, /Sent to the Architect for planning\.|Your request is saved\.|Adopting |Saved target:/, "Saved. Highbay couldn’t confirm that the Architect received this request for planning.", "Selected service: <code>cmd/legacy</code>"],
+    ["queued", nothing, migrationCommit, { state: "queued", planning: false }, queuedEffect, /without starting design|Once checks pass, you choose when to start design\.|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
+    ["folder replaced or legacy untargeted start", startOnly, migrationCommit, { state: "queued", planning: false }, "Runs your tests locally.", /before sending your saved request to the Architect|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
+    ["saved", startOnly, migrationCommit, { state: "saved", planning: false }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Adopting |Saved target:/, "Your request is saved.", "Selected service: <code>cmd/legacy</code>"],
+    ["stale plan", startOnly, cleanupCommitA, { state: "sent", planning: true }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Sent to the Architect for planning\.|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
+    ["stale queued start", startOnly, cleanupCommitA, { state: "queued", planning: false }, "Runs your tests locally.", /before sending your saved request to the Architect|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
   ]) {
     const markup = renderToStaticMarkup(WorkspaceBriefStage({
       ...checkedCommit,
       brief: {
-        ...checkedCommit.brief, action,
+        ...checkedCommit.brief, actions,
         delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, service: { type: "existing", value: { package_dir: "cmd/legacy" } }, ...delivery },
       },
       workspaceAdoption: { repository: { ...reviewAdoption.repository, class: "goa_golden_path", commit }, baseline: undefined, next_action: "run_baseline" },
@@ -5933,7 +5938,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const runningSavedStart = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,
     brief: {
-      ...checkedCommit.brief, action: "start",
+      ...checkedCommit.brief, actions: { start: true, plan: false, notice: "none" },
       delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "saved", planning: false, service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
     },
     workspaceAdoption: {
@@ -5953,7 +5958,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const rerunSavedScope = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,
     brief: {
-      ...checkedCommit.brief, action: "none",
+      ...checkedCommit.brief, actions: { start: false, plan: false, notice: "none" },
       delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "queued", planning: false, service: { type: "new_service", value: {} } },
     },
     workspaceAdoption: {
@@ -6036,7 +6041,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...checkedCommit.workspaceAdoption, baseline: undefined,
     next_action: "confirm_check_stopped", unconfirmed_check: lostCheck,
   };
-  const heldBrief = { ...checkedCommit.brief, action: "none" };
+  const heldBrief = { ...checkedCommit.brief, actions: { start: false, plan: false, notice: "none" } };
   // Both surfaces name the check holding up a new baseline. A confirmation
   // appears only after Highbay has saved an unconfirmed outcome.
   for (const [reason, detail] of [
@@ -7049,7 +7054,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", "start", reviewAdoption.baseline.op_id]);
   const kept = {
     ...pending, brief: {
-      ...pending.brief, action: "none",
+      ...pending.brief, actions: { start: false, plan: false, notice: "none" },
       delivery: { commit: migrationCommit, strategy: "leave_as_is", state: "sent", kept_service_imports: 2 },
     },
     workspaceAdoption: { ...reviewAdoption, next_action: "send_request" },
@@ -7059,7 +7064,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...kept,
     workspaceAdoption: reviewAdoption,
     brief: {
-      ...kept.brief, action: "start", architect_read_at: "2026-01-01T00:00:00Z",
+      ...kept.brief, actions: { start: true, plan: false, notice: "none" }, architect_read_at: "2026-01-01T00:00:00Z",
       delivery: { ...kept.brief.delivery, service: briefStageProps.brief.delivery.service, kept_service_imports: 1 },
     },
     team: { ...kept.team, roles: [{ role: "guide", availability: "stopped" }] },
@@ -7101,7 +7106,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reopened, /2 boundary exceptions kept at last review/);
   const held = renderToStaticMarkup(WorkspaceBriefStage({
     ...briefStageProps, workspaceAdoption: kept.workspaceAdoption,
-    brief: { ...briefStageProps.brief, action: "none", delivery: { ...briefStageProps.brief.delivery, commit: migrationCommit } },
+    brief: { ...briefStageProps.brief, actions: { start: false, plan: false, notice: "none" }, delivery: { ...briefStageProps.brief.delivery, commit: migrationCommit } },
     migration: { state: "designing", feature_change_id: "chg-feature", migration_change_id: "chg-migration", module_path: "example.com/orders", starting_commit: migrationCommit },
   }));
   assert.match(held, /Open migration/);
@@ -7167,7 +7172,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   assert.equal(
     deliveryRowLabel(
-      { change_id: "chg-feature", state: "brief", action: "start", delivery: { commit: startCommit, strategy: "migrate_first", state: "queued" } },
+      { change_id: "chg-feature", state: "brief", actions: { start: true, plan: false, notice: "none" }, delivery: { commit: startCommit, strategy: "migrate_first", state: "queued" } },
       undefined,
       undefined,
       restartMigration,
@@ -7399,7 +7404,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   assert.equal(
     deliveryRowLabel(
-      { change_id: "chg-feature", state: "brief", action: "none", delivery: { commit: startCommit, strategy: "migrate_first", state: "queued" } },
+      { change_id: "chg-feature", state: "brief", actions: { start: false, plan: false, notice: "none" }, delivery: { commit: startCommit, strategy: "migrate_first", state: "queued" } },
       failedBaselineAdoption,
       undefined,
       waitingMigration,
@@ -7437,7 +7442,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assertAppearsBefore(answeredReadyHtml, checkAnswer, ">Start designing<", "the answer leads to the request's start");
   const answeredHeldHtml = renderToStaticMarkup(WorkspaceBriefStage({
     ...briefStageProps, adoption: answering, migration: waitingMigration, workspaceAdoption: failedBaselineAdoption,
-    brief: { ...briefStageProps.brief, action: "none" },
+    brief: { ...briefStageProps.brief, actions: { start: false, plan: false, notice: "none" } },
   }));
   assert.equal(answeredHeldHtml.split(checkAnswer).length, 2, "a request a migration holds shows the answer once");
   assertAppearsBefore(answeredHeldHtml, checkAnswer, "Baseline tests failed on commit",
@@ -7472,7 +7477,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const savedMigrateStage = WorkspaceBriefStage({
     ...briefStageProps, migration: undefined, savedStrategyChoices: {}, savedServiceChoices: {},
     brief: {
-      ...briefStageProps.brief, state: "brief_saved", action: "none",
+      ...briefStageProps.brief, state: "brief_saved", actions: { start: false, plan: false, notice: "none" },
       delivery: { commit: startCommit, state: "saved", planning: false, strategy: "migrate_first",
         service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
     },
@@ -7489,7 +7494,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const reopenSavedMigrate = WorkspaceBriefStage({
     ...briefStageProps, migration: undefined, savedStrategyChoices: {}, savedServiceChoices: {},
     brief: {
-      ...briefStageProps.brief, state: "brief_saved", action: "start",
+      ...briefStageProps.brief, state: "brief_saved", actions: { start: true, plan: false, notice: "none" },
       delivery: { commit: startCommit, state: "saved", planning: false, strategy: "migrate_first",
         service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
     },
@@ -7508,7 +7513,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const planSavedStage = WorkspaceBriefStage({
     ...briefStageProps, migration: undefined, savedStrategyChoices: {}, savedServiceChoices: {},
     brief: {
-      ...briefStageProps.brief, state: "brief_saved", action: "plan",
+      ...briefStageProps.brief, state: "brief_saved", actions: { start: false, plan: true, notice: "none" },
       delivery: { commit: startCommit, state: "saved", planning: false, strategy: "adopt_with_request",
         service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
     },
@@ -7720,7 +7725,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         change_id: "chg-feature",
         state: "brief",
         summary: "Show pending orders",
-        action: "retry",
+        actions: { start: false, plan: false, notice: "retry" },
         delivery: {
           commit: startCommit,
           strategy: "migrate_first",
@@ -8044,19 +8049,19 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const openProposal = {
     change_id: "chg-prop", summary: "Hold flagged refunds", state: "proposal",
-    request_revision: "rev-1", action: "none",
+    request_revision: "rev-1", actions: { start: false, plan: false, notice: "none" },
     delivery: { commit: migrationCommit, state: "sent", planning: false },
   };
   const movedProposal = {
-    ...openProposal, action: "start",
+    ...openProposal, actions: { start: true, plan: false, notice: "none" },
     delivery: { commit: startCommit, state: "sent", planning: false, service: { type: "existing", value: { package_dir: "cmd/old" } } },
   };
   const movedProposalBrief = {
     change_id: "chg-prop", brief: "Hold flagged refunds", attachments: [], submitted_at: "2026-12-08T12:00:00Z",
-    state: "proposal", action: "start", delivery: movedProposal.delivery,
+    state: "proposal", actions: { start: true, plan: false, notice: "none" }, delivery: movedProposal.delivery,
   };
   const startedOnCurrentBrief = {
-    ...movedProposalBrief, action: "none",
+    ...movedProposalBrief, actions: { start: false, plan: false, notice: "none" },
     delivery: { ...movedProposal.delivery, commit: migrationCommit, state: "sent", planning: false },
   };
   const draftedSnapshot = { subject_kind: "proposal", repository_document_commit: startCommit };
@@ -8169,7 +8174,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.match(workMovedHtml, /Ready proposal[\s\S]*Review design · Commit changed/);
     assert.match(workMovedHtml, /Kept proposal[\s\S]*Kept for later · Commit changed/);
     assert.match(workMovedHtml, /Kept question proposal[\s\S]*Kept for later · 1 question · Commit changed/);
-    const sameCommitProposal = { change_id: "chg-p", state: "proposal", action: "start", delivery: { commit: migrationCommit, state: "sent" } };
+    const sameCommitProposal = { change_id: "chg-p", state: "proposal", actions: { start: true, plan: false, notice: "none" }, delivery: { commit: migrationCommit, state: "sent" } };
     assert.equal(deliveryRowLabel(sameCommitProposal, boundaryCommitAdoption), "Review service boundaries");
     assert.equal(deliveryRowLabel(sameCommitProposal, { ...firstUseOnMigration, next_action: "prepare_service_imports" }), "Check current commit");
     assert.equal(deliveryRowLabel(sameCommitProposal, { ...firstUseOnMigration, next_action: "retry_design_dependencies" }), "Retry dependency check");
@@ -8282,7 +8287,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     // Only snapshot.repository_document_commit establishes the saved design's
     // repository basis; Changes-tab base_commit alone never triggers the notice.
     assert.equal(commitStartElement({
-      brief: { ...movedProposalBrief, action: "none" },
+      brief: { ...movedProposalBrief, actions: { start: false, plan: false, notice: "none" } },
       snapshot: { subject_kind: "proposal", base_commit: startCommit },
       workspaceAdoption: { ...firstUseOnMigration, next_action: "fix_tests" },
     }), null, "base_commit alone without repository_document_commit emits no notice");
@@ -8317,7 +8322,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       [
         "proposal on different commit without active Start",
         draftedSnapshot,
-        { ...movedProposalBrief, action: "none" },
+        { ...movedProposalBrief, actions: { start: false, plan: false, notice: "none" } },
         new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>[\\s\\S]*The repository is currently on commit <code title="${migrationCommit}">${migrationShort}<\\/code>\\.`),
       ],
     ]) {
@@ -8399,7 +8404,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ],
     ]) {
       const el = commitStartElement({
-        brief: { ...movedProposalBrief, action: "none" }, snapshot: snap, workspaceAdoption: adoption,
+        brief: { ...movedProposalBrief, actions: { start: false, plan: false, notice: "none" } }, snapshot: snap, workspaceAdoption: adoption,
       });
       const html = renderToStaticMarkup(el);
       assert.match(html, expectedStep, `${label}: reuses Work's exact step label`);
@@ -8635,7 +8640,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         draftScope: "discover-delta",
         request: async (operation, payload) => {
           requests.push({ operation, payload });
-          return { ok: true, result: { change_id: "chg-1", brief: payload.brief ?? "", attachments: [], submitted_at: "2026-12-27T08:00:00Z", state: "brief_saved", action: "none" } };
+          return { ok: true, result: { change_id: "chg-1", brief: payload.brief ?? "", attachments: [], submitted_at: "2026-12-27T08:00:00Z", state: "brief_saved", actions: { start: false, plan: false, notice: "none" } } };
         },
         refresh: async () => true,
         rereadAfterAction: async () => true,
@@ -9129,7 +9134,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         onStartSavedBrief: (...args) => calls.push(args),
         brief: {
           change_id: "chg-saved", brief: "Notify customers on refund hold.", attachments: [],
-          submitted_at: "2026-12-08T12:00:00Z", state: "brief_saved", action: "start",
+          submitted_at: "2026-12-08T12:00:00Z", state: "brief_saved", actions: { start: true, plan: false, notice: "none" },
           delivery: { commit: startCommit, state: "saved", planning: false, strategy: "migrate_first", service: { type: "existing", value: { package_dir: "cmd/worker" } } },
           scope_recheck: { commit: cleanupCommitA, service: serviceRecheck },
         },
@@ -9235,7 +9240,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         migration: mig,
         onStartSavedBrief: (...args) => startCalls.push(args),
         brief: {
-          ...briefStageProps.brief, change_id: "chg-held", action: "start",
+          ...briefStageProps.brief, change_id: "chg-held", actions: { start: true, plan: false, notice: "none" },
           delivery: { commit: startCommit, state: "queued", planning: false, strategy: "migrate_first" },
         },
       });
@@ -9273,7 +9278,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         workspaceAdoption: wsAdoption,
         migration: moduleChangedMig,
         brief: {
-          ...briefStageProps.brief, change_id: "chg-held", action: "none",
+          ...briefStageProps.brief, change_id: "chg-held", actions: { start: false, plan: false, notice: "none" },
           delivery: { commit: startCommit, state: "queued", planning: false, strategy: "migrate_first" },
         },
       }));
@@ -10531,7 +10536,7 @@ test("saved request actions keep focus during reconnect and recover after a rere
   };
   const brief = {
     change_id: "chg-continue", brief: "Add refund webhooks.", attachments: [], submitted_at: "2026-12-08T12:00:00Z",
-    action: "continue", delivery: { commit, state: "queued", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
+    actions: { start: false, plan: false, notice: "continue" }, delivery: { commit, state: "queued", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
   };
   const team = { team: "orders", channel: "#orders", roles: [], recent_messages: [], saved_choices: {}, max_parallel_builders: 4,
     chorus_status: "connected", dismissed_notices: [] };
@@ -10542,7 +10547,7 @@ test("saved request actions keep focus during reconnect and recover after a rere
     onOpenStartingOutput() {}, onStartArchitect() {}, onCorrect() {},
     onDraftNote() {}, onCancelNote() {}, onSendNote() {}, onToggleChannel() {}, brief, ...overrides,
   });
-  const answered = { ...brief, action: "none", delivery: { ...brief.delivery, state: "sent" } };
+  const answered = { ...brief, actions: { start: false, plan: false, notice: "none" }, delivery: { ...brief.delivery, state: "sent" } };
 
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -10558,7 +10563,7 @@ test("saved request actions keep focus during reconnect and recover after a rere
     const heading = () => window.document.querySelector("h1");
     for (const [label, pendingLabel, suppliedBrief, pending] of [
       ["Ask for a design", "Sending…", brief, { sending: true }],
-      ["Start designing", "Starting…", { ...brief, action: "start" }, { start: "starting" }],
+      ["Start designing", "Starting…", { ...brief, actions: { start: true, plan: false, notice: "none" } }, { start: "starting" }],
     ]) {
       await React.act(() => root.render(React.createElement(BriefView, props({ brief: suppliedBrief }))));
       const action = buttonNamed(label);
@@ -10586,7 +10591,7 @@ test("saved request actions keep focus during reconnect and recover after a rere
 
     for (const blockedStart of [{ start: "held" }, { startChoiceRequired: true }]) {
       await React.act(() => root.render(React.createElement(BriefView, props({
-        brief: { ...brief, action: "start" }, actionAvailability: "reconnecting", ...blockedStart,
+        brief: { ...brief, actions: { start: true, plan: false, notice: "none" } }, actionAvailability: "reconnecting", ...blockedStart,
       }))));
       assert.equal(buttonNamed("Start designing").disabled, true, "reconnect preserves a separate Start restriction");
     }
@@ -13743,7 +13748,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
         brief: "Add dispatch alerts.",
         attachments: [],
         submitted_at: "2026-12-08T12:00:00Z",
-        action: "none",
+        actions: { start: false, plan: false, notice: "none" },
       },
       design: {
         revision: stageRevision,
@@ -17529,7 +17534,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     brief: "Show warehouse parcels arriving today.",
     attachments: [],
     architect_read_at: "2026-12-09T18:00:00Z",
-    action: "none",
+    actions: { start: false, plan: false, notice: "none" },
     delivery: { state: "sent", commit: "a".repeat(40) },
   };
   const readingHtml = renderToStaticMarkup(React.createElement(briefMod.BriefView, {
@@ -17860,7 +17865,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     onMergeVerdict: noop,
     onCheckTargetAgain: noop,
     selected: {
-      brief: { change_id: "chg-orders", brief: "Add order intake.", attachments: [], submitted_at: "2026-12-09T12:00:00Z", action: "none" },
+      brief: { change_id: "chg-orders", brief: "Add order intake.", attachments: [], submitted_at: "2026-12-09T12:00:00Z", actions: { start: false, plan: false, notice: "none" } },
       design: {
         revision: { change_id: "chg-orders", request_revision: "rev-1", design_kind: "system", summary: "Add orders.", earlier_answer_reviews: [], question_carries: [] },
         snapshot,
@@ -19848,8 +19853,8 @@ test("earlier requests say what Agree needs and what a failed design read builds
       { change_id: partial, request_revision: partial + "@2", summary: refundTitle },
     ],
     designing: [
-      { change_id: notes, summary: "Add delivery notes", state: "reading" },
-      { change_id: holds, summary: "Hold an order for review", state: "proposal", request_revision: holds + "@1" },
+      { change_id: notes, summary: "Add delivery notes", state: "reading", actions: { start: false, plan: false, notice: "none" } },
+      { change_id: holds, summary: "Hold an order for review", state: "proposal", request_revision: holds + "@1", actions: { start: false, plan: false, notice: "none" } },
     ],
     agreement_summaries: [], merged: [],
     unreadable: [{ change_id: broken, summary: "Split an order" }, { change_id: untitled }],
@@ -19891,7 +19896,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
   const laterWorkspace = {
     ...workspace,
     ready_proposals: [...workspace.ready_proposals, { change_id: after, request_revision: after + "@1", summary: "Print a packing slip" }],
-    designing: [{ change_id: later, summary: "Email a pickup code, revised", state: "proposal", request_revision: later + "@3" }],
+    designing: [{ change_id: later, summary: "Email a pickup code, revised", state: "proposal", request_revision: later + "@3", actions: { start: false, plan: false, notice: "none" } }],
     agreement_summaries: [
       { change_id: later, request_revision: later + "@0", summary: "Email a code" },
       { change_id: later, request_revision: later + "@2", summary: "Email a pickup code" },
@@ -26678,8 +26683,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
           launchOptions: null, onWords: () => {}, onFiles: () => {}, onSubmit: () => {},
         }),
       })));
-      const first = { change_id: "returns", summary: "Make weekend book returns easier.", state: "brief_saved" };
-      const second = { change_id: "events", summary: "Reserve seats for library events", state: "proposal" };
+      const first = { change_id: "returns", summary: "Make weekend book returns easier.", state: "brief_saved", actions: { start: false, plan: false, notice: "none" } };
+      const second = { change_id: "events", summary: "Reserve seats for library events", state: "proposal", actions: { start: false, plan: false, notice: "none" } };
       renderHome([]);
       const form = host.querySelector("form[data-brief-form]");
       const field = form.querySelector("textarea");
@@ -27455,8 +27460,8 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       target_branch: "main",
       has_current_design: false,
       designing: [
-        { change_id: "chg-open-build", summary: "Revised checkout rules", state: "proposal", request_revision: "rev-2" },
-        { change_id: "chg-fresh", summary: "New catalog filter", state: "proposal", request_revision: "rev-1" },
+        { change_id: "chg-open-build", summary: "Revised checkout rules", state: "proposal", request_revision: "rev-2", actions: { start: false, plan: false, notice: "none" } },
+        { change_id: "chg-fresh", summary: "New catalog filter", state: "proposal", request_revision: "rev-1", actions: { start: false, plan: false, notice: "none" } },
       ],
       merged: [],
       unreadable: [],

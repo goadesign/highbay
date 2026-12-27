@@ -404,15 +404,15 @@ export function cleanupStoryCheckSummary(candidate: LegacyCleanupCandidate): Cle
 // migrate-first workflow owns the queued feature's next step.
 export function migrationHeadingForBrief(
   migration: RepositoryMigration,
-  action: WorkspaceChange["action"],
+  actions: WorkspaceChange["actions"],
   baselineFailed = false,
 ): string {
-  if (action === "start" && migration.state === "ready") {
+  if (actions.start && migration.state === "ready") {
     return migration.migration_commit === undefined
       ? "No migration needed — ready to start your request"
       : "Migration complete";
   }
-  if (action === "start" && migration.state === "restart") {
+  if (actions.start && migration.state === "restart") {
     return "Restart migration on the passing commit";
   }
   switch (migration.state) {
@@ -471,13 +471,13 @@ export function migrationHeadingForBrief(
 // a migrate-first repository migration.
 export function migrationRowLabel(
   migration: RepositoryMigration,
-  action: WorkspaceChange["action"],
+  actions: WorkspaceChange["actions"],
   testRepair?: TestRepair,
   baselineFailed = false,
 ): string {
-  if (action === "start" && migration.state === "ready") return "Ready to start";
-  if (action === "start" && migration.state === "restart") return "Restart migration";
-  if (action === "retry" || migration.state === "retry_architect") return "Needs retry";
+  if (actions.start && migration.state === "ready") return "Ready to start";
+  if (actions.start && migration.state === "restart") return "Restart migration";
+  if (actions.notice === "retry" || migration.state === "retry_architect") return "Needs retry";
   switch (migration.state) {
     case "waiting_for_baseline":
       return repairRowLabel(testRepair) ?? (baselineFailed ? "Fix baseline tests" : "Waiting for baseline");

@@ -640,7 +640,7 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 func (c *ControlPlane) briefResponse(
 	ctx context.Context, brief briefRecord, readiness func() (adoptionReading, error),
 ) *genhighbay.SubmittedBrief {
-	action := genhighbay.BriefAction("none")
+	action := briefAction("none")
 	c.mu.RLock()
 	_, proposed, err := c.cards.load(brief.ChangeID)
 	c.mu.RUnlock()
@@ -679,7 +679,7 @@ func (c *ControlPlane) briefResponse(
 	result := &genhighbay.SubmittedBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
 		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
-		Outcomes: brief.Outcomes, Delivery: brief.deliveryResult(), Action: action, State: stage,
+		Outcomes: brief.Outcomes, Delivery: brief.deliveryResult(), Actions: action.actions(), State: stage,
 	}
 	if action == "start" && reading.established && brief.startsEstablished() {
 		// A request saved before the project's first merge shows what its
@@ -687,7 +687,7 @@ func (c *ControlPlane) briefResponse(
 		result.ScopeRecheck, err = c.readSavedScopeRecheck(ctx, brief)
 		if err != nil {
 			trace.SpanFromContext(ctx).RecordError(err)
-			result.Action = "none"
+			result.Actions = briefAction("none").actions()
 		}
 	}
 	return result

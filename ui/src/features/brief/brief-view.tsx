@@ -210,9 +210,9 @@ export function BriefView({
   }, [editingStartCommit, currentCommit]);
   const currentCommitShort = shortCommit(currentCommit);
   const staleDelivery = scopeRecheck === undefined && !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
-  const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
+  const canStartSaved = brief.actions.start && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
-  const canPlanSaved = brief.action === "plan" && currentCommit !== undefined && onStartSaved !== undefined;
+  const canPlanSaved = brief.actions.plan && currentCommit !== undefined && onStartSaved !== undefined;
   const moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== undefined || startChoiceRequired);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
@@ -262,10 +262,10 @@ export function BriefView({
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
   const sent = delivery?.state === "sent" && !staleDelivery;
-  const retryMigrationNotice = brief.action === "retry" && delivery?.strategy === "migrate_first";
+  const retryMigrationNotice = brief.actions.notice === "retry" && delivery?.strategy === "migrate_first";
   // The saved delivery distinguishes an interrupted first notice from the tests-passed notice.
   const retryingDelivery = delivery?.state === "retry";
-  const retryCheckNotice = brief.action === "retry" && delivery !== undefined && !retryMigrationNotice && !retryingDelivery;
+  const retryCheckNotice = brief.actions.notice === "retry" && delivery !== undefined && !retryMigrationNotice && !retryingDelivery;
   const checkingRequest = !heldByMigration && adoption !== undefined && delivery !== undefined && delivery.commit === adoption.repository.commit &&
     (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" ||
       adoption.next_action === "checking_service_imports");
@@ -274,13 +274,13 @@ export function BriefView({
     (architect.state === "ended" || architect.state === "error" || sent);
   const architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== undefined || recheckPlan) && !hasDesign && !adoptionLeads && sent &&
     architect !== undefined && canStartRoleSession(architect);
-  const showManualRetry = brief.action === "retry" &&
+  const showManualRetry = brief.actions.notice === "retry" &&
     (retryMigrationNotice || retryCheckNotice || retryingDelivery || (!architectStopped && (adoptionLeads || !running)));
   // Continue sends the notice the request's checks left due while the
   // checkout was on another commit; the server sends nothing else. A feature
   // behind its migration continues from the migration's card, which owns
   // that action on every page.
-  const continueNotice = brief.action === "continue" && !heldByMigration;
+  const continueNotice = brief.actions.notice === "continue" && !heldByMigration;
   const showSend = showManualRetry || continueNotice || (sending && !running && !architectStopped);
   // The request's one action result shows in the block that offers its
   // action, or in the stage on its own once the reread page offers neither.
@@ -324,7 +324,7 @@ export function BriefView({
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
       ? migrationBaselineHeading !== undefined
         ? { text: migrationBaselineHeading, namesRequest: false }
-        : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), namesRequest: false }
+        : { text: migrationHeadingForBrief(migration, brief.actions, blockedByTests), namesRequest: false }
       : activeRepair !== undefined ? { text: repairHeadingForBrief(activeRepair), namesRequest: false }
         : canStartSaved || repositoryHeading === undefined ? undefined : { text: repositoryHeading, namesRequest: false };
   const setupHeading = setupStage?.text;

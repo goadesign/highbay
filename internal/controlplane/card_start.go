@@ -52,7 +52,7 @@ func (c *ControlPlane) admitCardStart(ctx context.Context, brief briefRecord) er
 // (briefNextAction), and "none" otherwise. GetWorkspace shows it on a
 // proposal's Work row, briefResponse on the request's page, and the Start
 // is admitted by the same two checks (admitCardStart).
-func (c *ControlPlane) cardStartAction(brief briefRecord, reading adoptionReading) genhighbay.BriefAction {
+func (c *ControlPlane) cardStartAction(brief briefRecord, reading adoptionReading) briefAction {
 	if c.cardStarts(brief, reading) && c.briefNextAction(brief, reading, nil) == "start" {
 		return "start"
 	}

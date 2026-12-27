@@ -2653,8 +2653,8 @@ type SubmitBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions,omitempty" json:"actions,omitempty" xml:"actions,omitempty"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -2686,8 +2686,8 @@ type StartRepositoryBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions,omitempty" json:"actions,omitempty" xml:"actions,omitempty"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -2719,8 +2719,8 @@ type StartSavedRepositoryBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions,omitempty" json:"actions,omitempty" xml:"actions,omitempty"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -2759,8 +2759,8 @@ type ReadSubmittedBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions,omitempty" json:"actions,omitempty" xml:"actions,omitempty"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -19047,8 +19047,10 @@ type WorkspaceChangeResponseBody struct {
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for a saved brief. Absent on a proposal.
-	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What the owner can do now with this change from Work: for a saved request,
+	// what its page offers; for a proposal in first use, only the start its
+	// request's page also offers.
+	Actions *BriefActionsResponseBody `form:"actions,omitempty" json:"actions,omitempty" xml:"actions,omitempty"`
 }
 
 // ReviewRecoveryResponseBody is used to define fields on response body types.
@@ -19114,6 +19116,21 @@ type ExistingServiceResponseBody struct {
 
 // NewServiceResponseBody is used to define fields on response body types.
 type NewServiceResponseBody struct {
+}
+
+// BriefActionsResponseBody is used to define fields on response body types.
+type BriefActionsResponseBody struct {
+	// True when the owner can start the request: on first use it runs the
+	// request's checks and design on the current commit with the chosen scope;
+	// after the project's first merge it sends a request saved or planned before
+	// then, with the choices scope_recheck names.
+	Start *bool `form:"start,omitempty" json:"start,omitempty" xml:"start,omitempty"`
+	// True when the owner can let the Architect record the scope and outcomes on
+	// the current commit while its tests fail. Planning runs nothing, and a
+	// request already started keeps that start.
+	Plan *bool `form:"plan,omitempty" json:"plan,omitempty" xml:"plan,omitempty"`
+	// The notice the owner can have Highbay send the Architect now.
+	Notice *string `form:"notice,omitempty" json:"notice,omitempty" xml:"notice,omitempty"`
 }
 
 // WorkspaceProposalResponseBody is used to define fields on response body
@@ -20608,8 +20625,8 @@ type SubmittedBriefResponseBody struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What the owner can do now with this request.
+	Actions *BriefActionsResponseBody `form:"actions,omitempty" json:"actions,omitempty" xml:"actions,omitempty"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -53079,7 +53096,6 @@ func NewSubmitBriefSubmittedBriefCreated(body *SubmitBriefResponseBody) *highbay
 		SubmittedAt:     *body.SubmittedAt,
 		ArchitectReadAt: body.ArchitectReadAt,
 		State:           highbay.ChangeStage(*body.State),
-		Action:          highbay.BriefAction(*body.Action),
 	}
 	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
 	for i, val := range body.Attachments {
@@ -53098,6 +53114,7 @@ func NewSubmitBriefSubmittedBriefCreated(body *SubmitBriefResponseBody) *highbay
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
 	}
+	v.Actions = unmarshalBriefActionsResponseBodyToHighbayBriefActions(body.Actions)
 	if body.ScopeRecheck != nil {
 		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
 	}
@@ -53174,7 +53191,6 @@ func NewStartRepositoryBriefSubmittedBriefAccepted(body *StartRepositoryBriefRes
 		SubmittedAt:     *body.SubmittedAt,
 		ArchitectReadAt: body.ArchitectReadAt,
 		State:           highbay.ChangeStage(*body.State),
-		Action:          highbay.BriefAction(*body.Action),
 	}
 	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
 	for i, val := range body.Attachments {
@@ -53193,6 +53209,7 @@ func NewStartRepositoryBriefSubmittedBriefAccepted(body *StartRepositoryBriefRes
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
 	}
+	v.Actions = unmarshalBriefActionsResponseBodyToHighbayBriefActions(body.Actions)
 	if body.ScopeRecheck != nil {
 		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
 	}
@@ -53285,7 +53302,6 @@ func NewStartSavedRepositoryBriefSubmittedBriefAccepted(body *StartSavedReposito
 		SubmittedAt:     *body.SubmittedAt,
 		ArchitectReadAt: body.ArchitectReadAt,
 		State:           highbay.ChangeStage(*body.State),
-		Action:          highbay.BriefAction(*body.Action),
 	}
 	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
 	for i, val := range body.Attachments {
@@ -53304,6 +53320,7 @@ func NewStartSavedRepositoryBriefSubmittedBriefAccepted(body *StartSavedReposito
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
 	}
+	v.Actions = unmarshalBriefActionsResponseBodyToHighbayBriefActions(body.Actions)
 	if body.ScopeRecheck != nil {
 		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
 	}
@@ -53513,7 +53530,6 @@ func NewReadSubmittedBriefSubmittedBriefOK(body *ReadSubmittedBriefResponseBody)
 		SubmittedAt:     *body.SubmittedAt,
 		ArchitectReadAt: body.ArchitectReadAt,
 		State:           highbay.ChangeStage(*body.State),
-		Action:          highbay.BriefAction(*body.Action),
 	}
 	v.Attachments = make([]*highbay.BriefAttachmentInfo, len(body.Attachments))
 	for i, val := range body.Attachments {
@@ -53532,6 +53548,7 @@ func NewReadSubmittedBriefSubmittedBriefOK(body *ReadSubmittedBriefResponseBody)
 	if body.Delivery != nil {
 		v.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(body.Delivery)
 	}
+	v.Actions = unmarshalBriefActionsResponseBodyToHighbayBriefActions(body.Actions)
 	if body.ScopeRecheck != nil {
 		v.ScopeRecheck = unmarshalSavedScopeRecheckResponseBodyToHighbaySavedScopeRecheck(body.ScopeRecheck)
 	}
@@ -65819,8 +65836,8 @@ func ValidateSubmitBriefResponseBody(body *SubmitBriefResponseBody) (err error) 
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Action == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
 	}
 	for _, e := range body.Attachments {
 		if e != nil {
@@ -65855,9 +65872,9 @@ func ValidateSubmitBriefResponseBody(body *SubmitBriefResponseBody) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, "body.actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.ScopeRecheck != nil {
@@ -65886,8 +65903,8 @@ func ValidateStartRepositoryBriefResponseBody(body *StartRepositoryBriefResponse
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Action == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
 	}
 	for _, e := range body.Attachments {
 		if e != nil {
@@ -65922,9 +65939,9 @@ func ValidateStartRepositoryBriefResponseBody(body *StartRepositoryBriefResponse
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, "body.actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.ScopeRecheck != nil {
@@ -65953,8 +65970,8 @@ func ValidateStartSavedRepositoryBriefResponseBody(body *StartSavedRepositoryBri
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Action == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
 	}
 	for _, e := range body.Attachments {
 		if e != nil {
@@ -65989,9 +66006,9 @@ func ValidateStartSavedRepositoryBriefResponseBody(body *StartSavedRepositoryBri
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, "body.actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.ScopeRecheck != nil {
@@ -66046,8 +66063,8 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Action == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
 	}
 	for _, e := range body.Attachments {
 		if e != nil {
@@ -66082,9 +66099,9 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, "body.actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.ScopeRecheck != nil {
@@ -95776,6 +95793,9 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
+	}
 	if body.State != nil {
 		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "recheck" || *body.State == "proposal") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"brief_saved", "reading", "recheck", "proposal"}))
@@ -95796,9 +95816,9 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, "body.actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -95815,6 +95835,9 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", path))
 	}
 	if body.State != nil {
 		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "recheck" || *body.State == "proposal") {
@@ -95836,9 +95859,9 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, path+".actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -96073,6 +96096,45 @@ func validateExistingServiceResponseBody(body *ExistingServiceResponseBody, path
 		}
 		if utf8.RuneCountInString(*body.PackageDir) > 4096 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package_dir", *body.PackageDir, utf8.RuneCountInString(*body.PackageDir), 4096, false))
+		}
+	}
+	return
+}
+
+// ValidateBriefActionsResponseBody runs the validations defined on BriefActions
+func ValidateBriefActionsResponseBody(body *BriefActionsResponseBody) (err error) {
+	if body.Start == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("start", "body"))
+	}
+	if body.Plan == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("plan", "body"))
+	}
+	if body.Notice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("notice", "body"))
+	}
+	if body.Notice != nil {
+		if !(*body.Notice == "none" || *body.Notice == "retry" || *body.Notice == "continue") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.notice", *body.Notice, []any{"none", "retry", "continue"}))
+		}
+	}
+	return
+}
+
+// validateBriefActionsResponseBody checks BriefActions and reports errors
+// using the path supplied by its caller
+func validateBriefActionsResponseBody(body *BriefActionsResponseBody, path string) (err error) {
+	if body.Start == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("start", path))
+	}
+	if body.Plan == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("plan", path))
+	}
+	if body.Notice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("notice", path))
+	}
+	if body.Notice != nil {
+		if !(*body.Notice == "none" || *body.Notice == "retry" || *body.Notice == "continue") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".notice", *body.Notice, []any{"none", "retry", "continue"}))
 		}
 	}
 	return
@@ -102466,8 +102528,8 @@ func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err e
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Action == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
 	}
 	for _, e := range body.Attachments {
 		if e != nil {
@@ -102502,9 +102564,9 @@ func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, "body.actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.ScopeRecheck != nil {
@@ -102533,8 +102595,8 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
-	if body.Action == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	if body.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", path))
 	}
 	for _, e := range body.Attachments {
 		if e != nil {
@@ -102569,9 +102631,9 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "plan" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "plan", "continue", "retry", "none"}))
+	if body.Actions != nil {
+		if err2 := validateBriefActionsResponseBody(body.Actions, path+".actions"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.ScopeRecheck != nil {

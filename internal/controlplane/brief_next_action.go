@@ -9,6 +9,10 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// briefAction is the one action the owner can take now on a saved request:
+// start, plan, continue, retry or none.
+type briefAction string
+
 // briefNextAction derives the owner's next button from the same conditions
 // used when starting or retrying a saved request. Retry sends exactly one
 // notice Highbay could not confirm: the first notice of a request the
@@ -25,7 +29,7 @@ import (
 // the same checks offered in first use.
 func (c *ControlPlane) briefNextAction(
 	brief briefRecord, reading adoptionReading, migration *genhighbay.RepositoryMigration,
-) genhighbay.BriefAction {
+) briefAction {
 	adoption, delivery := reading.adoption, brief.Delivery
 	if reading.established && migration != nil && migration.Recovery != nil {
 		adoption = migration.Recovery
@@ -135,4 +139,14 @@ func (c *ControlPlane) briefNextAction(
 		return "continue"
 	}
 	return "none"
+}
+
+// actions reports action as the request's page and its Work row read it: at
+// most one of start, plan, or a notice to send.
+func (action briefAction) actions() *genhighbay.BriefActions {
+	result := &genhighbay.BriefActions{Start: action == "start", Plan: action == "plan", Notice: "none"}
+	if action == "retry" || action == "continue" {
+		result.Notice = genhighbay.BriefNoticeAction(action)
+	}
+	return result
 }
