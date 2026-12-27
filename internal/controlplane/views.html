@@ -112891,6 +112891,7 @@ required: [
 "migration_change_id",
 "starting_commit",
 "target_branch",
+"module_path",
 "checkout_commit",
 "state",
 "can_stop"
@@ -112917,6 +112918,9 @@ type: "string"
 migration_commit: {
 type: "string"
 },
+module_path: {
+type: "string"
+},
 recovery: {
 $ref: "#/$defs/WorkspaceAdoption"
 },
@@ -112937,6 +112941,7 @@ enum: [
 "cleanup",
 "checkout_changed",
 "original_folder_required",
+"module_changed",
 "ready",
 "stopped"
 ]

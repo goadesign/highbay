@@ -27,10 +27,17 @@ const (
 	// otherBranch is the original folder on another branch or a detached HEAD.
 	otherBranch
 	// otherModule is the original folder and branch whose Git repository or
-	// Go module is no longer the migration's, for example after a merge
-	// renamed the module.
+	// Go module is no longer the migration's: another module path, no Go
+	// module, or another repository root (migrationModuleChanged).
 	otherModule
 )
+
+// migrationModuleChanged is the state of a migration whose card has not
+// begun while the checkout in its folder is not the Go module of its
+// original repository that the person approved it for (otherModule). No
+// check of that checkout serves the migration, no Start of a feature it holds
+// is accepted, and the card names that module (module_path) to restore.
+const migrationModuleChanged = "module_changed"
 
 // migrationRecovery returns the active migration and whether the inspected
 // checkout (insp, observed) is its recovery. That holds for a migration
@@ -58,19 +65,21 @@ func (start migrationAuthorization) holdsFeature() bool {
 }
 
 // recoversOn compares the inspected checkout with migration's original
-// folder, branch, Git repository and Go module, whatever commit is checked
-// out there. The branch is the one the inspection read, empty at a detached
-// HEAD.
+// folder, Git repository, branch and Go module, whatever commit is checked
+// out there. The repository comes before the branch, whose name means
+// nothing in another repository. The branch is the one the inspection read,
+// empty at a detached HEAD.
 func (c *ControlPlane) recoversOn(
 	migration repositoryMigration, insp repoclass.Inspection, observed adoptionTarget,
 ) migrationCheckout {
 	switch {
 	case !c.sameAdoptionWorkspace(migration.Target, observed):
 		return otherFolder
+	case insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix:
+		return otherModule
 	case "refs/heads/"+insp.Git.Branch != migration.Ref:
 		return otherBranch
-	case insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix || !observed.Class.IsGo() ||
-		observed.Module != migration.Target.Module:
+	case !observed.Class.IsGo() || observed.Module != migration.Target.Module:
 		return otherModule
 	}
 	return recoveryCheckout
@@ -80,13 +89,12 @@ func (c *ControlPlane) recoversOn(
 // the reading of the checks its feature waits for: the checks of the
 // inspected checkout (insp, observed), as Discover showed them in first use,
 // with their running, stopped and failed states and the operations that open
-// their output. The reading is added only on the migration's own checkout
-// while its checks still have a step. Once they pass, the card's restart or
-// ready state and its commit are the evidence, and no step of the checks
-// competes with the person's Start. On another folder or branch the card
-// names the one to return to. On the original folder and branch with another
-// module the card keeps its step, which no check can resolve. The caller
-// holds the workspace and card locks.
+// their output. The reading is added only on the migration's own checkout.
+// Once the checks pass it stays, with send_request, as the evidence beside
+// the card's restart or ready state, whose Start is the only step. On
+// another folder or branch the card names the one to return to; the caller
+// has already given another module its own state (migrationModuleChanged).
+// The caller holds the workspace and card locks.
 func (c *ControlPlane) addMigrationRecovery(
 	start migrationAuthorization, result *genhighbay.RepositoryMigration,
 	insp repoclass.Inspection, observed adoptionTarget, saved savedAdoption,
@@ -98,8 +106,12 @@ func (c *ControlPlane) addMigrationRecovery(
 		result.State = "checkout_changed"
 	case recoveryCheckout:
 		recovery := c.adoptionForDesign(insp, observed, saved, c.activeAdoptionBaseline)
-		if recovery.NextAction != "send_request" && recovery.NextAction != "write_request" {
-			result.Recovery = recovery
+		if result.State == "restart" || result.State == "ready" {
+			// The migration's saved choice settles the import review of the
+			// passing checks (migrationRestartPoint): none of their steps
+			// remains, and the card's Start comes next.
+			recovery.NextAction = "send_request"
 		}
+		result.Recovery = recovery
 	}
 }

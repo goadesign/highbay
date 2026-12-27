@@ -2904,6 +2904,9 @@ project. It shows its ordinary reconnect state for a lost connection.
   `review_service_imports` until a pending brief for that commit records
   `migrate_first` or `leave_as_is` (after which `next_action` becomes
   `send_request` while `service_imports` remains readable).
+  `send_request` means that no step of these checks remains, so the request
+  that owns the reading comes next: in Discover during first use, sending a
+  request; in a migration's `recovery`, the step its `state` names.
 - When the owner has a saved baseline repair record, `test_repair` reports its
   `TestRepair` state, server-computed `worker_action` (`none`, `resume`, or
   `retry`), candidate evidence (`changed_files`, `candidate_check`, and
@@ -2912,12 +2915,12 @@ project. It shows its ordinary reconnect state for a lost connection.
   started.
 - When the owner authorized a migration, `migration` reports the
   `RepositoryMigration` workflow (`migration_change_id`, optional
-  `feature_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, `can_stop`, optional
+  `feature_change_id`, `starting_commit`, `target_branch`, `module_path`, `checkout_commit`, `can_stop`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, optional
   `recovery`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
   `ready_to_plan`, `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
-  `original_folder_required`, or `ready`) even after `adoption` clears when
+  `original_folder_required`, `module_changed`, or `ready`) even after `adoption` clears when
   the migration opens its design.
   For `checkout_changed`, `target_branch` and `checkout_commit` identify
   the branch and commit where the saved request can continue. The commit
@@ -2943,18 +2946,26 @@ project. It shows its ordinary reconnect state for a lost connection.
   After a change lands on the project, a migration held for a saved feature
   whose own card has not opened needs the checks of the branch's new commit.
   `adoption` is then absent, and `recovery` (`WorkspaceAdoption`) reports
-  those checks while the checkout is the migration's original folder, branch
-  and module and they still have a step: the baseline with its failures and
-  output, the service import review, the design dependency check, and a
-  running or stopped check. The owner runs, reruns, stops and restarts them
-  with the same operations as in first use, and only for this migration.
-  Failed tests read `fix_tests`: rerun them after a fix on the same commit, or
-  check the new commit after committing one. Highbay offers no test repair
-  here. Once the checks pass, `recovery` is absent, and `state` is `restart`
-  or `ready` with the passing commit. The feature then restarts only through
-  the owner's `start_saved_repository_brief` with no `strategy`. On another
-  branch `state` is `checkout_changed`; `target_branch` names the branch to
-  check out, and `checkout_commit` keeps the commit recorded earlier.
+  those checks while the checkout is the migration's original folder,
+  repository, branch and module: the baseline with its failures and output,
+  the service import review, the design dependency check, and a running or
+  stopped check. The owner runs, reruns, stops and restarts them with the
+  same operations as in first use, and only for this migration. Failed tests
+  read `fix_tests`: rerun them after a fix on the same commit, or check the
+  new commit after committing one. Highbay offers no test repair here. Once
+  the checks pass, `recovery` keeps the passing baseline, its output and the
+  reviewed service imports with `next_action` `send_request`, and `state` is
+  `restart` or `ready` with the passing commit. The feature then restarts
+  only through the owner's `start_saved_repository_brief` with no
+  `strategy`. On another branch `state` is `checkout_changed`;
+  `target_branch` names the branch to check out, and `checkout_commit` keeps
+  the commit recorded earlier. When the original folder no longer holds
+  `module_path` in its original repository (`go.mod` names another module,
+  there is no `go.mod`, or the folder belongs to another Git repository),
+  `state` is `module_changed`, in first use too: no check of that checkout
+  serves the migration, and the feature waits until that module is back on
+  `target_branch`, which brings back its checks. Other requests continue
+  meanwhile.
 - When a build is open, `open_build` identifies its exact revision, start time,
   optional checked and total service slice counts (`checked_slices`,
   `total_slices`), and `target_progress` (`BuildTargetProgress`).

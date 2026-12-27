@@ -2890,6 +2890,10 @@ type StartRepositoryMigrationResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
@@ -2908,13 +2912,13 @@ type StartRepositoryMigrationResponseBody struct {
 	// project's first merge: the baseline, its service import review and the
 	// design dependency check, with their running, stopped and failed states and
 	// the operation IDs that open their output. Present only once a change has
-	// landed, while this migration, held for a saved feature, has not begun, the
-	// checkout is its original folder, module and branch, and these checks still
-	// have a step: next_action is that step, never send_request or write_request.
-	// Once they pass it is absent, and state (restart or ready) with
-	// checkout_commit or feature_commit names the passing commit. The feature
-	// restarts only through the person's Start. Highbay starts no test repair or
-	// new request from these checks.
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks. Once they pass it is send_request, and the
+	// passing tests, their output and the reviewed service imports stay here while
+	// state (restart or ready) with checkout_commit or feature_commit names the
+	// only step: the person's Start of the feature. Highbay starts no test repair
+	// or new request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -2924,9 +2928,15 @@ type StartRepositoryMigrationResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -2943,6 +2953,10 @@ type StopRepositoryMigrationResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
@@ -2961,13 +2975,13 @@ type StopRepositoryMigrationResponseBody struct {
 	// project's first merge: the baseline, its service import review and the
 	// design dependency check, with their running, stopped and failed states and
 	// the operation IDs that open their output. Present only once a change has
-	// landed, while this migration, held for a saved feature, has not begun, the
-	// checkout is its original folder, module and branch, and these checks still
-	// have a step: next_action is that step, never send_request or write_request.
-	// Once they pass it is absent, and state (restart or ready) with
-	// checkout_commit or feature_commit names the passing commit. The feature
-	// restarts only through the person's Start. Highbay starts no test repair or
-	// new request from these checks.
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks. Once they pass it is send_request, and the
+	// passing tests, their output and the reviewed service imports stay here while
+	// state (restart or ready) with checkout_commit or feature_commit names the
+	// only step: the person's Start of the feature. Highbay starts no test repair
+	// or new request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -2977,9 +2991,15 @@ type StopRepositoryMigrationResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -3009,6 +3029,10 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
@@ -3027,13 +3051,13 @@ type SkipLegacyCleanupResponseBody struct {
 	// project's first merge: the baseline, its service import review and the
 	// design dependency check, with their running, stopped and failed states and
 	// the operation IDs that open their output. Present only once a change has
-	// landed, while this migration, held for a saved feature, has not begun, the
-	// checkout is its original folder, module and branch, and these checks still
-	// have a step: next_action is that step, never send_request or write_request.
-	// Once they pass it is absent, and state (restart or ready) with
-	// checkout_commit or feature_commit names the passing commit. The feature
-	// restarts only through the person's Start. Highbay starts no test repair or
-	// new request from these checks.
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks. Once they pass it is send_request, and the
+	// passing tests, their output and the reviewed service imports stay here while
+	// state (restart or ready) with checkout_commit or feature_commit names the
+	// only step: the person's Start of the feature. Highbay starts no test repair
+	// or new request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -3043,9 +3067,15 @@ type SkipLegacyCleanupResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -20096,6 +20126,10 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
@@ -20114,13 +20148,13 @@ type RepositoryMigrationResponseBody struct {
 	// project's first merge: the baseline, its service import review and the
 	// design dependency check, with their running, stopped and failed states and
 	// the operation IDs that open their output. Present only once a change has
-	// landed, while this migration, held for a saved feature, has not begun, the
-	// checkout is its original folder, module and branch, and these checks still
-	// have a step: next_action is that step, never send_request or write_request.
-	// Once they pass it is absent, and state (restart or ready) with
-	// checkout_commit or feature_commit names the passing commit. The feature
-	// restarts only through the person's Start. Highbay starts no test repair or
-	// new request from these checks.
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks. Once they pass it is send_request, and the
+	// passing tests, their output and the reviewed service imports stay here while
+	// state (restart or ready) with checkout_commit or feature_commit names the
+	// only step: the person's Start of the feature. Highbay starts no test repair
+	// or new request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -20130,9 +20164,15 @@ type RepositoryMigrationResponseBody struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -47796,6 +47836,7 @@ func NewStartRepositoryMigrationResponseBody(res *highbay.RepositoryMigration) *
 		MigrationChangeID: res.MigrationChangeID,
 		StartingCommit:    string(res.StartingCommit),
 		TargetBranch:      res.TargetBranch,
+		ModulePath:        res.ModulePath,
 		CheckoutCommit:    string(res.CheckoutCommit),
 		CanStop:           res.CanStop,
 		State:             res.State,
@@ -47826,6 +47867,7 @@ func NewStopRepositoryMigrationResponseBody(res *highbay.RepositoryMigration) *S
 		MigrationChangeID: res.MigrationChangeID,
 		StartingCommit:    string(res.StartingCommit),
 		TargetBranch:      res.TargetBranch,
+		ModulePath:        res.ModulePath,
 		CheckoutCommit:    string(res.CheckoutCommit),
 		CanStop:           res.CanStop,
 		State:             res.State,
@@ -47870,6 +47912,7 @@ func NewSkipLegacyCleanupResponseBody(res *highbay.RepositoryMigration) *SkipLeg
 		MigrationChangeID: res.MigrationChangeID,
 		StartingCommit:    string(res.StartingCommit),
 		TargetBranch:      res.TargetBranch,
+		ModulePath:        res.ModulePath,
 		CheckoutCommit:    string(res.CheckoutCommit),
 		CanStop:           res.CanStop,
 		State:             res.State,

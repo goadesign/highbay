@@ -23701,6 +23701,7 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 		MigrationChangeID: v.MigrationChangeID,
 		StartingCommit:    string(v.StartingCommit),
 		TargetBranch:      v.TargetBranch,
+		ModulePath:        v.ModulePath,
 		CheckoutCommit:    string(v.CheckoutCommit),
 		CanStop:           v.CanStop,
 		State:             v.State,

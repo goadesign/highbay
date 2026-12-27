@@ -879,6 +879,7 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
                                     recovery:
                                         baseline:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1003,7 +1004,7 @@ paths:
                                             op_id: 057333205aeaf1816bf252defd871348
                                             started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -2089,6 +2090,7 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
                                     recovery:
                                         baseline:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -2213,7 +2215,7 @@ paths:
                                             op_id: 057333205aeaf1816bf252defd871348
                                             started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -10061,6 +10063,7 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
                                     recovery:
                                         baseline:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -10185,7 +10188,7 @@ paths:
                                             op_id: 057333205aeaf1816bf252defd871348
                                             started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -33446,6 +33449,7 @@ paths:
                                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 migration_change_id: Ex quia.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: In consequuntur.
                                 recovery:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -33570,7 +33574,7 @@ paths:
                                         op_id: 057333205aeaf1816bf252defd871348
                                         started_at: "1976-10-29T07:15:57Z"
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: original_folder_required
+                                state: review_service_imports
                                 target_branch: Et mollitia iure rerum at.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33690,6 +33694,7 @@ paths:
                                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 migration_change_id: Aliquam dolores sapiente perspiciatis.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: Et dicta sed sit.
                                 recovery:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -33814,7 +33819,7 @@ paths:
                                         op_id: 057333205aeaf1816bf252defd871348
                                         started_at: "1976-10-29T07:15:57Z"
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: waiting_for_baseline
+                                state: restart
                                 target_branch: Illum at similique eos et sed.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -34119,6 +34124,7 @@ paths:
                                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 migration_change_id: Veniam qui unde.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: Exercitationem sed culpa aut magnam.
                                 recovery:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -34243,7 +34249,7 @@ paths:
                                         op_id: 057333205aeaf1816bf252defd871348
                                         started_at: "1976-10-29T07:15:57Z"
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: ready
+                                state: module_changed
                                 target_branch: Aut occaecati.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -36913,6 +36919,7 @@ paths:
                                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
                                     recovery:
                                         baseline:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -37037,7 +37044,7 @@ paths:
                                             op_id: 057333205aeaf1816bf252defd871348
                                             started_at: "1976-10-29T07:15:57Z"
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: waiting_for_baseline
+                                    state: module_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -60150,6 +60157,10 @@ components:
                     description: Commit where the migration landed and from which the owner can start cleanup or skip it.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                module_path:
+                    type: string
+                    description: The Go module path the person approved this migration for, saved with the approval. Every check and design step of the migration runs only on a checkout of this module in the original repository on target_branch.
+                    example: Eos sit voluptas assumenda itaque suscipit omnis.
                 recovery:
                     $ref: '#/components/schemas/WorkspaceAdoption'
                 starting_commit:
@@ -60159,8 +60170,8 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 state:
                     type: string
-                    description: Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
-                    example: waiting_for_baseline
+                    description: Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. module_changed means the original folder no longer holds module_path in its original repository, because go.mod names another module, there is no go.mod, or the folder now belongs to another Git repository. No check of that checkout serves this migration, and a feature it holds keeps waiting, until the owner restores that module in the original repository on target_branch; a standalone migration can still be stopped. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
+                    example: module_changed
                     enum:
                         - waiting_for_baseline
                         - waiting_for_architect
@@ -60173,6 +60184,7 @@ components:
                         - cleanup
                         - checkout_changed
                         - original_folder_required
+                        - module_changed
                         - ready
                         - stopped
                 target_branch:
@@ -60221,6 +60233,7 @@ components:
                 feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_path: Eos sit voluptas assumenda itaque suscipit omnis.
                 recovery:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -60345,12 +60358,13 @@ components:
                         op_id: 057333205aeaf1816bf252defd871348
                         started_at: "1976-10-29T07:15:57Z"
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: waiting_for_baseline
+                state: module_changed
                 target_branch: Id id a.
             required:
                 - migration_change_id
                 - starting_commit
                 - target_branch
+                - module_path
                 - checkout_commit
                 - state
                 - can_stop
@@ -91153,6 +91167,7 @@ components:
                     feature_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     migration_change_id: Consectetur consectetur sit vel voluptas.
                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_path: Eos sit voluptas assumenda itaque suscipit omnis.
                     recovery:
                         baseline:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -91277,7 +91292,7 @@ components:
                             op_id: 057333205aeaf1816bf252defd871348
                             started_at: "1976-10-29T07:15:57Z"
                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    state: waiting_for_baseline
+                    state: module_changed
                     target_branch: Id id a.
                 open_build:
                     change_id: Velit autem assumenda minima odit omnis sint.

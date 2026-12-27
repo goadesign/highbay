@@ -1202,9 +1202,10 @@ export interface RepositoryMigration {
   feature_commit?: string;
   migration_change_id: string;
   migration_commit?: string;
+  module_path: string;
   recovery?: WorkspaceAdoption;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "module_changed" | "ready" | "stopped";
   target_branch: string;
 }
 
@@ -12130,6 +12131,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "migration_change_id",
       "starting_commit",
       "target_branch",
+      "module_path",
       "checkout_commit",
       "state",
       "can_stop"
@@ -12156,6 +12158,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "migration_commit": {
         "type": "string"
       },
+      "module_path": {
+        "type": "string"
+      },
       "recovery": {
         "$ref": "#/$defs/WorkspaceAdoption"
       },
@@ -12176,6 +12181,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "cleanup",
           "checkout_changed",
           "original_folder_required",
+          "module_changed",
           "ready",
           "stopped"
         ]

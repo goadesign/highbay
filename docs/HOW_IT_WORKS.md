@@ -337,7 +337,10 @@ observed repository class, module path, commit, and any readiness findings:
   you saved earlier shows what **Start designing** sends now: the current
   commit, and whether its saved service still applies. A migration you
   authorized for a saved request, and that has not opened yet, runs the new
-  commit's checks on its own card. Start the request again once they pass.
+  commit's checks on its own card and keeps their results there. Start the
+  request again once they pass. If the migration's folder no longer holds the
+  Go module you approved it for, the card names that module; restore it on the
+  migration's branch to continue.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline

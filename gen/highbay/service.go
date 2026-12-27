@@ -6366,6 +6366,10 @@ type RepositoryMigration struct {
 	StartingCommit RepositoryCommit
 	// The original local branch the owner selected for migration.
 	TargetBranch string
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath string
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit RepositoryCommit
@@ -6384,13 +6388,13 @@ type RepositoryMigration struct {
 	// project's first merge: the baseline, its service import review and the
 	// design dependency check, with their running, stopped and failed states and
 	// the operation IDs that open their output. Present only once a change has
-	// landed, while this migration, held for a saved feature, has not begun, the
-	// checkout is its original folder, module and branch, and these checks still
-	// have a step: next_action is that step, never send_request or write_request.
-	// Once they pass it is absent, and state (restart or ready) with
-	// checkout_commit or feature_commit names the passing commit. The feature
-	// restarts only through the person's Start. Highbay starts no test repair or
-	// new request from these checks.
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks. Once they pass it is send_request, and the
+	// passing tests, their output and the reviewed service imports stay here while
+	// state (restart or ready) with checkout_commit or feature_commit names the
+	// only step: the person's Start of the feature. Highbay starts no test repair
+	// or new request from these checks.
 	Recovery *WorkspaceAdoption
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -6400,9 +6404,15 @@ type RepositoryMigration struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State string
 }
 
@@ -10574,7 +10584,10 @@ type WorkspaceDesignUpdateActivity struct {
 // confirms its files were removed, and rerun_baseline_check replaces it with a
 // fresh check. rerun_baseline: the baseline is cleanup_unverified; only
 // rerun_baseline_check replaces it with a fresh check. A saved request on the
-// checkout waits in both and starts no check.
+// checkout waits in both and starts no check. send_request: no step of these
+// checks remains, and the step of the request that owns this reading comes
+// next: in Discover's reading during first use, sending a request; in a
+// migration's recovery, the step the migration's state names.
 type WorkspaceNextAction string
 
 // The exact open build, its accepted target and progress on its service slices.
@@ -25622,6 +25635,10 @@ type jsonRepositoryMigrationTransport struct {
 	StartingCommit *jsonRepositoryCommitTransport `json:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `json:"target_branch"`
+	// The Go module path the person approved this migration for, saved with the
+	// approval. Every check and design step of the migration runs only on a
+	// checkout of this module in the original repository on target_branch.
+	ModulePath *string `json:"module_path"`
 	// Commit the migration currently expects on the target branch. When the branch
 	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *jsonRepositoryCommitTransport `json:"checkout_commit"`
@@ -25640,13 +25657,13 @@ type jsonRepositoryMigrationTransport struct {
 	// project's first merge: the baseline, its service import review and the
 	// design dependency check, with their running, stopped and failed states and
 	// the operation IDs that open their output. Present only once a change has
-	// landed, while this migration, held for a saved feature, has not begun, the
-	// checkout is its original folder, module and branch, and these checks still
-	// have a step: next_action is that step, never send_request or write_request.
-	// Once they pass it is absent, and state (restart or ready) with
-	// checkout_commit or feature_commit names the passing commit. The feature
-	// restarts only through the person's Start. Highbay starts no test repair or
-	// new request from these checks.
+	// landed, while this migration, held for a saved feature, has not begun and
+	// the checkout is its original folder, module and branch. next_action is the
+	// next step of these checks. Once they pass it is send_request, and the
+	// passing tests, their output and the reviewed service imports stay here while
+	// state (restart or ready) with checkout_commit or feature_commit names the
+	// only step: the person's Start of the feature. Highbay starts no test repair
+	// or new request from these checks.
 	Recovery *jsonWorkspaceAdoptionTransport `json:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -25656,9 +25673,15 @@ type jsonRepositoryMigrationTransport struct {
 	// the current passing commit. review_service_imports asks the owner to choose
 	// against the current passing rerun before continuing.
 	// original_folder_required asks the owner to restore the migration's original
-	// folder and reopen the project. unowned_files reports files that migration
-	// cannot assign to a service. The workspace review names them and still allows
-	// leaving the existing imports as is.
+	// folder and reopen the project. module_changed means the original folder no
+	// longer holds module_path in its original repository, because go.mod names
+	// another module, there is no go.mod, or the folder now belongs to another Git
+	// repository. No check of that checkout serves this migration, and a feature
+	// it holds keeps waiting, until the owner restores that module in the original
+	// repository on target_branch; a standalone migration can still be stopped.
+	// unowned_files reports files that migration cannot assign to a service. The
+	// workspace review names them and still allows leaving the existing imports as
+	// is.
 	State *string `json:"state"`
 }
 
@@ -25675,6 +25698,9 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 	}
 	if value.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
 	if value.CheckoutCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
@@ -25708,8 +25734,8 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "ready_to_plan" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready" || *value.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "ready_to_plan" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "module_changed" || *value.State == "ready" || *value.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 		}
 	}
 	return err
@@ -46279,8 +46305,8 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "ready_to_plan" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready" || value.State == "stopped") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "ready_to_plan" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "module_changed" || value.State == "ready" || value.State == "stopped") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped"}))
 	}
 	return err
 }
@@ -104215,6 +104241,7 @@ func EncodeRepositoryMigration(in *RepositoryMigration) ([]byte, error) {
 			FeatureChangeID:   in.FeatureChangeID,
 			MigrationChangeID: &in.MigrationChangeID,
 			TargetBranch:      &in.TargetBranch,
+			ModulePath:        &in.ModulePath,
 			CanStop:           &in.CanStop,
 			State:             &in.State,
 		}
@@ -104268,6 +104295,7 @@ func ValidateRepositoryMigrationValue(in *RepositoryMigration) error {
 			FeatureChangeID:   in.FeatureChangeID,
 			MigrationChangeID: &in.MigrationChangeID,
 			TargetBranch:      &in.TargetBranch,
+			ModulePath:        &in.ModulePath,
 			CanStop:           &in.CanStop,
 			State:             &in.State,
 		}
@@ -104326,6 +104354,7 @@ func DecodeRepositoryMigration(data []byte) (out *RepositoryMigration, err error
 			MigrationChangeID: *body.MigrationChangeID,
 			StartingCommit:    RepositoryCommit(*body.StartingCommit),
 			TargetBranch:      *body.TargetBranch,
+			ModulePath:        *body.ModulePath,
 			CheckoutCommit:    RepositoryCommit(*body.CheckoutCommit),
 			CanStop:           *body.CanStop,
 			State:             *body.State,
@@ -140866,6 +140895,7 @@ func decodeRepositoryMigrationTransportToRepositoryMigration(v *jsonRepositoryMi
 		MigrationChangeID: *v.MigrationChangeID,
 		StartingCommit:    RepositoryCommit(*v.StartingCommit),
 		TargetBranch:      *v.TargetBranch,
+		ModulePath:        *v.ModulePath,
 		CheckoutCommit:    RepositoryCommit(*v.CheckoutCommit),
 		CanStop:           *v.CanStop,
 		State:             *v.State,
@@ -151114,6 +151144,7 @@ func encodeRepositoryMigrationToRepositoryMigrationTransport(v *RepositoryMigrat
 		FeatureChangeID:   v.FeatureChangeID,
 		MigrationChangeID: &v.MigrationChangeID,
 		TargetBranch:      &v.TargetBranch,
+		ModulePath:        &v.ModulePath,
 		CanStop:           &v.CanStop,
 		State:             &v.State,
 	}
@@ -186280,10 +186311,17 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "module_path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Go module path the person approved this migration for, saved with the approval. Every check and design step of the migration runs only on a checkout of this module in the original repository on target_branch.",
+			); err != nil {
+				return err
+			}
 		case "recovery":
 			if err := validateArchitectBriefJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The checks of the current checkout that the held feature waits for after the project's first merge: the baseline, its service import review and the design dependency check, with their running, stopped and failed states and the operation IDs that open their output. Present only once a change has landed, while this migration, held for a saved feature, has not begun, the checkout is its original folder, module and branch, and these checks still have a step: next_action is that step, never send_request or write_request. Once they pass it is absent, and state (restart or ready) with checkout_commit or feature_commit names the passing commit. The feature restarts only through the person's Start. Highbay starts no test repair or new request from these checks.",
+				typed[key], "The checks of the current checkout that the held feature waits for after the project's first merge: the baseline, its service import review and the design dependency check, with their running, stopped and failed states and the operation IDs that open their output. Present only once a change has landed, while this migration, held for a saved feature, has not begun and the checkout is its original folder, module and branch. next_action is the next step of these checks. Once they pass it is send_request, and the passing tests, their output and the reviewed service imports stay here while state (restart or ready) with checkout_commit or feature_commit names the only step: the person's Start of the feature. Highbay starts no test repair or new request from these checks.",
 			); err != nil {
 				return err
 			}
@@ -186297,7 +186335,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
+				typed[key], "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. module_changed means the original folder no longer holds module_path in its original repository, because go.mod names another module, there is no go.mod, or the folder now belongs to another Git repository. No check of that checkout serves this migration, and a feature it holds keeps waiting, until the owner restores that module in the original repository on target_branch; a standalone migration can still be stopped. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
 			); err != nil {
 				return err
 			}
@@ -186317,6 +186355,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 				"feature_commit",
 				"migration_change_id",
 				"migration_commit",
+				"module_path",
 				"recovery",
 				"starting_commit",
 				"state",
@@ -218188,6 +218227,9 @@ func checkRepositoryMigrationRepositoryMigrationValue(in *RepositoryMigration, a
 		}
 		if !utf8.ValidString(string(in.TargetBranch)) {
 			return generatedJSONChildPath("", "target_branch", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.ModulePath)) {
+			return generatedJSONChildPath("", "module_path", false), fmt.Errorf("invalid UTF-8")
 		}
 		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.CheckoutCommit, active); err != nil {
 			return generatedJSONChildPath("", "checkout_commit", false) + suffix, err

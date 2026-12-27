@@ -30080,6 +30080,7 @@ func unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(v *Rep
 		MigrationChangeID: *v.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*v.StartingCommit),
 		TargetBranch:      *v.TargetBranch,
+		ModulePath:        *v.ModulePath,
 		CheckoutCommit:    highbay.RepositoryCommit(*v.CheckoutCommit),
 		CanStop:           *v.CanStop,
 		State:             *v.State,

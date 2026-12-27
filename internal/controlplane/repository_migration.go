@@ -696,12 +696,6 @@ func (c *ControlPlane) renderRepositoryMigration(
 		}
 	}
 	checked := saved.Baseline != nil && saved.Baseline.State == "passed" && !saved.needsImportScan()
-	if !checked && !recovering {
-		if !c.matchesBoundAdoption(migration.Target) {
-			result.State = migrationOriginalFolderRequired
-		}
-		return result, nil
-	}
 	// The card's step and its recovery read the checkout once.
 	insp, observed, err := c.inspectAdoption(ctx)
 	if errors.Is(err, ErrWorkspaceReplaced) {
@@ -710,6 +704,17 @@ func (c *ControlPlane) renderRepositoryMigration(
 	}
 	if err != nil {
 		return nil, err
+	}
+	if c.recoversOn(*migration, insp, observed) == otherModule {
+		// No check satisfies the approved module on a checkout without it.
+		result.State = migrationModuleChanged
+		return result, nil
+	}
+	if !checked && !recovering {
+		if !c.matchesBoundAdoption(migration.Target) {
+			result.State = migrationOriginalFolderRequired
+		}
+		return result, nil
 	}
 	if err := c.unframedMigrationStep(ctx, start, result, saved, checked, insp, observed); err != nil {
 		return nil, err
@@ -852,7 +857,7 @@ func repositoryMigrationView(start migrationAuthorization, state string) *genhig
 	result := &genhighbay.RepositoryMigration{
 		MigrationChangeID: start.changeID, StartingCommit: migration.Target.Commit,
 		TargetBranch: strings.TrimPrefix(migration.Ref, "refs/heads/"), CheckoutCommit: migration.Target.Commit,
-		State: state,
+		ModulePath: migration.Target.Module, State: state,
 	}
 	if start.feature != nil {
 		result.FeatureChangeID = &start.feature.ChangeID

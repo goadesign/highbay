@@ -21,6 +21,7 @@ var RepositoryMigration = Type("RepositoryMigration", func() {
 	Attribute("migration_change_id", String, "Stable identity of the migration, including before the Architect frames its existing behavior.")
 	Attribute("starting_commit", RepositoryCommit, "Commit whose existing behavior the migration must preserve.")
 	Attribute("target_branch", String, "The original local branch the owner selected for migration.")
+	Attribute("module_path", String, "The Go module path the person approved this migration for, saved with the approval. Every check and design step of the migration runs only on a checkout of this module in the original repository on target_branch.")
 	Attribute("checkout_commit", RepositoryCommit, "Commit the migration currently expects on the target branch. When the branch or commit changed, return to this commit to continue the saved request.")
 	Attribute("migration_commit", RepositoryCommit, "Commit where the migration landed and from which the owner can start cleanup or skip it.")
 	Attribute("feature_commit", RepositoryCommit, "Commit recorded after cleanup settles. The owner can start the feature when this commit is checked out on the target branch.")
@@ -28,14 +29,14 @@ var RepositoryMigration = Type("RepositoryMigration", func() {
 	Attribute("can_stop", Boolean, "The owner can withdraw this standalone migration before framing or notification begins.")
 	Attribute("recovery", WorkspaceAdoption, "The checks of the current checkout that the held feature waits for after the project's first merge: "+
 		"the baseline, its service import review and the design dependency check, with their running, stopped and failed states and the operation IDs that open their output. "+
-		"Present only once a change has landed, while this migration, held for a saved feature, has not begun, the checkout is its original folder, module and branch, "+
-		"and these checks still have a step: next_action is that step, never send_request or write_request. "+
-		"Once they pass it is absent, and state (restart or ready) with checkout_commit or feature_commit names the passing commit. "+
-		"The feature restarts only through the person's Start. Highbay starts no test repair or new request from these checks.")
-	Attribute("state", String, "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.", func() {
-		Enum("waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped")
+		"Present only once a change has landed, while this migration, held for a saved feature, has not begun and the checkout is its original folder, module and branch. "+
+		"next_action is the next step of these checks. Once they pass it is send_request, and the passing tests, their output and the reviewed service imports stay here "+
+		"while state (restart or ready) with checkout_commit or feature_commit names the only step: the person's Start of the feature. "+
+		"Highbay starts no test repair or new request from these checks.")
+	Attribute("state", String, "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. module_changed means the original folder no longer holds module_path in its original repository, because go.mod names another module, there is no go.mod, or the folder now belongs to another Git repository. No check of that checkout serves this migration, and a feature it holds keeps waiting, until the owner restores that module in the original repository on target_branch; a standalone migration can still be stopped. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.", func() {
+		Enum("waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "module_changed", "ready", "stopped")
 	})
-	Required("migration_change_id", "starting_commit", "target_branch", "checkout_commit", "state", "can_stop")
+	Required("migration_change_id", "starting_commit", "target_branch", "module_path", "checkout_commit", "state", "can_stop")
 })
 
 // migrationMethods declares the Architect's entry to the owner-selected migration.
