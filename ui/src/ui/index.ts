@@ -63,6 +63,7 @@ export { TerminalPane } from "./terminal";
 export { ProgressChecklist } from "./progress-checklist";
 export { BuildScopeCard } from "./build-scope-card";
 export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
+export type { BuildStatusTone } from "./workspace-bar";
 
 export {
   ActivityDetails, AgentsBox, type ActivityPanelAction, type AgentsBeacon, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,

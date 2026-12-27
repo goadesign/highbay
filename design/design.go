@@ -666,13 +666,23 @@ var BuilderVerificationReport = Type("BuilderVerificationReport", func() {
 	Required("report_digest", "counts", "passed", "suite_failed", "scenarios")
 })
 
+// MissingStoryTest identifies a required public scenario the suite omitted.
+var MissingStoryTest = Type("MissingStoryTest", func() {
+	Description("A finished flow from the accepted Story and the public scenario its project suite did not declare.")
+	Attribute("story", String, "Story that contains the finished flow.")
+	Attribute("flow_key", String, "Key of the finished flow in that Story.")
+	Required("story", "flow_key")
+})
+
 // VerificationCompleted is the state of a run that produced a report.
 var VerificationCompleted = Type("VerificationCompleted", func() {
-	Description("The run produced a verification report. Its verdict is report.passed.")
+	Description("The run produced a verification report. An omitted Story test prevents approval even when the suite passed.")
 	Attribute("suite_id", String, "Evaluator suite the report was produced by.")
 	Attribute("environment", String, "Dependency profile the suite ran the candidate with, such as sim.")
 	Attribute("report", BuilderVerificationReport, "The builder view of the report.")
-	Required("suite_id", "environment", "report")
+	Attribute("missing_required_tests", ArrayOf(MissingStoryTest),
+		"Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.")
+	Required("suite_id", "environment", "report", "missing_required_tests")
 })
 
 // VerificationStartupFailure identifies the approved resource that needs

@@ -44,6 +44,8 @@ type (
 		SuiteCommit string
 		Environment string
 		Artifacts   map[string]string
+		// PublicScenario names the public case when the report must cover a Story flow.
+		PublicScenario string
 	}
 
 	// promotionTargetStub is a PromotionTarget serving one report and fixed
@@ -772,6 +774,9 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 					Environment: "written-env", Artifacts: maps.Clone(artifacts),
 				}
 				target.report = passingReport(t, card.RequestRevision, candidate, spec)
+				if !tc.stored && tc.startBuild {
+					target.report = coveringRefundReport(t, target.report)
+				}
 				srv := roleServer(t, cp)
 				payload := &genhighbay.ApproveMergePayload{
 					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidate,
@@ -904,7 +909,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	candidate := commitBuilderCandidateFixture(t, cp, card)
 
 	spec := reportSpec{SuiteID: "shop_acceptance", SuiteCommit: commitT, Environment: "sim", Artifacts: maps.Clone(artifacts)}
-	target.report = passingReport(t, card.RequestRevision, candidate, spec)
+	target.report = coveringRefundReport(t, passingReport(t, card.RequestRevision, candidate, spec))
 	approved, err := cp.ApproveMerge(user, approveTargetFixture(t, cp, target.report))
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
@@ -973,9 +978,9 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", commitT)
 	candidate := commitBuilderCandidateFixture(t, cp, card)
-	target.report = passingReport(t, card.RequestRevision, candidate, reportSpec{
+	target.report = coveringRefundReport(t, passingReport(t, card.RequestRevision, candidate, reportSpec{
 		SuiteID: "shop_acceptance", SuiteCommit: commitT, Environment: "sim", Artifacts: maps.Clone(artifacts),
-	})
+	}))
 
 	payload := approveTargetFixture(t, cp, target.report)
 	errc := make(chan error, 1)
@@ -983,7 +988,11 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 		_, err := cp.ApproveMerge(user, payload)
 		errc <- err
 	}()
-	<-target.loading
+	select {
+	case <-target.loading:
+	case err := <-errc:
+		t.Fatalf("approval returned before loading the report: %v", err)
+	}
 	acceptTests(t, cp, "chg", commitU)
 	close(target.release)
 
@@ -1412,7 +1421,11 @@ func assembleReport(t *testing.T, revision, commit string, spec reportSpec, seco
 		CandidateCommit: commit, RequestRevision: revision, SuiteID: spec.SuiteID,
 		SuiteCommit: spec.SuiteCommit, Artifacts: spec.Artifacts, Environment: spec.Environment,
 	}
-	suite := verify.Suite{ID: spec.SuiteID, Environment: spec.Environment, Scenarios: []verify.Scenario{{ID: "a"}, {ID: "h", Holdout: true}}}
+	public := spec.PublicScenario
+	if public == "" {
+		public = "a"
+	}
+	suite := verify.Suite{ID: spec.SuiteID, Environment: spec.Environment, Scenarios: []verify.Scenario{{ID: public}, {ID: "h", Holdout: true}}}
 	var artifacts []eval.Artifact
 	for name, digest := range spec.Artifacts {
 		artifacts = append(artifacts, eval.Artifact{Name: "candidate:" + name, URI: "sha256:" + digest})
@@ -1422,7 +1435,7 @@ func assembleReport(t *testing.T, revision, commit string, spec reportSpec, seco
 			Result: &eval.Result{Checks: []eval.Check{{Name: "check", Passed: passed}}, Artifacts: artifacts}}
 	}
 	r, err := verify.Assemble(binding, suite, eval.Report{SuiteID: spec.SuiteID, Scenarios: []eval.ScenarioReport{
-		ran("a", true), ran("h", secondPassed),
+		ran(public, true), ran("h", secondPassed),
 	}}, 0)
 	require.NoError(t, err)
 	return r

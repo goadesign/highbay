@@ -9,7 +9,9 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
+import { agentIsRunning } from "../../domain/launch-choices";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
+import { attemptMissingTestsOnly, missingTestsNoun } from "../../domain/verification";
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure, WorkspaceActivity, WorkspaceAgentActivity,
@@ -684,6 +686,32 @@ export function BuildDetailPane({
       : []),
   ];
   const waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles);
+  // The failed attempt shown below can also count required tests the suite
+  // left out. Builders repair any reported failure first.
+  const failedAttempt = phase === "review_ready" ? undefined
+    : repair ?? (blocked === undefined && latest?.state === "failed" ? latest : undefined);
+  const missingCount = failedAttempt?.missing_required_test_count;
+  const missingOnly = failedAttempt !== undefined && attemptMissingTestsOnly(failedAttempt);
+  const missingLabel = missingCount === 1 ? "1 required test is missing" : `${missingCount} required tests are missing`;
+  const missingFact = missingCount === undefined || missingOnly ? null : (
+    <p className="build-detail-note">
+      {missingCount === 1 ? "1 required test is also missing." : `${missingCount} required tests are also missing.`}
+    </p>
+  );
+  // The page promises no Tester work it cannot see. A reused project suite
+  // reads no Tester status until Highbay saves the Tester's assignment, and
+  // that save can fail. Tests a Tester already wrote get no new assignment: a
+  // running Tester can take the person's request, a Tester reported ended
+  // cannot, and otherwise the page states only what approval requires.
+  const missingNoun = missingCount === undefined ? undefined : missingTestsNoun(missingCount);
+  const missingAfterRepair = missingNoun === undefined || missingOnly ? "" : ` After these repairs, the ${missingNoun} must pass too.`;
+  const acceptedTests = testerStatus?.state === "accepted";
+  const askTester = acceptedTests && agentIsRunning(testerRole) && onMessageTester !== undefined;
+  const missingOnlyNext = missingNoun === undefined ? "" : `Every check that ran passed. ${askTester
+    ? `Ask the Tester to add the ${missingNoun} and submit again.`
+    : acceptedTests && testerRole?.state === "ended"
+      ? `The Tester’s session has ended. The ${missingNoun} must pass before approval.`
+      : `The ${missingNoun} must pass before approval.`}`;
   const waitingActions = onOpenRow === undefined ? null : waits.map(({ key, title }) => (
     <React.Fragment key={key}>
       {" "}<LinkButton variant="text" onClick={() => onOpenRow(key)}>Open {title}</LinkButton>
@@ -766,7 +794,8 @@ export function BuildDetailPane({
         (latest.state === "failed" || latest.state === "not_completed") ? (
       <VerificationAttemptSummary
         attempt={latest}
-        label={latest.state === "not_completed"
+        label={missingOnly
+          ? missingLabel : latest.state === "not_completed"
           ? `Verification did not finish · Run #${latest.number}`
           : `Run #${latest.number} failed`}
         tone="failed"
@@ -777,16 +806,19 @@ export function BuildDetailPane({
         singleServiceKey={singleServiceKey}
       />
     ) : null}
+    {missingFact}
     {!paused && phase === "verification_failed" ? (
       <p className="build-detail-note">
-        Highbay sends these failures to the Builders for repair.{waitingNote === undefined ? null : ` ${waitingNote}`}
+        {missingOnly ? missingOnlyNext : `Highbay sends these failures to the Builders for repair.${missingAfterRepair}`}
+        {waitingNote === undefined ? null : ` ${waitingNote}`}
         {waitingActions}
+        {missingOnly && askTester ? <>{" "}<LinkButton variant="text" onClick={onMessageTester}>Message Tester</LinkButton></> : null}
       </p>
     ) : null}
     {!paused && phase === "repairing" ? (
       <p className="build-detail-note">
         {waitingNote === undefined ? null : `${waitingNote} `}
-        Highbay will run verification again once the updated services are checked.
+        Highbay will run verification again once the updated services are checked.{missingAfterRepair}
         {waitingActions}
       </p>
     ) : null}

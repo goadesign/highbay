@@ -4140,6 +4140,16 @@ type (
 	// the public tool type.
 	MigrationAvailableTransport struct {
 	}
+	// MissingStoryTestTransport is the internal JSON transport type for MissingStoryTestTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	MissingStoryTestTransport struct {
+		// Story that contains the finished flow.
+		Story *string `json:"story"`
+		// Key of the finished flow in that Story.
+		FlowKey *string `json:"flow_key"`
+	}
 	// ModelConnectionTransport is the internal JSON transport type for ModelConnectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6116,6 +6126,10 @@ type (
 		// A bounded summary for a failed or unfinished attempt. Open the result for
 		// the full report.
 		FailureReasons []*VerificationFailureTransport `json:"failure_reasons"`
+		// Number of required public Story scenarios the suite did not declare.
+		// Returned only when the completed report omitted one or more known
+		// requirements.
+		MissingRequiredTestCount *int `json:"missing_required_test_count,omitempty"`
 		// The approved service or local dependency the person needs to address before
 		// retrying startup.
 		StartupFailure *VerificationStartupFailureTransport `json:"startup_failure,omitempty"`
@@ -6171,6 +6185,9 @@ type (
 		Environment *string `json:"environment"`
 		// The builder view of the report.
 		Report *BuilderVerificationReportTransport `json:"report"`
+		// Finished Story flows whose required public scenarios the suite did not
+		// declare. Empty when no known requirement is missing.
+		MissingRequiredTests []*MissingStoryTestTransport `json:"missing_required_tests"`
 	}
 	// VerificationCountsTransport is the internal JSON transport type for VerificationCountsTransport.
 	// It lives in the toolset-local http package and is used only for JSON

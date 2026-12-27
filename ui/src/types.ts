@@ -877,6 +877,11 @@ export type MigrationAvailable = Record<string, never>;
 
 export type MissingBaseCommit = Record<string, never>;
 
+export interface MissingStoryTest {
+  flow_key: string;
+  story: string;
+}
+
 export interface ModelConfig {
   gateway_addr?: string;
   model_name?: string;
@@ -2358,6 +2363,7 @@ export interface VerificationAttempt {
   accepted_at: string;
   failure_reasons: VerificationFailure[];
   inputs_current: boolean;
+  missing_required_test_count?: number;
   number: number;
   progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   run_id: string;
@@ -2379,6 +2385,7 @@ export interface VerificationCheckLocation {
 
 export interface VerificationCompleted {
   environment: string;
+  missing_required_tests: MissingStoryTest[];
   report: BuilderVerificationReport;
   suite_id: string;
 }
@@ -10417,6 +10424,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "MissingStoryTest": {
+    "type": "object",
+    "required": [
+      "story",
+      "flow_key"
+    ],
+    "properties": {
+      "flow_key": {
+        "type": "string"
+      },
+      "story": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ModelConfig": {
     "type": "object",
     "properties": {
@@ -18281,6 +18304,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "inputs_current": {
         "type": "boolean"
       },
+      "missing_required_test_count": {
+        "type": "integer",
+        "minimum": 1
+      },
       "number": {
         "type": "integer",
         "minimum": 1
@@ -18390,11 +18417,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "suite_id",
       "environment",
-      "report"
+      "report",
+      "missing_required_tests"
     ],
     "properties": {
       "environment": {
         "type": "string"
+      },
+      "missing_required_tests": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/MissingStoryTest"
+        }
       },
       "report": {
         "$ref": "#/$defs/BuilderVerificationReport"

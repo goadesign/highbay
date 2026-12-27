@@ -221,6 +221,16 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
 	makeMixedRun := func(runID string, accepted time.Time, scenarios []eval.ScenarioReport) verifyrun.Run {
 		t.Helper()
+		// Keep the specified failures while the suite still covers every agreed flow.
+		for _, required := range []string{"intake_accepts_alert", "intake_fans_out", "unbound_flow"} {
+			if slices.ContainsFunc(scenarios, func(scenario eval.ScenarioReport) bool { return scenario.ID == required }) {
+				continue
+			}
+			scenarios = append(scenarios, eval.ScenarioReport{
+				ID: required, StartedAt: accepted, Passed: true,
+				Result: &eval.Result{Checks: []eval.Check{{Name: "required flow", Passed: true}}},
+			})
+		}
 		art := []eval.Artifact{
 			{Name: "candidate:intake", URI: "sha256:a"},
 			{Name: "candidate:triage", URI: "sha256:b"},

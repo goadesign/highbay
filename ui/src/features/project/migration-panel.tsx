@@ -18,6 +18,7 @@ import {
   formatShortDateTime, formatVerificationEnvironment,
   verificationScenarioBadgeVariant, verificationScenarioOutcomeLabel,
 } from "../../domain/roles";
+import { verificationPassed } from "../../domain/verification";
 import type { AffectedFilesSelection } from "./affected-files-pane";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
 import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
@@ -597,6 +598,7 @@ export function CleanupStoryReportDialog({ report, availability, onClose, onRetr
   const run = report.run;
   const candidateShort = shortCommit(run?.candidate_commit);
   const suiteShort = shortCommit(run?.suite_commit);
+  const passed = run !== null && verificationPassed(run);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const canRetry = !report.loading && report.error !== null && report.error.retryable;
 
@@ -657,7 +659,7 @@ export function CleanupStoryReportDialog({ report, availability, onClose, onRetr
               <div
                 className="repair-check"
                 data-state={
-                  run.state.value.report.passed
+                  passed
                     ? "passed"
                     : run.state.value.report.counts.failed > 0
                       ? "failed"
@@ -666,7 +668,7 @@ export function CleanupStoryReportDialog({ report, availability, onClose, onRetr
               >
                 <div className="repair-check-head">
                   <h3>
-                    {run.state.value.report.passed
+                    {passed
                       ? "All Story scenarios passed"
                       : run.state.value.report.counts.failed > 0
                         ? "Story verification failed"
@@ -674,14 +676,14 @@ export function CleanupStoryReportDialog({ report, availability, onClose, onRetr
                   </h3>
                   <Badge
                     variant={
-                      run.state.value.report.passed
+                      passed
                         ? "success"
                         : run.state.value.report.counts.failed > 0
                           ? "destructive"
                           : "outline"
                     }
                   >
-                    {run.state.value.report.passed
+                    {passed
                       ? "Passed"
                       : run.state.value.report.counts.failed > 0
                         ? "Failed"

@@ -483,10 +483,10 @@ func (c *ControlPlane) readStudioVerificationRuns(
 }
 
 // selectUnrepairedStudioFailedRun inspects runs for an assembled Studio build
-// and returns the newest failed current run ONLY when no current run is
-// running, no current run has passed (preserving "a later failed run never
-// erases a pass"), and that run has not already reopened slices. Callers must
-// hold c.mu (read or write).
+// and returns the newest failed current run if it has not reopened slices.
+// A running run or a pass with full Story coverage prevents reopening. A
+// passing but incomplete report prevents reopening older failures when it is
+// the latest result eligible for repair. Callers hold c.mu (read or write).
 func (c *ControlPlane) selectUnrepairedStudioFailedRun(
 	runs []verifyrun.Run, saved buildFile, record storedChangeCard,
 ) *verifyrun.Run {
@@ -501,8 +501,15 @@ func (c *ControlPlane) selectUnrepairedStudioFailedRun(
 		case verifyrun.StateRunning:
 			return nil
 		case verifyrun.StateCompleted:
-			if run.State.Report.Passed {
+			missing, err := run.MissingStoryTests()
+			if err != nil {
 				return nil
+			}
+			if run.State.Report.Passed {
+				if newestFailed == nil || len(missing) == 0 {
+					return nil
+				}
+				continue
 			}
 			if newestFailed == nil {
 				failed := run
@@ -526,7 +533,7 @@ func (c *ControlPlane) selectUnrepairedStudioFailedRun(
 
 // latestCurrentStudioFailedRun scans all current verification runs for an
 // assembled Studio build without holding c.mu during disk I/O, and returns the
-// newest unrepaired failed run when no current run is running or has passed.
+// newest unrepaired failed run when the saved evidence calls for Builder work.
 // Callers must NOT hold c.mu.
 func (c *ControlPlane) latestCurrentStudioFailedRun(
 	ctx context.Context, saved buildFile, record storedChangeCard, owner string,

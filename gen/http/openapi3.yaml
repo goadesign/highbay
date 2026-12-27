@@ -1138,6 +1138,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -1185,6 +1186,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -1828,6 +1830,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -1875,6 +1878,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2200,6 +2204,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2247,6 +2252,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2431,6 +2437,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2478,6 +2485,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2666,6 +2674,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2713,6 +2722,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2897,6 +2907,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -2944,6 +2955,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -4276,6 +4288,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -4323,6 +4336,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -4676,6 +4690,13 @@ paths:
                                     type: completed
                                     value:
                                         environment: Quae pariatur temporibus.
+                                        missing_required_tests:
+                                            - flow_key: Expedita corporis esse delectus officia.
+                                              story: Magni repudiandae.
+                                            - flow_key: Expedita corporis esse delectus officia.
+                                              story: Magni repudiandae.
+                                            - flow_key: Expedita corporis esse delectus officia.
+                                              story: Magni repudiandae.
                                         report:
                                             counts:
                                                 failed: 3785648152054830717
@@ -4924,6 +4945,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -4971,6 +4993,7 @@ paths:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -7284,6 +7307,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -7331,6 +7355,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -7763,6 +7788,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -7810,6 +7836,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -8216,6 +8243,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -8263,6 +8291,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -9119,6 +9148,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -9166,6 +9196,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -36081,6 +36112,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -36128,6 +36160,7 @@ paths:
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
+                                                missing_required_test_count: 7801230860813051091
                                                 number: 2546302960570297433
                                                 progress:
                                                     type: preparing
@@ -41692,6 +41725,7 @@ components:
                               reason: "7"
                               service_key: Delectus quod sint unde.
                         inputs_current: false
+                        missing_required_test_count: 7801230860813051091
                         number: 2546302960570297433
                         progress:
                             type: preparing
@@ -41739,6 +41773,7 @@ components:
                               reason: "7"
                               service_key: Delectus quod sint unde.
                         inputs_current: false
+                        missing_required_test_count: 7801230860813051091
                         number: 2546302960570297433
                         progress:
                             type: preparing
@@ -42177,6 +42212,7 @@ components:
                           reason: "7"
                           service_key: Delectus quod sint unde.
                     inputs_current: false
+                    missing_required_test_count: 7801230860813051091
                     number: 2546302960570297433
                     progress:
                         type: preparing
@@ -42224,6 +42260,7 @@ components:
                           reason: "7"
                           service_key: Delectus quod sint unde.
                     inputs_current: false
+                    missing_required_test_count: 7801230860813051091
                     number: 2546302960570297433
                     progress:
                         type: preparing
@@ -44460,6 +44497,7 @@ components:
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
                                     inputs_current: false
+                                    missing_required_test_count: 7801230860813051091
                                     number: 2546302960570297433
                                     progress:
                                         type: preparing
@@ -44507,6 +44545,7 @@ components:
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
                                     inputs_current: false
+                                    missing_required_test_count: 7801230860813051091
                                     number: 2546302960570297433
                                     progress:
                                         type: preparing
@@ -45223,6 +45262,7 @@ components:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -45270,6 +45310,7 @@ components:
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
+                                        missing_required_test_count: 7801230860813051091
                                         number: 2546302960570297433
                                         progress:
                                             type: preparing
@@ -45712,6 +45753,7 @@ components:
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
+                                missing_required_test_count: 7801230860813051091
                                 number: 2546302960570297433
                                 progress:
                                     type: preparing
@@ -45759,6 +45801,7 @@ components:
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
+                                missing_required_test_count: 7801230860813051091
                                 number: 2546302960570297433
                                 progress:
                                     type: preparing
@@ -53722,6 +53765,24 @@ components:
             type: object
             description: The repository no longer has the assignment's base commit, so the commits cannot be compared with it.
             example: {}
+        MissingStoryTest:
+            type: object
+            properties:
+                flow_key:
+                    type: string
+                    description: Key of the finished flow in that Story.
+                    example: Expedita corporis esse delectus officia.
+                story:
+                    type: string
+                    description: Story that contains the finished flow.
+                    example: Magni repudiandae.
+            description: A finished flow from the accepted Story and the public scenario its project suite did not declare.
+            example:
+                flow_key: Expedita corporis esse delectus officia.
+                story: Magni repudiandae.
+            required:
+                - story
+                - flow_key
         ModelConfig:
             type: object
             properties:
@@ -54339,6 +54400,7 @@ components:
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
+                                missing_required_test_count: 7801230860813051091
                                 number: 2546302960570297433
                                 progress:
                                     type: preparing
@@ -54386,6 +54448,7 @@ components:
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
+                                missing_required_test_count: 7801230860813051091
                                 number: 2546302960570297433
                                 progress:
                                     type: preparing
@@ -64094,6 +64157,7 @@ components:
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
+                            missing_required_test_count: 7801230860813051091
                             number: 2546302960570297433
                             progress:
                                 type: preparing
@@ -64141,6 +64205,7 @@ components:
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
+                            missing_required_test_count: 7801230860813051091
                             number: 2546302960570297433
                             progress:
                                 type: preparing
@@ -83564,6 +83629,12 @@ components:
                     type: boolean
                     description: 'Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.'
                     example: false
+                missing_required_test_count:
+                    type: integer
+                    description: Number of required public Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.
+                    example: 7801230860813051091
+                    format: int64
+                    minimum: 1
                 number:
                     type: integer
                     description: The attempt's one-based acceptance order within this numbered build, including earlier targets.
@@ -83655,6 +83726,7 @@ components:
                       reason: "7"
                       service_key: Delectus quod sint unde.
                 inputs_current: false
+                missing_required_test_count: 7801230860813051091
                 number: 2546302960570297433
                 progress:
                     type: preparing
@@ -83727,15 +83799,34 @@ components:
                     type: string
                     description: Dependency profile the suite ran the candidate with, such as sim.
                     example: Quae pariatur temporibus.
+                missing_required_tests:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MissingStoryTest'
+                    description: Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.
+                    example:
+                        - flow_key: Expedita corporis esse delectus officia.
+                          story: Magni repudiandae.
+                        - flow_key: Expedita corporis esse delectus officia.
+                          story: Magni repudiandae.
+                        - flow_key: Expedita corporis esse delectus officia.
+                          story: Magni repudiandae.
                 report:
                     $ref: '#/components/schemas/BuilderVerificationReport'
                 suite_id:
                     type: string
                     description: Evaluator suite the report was produced by.
                     example: Illum voluptatem autem vel.
-            description: The run produced a verification report. Its verdict is report.passed.
+            description: The run produced a verification report. An omitted Story test prevents approval even when the suite passed.
             example:
                 environment: Quae pariatur temporibus.
+                missing_required_tests:
+                    - flow_key: Expedita corporis esse delectus officia.
+                      story: Magni repudiandae.
+                    - flow_key: Expedita corporis esse delectus officia.
+                      story: Magni repudiandae.
+                    - flow_key: Expedita corporis esse delectus officia.
+                      story: Magni repudiandae.
                 report:
                     counts:
                         failed: 3785648152054830717
@@ -83784,6 +83875,7 @@ components:
                 - suite_id
                 - environment
                 - report
+                - missing_required_tests
         VerificationCounts:
             type: object
             properties:
@@ -89539,6 +89631,7 @@ components:
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
+                            missing_required_test_count: 7801230860813051091
                             number: 2546302960570297433
                             progress:
                                 type: preparing
@@ -89586,6 +89679,7 @@ components:
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
+                            missing_required_test_count: 7801230860813051091
                             number: 2546302960570297433
                             progress:
                                 type: preparing
@@ -90478,6 +90572,7 @@ components:
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
+                                missing_required_test_count: 7801230860813051091
                                 number: 2546302960570297433
                                 progress:
                                     type: preparing
@@ -90525,6 +90620,7 @@ components:
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
+                                missing_required_test_count: 7801230860813051091
                                 number: 2546302960570297433
                                 progress:
                                     type: preparing

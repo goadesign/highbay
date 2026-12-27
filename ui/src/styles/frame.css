@@ -277,8 +277,9 @@
   pointer-events: none;
   animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.workspace-run[data-attention="true"] { border-color: var(--warning); color: var(--warning); }
-.workspace-run[data-attention="true"] .workspace-run-pip { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
+.workspace-run[data-tone="attention"] { border-color: var(--warning); color: var(--warning); }
+.workspace-run[data-tone="attention"] .workspace-run-pip { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
+.workspace-run[data-tone="failed"] .workspace-run-pip { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 
 .workspace-run-label {
   overflow: hidden;

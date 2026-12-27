@@ -768,7 +768,7 @@ function openWorkspace(
               agents={agents} onNavigate={navigate} onRefresh={() => refresh()} />
           }
           buildStatus={!showBuild ? barBuild?.label : undefined}
-          buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
+          buildStatusTone={!showBuild ? barBuild?.tone : undefined}
           buildStatusPulse={!showBuild ? barBuild?.pulse : undefined}
           buildAddress={!showBuild ? buildAddress : undefined}
           pauseBuild={!showBuild && pauseBuildHandler !== undefined ? { state: buildRunAction, run: pauseBuildHandler } : undefined}

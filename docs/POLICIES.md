@@ -142,10 +142,19 @@ regenerates the [required scenarios](STORY_TEST_DESIGN.md) from finished
 flows. The suite must compile and declare every required scenario. The
 Tester cannot mark a test the Builder can read as hidden.
 
-A build can also reuse the project’s existing suite. In either case,
-Highbay builds the suite separately against the agreed contracts and checks
-that it resolves the same design dependencies. A Builder cannot change the
-accepted tests to make the candidate pass.
+A build can also reuse the project’s existing suite. Highbay builds either
+suite separately against the agreed contracts and checks that it resolves the
+same design dependencies. If a reused suite reports a failure, Builders repair
+the candidate and Highbay runs the same suite again. If that suite passes but
+omits a required Story scenario, Highbay assigns a Tester to update the tests
+when the build is active. Checks already completed on its services still
+count. A Builder cannot change the accepted tests to make the candidate pass.
+
+If Build offers **Retry build setup**, choose it once project storage is
+writable. Highbay resumes the same saved setup. If the build still shows
+missing tests because Highbay could not save the Tester setup, pause and
+resume the build after storage recovers. Highbay checks the saved result
+again.
 
 When the project’s test suite uses project-owned service commands, approve
 their startup settings before the first run and whenever the inputs change.
@@ -155,9 +164,9 @@ supplies its own scenarios and starts the services itself without this
 approval.
 
 Every declared scenario must run, pass and report the exact set of binaries
-Highbay built, with matching digests. A missing result, a different binary
-or an error from the suite prevents approval. Builders see only anonymous
-outcomes for hidden scenarios.
+Highbay built, with matching digests. A missing required Story scenario, a
+missing result, a different binary or an error from the suite prevents
+approval. Builders see only anonymous outcomes for hidden scenarios.
 
 ## Approving and merging
 

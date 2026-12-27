@@ -17969,6 +17969,9 @@ type VerificationCompletedResponseBody struct {
 	Environment string `form:"environment" json:"environment" xml:"environment"`
 	// The builder view of the report.
 	Report *BuilderVerificationReportResponseBody `form:"report" json:"report" xml:"report"`
+	// Finished Story flows whose required public scenarios the suite did not
+	// declare. Empty when no known requirement is missing.
+	MissingRequiredTests []*MissingStoryTestResponseBody `form:"missing_required_tests" json:"missing_required_tests" xml:"missing_required_tests"`
 }
 
 // BuilderVerificationReportResponseBody is used to define fields on response
@@ -18025,6 +18028,14 @@ type VerificationCheckResponseBody struct {
 	Passed bool `form:"passed" json:"passed" xml:"passed"`
 	// Why the check failed; empty when it passed.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
+}
+
+// MissingStoryTestResponseBody is used to define fields on response body types.
+type MissingStoryTestResponseBody struct {
+	// Story that contains the finished flow.
+	Story string `form:"story" json:"story" xml:"story"`
+	// Key of the finished flow in that Story.
+	FlowKey string `form:"flow_key" json:"flow_key" xml:"flow_key"`
 }
 
 // VerificationNotCompletedResponseBody is used to define fields on response
@@ -19483,6 +19494,10 @@ type VerificationAttemptResponseBody struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons" json:"failure_reasons" xml:"failure_reasons"`
+	// Number of required public Story scenarios the suite did not declare.
+	// Returned only when the completed report omitted one or more known
+	// requirements.
+	MissingRequiredTestCount *int `form:"missing_required_test_count,omitempty" json:"missing_required_test_count,omitempty" xml:"missing_required_test_count,omitempty"`
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
 	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`

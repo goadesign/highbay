@@ -12,6 +12,7 @@ import {
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
+import { missingTestsNoun, verificationPassed } from "../../domain/verification";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
@@ -184,7 +185,15 @@ export function VerdictView({
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
 
   const { approval, story_context: story } = result.review;
-  const passed = result.state.type === "completed" && result.state.value.report.passed;
+  const passed = verificationPassed(result);
+  // A suite with missing required tests cannot approve the build. When its
+  // declared checks also failed, Builders repair those first. Validate does
+  // not read which suite the build uses, so it promises no Tester work.
+  const missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0;
+  const missingTests = result.state.type !== "completed" || missingCount === 0 ? undefined : {
+    label: `the ${missingTestsNoun(missingCount)}`,
+    afterRepair: !result.state.value.report.passed,
+  };
   const environment = result.state.type === "completed" ? result.state.value.environment : undefined;
   const environmentNote = environment === "scripted-model"
     ? "These tests used scripted model replies. A live trial can show how the configured model responds."
@@ -469,6 +478,7 @@ export function VerdictView({
                                 {flowQualifiers.has(flow) ? (
                                   <span className="verdict-flow-story">{flowQualifiers.get(flow)}</span>
                                 ) : null}
+                                {flow.changed ? null : <span className="verdict-flow-story">Unchanged</span>}
                               </span>
                               <Badge
                                 variant={flow.status === "passed" ? "success" : flow.status === "failed" ? "destructive" : "outline"}
@@ -648,10 +658,24 @@ export function VerdictView({
         </div>
         {repairing ? (
           <ul className="verdict-next-steps" aria-label="What happens next">
-            <li>Builders repair the failing services.</li>
-            <li>{result.state.type === "completed" && result.state.value.report.counts.required > 1
-              ? `Highbay re-runs all ${result.state.value.report.counts.required} scenarios.`
-              : "Highbay runs verification again."}</li>
+            {missingTests === undefined ? (
+              <>
+                <li>Builders repair the failing services.</li>
+                <li>{result.state.type === "completed" && result.state.value.report.counts.required > 1
+                  ? `Highbay re-runs all ${result.state.value.report.counts.required} scenarios.`
+                  : "Highbay runs verification again."}</li>
+              </>
+            ) : missingTests.afterRepair ? (
+              <>
+                <li>Builders repair the failing services.</li>
+                <li>After these checks pass, approval still requires {missingTests.label}.</li>
+              </>
+            ) : (
+              <>
+                <li>Highbay keeps the checked service work on this build.</li>
+                <li>Approval requires {missingTests.label}.</li>
+              </>
+            )}
             <li>This failed result stays on record for comparison.</li>
           </ul>
         ) : null}

@@ -3375,6 +3375,13 @@ type (
 	// MigrationAvailable is a nested type used by the generated JSON contract.
 	MigrationAvailable = struct {
 	}
+	// MissingStoryTest is a nested type used by the generated JSON contract.
+	MissingStoryTest = struct {
+		// Story that contains the finished flow.
+		Story string
+		// Key of the finished flow in that Story.
+		FlowKey string
+	}
 	// ModelConnection is a nested type used by the generated JSON contract.
 	ModelConnection = struct {
 		// none when no model is chosen; direct with a provider and model name; gateway
@@ -4865,6 +4872,10 @@ type (
 		// A bounded summary for a failed or unfinished attempt. Open the result for
 		// the full report.
 		FailureReasons []*VerificationFailure
+		// Number of required public Story scenarios the suite did not declare.
+		// Returned only when the completed report omitted one or more known
+		// requirements.
+		MissingRequiredTestCount *int
 		// The approved service or local dependency the person needs to address before
 		// retrying startup.
 		StartupFailure *VerificationStartupFailure
@@ -4911,6 +4922,9 @@ type (
 		Environment string
 		// The builder view of the report.
 		Report *BuilderVerificationReport
+		// Finished Story flows whose required public scenarios the suite did not
+		// declare. Empty when no known requirement is missing.
+		MissingRequiredTests []*MissingStoryTest
 	}
 	// VerificationCounts is a nested type used by the generated JSON contract.
 	VerificationCounts = struct {
