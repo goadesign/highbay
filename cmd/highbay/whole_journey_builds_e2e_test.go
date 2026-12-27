@@ -170,7 +170,11 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 // stale start from a page that saw no open build returns that target's
 // exact membership and leaves both the agreement and current work intact.
 func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
-	j.muffinID, _, j.muffin = j.agreeChange(t, journeyMuffinProposal)
+	j.muffinID = j.startRepositoryRequest(t, genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "22222222-2222-4222-8222-222222222222",
+		Brief:         journeyMuffinProposal.prompt,
+	})
+	_, j.muffin = j.agreeChange(t, j.muffinID, journeyMuffinProposal)
 	workspace, err := j.user.GetWorkspace(stepContext(t, journeyQuickWait))
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{{ChangeID: j.muffinID, RequestRevision: j.muffin}}, workspace.WaitingAgreements)
@@ -405,7 +409,8 @@ func (j *wholeJourney) buildThirdChange(t *testing.T) {
 	require.Contains(t, prepared, "PricesMuffin")
 	require.Empty(t, runTestGit(t, j.testsFolder, "ls-files", "--others", "--exclude-standard", "--", "eval/gen"))
 
-	j.bagelID, _, j.bagel = j.agreeChange(t, journeyBagelProposal)
+	j.bagelID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, journeyBagelProposal.prompt)
+	_, j.bagel = j.agreeChange(t, j.bagelID, journeyBagelProposal)
 	_, err := j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.bagelID, j.bagel))
 	require.NoError(t, err)
 	j.startNextBuild(t, j.bagelID, j.bagel, len(journeyBagelProposal.flows))
@@ -461,7 +466,7 @@ func (j *wholeJourney) buildThirdChange(t *testing.T) {
 // user confirm the proposal on the page. It returns the change's revisions
 // before and after the confirmation; the confirmed one is its agreed
 // revision, the one a build is for.
-func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (changeID, proposedRevision, agreed string) {
+func (j *wholeJourney) agreeChange(t *testing.T, changeID string, p journeyProposal) (string, string) {
 	t.Helper()
 	replaceOnce(t, filepath.Join(j.draftFolder, journeyStoryPath), p.after, p.after+p.flow)
 	spec := filepath.Join(j.draftFolder, "docs/design/shop.md")
@@ -475,9 +480,11 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (changeID, p
 		assert.True(t, refresh.Stories[0].Flows[i].Complete, "a flow with a start and an outcome is finished")
 	}
 
-	changeID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, p.prompt)
+	brief := j.readJourneyBrief(t, changeID)
+	require.Equal(t, p.prompt, brief.Brief)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID:         changeID,
+		OutcomesRevision: brief.Revision,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:     p.summary,
@@ -518,7 +525,7 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (changeID, p
 		assert.Equal(t, j.state.Record.Owner, *confirmed.ConfirmedBy,
 			"the page session acts for the project's owner")
 	}
-	return changeID, proposed.RequestRevision, confirmed.RequestRevision
+	return proposed.RequestRevision, confirmed.RequestRevision
 }
 
 // startNextBuild checks both workers' assignments for the next ready target

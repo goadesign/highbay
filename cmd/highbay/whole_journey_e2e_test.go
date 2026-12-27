@@ -25,6 +25,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genprojectclient "github.com/goadesign/highbay/gen/http/project/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
@@ -364,8 +365,8 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	assert.Equal(t, j.dir, folder, "the guide works in the project")
 }
 
-// completeBaselineCheck uses Discover to check the committed starter. The
-// Architect can open its draft after the baseline and design dependencies pass.
+// completeBaselineCheck uses Discover to check the committed project and waits
+// for that baseline's verdict. Starting a request authorizes design separately.
 func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), defaultCheckTimeout+3*time.Minute)
@@ -382,29 +383,68 @@ func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 	require.NoError(t, err)
 	for {
 		ws, err = j.user.GetWorkspace(ctx)
-		require.NoError(t, err)
+		require.NoError(t, err, "read baseline operation %s", started.OpID)
 		require.NotNil(t, ws.Adoption)
-		if ws.Adoption.Baseline != nil && ws.Adoption.Baseline.OpID == started.OpID && ws.Adoption.Baseline.State != "running" {
-			msg := ""
-			if ws.Adoption.Baseline.Message != nil {
-				msg = *ws.Adoption.Baseline.Message
+		baseline := ws.Adoption.Baseline
+		require.NotNil(t, baseline, "Discover shows the baseline it started")
+		require.Equal(t, started.OpID, baseline.OpID)
+		if baseline.State != "running" {
+			if baseline.Message != nil && baseline.State != "passed" {
+				t.Log(*baseline.Message)
 			}
-			require.Equal(t, "passed", ws.Adoption.Baseline.State,
-				"baseline check %s ended in %s: %s", started.OpID, ws.Adoption.Baseline.State, msg)
-			switch ws.Adoption.NextAction {
-			case "send_request":
-				return
-			case "check_design_dependencies", "checking_design_dependencies":
-				// The baseline result is visible while the server checks the
-				// committed Go dependencies for this same starter.
-			default:
-				require.FailNowf(t, "the starter must become ready to send its request",
-					"Discover reported %q after the baseline passed", ws.Adoption.NextAction)
-			}
+			require.Equal(t, "passed", baseline.State,
+				"baseline check %s ended with Discover action %q", started.OpID, ws.Adoption.NextAction)
+			return
 		}
 		_, err = j.user.WaitForChanges(ctx, &genhighbay.WaitForChangesPayload{Since: ws.Version})
-		require.NoError(t, err)
+		require.NoError(t, err, "wait for baseline operation %s (Discover action %q)", started.OpID, ws.Adoption.NextAction)
 	}
+}
+
+// startRepositoryRequest has the project owner start a first-use request on
+// its checked commit and waits for any checks this Start authorized.
+func (j *wholeJourney) startRepositoryRequest(t *testing.T, request genhighbay.StartRepositoryBriefPayload) string {
+	t.Helper()
+	request.Progress = "start"
+	request.Commit = genhighbay.RepositoryCommit(j.projectCommit)
+	request.Attachments = []*genhighbay.TeamMessageAttachment{}
+	submitted, err := j.user.StartRepositoryBrief(stepContext(t, journeyQuickWait), &request)
+	require.NoError(t, err, "start %q on %s in Discover", request.Brief, request.Commit)
+	require.NotEmpty(t, submitted.ChangeID)
+	require.Equal(t, request.Brief, submitted.Brief)
+	require.NotNil(t, submitted.Delivery)
+	require.Equal(t, request.Commit, submitted.Delivery.Commit)
+
+	ctx := stepContext(t, journeyStepWait)
+	for {
+		workspace, err := j.user.GetWorkspace(ctx)
+		require.NoError(t, err, "read setup for request %s on %s", submitted.ChangeID, request.Commit)
+		require.NotNil(t, workspace.Adoption, "the first change has yet to land")
+		adoption := workspace.Adoption
+		require.Equal(t, &request.Commit, adoption.Repository.Commit, "the request's checkout still holds its Start commit")
+		switch adoption.NextAction {
+		case "send_request":
+			return submitted.ChangeID
+		case "checking_design_dependencies", "checking_service_imports":
+			_, err = j.user.WaitForChanges(ctx, &genhighbay.WaitForChangesPayload{Since: workspace.Version})
+			require.NoError(t, err, "wait for %s for request %s on %s", adoption.NextAction, submitted.ChangeID, request.Commit)
+		default:
+			t.Fatalf("request %s on %s cannot draft after Start: Discover action %q", submitted.ChangeID, request.Commit, adoption.NextAction)
+		}
+	}
+}
+
+// readJourneyBrief opens the request as the Architect and returns the revision
+// the proposal must cite.
+func (j *wholeJourney) readJourneyBrief(t *testing.T, changeID string) *genhighbay.ArchitectBrief {
+	t.Helper()
+	args, err := genhighbaytools.MarshalGetBriefPayload(&genhighbaytools.GetBriefPayload{ChangeID: changeID})
+	require.NoError(t, err)
+	brief, err := genhighbay.DecodeArchitectBrief(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "get_brief", args))
+	require.NoError(t, err)
+	require.Equal(t, changeID, brief.ChangeID)
+	return brief
 }
 
 // proposeAndConfirm has the guide make its draft with a first Story refresh,
@@ -417,6 +457,10 @@ func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
 	story := filepath.Join(j.dir, journeyStoryPath)
 	shipped, err := os.ReadFile(story)
 	require.NoError(t, err)
+	j.changeID = j.startRepositoryRequest(t, genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "11111111-1111-4111-8111-111111111111",
+		Brief:         journeySconeProposal.prompt,
+	})
 	seedCtx, seedCancel := context.WithTimeout(t.Context(), journeyStepWait)
 	seed := trustedSuiteRefresh(t, seedCtx, j.guide)
 	seedCancel()
@@ -425,7 +469,7 @@ func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
 	assert.Equal(t, filepath.Join(j.dir, journeyDraftFolder), seed.DraftFolder,
 		"the guide drafts in its own folder inside the project folder")
 	j.draftFolder = seed.DraftFolder
-	j.changeID, j.proposed, j.confirmed = j.agreeChange(t, journeySconeProposal)
+	j.proposed, j.confirmed = j.agreeChange(t, j.changeID, journeySconeProposal)
 
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"),
 		"the draft and the agreed change leave the project's git status empty")
