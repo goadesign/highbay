@@ -6843,7 +6843,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.doesNotMatch(unownedHtml, /Fix imports first/);
   assert.match(unownedHtml, /Keep and start design/);
-  assert.match(unownedHtml, /Highbay can’t plan fixes until every file has a service owner\. Move all 3 unowned files \(including <code>services\/stray\/helper\.go<\/code>\) into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
+  assert.match(unownedHtml, /Highbay needs a service owner for each file to plan a migration\. Move all 3 unassigned files \(including <button[^>]*><code>services\/stray\/helper\.go<\/code><\/button>\) into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
   assert.match(unownedHtml, /href="https:\/\/github\.com\/goadesign\/highbay\/blob\/main\/docs\/POLICIES\.md#starting-a-project"[^>]*>How to assign a file<\/a>/);
   assert.match(unownedHtml, /<aside[\s\S]*Your request is saved\./);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
@@ -7120,7 +7120,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(heldHtml, /Give every Go file a service before migrating[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*<aside[\s\S]*Your request is saved\./);
   assert.doesNotMatch(heldHtml, /Fix imports first|Restart migration|Start migration/);
   assert.match(heldHtml, /Keep and start design/);
-  assert.match(heldHtml, /Highbay can’t plan fixes until every file has a service owner\. Move <code>services\/stray\/helper\.go<\/code> into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
+  assert.match(heldHtml, /Highbay needs a service owner for each file to plan a migration\. Move the unassigned file into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
+  assert.equal([...heldHtml.matchAll(/services\/stray\/helper\.go/g)].length, 1,
+    "unowned note does not repeat the file path already linked in the finding card above");
   assert.match(heldHtml, /Go files outside a declared service[\s\S]*services\/stray\/helper\.go/);
   heldElement.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", "start", blockedAdoption.baseline.op_id]);
@@ -8220,7 +8222,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const unownedCardHtml = renderToStaticMarkup(commitStartElement({
       snapshot: agreedSnapshot, leadAction: true, workspaceAdoption: unownedBoundaryAdoption,
     }));
-    assert.match(unownedCardHtml, /Highbay can’t plan fixes until every file has a service owner\. Move all 2 unowned files \(including <code>services\/outside\/orphan\.go<\/code>\) into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
+    assert.match(unownedCardHtml, /Highbay needs a service owner for each file to plan a migration\. Move all 2 unassigned files \(including <button[^>]*><code>services\/outside\/orphan\.go<\/code><\/button>\) into a service or update the design, commit, then choose <strong>Check commit<\/strong> in Discover\./);
     assert.match(unownedCardHtml, /POLICIES\.md#starting-a-project/);
     assert.doesNotMatch(unownedCardHtml, /Review a separate migration|discover=import-fixes/);
     const discoverImportHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -8237,10 +8239,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       address: { kind: "project", discover: "import-fixes" },
       workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: unownedBoundaryAdoption },
     }));
-    assert.match(discoverUnownedHtml, /Review service boundary exceptions[\s\S]*1 service boundary exception[\s\S]*internal\/orders\/a\.go[\s\S]*Review affected files[\s\S]*Highbay can’t plan fixes until every file has a service owner[\s\S]*Request a change/);
+    assert.match(discoverUnownedHtml, /Review service boundary exceptions[\s\S]*1 service boundary exception[\s\S]*internal\/orders\/a\.go[\s\S]*Review affected files[\s\S]*Highbay needs a service owner for each file to plan a migration\. Move all 2 unassigned files \(including <button[^>]*><code>services\/outside\/orphan\.go<\/code><\/button>\) into a service or update the design, commit, then choose <strong>Check commit<\/strong>\.[\s\S]*Request a change/);
     assert.equal([...discoverUnownedHtml.matchAll(/1 service boundary exception/g)].length, 1,
       "initial Discover unowned review renders one count with no duplicate sentence");
-    assert.equal([...discoverUnownedHtml.matchAll(/Highbay can’t plan fixes/g)].length, 1,
+    assert.equal([...discoverUnownedHtml.matchAll(/Highbay needs a service owner/g)].length, 1,
       "initial Discover unowned review explains missing service owner once");
     assert.doesNotMatch(discoverUnownedHtml, /Plan service boundary fixes|Start planning boundary fixes|Fix imports first|Keep and describe a change/);
     const discoverStaleLayoutHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -8457,7 +8459,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       };
 
       // 1. Unowned with 4 policy groups: one count, unowned prioritized first,
-      //    honest expansion count, evidence before single Request a change choice, no inert card.
+      //    concise note without repeating the already-linked file, honest expansion count,
+      //    evidence before single Request a change choice, no inert card.
       mount(unownedMany);
       const doc = dom.window.document;
       assert.equal([...doc.body.textContent.matchAll(/6 service boundary exceptions/g)].length, 1, "exactly one count on unowned Discover");
@@ -8466,6 +8469,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         "Go files outside a declared service",
         "Imports of another service’s packages or generated types",
       ], "unowned policy group is prioritized first in the 2-group preview");
+      assert.match(doc.body.textContent, /Highbay needs a service owner for each file to plan a migration\. Move the unassigned file into a service or update the design, commit, then choose Check commit\./);
+      assert.equal([...doc.body.textContent.matchAll(/services\/outside\/orphan\.go/g)].length, 1,
+        "unowned note avoids repeating the file already linked in the finding card above");
       const expandBtn = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Show 2 more policies (3 findings)"));
       assert.ok(expandBtn, "collapse toggle reports exact remaining policy and finding counts");
       assert.equal(expandBtn.getAttribute("aria-expanded"), "false");
@@ -8481,6 +8487,24 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       React.act(() => expandBtn.click());
       assert.equal(visiblePolicies().length, 4, "expanding reveals all 4 policy groups");
       assert.ok([...doc.querySelectorAll("button")].some((b) => b.textContent === "Show fewer policies" && b.getAttribute("aria-expanded") === "true"));
+
+      // 1b. When the unowned example file is distinct from the files linked in
+      //     the visible finding cards, the note makes it an actionable file link.
+      const unownedDistinct = makeAdoption(
+        commitA,
+        "op-unowned-distinct",
+        manyGroups.slice(0, 2),
+        { type: "unowned_files", value: { count: 2, file: "services/outside/stray.go" } },
+      );
+      mount(unownedDistinct);
+      assert.match(doc.body.textContent, /Highbay needs a service owner for each file to plan a migration\. Move all 2 unassigned files \(including services\/outside\/stray\.go\) into a service or update the design, commit, then choose Check commit\./);
+      const strayBtn = [...doc.querySelectorAll("button")].find((b) => b.textContent.trim() === "services/outside/stray.go");
+      assert.ok(strayBtn, "distinct unowned example renders as an actionable LinkButton");
+      React.act(() => strayBtn.click());
+      assert.equal(openedFiles[openedFiles.length - 1]?.opening?.kind, "file",
+        "clicking distinct unowned example opens a file in affected files");
+      assert.equal(openedFiles[openedFiles.length - 1]?.opening?.path, "services/outside/stray.go",
+        "clicking distinct unowned example opens that exact path in affected files");
 
       // 2. Available migration with 3 policy groups: collapses cleanly on new op_id,
       //    shows both Fix imports first and Request a change after evidence, Back restores focus.
