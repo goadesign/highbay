@@ -1829,8 +1829,8 @@ const CHECK_STOP_LABELS = {
   wait: "Saves your request only. Start it after you restart the tests.",
   heading: "Your request is saved",
   saved: "Your request is saved.",
-  holdsCommit: "Design is on hold for all requests saved on this commit until you restart the tests.",
-  holdsRequest: "Design for your request waits until you restart the tests.",
+  holdsCommit: "Drafting is on hold for all requests saved on this commit until you restart the tests.",
+  holdsRequest: "Drafting for your request waits until you restart the tests.",
   otherCommit: "Restarting the tests won’t move your request to this commit.",
   stale: "This check changed. Discover shows its current state.",
   sent: "Sent to the Architect. It hasn’t been opened yet.",
@@ -2038,7 +2038,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   // page leads with Baseline tests stopped and states that the commit's stop
   // holds all requests saved on this commit until restart.
   if (facts.check_stop.saved.copy !== CHECK_STOP_LABELS.holdsCommit) {
-    throw new Error("The saved request's card misnamed what its stop holds: " + JSON.stringify(facts.check_stop.saved));
+    throw new Error(`The saved request's card misnamed what its stop holds: expected ${JSON.stringify(CHECK_STOP_LABELS.holdsCommit)}, got ${JSON.stringify(facts.check_stop.saved.copy)} (${JSON.stringify(facts.check_stop.saved)})`);
   }
   await capture("check-stop-saved");
 
@@ -2051,9 +2051,9 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
     `${stoppedUnderHeading} && ${otherCommit}`);
   const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
-  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || await evaluate(tab, requestWait)) {
-    throw new Error("The second commit's stop misnamed what it means for the request: " +
-      JSON.stringify(facts.check_stop.saved_elsewhere));
+  const showedRequestWait = await evaluate(tab, requestWait);
+  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || showedRequestWait) {
+    throw new Error(`The second commit's stop misnamed what it means for the request: expected ${JSON.stringify(CHECK_STOP_LABELS.otherCommit)} without ${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)}, got ${JSON.stringify(facts.check_stop.saved_elsewhere.copy)} (showedRequestWait=${showedRequestWait}; ${JSON.stringify(facts.check_stop.saved_elsewhere)})`);
   }
   await act("check-no-run");
   await capture("check-stop-saved-elsewhere");
@@ -2078,8 +2078,10 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await capture("check-stop-start-elsewhere");
   await act("return");
   facts.check_stop.saved_returned = await waitFor("The saved request did not return to its own stop",
-    `${stoppedUnderHeading} && !${otherCommit} && section.querySelector('.adoption-baseline-copy')?.textContent.trim() ===
-      ${JSON.stringify(CHECK_STOP_LABELS.holdsCommit)}`);
+    `${stoppedUnderHeading} && ${shownCommit} === ${JSON.stringify(first)}`);
+  if (facts.check_stop.saved_returned.copy !== CHECK_STOP_LABELS.holdsCommit) {
+    throw new Error(`The returned stop card misnamed what its stop holds: expected ${JSON.stringify(CHECK_STOP_LABELS.holdsCommit)}, got ${JSON.stringify(facts.check_stop.saved_returned.copy)} (${JSON.stringify(facts.check_stop.saved_returned)})`);
+  }
   await act("check-no-run");
   await act("check-saved-request");
 

@@ -137972,7 +137972,7 @@ commitMoveNotice === null ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(impor
 "The Architect can outline the scope for commit ",
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("code", { children: currentCommitShort }),
 " now. Once tests pass here, start design on this commit."
-] }) : "The Architect can outline the scope now. Planning doesn\u2019t change which checks you\u2019ve approved." }),
+] }) : delivery?.state === "saved" ? "The Architect can outline the scope now. Design waits for you to start it." : "The Architect can outline the scope now." }),
 savedServiceSelector,
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
 Button,

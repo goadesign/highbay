@@ -642,8 +642,10 @@ export function BriefView({
                   The Architect can outline the scope for commit <code>{currentCommitShort}</code> now. Once tests pass
                   here, start design on this commit.
                 </>
+              ) : delivery?.state === "saved" ? (
+                "The Architect can outline the scope now. Design waits for you to start it."
               ) : (
-                "The Architect can outline the scope now. Planning doesn’t change which checks you’ve approved."
+                "The Architect can outline the scope now."
               )}
             </p>
             {savedServiceSelector}

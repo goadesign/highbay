@@ -2815,26 +2815,30 @@ test("Discover views derive manual actions strictly from server brief.action and
   const storageOnlyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false });
   assert.match(storageOnlyPlan, /These tests already fail on main\.<\/p>/);
   assert.doesNotMatch(storageOnlyPlan, /You can plan now/);
-  assert.match(storageOnlyPlan, /The Architect can outline the scope now\. Planning doesn’t change which checks you’ve approved\./);
+  assert.match(storageOnlyPlan, /<p>The Architect can outline the scope now\. Design waits for you to start it\.<\/p>/);
+  assert.doesNotMatch(storageOnlyPlan, /Planning doesn’t change|approved/);
   assert.match(storageOnlyPlan,
     new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Plan change")}`));
   assert.doesNotMatch(storageOnlyPlan, /Your request is saved/);
   const busyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false }, { start: "starting" });
   assert.match(busyPlan, busyButton("Planning…", "Plan change"), "Plan change shows Planning… while submitting, not Starting…");
   assert.doesNotMatch(busyPlan, />Starting…</);
-  // Same-commit queued Start (including folder-replaced or legacy untargeted Start)
-  // describes only what Plan does without promising automatic design.
+  // Same-commit earlier Start describes only what Plan does without promising
+  // automatic design or implying a new Start is required.
   const authorizedStartPlan = planSavedBrief({ commit: commitA, state: "queued", planning: false });
-  assert.match(authorizedStartPlan, /The Architect can outline the scope now\. Planning doesn’t change which checks you’ve approved\./);
-  assert.doesNotMatch(authorizedStartPlan, /Design will start when checks pass/);
+  assert.match(authorizedStartPlan, /<p>The Architect can outline the scope now\.<\/p>/);
+  assert.doesNotMatch(authorizedStartPlan, /Design waits for you to start it|Design will start when checks pass|Planning doesn’t change|approved/);
   assert.match(authorizedStartPlan,
     new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Plan change")}`));
-  // Changed-commit Plan names the saved commit once and explains the need to start on the current commit once tests pass.
-  const movedCommitPlan = planSavedBrief({ commit: commitB, state: "queued", planning: false });
-  assert.match(movedCommitPlan, new RegExp(
-    `This request was saved on <code>${commitB.slice(0, 7)}</code>\\. The Architect can outline the scope for commit <code>${commitA.slice(0, 7)}</code> now\\. Once tests pass here, start design on this commit\\.`,
-  ));
-  assert.doesNotMatch(movedCommitPlan, /Design will start when checks pass/);
+  // Changed-commit Plan names the saved commit once and explains the need to
+  // start on the current commit once tests pass, whether earlier saved or started.
+  for (const [label, state] of [["queued", "queued"], ["saved", "saved"]]) {
+    const movedCommitPlan = planSavedBrief({ commit: commitB, state, planning: false });
+    assert.match(movedCommitPlan, new RegExp(
+      `This request was saved on <code>${commitB.slice(0, 7)}</code>\\. The Architect can outline the scope for commit <code>${commitA.slice(0, 7)}</code> now\\. Once tests pass here, start design on this commit\\.`,
+    ), label);
+    assert.doesNotMatch(movedCommitPlan, /Design will start when checks pass|Planning doesn’t change|approved/, label);
+  }
   // When commitMoveNotice already names the saved commit (for example during an active repair),
   // Plan does not repeat "This request was saved on".
   const movedCommitRepairPlan = planSavedBrief(
@@ -6952,7 +6956,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.doesNotMatch(html, /data-variant="[a-z]+">(Stopping|Tests stopped|Dependency check stopped)</, `${name}: no repeated badge`);
     assert.doesNotMatch(html, />Start designing</, `${name}: no start while the stop holds the commit`);
     assert.equal(html.split(`Restarting ${subject} won’t move your request to this commit.`).length - 1, 1, name);
-    assert.doesNotMatch(html, /Design for your request|on hold for all requests/, name);
+    assert.doesNotMatch(html, /Drafting for your request|Design for your request|on hold for all requests/, name);
     assert.match(html, /<span>Commit <code>9999999<\/code><\/span>/, `${name}: the card names the checkout's commit`);
     assert.equal(html.split(new RegExp(`saved for commit ${savedShort}, and the repository is now at <code>9999999</code>`)).length - 1, 1,
       `${name}: the subtitle names both commits`);
