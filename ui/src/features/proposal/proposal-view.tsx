@@ -748,7 +748,7 @@ export function ProposalView({
   };
 
   const statusNotices = <>
-    {savedReceipt === null ? updateNotice : undefined}{commitStart}
+    {commitStart}{savedReceipt === null ? updateNotice : undefined}
     {openEdit?.keptNewerDraft ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}

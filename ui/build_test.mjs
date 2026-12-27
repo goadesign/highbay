@@ -7766,11 +7766,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...projectMigrationProps,
     workspace: {
       ...projectMigrationProps.workspace, migration: undefined, adoption: firstUseOnMigration,
-      designing: [movedProposal, { ...movedProposal, change_id: "chg-kept", summary: "Kept proposal", deferral: { question_keys: [] } }],
+      designing: [
+        movedProposal,
+        { ...movedProposal, change_id: "chg-question", summary: "Question proposal" },
+        { ...movedProposal, change_id: "chg-ready", summary: "Ready proposal" },
+        { ...movedProposal, change_id: "chg-kept", summary: "Kept proposal", deferral: { question_keys: [] } },
+        { ...movedProposal, change_id: "chg-kept-q", summary: "Kept question proposal", deferral: { question_keys: ["q1"] } },
+      ],
+      waiting: [{ request: { type: "question", value: { change_id: "chg-question", request_revision: "rev-1", decision_key: "q1", prompt: "Which threshold?" } } }],
+      ready_proposals: [{ change_id: "chg-ready", request_revision: "rev-1", summary: "Ready proposal" }],
     },
   }));
   assert.match(workMovedHtml, /Hold flagged refunds[\s\S]*Commit changed/);
+  assert.match(workMovedHtml, /Question proposal[\s\S]*Question open · Commit changed/);
+  assert.match(workMovedHtml, /Ready proposal[\s\S]*Review design · Commit changed/);
   assert.match(workMovedHtml, /Kept proposal[\s\S]*Kept for later · Commit changed/);
+  assert.match(workMovedHtml, /Kept question proposal[\s\S]*Kept for later · 1 question · Commit changed/);
 
   const findButton = (node, label) => {
     if (node == null || typeof node !== "object") return undefined;
@@ -7812,7 +7823,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, findings: [noEntryFinding], main_packages: ["cmd/api", "cmd/worker"] } },
       {},
       true,
-      /The earlier package <code>cmd\/old<\/code> is not in commit/,
+      /The earlier package <code>cmd\/old<\/code> is not in the current code/,
       undefined,
     ],
     [
@@ -7820,7 +7831,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, findings: [noEntryFinding], main_packages: ["cmd/api", "cmd/worker"] } },
       { "chg-prop": { type: "existing", value: { package_dir: "cmd/worker" } } },
       false,
-      /Start designing on this commit/,
+      /Start update for current code/,
       { type: "existing", value: { package_dir: "cmd/worker" } },
     ],
     [
@@ -7828,24 +7839,67 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, findings: [noEntryFinding], main_packages: [] } },
       {},
       false,
-      /Start designing on this commit/,
+      /Start update for current code/,
       { type: "new_service", value: {} },
     ],
   ]) {
     const calls = [];
     const el = WorkspaceProposalCommitStart({
-      brief: movedProposalBrief, workspaceAdoption: adoption, adoption: briefStageProps.adoption,
+      brief: movedProposalBrief, subjectKind: "proposal", leadAction: false, workspaceAdoption: adoption, adoption: briefStageProps.adoption,
       actionAvailability: "available", requestActions: new Map(), savedServiceChoices: savedChoices,
-      onChangeSavedService: () => {}, onStartSavedBrief: (...args) => calls.push(args),
+      onChangeSavedService: () => {}, onStartSavedBrief: (...args) => calls.push(args), onNavigate: () => {},
     });
     const html = renderToStaticMarkup(el);
     assert.match(html, expectedCopy, label);
-    const btn = findButton(el, "Start designing on this commit");
+    assert.match(html, /earlier version of the repository[\s\S]*before the current code/, `${label}: plain-English orientation`);
+    assert.doesNotMatch(html, /role="alert"|ui-alert|Agreeing builds/, `${label}: no duplicate warning alert or promise of building A`);
+    const btn = findButton(el, "Start update for current code");
+    assert.equal(btn?.props.variant, "secondary", `${label}: secondary when proposal keeps its own primary action`);
     assert.equal(Boolean(btn?.props.disabled), disabledBtn, `${label}: button disabled state`);
     if (!disabledBtn) {
       btn.props.onClick();
       assertStartCall(calls.pop(), "chg-prop", migrationCommit, expectedService, undefined, "start");
     }
+  }
+  // When commit B still needs checks (brief.action === "none"), direct the person
+  // to Work without offering Start.
+  for (const [label, nextAction, expectedCopy, linkLabel] of [
+    ["baseline needed", "run_baseline", /Run baseline tests on the current code in Work/, "Go to Work"],
+    ["tests failed", "fix_tests", /Existing tests fail on the current code/, "Go to Work"],
+    ["check running", "wait_for_baseline", /Highbay is checking the current code/, "View check in Work"],
+    ["boundary review needed", "review_service_imports", /Review existing service boundaries on the current code in Work/, "Go to Work"],
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceProposalCommitStart({
+      brief: { ...movedProposalBrief, action: "none" }, subjectKind: "proposal", leadAction: false,
+      workspaceAdoption: { ...firstUseOnMigration, next_action: nextAction },
+      adoption: briefStageProps.adoption, actionAvailability: "available", requestActions: new Map(),
+      savedServiceChoices: {}, onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
+    }));
+    assert.match(html, expectedCopy, label);
+    assert.match(html, new RegExp(linkLabel), label);
+    assert.doesNotMatch(html, /Start update for current code/, `${label}: never offers Start while checks hold B`);
+  }
+  // Boundary review inside commit Start demotes "Keep existing exceptions" to
+  // secondary when leadAction is false, and leads as primary when true.
+  const boundaryCommitAdoption = {
+    ...firstUseOnMigration,
+    next_action: "review_service_imports",
+    baseline: { op_id: "op-b", commit: migrationCommit, state: "passed" },
+    service_imports: {
+      op_id: "op-b", commit: migrationCommit, total: 1,
+      groups: [{ policy: "cross-service import", file: "internal/orders/a.go", count: 1 }],
+      migration: { type: "available", value: {} },
+    },
+  };
+  for (const [leadAction, expectedVariant] of [[false, "secondary"], [true, "primary"]]) {
+    const boundaryHtml = renderToStaticMarkup(WorkspaceProposalCommitStart({
+      brief: movedProposalBrief, subjectKind: "proposal", leadAction,
+      workspaceAdoption: boundaryCommitAdoption, adoption: briefStageProps.adoption,
+      actionAvailability: "available", requestActions: new Map(), savedServiceChoices: {},
+      onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
+    }));
+    assert.match(boundaryHtml, new RegExp(`data-variant="${expectedVariant}"[^>]*>(?:<[^>]+>)*Keep existing exceptions`),
+      `boundary review leadAction=${leadAction}`);
   }
   const minimalDesignSnapshot = {
     subject_kind: "proposal", head_commit: startCommit, head_verified: false, stale: false, refresh_state: "succeeded",
@@ -7864,33 +7918,66 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     earlier_answer_reviews: [], earlier_example_reviews: [], earlier_preserved_reviews: [],
     design_updates: { items: [] },
   };
-  const proposalStageSelected = {
-    brief: movedProposalBrief,
-    card: proposalCard,
-    design: { revision: proposalCard, snapshot: minimalDesignSnapshot, questionsToAnswer: new Set(), deferred: false },
+  const stageBase = {
+    ...projectMigrationProps,
+    workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: firstUseOnMigration, designing: [movedProposal] },
+    draftScope: "proposal-commit-start",
+    buildAvailability: "available",
+    buildRunAction: "available",
+    includedSetAside: [],
+    buildWaitingAgreements: [],
+    unsentAnswers: [],
+    questionDraft: { choice: "", words: "" },
+    request: async () => ({ ok: true, result: {} }),
+    documentDrafts: { read: () => undefined, status: () => ({ accepted: false, sending: false, paused: false, error: null, retry: () => {} }) },
+    agents: { ...projectMigrationProps.agents, state: { ...projectMigrationProps.agents.state, installedChoices: null } },
   };
-  for (const [label, proposalAddr, expectBanner] of [
-    ["live current proposal shows commit-change Start", { revision: "rev-1" }, true],
-    ["historical saved proposal omits commit-change Start", { revision: "rev-1", saved: true }, false],
-  ]) {
-    const html = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
-      ...projectMigrationProps,
+  const renderMovedStage = (proposalAddr, snapshotOverrides = {}, workspaceOverrides = {}, extraSelected = {}) =>
+    renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+      ...stageBase,
       address: { kind: "change", id: "chg-prop", proposal: proposalAddr },
-      workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: firstUseOnMigration, designing: [movedProposal] },
-      selected: proposalStageSelected,
-      draftScope: "proposal-commit-start",
-      buildAvailability: "available",
-      buildRunAction: "available",
-      includedSetAside: [],
-      buildWaitingAgreements: [],
-      unsentAnswers: [],
-      questionDraft: { choice: "", words: "" },
-      request: async () => ({ ok: true, result: {} }),
-      documentDrafts: { read: () => undefined, status: () => ({ accepted: false, sending: false, paused: false, error: null, retry: () => {} }) },
-      agents: { ...projectMigrationProps.agents, state: { ...projectMigrationProps.agents.state, installedChoices: null } },
+      workspace: { ...stageBase.workspace, ...workspaceOverrides },
+      selected: {
+        brief: movedProposalBrief,
+        card: snapshotOverrides.subject_kind === "confirmed" ? { ...proposalCard, status: "confirmed" } : proposalCard,
+        design: {
+          revision: proposalCard,
+          snapshot: { ...minimalDesignSnapshot, ...snapshotOverrides },
+          questionsToAnswer: extraSelected.questionsToAnswer ?? new Set(),
+          deferred: extraSelected.deferred ?? false,
+        },
+      },
     }));
-    assert.equal(html.includes("Start designing on this commit"), expectBanner, label);
-  }
+  // Ready proposal keeps Agree and build as the single visible primary action; commit update is secondary.
+  const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { agreement: { state: "ready", blockers: [] } });
+  const visibleReadyHtml = readyProposalHtml.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
+  assert.match(visibleReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Start update for current code/);
+  assert.match(visibleReadyHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Agree and build/);
+  assert.equal([...visibleReadyHtml.matchAll(/data-primary-action="true"/g)].length, 1,
+    "ready proposal with commit update renders exactly one visible primary button");
+  // Blocked proposal with no remaining user action promotes Start update for current code to primary.
+  const blockedProposalHtml = renderMovedStage({ revision: "rev-1" }, {
+    agreement: { state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
+  });
+  assert.match(blockedProposalHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Start update for current code/);
+  // Historical saved bookmark of an open proposal still omits commit Start.
+  assert.equal(renderMovedStage({ revision: "rev-1", saved: true }).includes("Start update for current code"), false,
+    "historical saved proposal omits commit-change Start");
+  // Confirmed agreement opened on its real Work/Build route (saved=true, design=overview)
+  // shows the agreed-design orientation: secondary while ready_agreements can build, primary otherwise.
+  const confirmedReadyHtml = renderMovedStage(
+    { revision: "rev-1", saved: true, design: { kind: "overview" } },
+    { subject_kind: "confirmed" },
+    { ready_agreements: [{ change_id: "chg-prop", request_revision: "rev-1" }] },
+  );
+  assert.match(confirmedReadyHtml, /This agreed design is for an earlier version of the repository/);
+  assert.match(confirmedReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Start update for current code/);
+  const confirmedBlockedHtml = renderMovedStage(
+    { revision: "rev-1", saved: true, design: { kind: "overview" } },
+    { subject_kind: "confirmed" },
+    { ready_agreements: [] },
+  );
+  assert.match(confirmedBlockedHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Start update for current code/);
 
   // Post-merge saved or planned brief (SubmittedBrief.scope_recheck) starts
   // without setup checks or strategy and distinguishes obsolete preferences.
