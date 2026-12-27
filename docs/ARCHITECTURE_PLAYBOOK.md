@@ -1476,8 +1476,8 @@ these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md)
 describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and
 [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
-After a report check carries the working copy onto the current base, and
-before it prepares the tests, the control plane saves the admitted
+After a report check confirms the tests branch includes the current base,
+and before it prepares the tests, the control plane saves the admitted
 operation in the project build record and marks that operation active in
 check work. The report identity determines which report can receive the
 verdict. The active evidence protects the project's Tester copy even if the

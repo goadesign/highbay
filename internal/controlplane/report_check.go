@@ -16,7 +16,6 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -344,10 +343,10 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	// Phase 3: an earlier check that may still run, or whose stop the owner
 	// has not finished confirming, keeps the Tester copy, and the report waits
 	// for that confirmation to settle it. Otherwise take the copy the report
-	// was made in, then carry it before admitting any Go commands. A copy no
-	// longer at its path, or a report without its copy, is the report's
-	// could_not_run verdict. An interrupted checkout keeps its report and has
-	// no check to confirm stopped.
+	// was made in and, before admitting any Go commands, confirm its branch
+	// still holds the build's current base; judgment never moves the copy. A
+	// copy no longer at its path, or a report without its copy, is the
+	// report's could_not_run verdict.
 	if err := r.cp.requireTesterCopyAvailable(); err != nil {
 		if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
 			recordJudgeFailure(span, err, "read Tester copy ownership")
@@ -369,25 +368,8 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	} else {
 		err = pin.Check()
 	}
-	if err == nil && len(saved.Targets) >= 2 {
-		err = r.carryReportedTestsCopy(checkCtx, saved, pin)
-	}
-	if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
-		recordJudgeFailure(span, err, "finish working copy update before checking the report")
-		return false
-	}
-	if errors.Is(err, testwriter.ErrCopyAdvanceObsolete) {
-		return false
-	}
-	var collision *testwriter.IgnoredAdvanceCollision
-	if errors.As(err, &collision) {
-		if recorded, saveErr := r.cp.startTesterAdvanceReview(ctx, saved, collision); saveErr != nil {
-			recordJudgeFailure(span, saveErr, "save Tester working copy review")
-			r.retryLater(span, id)
-		} else if recorded {
-			span.AddEvent("the submitted report waits for the owner's working copy review")
-		}
-		return false
+	if err == nil {
+		err = r.requireReportedTestsBase(checkCtx, saved)
 	}
 	var operationID string
 	var unconfirmed bool
@@ -517,34 +499,34 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	return readyForAutoVerification(saved, r.cp.storedEvaluator())
 }
 
-// carryReportedTestsCopy carries the Tester working copy onto the newest
-// accepted target base before checking a report, so a target base advance
-// during test authoring does not cause false outside-module findings. pin is
-// the report's pinned copy.
-func (r *reportChecker) carryReportedTestsCopy(ctx context.Context, saved buildFile, pin *testwriter.CopyPin) error {
+// requireReportedTestsBase confirms, before any Go command runs, that the
+// reported tests branch holds the build's current base. A branch without it,
+// moved back after admission or reported after a check that could not run,
+// is a working-copy finding that names the branch and the base: Highbay
+// checks no tests and blames none, and reading the finding returns the
+// assignment, whose read moves the copy. An error means Git could not answer
+// and says nothing about the work.
+func (r *reportChecker) requireReportedTestsBase(ctx context.Context, saved buildFile) error {
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	r.cp.workspaceMu.RLock()
 	workspace := r.cp.activeWorkspaceDir
 	r.cp.workspaceMu.RUnlock()
-	if workspace == "" {
-		return nil
-	}
 	repo, _, err := resolveStarterRepo(work, workspace)
 	if err != nil {
 		return err
 	}
-	if _, err := carryTesterWork(work, pin.Copy(), repo, saved, r.cp.copyJournal(saved, testerCopySlot)); err != nil {
-		var offBranch *genhighbay.CopyOffBranch
-		if errors.As(err, &offBranch) {
-			return &testwriter.AuthorError{Finding: testwriter.Finding{
-				Kind:    testwriter.FindingWorkingCopy,
-				Message: offBranch.Message,
-			}}
-		}
+	branch := testwriter.TestsRole.Branch(saved.Number)
+	base := saved.testsBaseCommit()
+	included, err := buildCommitInHistory(work, repo, base, "refs/heads/"+branch)
+	if err != nil || included {
 		return err
 	}
-	return nil
+	return &testwriter.AuthorError{Finding: testwriter.Finding{
+		Kind: testwriter.FindingWorkingCopy,
+		Message: fmt.Sprintf("Your tests branch %s does not include this build's current base %s, so Highbay did not "+
+			"check your tests. Call get_test_writer_assignment, then report again on the assignment it returns.", branch, base),
+	}}
 }
 
 // check opens pin's working copy, writes the required tests for stories into

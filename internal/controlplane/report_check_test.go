@@ -142,12 +142,17 @@ func (s *standInCopy) recordedParents() []string {
 // accepting is a stand-in check that accepts the copy.
 func accepting(context.Context, int) (testwriter.Verdict, error) { return testwriter.Verdict{}, nil }
 
-// TestSubmittedTesterReportWaitsForIgnoredDraft exercises the real Git carry,
-// the owner APIs, and the checker across a restart. The restarted server
-// holds no folders for the waiting report, so Check again saves its
-// could_not_run verdict and keeps the review; the Tester's next report waits
-// behind the same review. The test replaces only the compilation and
-// recording operations after Git has moved the copy.
+// TestSubmittedTesterReportWaitsForIgnoredDraft checks a report saved with the
+// owner's review of the Tester's copy, the state an earlier Highbay left when
+// its check carried the copy onto a newer target and met an ignored draft at
+// a path that target tracks. The restarted server holds no folders for the
+// waiting report, so Check again saves its could_not_run verdict and keeps
+// the review. That verdict gives the Tester no assignment to read, so the
+// Tester's next report waits behind the same review. Once the review clears,
+// the report's check finds the branch without the newer base and runs
+// nothing. The Tester's read of that finding meets the draft again, and after
+// the owner clears it the read carries the copy and the next report is
+// checked. The test replaces only the compilation and recording operations.
 func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	t.Parallel()
 	const shipping = "services/shipping/service.go"
@@ -187,12 +192,23 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	require.NoError(t, err)
 	target.BaseCommit = next
 	saved.Targets = append(saved.Targets, target)
-	saved.TestWriter.Read = true // The Tester read the assignment before the agreement changed.
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 	writeWorkspaceFiles(t, copy.Dir(), map[string]string{shipping: ignoredDraft, other: otherDraft})
-	reported := reportTests(t, cp, card.RequestRevision)
-	report, ok := reported.Work.AsReported()
-	require.True(t, ok)
+	// Save the report as an earlier Highbay admitted it: the Tester read the
+	// first target and reported after the agreement changed. Then run the
+	// carry that version's check ran, which meets the draft and saves the
+	// owner's review while the report waits.
+	saved.ReportNumber = 1
+	saved.TestWriter = testWriterAssignment{
+		State: testsReported, Read: true, CoverageStatements: []*genhighbay.TestCoverageStatement{},
+	}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	_, err = carryTesterWork(t.Context(), copy, workspace, saved, cp.copyJournal(saved, testerCopySlot))
+	var collision *testwriter.IgnoredAdvanceCollision
+	require.ErrorAs(t, err, &collision)
+	recorded, err := cp.startTesterAdvanceReview(t.Context(), saved, collision)
+	require.NoError(t, err)
+	require.True(t, recorded)
+	tester := asCaller(owner, CallerTestWriter)
 	waitForReview := func(previous genhighbay.WorkingCopyReviewID) genhighbay.WorkingCopyReviewID {
 		var reviewID genhighbay.WorkingCopyReviewID
 		require.Eventually(t, func() bool {
@@ -256,14 +272,17 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	assert.ErrorContains(t, err, errReportCopyLost.Error())
 	stopped := mustOpenBuildFile(t, cp)
 	assert.Equal(t, testsCouldNotRun, stopped.TestWriter.State)
-	assert.Equal(t, report.Report, stopped.ReportNumber)
+	assert.Equal(t, saved.ReportNumber, stopped.ReportNumber)
 	assert.Equal(t, stepUnverifiedReportCopy, stopped.TestWriter.Step)
 	require.NotNil(t, stopped.TesterCopyReview)
 	assert.Equal(t, reviewID, stopped.TesterCopyReview.Evidence.ID, "the review stays")
 	assert.Zero(t, tests.checked())
 	assert.Equal(t, base, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 	assertFileContent(t, filepath.Join(copy.Dir(), shipping), ignoredDraft)
-	report, ok = reportTests(t, cp, card.RequestRevision).Work.AsReported()
+	// The stopped check gives the Tester no assignment to read, so the Tester
+	// reports again from the same copy, and the report waits behind the same
+	// review.
+	report, ok := reportTests(t, cp, card.RequestRevision).Work.AsReported()
 	require.True(t, ok)
 	before = readBuildFile(t, cp, card.ChangeID)
 	cp.workingCopyTurn <- struct{}{}
@@ -289,8 +308,10 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	require.NoError(t, os.Rename(away, copy.Dir()))
 
 	// Simulate Git discarding an unreferenced replay commit. This stale
-	// evidence cannot clear the still-present draft. The report is retried
-	// through Git and records a new review before checking any tests.
+	// evidence cannot clear the still-present draft. Check again hands the
+	// report to its check, which finds the branch without the newer base and
+	// runs nothing. The Tester's read of that finding meets the draft again
+	// and records a new review before writing anything.
 	cp.mu.RLock()
 	builds, err := cp.cards.loadProjectBuilds()
 	cp.mu.RUnlock()
@@ -301,6 +322,21 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	assertRefused(t, err, "conflict")
 	_, err = cp.CheckBuildWorkingCopy(user, check)
 	assertRefused(t, err, "conflict")
+	waitForNamedTests(t, cp, card.ChangeID, genhighbay.WrittenTestProgressKindNeedsChanges)
+	moved := mustOpenBuildFile(t, cp)
+	assert.Equal(t, report.Report, moved.ReportNumber)
+	if assert.Len(t, moved.TestWriter.Findings, 1) {
+		assert.Contains(t, moved.TestWriter.Findings[0],
+			"does not include this build's current base "+next+", so Highbay did not check your tests.")
+	}
+	// The read of that finding meets the draft, saves a new review, and
+	// answers with the owner's review as the reason to wait.
+	held, err := getTestWriterOutcome(cp, tester)
+	require.NoError(t, err)
+	waiting, ok := held.Work.AsWaiting()
+	if assert.True(t, ok, "the read waits for the owner's review") {
+		assert.Equal(t, testerCopyReviewWait, waiting.Reason)
+	}
 	check.ReviewID = waitForReview(reviewID)
 	list.ReviewID = check.ReviewID
 	assert.Zero(t, tests.checked())
@@ -311,6 +347,14 @@ func TestSubmittedTesterReportWaitsForIgnoredDraft(t *testing.T) {
 	require.NoError(t, os.Rename(filepath.Join(copy.Dir(), shipping), backup))
 	_, err = cp.CheckBuildWorkingCopy(user, check)
 	require.NoError(t, err)
+	// The cleared review makes the assignment unread. The read carries the
+	// copy onto the newer target, and the next report is checked there.
+	_, err = getTestWriterMaterial(cp, tester)
+	require.NoError(t, err)
+	assert.Equal(t, next, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	assertFileContent(t, filepath.Join(copy.Dir(), other), otherDraft)
+	report, ok = reportTests(t, cp, card.RequestRevision).Work.AsReported()
+	require.True(t, ok)
 	accepted := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, report.Report, accepted.TestWriter.Report)
 	assert.Equal(t, 1, tests.checked())
@@ -1129,35 +1173,63 @@ func startTesterReportPausedInGit(
 	t *testing.T, cp *ControlPlane, caller context.Context, payload *genhighbay.ReportTestsFinishedPayload,
 ) func() error {
 	t.Helper()
-	realGit, err := exec.LookPath("git")
-	require.NoError(t, err)
+	return startPausedInGit(t, "show-ref --verify --quiet refs/heads/highbay/tests-", "the report reached Git inspection",
+		func() error {
+			_, err := cp.ReportTestsFinished(caller, payload)
+			return err
+		})
+}
+
+// startPausedInGit runs call until its first git command whose arguments
+// contain args, holds that command there, and returns once call reached it.
+// Later git commands run without waiting. The returned function releases the
+// held command and collects call's result. It sets PATH, so its test cannot
+// run in parallel.
+func startPausedInGit(t *testing.T, args, reached string, call func() error) func() error {
+	t.Helper()
+	// An earlier pause in this test put its shim first on PATH, so every
+	// shim runs the real git that pause found.
+	realGit := os.Getenv("HIGHBAY_TEST_GIT")
+	if realGit == "" {
+		var err error
+		realGit, err = exec.LookPath("git")
+		require.NoError(t, err)
+	}
 	bin := t.TempDir()
 	entered, release := filepath.Join(bin, "entered"), filepath.Join(bin, "release")
 	shim := `#!/bin/sh
 case "$*" in
-  *" show-ref --verify --quiet refs/heads/highbay/tests-"*)
-    if mkdir "$HIGHBAY_TEST_REPORT_ENTERED" 2>/dev/null; then
-        while [ ! -f "$HIGHBAY_TEST_REPORT_RELEASE" ]; do sleep 0.02; done
+  *" $HIGHBAY_TEST_GIT_PAUSE"*)
+    if mkdir "$HIGHBAY_TEST_GIT_ENTERED" 2>/dev/null; then
+        while [ ! -f "$HIGHBAY_TEST_GIT_RELEASE" ]; do sleep 0.02; done
     fi ;;
 esac
-exec "$HIGHBAY_TEST_REPORT_GIT" "$@"
+exec "$HIGHBAY_TEST_GIT" "$@"
 `
 	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("HIGHBAY_TEST_REPORT_GIT", realGit)
-	t.Setenv("HIGHBAY_TEST_REPORT_ENTERED", entered)
-	t.Setenv("HIGHBAY_TEST_REPORT_RELEASE", release)
+	t.Setenv("HIGHBAY_TEST_GIT", realGit)
+	t.Setenv("HIGHBAY_TEST_GIT_PAUSE", args)
+	t.Setenv("HIGHBAY_TEST_GIT_ENTERED", entered)
+	t.Setenv("HIGHBAY_TEST_GIT_RELEASE", release)
 	resume := sync.OnceFunc(func() { assert.NoError(t, os.WriteFile(release, nil, 0o600)) })
 	t.Cleanup(resume)
 	finished := make(chan error, 1)
-	go func() {
-		_, err := cp.ReportTestsFinished(caller, payload)
-		finished <- err
-	}()
+	go func() { finished <- call() }()
+	ended, early := false, error(nil)
 	require.Eventually(t, func() bool {
-		_, err := os.Stat(entered)
-		return err == nil
-	}, 5*time.Second, 10*time.Millisecond, "the report reached Git inspection")
+		if _, err := os.Stat(entered); err == nil {
+			return true
+		}
+		select {
+		case early = <-finished:
+			ended = true
+			return true
+		default:
+			return false
+		}
+	}, 5*time.Second, 10*time.Millisecond, reached)
+	require.False(t, ended, "%s: the call ended first with %v", reached, early)
 	return func() error {
 		resume()
 		return receive(t, finished)

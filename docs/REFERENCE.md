@@ -6200,7 +6200,7 @@ server can see the report and checks it once it can save its admission.
 | --- | --- |
 | `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing is saved. |
 | `no_build` (`409`) | The open build was dropped. |
-| `assignment_unread` (`409`) | The current assignment still needs a read, or this report began before the assignment was reissued. Call `get_test_writer_assignment`, then report again. |
+| `assignment_unread` (`409`) | The current assignment still needs a read, this report began before the assignment was reissued or before the build moved to a new target, or the assignment can be read and `highbay/tests-<n>` does not include the build's current base. Call `get_test_writer_assignment`, and report again only on an assignment it returns. Nothing is saved. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
 | `working_folder_missing` (`409`) | The Tester's working folder in `.highbay-tests` is missing or not a directory, including when it moves away while Highbay reads the report. Nothing is saved. |
 | `conflict` (`409`) | The assignment is for another revision, the project uses stored verification settings, or an earlier Tester check still needs owner confirmation or cleanup. Also when the folder at `.highbay-tests` was replaced while Highbay read the report: nothing is saved, and the Tester reports again from the copy now there. |

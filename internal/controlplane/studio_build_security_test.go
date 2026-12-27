@@ -1383,10 +1383,11 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 	})
 }
 
-// TestCarryTesterWorkUncommittedEvalOnTargetAdvance verifies that carrying
-// uncommitted authored eval/ tests across a target advance works via
-// carryTesterWork and reportChecker, and that conflict refusals never instruct
-// the Tester to "Save" tests.
+// TestCarryTesterWorkUncommittedEvalOnTargetAdvance verifies that the
+// assignment read carries uncommitted authored eval/ tests across a target
+// advance, that a report check never moves the tests branch and refuses one
+// without the build's current base, and that refusals never instruct the
+// Tester to "Save" tests.
 func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 	t.Parallel()
 	repo := t.TempDir()
@@ -1456,11 +1457,11 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "package eval\nconst Added = true\n", string(gotAdded))
 
-	// The report checker maps a pre-write conflict to a finding for the
-	// Tester. Successful carry and its saved record use the real project
-	// store in TestSubmittedTesterReportWaitsForIgnoredDraft.
+	// A report check confirms that the tests branch holds the build's current
+	// base and never moves it: base1 is held, conflictBase is not.
 	checker := &reportChecker{cp: &ControlPlane{activeWorkspaceDir: repo}}
-	badReportBuild := buildFile{
+	assert.NoError(t, checker.requireReportedTestsBase(t.Context(), nextBuild))
+	movedBuild := buildFile{
 		Number: 1,
 		Targets: []publishedBuildTarget{
 			{BaseCommit: base0},
@@ -1468,24 +1469,26 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 			{BaseCommit: conflictBase},
 		},
 	}
-	pin, err := wc.Pin()
-	require.NoError(t, err)
-	reportConflictErr := checker.carryReportedTestsCopy(t.Context(), badReportBuild, pin)
-	require.NoError(t, pin.Close())
+	baseErr := checker.requireReportedTestsBase(t.Context(), movedBuild)
 	var authorErr *testwriter.AuthorError
-	require.ErrorAs(t, reportConflictErr, &authorErr)
+	require.ErrorAs(t, baseErr, &authorErr)
+	assert.Equal(t, testwriter.FindingWorkingCopy, authorErr.Finding.Kind)
+	assert.Contains(t, authorErr.Finding.Message, "highbay/tests-1 does not include this build's current base "+conflictBase)
 	assert.NotContains(t, authorErr.Finding.Message, "Save")
+	assert.Equal(t, base1, productionBuildGit(t, wc.Project(), "rev-parse", "HEAD"), "the check moved nothing")
 
-	// Drive a full ReportTestsFinished -> reportChecker.judgeReport cycle on a
-	// real repository worktree whose target base advanced after test authoring,
-	// proving judgeReport itself invokes carryReportedTestsCopy unconditionally
-	// (even with an injected buildCopyFactory) and advances highbay/tests-1 onto
-	// the new target base before Check/Record while keeping uncommitted eval/ work.
-	t.Run("judgeReport_carries_real_tests_worktree_across_target_advance", func(t *testing.T) {
+	// Drive reports through a real tests worktree whose target base advanced
+	// after test authoring. A report on the earlier base is refused and the
+	// assignment read moves the copy, a branch moved back after its report is
+	// a working-copy finding, and staged and untracked eval/ edits survive
+	// each step until the report on the current base is accepted.
+	t.Run("report_on_a_moved_target_waits_for_its_assignment_and_keeps_test_edits", func(t *testing.T) {
 		rRepo, rProject, rCP := reviewProject(t, Options{})
 		c1 := buildableChange(t, rCP, "chg-report-carry")
 		saveStudioWorkerBuildFixture(t, rCP, c1)
 		testsDir := filepath.Join(rProject, testwriter.TestsRole.Folder)
+		writer := asCaller("alice@example.com", CallerTestWriter)
+		payload := &genhighbay.ReportTestsFinishedPayload{ChangeID: c1.ChangeID, RequestRevision: c1.RequestRevision}
 
 		origBranch := productionBuildGit(t, rRepo, "rev-parse", "--abbrev-ref", "HEAD")
 		base0 := productionBuildGit(t, rRepo, "rev-parse", "highbay/tests-1")
@@ -1495,12 +1498,18 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 		productionBuildGit(t, rRepo, "commit", "-m", "Advance target base")
 		base1 := productionBuildGit(t, rRepo, "rev-parse", "HEAD")
 		productionBuildGit(t, rRepo, "switch", origBranch)
+		includesBase1 := func() bool {
+			included, err := buildCommitInHistory(t.Context(), rRepo, base1, "refs/heads/highbay/tests-1")
+			require.NoError(t, err)
+			return included
+		}
 
 		nextTargetID, idErr := newStudioAttemptID()
 		require.NoError(t, idErr)
 
-		// Seed a second accepted target on the open build and write uncommitted
-		// authored eval/ work in the Tester's real working copy before reporting.
+		// Seed a second accepted target on the open build, read by the Tester,
+		// and write staged and untracked authored eval/ work in the Tester's
+		// real working copy, whose branch is still on base0.
 		rCP.mu.Lock()
 		saved, found, loadErr := rCP.cards.loadOpenBuild()
 		var saveErr error
@@ -1522,42 +1531,91 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 		require.True(t, found)
 		require.NoError(t, saveErr)
 
-		authoredPath := filepath.Join(testsDir, "eval", "authored_during_advance_test.go")
-		require.NoError(t, os.WriteFile(authoredPath, []byte("package eval\n\nconst CarriedByJudgeReport = true\n"), 0o600))
-
-		var checkedBase string
-		var carriedAtCheck string
-		rCP.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
-			return &standInCopy{
-				check: func(context.Context, int) (testwriter.Verdict, error) {
-					checkedBase = productionBuildGit(t, testsDir, "rev-parse", "HEAD")
-					raw, readErr := os.ReadFile(authoredPath)
-					if readErr == nil {
-						carriedAtCheck = string(raw)
-					}
-					return testwriter.Verdict{}, nil
-				},
-				record: func(ctx context.Context, _ int, checkedTip string) (string, error) {
-					return checkedTip, nil
-				},
-			}, nil
+		const untrackedTest = "package eval\n\nconst AuthoredDuringAdvance = true\n"
+		const stagedTest = "package eval\n\nconst StagedDuringAdvance = true\n"
+		untrackedPath := filepath.Join(testsDir, "eval", "authored_during_advance_test.go")
+		stagedPath := filepath.Join(testsDir, "eval", "staged_during_advance_test.go")
+		require.NoError(t, os.WriteFile(untrackedPath, []byte(untrackedTest), 0o600))
+		require.NoError(t, os.WriteFile(stagedPath, []byte(stagedTest), 0o600))
+		productionBuildGit(t, testsDir, "add", "eval/staged_during_advance_test.go")
+		editsSurvive := func(step string) {
+			t.Helper()
+			for path, want := range map[string]string{untrackedPath: untrackedTest, stagedPath: stagedTest} {
+				got, err := os.ReadFile(path)
+				require.NoError(t, err, step)
+				assert.Equal(t, want, string(got), step)
+			}
 		}
 
-		_, repErr := rCP.ReportTestsFinished(
-			asCaller("alice@example.com", CallerTestWriter),
-			&genhighbay.ReportTestsFinishedPayload{
-				ChangeID:        c1.ChangeID,
-				RequestRevision: c1.RequestRevision,
+		var checkedBase, carriedAtCheck string
+		check := &standInCopy{
+			check: func(context.Context, int) (testwriter.Verdict, error) {
+				checkedBase = productionBuildGit(t, testsDir, "rev-parse", "HEAD")
+				raw, readErr := os.ReadFile(untrackedPath)
+				if readErr == nil {
+					carriedAtCheck = string(raw)
+				}
+				return testwriter.Verdict{}, nil
 			},
-		)
-		require.NoError(t, repErr)
-		require.Eventually(t, func() bool {
-			build := mustStartedBuild(t, rCP, asCaller("alice@example.com", CallerUser), c1.ChangeID)
-			return build.TestWriter.Tests.Kind() == genhighbay.WrittenTestProgressKindAccepted
-		}, 30*time.Second, 25*time.Millisecond, "judgeReport must accept carried tests")
+			record: func(_ context.Context, _ int, checkedTip string) (string, error) {
+				return checkedTip, nil
+			},
+		}
+		rCP.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return check, nil }
 
-		assert.Equal(t, base1, checkedBase, "judgeReport must carry highbay/tests-1 onto base1 before Check")
-		assert.Equal(t, "package eval\n\nconst CarriedByJudgeReport = true\n", carriedAtCheck)
+		// A report on the branch that lacks base1 is refused: nothing is saved
+		// and the working copy is left as the Tester wrote it.
+		before := readBuildFile(t, rCP, c1.ChangeID)
+		_, err := rCP.ReportTestsFinished(writer, payload)
+		assertServiceError(t, err, "assignment_unread")
+		assert.ErrorContains(t, err, "highbay/tests-1 does not include this build's current base "+base1+". "+
+			"Call get_test_writer_assignment, then report again on the assignment it returns.")
+		assert.Equal(t, before, readBuildFile(t, rCP, c1.ChangeID), "the refused report saved nothing")
+		assert.Equal(t, base0, productionBuildGit(t, testsDir, "rev-parse", "HEAD"))
+		assert.Equal(t, "eval/staged_during_advance_test.go",
+			productionBuildGit(t, testsDir, "diff", "--cached", "--name-only"), "the staged edit stays staged")
+		editsSurvive("after the refused report")
+
+		// The assignment read moves the tests branch onto base1 with the edits.
+		_, err = getTestWriterMaterial(rCP, writer)
+		require.NoError(t, err)
+		assert.True(t, includesBase1(), "the assignment read moved the tests branch onto base1")
+		editsSurvive("after the assignment read")
+
+		// A branch moved back to base0 after its report was admitted is a
+		// working-copy finding naming the branch and base, and nothing runs.
+		rCP.workingCopyTurn <- struct{}{}
+		_, err = rCP.ReportTestsFinished(writer, payload)
+		if err != nil {
+			<-rCP.workingCopyTurn
+			require.NoError(t, err)
+		}
+		productionBuildGit(t, testsDir, "reset", "--soft", base0)
+		<-rCP.workingCopyTurn
+		waitForNamedTests(t, rCP, c1.ChangeID, genhighbay.WrittenTestProgressKindNeedsChanges)
+		rewound := mustOpenBuildFile(t, rCP)
+		require.Len(t, rewound.TestWriter.Findings, 1)
+		assert.Contains(t, rewound.TestWriter.Findings[0],
+			"highbay/tests-1 does not include this build's current base "+base1+", so Highbay did not check your tests.")
+		assert.Zero(t, check.checked(), "no check ran on the moved-back branch")
+		editsSurvive("after the moved-back report")
+
+		// Reporting again on the moved-back branch is refused and keeps the
+		// saved finding.
+		_, err = rCP.ReportTestsFinished(writer, payload)
+		assertServiceError(t, err, "assignment_unread")
+		assert.Equal(t, rewound.TestWriter, mustOpenBuildFile(t, rCP).TestWriter, "the saved verdict stays")
+
+		// Moving the branch forward, reading and reporting again is accepted
+		// and checks the authored tests on base1.
+		productionBuildGit(t, testsDir, "reset", "--soft", base1)
+		_, err = getTestWriterMaterial(rCP, writer)
+		require.NoError(t, err)
+		_, err = rCP.ReportTestsFinished(writer, payload)
+		require.NoError(t, err)
+		waitForNamedTests(t, rCP, c1.ChangeID, genhighbay.WrittenTestProgressKindAccepted)
+		assert.Equal(t, base1, checkedBase, "the accepted report was checked on base1")
+		assert.Equal(t, untrackedTest, carriedAtCheck)
 		updatedBaseFile, err := os.ReadFile(filepath.Join(testsDir, "carry_base_update.txt"))
 		require.NoError(t, err)
 		assert.Equal(t, "target-2\n", string(updatedBaseFile))

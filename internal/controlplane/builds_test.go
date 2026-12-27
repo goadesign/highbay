@@ -226,7 +226,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 	first := buildableChange(t, cp, "chg")
 	build := saveAssignedBuildFixture(t, cp, first)
 	_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
-		testwriter.TestsRole.Branch(build.Number), build.Base)
+		testwriter.TestsRole.Branch(build.Number), build.testsBaseCommit())
 	require.NoError(t, err)
 	makeBuildFixtureBuilderCopy(t, cp)
 	// The work read waits when its outcome is no_work; keep that bound short

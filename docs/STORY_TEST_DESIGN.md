@@ -561,9 +561,11 @@ changing the report; the checker validates scenario
 references against the listing it already produced. These statements do not
 prove what the tests assert or add a semantic acceptance requirement.
 A report is refused when the user dropped the build
-(`no_build`), when the Tester has not read the build's assignment
-(`assignment_unread`), when its copy is missing, is not on `highbay/tests-<n>`
-or has a Git operation in progress (`working_folder_missing`,
+(`no_build`), when the Tester has not read the build's assignment, when the
+build moved to a new target while the report was checked, or when the
+assignment can be read and `highbay/tests-<n>` does not include the build's
+current base (`assignment_unread`), when its copy is missing, is not on
+`highbay/tests-<n>` or has a Git operation in progress (`working_folder_missing`,
 `copy_off_branch`), when it names another revision (`conflict`), and when
 the project has stored verification settings: `conflict` for a build started
 with a Tester, `not_found` for a build started without one. The
@@ -577,8 +579,14 @@ findings below, the base is the commit `highbay/tests-<n>` started from,
 
 1. It waits for the turn of the Tester's working copy.
 2. It checks that the copy is on `highbay/tests-<n>` with no Git operation in
-   progress, then writes the required tests into the copy again from the
-   build's saved Story, after removing, as the Tester's first read does,
+   progress and that the branch includes the build's current base. A branch
+   without that base is a working-copy finding that names the branch and the
+   base, and nothing is run. That happens when the branch moved back after
+   the report, or when the report followed a check that could not run, where
+   the Tester had no assignment to read. Reading the finding returns the
+   assignment and moves the copy. Highbay then writes the required tests into
+   the copy again from the build's saved Story, after removing, as the
+   Tester's first read does,
    any `.highbay-gen-*` staging folder left in the test module. Only a folder
    that holds nothing but a generated `gen` folder is removed; a link, a file
    or any other folder with such a name is the author's and stays.
