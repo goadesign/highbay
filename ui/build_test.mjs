@@ -5695,7 +5695,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     roles: [],
     roleAttention: {},
     adoption: briefStageProps.adoption,
-    disabled: false,
+    availability: "available",
     primaryBaselineAction: false,
     requestActions: new Map(),
     onStartSavedBrief: briefStageProps.onStartSavedBrief,
@@ -5737,7 +5737,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     roles: [],
     roleAttention: {},
     adoption: briefStageProps.adoption,
-    disabled: false,
+    availability: "available",
     primaryBaselineAction: false,
     options: { requestSaved: true, placement: "above" },
     requestActions: new Map(),
@@ -12530,12 +12530,14 @@ test("FailedBaselinePreview shows outage alert, retains focus while retrying, an
     const opID = "a".repeat(32);
     const ensureCalls = [];
     const retryCalls = [];
+    const opened = [];
     const onEnsure = (id) => ensureCalls.push(id);
     const onRetry = (id) => retryCalls.push(id);
+    const onOpenTest = (failure) => opened.push(failure.test);
     const renderPreview = (preview, extra) => React.act(async () => root.render(React.createElement(
       "div", null,
       React.createElement(FailedBaselinePreview, {
-        opID, preview, modulePath: "example.com/orders", disabled: false, onEnsure, onRetry, onOpenTest() {}, ...extra,
+        opID, preview, modulePath: "example.com/orders", availability: "available", onEnsure, onRetry, onOpenTest, ...extra,
       }),
       React.createElement("button", { type: "button", id: "other" }, "Other action"),
     )));
@@ -12544,6 +12546,15 @@ test("FailedBaselinePreview shows outage alert, retains focus while retrying, an
       assert.deepEqual(ensureCalls, [opID], "mount calls onEnsure once");
       assert.equal(document.querySelector(".baseline-preview [role='alert']")?.textContent,
         "Couldn’t load failed tests. Request refused (HTTP 502).");
+      // While Highbay reconnects, Try again keeps focus and ignores presses.
+      await renderPreview({ page: null, loading: false, error: "Request refused (HTTP 502)." }, { availability: "reconnecting" });
+      const waiting = [...document.querySelectorAll(".baseline-preview button")].find((b) => b.textContent === "Try again");
+      waiting.focus();
+      await React.act(async () => waiting.click());
+      assert.deepEqual(retryCalls, [], "a press while Highbay reconnects is ignored");
+      assert.equal(document.activeElement === waiting, true, "Try again keeps focus while Highbay reconnects");
+      assert.equal(waiting.getAttribute("aria-disabled"), "true");
+      await renderPreview({ page: null, loading: false, error: "Request refused (HTTP 502)." });
       const retryBtn = [...document.querySelectorAll(".baseline-preview button")].find((b) => b.textContent === "Try again");
       assert.ok(retryBtn, "preview renders Try again on outage");
       retryBtn.focus();
@@ -12553,18 +12564,26 @@ test("FailedBaselinePreview shows outage alert, retains focus while retrying, an
       assert.equal(document.activeElement === retryBtn, true, "Try again stays mounted and focused while loading");
       assert.equal(retryBtn.textContent, "Loading…");
       assert.equal(retryBtn.getAttribute("aria-disabled"), "true");
-      await renderPreview({
+      const recoveredPreview = {
         page: {
           op_id: opID, commit: "a".repeat(40), capture: "complete", log_status: "available",
           failures: [{ package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_cursor: "cur-1" }],
         },
         loading: false,
         error: null,
-      });
+      };
+      await renderPreview(recoveredPreview);
       const recovered = document.querySelector(".baseline-preview button[aria-label='View TestOrdersBaseline in example.com/orders/cmd/worker']");
       assert.ok(recovered, "recovered preview renders the failed test row");
       assert.equal(document.activeElement === recovered, true, "recovery moves focus from the unmounted retry button to the failed test");
       assert.equal(document.querySelector(".baseline-preview [role='alert']"), null, "recovery clears the outage alert");
+      // The failed test opens only while its action is available.
+      await renderPreview(recoveredPreview, { availability: "reconnecting" });
+      await React.act(async () => recovered.click());
+      assert.deepEqual(opened, [], "opening a test while Highbay reconnects is ignored");
+      await renderPreview(recoveredPreview);
+      await React.act(async () => recovered.click());
+      assert.deepEqual(opened, ["TestOrdersBaseline"], "the failed test opens once Highbay is reachable");
 
       // When the user moves focus elsewhere while retrying, recovery must not
       // steal focus from that other control.
@@ -20319,7 +20338,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     roles: [{ role: "test_repair", handle: "repair-1", state: "unknown", attention: "none", terminal_managed: true, availability: "running", has_terminal: true }],
     roleAttention: new Map(),
     adoption: adoptionStub,
-    disabled: false,
+    availability: "available",
     primaryBaselineAction: false,
     onRetryArchitect: () => {},
     onOpenTerminal: () => {},
@@ -20354,7 +20373,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         next_action: "fix_tests",
       },
       testRepair: reviewableRepair,
-      roles: [], roleAttention: new Map(), disabled: false, primaryBaselineAction: false,
+      roles: [], roleAttention: new Map(), availability: "available", primaryBaselineAction: false,
       adoption: {
         ...adoptionStub,
         state: { ...adoptionStub.state, baseline: { pending: null, error: null } },
@@ -20371,7 +20390,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const reopenedDiscard = (message) => renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: { ...baseRepair, state: "discarded", message },
     roles: [], roleAttention: new Map(), adoption: adoptionStub,
-    disabled: false, primaryBaselineAction: false,
+    availability: "available", primaryBaselineAction: false,
   }));
   assert.equal(reopenedDiscard(undefined), "", "a completed discard without a leftover stays quiet");
   assert.equal(reopenedDiscard(discardNotice).split(discardNotice).length - 1, 1,
@@ -20385,7 +20404,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
       roleAttention: new Map([["repair-1", "permission"]]),
       adoption: adoptionStub,
-      disabled: false,
+      availability: "available",
       primaryBaselineAction: false,
       onRetryArchitect: () => {},
       onOpenTerminal: () => {},

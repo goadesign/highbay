@@ -124,7 +124,10 @@ export interface WorkspaceAdoptionCardsProps {
   roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
   request: Transport;
-  disabled: boolean;
+  // availability is the page's action availability. The cards disable their
+  // controls unless it is available, except the failed baseline preview's,
+  // which wait while Highbay reconnects.
+  availability: WorkspaceActionAvailability;
   primaryBaselineAction: boolean;
   options?: AdoptionCardsOptions;
   requestActions: RequestActions;
@@ -194,7 +197,7 @@ export function WorkspaceAdoptionCards({
   roleAttention,
   adoption,
   request,
-  disabled,
+  availability,
   primaryBaselineAction,
   options,
   requestActions,
@@ -203,6 +206,7 @@ export function WorkspaceAdoptionCards({
   onNavigate,
   onRefresh,
 }: WorkspaceAdoptionCardsProps): React.ReactElement | null {
+  const disabled = availability !== "available";
   // After the first merge (workspaceAdoption absent), migration.recovery supplies
   // checks strictly for the held migration and never exposes first-use setup or
   // test repair to unrelated Work requests.
@@ -413,6 +417,7 @@ export function WorkspaceAdoptionCards({
         <AdoptionPanel
           adoption={checkAdoption}
           disabled={disabled}
+          availability={availability}
           startingBaseline={adoption.state.baseline.pending === "start"}
           baselineError={adoption.state.baseline.error}
           checkControls={{
@@ -642,7 +647,7 @@ export function WorkspaceBriefStage({
         roleAttention={roleAttention}
         adoption={adoption}
         request={request}
-        disabled={disabled}
+        availability={actionAvailability}
         primaryBaselineAction={!canStartSaved}
         requestActions={requestActions}
         options={{

@@ -37,6 +37,9 @@ export interface ServiceCheckActionState {
 interface AdoptionPanelProps {
   adoption: WorkspaceAdoption;
   disabled: boolean;
+  // availability is the page's action availability. The failed baseline
+  // preview's controls follow it, so they wait while Highbay reconnects.
+  availability: ActionAvailability;
   startingBaseline: boolean;
   baselineError: string | null;
   // checkControls stop the running dependency check or tests and restart the
@@ -131,6 +134,7 @@ export function DependencyUpdate({
 export function AdoptionPanel({
   adoption,
   disabled,
+  availability,
   startingBaseline,
   baselineError,
   checkControls,
@@ -455,7 +459,7 @@ export function AdoptionPanel({
               opID={baseline.op_id}
               preview={failedPreview}
               modulePath={repository.module_path ?? baseline.module_path}
-              disabled={disabled}
+              availability={availability}
               onEnsure={onEnsureFailedPreview}
               onRetry={onRetryFailedPreview}
               onOpenTest={(failure, opener) => onOpenFailedTest(baseline.op_id, outputPaneTitle, failure, opener, headingRef)}

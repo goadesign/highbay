@@ -127950,7 +127950,7 @@ function FailedBaselinePreview({
 opID,
 preview,
 modulePath,
-disabled,
+availability,
 onEnsure,
 onRetry,
 onOpenTest
@@ -127979,7 +127979,7 @@ onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 LinkButton,
 {
 variant: "text",
-disabled,
+availability,
 "aria-disabled": loading || void 0,
 "aria-busy": loading || void 0,
 onFocus: () => {
@@ -128003,7 +128003,7 @@ LinkButton,
 {
 ref: firstTestRef,
 variant: "quiet",
-disabled,
+availability,
 "aria-label": "View ".concat(first.test, " in ").concat(first.package),
 onClick: (event) => onOpenTest(first, event.currentTarget),
 children: [
@@ -128951,6 +128951,7 @@ onPrepare === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div
 function AdoptionPanel({
 adoption,
 disabled,
+availability,
 startingBaseline,
 baselineError,
 checkControls,
@@ -129189,7 +129190,7 @@ FailedBaselinePreview,
 opID: baseline.op_id,
 preview: failedPreview,
 modulePath: repository.module_path ?? baseline.module_path,
-disabled,
+availability,
 onEnsure: onEnsureFailedPreview,
 onRetry: onRetryFailedPreview,
 onOpenTest: (failure2, opener) => onOpenFailedTest(baseline.op_id, outputPaneTitle, failure2, opener, headingRef)
@@ -139010,7 +139011,7 @@ roles,
 roleAttention,
 adoption,
 request,
-disabled,
+availability,
 primaryBaselineAction,
 options,
 requestActions,
@@ -139019,7 +139020,7 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let recoveryOnly = workspaceAdoption === void 0 && migration?.recovery !== void 0, established = workspaceAdoption === void 0, checkAdoption = workspaceAdoption ?? migration?.recovery, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === checkAdoption?.baseline?.op_id, previous = checkAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, checkAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(checkAdoption, migration), unconfirmedCheck = checkAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && checkAdoption !== void 0 && migration?.state !== "module_changed" && (!recoveryOnly || migration !== void 0) && !isUnblockedNewWorkspace(checkAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(checkAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(checkAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? checkAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), repositoryAtStart = migration !== void 0 && checkAdoption !== void 0 && checkAdoption.repository.commit === migration.starting_commit ? checkAdoption.repository : void 0, boundaryAtStart = repositoryAtStart === void 0 ? void 0 : currentServiceImports(checkAdoption), importReview = migration?.feature_change_id === void 0 && migrationOffersImportReview(migration) || migration?.state === "restart" ? currentServiceImports(checkAdoption) : void 0, importReviewEvidence = importReview === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
+let disabled = availability !== "available", recoveryOnly = workspaceAdoption === void 0 && migration?.recovery !== void 0, established = workspaceAdoption === void 0, checkAdoption = workspaceAdoption ?? migration?.recovery, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === checkAdoption?.baseline?.op_id, previous = checkAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, checkAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(checkAdoption, migration), unconfirmedCheck = checkAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && checkAdoption !== void 0 && migration?.state !== "module_changed" && (!recoveryOnly || migration !== void 0) && !isUnblockedNewWorkspace(checkAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(checkAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(checkAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? checkAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), repositoryAtStart = migration !== void 0 && checkAdoption !== void 0 && checkAdoption.repository.commit === migration.starting_commit ? checkAdoption.repository : void 0, boundaryAtStart = repositoryAtStart === void 0 ? void 0 : currentServiceImports(checkAdoption), importReview = migration?.feature_change_id === void 0 && migrationOffersImportReview(migration) || migration?.state === "restart" ? currentServiceImports(checkAdoption) : void 0, importReviewEvidence = importReview === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 ServiceBoundaryReview,
 {
 review: importReview,
@@ -139148,6 +139149,7 @@ AdoptionPanel,
 {
 adoption: checkAdoption,
 disabled,
+availability,
 startingBaseline: adoption.state.baseline.pending === "start",
 baselineError: adoption.state.baseline.error,
 checkControls: {
@@ -139278,7 +139280,7 @@ roles: team.roles,
 roleAttention,
 adoption,
 request,
-disabled,
+availability: actionAvailability,
 primaryBaselineAction: !canStartSaved,
 requestActions,
 options: {
@@ -147993,7 +147995,7 @@ roles: team.roles,
 roleAttention,
 adoption,
 request,
-disabled,
+availability: actionAvailability,
 primaryBaselineAction: !1,
 options,
 requestActions,

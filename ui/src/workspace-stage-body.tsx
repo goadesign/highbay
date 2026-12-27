@@ -199,7 +199,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       roles={team.roles}
       roleAttention={roleAttention}
       adoption={adoption} request={request}
-      disabled={disabled}
+      availability={actionAvailability}
       primaryBaselineAction={false}
       options={options}
       requestActions={requestActions}

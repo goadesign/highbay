@@ -8,14 +8,15 @@ import type { BaselineTestFailure } from "../../types";
 // failed-baseline card so the person can open its output and checked source
 // in one click without duplicating View test results. When the page-1 read
 // fails, it surfaces an alert with an explicit Try again control that preserves
-// focus while retrying and hands focus to the recovered failure row.
+// focus while retrying and hands focus to the recovered failure row. While
+// Highbay reconnects, both controls keep focus and ignore presses.
 export function FailedBaselinePreview({
-  opID, preview, modulePath, disabled, onEnsure, onRetry, onOpenTest,
+  opID, preview, modulePath, availability, onEnsure, onRetry, onOpenTest,
 }: {
   opID: string;
   preview?: BaselineFailureList;
   modulePath?: string;
-  disabled: boolean;
+  availability: ActionAvailability;
   onEnsure?: (opID: string) => void;
   onRetry?: (opID: string) => void;
   onOpenTest: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
@@ -58,7 +59,7 @@ export function FailedBaselinePreview({
         <div className="baseline-preview-error">
           {error === null ? null : <p className="workspace-error" role="alert">Couldn’t load failed tests. {error}</p>}
           {onRetry === undefined ? null : (
-            <LinkButton variant="text" disabled={disabled} aria-disabled={loading || undefined}
+            <LinkButton variant="text" availability={availability} aria-disabled={loading || undefined}
               aria-busy={loading || undefined}
               onFocus={() => { retryFocused.current = true; }}
               onBlur={() => { retryFocused.current = false; }}
@@ -90,7 +91,7 @@ export function FailedBaselinePreview({
   return (
     <div className="baseline-preview">
       <div className="baseline-preview-row">
-        <LinkButton ref={firstTestRef} variant="quiet" disabled={disabled}
+        <LinkButton ref={firstTestRef} variant="quiet" availability={availability}
           aria-label={`View ${first.test} in ${first.package}`}
           onClick={(event) => onOpenTest(first, event.currentTarget)}>
           <span className="baseline-preview-name">
