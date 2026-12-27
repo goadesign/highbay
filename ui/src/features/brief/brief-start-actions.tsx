@@ -11,7 +11,9 @@ export interface BriefStartActionsProps {
   startWithPlan: boolean;
   startWithRetry: boolean;
   planningDelivery: boolean;
-  hasStartNotice: boolean;
+  // startRunsChecks is true only when Start authorizes local checks that Plan
+  // or Retry does not start.
+  startRunsChecks: boolean;
   showRefresh: boolean;
   actionAvailability: WorkspaceActionAvailability;
   disabled: boolean;
@@ -34,7 +36,7 @@ export function BriefStartActions({
   startWithPlan,
   startWithRetry,
   planningDelivery,
-  hasStartNotice,
+  startRunsChecks,
   showRefresh,
   actionAvailability,
   disabled,
@@ -51,6 +53,13 @@ export function BriefStartActions({
   const retryNoticeID = useId();
   const starting = start === "starting";
   const startingPlan = starting && startProgress === "plan";
+  const retryNote = !planningDelivery
+    ? "Delivery to the Architect is unconfirmed."
+    : importReview !== undefined
+      ? "Delivery to the Architect is unconfirmed. Retrying won’t start design or accept these exceptions."
+      : startRunsChecks
+        ? "Delivery to the Architect is unconfirmed. Retrying won’t run checks or start design."
+        : "Delivery to the Architect is unconfirmed. Retrying won’t start design.";
   const planButton = (
     <Button key="plan" variant="secondary" availability={actionAvailability}
       disabled={start === "held" || startChoiceRequired || (starting && !startingPlan) || sending}
@@ -81,11 +90,7 @@ export function BriefStartActions({
         ) : null}
         {startWithRetry ? (
           <div className="brief-plan-under-review">
-            <p className="brief-submit-note" id={retryNoticeID}>
-              {planningDelivery
-                ? "Highbay could not confirm that the Architect received your planning request. Retry request delivery resends it without starting design."
-                : "Highbay could not confirm that the Architect received your saved request. Retry request delivery resends it without starting design."}
-            </p>
+            <p className="brief-submit-note" id={retryNoticeID}>{retryNote}</p>
             {retryButton}
           </div>
         ) : null}
@@ -95,13 +100,7 @@ export function BriefStartActions({
 
   return (
     <>
-      {startWithRetry ? (
-        <p>
-          {planningDelivery
-            ? "Highbay could not confirm that the Architect received your planning request."
-            : "Highbay could not confirm that the Architect received your saved request."}
-        </p>
-      ) : null}
+      {startWithRetry ? <p id={retryNoticeID}>{retryNote}</p> : null}
       {startWithPlan || startWithRetry || showRefresh ? (
         <div className="workspace-actions">
           {startButton}
@@ -116,16 +115,9 @@ export function BriefStartActions({
       ) : startButton}
       {startWithPlan ? (
         <p className="brief-submit-note" id={planNoticeID}>
-          {hasStartNotice
+          {startRunsChecks
             ? "Plan change lets the Architect outline the scope now without running checks or starting design."
             : "Plan change lets the Architect outline the scope first without starting design."}
-        </p>
-      ) : null}
-      {startWithRetry ? (
-        <p className="brief-submit-note" id={retryNoticeID}>
-          {planningDelivery
-            ? "Retry request delivery resends your planning request without starting design."
-            : "Retry request delivery resends the notice without starting design."}
         </p>
       ) : null}
     </>

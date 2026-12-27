@@ -760,7 +760,7 @@ export function BriefView({
               startWithPlan={startWithPlan}
               startWithRetry={startWithRetry}
               planningDelivery={delivery?.planning === true}
-              hasStartNotice={notice !== undefined}
+              startRunsChecks={notice !== undefined && !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go")}
               showRefresh={check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined}
               actionAvailability={actionAvailability}
               disabled={disabled}

@@ -137918,7 +137918,7 @@ importReview,
 startWithPlan,
 startWithRetry,
 planningDelivery,
-hasStartNotice,
+startRunsChecks,
 showRefresh,
 actionAvailability,
 disabled,
@@ -137931,7 +137931,7 @@ onPlanSaved,
 onSend,
 onRefresh
 }) {
-let planNoticeID = (0, import_react72.useId)(), retryNoticeID = (0, import_react72.useId)(), starting = start === "starting", startingPlan = starting && startProgress2 === "plan", planButton = /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
+let planNoticeID = (0, import_react72.useId)(), retryNoticeID = (0, import_react72.useId)(), starting = start === "starting", startingPlan = starting && startProgress2 === "plan", retryNote = planningDelivery ? importReview !== void 0 ? "Delivery to the Architect is unconfirmed. Retrying won\u2019t start design or accept these exceptions." : startRunsChecks ? "Delivery to the Architect is unconfirmed. Retrying won\u2019t run checks or start design." : "Delivery to the Architect is unconfirmed. Retrying won\u2019t start design." : "Delivery to the Architect is unconfirmed.", planButton = /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
 Button,
 {
 variant: "secondary",
@@ -137965,19 +137965,18 @@ startWithPlan ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { classNam
 planButton
 ] }) : null,
 startWithRetry ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "brief-plan-under-review", children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: retryNoticeID, children: planningDelivery ? "Highbay could not confirm that the Architect received your planning request. Retry request delivery resends it without starting design." : "Highbay could not confirm that the Architect received your saved request. Retry request delivery resends it without starting design." }),
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: retryNoticeID, children: retryNote }),
 retryButton
 ] }) : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
-startWithRetry ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: planningDelivery ? "Highbay could not confirm that the Architect received your planning request." : "Highbay could not confirm that the Architect received your saved request." }) : null,
+startWithRetry ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { id: retryNoticeID, children: retryNote }) : null,
 startWithPlan || startWithRetry || showRefresh ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "workspace-actions", children: [
 startButton,
 startWithPlan ? planButton : null,
 startWithRetry ? retryButton : null,
 showRefresh && onRefresh !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "ghost", disabled: disabled || starting, onClick: onRefresh, children: "Refresh repository status" }) : null
 ] }) : startButton,
-startWithPlan ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: planNoticeID, children: hasStartNotice ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design." }) : null,
-startWithRetry ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: retryNoticeID, children: planningDelivery ? "Retry request delivery resends your planning request without starting design." : "Retry request delivery resends the notice without starting design." }) : null
+startWithPlan ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "brief-submit-note", id: planNoticeID, children: startRunsChecks ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design." }) : null
 ] });
 }
 
@@ -138332,7 +138331,7 @@ importReview,
 startWithPlan,
 startWithRetry,
 planningDelivery: delivery?.planning === !0,
-hasStartNotice: notice !== void 0,
+startRunsChecks: notice !== void 0 && !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go"),
 showRefresh: check2?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== void 0,
 actionAvailability,
 disabled,
