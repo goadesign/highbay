@@ -1,6 +1,6 @@
 // Browser features share these primitives, page frames, and domain displays.
 export {
-  Alert, Badge, Button, Checkbox, ExternalBranchRecoveryLink, FileInput, LinkButton, Textarea, TextInput,
+  Alert, Badge, Button, Checkbox, ExternalBranchRecoveryLink, FileInput, LinkButton, RECONNECTING_NOTICE, Textarea, TextInput,
   type ActionAvailability,
 } from "./primitives";
 export { CopyRecoveryDialog, canFocusCopyRecovery, writeClipboardText } from "./clipboard-recovery";

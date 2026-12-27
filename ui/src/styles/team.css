@@ -262,7 +262,7 @@
 .channel-draft-feedback p { margin: 0; }
 
 .channel-mention-menu {
-  z-index: 30;
+  z-index: 45;
   list-style: none;
   margin: 0;
   padding: 4px;

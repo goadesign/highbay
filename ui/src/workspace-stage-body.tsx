@@ -516,8 +516,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const receiptUpdate = receipt?.kind === "update"
     ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID)
     : undefined;
-  const receiptDrafts: ReceiptDraftActions | undefined = card === undefined || disabled
+  const receiptDrafts: ReceiptDraftActions | undefined = card === undefined
     ? undefined : {
+      availability: actionAvailability,
       readCurrent: () => request("get_studio_snapshot", {
         change_id: card.change_id, request_revision: (successor ?? card).request_revision,
       }),

@@ -64,9 +64,7 @@ export function bootstrapViewsPage() {
   const statusElement = document.getElementById("highbay-workspace-status");
   const noticesElement = document.getElementById("highbay-workspace-notices");
   if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-  const root = rootElement;
-  const view = viewElement;
-  const status = statusElement;
+  const root = rootElement, view = viewElement, status = statusElement;
   const viewRoot = createRoot(viewElement);
   const sessionCtrl: SessionController = createSessionController(
     () => {
@@ -708,6 +706,8 @@ function openWorkspace(
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
     const disconnected = sessionStatus === "ended" || reconnecting;
+    const showReconnectBanner = sessionStatus === "active" && readError !== null &&
+      !readError.workspaceReplaced && !sessionState.buildChanged;
     const { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
       buildDetails, showBuild, disconnected, verdictError === null ? verdict : null);
@@ -748,20 +748,12 @@ function openWorkspace(
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
           subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
-          agreed={agreedSubject} merged={mergedSubject}
-          address={address}
+          agreed={agreedSubject} merged={mergedSubject} address={address}
+          disconnected={disconnected} reconnecting={showReconnectBanner}
           needsYouTray={
-            <WorkspaceNeedsYouTray
-              workspace={workspace} changes={changes}
-              disconnected={disconnected}
-              disabled={disabled}
-              showChannelLink={showAgents}
-              serviceTitles={serviceTitles}
-              singleServiceKey={singleServiceKey}
-              agents={agents}
-              onNavigate={navigate}
-              onRefresh={() => refresh()}
-            />
+            <WorkspaceNeedsYouTray workspace={workspace} changes={changes} disconnected={disconnected} disabled={disabled}
+              showChannelLink={showAgents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
+              agents={agents} onNavigate={navigate} onRefresh={() => refresh()} />
           }
           buildStatus={!showBuild ? barBuild?.label : undefined}
           buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
@@ -769,8 +761,8 @@ function openWorkspace(
           buildAddress={!showBuild ? buildAddress : undefined}
           pauseBuild={!showBuild && pauseBuildHandler !== undefined ? { state: buildRunAction, run: pauseBuildHandler } : undefined}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
-          disconnected={disconnected}
-          onNavigate={navigate}
+          onNavigate={navigate} onSupport={companion.openSupport}
+          onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
           onNewChange={() => {
             navigate({ kind: "project" });
             window.requestAnimationFrame(() => {
@@ -778,8 +770,6 @@ function openWorkspace(
               if (field instanceof HTMLTextAreaElement) field.focus();
             });
           }}
-          onSupport={companion.openSupport}
-          onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
         />
         {!showChangeHeader || stage === undefined ? null : (
           <ChangeHeader

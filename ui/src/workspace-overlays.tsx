@@ -90,11 +90,6 @@ export function WorkspaceNotices({
             In the project folder, run <code>highbay stop</code>, then <code>highbay</code>.
             Restore the original folder if prompted.</p>
         </div>
-      ) : readBlocked && !uiBuildChanged ? (
-        <div className="recovery-banner recovery-stack" role="status">
-          <strong>Reconnecting to the Highbay server…</strong>
-          <p>Actions are paused until the page catches up.</p>
-        </div>
       ) : null}
       {otherProject !== undefined ? (
         <section id="highbay-pending-link" className="recovery-notice recovery-stack" role="status">
@@ -355,8 +350,9 @@ export function WorkspaceOverlays({
   const proposalStatusKey = address.kind === "change"
     ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved])
     : session.draft_scope;
-  const canSendInspectionQuestion = !disabled && newerProposal === undefined &&
-    !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
+  const canSendInspectionLocally = newerProposal === undefined && (designNote?.words.trim() ?? "") !== "";
+  const sendingInspectionQuestion = companionState.sendingDesignNote;
+  const canSubmitInspectionNow = actionAvailability === "available" && canSendInspectionLocally && !sendingInspectionQuestion;
   const evidence = adoption.state.evidence;
   const finder = evidence !== null && "finder" in evidence ? evidence.finder : undefined;
   const reviewed = finder === undefined ? undefined : adoption.currentReviewFiles(finder);
@@ -378,7 +374,7 @@ export function WorkspaceOverlays({
       file={evidence.file}
       source={evidence.source}
       dependencyUpdate={update}
-      disabled={disabled}
+      availability={actionAvailability}
       onClose={backToFiles ?? adoption.closeEvidence}
       onBackToFiles={backToFiles}
       onReopen={adoption.reopenCheckedReview}
@@ -396,7 +392,7 @@ export function WorkspaceOverlays({
       headingRef={cleanupHeading} sourcePositionKey={fileKey}
       back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
       <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
-        versionLabel="Migration version before deletion" disabled={disabled} focusOnRemoval={recoverCleanupFocus}
+        versionLabel="Migration version before deletion" availability={actionAvailability} focusOnRemoval={recoverCleanupFocus}
         onReopen={adoption.reopenCheckedReview}
         onRetry={() => {
           (cleanupBack.current ?? cleanupHeading.current)?.focus({ preventScroll: true });
@@ -451,7 +447,7 @@ export function WorkspaceOverlays({
         diffProblem={diffProblem}
         canReload={diff.subjectID !== null &&
           (diffProblem !== undefined || adoption.canOpenCandidateDiff(diff.kind, diff.subjectID))}
-        disabled={disabled}
+        availability={actionAvailability}
         onClose={adoption.closeRepairDiff}
         onLoadMore={adoption.loadMoreRepairDiff}
         onReload={adoption.reloadRepairDiff}
@@ -468,7 +464,7 @@ export function WorkspaceOverlays({
       />
       <CleanupStoryReportDialog
         report={adoption.state.storyReport}
-        disabled={disabled}
+        availability={actionAvailability}
         onClose={adoption.closeCleanupStoryReport}
         onRetry={adoption.retryCleanupStoryReport}
       />
@@ -530,16 +526,19 @@ export function WorkspaceOverlays({
         id="workspace-design-note"
         open={designNote !== null && designNote.context.kind === "inspection"}
         title="Ask the Architect"
-        dismissible={!companionState.sendingDesignNote}
+        availability={actionAvailability}
+        dismissible={!sendingInspectionQuestion}
         onClose={companion.closeDesignNote}
         footer={
           <Button
             variant="primary"
             type="submit"
             form="workspace-design-note-form"
-            disabled={!canSendInspectionQuestion}
+            availability={actionAvailability}
+            busy={sendingInspectionQuestion}
+            disabled={!canSendInspectionLocally}
           >
-            {companionState.sendingDesignNote ? "Sending…" : "Send to Architect"}
+            {sendingInspectionQuestion ? "Sending…" : "Send to Architect"}
           </Button>
         }
       >
@@ -565,7 +564,7 @@ export function WorkspaceOverlays({
               className="document-question-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (canSendInspectionQuestion) void companion.sendDesignNote();
+                if (canSubmitInspectionNow) void companion.sendDesignNote();
               }}
             >
               <Textarea
@@ -575,11 +574,11 @@ export function WorkspaceOverlays({
                 value={designNote.words}
                 rows={4}
                 maxLength={3000}
-                readOnly={companionState.sendingDesignNote}
+                readOnly={sendingInspectionQuestion}
                 onChange={(event) => companion.draftDesignNote(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return;
-                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendInspectionQuestion) {
+                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmitInspectionNow) {
                     event.preventDefault();
                     void companion.sendDesignNote();
                   }
@@ -616,7 +615,7 @@ export function WorkspaceOverlays({
         refreshing={companionState.supportRefreshing}
         refreshed={companionState.supportRefreshed}
         error={companionState.supportError}
-        disabled={disabled}
+        availability={actionAvailability}
         onClose={() => { companionState.supportOpen = false; onRender(); }}
         onRefresh={() => void companion.readSupport(true)}
       />
@@ -625,6 +624,7 @@ export function WorkspaceOverlays({
         open={agentsState.modelsOpen}
         title="Models"
         variant="sheet"
+        availability={actionAvailability}
         returnFocusTo={() => document.querySelector<HTMLElement>(
           '#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]',
         ) ?? document.getElementById("highbay-agents-toggle")}
@@ -641,7 +641,8 @@ export function WorkspaceOverlays({
           restartingHandle={agentsState.restartingHandle}
           restartFailure={agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null}
           refreshing={agentsState.refreshingOptions}
-          working={disabled || agentsState.pendingModelAction !== null || agentsState.restartRole}
+          working={agentsState.pendingModelAction !== null || agentsState.restartRole}
+          availability={actionAvailability}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           onRefresh={agents.refreshPickerOptions}

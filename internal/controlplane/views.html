@@ -843,6 +843,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-block-size: 0;
     overflow-y: auto;
   }
+  body:has(dialog.highbay-modal[open] .highbay-modal-status) .workspace-top > .recovery-banner[data-tone=reconnecting] {
+    visibility: hidden;
+  }
   #highbay-workspace-view {
     display: flex;
     flex: 1 1 auto;
@@ -1537,6 +1540,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-y: auto;
     flex: 1 1 auto;
   }
+  .highbay-modal-status {
+    margin: 0;
+    padding: .55rem 1.25rem;
+    border-block-start: 1px solid var(--warning);
+    background: var(--warning-soft);
+    color: var(--warning);
+    font-size: 13px;
+    line-height: 1.4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--s3);
+    flex: 0 0 auto;
+  }
   .highbay-modal-footer {
     padding: .85rem 1.25rem;
     border-block-start: 1px solid var(--border);
@@ -1659,6 +1676,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-checkbox:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  .ui-checkbox[data-waiting] {
+    opacity: .6;
+    cursor: not-allowed;
   }
   .ui-select {
     appearance: none;
@@ -2101,8 +2122,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: 0 1 auto;
     display: flex;
     flex-direction: column;
-    --dock-default-height: min(300px, 60cqb);
-    --dock-maximum: min(75cqb, calc(100cqb - var(--topbar-h) - 48px));
+    --dock-maximum: min(75dvh, calc(100cqb - var(--topbar-h) - 48px));
     --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
     block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
     min-block-size: 0;
@@ -2133,7 +2153,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow: hidden;
     scrollbar-gutter: auto;
   }
-  #highbay-workspace-view:has(> .ui-dock[data-state=open][data-expanded=true]:not([hidden])) > .workspace-bar {
+  #highbay-workspace-view:has(> .ui-dock[data-state=open][data-expanded=true]:not([hidden])) > .workspace-top > .workspace-bar {
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -2180,7 +2200,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       overflow: hidden;
       scrollbar-gutter: auto;
     }
-    #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > .workspace-bar {
+    #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > .workspace-top > .workspace-bar {
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-gutter: stable;
@@ -2452,7 +2472,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 600px) {
-    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, dialog, [role=dialog]) {
+    #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open][data-terminal]:not([hidden])) > #highbay-workspace-notices,
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, .workspace-top[data-reconnecting], dialog, [role=dialog]) {
       --dp-visibility: hidden;
       visibility: hidden;
     }
@@ -2463,20 +2484,25 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       max-block-size: calc(100cqb - var(--topbar-h));
     }
     .ui-dock[data-tab=channel] {
-      --dock-default-height: round(down, 72cqb, 1px);
+      --dock-default-height: round(down, 72dvh, 1px);
     }
     .ui-dock[data-state=open][data-tab=activity]:not([data-terminal], [data-dragging]) {
-      block-size: var(--dock-opening-height, var(--dock-preferred-height, 72cqb));
+      block-size: var(--dock-opening-height, var(--dock-preferred-height, round(down, 72dvh, 1px)));
       border-start-start-radius: var(--r-lg);
       border-start-end-radius: var(--r-lg);
     }
     .ui-dock[data-state=open][data-terminal] {
       position: fixed;
       inset: 0;
-      z-index: 25;
+      z-index: 33;
       block-size: 100dvh;
       min-block-size: 0;
       max-block-size: none;
+    }
+    #highbay-workspace-view:has(> .workspace-top[data-reconnecting]) .ui-dock[data-state=open][data-terminal] {
+      position: fixed;
+      inset: var(--topbar-h) 0 0;
+      block-size: auto;
     }
     .ui-dock[data-tab=activity] .ui-dock-grip,
     .ui-dock[data-terminal] .ui-dock-header,
@@ -2695,16 +2721,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: none;
     padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
   }
-  #highbay-workspace-view > :is(.workspace-bar, .change-header, .project-header-band, .recovery-banner) {
+  #highbay-workspace-view > :is(.workspace-top, .change-header, .project-header-band, .recovery-banner) {
     flex: none;
   }
-  #highbay-workspace-view > .workspace-bar {
+  #highbay-workspace-view > .workspace-top {
     margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
   }
-  .workspace-bar {
+  .workspace-top {
     position: sticky;
     inset-block-start: 0;
-    z-index: 20;
+    z-index: 32;
+    background: var(--surface);
+  }
+  .workspace-bar {
     min-height: var(--topbar-min-h);
     display: flex;
     align-items: center;
@@ -3000,7 +3029,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .workspace-run-stop[aria-disabled=true] {
     border-inline-start-color: color-mix(in srgb, var(--border) 55%, transparent);
-    color: var(--muted);
+    background: var(--surface-2);
+    color: var(--faint);
+    font-weight: 500;
   }
   .workspace-run-stop .icon {
     width: 12px;
@@ -3292,6 +3323,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   body {
     scroll-timeline-name: --dp-scroll;
+    scroll-padding-block-start: calc(var(--topbar-h) + var(--s2));
   }
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > main {
     scroll-timeline-name: --dp-scroll;
@@ -3402,6 +3434,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .workspace-journey li + li:before {
       left: -11px;
       width: 8px;
+    }
+  }
+  @media (max-width: 600px) {
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > .workspace-top[data-reconnecting] {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 34;
+      margin-inline-end: 0;
+    }
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > .workspace-top[data-reconnecting] > .workspace-bar {
+      display: none;
     }
   }
   @media (max-width: 480px) {
@@ -9636,6 +9679,21 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .recovery-banner {
     padding-inline: clamp(16px, 5vw, 72px);
   }
+  .recovery-banner[data-tone=reconnecting] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--s3);
+    padding: 6px var(--s6);
+    font-size: 13px;
+    line-height: 1.4;
+    border-block-end: 1px solid var(--warning);
+  }
+  @media (max-width: 680px) {
+    .recovery-banner[data-tone=reconnecting] {
+      padding-inline: 12px;
+    }
+  }
   .workspace-reopen {
     max-inline-size: 64ch;
   }
@@ -10036,6 +10094,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-block-end: var(--s4);
   }
   .build-workspace {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);
     gap: var(--s6);
@@ -11616,7 +11675,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0;
   }
   .channel-mention-menu {
-    z-index: 30;
+    z-index: 45;
     list-style: none;
     margin: 0;
     padding: 4px;
@@ -12043,7 +12102,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     position: fixed;
     inset-inline-end: calc(var(--s4) + var(--workspace-dock-w));
     inset-block-end: var(--s4);
-    z-index: 30;
+    z-index: 36;
     width: min(420px, calc(100vw - 24px));
     transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
   }
@@ -12437,14 +12496,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font: 500 12.5px/1 var(--font);
     cursor: pointer;
   }
-  .model-segment:hover:not(:disabled) {
+  .model-segment:hover:not(:disabled, [data-waiting]) {
     background: var(--hover);
+  }
+  .model-segment[data-waiting] {
+    color: var(--muted);
+    cursor: not-allowed;
   }
   .model-segment[data-state=checked] {
     color: var(--accent);
     background: var(--surface);
     font-weight: 650;
     box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .model-segment[data-waiting][data-state=checked] {
+    color: var(--muted);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
   }
   .model-segment:focus-visible {
     position: relative;
@@ -39854,7 +39921,10 @@ return found !== void 0 && (found.blocker.kind === "needs_attention" || slice.st
 
 var import_react34 = __toESM(require_react());
 
-var import_jsx_runtime = __toESM(require_jsx_runtime());
+var import_jsx_runtime = __toESM(require_jsx_runtime()), RECONNECTING_NOTICE = {
+heading: "Reconnecting to Highbay\u2026",
+detail: "Some actions are unavailable."
+};
 function Button(props) {
 let {
 variant = "default",
@@ -39915,8 +39985,28 @@ return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", { className: "ui-
 function TextInput({ type = "text", ...props }) {
 return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { className: "ui-text-input", type, ...props });
 }
-function Checkbox(props) {
-return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { className: "ui-checkbox", type: "checkbox", ...props });
+function Checkbox({
+availability = "available",
+disabled,
+"aria-disabled": ariaDisabled,
+onClick,
+onChange,
+...props
+}) {
+let waiting = availability === "reconnecting";
+return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+"input",
+{
+className: "ui-checkbox",
+type: "checkbox",
+disabled: disabled === !0 || availability === "unavailable",
+"aria-disabled": waiting ? !0 : ariaDisabled,
+"data-waiting": waiting || void 0,
+onClick: waiting ? (event) => event.preventDefault() : onClick,
+onChange: waiting ? (event) => event.preventDefault() : onChange,
+...props
+}
+);
 }
 var externalBranchRecoveryURL = "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery";
 function ExternalBranchRecoveryLink() {
@@ -39973,6 +40063,7 @@ initialFocus,
 opener,
 returnFocusTo,
 onClose,
+availability,
 children,
 footer,
 bodyRef,
@@ -40080,6 +40171,11 @@ children: "Close"
 ) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "highbay-modal-body", ref: bodyRef, children }),
+open2 && availability === "reconnecting" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "highbay-modal-status", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: RECONNECTING_NOTICE.heading }),
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: RECONNECTING_NOTICE.detail })
+] }) : null,
 footer !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "highbay-modal-footer", children: footer }) : null
 ] }) })
 }
@@ -47826,6 +47922,7 @@ agents,
 launch = !1,
 statusLabel,
 disabled = !1,
+availability = "available",
 modelError,
 permissionError,
 parallelBuilders,
@@ -47833,6 +47930,10 @@ pendingContent,
 onChange,
 permission
 }) {
+let localDisabled = disabled || availability === "unavailable", segmentControl = actionControl({ availability, disabled });
+function changeParallelLimit(next) {
+availability === "available" && parallelBuilders?.onChange(Number(next));
+}
 let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react14.useId)(), listID = (0, import_react14.useId)(), permissionEffectID = (0, import_react14.useId)(), triggerRef = (0, import_react14.useRef)(null), customInputRef = (0, import_react14.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react14.useState)(!1), active = import_react14.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react14.useState)(null), [customDraft, setCustomDraft] = (0, import_react14.useState)(""), [activeIndex, setActiveIndex] = (0, import_react14.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
 (0, import_react14.useEffect)(() => {
 editingCustomClient !== null && customInputRef.current?.focus();
@@ -47916,7 +48017,7 @@ dist_exports6.Root,
 open: active && menuOpen,
 onOpenChange: (nextOpen) => {
 if (nextOpen) {
-if (!active || disabled || agents.length === 0) return;
+if (!active || localDisabled || agents.length === 0) return;
 let currentIdx = flatEntries.findIndex((item) => item.key === selectedKey);
 setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
 }
@@ -47929,7 +48030,7 @@ dist_exports6.Trigger,
 ref: triggerRef,
 type: "button",
 className: "ui-select",
-disabled: !active || disabled || agents.length === 0,
+disabled: !active || localDisabled || agents.length === 0,
 "aria-label": "".concat(title, " model, ").concat(triggerText),
 "aria-haspopup": "listbox",
 "aria-controls": active && menuOpen ? listID : void 0,
@@ -48033,7 +48134,7 @@ choice !== void 0 && agent?.model_supported && isCustomOrUnlisted && editingCust
 {
 type: "button",
 className: "model-edit-id",
-disabled,
+disabled: localDisabled,
 onClick: () => {
 setCustomDraft(choice.model ?? ""), setEditingCustomClient(agent);
 },
@@ -48048,7 +48149,7 @@ Select2,
 "aria-label": "".concat(title, " effort"),
 value: choice.thinking ?? "",
 options: effortOptions,
-disabled,
+disabled: localDisabled,
 onValueChange: (nextEffort) => {
 onChange({ ...choice, thinking: nextEffort === "" ? void 0 : nextEffort });
 }
@@ -48067,6 +48168,7 @@ Checkbox,
 "aria-label": "".concat(title, ": Skip permission prompts"),
 "aria-describedby": showPermissionDescription ? permissionEffectID : void 0,
 checked: permission.unattended,
+availability,
 disabled,
 onChange: (event) => permission.onChange(event.currentTarget.checked)
 }
@@ -48107,7 +48209,7 @@ placeholder: "Enter model ID",
 autoCorrect: "off",
 autoCapitalize: "none",
 spellCheck: !1,
-disabled,
+disabled: localDisabled,
 onChange: (event) => setCustomDraft(event.currentTarget.value),
 onBlur: commitCustomModel,
 onKeyDown: (event) => {
@@ -48128,7 +48230,7 @@ agent.title,
 Button,
 {
 variant: "ghost",
-disabled,
+disabled: localDisabled,
 onClick: () => selectModelChoice(agent, void 0),
 children: "Use default model"
 }
@@ -48151,13 +48253,14 @@ dist_exports7.Root,
 className: "model-segments",
 "aria-label": "Parallel Builders",
 value: String(parallelBuilders.value),
-disabled,
-onValueChange: (next) => parallelBuilders.onChange(Number(next)),
+disabled: localDisabled,
+onValueChange: changeParallelLimit,
 children: [1, 2, 3, 4].map((limit) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
 dist_exports7.Item,
 {
 value: String(limit),
 className: "model-segment",
+...segmentControl,
 children: limit
 },
 limit
@@ -48174,8 +48277,8 @@ parallelBuilders.error
 pendingContent
 ] });
 }
-function CheckInstalledAgentsButton({ refreshing, onRefresh }) {
-return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { variant: "secondary", disabled: refreshing, onClick: onRefresh, children: refreshing ? "Checking for agents\u2026" : "Check installed agents" });
+function CheckInstalledAgentsButton({ refreshing, availability, onRefresh }) {
+return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { variant: "secondary", availability, busy: refreshing, onClick: onRefresh, children: refreshing ? "Checking for agents\u2026" : "Check installed agents" });
 }
 function AgentDiscoveryNotice({ checking, error: error62, onRefresh }) {
 return checking ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "model-discovery-progress", role: "status", children: "Looking for installed coding agents\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "model-install", children: [
@@ -48943,6 +49046,7 @@ agreed,
 merged = !1,
 needsYouTray,
 disconnected,
+reconnecting = !1,
 address,
 buildStatus,
 buildStatusAttention,
@@ -48955,19 +49059,30 @@ onNewChange,
 onSupport,
 onReference
 }) {
-let barRef = (0, import_react16.useRef)(null), pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
-return (0, import_react16.useLayoutEffect)(() => {
-let element = barRef.current;
+let topRef = (0, import_react16.useRef)(null), topHeight = (0, import_react16.useRef)(0), pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0), measureTop = (0, import_react16.useCallback)(() => {
+let element = topRef.current;
 if (element === null) return;
-let root = element.ownerDocument.documentElement, measure = () => {
-element.offsetHeight > 0 && root.style.setProperty("--topbar-h", "".concat(element.offsetHeight, "px"));
-};
-measure();
-let ResizeObs = element.ownerDocument.defaultView?.ResizeObserver, observer = ResizeObs === void 0 ? void 0 : new ResizeObs(measure);
+let doc = element.ownerDocument, root = doc.documentElement, nextHeight = element.offsetHeight;
+if (nextHeight <= 0) return;
+root.style.setProperty("--topbar-h", "".concat(nextHeight, "px"));
+let growth = topHeight.current > 0 ? nextHeight - topHeight.current : 0;
+if (topHeight.current = nextHeight, growth <= 0 || element.dataset.reconnecting !== "true") return;
+let active = doc.activeElement, HTMLEl = doc.defaultView?.HTMLElement;
+if (HTMLEl === void 0 || !(active instanceof HTMLEl) || element.contains(active) || active.closest("dialog") !== null || active.closest("#highbay-workspace-view > main") === null) return;
+let topBottom = element.getBoundingClientRect().bottom, activeRect = active.getBoundingClientRect(), coveredAtTop = activeRect.top >= topBottom - growth - 1 && activeRect.top < topBottom, view = doc.defaultView, bottomPad = Number.parseFloat(view?.getComputedStyle(doc.body).scrollPaddingBlockEnd ?? "0") || 0, safeBottom = (view?.innerHeight ?? 0) - bottomPad, coveredAtBottom = safeBottom > 0 && activeRect.bottom > safeBottom && activeRect.bottom - growth <= safeBottom + 1;
+(coveredAtTop || coveredAtBottom) && active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}, []);
+return (0, import_react16.useLayoutEffect)(() => {
+measureTop();
+}, [reconnecting, measureTop]), (0, import_react16.useLayoutEffect)(() => {
+let element = topRef.current;
+if (element === null) return;
+let root = element.ownerDocument.documentElement, ResizeObs = element.ownerDocument.defaultView?.ResizeObserver, observer = ResizeObs === void 0 ? void 0 : new ResizeObs(measureTop);
 return observer?.observe(element), () => {
-observer?.disconnect(), root.style.removeProperty("--topbar-h");
+observer?.disconnect(), topHeight.current = 0, root.style.removeProperty("--topbar-h");
 };
-}, []), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { ref: barRef, className: "workspace-bar", children: [
+}, [measureTop]), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { ref: topRef, className: "workspace-top", "data-reconnecting": reconnecting || void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
 WorkspaceLink,
@@ -49066,6 +49181,11 @@ pendingOption.current = onSupport;
 }
 )
 ] })
+] }),
+reconnecting ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "recovery-banner", "data-tone": "reconnecting", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime33.jsx)("strong", { children: RECONNECTING_NOTICE.heading }),
+/* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: RECONNECTING_NOTICE.detail })
+] }) : null
 ] });
 }
 function ChangeHeader({ stage, stageAddresses, build, merged = !1, onNavigate }) {
@@ -92554,7 +92674,7 @@ function keepSelectionVisibleAboveSheet(stage, panel) {
 if (stage === null || panel === null) return;
 let selected = stage.querySelector("g.node.selected, g.edge.mdl-selected") ?? stage, sheetRect = panel.getBoundingClientRect(), selectedRect = selected.getBoundingClientRect();
 if (sheetRect.height === 0 || selectedRect.height === 0) return;
-let visibleTop = (document.querySelector(".workspace-bar")?.getBoundingClientRect().bottom ?? 0) + 12, visibleBottom = window.innerHeight - sheetRect.height - 16;
+let visibleTop = (document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0) + 12, visibleBottom = window.innerHeight - sheetRect.height - 16;
 if (visibleBottom <= visibleTop) return;
 let delta = 0;
 if (selectedRect.bottom > visibleBottom) {
@@ -95226,7 +95346,7 @@ if (slot === null) return;
 let rect = slot.getBoundingClientRect();
 if (rect.width <= 0) return;
 let stageEnd = window.innerWidth - Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w")), studioHead = document.querySelector(".design-studio-head");
-if (watch(document.querySelector(".workspace-bar")), watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
+if (watch(document.querySelector(".workspace-top")), watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
 let anchor2 = studioHead?.nextElementSibling ?? slot, railRect = anchor2.querySelector(".stage-rail")?.getBoundingClientRect();
 railRect !== void 0 && railRect.width > 0 && railRect.width < stageEnd * 0.98 ? (aside.dataset.measured = "true", aside.style.left = "".concat(railRect.left, "px")) : (delete aside.dataset.measured, aside.style.left = "".concat(Math.max(0, stageEnd - Math.min(520, stageEnd)), "px")), aside.style.setProperty("--dp-rest-top", "".concat(restTop(anchor2), "px"));
 } else
@@ -130895,6 +131015,7 @@ ModalDialog,
 id: "pause-build",
 open: build !== void 0,
 title: "Pause the active build?",
+availability,
 onClose,
 footer: /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-confirm-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "primary", onClick: onClose, children: "Keep building" }),
@@ -130961,15 +131082,15 @@ recovery,
 controls,
 availability
 }) {
-let busy = availability !== "available", [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), shownRow = (0, import_react49.useRef)({}), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
+let busy = availability !== "available", [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), shownRow = (0, import_react49.useRef)({}), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), workspaceRef = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
 (0, import_react49.useLayoutEffect)(() => {
-let rail = railRef.current;
-if (rail === null) return;
+let workspace = workspaceRef.current, rail = railRef.current;
+if (workspace === null || rail === null) return;
 let previous = railLayout.current, items = rail.querySelectorAll(
 ".build-waiting > h2, .build-waiting .project-build-agreement, .build-proposal-card, .build-agreement-card"
 ), positions = /* @__PURE__ */ new Map();
 for (let item of items) positions.set(item, item.offsetTop);
-let width = rail.offsetWidth;
+let width = workspace.offsetWidth;
 railLayout.current = { width, positions }, !(previous === void 0 || previous.width !== width) && animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
 }), (0, import_react49.useEffect)(() => {
 focusPinned === void 0 || detailRef.current === null || typeof document > "u" || detailRef.current.contains(document.activeElement) || setFocusPinned(void 0);
@@ -131110,7 +131231,7 @@ notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("div", 
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: notice }),
 onRetryRead === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", availability, onClick: onRetryRead, children: "Retry reading build" })
 ] }) }),
-/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-workspace", children: [
+/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { ref: workspaceRef, className: "build-workspace", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { ref: railRef, className: "build-sidebar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("ul", { className: "build-list", role: "tablist", "aria-orientation": "vertical", "aria-label": "Build stages", children: rows.map((row, index2) => {
 let selected = row.key === selectedRow?.key, descriptionID = "build-tab-description-".concat(row.key);
@@ -131433,6 +131554,7 @@ id: "build-set-aside",
 open: selection !== void 0,
 title,
 description: selection?.title,
+availability: closeOnly ? void 0 : availability,
 onClose,
 returnFocusTo: () => setAsideRowFocus(origin.current),
 footer: closeOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "build-confirm-actions", children: [
@@ -131677,7 +131799,7 @@ function CheckedFileSourceContent({
 read,
 commit,
 versionLabel,
-disabled,
+availability,
 focusOnRemoval,
 onReopen,
 onRetry,
@@ -131694,7 +131816,7 @@ versionLabel,
 read.status === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { role: "status", children: "Reading the complete file\u2026" }) : null,
 read.status === "stale" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { role: "status", children: "This file no longer belongs to the current review." }),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", disabled, onClick: onReopen, children: "Reopen current review" })
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, onClick: onReopen, children: "Reopen current review" })
 ] }) : null,
 read.status === "ready" && lines !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 SourceCode,
@@ -131706,13 +131828,13 @@ lines: lines.map((line, index2) => ({ text: line, number: index2 + 1 }))
 ) : null,
 omission === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: omission === "too_large" ? "This version is too large to show here." : "Highbay can show regular text files here." }),
 read.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "workspace-error", role: "alert", children: read.message }) : null,
-read.status === "unavailable" && read.retryable ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", disabled, onClick: onRetry, children: "Try again" }) : null,
+read.status === "unavailable" && read.retryable ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", availability, onClick: onRetry, children: "Try again" }) : null,
 unavailable && onOpenSavedDiff !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 Button,
 {
 ref: focusOnRemoval,
 variant: "secondary",
-disabled,
+availability,
 onClick: (event) => onOpenSavedDiff(event.currentTarget),
 children: "Open saved diff"
 }
@@ -131836,7 +131958,7 @@ ReviewDiffNotice,
 {
 ref: recoverFocus,
 problem: diffProblem,
-disabled: busy,
+availability: busy ? "unavailable" : "available",
 hideBehindDiff: diffOpen,
 canReviewFiles,
 onRestore: () => onRestoreDiff(repair.repair_id, candidate.commit, candidate.candidate_check.op_id),
@@ -132002,14 +132124,25 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard ".concat(workNam
 }
 );
 }
-function ReviewDiffNotice({ ref, problem, disabled, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }) {
+function ReviewDiffNotice({ ref, problem, availability, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }) {
 let { action, message } = problem, restoring = action === "restoring";
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Alert, { variant: "warning", "data-hide-behind-diff": hideBehindDiff || void 0, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "repair-alert-row", ref, children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("span", { children: [
 message,
 action === "restore" && canReviewFiles ? " You can still review individual files." : null
 ] }),
-action === "restore" || restoring ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled: disabled || restoring, "data-checked-diff-action": !0, onClick: onRestore, children: restoring ? "Restoring diff\u2026" : "Restore diff" }) : action === "read" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled, "data-checked-diff-action": !0, onClick: onRead, children: "Check restored diff" }) : action === "refresh" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Refresh review" }) : null
+action === "restore" || restoring ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: restoring,
+busyLabel: "Restoring diff\u2026",
+"data-checked-diff-action": !0,
+onClick: onRestore,
+children: "Restore diff"
+}
+) : action === "read" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, "data-checked-diff-action": !0, onClick: onRead, children: "Check restored diff" }) : action === "refresh" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, onClick: onRefresh, children: "Refresh review" }) : null
 ] }) });
 }
 function RepairDiffDialog({
@@ -132017,7 +132150,7 @@ diff,
 dependencyUpdate = !1,
 diffProblem,
 canReload,
-disabled,
+availability,
 onClose,
 onLoadMore,
 onReload,
@@ -132052,12 +132185,42 @@ return;
 let place = patchPlace.current;
 patchPlace.current = void 0, place !== void 0 && (body !== null && (body.scrollTop = place.scrollTop), place.opener instanceof HTMLElement && place.opener.isConnected && place.opener.focus({ preventScroll: !0 }));
 }, [openPath]);
-let title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix";
+let title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix", initialError = error62 !== null && !stale && source === null && diff.nextCursor === void 0, canLoadMore = !stale && source === null && diff.nextCursor !== void 0 && error62 === null;
 function focusHeadingBefore(action) {
 return () => {
 headingRef.current?.focus({ preventScroll: !0 }), action();
 };
 }
+let continuationRetryButton = continuationFailed && canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", availability, onClick: focusHeadingBefore(onRetry), children: "Try again" }) : null, staleReloadButton = stale && canReload ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+ref: recoverFocus,
+variant: "secondary",
+availability,
+busy: diff.loading,
+onClick: focusHeadingBefore(onReload),
+children: "Reload current diff"
+}
+) : null, initialRetryButton = initialError && canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: diff.loading,
+onClick: focusHeadingBefore(onRetry),
+children: "Try again"
+}
+) }) : null, loadMoreButton = canLoadMore ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: diff.loading,
+busyLabel: "Loading\u2026",
+onClick: focusHeadingBefore(onLoadMore),
+children: "Load more diff"
+}
+) }) : null, sourceHasServerAction = !stale && source !== null && (source.read.status === "stale" || source.read.status === "unavailable" && source.read.retryable), hasServerAction = continuationRetryButton !== null || staleReloadButton !== null || initialRetryButton !== null || loadMoreButton !== null || problem !== void 0 && problem.action !== "files" || sourceHasServerAction;
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(
 ModalDialog,
 {
@@ -132065,13 +132228,14 @@ id: "workspace-repair-diff",
 open: diff.open,
 title,
 variant: "sheet",
+availability: hasServerAction ? availability : void 0,
 onClose,
 returnFocusTo: reviewReturnFocus,
 bodyRef,
 headingRef,
 footer: continuationFailed ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "adoption-actions", ref: recoverFocus, children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled, onClick: focusHeadingBefore(onRetry), children: "Try again" }) : null,
+continuationRetryButton,
 errorDetails
 ] }) : void 0,
 children: [
@@ -132082,11 +132246,11 @@ commitLabel,
 ] }),
 stale ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "repair-alert-row", ref: recoverFocus, children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { children: "This saved diff is out of date." }),
-canReload ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { ref: recoverFocus, variant: "secondary", disabled: disabled || diff.loading, onClick: focusHeadingBefore(onReload), children: "Reload current diff" }) : null
+staleReloadButton
 ] }) }) : null,
-error62 !== null && !stale && source === null && diff.nextCursor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
+initialError ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: focusHeadingBefore(onRetry), children: "Try again" }) }) : null,
+initialRetryButton,
 errorDetails
 ] }) : null,
 problem === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
@@ -132095,7 +132259,7 @@ ReviewDiffNotice,
 {
 ref: recoverFocus,
 problem,
-disabled,
+availability,
 onRestore: focusHeadingBefore(onRestore),
 onRead: focusHeadingBefore(onRead),
 onRefresh: focusHeadingBefore(onRefresh)
@@ -132122,7 +132286,7 @@ stale || source === null ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)
 CheckedFileSourceContent,
 {
 read: source.read,
-disabled,
+availability,
 onReopen: focusHeadingBefore(onReload),
 onRetry: () => {
 backRef.current?.focus({ preventScroll: !0 }), onOpenFile(source.file.path);
@@ -132133,7 +132297,7 @@ onOpenSavedDiff: void 0
 }
 )
 ] }),
-!stale && source === null && diff.nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "adoption-actions", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: focusHeadingBefore(onLoadMore), children: diff.loading ? "Loading\u2026" : "Load more diff" }) }) : null
+loadMoreButton
 ]
 }
 );
@@ -132264,7 +132428,7 @@ ReviewDiffNotice,
 {
 ref: recoverFocus,
 problem: diffProblem,
-disabled: busy,
+availability: busy ? "unavailable" : "available",
 hideBehindDiff: diffOpen,
 canReviewFiles,
 onRestore: () => onRestoreCleanupDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id),
@@ -132501,8 +132665,8 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard cleanup"
 }
 );
 }
-function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }) {
-let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit), headingRef = (0, import_react54.useRef)(null);
+function CleanupStoryReportDialog({ report, availability, onClose, onRetry }) {
+let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit), headingRef = (0, import_react54.useRef)(null), canRetry = !report.loading && report.error !== null && report.error.retryable;
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 ModalDialog,
 {
@@ -132510,11 +132674,12 @@ id: "workspace-cleanup-story-report",
 open: report.open,
 title: "Migration Story verification",
 variant: "sheet",
+availability: canRetry ? availability : void 0,
 onClose,
 headingRef,
 children: report.loading ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { role: "status", children: "Loading verification report\u2026" }) : report.error !== null ? /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "workspace-error", role: "alert", children: report.error.message }),
-report.error.retryable ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(Button, { variant: "secondary", disabled, onClick: () => {
+report.error.retryable ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(Button, { variant: "secondary", availability, onClick: () => {
 headingRef.current?.focus({ preventScroll: !0 }), onRetry();
 }, children: "Try again" }) }) : null
 ] }) : run === null ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "adoption-baseline-copy", children: "No verification report was returned for this run." }) : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "repair-evidence", children: [
@@ -132620,7 +132785,7 @@ function RepairFilePane({
 file: file2,
 source,
 dependencyUpdate = !1,
-disabled,
+availability,
 onClose,
 onBackToFiles,
 onReopen,
@@ -132651,7 +132816,7 @@ children: source !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 CheckedFileSourceContent,
 {
 read: source,
-disabled,
+availability,
 focusOnRemoval: recoverFocus,
 onReopen,
 onRetry: retryFile,
@@ -132678,22 +132843,22 @@ comparison.after_kind === "regular" ? null : " \xB7 ".concat(fileKindLabel[compa
 file2.status === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { role: "status", children: "Comparing this file\u2026" }) : null,
 file2.status === "stale" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { role: "status", children: "This file no longer belongs to the current review." }),
-/* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", disabled, onClick: onReopen, children: "Reopen current review" })
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", availability, onClick: onReopen, children: "Reopen current review" })
 ] }) : null,
 comparison !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
-selectedHasNoText ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { ref: fullFileButton, variant: "secondary", disabled, onClick: () => {
+selectedHasNoText ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { ref: fullFileButton, variant: "secondary", availability, onClick: () => {
 comparisonScroll.current = body.current?.scrollTop ?? 0, onOpenSource();
 }, children: openSourceLabel }),
 comparison.content.type === "patch" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(RepairPatch, { path: comparison.path, patch: comparison.content.value }) : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { children: selectedHasNoText ? "This version has no readable text." : omissionMessage[comparison.content.value] })
 ] }) : null,
 file2.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { className: "workspace-error", role: "alert", children: file2.message }) : null,
-file2.status === "unavailable" && file2.retryable ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", disabled, onClick: retryFile, children: "Try again" }) : null,
+file2.status === "unavailable" && file2.retryable ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(Button, { variant: "secondary", availability, onClick: retryFile, children: "Try again" }) : null,
 onOpenSavedDiff !== void 0 && (file2.status === "unavailable" || comparison?.content.type === "omitted") ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 Button,
 {
 ref: recoverFocus,
 variant: "secondary",
-disabled,
+availability,
 onClick: (event) => onOpenSavedDiff(event.currentTarget),
 children: "Open saved diff"
 }
@@ -133090,7 +133255,7 @@ return failure2.status === 404 || failure2.status === 409;
 
 var import_react58 = __toESM(require_react());
 var import_jsx_runtime84 = __toESM(require_jsx_runtime());
-function SupportInfo({ open: open2, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error: error62, disabled, onClose, onRefresh }) {
+function SupportInfo({ open: open2, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error: error62, availability, onClose, onRefresh }) {
 let [copyResult, setCopyResult] = (0, import_react58.useState)(), included = workspace.open_build?.target_progress?.target.agreements ?? [], waiting = new Set([...workspace.waiting_agreements, ...workspace.preparing_agreements].map((item) => item.change_id)), active = /* @__PURE__ */ new Set([...workspace.designing.map((item) => item.change_id), ...included.map((item) => item.change_id), ...waiting]), bands = [
 included.length > 0 ? "".concat(included.length, " in build") : "",
 workspace.designing.length > 0 ? "".concat(workspace.designing.length, " designing") : "",
@@ -133120,14 +133285,24 @@ await navigator.clipboard.writeText(report.join("\n")), setCopyResult("Support i
 setCopyResult("Clipboard unavailable. Select and copy the support info below.");
 }
 }
-return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(ModalDialog, { id: "workspace-support", variant: "sheet", open: open2, title: "Support info", onClose: () => {
+return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(ModalDialog, { id: "workspace-support", variant: "sheet", open: open2, title: "Support info", availability, onClose: () => {
 setCopyResult(void 0), onClose();
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", onClick: () => void copy(), children: "Copy support info" }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "ghost", disabled: disabled || refreshing, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+Button,
+{
+variant: "ghost",
+availability,
+busy: refreshing,
+busyLabel: "Refreshing\u2026",
+onClick: () => {
 setCopyResult(void 0), onRefresh();
-}, children: refreshing ? "Refreshing\u2026" : "Refresh operations" })
+},
+children: "Refresh operations"
+}
+)
 ] }),
 copyResult === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { role: "status", children: copyResult }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("dl", { className: "support-facts", "aria-label": "Project status", children: facts.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { children: [
@@ -134148,6 +134323,7 @@ restartingHandle,
 restartFailure,
 refreshing,
 working,
+availability = "available",
 serviceTitles,
 singleServiceKey,
 onRefresh,
@@ -134167,7 +134343,16 @@ return draft[role] ?? shownAgentModel(team.saved_choices[role], options?.suggest
 }
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("section", { className: "models-controls", "aria-label": "Coding agents and models", children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "models-discovery", children: [
-/* @__PURE__ */ (0, import_jsx_runtime88.jsx)(CheckInstalledAgentsButton, { refreshing, onRefresh }),
+/* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
+CheckInstalledAgentsButton,
+{
+refreshing,
+availability,
+onRefresh: () => {
+availability === "available" && onRefresh();
+}
+}
+),
 discoveryError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "alert", className: "model-error", children: discoveryError }),
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(LaunchOptionsNotice, { agents })
 ] }),
@@ -134184,7 +134369,7 @@ return canStartRoleSession(item) && !guideNeedsRestart;
 }), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
 label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
 message: actionFailure.message
-} : void 0, hasPending = startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
+} : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, hasPending = hasUnsavedDraft || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 AgentChoiceFields,
 {
@@ -134193,23 +134378,39 @@ choice: selected,
 agents,
 statusLabel: roleStatusLabel(role, instances, roleAttention),
 disabled: working,
+availability,
 modelError: actionFailure?.target.kind === "model" && actionFailure.target.role === role ? actionFailure.message : void 0,
 permissionError: actionFailure?.target.kind === "permissions" && actionFailure.target.role === role ? actionFailure.message : void 0,
-permission: selected === void 0 || draft[role] !== void 0 ? void 0 : {
+permission: selected === void 0 || hasUnsavedDraft ? void 0 : {
 unattended,
-onChange: (next) => onPermissions(role, selected, next)
+onChange: (next) => {
+availability === "available" && onPermissions(role, selected, next);
+}
 },
 parallelBuilders: role === "builder" ? {
 value: team.max_parallel_builders,
 error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : void 0,
-onChange: onLimit
+onChange: (limit) => {
+availability === "available" && onLimit(limit);
+}
 } : void 0,
 onChange: (nextChoice) => {
-onChoice(role, nextChoice), installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice);
+onChoice(role, nextChoice), availability === "available" && installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice);
 },
 pendingContent: hasPending ? /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending", children: [
+hasUnsavedDraft ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("div", { className: "model-pending-line", children: /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
+Button,
+{
+variant: "secondary",
+availability,
+busy: savingDraft,
+disabled: working && !savingDraft,
+onClick: () => onSave(role, roleDraft),
+children: savingDraft ? "Saving ".concat(ROLE_TITLES[role], "\u2026") : "Save ".concat(ROLE_TITLES[role])
+}
+) }) : null,
 startTargets.map(({ handle, service_key }) => {
-let label = formatSenderName(role, service_key, serviceTitles, singleServiceKey), startError2 = actionFailure !== null && matchesStart(actionFailure.target, role, service_key) ? "Couldn't start ".concat(label, ". ").concat(actionFailure.message) : void 0, restartError = handle !== void 0 && restartFailure?.handle === handle ? "Couldn't restart ".concat(label, ". ").concat(restartFailure.message) : void 0, error62 = startError2 ?? restartError;
+let label = formatSenderName(role, service_key, serviceTitles, singleServiceKey), startingRole = matchesStart(pendingAction, role, service_key), startError2 = actionFailure !== null && matchesStart(actionFailure.target, role, service_key) ? "Couldn't start ".concat(label, ". ").concat(actionFailure.message) : void 0, restartError = handle !== void 0 && restartFailure?.handle === handle ? "Couldn't restart ".concat(label, ". ").concat(restartFailure.message) : void 0, error62 = startError2 ?? restartError;
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending-line", children: [
 role === "guide" ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("span", { children: [
 label,
@@ -134219,9 +134420,11 @@ label,
 Button,
 {
 variant: "secondary",
-disabled: working || !available,
-onClick: () => onStart(role, service_key, draft[role]),
-children: matchesStart(pendingAction, role, service_key) ? "Starting ".concat(label, "\u2026") : "Start ".concat(label)
+availability,
+busy: startingRole,
+disabled: working && !startingRole || !available,
+onClick: () => onStart(role, service_key, roleDraft),
+children: startingRole ? "Starting ".concat(label, "\u2026") : "Start ".concat(label)
 }
 ),
 error62 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "alert", className: "model-error", children: error62 }) : null
@@ -134234,16 +134437,18 @@ unmatchedStartFailure.label,
 unmatchedStartFailure.message
 ] }),
 mismatchedRunning.map((item) => {
-let label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey), currentDesc = item.launched === void 0 ? "an earlier choice" : describeChoice(item.launched, agents);
+let label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey), currentDesc = item.launched === void 0 ? "an earlier choice" : describeChoice(item.launched, agents), restartingItem = restartingHandle === item.handle;
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending-line", children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("span", { children: role === "builder" ? "".concat(label, " is running ").concat(currentDesc) : "Running ".concat(currentDesc) }),
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 Button,
 {
 variant: "secondary",
-disabled: working || !available,
-onClick: () => onRestart(item, draft[role]),
-children: restartingHandle === item.handle ? "Restarting ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role], "\u2026") : "Restart ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role])
+availability,
+busy: restartingItem,
+disabled: working && !restartingItem || !available,
+onClick: () => onRestart(item, roleDraft),
+children: restartingItem ? "Restarting ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role], "\u2026") : "Restart ".concat(role === "builder" && item.service_key !== void 0 ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role])
 }
 ),
 restartFailure?.handle === item.handle ? /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("p", { role: "alert", className: "model-error", children: [
@@ -135530,9 +135735,6 @@ readBlocked && readError.workspaceReplaced ? /* @__PURE__ */ (0, import_jsx_runt
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("code", { children: "highbay" }),
 ". Restore the original folder if prompted."
 ] })
-] }) : readBlocked && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { children: "Actions are paused until the page catches up." })
 ] }) : null,
 otherProject !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { id: "highbay-pending-link", className: "recovery-notice recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("p", { children: [
@@ -135686,7 +135888,7 @@ isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.serv
 },
 pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
-}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react68.useRef)(null), cleanupHeading = (0, import_react68.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
+}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionLocally = newerProposal === void 0 && (designNote?.words.trim() ?? "") !== "", sendingInspectionQuestion = companionState.sendingDesignNote, canSubmitInspectionNow = actionAvailability === "available" && canSendInspectionLocally && !sendingInspectionQuestion, evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react68.useRef)(null), cleanupHeading = (0, import_react68.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
 }, update = workspace.test_repair?.reason.type === "dependency_floor", filePane;
 if (evidence?.kind === "repair_file")
@@ -135696,7 +135898,7 @@ RepairFilePane,
 file: evidence.file,
 source: evidence.source,
 dependencyUpdate: update,
-disabled,
+availability: actionAvailability,
 onClose: backToFiles ?? adoption.closeEvidence,
 onBackToFiles: backToFiles,
 onReopen: adoption.reopenCheckedReview,
@@ -135725,7 +135927,7 @@ CheckedFileSourceContent,
 read: evidence.source,
 commit: evidence.baseCommit,
 versionLabel: "Migration version before deletion",
-disabled,
+availability: actionAvailability,
 focusOnRemoval: recoverCleanupFocus,
 onReopen: adoption.reopenCheckedReview,
 onRetry: () => {
@@ -135801,7 +136003,7 @@ diff,
 dependencyUpdate: update,
 diffProblem,
 canReload: diff.subjectID !== null && (diffProblem !== void 0 || adoption.canOpenCandidateDiff(diff.kind, diff.subjectID)),
-disabled,
+availability: actionAvailability,
 onClose: adoption.closeRepairDiff,
 onLoadMore: adoption.loadMoreRepairDiff,
 onReload: adoption.reloadRepairDiff,
@@ -135821,7 +136023,7 @@ onCloseFile: adoption.closeDiffFile
 CleanupStoryReportDialog,
 {
 report: adoption.state.storyReport,
-disabled,
+availability: actionAvailability,
 onClose: adoption.closeCleanupStoryReport,
 onRetry: adoption.retryCleanupStoryReport
 }
@@ -135904,7 +136106,8 @@ ModalDialog,
 id: "workspace-design-note",
 open: designNote !== null && designNote.context.kind === "inspection",
 title: "Ask the Architect",
-dismissible: !companionState.sendingDesignNote,
+availability: actionAvailability,
+dismissible: !sendingInspectionQuestion,
 onClose: companion.closeDesignNote,
 footer: /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
 Button,
@@ -135912,8 +136115,10 @@ Button,
 variant: "primary",
 type: "submit",
 form: "workspace-design-note-form",
-disabled: !canSendInspectionQuestion,
-children: companionState.sendingDesignNote ? "Sending\u2026" : "Send to Architect"
+availability: actionAvailability,
+busy: sendingInspectionQuestion,
+disabled: !canSendInspectionLocally,
+children: sendingInspectionQuestion ? "Sending\u2026" : "Send to Architect"
 }
 ),
 children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
@@ -135942,7 +136147,7 @@ companion.closeDesignNote(), onNavigate({ kind: "change", id: designNote.changeI
 id: "workspace-design-note-form",
 className: "document-question-form",
 onSubmit: (event) => {
-event.preventDefault(), canSendInspectionQuestion && companion.sendDesignNote();
+event.preventDefault(), canSubmitInspectionNow && companion.sendDesignNote();
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
@@ -135954,10 +136159,10 @@ placeholder: "Write your question",
 value: designNote.words,
 rows: 4,
 maxLength: 3e3,
-readOnly: companionState.sendingDesignNote,
+readOnly: sendingInspectionQuestion,
 onChange: (event) => companion.draftDesignNote(event.currentTarget.value),
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendInspectionQuestion && (event.preventDefault(), companion.sendDesignNote());
+event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmitInspectionNow && (event.preventDefault(), companion.sendDesignNote());
 }
 }
 ),
@@ -135999,7 +136204,7 @@ traces: companionState.traces,
 refreshing: companionState.supportRefreshing,
 refreshed: companionState.supportRefreshed,
 error: companionState.supportError,
-disabled,
+availability: actionAvailability,
 onClose: () => {
 companionState.supportOpen = !1, onRender();
 },
@@ -136013,6 +136218,7 @@ id: "highbay-agents-models",
 open: agentsState.modelsOpen,
 title: "Models",
 variant: "sheet",
+availability: actionAvailability,
 returnFocusTo: () => document.querySelector(
 '#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]'
 ) ?? document.getElementById("highbay-agents-toggle"),
@@ -136030,7 +136236,8 @@ pendingAction: agentsState.pendingModelAction,
 restartingHandle: agentsState.restartingHandle,
 restartFailure: agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null,
 refreshing: agentsState.refreshingOptions,
-working: disabled || agentsState.pendingModelAction !== null || agentsState.restartRole,
+working: agentsState.pendingModelAction !== null || agentsState.restartRole,
+availability: actionAvailability,
 serviceTitles,
 singleServiceKey,
 onRefresh: agents.refreshPickerOptions,
@@ -138575,6 +138782,7 @@ ModalDialog,
 id: "copy-recreate-".concat(update.id),
 open: restorationOpen,
 title: confirmRestoration?.previous === void 0 ? "Recreate deleted copy?" : "Create a new copy?",
+availability,
 initialFocus: cancelRestoration,
 dismissible: !resolving,
 onClose: () => setConfirmRestoration(void 0),
@@ -138620,6 +138828,7 @@ ModalDialog,
 id: "copy-resolve-confirm-".concat(update.id),
 open: resolutionConfirmOpen,
 title: "".concat(confirmResolution?.label ?? "Release working copy", "?"),
+availability,
 initialFocus: cancelResolution,
 dismissible: !resolving,
 onClose: () => setConfirmResolution(void 0),
@@ -138659,6 +138868,7 @@ ModalDialog,
 id: "copy-release-deleted-".concat(update.id),
 open: releaseDeletedOpen,
 title: "Stop waiting for this missing copy?",
+availability,
 initialFocus: cancelReleaseDeleted,
 dismissible: !resolving,
 onClose: () => setConfirmReleaseDeleted(void 0),
@@ -141456,7 +141666,7 @@ targetRect.left - containerRect.left + container.scrollLeft - Math.round(contain
 ));
 }
 if (typeof window < "u") {
-let updated = line.getBoundingClientRect(), topbarBottom = document.querySelector(".workspace-bar")?.getBoundingClientRect().bottom ?? 52, desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
+let updated = line.getBoundingClientRect(), topbarBottom = document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 52, desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
 (!hasScrollableBox || updated.top < topbarBottom + 16 || updated.bottom > window.innerHeight - 64) && window.scrollBy(0, updated.top - desiredTop);
 }
 return;
@@ -143360,6 +143570,7 @@ ModalDialog,
 id: "verification-merge-earlier",
 open: previousReview !== void 0,
 title: confirmPrevious === void 0 ? "Merge the last verified result?" : "Merge the verified result for ".concat(new Intl.ListFormat("en").format(confirmPrevious.agreements.map((item) => "\u201C".concat(item.summary, "\u201D"))), "?"),
+availability,
 onClose: () => setConfirmPrevious(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime119.jsxs)(import_jsx_runtime119.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime119.jsx)(Button, { variant: "secondary", onClick: () => setConfirmPrevious(void 0), children: "Cancel" }),
@@ -144237,6 +144448,7 @@ ModalDialog,
 id: "workspace-agree-early",
 open: earlyOpen,
 title: updating ? "Update the build without a completed review?" : "Start the build without a completed review?",
+availability,
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime122.jsxs)(import_jsx_runtime122.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime122.jsx)(
@@ -144977,7 +145189,7 @@ onChange,
 onOpenChannel,
 onNavigate
 }) {
-let questionID = (0, import_react94.useId)(), editorRef = (0, import_react94.useRef)(null), receiptRef = (0, import_react94.useRef)(null), receiptHeading = (0, import_react94.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react94.useState)(!1), [draft, setDraft] = (0, import_react94.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react94.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let draftAvailability = draftActions?.availability ?? "unavailable", questionID = (0, import_react94.useId)(), editorRef = (0, import_react94.useRef)(null), receiptRef = (0, import_react94.useRef)(null), receiptHeading = (0, import_react94.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react94.useState)(!1), [draft, setDraft] = (0, import_react94.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react94.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 (0, import_react94.useLayoutEffect)(() => {
 let opened = editorRef.current;
 if (opened === null) return;
@@ -144987,17 +145199,23 @@ let target = opened.querySelector(
 revealAnswerEditor(opened, target);
 }, [editing]);
 async function openDraft(choice, storage, saved) {
-setKeptNewerDraft(void 0);
+if (setKeptNewerDraft(void 0), draftActions === void 0 || draftAvailability === "unavailable") {
+setDraft({ choice, storage, value: saved, check: { state: "unavailable" }, sending: !1 });
+return;
+}
+if (draftAvailability === "reconnecting") {
+setDraft({ choice, storage, value: saved, check: { state: "unchecked" }, sending: !1 });
+return;
+}
 let opened = {
 choice,
 storage,
 value: saved,
-check: { state: draftActions === void 0 ? "unavailable" : "checking" },
+check: { state: "checking" },
 sending: !1
 };
 setDraft(opened);
-let current = await draftActions?.readCurrent();
-if (current === void 0) return;
+let current = await draftActions.readCurrent();
 if (!current.ok) {
 setDraft((value) => value === opened ? { ...value, check: { state: "failed", message: current.message } } : value);
 return;
@@ -145006,7 +145224,7 @@ let { request_revision: revision, decisions: decisions2 } = current.result, ques
 setDraft((value) => value === opened ? { ...value, check: check2 } : value);
 }
 async function sendDraft() {
-if (draft?.check.state !== "current" || draftActions === void 0 || draft.sending) return;
+if (draftAvailability !== "available" || draft?.check.state !== "current" || draftActions === void 0 || draft.sending) return;
 let answer = draft.value.attempt?.answer ?? (draft.value.words.trim() === "" ? void 0 : { type: "custom_answer", value: draft.value.words });
 if (answer === void 0) return;
 let sending = { ...draft, sending: !0, error: void 0 };
@@ -145141,16 +145359,19 @@ ModalDialog,
 id: draftDialogID,
 open: draft !== void 0,
 title: "Unsent change",
+availability: draft !== void 0 && (draft.check.state === "unchecked" || draft.check.state === "failed" || draft.check.state === "current" && draft.value.conflict === void 0) ? draftAvailability : void 0,
 onClose: () => setDraft(void 0),
 returnFocusTo: () => receiptHeading.current ?? receiptRef.current,
 footer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime126.jsxs)(import_jsx_runtime126.Fragment, { children: [
-draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", onClick: (event) => {
+draft.check.state === "unchecked" || draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", availability: draftAvailability, onClick: (event) => {
 event.currentTarget.closest("dialog")?.querySelector("#".concat(draftDialogID, "-close"))?.focus({ preventScroll: !0 }), openDraft(draft.choice, draft.storage, draft.value);
 }, children: "Check proposal" }) : draft.check.state !== "current" ? null : draft.value.conflict !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: "primary", onClick: reviewDraftConflict, children: "Review saved answer" }) : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
 Button,
 {
 variant: "primary",
-disabled: draft.sending || draft.value.words.trim() === "" && draft.value.attempt === void 0,
+availability: draftAvailability,
+busy: draft.sending,
+disabled: draft.value.words.trim() === "" && draft.value.attempt === void 0,
 onClick: () => void sendDraft(),
 children: draft.sending ? "Sending\u2026" : "Send as a new answer"
 }
@@ -145165,7 +145386,7 @@ Textarea,
 "aria-label": "Unsent answer",
 value: draft.value.words,
 rows: 3,
-readOnly: draft.check.state !== "current" || draft.sending,
+readOnly: draft.sending || draft.check.state !== "current" && draft.check.state !== "unchecked" && draft.check.state !== "failed",
 "aria-describedby": hasNotice ? "".concat(questionID, "-draft-save") : void 0,
 onChange: (event) => {
 let words = event.currentTarget.value, value = editProposalAnswer(
@@ -145183,7 +145404,7 @@ readError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p"
 draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: draft.error }),
 saveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: saveNotice })
 ] }) : null,
-draft.check.state === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.check.state === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "The current proposal has changed this question." }) : draft.check.state === "current" && draft.value.conflict === void 0 && (hasVisibleWords || attemptedAnswer !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "Sending starts a new design update on the current proposal." }) : null
+draft.check.state === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.check.state === "unchecked" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "Check the current proposal before sending." }) : draft.check.state === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "The current proposal has changed this question." }) : draft.check.state === "current" && draft.value.conflict === void 0 && (hasVisibleWords || attemptedAnswer !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("p", { children: "Sending starts a new design update on the current proposal." }) : null
 ] })
 }
 )
@@ -145413,7 +145634,7 @@ return;
 forgetDraft(editorKey, activeDraft), setInlineDrafts((drafts) => ({ ...drafts, [destination]: next.draft })), setAnswerEdit({ scope: JSON.stringify([revision.request_revision, nextReceipt]), key, previous: conflict.current_answer }), onNavigate({ kind: "change", id: changeID, proposal: { revision: revision.request_revision, receipt: nextReceipt } });
 }
 let deferNoteID = (0, import_react95.useId)(), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)("div", { className: "proposal-defer", children: [
-/* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", disabled, "aria-describedby": deferNoteID, onClick: onDefer.run, children: "Not now" }),
+/* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", availability, "aria-describedby": deferNoteID, onClick: onDefer.run, children: "Not now" }),
 /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)("p", { id: deferNoteID, className: "proposal-agreement-note", children: [
 replacingBuild ? "This update stays in Build" : "This proposal stays in Work",
 onDefer.leavesNeedsYou ? " and leaves Needs you." : "."
@@ -145538,12 +145759,13 @@ ModalDialog,
 id: "workspace-decline-proposal",
 open: declining && canDecline,
 title: replacingBuild ? "Discard this update?" : "Decline this proposal?",
+availability,
 onClose: () => setDeclining(!1),
 footer: /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(
 Button,
 {
 variant: "primary",
-disabled,
+availability,
 onClick: () => {
 setDeclining(!1), onDecline?.();
 },
@@ -145790,7 +146012,7 @@ onNavigate
 ) : void 0,
 moreActions: (reviewLater === void 0 || questionCard !== null) && !canDecline ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)(import_jsx_runtime127.Fragment, { children: [
 questionCard === null ? reviewLater : null,
-canDecline ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", disabled, onClick: () => setDeclining(!0), children: declineLabel }) : null
+canDecline ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "ghost", availability, onClick: () => setDeclining(!0), children: declineLabel }) : null
 ] })
 }
 ) }), decision = /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)(import_jsx_runtime127.Fragment, { children: [
@@ -146809,7 +147031,8 @@ kind: "change",
 id: card.change_id,
 proposal: { revision: (successor ?? card).request_revision }
 })
-}, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 || disabled ? void 0 : {
+}, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 ? void 0 : {
+availability: actionAvailability,
 readCurrent: () => request("get_studio_snapshot", {
 change_id: card.change_id,
 request_revision: (successor ?? card).request_revision
@@ -147702,7 +147925,7 @@ endOpenBuild?.setAside
 ), buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending), agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
-}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
+}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, showReconnectBanner = sessionStatus === "active" && readError !== null && !readError.workspaceReplaced && !sessionState.buildChanged, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
 address,
 workspace,
 subjectError === null || selected?.design !== void 0 ? selected : null,
@@ -147738,6 +147961,8 @@ earlierProposalLatest: latestFromEarlierProposal(address, selected),
 agreed: agreedSubject,
 merged: mergedSubject,
 address,
+disconnected,
+reconnecting: showReconnectBanner,
 needsYouTray: /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
 WorkspaceNeedsYouTray,
 {
@@ -147759,17 +147984,16 @@ buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
 buildAddress: showBuild ? void 0 : buildAddress,
 pauseBuild: !showBuild && pauseBuildHandler !== void 0 ? { state: buildRunAction, run: pauseBuildHandler } : void 0,
 pausedBuild: targetProgress?.paused && !showBuild ? buildAddress : void 0,
-disconnected,
 onNavigate: navigate,
+onSupport: companion.openSupport,
+onReference: () => {
+adoption.closeEvidence(), companion.state.referenceOpen = !0, render();
+},
 onNewChange: () => {
 navigate({ kind: "project" }), window.requestAnimationFrame(() => {
 let field = document.querySelector("textarea[name=brief]");
 field instanceof HTMLTextAreaElement && field.focus();
 });
-},
-onSupport: companion.openSupport,
-onReference: () => {
-adoption.closeEvidence(), companion.state.referenceOpen = !0, render();
 }
 }
 ),

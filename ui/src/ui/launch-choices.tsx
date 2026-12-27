@@ -19,7 +19,7 @@ import { useDialogPortalContainer } from "./dialog";
 import { DockTabActive } from "./dock";
 import { Icon } from "./icon";
 import { Popover } from "./popover";
-import { Button, Checkbox, TextInput } from "./primitives";
+import { Button, Checkbox, TextInput, actionControl, type ActionAvailability } from "./primitives";
 import { Select, type SelectOption } from "./select";
 import { RoleAvatar } from "./team-activity";
 
@@ -47,7 +47,11 @@ interface AgentChoiceFieldsProps {
   agents: readonly InstalledAgentOption[];
   launch?: boolean;
   statusLabel?: string;
+  // disabled reflects an active mutation; availability separates reconnect
+  // pauses so local model/effort/ID drafts stay editable while server-immediate
+  // toggles pause without dropping keyboard focus.
   disabled?: boolean;
+  availability?: ActionAvailability;
   modelError?: string;
   permissionError?: string;
   parallelBuilders?: {
@@ -68,6 +72,7 @@ export function AgentChoiceFields({
   launch = false,
   statusLabel,
   disabled = false,
+  availability = "available",
   modelError,
   permissionError,
   parallelBuilders,
@@ -75,6 +80,11 @@ export function AgentChoiceFields({
   onChange,
   permission,
 }: AgentChoiceFieldsProps) {
+  const localDisabled = disabled || availability === "unavailable";
+  const segmentControl = actionControl({ availability, disabled });
+  function changeParallelLimit(next: string) {
+    if (availability === "available") parallelBuilders?.onChange(Number(next));
+  }
   const portalContainer = useDialogPortalContainer();
   const staleNoteID = useId();
   const listID = useId();
@@ -239,7 +249,7 @@ export function AgentChoiceFields({
             open={active && menuOpen}
             onOpenChange={(nextOpen) => {
               if (nextOpen) {
-                if (!active || disabled || agents.length === 0) return;
+                if (!active || localDisabled || agents.length === 0) return;
                 const currentIdx = flatEntries.findIndex((item) => item.key === selectedKey);
                 setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
               }
@@ -250,7 +260,7 @@ export function AgentChoiceFields({
               ref={triggerRef}
               type="button"
               className="ui-select"
-              disabled={!active || disabled || agents.length === 0}
+              disabled={!active || localDisabled || agents.length === 0}
               aria-label={`${title} model, ${triggerText}`}
               aria-haspopup="listbox"
               aria-controls={active && menuOpen ? listID : undefined}
@@ -353,7 +363,7 @@ export function AgentChoiceFields({
           <button
             type="button"
             className="model-edit-id"
-            disabled={disabled}
+            disabled={localDisabled}
             onClick={() => {
               setCustomDraft(choice.model ?? "");
               setEditingCustomClient(agent);
@@ -370,7 +380,7 @@ export function AgentChoiceFields({
               aria-label={`${title} effort`}
               value={choice.thinking ?? ""}
               options={effortOptions}
-              disabled={disabled}
+              disabled={localDisabled}
               onValueChange={(nextEffort) => {
                 onChange({ ...choice, thinking: nextEffort === "" ? undefined : nextEffort });
               }}
@@ -387,6 +397,7 @@ export function AgentChoiceFields({
                 aria-label={`${title}: Skip permission prompts`}
                 aria-describedby={showPermissionDescription ? permissionEffectID : undefined}
                 checked={permission.unattended}
+                availability={availability}
                 disabled={disabled}
                 onChange={(event) => permission.onChange(event.currentTarget.checked)}
               />
@@ -418,7 +429,7 @@ export function AgentChoiceFields({
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              disabled={disabled}
+              disabled={localDisabled}
               onChange={(event) => setCustomDraft(event.currentTarget.value)}
               onBlur={commitCustomModel}
               onKeyDown={(event) => {
@@ -444,7 +455,7 @@ export function AgentChoiceFields({
             <span>Saved model {choice?.model} is outside {agent.title}’s current catalog.</span>
             <Button
               variant="ghost"
-              disabled={disabled}
+              disabled={localDisabled}
               onClick={() => selectModelChoice(agent, undefined)}
             >
               Use default model
@@ -468,14 +479,15 @@ export function AgentChoiceFields({
               className="model-segments"
               aria-label="Parallel Builders"
               value={String(parallelBuilders.value)}
-              disabled={disabled}
-              onValueChange={(next) => parallelBuilders.onChange(Number(next))}
+              disabled={localDisabled}
+              onValueChange={changeParallelLimit}
             >
               {[1, 2, 3, 4].map((limit) => (
                 <RadioGroup.Item
                   key={limit}
                   value={String(limit)}
                   className="model-segment"
+                  {...segmentControl}
                 >
                   {limit}
                 </RadioGroup.Item>
@@ -495,12 +507,13 @@ export function AgentChoiceFields({
 }
 
 // CheckInstalledAgentsButton checks which local coding agents and options are available.
-export function CheckInstalledAgentsButton({ refreshing, onRefresh }: {
+export function CheckInstalledAgentsButton({ refreshing, availability, onRefresh }: {
   refreshing: boolean;
+  availability?: ActionAvailability;
   onRefresh: () => void;
 }) {
   return (
-    <Button variant="secondary" disabled={refreshing} onClick={onRefresh}>
+    <Button variant="secondary" availability={availability} busy={refreshing} onClick={onRefresh}>
       {refreshing ? "Checking for agents…" : "Check installed agents"}
     </Button>
   );

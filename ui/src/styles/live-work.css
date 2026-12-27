@@ -107,7 +107,8 @@
   /* Beside the Agents panel when it docks at the right (dock.css). */
   inset-inline-end: calc(var(--s4) + var(--workspace-dock-w));
   inset-block-end: var(--s4);
-  z-index: 30;
+  /* Float above the sticky topbar (32) and full-screen phone terminal (33). */
+  z-index: 36;
   width: min(420px, calc(100vw - 24px));
   transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
 }

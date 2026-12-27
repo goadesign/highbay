@@ -586,17 +586,18 @@ if (input.defects > 0) {
     key: "GET /change-updates", status: 503,
     body: { name: "unavailable", id: "fixture", message: "The connection failed.", temporary: true, timeout: false, fault: false },
   });
+  const showingReconnect = () => page.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting"));
   const focusedAndWaiting = () => first === findButton("Retry review") && page.doc.activeElement === first &&
     !first.disabled && first.getAttribute("aria-disabled") === "true";
-  await until(() => page.text("#highbay-workspace-notices").includes("Reconnecting") && focusedAndWaiting(),
+  await until(() => showingReconnect() && focusedAndWaiting(),
     "Reconnect did not keep the exact Retry button focused and unavailable");
   first.click();
   expect(page.sent("POST", input.start).length === 0, "Retry started the Skeptic while reconnecting");
   await advanceReconnect();
   await control(origin, "wait-held", { key: overview });
-  expect(focusedAndWaiting(), "Retry became available before a fresh workspace read");
+  expect(showingReconnect() && focusedAndWaiting(), "Retry became available before a fresh workspace read");
   await control(origin, "release", { key: overview });
-  await until(() => page.doc.activeElement === first && first.getAttribute("aria-disabled") !== "true" && !first.disabled,
+  await until(() => !showingReconnect() && page.doc.activeElement === first && first.getAttribute("aria-disabled") !== "true" && !first.disabled,
     "the fresh workspace did not restore the focused review action");
 
   const retryRequest = "POST " + input.start;

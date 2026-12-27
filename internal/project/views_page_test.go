@@ -646,7 +646,8 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
     "the server could not start answering what the page cannot read");
   outdatedTab.setHidden(true);
   outdatedTab.setHidden(false);
-  await until(() => outdatedTab.text(".recovery-banner").includes("Reconnecting"), "the tab never failed its workspace read");
+  await until(() => outdatedTab.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting")),
+    "the tab never failed its workspace read");
   expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", unreadable: true })).status === 204,
     "the server could not change its build");
   await until(() => outdatedTab.$("#highbay-update-reload"), "a tab that cannot read the workspace never found the new build");
@@ -665,7 +666,8 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   const buildChecks = () => switchedTab.sent("GET", "/project/browser-session").length;
   expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", wait_lost: true })).status === 204,
     "the server could not drop the change wait");
-  await until(() => switchedTab.text(".recovery-banner").includes("Reconnecting"), "the tab never lost its change wait");
+  await until(() => switchedTab.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting")),
+    "the tab never lost its change wait");
   const checksWhileLost = buildChecks();
   await until(() => buildChecks() > checksWhileLost, "recovering on the same build did not check the build");
   expect(!switchedTab.$("#highbay-update-reload"), "recovering on the same build offered a reload");

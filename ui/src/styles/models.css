@@ -363,8 +363,13 @@
   cursor: pointer;
 }
 
-.model-segment:hover:not(:disabled) {
+.model-segment:hover:not(:disabled, [data-waiting]) {
   background: var(--hover);
+}
+
+.model-segment[data-waiting] {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .model-segment[data-state="checked"] {
@@ -372,6 +377,11 @@
   background: var(--surface);
   font-weight: 650;
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.model-segment[data-waiting][data-state="checked"] {
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .model-segment:focus-visible {
