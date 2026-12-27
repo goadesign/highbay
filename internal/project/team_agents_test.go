@@ -362,13 +362,55 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	assert.Empty(t, fakes.core.kills, "reopening a project ends no running worker")
 }
 
-// TestStartAgentsReplacesWhatIsLeftOfARole checks that an ended agent's
-// terminal is removed before the role starts again, and that a terminal the
-// user attached is only relabeled, never ended.
+// TestStartAgentsSavesChoicesOnlyForAdmittedRoles gives the Builder to a
+// session that appears after the Architect starts in the same request.
+func TestStartAgentsSavesChoicesOnlyForAdmittedRoles(t *testing.T) {
+	server, fakes := teamServer(t)
+	buildTeam(t, server)
+	user := userContext(server.state)
+	claude := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}
+	codex := &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}
+	require.NoError(t, server.saveChoices(user, map[string]*genhighbay.RoleAgentChoice{"builder": claude}))
+	record, _ := server.currentTeam()
+	oldBuilderChoice := record.SavedChoices["builder"]
+	builder := teamRole{Role: "builder", Handle: builderSlotHandle(0, record.ID)}
+	require.Contains(t, record.Agents, builder.Handle)
+	terminal := hc.Terminal{
+		Address: "concurrent-builder", State: hc.StateLive, PID: 42, Labels: roleLabels(record, builder),
+		Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
+	}
+	fakes.core.onRun = func(request hc.RunRequest) {
+		if request.Labels[labelRole] == "guide" {
+			fakes.core.add(terminal)
+		}
+	}
+
+	_, err := server.StartAgents(user, map[string]*genhighbay.RoleAgentChoice{"guide": codex, "builder": codex})
+	require.NoError(t, err)
+	require.Equal(t, 2, len(fakes.core.runs))
+	assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
+	assert.Equal(t, "test_writer", fakes.core.runs[1].Labels[labelRole])
+	assert.Empty(t, fakes.core.kills)
+	assert.Empty(t, fakes.core.removes)
+	assert.Empty(t, fakes.core.labels)
+	remaining, found := fakes.core.record(terminal.Address)
+	require.True(t, found)
+	assert.Equal(t, terminal, remaining)
+	saved, err := Open(server.state.Dir)
+	require.NoError(t, err)
+	assert.Equal(t, oldBuilderChoice, saved.Record.SavedChoices["builder"], "a skipped role keeps its preference")
+	assert.Equal(t, "codex", saved.Record.SavedChoices["guide"].Client, "the role that started saves its choice")
+	assert.NotContains(t, saved.Record.SavedChoices, "test_writer", "a default launch saves no preference")
+}
+
+// TestStartAgentsReplacesWhatIsLeftOfARole checks that a finished managed
+// record is removed and that kept terminals and idle shells lose only labels.
 func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	server, fakes := teamServer(t)
 	buildTeam(t, server)
 	record, _ := server.currentTeam()
+	builder := builderSlotHandle(0, record.ID)
+	require.Contains(t, record.Agents, builder, "the idle shell belongs to the current Builder")
 	labels := func(role string, managed bool) map[string]string {
 		labels := map[string]string{labelProject: record.ID, labelRole: role}
 		if managed {
@@ -377,9 +419,24 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 		return labels
 	}
 	fakes.core.add(hc.Terminal{Address: "old-finished", State: hc.StateFinished, Labels: labels("builder", true)})
-	fakes.core.add(hc.Terminal{
-		Address: "old-shell", State: hc.StateLive, Labels: labels("builder", true), Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
-	})
+	oldShell := hc.Terminal{
+		Address: "old-shell", State: hc.StateLive, PID: 42,
+		Labels:     roleLabels(record, teamRole{Role: "builder", Handle: builder}),
+		Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+	}
+	oldShell.Labels[labelManaged] = "true"
+	oldShell.Labels[labelAssignedChorusIdentity] = "true"
+	oldShell.Labels[labelLaunchClient] = "codex"
+	oldShell.Labels["user.workspace"] = "planning"
+	fakes.core.add(oldShell)
+	kept := []hc.Terminal{
+		{Address: "managed-kept", State: hc.StateLive, Reason: "exited", Labels: labels("builder", true)},
+		{Address: "attached-kept", State: hc.StateLive, Reason: "exited", Labels: labels("test_writer", false)},
+	}
+	for _, terminal := range kept {
+		terminal.Labels["user.workspace"] = "planning"
+		fakes.core.add(terminal)
+	}
 	fakes.core.add(hc.Terminal{
 		Address: "attached", State: hc.StateLive, Labels: labels("test_writer", false), Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
 	})
@@ -394,8 +451,18 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 
 	_, err := server.StartAgents(userContext(server.state), nil)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"old-shell"}, fakes.core.kills)
-	assert.ElementsMatch(t, []string{"old-finished", "old-shell"}, fakes.core.removes)
+	assert.Empty(t, fakes.core.kills)
+	assert.Equal(t, []string{"old-finished"}, fakes.core.removes)
+	shell, found := fakes.core.record(oldShell.Address)
+	require.True(t, found, "an idle shell remains usable")
+	oldShell.Labels = map[string]string{"user.workspace": "planning"}
+	assert.Equal(t, oldShell, shell, "release only the role labels")
+	for _, terminal := range kept {
+		pane, found := fakes.core.record(terminal.Address)
+		require.True(t, found, "the pane of an ended agent stays available")
+		terminal.Labels = map[string]string{"user.workspace": "planning"}
+		assert.Equal(t, terminal, pane)
+	}
 	attached, found := fakes.core.record("attached")
 	require.True(t, found, "a terminal the user attached keeps running")
 	assert.Equal(t, hc.StateLive, attached.State)
@@ -1183,6 +1250,21 @@ func TestFirstSkepticLaunchKeepsExactRefusal(t *testing.T) {
 				require.Empty(t, fakes.core.runs)
 				return
 			}
+			// A listener can reconnect after the first read while Highbay
+			// prepares the retry. The existing session can receive the review.
+			agentEnv := server.team.dependencies.AgentEnv
+			server.team.dependencies.AgentEnv = func(ctx context.Context, state *State) (map[string]string, error) {
+				fakes.chorus.set(func(view *genchorus.SwarmView) {
+					view.Agents = []*genchorus.Agent{{
+						Handle: skeptic.Handle, Channels: []string{channel}, WatchingOnThisServer: true,
+					}}
+				})
+				return agentEnv(ctx, state)
+			}
+			require.NoError(t, ensureSkepticForTest(server, t.Context()))
+			require.Zero(t, len(fakes.core.runs), "the retry leaves the reconnected reviewer in place")
+			server.team.dependencies.AgentEnv = agentEnv
+			fakes.chorus.set(func(view *genchorus.SwarmView) { view.Agents = nil })
 			require.NoError(t, ensureSkepticForTest(server, t.Context()))
 			require.Len(t, fakes.core.runs, 1)
 			saved, err := readCredential(server.state.AgentFile(skeptic.Handle))

@@ -10,7 +10,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/internal/hc"
 )
 
 // StartTestRepairWorker uses the Architect's client for a dependency update
@@ -51,10 +50,12 @@ func (s *Server) startRepositoryWorker(
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	for _, terminal := range terminals {
-		if hc.RoleRunning(terminal, s.team.dependencies.Shell) {
-			return nil
-		}
+	availability, err := s.liveRoleAvailability(ctx, client, role, terminals)
+	if err != nil {
+		return err
+	}
+	if availability != "stopped" {
+		return nil
 	}
 	choices, err := s.resolveChoices(ctx, []teamRole{{Role: clientRole, Handle: handle}}, nil)
 	if err != nil {
@@ -69,13 +70,12 @@ func (s *Server) startRepositoryWorker(
 		map[string]roleLaunch{role.Role: launch}, true); err != nil {
 		return err
 	}
-	if err := s.saveTeamName(ctx, record.Team); err != nil {
-		return userTeamError(err)
+	err = s.startRole(ctx, client, record, role, launch, nil, env)
+	var occupied *occupiedRoleStart
+	if errors.As(err, &occupied) {
+		return nil
 	}
-	if _, err := s.registerSlotAgent(handle, false, agentRecord{Role: role.Role, Folder: folder}); err != nil {
-		return userTeamError(stateUnavailable(ctx, "register_repository_worker", err))
-	}
-	return s.startRole(ctx, client, record, role, launch, env)
+	return err
 }
 
 // RepositoryWorkerNeedsResume uses the same terminal observation as the
