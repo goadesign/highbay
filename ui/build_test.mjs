@@ -346,7 +346,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   // and the draft keeps the choice for when the migration ends.
   const runningMigration = {
     can_stop: false, checkout_commit: adoption.repository.commit, migration_change_id: "chg-migration",
-    starting_commit: adoption.repository.commit, state: "designing", target_branch: "main",
+    module_path: "example.com/orders", starting_commit: adoption.repository.commit, state: "designing", target_branch: "main",
   };
   const besideRunning = controller.renderComposer({ migration: runningMigration, test_repair: undefined, designing: [],
     adoption: host.getAdoption() }, false).props;
@@ -511,7 +511,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const besideMigration = "You can send this draft once you stop the migration or it finishes.";
   const standaloneMigration = {
     can_stop: true, checkout_commit: adoption.repository.commit, migration_change_id: "chg-migration",
-    starting_commit: adoption.repository.commit, state: "waiting_for_baseline", target_branch: "main",
+    module_path: "example.com/orders", starting_commit: adoption.repository.commit, state: "waiting_for_baseline", target_branch: "main",
   };
   // A failed dependency or boundary check offers Retry on its card when its
   // saved request on this commit can start again: retryable is that request.
@@ -888,7 +888,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   });
   const pendingMigration = {
     migration_change_id: "chg-mig", feature_change_id: "chg-held", target_branch: "main",
-    starting_commit: commitA, checkout_commit: commitA, can_stop: true,
+    module_path: "example.com/orders", starting_commit: commitA, checkout_commit: commitA, can_stop: true,
     state: "waiting_for_baseline", recovery: recoveryChecks,
   };
   const establishedWorkspace = { adoption: undefined, migration: pendingMigration, test_repair: undefined, designing: [] };
@@ -2075,7 +2075,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, setup), heading);
   }
   const queuedOnB = { change_id: "chg-1", state: "brief_saved", action: "none", delivery: { commit: commitB, state: "queued" } };
-  const migWaiting = { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", starting_commit: commitB };
+  const migWaiting = { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", module_path: "example.com/shop", starting_commit: commitB };
   assert.equal(deliveryRowLabel(queuedOnB, depUnobserved), "Dependency check started earlier");
   assert.equal(deliveryRowLabel(queuedOnB, depUnsaved), "Dependency check result not saved");
   assert.equal(deliveryRowLabel(queuedOnB, depUnobserved, undefined, migWaiting), "Dependency check started earlier");
@@ -2168,7 +2168,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   };
   const recoveryMig = {
     migration_change_id: "chg-mig", feature_change_id: "chg-held", target_branch: "main",
-    starting_commit: commitA, checkout_commit: commitB, can_stop: true,
+    module_path: "example.com/shop", starting_commit: commitA, checkout_commit: commitB, can_stop: true,
     state: "waiting_for_baseline", recovery: recoveryFailed,
   };
   assert.equal(activeRepositoryChecks({ adoption: undefined, migration: recoveryMig }), recoveryFailed);
@@ -4934,6 +4934,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const cleanupMigration = {
     feature_change_id: "chg-feature",
     migration_change_id: "chg-migrate",
+    module_path: "example.com/orders",
     starting_commit: startCommit,
     migration_commit: migrationCommit,
     target_branch: "main",
@@ -5358,6 +5359,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(blockedDecision.includes("Retained folder for recovery."));
   assert.doesNotMatch(blockedDecision, /Continue this migration on branch|Clean up legacy code|Keep legacy code/);
 
+  const moduleChangedHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    ...checkoutPanel,
+    migration: { ...cleanupMigration, state: "module_changed" },
+  }));
+  assert.ok(moduleChangedHtml.includes("Module changed"));
+  assert.ok(moduleChangedHtml.includes(
+    "This migration is for <code>example.com/orders</code>. Restore that module in the original repository on <code>main</code> to continue.",
+  ));
+  assert.ok(moduleChangedHtml.includes("Check again"));
+  assert.ok(moduleChangedHtml.includes("Review files"));
+  assert.doesNotMatch(moduleChangedHtml, /Continue this migration on branch|Approve and apply cleanup|wait for checks|another module/i);
+
   // The Requests and designs row label reflects migration state on the held feature.
   assert.equal(
     deliveryRowLabel(
@@ -5604,7 +5617,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // An older held request offers the check on the newer passing commit.
   // Checking it does not offer to start the migration or send the request.
   const queuedMigration = {
-    state: "waiting_for_baseline", feature_change_id: "chg-feature", starting_commit: startCommit, target_branch: "main",
+    state: "waiting_for_baseline", feature_change_id: "chg-feature", module_path: "example.com/orders",
+    starting_commit: startCommit, target_branch: "main",
     checkout_commit: startCommit,
   };
   const heldCheckBrief = { ...checkedCommit.brief, delivery: { ...briefStageProps.brief.delivery, commit: startCommit } };
@@ -6789,7 +6803,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const held = renderToStaticMarkup(WorkspaceBriefStage({
     ...briefStageProps, workspaceAdoption: kept.workspaceAdoption,
     brief: { ...briefStageProps.brief, action: "none", delivery: { ...briefStageProps.brief.delivery, commit: migrationCommit } },
-    migration: { state: "designing", feature_change_id: "chg-feature", migration_change_id: "chg-migration", starting_commit: migrationCommit },
+    migration: { state: "designing", feature_change_id: "chg-feature", migration_change_id: "chg-migration", module_path: "example.com/orders", starting_commit: migrationCommit },
   }));
   assert.match(held, /Open migration/);
   assert.doesNotMatch(held, /Waiting for the repository checks/);
@@ -6846,6 +6860,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const repairedCommit = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
   const restartMigration = {
     feature_change_id: "chg-feature",
+    module_path: "example.com/orders",
     starting_commit: startCommit,
     checkout_commit: repairedCommit,
     target_branch: "main",
@@ -7062,6 +7077,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // Baseline-failed migration copy aligns across the Requests and designs row and the migration card.
   const waitingMigration = {
     feature_change_id: "chg-feature",
+    module_path: "example.com/orders",
     starting_commit: startCommit,
     checkout_commit: startCommit,
     target_branch: "main",
@@ -7437,6 +7453,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       },
       migration: {
         feature_change_id: "chg-feature",
+        module_path: "example.com/orders",
         starting_commit: startCommit,
         target_branch: "main",
         state: "retry_architect",
@@ -7959,14 +7976,16 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const recoveryMigration = {
     migration_change_id: "chg-mig", feature_change_id: "chg-held", target_branch: "main",
-    starting_commit: startCommit, checkout_commit: cleanupCommitA, can_stop: true,
+    module_path: "example.com/orders", starting_commit: startCommit, checkout_commit: cleanupCommitA, can_stop: true,
     state: "waiting_for_baseline", recovery: failedRecovery,
   };
   for (const [label, ws, expected] of [
     ["first-use migration holds composer", { adoption: firstUseOnMigration, migration: recoveryMigration }, true],
+    ["first-use module_changed holds composer", { adoption: firstUseOnMigration, migration: { ...recoveryMigration, state: "module_changed", recovery: undefined } }, true],
     ["landed cleanup migration holds composer", { adoption: undefined, migration: cleanupMigration }, true],
     ["designing migration holds composer", { adoption: undefined, migration: { ...recoveryMigration, state: "designing" } }, true],
     ["post-merge unframed pending migration releases composer", { adoption: undefined, migration: recoveryMigration }, false],
+    ["post-merge unframed module_changed releases composer", { adoption: undefined, migration: { ...recoveryMigration, state: "module_changed", recovery: undefined } }, false],
   ]) {
     assert.equal(migrationHoldsComposer(ws), expected, label);
   }
@@ -7990,23 +8009,47 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(recoveryFailedHtml, /Prepare a fix|Needs fresh check|Waiting for cleanup|Existing Go repository/);
   recoveryCtrl.reconcileWorkspace(activeRepositoryChecks({ adoption: undefined, migration: recoveryMigration }), undefined, undefined);
   assert.notEqual(recoveryCtrl.state.baselinePreview, null, "reconcile preserves active migration recovery preview");
-  // Once migration checks pass after merge, recovery is absent and migration
-  // state (restart with checkout_commit, or ready with feature_commit) drives
-  // the feature's Start with no Send or competing action.
+  // Once migration checks pass after merge, recovery stays with send_request
+  // as evidence (passing baseline, output, and any newly scanned service
+  // boundary exceptions) while the card's Start (restart or ready) stays the
+  // only action, never offering Send, import choices, or test repair.
+  const passedRecovery = {
+    repository: { ...firstUseOnMigration.repository, class: "goa_golden_path", commit: cleanupCommitA, module_path: "example.com/orders" },
+    baseline: { op_id: modOp, commit: cleanupCommitA, module_path: "example.com/orders", state: "passed" },
+    next_action: "send_request",
+  };
+  const passedRestartRecovery = {
+    ...passedRecovery,
+    service_imports: {
+      total: 2,
+      groups: [{ policy: "Cross-service internal imports", file: "internal/orders/client.go", count: 2 }],
+      migration: { type: "available", value: {} },
+    },
+  };
   const postMergeRestart = {
-    ...recoveryMigration, state: "restart", checkout_commit: cleanupCommitA, recovery: undefined,
+    ...recoveryMigration, state: "restart", checkout_commit: cleanupCommitA, recovery: passedRestartRecovery,
+  };
+  const postMergeReady = {
+    ...recoveryMigration, state: "ready", feature_commit: cleanupCommitA, recovery: passedRecovery,
   };
   recoveryCtrl.reconcileWorkspace(activeRepositoryChecks({ adoption: undefined, migration: postMergeRestart }), undefined, undefined);
-  assert.equal(recoveryCtrl.state.baselinePreview, null, "reconcile clears failed preview once recovery clears");
+  assert.equal(recoveryCtrl.state.baselinePreview, null, "reconcile clears failed preview once passing recovery replaces it");
   const recoveryRestartHomeHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     ...homeHeldProps, workspaceAdoption: undefined, migration: postMergeRestart, adoption: recoveryCtrl,
   }));
   assert.match(recoveryRestartHomeHtml, /Ready to restart[\s\S]*Open saved request/);
-  assert.ok(recoveryRestartHomeHtml.includes(cleanupCommitA.slice(0, 7)));
-  assert.doesNotMatch(recoveryRestartHomeHtml, /Migration checks|>Ready<|Send to Architect|Prepare a fix/);
-  for (const [label, mig, expectedHeading, expectedButton] of [
-    ["post-merge restart with recovery absent", postMergeRestart, /Restart migration on the passing commit/, "Restart migration"],
-    ["post-merge ready with recovery absent", { ...recoveryMigration, state: "ready", feature_commit: cleanupCommitA, recovery: undefined }, /No migration needed — ready to start your request/, "Start designing"],
+  assert.match(recoveryRestartHomeHtml, /Migration checks[\s\S]*Service boundary exceptions[\s\S]*2 exceptions in commit/);
+  assert.match(recoveryRestartHomeHtml, /Review affected files[\s\S]*View check output[\s\S]*internal\/orders\/client\.go/);
+  assert.doesNotMatch(recoveryRestartHomeHtml, />Ready<|Send to Architect|Prepare a fix|Keep and start design|Fix imports first|reviewed/i);
+  const recoveryReadyHomeHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+    ...homeHeldProps, workspaceAdoption: undefined, migration: postMergeReady, adoption: recoveryCtrl,
+  }));
+  assert.match(recoveryReadyHomeHtml, /Ready for feature[\s\S]*Open saved request/);
+  assert.match(recoveryReadyHomeHtml, /Migration checks[\s\S]*Passed[\s\S]*View check output/);
+  assert.doesNotMatch(recoveryReadyHomeHtml, />Ready<|Send to Architect|Prepare a fix|Keep and start design|Fix imports first/);
+  for (const [label, mig, expectedHeading, expectedButton, findingsBeforeButton] of [
+    ["post-merge restart with passing recovery + service imports", postMergeRestart, /Restart migration on the passing commit/, "Restart migration", true],
+    ["post-merge ready with passing recovery", postMergeReady, /No migration needed — ready to start your request/, "Start designing", false],
   ]) {
     const startCalls = [];
     const stage = WorkspaceBriefStage({
@@ -8022,15 +8065,62 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const html = renderToStaticMarkup(stage);
     assert.match(html, expectedHeading, label);
     assert.ok(html.includes(cleanupCommitA.slice(0, 7)), `${label}: names passing commit`);
-    assert.doesNotMatch(html, /Send to Architect|Prepare a fix|Migration checks/, label);
+    assert.ok(html.includes("View check output"), `${label}: keeps passing baseline output action`);
+    if (findingsBeforeButton) {
+      assert.match(html, /Service boundary exceptions[\s\S]*Review affected files[\s\S]*internal\/orders\/client\.go/, label);
+      assert.match(html, /separate migration to cover these findings on this commit without accepting any exceptions/, label);
+      const findingsPos = html.indexOf("Service boundary exceptions");
+      const restartPos = html.indexOf("Restart migration</span></button>");
+      assert.ok(findingsPos > 0 && restartPos > findingsPos,
+        `${label}: shows new boundary exceptions and source before Restart migration`);
+      assert.doesNotMatch(html, /reviewed|\bkept\b/i, `${label}: never calls newly scanned imports reviewed or kept`);
+    } else {
+      const startPos = html.indexOf("Start designing</span></button>");
+      const checksPos = html.indexOf("Migration checks");
+      assert.ok(startPos > 0 && checksPos > startPos,
+        `${label}: leads with Start designing above passing baseline evidence`);
+    }
+    assert.doesNotMatch(html, />Ready<|Send to Architect|Prepare a fix|Keep and start design|Fix imports first/, label);
     assert.equal(stage.props.startSavedLabel, expectedButton, label);
     stage.props.onStartSaved();
     assertStartCall(startCalls.pop(), "chg-held", cleanupCommitA, undefined, undefined, "start");
   }
 
-  for (const state of ["checkout_changed", "retry_architect", "unowned_files", "review_service_imports"]) {
+  // module_changed applies in both first use and after a landing: it names
+  // module_path and target_branch in inline code, hides unrelated checks,
+  // refuses Start, keeps the saved feature intact, and preserves standalone Stop.
+  const { recovery: _clearedRecovery, ...baseRecoveryMig } = recoveryMigration;
+  const moduleChangedMig = {
+    ...baseRecoveryMig, state: "module_changed",
+  };
+  for (const [label, wsAdoption] of [
+    ["first-use module_changed brief", { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, module_path: "example.com/other", commit: cleanupCommitA }, next_action: "run_baseline" }],
+    ["post-merge module_changed brief", undefined],
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceBriefStage({
+      ...briefStageProps,
+      workspaceAdoption: wsAdoption,
+      migration: moduleChangedMig,
+      brief: {
+        ...briefStageProps.brief, change_id: "chg-held", action: "none",
+        delivery: { commit: startCommit, state: "queued", planning: false, strategy: "migrate_first" },
+      },
+    }));
+    assert.match(html, /Restore the original Go module to continue/, label);
+    assert.ok(html.includes(
+      "This migration is for <code>example.com/orders</code>. Restore that module in the original repository on <code>main</code> to continue.",
+    ), label);
+    assert.ok(html.includes("Your request stays saved."), label);
+    assert.doesNotMatch(html, /Run tests now|Test this commit|Check commit|Existing Goa repository|Start designing|Restart migration|was saved for commit|another module|wait for checks/i, label);
+  }
+  const typesMod = bundleModule("src/types.ts");
+  assert.equal(typesMod.isRepositoryMigration(moduleChangedMig), true, "validator accepts module_changed with module_path");
+  const { module_path: _omittedModule, ...missingModuleMig } = moduleChangedMig;
+  assert.equal(typesMod.isRepositoryMigration(missingModuleMig), false, "validator rejects migration missing required module_path");
+
+  for (const state of ["checkout_changed", "module_changed", "retry_architect", "unowned_files", "review_service_imports"]) {
     const standalone = {
-      migration_change_id: "chg-standalone", target_branch: "main",
+      migration_change_id: "chg-standalone", target_branch: "main", module_path: "example.com/orders",
       starting_commit: startCommit, checkout_commit: startCommit, can_stop: true, state,
     };
     assert.doesNotMatch(
@@ -8038,7 +8128,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       /start on the current checkout|start on the new commit|before starting again/,
       `established standalone ${state} omits impossible restart wording`,
     );
-    if (state === "checkout_changed" || state === "retry_architect") {
+    if (state === "checkout_changed" || state === "module_changed" || state === "retry_architect") {
       const html = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
         migration: standalone, disabled: false, pending: null, error: null, confirmedKey: null, established: true,
         onStopMigration: () => {}, onOpenAffectedFiles: () => {}, onStartCleanup: () => {}, onSkipCleanup: () => {},
@@ -8100,6 +8190,7 @@ test("a migration ready to plan offers Request migration plan once on Discover a
   const startCommit = "0123456789abcdef0123456789abcdef01234567";
   const standalone = {
     migration_change_id: "change-migration",
+    module_path: "example.com/orders",
     starting_commit: startCommit,
     target_branch: "main",
     checkout_commit: startCommit,
@@ -9856,7 +9947,7 @@ test("live check contact transitions update Activity once without heartbeat chur
         adoption: undefined,
         migration: {
           migration_change_id: "chg-mig", feature_change_id: "chg-1", target_branch: "main",
-          starting_commit: commit, checkout_commit: commit, can_stop: true, state: "waiting_for_baseline",
+          module_path: "example.com/orders", starting_commit: commit, checkout_commit: commit, can_stop: true, state: "waiting_for_baseline",
           recovery: depAdoption(depLive),
         },
       });
@@ -10004,7 +10095,7 @@ test("live check contact transitions update Activity once without heartbeat chur
         React.createElement("main", null,
           inBrief ? React.createElement("h1", { tabIndex: -1, "data-check-destination": "" }, "Checking design dependencies") : null,
           !mounted ? null : React.createElement(RepositoryMigrationPanel, {
-            key, migration: { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", starting_commit: commit, can_stop: false },
+            key, migration: { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", module_path: "example.com/orders", starting_commit: commit, can_stop: false },
             disabled: false, pending: null, error: null, confirmedKey: null,
             serviceCheck: { variant: "accent", label: "Checking design dependencies", action: "checking_design_dependencies", summary: "Your request stays saved.", running, onStop },
             ...migCallbacks,

@@ -217,6 +217,7 @@ export function WorkspaceAdoptionCards({
   const unconfirmedCheck = checkAdoption?.unconfirmed_check;
   const confirmation = unconfirmedCheck === undefined ? undefined : adoption.confirmationFor(unconfirmedCheck.op_id);
   const showAdoptionPanel = unconfirmedCheck === undefined && !underway && checkAdoption !== undefined &&
+    migration?.state !== "module_changed" &&
     (!recoveryOnly || migration !== undefined) &&
     !isUnblockedNewWorkspace(checkAdoption) &&
     !(migration !== undefined && migrationCheckAction === undefined && hasServiceCheck(checkAdoption)) &&
@@ -234,8 +235,10 @@ export function WorkspaceAdoptionCards({
   // The passing check's boundary review of that commit, whose affected files
   // a migration ready to plan opens.
   const boundaryAtStart = repositoryAtStart === undefined ? undefined : currentServiceImports(checkAdoption);
+  // A passing restart exposes newly scanned service boundary exceptions and
+  // their source links without offering a choice to accept them as kept.
   const standaloneImportReview = migration?.feature_change_id === undefined && migrationOffersImportReview(migration);
-  const importReview = standaloneImportReview ? currentServiceImports(checkAdoption) : undefined;
+  const importReview = standaloneImportReview || migration?.state === "restart" ? currentServiceImports(checkAdoption) : undefined;
   const importReviewEvidence = options?.importReviewEvidence ?? (importReview === undefined ? undefined : (
     <ServiceBoundaryReview review={importReview} continuingRequest={false}
       disabled={disabled} outputOpen={adoption.isOutputOpen(importReview.baseline.op_id)}
@@ -647,7 +650,7 @@ export function WorkspaceBriefStage({
           checkoutNamedByStage,
           openRequest,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
-          placement: canStartSaved ? "below" : "above",
+          placement: canStartSaved && !(migrationRestart && currentServiceImports(checkAdoption) !== undefined) ? "below" : "above",
         }}
         onOpenTerminal={onOpenTerminal}
         onNavigate={onNavigate}

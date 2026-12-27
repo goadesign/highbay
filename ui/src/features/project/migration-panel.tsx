@@ -142,8 +142,9 @@ export function RepositoryMigrationPanel({
   const activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : undefined;
   const restoreOriginalFolder = migration.state === "original_folder_required";
   const showCheckoutMoved = migration.state === "checkout_changed";
+  const showModuleChanged = migration.state === "module_changed";
   const retainedCleanup = activeCleanup ??
-    ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== undefined ? cleanup : undefined);
+    ((showCheckoutMoved || restoreOriginalFolder || showModuleChanged) && cleanup?.candidate !== undefined ? cleanup : undefined);
   const startShort = shortCommit(migration.starting_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
@@ -289,6 +290,19 @@ export function RepositoryMigrationPanel({
                 <code title={migration.checkout_commit}>{shortCommit(migration.checkout_commit)}</code>.
               </span>
             )}
+            <Button variant="secondary" disabled={busy} onClick={onRefresh}>
+              Check again
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+      {showModuleChanged ? (
+        <Alert variant="warning">
+          <div className="repair-alert-row">
+            <span>
+              This migration is for <code>{migration.module_path}</code>. Restore that module in the original repository on{" "}
+              <code>{migration.target_branch}</code> to continue.
+            </span>
             <Button variant="secondary" disabled={busy} onClick={onRefresh}>
               Check again
             </Button>

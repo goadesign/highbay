@@ -7,7 +7,7 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
   migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
 } from "../../domain/adoption";
 import { runningCheckWaitLabel } from "../../domain/check-progress";
@@ -193,8 +193,10 @@ export function BriefView({
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
   const landedMigrationReady = postMigrationReady && migration.migration_commit !== undefined;
   const migrationRestart = heldByMigration && migration.state === "restart";
+  const restartImports = migrationRestart ? currentServiceImports(adoption) : undefined;
+  const findingsBeforeRestart = migrationRestart && restartImports !== undefined;
   const migrationCheckoutChanged = heldByMigration &&
-    (migration.state === "checkout_changed" || migration.state === "original_folder_required");
+    (migration.state === "checkout_changed" || migration.state === "original_folder_required" || migration.state === "module_changed");
   const heldImportReview = heldByMigration && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = postMigrationReady ? migration.feature_commit
@@ -629,7 +631,7 @@ export function BriefView({
         {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
-        {adoptionLeads && !canStartSaved ? adoptionPanel?.(headingNamesCheckout) : null}
+        {adoptionLeads && (!canStartSaved || findingsBeforeRestart) ? adoptionPanel?.(headingNamesCheckout) : null}
         {planBlock ? (
           <div className="brief-delivery">
             <p>
@@ -703,7 +705,20 @@ export function BriefView({
               </>
             ) : migrationRestart ? (
               <p>
-                Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
+                {restartImports !== undefined ? (
+                  <>
+                    Baseline tests passed on commit <code>{currentCommitShort}</code> with {restartImports.findings.total}{" "}
+                    service boundary {restartImports.findings.total === 1 ? "exception" : "exceptions"}.
+                    Restarting starts a separate migration to cover these findings on this commit without accepting any exceptions before your request begins.
+                    Your original words and files stay saved.
+                  </>
+                ) : (
+                  <>
+                    Baseline tests passed on commit <code>{currentCommitShort}</code>.
+                    Restarting starts a separate migration on this commit to move existing behavior onto the Golden Path before your request begins.
+                    Your original words and files stay saved.
+                  </>
+                )}
               </p>
             ) : landedMigrationReady ? (
               <p>
@@ -738,7 +753,7 @@ export function BriefView({
           </div>
         ) : null}
         {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
-        {adoptionLeads && canStartSaved ? adoptionPanel?.(headingNamesCheckout) : null}
+        {adoptionLeads && canStartSaved && !findingsBeforeRestart ? adoptionPanel?.(headingNamesCheckout) : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
             onClick={(event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget)}>

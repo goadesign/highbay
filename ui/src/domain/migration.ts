@@ -235,6 +235,20 @@ export function migrationStatusSummary(
         badgeLabel: "Original folder required",
         detail: standalone ? "Restore the project folder to continue this migration." : "Your request and cleanup results are saved.",
       };
+    case "module_changed":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Module changed",
+        detail: migration.cleanup?.candidate !== undefined
+          ? standalone
+            ? "Any checked cleanup evidence remains available to inspect below."
+            : "Your request and checked cleanup evidence stay saved."
+          : standalone
+            ? migration.can_stop
+              ? "Stop this migration if you no longer want to continue it."
+              : "This migration stays saved until the original module is restored."
+            : "Your request stays saved.",
+      };
     case "ready":
       if (standalone) return { badgeVariant: "success", badgeLabel: "Complete", detail: "Migration and legacy cleanup are complete." };
       if (migration.migration_commit === undefined) {
@@ -426,6 +440,8 @@ export function migrationHeadingForBrief(
         : "Switch back to the migration branch to continue";
     case "original_folder_required":
       return "Restore the original project folder to continue";
+    case "module_changed":
+      return "Restore the original Go module to continue";
     case "cleanup": {
       const cleanup = migration.cleanup;
       if (isActiveLegacyCleanup(cleanup)) {
@@ -481,6 +497,8 @@ export function migrationRowLabel(
       return migration.migration_commit === undefined ? "Checkout changed" : "Branch moved";
     case "original_folder_required":
       return "Original folder required";
+    case "module_changed":
+      return "Module changed";
     case "stopped":
       return "Migration stopped";
     case "cleanup": {
