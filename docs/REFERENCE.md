@@ -5923,10 +5923,10 @@ review it without confirming the agreement again. Unreconciled designs return
 During first use, a new build starts only from a commit whose first-use
 checks pass when the build is saved. Otherwise the call returns
 `unprocessable` (422) and names where to go next: Discover for the
-repository checks, or **Start** on the change's page when only that Start can
-run the check or keep its imports. When the commit changes after the call
-read the checks, the call returns `conflict` (409). Adding to an open build
-and replaying an accepted request are unaffected.
+repository checks, or the change's own page when only the change's Start can
+finish the checks or review the existing imports. When the commit changes
+after the call read the checks, the call returns `conflict` (409). Adding to
+an open build and replaying an accepted request are unaffected.
 
 <a id="set_build_queue"></a>
 <a id="set_build_paused"></a>

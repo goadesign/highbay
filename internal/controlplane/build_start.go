@@ -22,12 +22,14 @@ import (
 // checks have not passed name where the person takes the next step. Discover
 // takes the repository checks' own steps. Only a request's Start runs the
 // committed design or keeps the imports its check found, so for those steps
-// a change agreed on an earlier commit is started on its own page.
+// a change agreed on an earlier commit sends the person to its own page.
 const (
 	firstUseBuildInDiscover = "This commit hasn't passed the project checks. " +
 		"Open Discover for the next step, then try the build again."
-	firstUseBuildOnTheChange = "This commit hasn't passed the project checks. " +
-		"Open the change and choose Start to check it, then try the build again."
+	firstUseBuildChecksOnTheChange = "This commit hasn't passed the project checks. " +
+		"Open the change to finish them, then try the build again."
+	firstUseBuildImportsOnTheChange = "This commit hasn't passed the project checks. " +
+		"Open the change to review the existing imports, then try the build again."
 )
 
 // defaultBuildStartTimeout bounds opening and refreshing one copy and one
@@ -420,16 +422,20 @@ func (c *ControlPlane) admitFirstUseBuild(reading adoptionReading, base, changeI
 	if err != nil || adoptionReady(current.adoption) {
 		return err
 	}
-	switch checkoutSetupStep(current.adoption) {
+	switch step := checkoutSetupStep(current.adoption); step {
 	case "check_design_dependencies", "retry_design_dependencies",
 		"prepare_service_imports", "retry_service_imports", "review_service_imports":
 		brief, found, err := c.cards.loadBrief(changeID)
 		if err != nil {
 			return err
 		}
-		if found && c.cardStartAction(brief, current) == "start" {
-			return genhighbay.MakeUnprocessable(errors.New(firstUseBuildOnTheChange))
+		if !found || c.cardStartAction(brief, current) != "start" {
+			break
 		}
+		if step == "review_service_imports" {
+			return genhighbay.MakeUnprocessable(errors.New(firstUseBuildImportsOnTheChange))
+		}
+		return genhighbay.MakeUnprocessable(errors.New(firstUseBuildChecksOnTheChange))
 	}
 	return genhighbay.MakeUnprocessable(errors.New(firstUseBuildInDiscover))
 }

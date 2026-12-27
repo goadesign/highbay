@@ -19,6 +19,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/internal/shquote"
@@ -120,20 +121,25 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 	t.Parallel()
 	type afterReadKey struct{}
 	// savePassed saves passing first-use checks for target, with scan as the
-	// service-import outcome.
-	savePassed := func(t *testing.T, cp *ControlPlane, target adoptionTarget, scan importScanOutcome) {
+	// service-import outcome and findings as the imports it found.
+	savePassed := func(
+		t *testing.T, cp *ControlPlane, target adoptionTarget, scan importScanOutcome,
+		findings []importguard.SourceFinding,
+	) {
 		t.Helper()
 		opID := newOperationID()
 		dir := filepath.Join(cp.checkWorkDir, opID)
 		require.NoError(t, os.MkdirAll(dir, 0o700))
-		require.NoError(t, (serviceImportScan{Outcome: scan}).save(openTestEvidenceRoot(t, dir)))
+		require.NoError(t, (serviceImportScan{Outcome: scan, Findings: findings}).save(openTestEvidenceRoot(t, dir)))
+		review, err := serviceImportSummary(findings)
+		require.NoError(t, err)
 		cp.mu.Lock()
 		defer cp.mu.Unlock()
 		require.NoError(t, cp.cards.saveAdoption(savedAdoption{
 			Baseline: &genhighbay.BaselineCheck{
 				OpID: opID, Commit: target.Commit, ModulePath: target.Module, State: "passed",
 			},
-			BaselineTarget: target, ImportScan: scan,
+			BaselineTarget: target, ImportScan: scan, ServiceImports: review,
 			Dependencies: &adoptionDependencies{
 				Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed",
 			},
@@ -142,8 +148,10 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		// scan is the import outcome of the checks saved for the new commit,
-		// or "" when Highbay has not checked it.
-		scan importScanOutcome
+		// or "" when Highbay has not checked it, and findings the imports
+		// that check found.
+		scan     importScanOutcome
+		findings []importguard.SourceFinding
 		// afterRead changes the project once the start has read its checks.
 		afterRead func(t *testing.T, repo string)
 		// beforeSave changes the project after the start read its base,
@@ -161,7 +169,18 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 		},
 		{
 			name: "import check due", scan: needsDesignInventory, refusal: "unprocessable",
-			message: firstUseBuildOnTheChange, step: "prepare_service_imports", page: "start",
+			message: firstUseBuildChecksOnTheChange, step: "prepare_service_imports", page: "start",
+		},
+		{
+			name: "imports to review", scan: importsChecked,
+			findings: []importguard.SourceFinding{{
+				SourceIssue: importguard.SourceIssue{
+					Rule: importguard.RuleOtherService, Service: "alpha", File: "services/alpha/alpha.go",
+				},
+				Message: "imports another service's package",
+			}},
+			refusal: "unprocessable", message: firstUseBuildImportsOnTheChange,
+			step: "review_service_imports", page: "start",
 		},
 		{
 			name: "check failed before the save", scan: importsChecked,
@@ -174,7 +193,7 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 				saved.Dependencies.Message = "go mod download failed"
 				require.NoError(t, cp.cards.saveAdoption(saved))
 			},
-			refusal: "unprocessable", message: firstUseBuildOnTheChange,
+			refusal: "unprocessable", message: firstUseBuildChecksOnTheChange,
 			step: "retry_design_dependencies", page: "start",
 		},
 		{
@@ -208,7 +227,7 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 			user := asCaller(studioOwner, CallerUser)
 			_, c0, err := cp.inspectAdoption(user)
 			require.NoError(t, err)
-			savePassed(t, cp, c0, importsChecked)
+			savePassed(t, cp, c0, importsChecked, nil)
 			brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
 				Progress: "start", SubmissionKey: "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d", Commit: c0.Commit,
 				Brief: "Add an alpha report.", Attachments: []*genhighbay.TeamMessageAttachment{},
@@ -221,7 +240,7 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 			_, c1, err := cp.inspectAdoption(user)
 			require.NoError(t, err)
 			if tc.scan != "" {
-				savePassed(t, cp, c1, tc.scan)
+				savePassed(t, cp, c1, tc.scan, tc.findings)
 			}
 			start := user
 			if tc.afterRead != nil {
