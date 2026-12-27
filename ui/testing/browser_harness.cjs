@@ -3356,8 +3356,6 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // Agents toggle unobstructed. Reuses the existing tab and overview gates.
   for (const phase of ["fresh", "reload"]) {
     await fixtureControl("act", { key: "offer-addition" }, `offer waiting change for ${phase}`);
-    await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: `phone-held-${phase}` } },
-      `publish waiting change for ${phase}`);
     await setViewport(tab, 320, 844, true);
     if (phase === "fresh") await navigate(tab, input.origin + "/views?view=build");
     else await tab.dt.send("Page.reload", { ignoreCache: true }, tab.sessionId);
@@ -3370,11 +3368,15 @@ async function runWorkingCopyReviewScenario(dt, input) {
     await pressEnter(tab);
     await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`,
       `Phone ${phase} Set aside did not open confirmation`);
-    await gateRequest(overview, "reply", unavailable);
-    await gateRequest("GET /change-updates", "reply", unavailable);
+    const setAsideKey = "POST /build/set-aside";
+    await gateRequest(setAsideKey, "hold");
     try {
       await evaluate(tab, `(${confirmSetAside}).focus(), true`);
       await pressEnter(tab);
+      await gateRequest(setAsideKey, "wait-held");
+      await gateRequest(overview, "reply", unavailable);
+      await gateRequest("GET /change-updates", "reply", unavailable);
+      await gateRequest(setAsideKey, "release");
       await wait(`!(${dialogOpen}) && Boolean(document.querySelector('.recovery-banner[data-tone="reconnecting"]')) &&
         Boolean(document.querySelector('.set-aside-notice')?.textContent.includes('The page hasn’t caught up yet.'))`,
         `Phone ${phase} held read did not show both Reconnecting banner and persistent Set aside card`);
@@ -3416,6 +3418,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
         }
       }
     } finally {
+      await gateRequest(setAsideKey, "release");
       await gateRequest(overview, "release");
     }
     await returnToBuildTab();

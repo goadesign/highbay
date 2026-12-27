@@ -77,7 +77,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
   scrollbar-gutter: auto;
 }
 
-#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar {
+#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar > .workspace-bar {
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -145,7 +145,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
     scrollbar-gutter: auto;
   }
 
-  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar {
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar > .workspace-bar {
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable;
