@@ -3902,6 +3902,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       translate: none;
       justify-items: stretch;
     }
+    .workspace-toasts:has(> .set-aside-notice) {
+      inset-block-end: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + 12px);
+      translate: 0 max(0px, calc(var(--topbar-h) + var(--s2) + var(--workspace-activity-h) + var(--workspace-dock-h) + 12px + 100% - 100dvh));
+    }
     .set-aside-notice {
       inline-size: auto;
       padding: 10px 12px 10px 16px;
@@ -131446,7 +131450,7 @@ children: "Set aside"
 )
 ] }),
 children: selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
-notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { role: "alert", children: notice }),
+notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Alert, { variant: "warning", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { children: notice }) }),
 closeOnly ? unconfirmed ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { children: problem?.kind === "refused" && !offered ? "This option is no longer available. Close this dialog and review the request again." : "Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("p", { children: [
 "You can resume this request under Set aside in ",

@@ -2,7 +2,7 @@
 // build, states the consequence and stays open until the press settles.
 import React, { useLayoutEffect, useRef } from "react";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
-import { Button, ModalDialog } from "../../ui";
+import { Alert, Button, ModalDialog } from "../../ui";
 import {
   currentSetAsideOrigin, focusLeftPage, setAsideOrigin, setAsideRowFocus, setAsideRowLeft, type SetAsideOrigin,
 } from "./build-row-focus";
@@ -60,10 +60,11 @@ export type SetAsideOutcome =
 // After the press it stays open until the action settles, so no click meant
 // for the page lands there meanwhile: Set aside keeps focus and reads busy,
 // and Close, Escape or a press outside only stop waiting, they cancel nothing.
-// A refusal stays here, and Set aside returns only when a read after the
-// reply still offers the same action. A lost reply offers only Close and says
-// where to check: the press may still land, so nothing here can keep the
-// request or send it again; a new confirmation starts from the request's row.
+// A refusal stays here as a warning, and Set aside returns only when a read
+// after the reply still offers the same action. A lost reply offers only
+// Close and warns where to check: the press may still land, so nothing here
+// can keep the request or send it again; a new confirmation starts from the
+// request's row.
 // Once only Close is left, the heading names what happened instead of asking.
 // The page's Set aside controller owns the press: it closes this confirmation
 // when the press, or a later read, shows the request set aside.
@@ -146,7 +147,7 @@ export function SetAsideDialog({ selection, outcome, rows, availability, home, o
         onClick={confirm}>Set aside</Button>
     </div>}>
     {selection === undefined ? null : <>
-      {notice === undefined ? null : <p role="alert">{notice}</p>}
+      {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}
       {closeOnly ? (unconfirmed ? null : <p>{problem?.kind === "refused" && !offered
         ? "This option is no longer available. Close this dialog and review the request again."
         : "Close this dialog and review the request again."}</p>)

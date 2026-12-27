@@ -1440,7 +1440,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(rows.waitingAgreements[0].detail, "Ready to add. Before approval, include this fix or set it aside.");
       assert.deepEqual(structuredClone(rows.waitingAgreements[0].address), structuredClone(address));
       waitingBuildActions(workspace, false, action => sent.push(action)).addWaiting.run();
-      await rows.waitingAgreements[0].setAside.confirm(() => true);
+      await rows.waitingAgreements[0].setAside.confirm({ title });
       assert.deepEqual(structuredClone(sent), [
         { operation: "add_to_build", payload: { agreements: ready, base: { kind: "current_target", target_id: "current-build" } } },
         { operation: "set_aside_change", payload: { agreement, from: { kind: "waiting" } } },
@@ -7706,6 +7706,9 @@ test("Set aside asks one fixed question about the request it names once, and an 
     const buttons = () => Array.from(dialog().querySelectorAll("button"), (button) => button.textContent.trim());
     const setAsideButton = () => Array.from(dialog().querySelectorAll("button")).at(-1);
     const alert = () => dialog().querySelector('[role="alert"]')?.textContent;
+    // warned says the dialog's alert is drawn as a warning, apart from the
+    // consequence it states.
+    const warned = () => dialog().querySelector('[role="alert"]')?.matches('.ui-alert[data-variant="warning"]');
     const offered = [row(selection)];
     await show(offered, undefined);
     setAsideButton().focus();
@@ -7724,9 +7727,9 @@ test("Set aside asks one fixed question about the request it names once, and an 
     // Set aside held, and says where to check: the press may still land, so
     // nothing here keeps the request or sends it again.
     await show([], { kind: "unconfirmed" });
-    assert.deepEqual([dialog().querySelector("h2").textContent, alert(), buttons(), dialog().textContent.includes(gone),
+    assert.deepEqual([dialog().querySelector("h2").textContent, alert(), warned(), buttons(), dialog().textContent.includes(gone),
       window.document.activeElement?.id, closed],
-    ["No confirmation received", unsure, ["Close"], false, "build-set-aside-close", 0]);
+    ["No confirmation received", unsure, true, ["Close"], false, "build-set-aside-close", 0]);
     await show(offered, { kind: "unconfirmed" });
     assert.deepEqual(buttons(), ["Close"], "a read that still offers the request never offers Set aside again here");
 
@@ -7735,7 +7738,8 @@ test("Set aside asks one fixed question about the request it names once, and an 
     await show(offered, undefined);
     assert.deepEqual([alert(), buttons()], [undefined, ["Close", "Cancel", "Set aside"]], "an opening not yet pressed starts over");
     await show(offered, { kind: "refused", message: "Review the current Build first.", reread: true });
-    assert.deepEqual([alert(), buttons()], ["Review the current Build first.", ["Close", "Cancel", "Set aside"]]);
+    assert.deepEqual([alert(), warned(), buttons()], ["Review the current Build first.", true, ["Close", "Cancel", "Set aside"]],
+      "a refusal reads as a warning above the consequence and Set aside");
     await React.act(() => setAsideButton().click());
     assert.equal(presses.length, 2, "the explicit second press sends the action again");
     await show(offered, { kind: "refused", message: "Review the current Build first.", reread: false });

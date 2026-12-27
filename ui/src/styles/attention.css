@@ -508,6 +508,17 @@
     justify-items: stretch;
   }
 
+  /* An arrival tucks itself away, but a Set aside card stays until Dismiss,
+     so while one shows the notices rise above the Agents box and the open
+     Agents sheet, from the heights they publish (activity-panel.tsx,
+     dock.tsx): both stay in reach, whatever the box holds. A short window
+     stops them just under the top bar, as wider windows do. */
+  .workspace-toasts:has(> .set-aside-notice) {
+    inset-block-end: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + 12px);
+    translate: 0 max(0px, calc(var(--topbar-h) + var(--s2) + var(--workspace-activity-h) +
+      var(--workspace-dock-h) + 12px + 100% - 100dvh));
+  }
+
   .set-aside-notice {
     inline-size: auto;
     padding: 10px 12px 10px 16px;
