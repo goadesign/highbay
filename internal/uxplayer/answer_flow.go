@@ -77,19 +77,18 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	// Wait for the owner to accept the boundary check for the design-only
-	// commit before the Architect asks Highbay to refresh Story.
+	// Wait for the person's Start in the browser and the checks it
+	// authorizes before the Architect asks Highbay to refresh Story. A check
+	// that fails ends the scenario with its own message.
 	if view.Adoption == nil {
 		return errors.New("answer scenario is missing repository readiness")
 	}
-	switch view.Adoption.NextAction {
-	case "prepare_service_imports", "checking_service_imports":
+	switch next := view.Adoption.NextAction; {
+	case next == "send_request":
+	case slices.Contains(startCheckSteps, next):
 		return errAwaitInput
-	case "retry_service_imports":
-		return errors.New(view.Adoption.ImportCheckFailure.Message)
-	case "send_request":
 	default:
-		return fmt.Errorf("answer scenario cannot start design while %s", view.Adoption.NextAction)
+		return startCheckFailure(view.Adoption)
 	}
 	// Like a real Architect, open the started request before asking Highbay
 	// to check the draft, so while the check runs the reader sees the
