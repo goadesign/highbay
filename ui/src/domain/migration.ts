@@ -2,7 +2,7 @@
 // owner-approved isolated legacy cleanup on Discover.
 import type {
   LegacyCleanup, LegacyCleanupCandidate, RepositoryMigration, TestRepair,
-  VerificationRun, WorkspaceChange,
+  VerificationRun, WorkspaceChange, WorkspaceOverview,
 } from "../types";
 import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
 import { repairRowLabel, type ReviewReadFailure } from "./test-repair";
@@ -102,6 +102,22 @@ export function canDiscardLegacyCleanup(cleanup: LegacyCleanup): boolean {
     cleanup.state !== "discarding" && cleanup.state !== "discarded";
 }
 
+// migrationHoldsComposer reports whether an active migration holds the Work
+// new-request composer: during first use (adoption present), while a migration
+// is actively designing, or after a migration has landed for legacy cleanup.
+// After another change merges (adoption absent) and an unframed migration sits
+// pending, Work keeps the normal established composer for unrelated requests.
+export function migrationHoldsComposer(
+  workspace: Pick<WorkspaceOverview, "adoption" | "migration">,
+): boolean {
+  const migration = workspace.migration;
+  if (migration === undefined) return false;
+  return workspace.adoption !== undefined ||
+    migration.migration_commit !== undefined ||
+    migration.state === "cleanup" ||
+    migration.state === "designing";
+}
+
 // migrationOffersImportReview reports whether the server offers choices for this saved migration.
 export function migrationOffersImportReview(migration: RepositoryMigration | undefined): boolean {
   return migration?.state === "review_service_imports" || migration?.state === "unowned_files";
@@ -109,9 +125,13 @@ export function migrationOffersImportReview(migration: RepositoryMigration | und
 
 // migrationStatusSummary pairs each migration action with its evidence. The
 // current failed check can be newer than the checkout expected by the migration.
+// established is true once the project's first change has merged (no first-use
+// adoption remains), so standalone migration copy never suggests starting a new
+// migration on the moved checkout.
 export function migrationStatusSummary(
   migration: RepositoryMigration,
   failedBaselineCommit?: string,
+  established = false,
 ): MigrationStatusSummary {
   const startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit;
   const checkedShort = shortCommit(failedBaselineCommit ?? migration.checkout_commit);
@@ -148,7 +168,7 @@ export function migrationStatusSummary(
         badgeLabel: "Ready to plan",
         detail: "The Architect drafts a plan for your review before any code changes." +
           (standalone ? "" : " Your feature stays queued.") +
-          (migration.can_stop ? " Stopping returns to the opening choices and keeps the check results." : ""),
+          (migration.can_stop ? (established ? " Stopping withdraws this migration and keeps the check results." : " Stopping returns to the opening choices and keeps the check results.") : ""),
       };
     case "retry_architect":
       return {
@@ -160,7 +180,10 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "warning",
         badgeLabel: "Files need a service",
-        detail: standalone ? "Some Go files are outside every service in your design. Give each file a service or remove it, then commit. Stop this migration to start on the new commit."
+        detail: standalone
+          ? established
+            ? "Some Go files are outside every service in your design. Give each file a service or remove it, or stop this migration."
+            : "Some Go files are outside every service in your design. Give each file a service or remove it, then commit. Stop this migration to start on the new commit."
           : "Tests passed, but some Go files are outside every service in your design, so the migration can't start. Your request stays saved. Give each file a service or delete it, then commit, or leave the existing exceptions as is.",
       };
     case "review_service_imports":
@@ -168,7 +191,8 @@ export function migrationStatusSummary(
         badgeVariant: "warning",
         badgeLabel: "Review boundaries",
         detail: `Baseline tests passed on commit ${checkedShort}. ${standalone
-          ? "Stop this migration and review the current imports before starting again." : "Review the existing imports to continue."}`,
+          ? established ? "Stop this migration if you no longer want to continue it." : "Stop this migration and review the current imports before starting again."
+          : "Review the existing imports to continue."}`,
       };
     case "restart":
       return {
@@ -189,22 +213,41 @@ export function migrationStatusSummary(
         badgeLabel: "Legacy cleanup",
         detail: `The Golden Path migration landed${migrationShort === undefined ? "" : ` at commit ${migrationShort}`} on ${migration.target_branch}. Review legacy files for cleanup, or keep them${standalone ? "" : " and start your queued feature"}.`,
       };
-    case "checkout_changed":
+    case "checkout_changed": {
+      const unframedQueuedFeature = !standalone && migration.migration_commit === undefined;
       return {
         badgeVariant: "warning",
-        badgeLabel: "Branch moved",
+        badgeLabel: unframedQueuedFeature ? "Checkout changed" : "Branch moved",
         detail: migration.cleanup?.candidate !== undefined
           ? "Your repository checkout moved away from the commit recorded for this migration. Any checked cleanup evidence remains available to inspect below."
           : migration.migration_commit === undefined
-            ? standalone ? "Switch to the checked branch and commit, or stop this migration and start on the current checkout."
-              : "Your request stays saved while you are on another branch."
+            ? standalone
+              ? established
+                ? "Switch back to the checked branch and commit, or stop this migration."
+                : "Switch to the checked branch and commit, or stop this migration and start on the current checkout."
+              : "Your request stays saved until this checkout matches the migration’s original Go module and branch."
             : "Your repository checkout moved away from the commit recorded for this migration.",
       };
+    }
     case "original_folder_required":
       return {
         badgeVariant: "warning",
         badgeLabel: "Original folder required",
         detail: standalone ? "Restore the project folder to continue this migration." : "Your request and cleanup results are saved.",
+      };
+    case "module_changed":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Module changed",
+        detail: migration.cleanup?.candidate !== undefined
+          ? standalone
+            ? "Any checked cleanup evidence remains available to inspect below."
+            : "Your request and checked cleanup evidence stay saved."
+          : standalone
+            ? migration.can_stop
+              ? "Stop this migration if you no longer want to continue it."
+              : "This migration stays saved until the original module is restored."
+            : "Your request stays saved.",
       };
     case "ready":
       if (standalone) return { badgeVariant: "success", badgeLabel: "Complete", detail: "Migration and legacy cleanup are complete." };
@@ -392,9 +435,13 @@ export function migrationHeadingForBrief(
     case "designing":
       return "Migrating existing system to Golden Path first";
     case "checkout_changed":
-      return "Switch back to the migration branch to continue";
+      return migration.migration_commit === undefined
+        ? "Return to the migration checkout to continue"
+        : "Switch back to the migration branch to continue";
     case "original_folder_required":
       return "Restore the original project folder to continue";
+    case "module_changed":
+      return "Restore the original Go module to continue";
     case "cleanup": {
       const cleanup = migration.cleanup;
       if (isActiveLegacyCleanup(cleanup)) {
@@ -447,9 +494,11 @@ export function migrationRowLabel(
     case "designing":
       return "Migrating first";
     case "checkout_changed":
-      return "Branch moved";
+      return migration.migration_commit === undefined ? "Checkout changed" : "Branch moved";
     case "original_folder_required":
       return "Original folder required";
+    case "module_changed":
+      return "Module changed";
     case "stopped":
       return "Migration stopped";
     case "cleanup": {

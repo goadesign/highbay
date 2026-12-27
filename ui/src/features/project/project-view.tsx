@@ -205,15 +205,16 @@ export function ProjectHome({
             ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id &&
               proposal.request_revision === change.request_revision)
             : undefined;
+          const deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration);
           const rowState = change.state !== "proposal"
-            ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
-            : reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" :
-              proposalRequest === "proposal" ? "Review design" : "Design";
+            ? deliveryState ?? changeStates[change.state]
+            : deliveryState ?? (reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" :
+              proposalRequest === "proposal" ? "Review design" : "Design");
           return (
             <ProjectChangeRow
               key={change.change_id}
               change={change}
-              state={keptLabel ?? rowState}
+              state={kept !== undefined && deliveryState !== undefined ? `Kept for later · ${deliveryState}` : keptLabel ?? rowState}
               kept={kept !== undefined}
               proposalRevision={reviewIncomplete || inOpenBuild || kept !== undefined ? change.request_revision : undefined}
               review={review}

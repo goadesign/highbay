@@ -72,8 +72,7 @@ interface ProposalViewProps {
   original: React.ReactNode;
   feedback?: React.ReactNode;
   architectWork?: React.ReactNode;
-  architectSummary?: React.ReactNode;
-  updateNotice?: React.ReactNode;
+  architectSummary?: React.ReactNode; updateNotice?: React.ReactNode; commitStart?: React.ReactNode;
   receiptDrafts?: ReceiptDraftActions;
   designUpdatesAction?: React.ReactNode;
   boundary?: React.ReactNode;
@@ -119,7 +118,7 @@ interface ProposalViewProps {
 export function ProposalView({
   draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
   questionsToAnswer, deferred, original, feedback,
-  updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
+  updateNotice, commitStart, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   availability, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
@@ -656,7 +655,7 @@ export function ProposalView({
         changeID={changeID} revision={revision.request_revision} {...reviewRecovery}
         secondary={questionCard !== null || editingAnswer !== undefined} />
     )}
-    {savedReceipt === null ? updateNotice : undefined}
+    {savedReceipt === null ? updateNotice : undefined}{commitStart}
     {openEdit?.keptNewerDraft ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
