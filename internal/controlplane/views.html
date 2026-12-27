@@ -2653,20 +2653,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: var(--s2) 0;
     border-block-end: 1px solid var(--border);
   }
+  .file-review-row:has(> .file-review-kind) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--s3);
+    row-gap: var(--s1);
+  }
   .file-review-folder {
     grid-column: 1 / -1;
-  }
-  .file-review-row:has(> .file-review-kind:not([data-file-detail])) {
-    grid-template-columns: minmax(0, 1fr) auto;
+    flex: 1 0 100%;
   }
   .file-review-row:has(> .ui-link-button) {
     padding-block: 0;
   }
   .file-review-row > .ui-link-button {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--s2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: center;
+    column-gap: var(--s3);
+    row-gap: var(--s1);
     justify-self: stretch;
     min-inline-size: 0;
     min-block-size: 44px;
@@ -2675,15 +2682,26 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-decoration: none;
   }
   .file-review-details {
-    display: grid;
-    justify-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s2);
     min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .file-review-details:has(> [data-file-detail]),
+  .file-review-row > .file-review-kind[data-file-detail] {
+    flex: 1 0 100%;
   }
   .file-review-name,
   .file-review-parent {
     padding: 0;
     background: transparent;
     overflow-wrap: anywhere;
+  }
+  .file-review-name {
+    flex: 1 1 auto;
+    min-inline-size: min(100%, 10rem);
   }
   .file-review-row > .ui-link-button .file-review-name {
     text-decoration: underline;
@@ -2697,6 +2715,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .file-review-kind {
     color: var(--muted);
     font-size: .875rem;
+    line-height: 1.4;
   }
   .file-review-pager,
   .file-review-version-tabs {
