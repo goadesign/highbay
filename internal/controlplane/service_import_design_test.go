@@ -71,8 +71,9 @@ func init() {
 	require.NoError(t, err)
 	require.Equal(t, "passed", view.Adoption.Baseline.State)
 	// The tests authorize no dependency check, and without an inventory only
-	// the design can show the imports, so the person's Start comes first.
-	require.Equal(t, genhighbay.WorkspaceNextAction("check_design_dependencies"), view.Adoption.NextAction)
+	// the design can show the imports, so the person's Start comes first. The
+	// step names the design run that Start also authorizes.
+	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), view.Adoption.NextAction)
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
 	require.NoError(t, err)
 	assert.Equal(t, "person", brief.NextAction.Actor)
@@ -101,7 +102,7 @@ func init() {
 	cp.work.wait(checkWork)
 	reopened, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.WorkspaceNextAction("check_design_dependencies"), reopened.Adoption.NextAction)
+	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), reopened.Adoption.NextAction)
 	assert.Equal(t, view.Adoption.Baseline, reopened.Adoption.Baseline)
 	scan, err := readServiceImports(operationDir)
 	require.NoError(t, err)

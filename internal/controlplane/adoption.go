@@ -489,17 +489,20 @@ func (c *ControlPlane) designReadiness(
 		}
 		return state, nil
 	}
-	if result == nil || result.State != "passed" {
+	checked := result != nil && result.State == "passed"
+	if !checked {
 		switch {
 		case result != nil && result.State == "update":
 			state.Repository.DependencyFloorBlock = result.Block
 			state.NextAction = "prepare_dependency_update"
+			return state, nil
 		case result != nil && result.retriedByPerson():
 			message := result.failureMessage()
 			state.DependencyCheck = &genhighbay.DependencyCheck{
 				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &message,
 			}
 			state.NextAction = "retry_design_dependencies"
+			return state, nil
 		case result != nil && (result.State == "missing_manifest" || result.State == "unreadable_manifest"):
 			finding := repoclass.ReadinessFinding{
 				Code: "dependency_resolution", Severity: repoclass.SeverityBlocker,
@@ -514,25 +517,34 @@ func (c *ControlPlane) designReadiness(
 			state.Repository.Findings = append(state.Repository.Findings, repositoryFindingOverview(insp, target, finding))
 			state.NextAction = "resolve_findings"
 			return state, &finding
-		case result != nil && result.State == "checking", state.NextAction == "send_request":
-			state.NextAction = "check_design_dependencies"
 		}
-		// A review without a dependency result stays: its findings come from the
-		// passing baseline's scan of the committed service inventory, which runs
-		// no design code. Each Start from the review checks dependencies first.
-		return state, nil
 	}
 	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {
+		// The tests passed, but the modular services have no committed
+		// inventory, so a Start runs the design to find them, after the
+		// dependency check when that has no result yet. This one decision
+		// names the step either way, before the person consents.
 		switch {
-		case saved.Baseline.OpID == active:
+		case checked && saved.Baseline.OpID == active:
 			state.NextAction = "checking_service_imports"
 		case saved.ImportCheckFailure != nil:
+			// A Start clears the failed run and runs the design again
+			// (clearDesignCheckFailure).
 			state.NextAction = "retry_service_imports"
 			state.ImportCheckFailure = saved.ImportCheckFailure
 		default:
 			state.NextAction = "prepare_service_imports"
 		}
+		return state, nil
 	}
+	if !checked && (result != nil && result.State == "checking" || state.NextAction == "send_request") {
+		// The dependency check comes next: the tests passed, or a server stop
+		// interrupted the check a Start began before it saved a result.
+		state.NextAction = "check_design_dependencies"
+	}
+	// A review without a dependency result stays: its findings come from the
+	// passing baseline's scan of the committed service inventory, which runs
+	// no design code. Each Start from the review checks dependencies first.
 	return state, nil
 }
 

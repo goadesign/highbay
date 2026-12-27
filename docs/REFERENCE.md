@@ -1587,8 +1587,10 @@ or a check that couldn't produce a complete result remains available for a
 retry on the same commit. Without a request started on that commit, the
 result starts no other check. On a Goa commit, a pass leaves `next_action`
 `review_service_imports` when the committed service inventory already shows
-boundary findings, and `check_design_dependencies` otherwise. Either way, the
-person's Start runs the dependency check first. The check details retain the original diagnostic
+boundary findings, `prepare_service_imports` when modular service designs
+have no committed inventory, so the Start also runs the design to find the
+services, and `check_design_dependencies` otherwise. Either way, the person's
+Start runs the dependency check first. The check details retain the original diagnostic
 and link to any saved output. Before running Go tests, if the snapshot contains
 a regular committed `gen/highbay_imports.json`, Highbay scans service sources against that
 inventory (applying [shared constants](#shared-constants) eligibility), saves
