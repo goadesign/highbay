@@ -440,15 +440,16 @@ shell* when both hold:
 - Neither of the first two arguments after the program is `-c` or a
   single-dash flag group containing `c`, such as `-lic`.
 
-A shell started with such a command flag counts as running. A live terminal that
-reports no foreground program also counts as running.
+A shell started with such a command flag counts as running. By default, a live
+terminal that reports no foreground program also counts as running.
 
-When an Architect attaches from outside a terminal, Highbay also checks the
-terminal's program state. A program that is starting prevents another session
-from attaching, even when its foreground looks like an idle shell. Highbay also
-refuses the attach if it cannot interpret the terminal's state. If Herdr Core
-confirms that the program in a kept pane exited, the Architect can attach from
-an editor. Highbay clears the pane's old role labels and leaves it open.
+When you choose **Start** for an agent or attach the Architect from an editor,
+Highbay also checks Herdr Core's program state. A starting program holds the
+role even when its foreground looks like an idle shell. An unknown terminal
+state prevents a new session from taking the role. When Herdr Core confirms an
+exit, Highbay treats the program as ended even if its pane stays open. An
+Architect that attaches from an editor releases the previous pane's old role
+labels after Highbay saves the attachment.
 
 <a id="project-state-folder"></a>
 
