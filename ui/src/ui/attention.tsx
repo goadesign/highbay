@@ -1,7 +1,7 @@
 // Anchored Needs you tray (Radix Popover) and 7 s auto-tucking Arrival Toast.
 // Both consume GetWorkspace.Waiting without duplicating eligibility rules
 // or pushing down the active screen (CLS = 0, DeltaX = 0).
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
 import { describeActivitySubject, questionActivitySubject } from "../domain/activity";
 import {
@@ -18,7 +18,7 @@ import { Icon } from "./icon";
 import { isNarrowEditableFocused } from "./motion";
 import { useOpenListOrder } from "./open-list-order";
 import { Badge, Button, LinkButton } from "./primitives";
-import { WorkspaceWriteButton } from "./workspace-recovery";
+import { WorkspaceReloadContext, WorkspaceWriteButton } from "./workspace-recovery";
 import { renderProseWithMentions, RoleAvatar } from "./team-activity";
 import { WorkspaceLink } from "./workspace-bar";
 
@@ -89,6 +89,7 @@ export function NeedsYouTray({
   onRetry,
 }: NeedsYouTrayProps) {
   const portalContainer = useDialogPortalContainer();
+  const reload = useContext(WorkspaceReloadContext);
   const [bumping, setBumping] = useState(false);
   const prevCountRef = useRef<number | null>(null);
   const suppressCloseFocusRef = useRef(false);
@@ -180,8 +181,8 @@ export function NeedsYouTray({
           <div className="needs-you-tray-body">
             {reviewCount === 0 && unreadable.length === 0 ? (
               <div className="needs-you-tray-empty">
-                <strong>All caught up</strong>
-                {disconnected ? <p>Reconnect to check for new requests.</p> : null}
+                <strong>{disconnected && reload !== undefined ? "No requests in the last update" : "All caught up"}</strong>
+                {disconnected && reload === undefined ? <p>Reconnect to check for new requests.</p> : null}
               </div>
             ) : null}
             {reviewCount > 0 ? (

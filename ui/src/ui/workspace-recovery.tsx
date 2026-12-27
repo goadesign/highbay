@@ -31,10 +31,10 @@ export function WorkspaceRecoveryContent({ reconnecting, reload, noticeID, reloa
   reloadID?: string;
 }) {
   return <>
-    {reconnecting ? <>
+    {reload !== undefined ? <span id={noticeID}>{reload.message}</span> : reconnecting ? <>
       <strong>{RECONNECTING_NOTICE.heading}</strong>{" "}
       <span>{RECONNECTING_NOTICE.detail}</span>
-    </> : reload === undefined ? null : <span id={noticeID}>{reload.message}</span>}
+    </> : null}
     {reload === undefined ? null : (
       <Button id={reloadID} variant="secondary" onClick={reload.run}>Reload</Button>
     )}

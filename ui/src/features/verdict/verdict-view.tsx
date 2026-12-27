@@ -9,7 +9,7 @@ import type {
 } from "../../types";
 import {
   Badge, BuildScopeCard, Button, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, ProgressChecklist, StageLead, StageRail,
-  WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, renderMessageMarkdown,
+  WorkspaceLink, WorkspaceReloadContext, WorkspaceStage, WorkspaceWriteButton, renderMessageMarkdown,
 } from "../../ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { missingTestsNoun, verificationPassed } from "../../domain/verification";
@@ -160,7 +160,9 @@ export function VerdictView({
     "aria-disabled": review === undefined || undefined,
   };
   const preparingDestination = preparation.loading && reviewOpener === undefined;
-  const destinationStatus = offline ? "Reconnect to check the merge destination."
+  const reload = React.useContext(WorkspaceReloadContext);
+  const destinationStatus = offline
+    ? reload === undefined ? "Reconnect to check the merge destination." : "The merge destination is unavailable."
     : preparation.message ?? "The merge destination is unavailable.";
   const previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : undefined;
 
