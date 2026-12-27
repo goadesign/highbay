@@ -1152,9 +1152,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     box-shadow: none;
   }
-  .ui-button[data-variant=ghost]:hover:not(:disabled) {
+  .ui-button[data-variant=ghost]:hover:not(:disabled, :where([data-waiting], [aria-busy=true][aria-disabled=true])) {
     background: var(--hover);
     color: var(--text);
+  }
+  .ui-button[data-variant=ghost]:where([data-waiting], [aria-busy=true][aria-disabled=true]):not(:disabled) {
+    opacity: 1;
+    color: var(--faint);
   }
   .ui-button[data-variant=ghost][aria-pressed=true],
   .ui-button[data-variant=ghost][aria-pressed=true]:hover:not(:disabled) {
@@ -1203,7 +1207,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-decoration: none;
     cursor: pointer;
   }
-  .ui-link-button[data-variant=quiet]:hover:not(:disabled) {
+  .ui-link-button[data-variant=quiet]:hover:not(:disabled, [data-waiting]) {
     color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -1211,6 +1215,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-link-button[data-variant=quiet]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  .ui-link-button:where([data-waiting]):not(:disabled) {
+    opacity: 1;
+    color: var(--faint);
+    cursor: not-allowed;
+    text-decoration-color: var(--border);
   }
   .ui-link-button[data-variant=text] {
     appearance: none;
@@ -1231,7 +1241,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-underline-offset: 3px;
     cursor: pointer;
   }
-  .ui-link-button[data-variant=text]:hover:not(:disabled) {
+  .ui-link-button[data-variant=text]:hover:not(:disabled, [data-waiting]) {
     text-decoration-color: var(--accent);
   }
   .ui-popover {
@@ -1704,7 +1714,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 3px 8px 3px 10px;
     font-size: 12.5px;
   }
-  .ui-select:not(:disabled):hover {
+  .ui-select:not(:disabled, [data-waiting]):hover {
     border-color: var(--border-input);
   }
   .ui-select:focus-visible {
@@ -1716,7 +1726,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
-  .ui-select:disabled {
+  .ui-select:disabled,
+  .ui-select[data-waiting] {
     background: var(--surface-2);
     color: var(--faint);
     cursor: not-allowed;
@@ -2642,20 +2653,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: var(--s2) 0;
     border-block-end: 1px solid var(--border);
   }
+  .file-review-row:has(> .file-review-kind) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--s3);
+    row-gap: var(--s1);
+  }
   .file-review-folder {
     grid-column: 1 / -1;
-  }
-  .file-review-row:has(> .file-review-kind:not([data-file-detail])) {
-    grid-template-columns: minmax(0, 1fr) auto;
+    flex: 1 0 100%;
   }
   .file-review-row:has(> .ui-link-button) {
     padding-block: 0;
   }
   .file-review-row > .ui-link-button {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--s2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: center;
+    column-gap: var(--s3);
+    row-gap: var(--s1);
     justify-self: stretch;
     min-inline-size: 0;
     min-block-size: 44px;
@@ -2664,9 +2682,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-decoration: none;
   }
   .file-review-details {
-    display: grid;
-    justify-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s2);
     min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .file-review-details:has(> [data-file-detail]),
+  .file-review-row > .file-review-kind[data-file-detail] {
+    flex: 1 0 100%;
   }
   .file-review-name,
   .file-review-parent {
@@ -2674,18 +2699,23 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: transparent;
     overflow-wrap: anywhere;
   }
+  .file-review-name {
+    flex: 1 1 auto;
+    min-inline-size: min(100%, 10rem);
+  }
   .file-review-row > .ui-link-button .file-review-name {
     text-decoration: underline;
     text-decoration-color: var(--faint);
     text-underline-offset: 3px;
   }
-  .file-review-row > .ui-link-button:is(:hover, :focus-visible):not(:disabled) .file-review-name {
+  .file-review-row > .ui-link-button:is(:hover:not([data-waiting]), :focus-visible):not(:disabled) .file-review-name {
     text-decoration-color: currentColor;
   }
   .file-review-parent,
   .file-review-kind {
     color: var(--muted);
     font-size: .875rem;
+    line-height: 1.4;
   }
   .file-review-pager,
   .file-review-version-tabs {
@@ -40120,8 +40150,24 @@ disabled: disabled === !0 || availability === "unavailable" && !busy,
 onClick: waits ? ignorePress : onClick
 };
 }
-function LinkButton({ variant = "navigation", ...props }) {
-return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ui-link-button", type: "button", "data-variant": variant, ...props });
+function LinkButton({
+variant = "navigation",
+availability,
+disabled,
+"aria-disabled": ariaDisabled,
+onClick,
+...props
+}) {
+return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+"button",
+{
+className: "ui-link-button",
+type: "button",
+"data-variant": variant,
+...props,
+...actionControl({ availability, disabled, "aria-disabled": ariaDisabled, onClick })
+}
+);
 }
 function Badge({ variant = "default", ...props }) {
 return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ui-badge", "data-variant": variant, ...props });
@@ -47551,17 +47597,18 @@ selectedLabel,
 onValueChange,
 onCloseAutoFocus,
 disabled,
+availability = "available",
 size: size4 = "default",
 ...aria
 }) {
-let portalContainer = useDialogPortalContainer(), active = import_react11.default.useContext(DockTabActive), [open2, setOpen] = import_react11.default.useState(!1), menuOpen = active && open2, orderedOptions = useOpenListOrder(menuOpen, options, (option) => option.value), groups = /* @__PURE__ */ new Map();
+let portalContainer = useDialogPortalContainer(), active = import_react11.default.useContext(DockTabActive), [open2, setOpen] = import_react11.default.useState(!1), waiting = availability === "reconnecting", rootDisabled = disabled === !0 || availability === "unavailable" || !active, menuOpen = active && !waiting && open2, orderedOptions = useOpenListOrder(menuOpen, options, (option) => option.value), groups = /* @__PURE__ */ new Map();
 for (let option of orderedOptions) {
 let [heading, subheading] = option.group ?? [], sections = groups.get(heading) ?? /* @__PURE__ */ new Map(), items = sections.get(subheading) ?? [];
 items.push(option), sections.set(subheading, items), groups.set(heading, sections);
 }
 import_react11.default.useEffect(() => {
-active || setOpen(!1);
-}, [active]);
+(!active || waiting) && setOpen(!1);
+}, [active, waiting]);
 let selected = options.find((option) => option.value === value) ?? options[0], renderOption = (option) => /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
 dist_exports8.Item,
 {
@@ -47582,10 +47629,14 @@ return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
 dist_exports8.Root,
 {
 value: encodeValue(value),
-disabled: disabled || !active,
+disabled: rootDisabled,
 open: menuOpen,
-onOpenChange: setOpen,
-onValueChange: (next) => onValueChange(decodeValue(next)),
+onOpenChange: (next) => {
+waiting || setOpen(next);
+},
+onValueChange: (next) => {
+waiting || onValueChange(decodeValue(next));
+},
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
 dist_exports8.Trigger,
@@ -47594,6 +47645,8 @@ ref: triggerRef,
 id,
 className: "ui-select",
 "data-size": size4,
+"aria-disabled": waiting || void 0,
+"data-waiting": waiting || void 0,
 "aria-label": aria["aria-label"],
 "aria-labelledby": aria["aria-labelledby"],
 "aria-describedby": aria["aria-describedby"],
@@ -48090,7 +48143,7 @@ let localDisabled = disabled || availability === "unavailable", segmentControl =
 function changeParallelLimit(next) {
 availability === "available" && parallelBuilders?.onChange(Number(next));
 }
-let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react14.useId)(), listID = (0, import_react14.useId)(), permissionEffectID = (0, import_react14.useId)(), triggerRef = (0, import_react14.useRef)(null), customInputRef = (0, import_react14.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react14.useState)(!1), active = import_react14.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react14.useState)(null), [customDraft, setCustomDraft] = (0, import_react14.useState)(""), [activeIndex, setActiveIndex] = (0, import_react14.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
+let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react14.useId)(), listID = (0, import_react14.useId)(), permissionEffectID = (0, import_react14.useId)(), triggerRef = (0, import_react14.useRef)(null), recoverPendingFocus = useFocusOnRemoval(triggerRef), customInputRef = (0, import_react14.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react14.useState)(!1), active = import_react14.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react14.useState)(null), [customDraft, setCustomDraft] = (0, import_react14.useState)(""), [activeIndex, setActiveIndex] = (0, import_react14.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
 (0, import_react14.useEffect)(() => {
 editingCustomClient !== null && customInputRef.current?.focus();
 }, [editingCustomClient]), (0, import_react14.useEffect)(() => {
@@ -48430,7 +48483,7 @@ parallelBuilders?.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runti
 parallelBuilders.error
 ] })
 ] }),
-pendingContent
+pendingContent?.(recoverPendingFocus)
 ] });
 }
 function CheckInstalledAgentsButton({ refreshing, availability, onRefresh }) {
@@ -95765,7 +95818,7 @@ patch.content.type === "patch" ? /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(S
 
 var import_react28 = __toESM(require_react());
 var import_jsx_runtime48 = __toESM(require_jsx_runtime());
-function FileReviewRows({ label, files, disabled, onOpen }) {
+function FileReviewRows({ label, files, disabled = !1, availability, onOpen }) {
 let listID = (0, import_react28.useId)();
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("ul", { className: "file-review-rows", "aria-label": label, children: files.map((file2, index2) => {
 let parent = parentPath(file2.name), sameAsPrevious = parent !== "" && parentPath(files[index2 - 1]?.name) === parent, sameAsNext = parent !== "" && parentPath(files[index2 + 1]?.name) === parent, basename = file2.name.slice(parent.length), grouped = sameAsPrevious || sameAsNext, withDetails = file2.status !== void 0 || file2.detail !== void 0, detailsID = withDetails ? "".concat(listID, "-file-").concat(index2) : void 0, details2 = /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(import_jsx_runtime48.Fragment, { children: [
@@ -95793,6 +95846,7 @@ variant: "text",
 "aria-label": "Open ".concat(file2.name),
 "aria-describedby": detailsID,
 disabled,
+availability,
 onClick: (event) => onOpen(file2.key, event.currentTarget),
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-name", children: grouped ? basename : file2.name }),
@@ -95814,7 +95868,7 @@ range = "".concat(label[0].toUpperCase()).concat(label.slice(1), " ").concat(pos
 }
 let previousDisabled = navigation?.busy === !0 || navigation?.onPrevious === void 0, nextDisabled = navigation?.busy === !0 || navigation?.onNext === void 0, next = (0, import_react28.useRef)(null), previous = (0, import_react28.useRef)(null), pageRange = (0, import_react28.useRef)(null);
 return (0, import_react28.useLayoutEffect)(() => {
-if (navigation?.busy || navigation === void 0) return;
+if (navigation?.busy || navigation?.availability === "reconnecting" || navigation === void 0) return;
 let focused = document.activeElement;
 (previousDisabled && focused === previous.current || nextDisabled && focused === next.current) && pageRange.current?.focus({ preventScroll: !0 });
 }, [navigation, nextDisabled, previousDisabled]), /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "file-review-pager", children: [
@@ -95827,7 +95881,8 @@ Button,
 {
 ref: previous,
 variant: "secondary",
-"aria-disabled": previousDisabled,
+availability: navigation.availability,
+"aria-disabled": previousDisabled || void 0,
 tabIndex: previousDisabled ? -1 : void 0,
 onClick: () => {
 previousDisabled || navigation.onPrevious?.();
@@ -95844,7 +95899,8 @@ Button,
 {
 ref: next,
 variant: "secondary",
-"aria-disabled": nextDisabled,
+availability: navigation.availability,
+"aria-disabled": nextDisabled || void 0,
 tabIndex: nextDisabled ? -1 : void 0,
 onClick: () => {
 nextDisabled || navigation.onNext?.();
@@ -126586,8 +126642,8 @@ failure2 !== null && failure2.target.kind === "start" && matchesResolvedRole(rol
 function setModelDraftChoice(role, choice) {
 state.modelDraft = { ...state.modelDraft, [role]: choice }, state.restartFailure?.source === "models" && state.restartFailure.role === role && (state.restartFailure = null), host.render();
 }
-async function saveModelChoice(role, choice) {
-let saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role });
+async function saveModelChoice(role, choice, source) {
+let saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role, source });
 return saved && state.options?.suggested_choices[role]?.program !== choice.program && (refreshInstalledChoices(), await refreshOptions()), saved && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render()), saved;
 }
 function saveModelPermissions(role, choice, unattended) {
@@ -126595,7 +126651,7 @@ let { client, program } = choice;
 return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
 }
 async function startModelRole(role, serviceKey, choice, deliveryMessageKey) {
-if (choice !== void 0 && !await saveModelChoice(role, choice)) return;
+if (choice !== void 0 && !await saveModelChoice(role, choice, "explicit")) return;
 await applyAgentChange(
 "start_team_role",
 { role, service_key: serviceKey },
@@ -126605,7 +126661,7 @@ await applyAgentChange(
 async function restartTerminal(role, choice) {
 if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
 let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace";
-if (choice !== void 0 && !await saveModelChoice(roleKind, choice)) return;
+if (choice !== void 0 && !await saveModelChoice(roleKind, choice, "explicit")) return;
 state.restartRole = !0, state.restartingHandle = role.handle, state.restartFailure?.handle === role.handle && (state.restartFailure = null), state.modelActionFailure !== null && matchesStart(state.modelActionFailure.target, roleKind, role.service_key) && (state.modelActionFailure = null), host.render();
 let out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
 state.restartRole = !1, state.restartingHandle = null, out.ok ? (state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1), state.modelDraft[roleKind] === choice && delete state.modelDraft[roleKind]) : state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message }, host.render(), host.refresh();
@@ -128031,6 +128087,7 @@ Button,
 {
 ref: load,
 variant: "secondary",
+availability: actions.availability,
 disabled: actions.disabled,
 busy: loading,
 "data-exhausted": !hasContinuation || void 0,
@@ -128081,7 +128138,7 @@ function revealFailureRow(viewport, control) {
 let group = control.closest(".baseline-failure-group"), packageRow = group?.closest(".baseline-test-failure-list > li"), context = group?.querySelector("h5") ?? packageRow?.querySelector("h4"), visible = viewport.getBoundingClientRect(), bounds = control.getBoundingClientRect(), top = Math.max(visible.top, context?.getBoundingClientRect().bottom ?? visible.top);
 bounds.top < top ? viewport.scrollTop -= top - bounds.top : bounds.bottom > visible.bottom && (viewport.scrollTop += bounds.bottom - visible.bottom);
 }
-function BaselineFailureGroup({ root, packageLabel, rows, disabled, returned, onOpen }) {
+function BaselineFailureGroup({ root, packageLabel, rows, availability, disabled, returned, onOpen }) {
 let grouped = rows.filter(({ failure: failure2 }) => failure2.test !== root).length > 1;
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { className: "baseline-failure-group", "data-grouped": grouped || void 0, children: [
 grouped ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("h5", { children: [
@@ -128100,6 +128157,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
 LinkButton,
 {
 variant: "quiet",
+availability,
 disabled,
 "aria-label": "View ".concat(test, " in ").concat(pkg),
 onClick: (event) => onOpen(failure2, event.currentTarget),
@@ -128156,13 +128214,13 @@ reported_failure: "Reported failure",
 test_declaration: "Test declaration",
 both: "Failure and test declaration"
 }, contextLines = 6;
-function BaselineTestSourceView({ source, positions, onRetry }) {
+function BaselineTestSourceView({ source, positions, availability, disabled, onRetry }) {
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "baseline-source", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h3", { children: "Checked source" }),
 source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { role: "status", children: "Loading source from the checked commit\u2026" }) : null,
 source.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "workspace-error", role: "alert", children: source.message }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "secondary", onClick: onRetry, children: "Try again" })
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onRetry, children: "Try again" })
 ] }) : null,
 source.state !== "ready" ? null : source.result.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { children: "Highbay could not identify the exact source location in the checked commit." }) : source.result.files.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BaselineSourceFile, { file: file2, position: positions?.get(file2.path) }, file2.path))
 ] });
@@ -128240,7 +128298,8 @@ var import_react39 = __toESM(require_react());
 var import_jsx_runtime61 = __toESM(require_jsx_runtime());
 function CheckOutputLog({
 output: output2,
-disabled,
+availability,
+disabled = !1,
 onLoadMore
 }) {
 let { pages, selection, loading, error: error62, droppedBytes, nextCursor } = output2, atTest = selection?.kind === "test", cursor = atTest ? selection.failure.output_cursor : void 0;
@@ -128260,7 +128319,7 @@ formatBytes(droppedBytes),
 ] }),
 error62 === null ? null : missing ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "adoption-baseline-copy", children: "The saved check log is unavailable." }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-actions", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: error62.message }),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", disabled, onClick: onLoadMore, children: "Retry log read" })
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", availability, disabled, onClick: onLoadMore, children: "Retry log read" })
 ] }),
 loading ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { role: "status", className: "adoption-output-meta", children: "Reading saved output\u2026" }) : null
 ] });
@@ -128281,7 +128340,7 @@ heading,
 status,
 loading || error62 !== null ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "adoption-baseline-copy", children: "This check saved no output." })
 ] }),
-atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "adoption-actions check-output-pagination", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "secondary", disabled: disabled || loading, onClick: onLoadMore, children: "Load more output" }) }) : null
+atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "adoption-actions check-output-pagination", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "secondary", availability, disabled: disabled || loading, onClick: onLoadMore, children: "Load more output" }) }) : null
 ] });
 }
 function LoadedOutput({ pages, complete, loading, scrollWithinLog, heading, status }) {
@@ -129331,7 +129390,8 @@ output: output2,
 opener,
 fallbackFocus,
 baselineEvidence,
-disabled,
+availability,
+disabled = !1,
 onClose,
 onLoadMore,
 onLoadFailures,
@@ -129421,6 +129481,7 @@ LinkButton,
 hidden: showingLog,
 ref: fullLogOpener,
 variant: "text",
+availability,
 disabled,
 onClick: (event) => openFullLog(event.currentTarget),
 children: "Full check log"
@@ -129435,6 +129496,7 @@ Button,
 {
 ref: fullLogOpener,
 variant: "secondary",
+availability,
 disabled,
 onClick: (event) => openFullLog(event.currentTarget),
 children: "View saved log"
@@ -129462,13 +129524,15 @@ role: "region",
 "aria-label": title,
 className: "check-output-log",
 "data-test-evidence": selectedTest !== void 0 || void 0,
-children: selectedTest === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(CheckOutputLog, { output: output2, disabled, onLoadMore }) : /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("section", { className: "check-output-log", "aria-label": "Saved check output", children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(CheckOutputLog, { output: output2, disabled, onLoadMore }) }),
+children: selectedTest === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(CheckOutputLog, { output: output2, availability, disabled, onLoadMore }) : /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("section", { className: "check-output-log", "aria-label": "Saved check output", children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(CheckOutputLog, { output: output2, availability, disabled, onLoadMore }) }),
 output2.source === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
 BaselineTestSourceView,
 {
 source: output2.source,
 positions: testReadingPosition.current?.test?.sources,
+availability,
+disabled,
 onRetry: onReadSource
 }
 )
@@ -129484,6 +129548,7 @@ BaselineTestFailures,
 evidence: index2,
 modulePath: baselineEvidence?.modulePath,
 viewport: body,
+availability,
 disabled,
 returned,
 onLoad: onLoadFailures,
@@ -133630,7 +133695,8 @@ title,
 returnTo,
 files,
 opener,
-disabled,
+availability,
+disabled = !1,
 onClose,
 onReopen,
 onOpenFile,
@@ -133656,13 +133722,14 @@ headingRef: heading,
 onClose,
 children: files === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { role: "status", children: "A newer check replaced this review." }),
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "secondary", disabled, onClick: onReopen, children: "Return to review" })
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "secondary", availability, disabled, onClick: onReopen, children: "Return to review" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "file-review-list", ref: recoverFocus, children: [
 onOpenDiff === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 Button,
 {
 ref: recoverFocus,
 variant: "secondary",
+availability,
 disabled,
 onClick: (event) => onOpenDiff(event.currentTarget),
 children: "View full diff"
@@ -133693,6 +133760,7 @@ onNext: start + shown2.length === matches.length ? void 0 : () => setPage(page +
 FileReviewRows,
 {
 label: "Changed files",
+availability,
 disabled,
 files: shown2.map((file2) => ({
 key: file2.path,
@@ -133790,7 +133858,7 @@ let scope = selection.kind === "finding" ? [selection.selection] : [selection.op
 return JSON.stringify([selection.kind, ...scope, selection.opening]);
 }
 function AffectedFilesPane({ selection, request, actionAvailability, onClose, onRecheck }) {
-let disabled = actionAvailability !== "available", direct = selection.opening.kind === "file", [search, setSearch] = (0, import_react59.useState)({ query: "" }), [draft, setDraft] = (0, import_react59.useState)(""), [page, setPage] = (0, import_react59.useState)(), [failure2, setFailure] = (0, import_react59.useState)(), [file2, setFile] = (0, import_react59.useState)(selection.opening.kind === "file" ? selection.opening.path : void 0), body = (0, import_react59.useRef)(null), back = (0, import_react59.useRef)(null), input2 = (0, import_react59.useRef)(null), recoverList = (0, import_react59.useRef)(null), row = (0, import_react59.useRef)(null), listPosition = (0, import_react59.useRef)(0), ruleID = (0, import_react59.useId)(), loadFailure = failure2?.requested === search ? failure2.failure : void 0, stale = loadFailure !== void 0 && staleEvidence(loadFailure), loading = !direct && page?.applied !== search && loadFailure === void 0, visible = stale ? void 0 : page, searchLabel = selection.kind === "finding" ? "Find a path" : "Find a file", recovery = selection.kind === "finding" ? onRecheck : onClose, recoveryLabel = selection.kind === "finding" ? "Check again" : "Back to Discover", invalidatePage = (0, import_react59.useCallback)((error62) => {
+let direct = selection.opening.kind === "file", [search, setSearch] = (0, import_react59.useState)({ query: "" }), [draft, setDraft] = (0, import_react59.useState)(""), [page, setPage] = (0, import_react59.useState)(), [failure2, setFailure] = (0, import_react59.useState)(), [file2, setFile] = (0, import_react59.useState)(selection.opening.kind === "file" ? selection.opening.path : void 0), body = (0, import_react59.useRef)(null), back = (0, import_react59.useRef)(null), input2 = (0, import_react59.useRef)(null), recoverList = (0, import_react59.useRef)(null), row = (0, import_react59.useRef)(null), listPosition = (0, import_react59.useRef)(0), ruleID = (0, import_react59.useId)(), loadFailure = failure2?.requested === search ? failure2.failure : void 0, stale = loadFailure !== void 0 && staleEvidence(loadFailure), loading = !direct && page?.applied !== search && loadFailure === void 0, visible = stale ? void 0 : page, searchLabel = selection.kind === "finding" ? "Find a path" : "Find a file", recovery = selection.kind === "finding" ? onRecheck : onClose, recoveryLabel = selection.kind === "finding" ? "Check again" : "Back to Discover", invalidatePage = (0, import_react59.useCallback)((error62) => {
 setFailure({ requested: search, failure: error62 });
 }, [search]);
 (0, import_react59.useEffect)(() => {
@@ -133840,7 +133908,7 @@ Select2,
 {
 id: ruleID,
 "aria-label": "Rule",
-disabled,
+availability: actionAvailability,
 value: visible.applied.category ?? "all",
 options: [{ value: "all", label: "All rules" }, ...visible.value.rules.map((rule) => ({
 value: rule.category,
@@ -133854,7 +133922,7 @@ category: visible.value.rules.find((rule) => rule.category === value)?.category
 )
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("form", { className: "discover-file-search", onSubmit: (event) => {
-event.preventDefault(), disabled || apply(draft);
+event.preventDefault(), actionAvailability === "available" && apply(draft);
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
 TextInput,
@@ -133868,9 +133936,9 @@ disabled: actionAvailability === "unavailable",
 onChange: (event) => setDraft(event.target.value)
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { type: "submit", variant: "secondary", disabled, children: "Search" })
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { type: "submit", variant: "secondary", availability: actionAvailability, children: "Search" })
 ] }),
-visible !== void 0 && visible.applied.query !== "" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", disabled, onClick: () => {
+visible !== void 0 && visible.applied.query !== "" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", availability: actionAvailability, onClick: () => {
 setDraft(""), apply(""), input2.current?.focus({ preventScroll: !0 });
 }, children: "Clear search" }) : null
 ] }),
@@ -133882,7 +133950,7 @@ Button,
 {
 ref: recoverList,
 variant: "secondary",
-disabled,
+availability: actionAvailability,
 onClick: stale ? recovery : () => setSearch({ ...search }),
 children: stale ? recoveryLabel : "Try again"
 }
@@ -133904,7 +133972,8 @@ total: visible.value.total,
 matching: visible.applied.query !== "",
 unit: selection.kind === "finding" ? "path" : "file",
 navigation: visible.value.previous_cursor === void 0 && visible.value.next_cursor === void 0 ? void 0 : {
-busy: loading || disabled,
+busy: loading,
+availability: actionAvailability,
 onPrevious: visible.value.previous_cursor === void 0 ? void 0 : () => setSearch({ ...visible.applied, cursor: visible.value.previous_cursor }),
 onNext: visible.value.next_cursor === void 0 ? void 0 : () => setSearch({ ...visible.applied, cursor: visible.value.next_cursor })
 }
@@ -133916,7 +133985,8 @@ FileReviewRows,
 {
 label: selection.kind === "finding" ? "Affected paths" : "Affected files",
 files: visible.value.files,
-disabled: loading || disabled,
+disabled: loading,
+availability: actionAvailability,
 onOpen: openFile
 }
 )
@@ -133928,7 +133998,7 @@ AffectedSource,
 path: file2,
 selection,
 request,
-disabled,
+availability: actionAvailability,
 recovery,
 recoveryLabel,
 onStale: invalidatePage
@@ -133939,7 +134009,7 @@ file2
 }
 );
 }
-function AffectedSource({ path, selection, request, disabled, recovery, recoveryLabel, onStale }) {
+function AffectedSource({ path, selection, request, availability, recovery, recoveryLabel, onStale }) {
 let [attempt, setAttempt] = (0, import_react59.useState)(0), [state, setState] = (0, import_react59.useState)();
 if ((0, import_react59.useEffect)(() => {
 let controller = new AbortController();
@@ -133951,7 +134021,7 @@ if (state.ok) return "version" in state.result ? /* @__PURE__ */ (0, import_jsx_
 let stale = staleEvidence(state);
 return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "adoption-file-content", children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "workspace-error", role: "alert", children: state.message }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", disabled, onClick: stale ? recovery : () => {
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", availability, onClick: stale ? recovery : () => {
 setState(void 0), setAttempt(attempt + 1);
 }, children: stale ? recoveryLabel : "Try again" })
 ] });
@@ -135119,7 +135189,7 @@ return canStartRoleSession(item) && !guideNeedsRestart;
 }), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
 label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
 message: actionFailure.message
-} : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, hasPending = hasUnsavedDraft || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
+} : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, autoSavingModel = savingDraft && pendingAction.source === "auto", explicitSavingModel = savingDraft && pendingAction.source === "explicit", showExplicitSave = hasUnsavedDraft && !autoSavingModel || explicitSavingModel, showPermission = selected !== void 0 && !explicitSavingModel && (!hasUnsavedDraft || autoSavingModel && savedOrSuggested !== void 0 && sameExecutable(selected, savedOrSuggested)), hasPending = showExplicitSave || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
 AgentChoiceFields,
 {
@@ -135131,12 +135201,12 @@ disabled: working,
 availability,
 modelError: actionFailure?.target.kind === "model" && actionFailure.target.role === role ? actionFailure.message : void 0,
 permissionError: actionFailure?.target.kind === "permissions" && actionFailure.target.role === role ? actionFailure.message : void 0,
-permission: selected === void 0 || hasUnsavedDraft ? void 0 : {
+permission: showPermission ? {
 unattended,
 onChange: (next) => {
 availability === "available" && onPermissions(role, selected, next);
 }
-},
+} : void 0,
 parallelBuilders: role === "builder" ? {
 value: team.max_parallel_builders,
 error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : void 0,
@@ -135145,18 +135215,21 @@ availability === "available" && onLimit(limit);
 }
 } : void 0,
 onChange: (nextChoice) => {
-onChoice(role, nextChoice), availability === "available" && installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice);
+onChoice(role, nextChoice), availability === "available" && installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice, showExplicitSave ? "explicit" : "auto");
 },
-pendingContent: hasPending ? /* @__PURE__ */ (0, import_jsx_runtime89.jsxs)("div", { className: "model-pending", children: [
-hasUnsavedDraft ? /* @__PURE__ */ (0, import_jsx_runtime89.jsx)("div", { className: "model-pending-line", children: /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
+pendingContent: hasPending ? (recoverFocus) => /* @__PURE__ */ (0, import_jsx_runtime89.jsxs)("div", { className: "model-pending", children: [
+showExplicitSave ? /* @__PURE__ */ (0, import_jsx_runtime89.jsx)("div", { ref: recoverFocus, className: "model-pending-line", children: /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
 Button,
 {
 variant: "secondary",
 availability,
 busy: savingDraft,
+busyLabel: "Saving ".concat(ROLE_TITLES[role], "\u2026"),
 disabled: working && !savingDraft,
-onClick: () => onSave(role, roleDraft),
-children: savingDraft ? "Saving ".concat(ROLE_TITLES[role], "\u2026") : "Save ".concat(ROLE_TITLES[role])
+onClick: () => {
+roleDraft !== void 0 && onSave(role, roleDraft, "explicit");
+},
+children: "Save ".concat(ROLE_TITLES[role])
 }
 ) }) : null,
 startTargets.map(({ handle, service_key }) => {
@@ -135340,13 +135413,13 @@ return { kind: "flow", flowKey: target.flow_key, stepKey: target.step_key };
 }
 }
 function UpdateRow({ item, controls }) {
-let [readText, setReadText] = (0, import_react64.useState)(!1), heading = (0, import_react64.useRef)(null), focusedControl = (0, import_react64.useRef)(null), withdrawing = (0, import_react64.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item), canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0;
+let [readText, setReadText] = (0, import_react64.useState)(!1), heading = (0, import_react64.useRef)(null), focusedControl = (0, import_react64.useRef)(null), withdrawing = (0, import_react64.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item), actionBusy = !!(controls.pending || controls.disabled), canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0;
 (0, import_react64.useLayoutEffect)(() => {
 let withdrawal = withdrawing.current;
-withdrawal !== null && !controls.disabled && (withdrawing.current = null, document.activeElement === document.body && (withdrawal.isConnected ? withdrawal : heading.current)?.focus());
+withdrawal !== null && !actionBusy && (withdrawing.current = null, document.activeElement === document.body && (withdrawal.isConnected ? withdrawal : heading.current)?.focus());
 let focused = focusedControl.current;
 focused === null || document.activeElement !== document.body || (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: !0 });
-}, [controls.disabled, current, canReviewAnswers]);
+}, [actionBusy, current, canReviewAnswers]);
 let request = input2.kind === "change_request" ? input2 : void 0, canCancel = status.state === "pending" || request !== void 0 && status.state === "applying" || status.state === "needs_attention" && status.attention.kind !== "conflict", path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : request !== void 0 ? request.subject_title : "Undo an update", original = request === void 0 || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
 kind: "change",
 id: controls.changeID,
@@ -135461,7 +135534,8 @@ canCancel ? /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 Button,
 {
 variant: "secondary",
-disabled: controls.disabled,
+availability: controls.availability,
+disabled: actionBusy,
 "aria-label": request === void 0 ? void 0 : "Withdraw request for ".concat(subjectLabel),
 onClick: (event) => {
 request !== void 0 && document.activeElement === event.currentTarget && (withdrawing.current = event.currentTarget), controls.onCancel(id);
@@ -135479,12 +135553,13 @@ onNavigate: request === void 0 ? viewVersion : openUpdateLink,
 children: request === void 0 ? "View this version" : "View resulting version"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(Button, { variant: "ghost", disabled: controls.disabled, onClick: () => controls.onUndo(id), children: "Undo" }),
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(Button, { variant: "ghost", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onUndo(id), children: "Undo" }),
 status.request_revision === controls.revision ? null : /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 Button,
 {
 variant: "ghost",
-disabled: controls.disabled,
+availability: controls.availability,
+disabled: actionBusy,
 onClick: () => controls.onRestore(status.request_revision),
 children: "Restore this version"
 }
@@ -135518,7 +135593,8 @@ children: "Answer \u2192"
 ] });
 case "cannot_apply":
 return renderMessageMarkdown(attention.reason, { softBreak: "space" });
-case "conflict":
+case "conflict": {
+let actionBusy = !!(controls.pending || controls.disabled);
 return /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)("section", { className: "request-comparison", children: [
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("p", { children: "Conflicting edits on the same lines." }),
 /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)("div", { children: [
@@ -135534,18 +135610,20 @@ renderMessageMarkdown(attention.user_text, { softBreak: "space" })
 renderMessageMarkdown(attention.architect_text, { softBreak: "space" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)("div", { className: "request-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(Button, { variant: "secondary", disabled: controls.disabled, onClick: () => controls.onResolve(id, "use_user_edit"), children: "Use your edit" }),
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(Button, { variant: "secondary", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onResolve(id, "use_user_edit"), children: "Use your edit" }),
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 Button,
 {
 variant: "ghost",
-disabled: controls.disabled,
+availability: controls.availability,
+disabled: actionBusy,
 onClick: () => controls.onResolve(id, "keep_architect_version"),
 children: "Keep Architect\u2019s version"
 }
 )
 ] })
 ] });
+}
 }
 }
 
@@ -136708,7 +136786,7 @@ output: evidence.output,
 opener: evidence.opener,
 fallbackFocus: evidence.fallbackFocus,
 baselineEvidence: baselineEvidenceForOperation(evidence.output.opID, activeRepositoryChecks(workspace), workspace.test_repair),
-disabled,
+availability: actionAvailability,
 onClose: adoption.closeEvidence,
 onLoadMore: adoption.loadMoreOutput,
 onLoadFailures: () => void adoption.loadBaselineFailures(),
@@ -136726,7 +136804,7 @@ title: finder.kind === "cleanup" ? "Files in the cleanup" : update ? "Files in t
 returnTo: finder.kind === "cleanup" ? "cleanup review" : update ? "update review" : "repair review",
 files: reviewed?.files(),
 opener: finder.opener,
-disabled,
+availability: actionAvailability,
 filePane: reviewed === void 0 ? void 0 : filePane,
 onClose: adoption.closeEvidence,
 onReopen: adoption.reopenCheckedReview,
@@ -136812,7 +136890,8 @@ decisions: selected?.design?.snapshot.request_revision === latestRevision ? sele
 shownReceipt: shownReceipt?.kind === "update" ? shownReceipt.updateID : void 0,
 open: openedUpdates !== null || addressedUpdate !== void 0,
 selected: selectedUpdate,
-disabled: disabled || companionState.designUpdatePending,
+availability: actionAvailability,
+pending: companionState.designUpdatePending,
 error: companionState.designUpdateError,
 onClose: () => {
 companionState.openDesignUpdates = null, addressedDocument?.design?.kind === "document" && addressedUpdate !== void 0 ? onNavigate({

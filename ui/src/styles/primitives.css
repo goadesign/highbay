@@ -298,9 +298,13 @@ summary:focus-visible {
   color: var(--muted);
   box-shadow: none;
 }
-.ui-button[data-variant="ghost"]:hover:not(:disabled) {
+.ui-button[data-variant="ghost"]:hover:not(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])) {
   background: var(--hover);
   color: var(--text);
+}
+.ui-button[data-variant="ghost"]:where([data-waiting], [aria-busy="true"][aria-disabled="true"]):not(:disabled) {
+  opacity: 1;
+  color: var(--faint);
 }
 .ui-button[data-variant="ghost"][aria-pressed="true"],
 .ui-button[data-variant="ghost"][aria-pressed="true"]:hover:not(:disabled) {
@@ -350,7 +354,7 @@ summary:focus-visible {
   text-decoration: none;
   cursor: pointer;
 }
-.ui-link-button[data-variant="quiet"]:hover:not(:disabled) {
+.ui-link-button[data-variant="quiet"]:hover:not(:disabled, [data-waiting]) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -358,6 +362,12 @@ summary:focus-visible {
 .ui-link-button[data-variant="quiet"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.ui-link-button:where([data-waiting]):not(:disabled) {
+  opacity: 1;
+  color: var(--faint);
+  cursor: not-allowed;
+  text-decoration-color: var(--border);
 }
 
 .ui-link-button[data-variant="text"] {
@@ -379,7 +389,7 @@ summary:focus-visible {
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.ui-link-button[data-variant="text"]:hover:not(:disabled) {
+.ui-link-button[data-variant="text"]:hover:not(:disabled, [data-waiting]) {
   text-decoration-color: var(--accent);
 }
 

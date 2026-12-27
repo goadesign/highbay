@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { displayFilePath } from "../../domain/file-paths";
 import { repairFileChangeLabel, type ReviewedFile } from "../../domain/test-repair";
-import { Button, DetailPane, FileReviewPager, FileReviewRows, TextInput, useFocusOnRemoval } from "../../ui";
+import { Button, DetailPane, FileReviewPager, FileReviewRows, TextInput, useFocusOnRemoval, type ActionAvailability } from "../../ui";
 
 const pageSize = 8;
 
@@ -11,7 +11,8 @@ interface ReviewFilesPaneProps {
   returnTo: string;
   files?: readonly ReviewedFile[];
   opener?: HTMLElement;
-  disabled: boolean;
+  availability?: ActionAvailability;
+  disabled?: boolean;
   onClose: () => void;
   onReopen: () => void;
   onOpenFile: (path: string) => void;
@@ -22,7 +23,7 @@ interface ReviewFilesPaneProps {
 // ReviewFilesPane remains mounted during a file read so Back can restore the
 // search, page, scroll and exact row. A replaced check supplies no files.
 export function ReviewFilesPane({
-  title, returnTo, files, opener, disabled, onClose, onReopen, onOpenFile, onOpenDiff, filePane,
+  title, returnTo, files, opener, availability, disabled = false, onClose, onReopen, onOpenFile, onOpenDiff, filePane,
 }: ReviewFilesPaneProps) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -56,12 +57,12 @@ export function ReviewFilesPane({
       {files === undefined ? (
         <>
           <p role="status">A newer check replaced this review.</p>
-          <Button variant="secondary" disabled={disabled} onClick={onReopen}>Return to review</Button>
+          <Button variant="secondary" availability={availability} disabled={disabled} onClick={onReopen}>Return to review</Button>
         </>
       ) : (
         <div className="file-review-list" ref={recoverFocus}>
           {onOpenDiff === undefined ? null : (
-            <Button ref={recoverFocus} variant="secondary" disabled={disabled}
+            <Button ref={recoverFocus} variant="secondary" availability={availability} disabled={disabled}
               onClick={(event) => onOpenDiff(event.currentTarget)}>View full diff</Button>
           )}
           <label className="repair-file-filter">
@@ -82,7 +83,7 @@ export function ReviewFilesPane({
                   onPrevious: page === 0 ? undefined : () => setPage(page - 1),
                   onNext: start + shown.length === matches.length ? undefined : () => setPage(page + 1),
                 }} />
-              <FileReviewRows label="Changed files" disabled={disabled}
+              <FileReviewRows label="Changed files" availability={availability} disabled={disabled}
                 files={shown.map((file) => ({
                   key: file.path, name: displayFilePath(file.path), status: repairFileChangeLabel(file.change),
                 }))}

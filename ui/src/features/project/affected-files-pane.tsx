@@ -63,7 +63,6 @@ export function AffectedFilesPane({ selection, request, actionAvailability, onCl
   onClose: () => void;
   onRecheck: () => void;
 }) {
-  const disabled = actionAvailability !== "available";
   const direct = selection.opening.kind === "file";
   const [search, setSearch] = useState<FileSearch>({ query: "" });
   const [draft, setDraft] = useState("");
@@ -145,7 +144,7 @@ export function AffectedFilesPane({ selection, request, actionAvailability, onCl
         {visible === undefined || visible.value.rules.length === 0 ? null : (
           <div className="adoption-service-picker">
             <label htmlFor={ruleID}>Rule</label>
-            <Select id={ruleID} aria-label="Rule" disabled={disabled}
+            <Select id={ruleID} aria-label="Rule" availability={actionAvailability}
               value={visible.applied.category ?? "all"}
               options={[{ value: "all", label: "All rules" }, ...visible.value.rules.map((rule) => ({
                 value: rule.category,
@@ -159,14 +158,14 @@ export function AffectedFilesPane({ selection, request, actionAvailability, onCl
         )}
         <form className="discover-file-search" onSubmit={(event) => {
           event.preventDefault();
-          if (!disabled) apply(draft);
+          if (actionAvailability === "available") apply(draft);
         }}>
           <TextInput ref={input} aria-label={searchLabel} placeholder={searchLabel} maxLength={512}
             value={draft} disabled={actionAvailability === "unavailable"} onChange={(event) => setDraft(event.target.value)} />
-          <Button type="submit" variant="secondary" disabled={disabled}>Search</Button>
+          <Button type="submit" variant="secondary" availability={actionAvailability}>Search</Button>
         </form>
         {visible !== undefined && visible.applied.query !== "" ? (
-          <Button variant="secondary" disabled={disabled} onClick={() => {
+          <Button variant="secondary" availability={actionAvailability} onClick={() => {
             setDraft("");
             apply("");
             input.current?.focus({ preventScroll: true });
@@ -176,7 +175,7 @@ export function AffectedFilesPane({ selection, request, actionAvailability, onCl
       {loading ? <p role="status">Loading affected files…</p> : null}
       {loadFailure === undefined ? null : <>
         <p className="workspace-error" role="alert">{loadFailure.message}</p>
-        <Button ref={recoverList} variant="secondary" disabled={disabled}
+        <Button ref={recoverList} variant="secondary" availability={actionAvailability}
           onClick={stale ? recovery : () => setSearch({ ...search })}>{stale ? recoveryLabel : "Try again"}</Button>
       </>}
       {visible === undefined ? null : visible.value.total === 0 ? (
@@ -185,7 +184,8 @@ export function AffectedFilesPane({ selection, request, actionAvailability, onCl
         <FileReviewPager offset={visible.value.offset} shown={visible.value.files.length}
           total={visible.value.total} matching={visible.applied.query !== ""} unit={selection.kind === "finding" ? "path" : "file"}
           navigation={visible.value.previous_cursor === undefined && visible.value.next_cursor === undefined ? undefined : {
-            busy: loading || disabled,
+            busy: loading,
+            availability: actionAvailability,
             onPrevious: visible.value.previous_cursor === undefined ? undefined
               : () => setSearch({ ...visible.applied, cursor: visible.value.previous_cursor }),
             onNext: visible.value.next_cursor === undefined ? undefined
@@ -195,21 +195,21 @@ export function AffectedFilesPane({ selection, request, actionAvailability, onCl
           <p className="adoption-baseline-copy">{unavailableFindingSource}</p>
         ) : null}
         <FileReviewRows label={selection.kind === "finding" ? "Affected paths" : "Affected files"}
-          files={visible.value.files} disabled={loading || disabled} onOpen={openFile} />
+          files={visible.value.files} disabled={loading} availability={actionAvailability} onOpen={openFile} />
       </>}
     </div>}
     {file === undefined ? null : <AffectedSource key={file} path={file} selection={selection}
-      request={request} disabled={disabled} recovery={recovery} recoveryLabel={recoveryLabel} onStale={invalidatePage} />}
+      request={request} availability={actionAvailability} recovery={recovery} recoveryLabel={recoveryLabel} onStale={invalidatePage} />}
   </DetailPane>;
 }
 
 // AffectedSource reads only the selected file and discards completion after
 // the owner returns to the list, closes the pane, or opens a different check.
-function AffectedSource({ path, selection, request, disabled, recovery, recoveryLabel, onStale }: {
+function AffectedSource({ path, selection, request, availability, recovery, recoveryLabel, onStale }: {
   path: string;
   selection: AffectedFilesSelection;
   request: Transport;
-  disabled: boolean;
+  availability: WorkspaceActionAvailability;
   recovery: () => void;
   recoveryLabel: string;
   onStale: (failure: Failure) => void;
@@ -234,7 +234,7 @@ function AffectedSource({ path, selection, request, disabled, recovery, recovery
   const stale = staleEvidence(state);
   return <div className="adoption-file-content">
     <p className="workspace-error" role="alert">{state.message}</p>
-    <Button variant="secondary" disabled={disabled} onClick={stale ? recovery : () => {
+    <Button variant="secondary" availability={availability} onClick={stale ? recovery : () => {
       setState(undefined);
       setAttempt(attempt + 1);
     }}>{stale ? recoveryLabel : "Try again"}</Button>

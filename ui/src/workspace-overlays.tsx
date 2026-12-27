@@ -417,7 +417,7 @@ export function WorkspaceOverlays({
           opener={evidence.opener}
           fallbackFocus={evidence.fallbackFocus}
           baselineEvidence={baselineEvidenceForOperation(evidence.output.opID, activeRepositoryChecks(workspace), workspace.test_repair)}
-          disabled={disabled}
+          availability={actionAvailability}
           onClose={adoption.closeEvidence}
           onLoadMore={adoption.loadMoreOutput}
           onLoadFailures={() => void adoption.loadBaselineFailures()}
@@ -431,7 +431,7 @@ export function WorkspaceOverlays({
         <ReviewFilesPane key={JSON.stringify([finder.kind, finder.id, finder.commit, finder.checkOpID])}
           title={finder.kind === "cleanup" ? "Files in the cleanup" : update ? "Files in the update" : "Files in the fix"}
           returnTo={finder.kind === "cleanup" ? "cleanup review" : update ? "update review" : "repair review"}
-          files={reviewed?.files()} opener={finder.opener} disabled={disabled}
+          files={reviewed?.files()} opener={finder.opener} availability={actionAvailability}
           filePane={reviewed === undefined ? undefined : filePane}
           onClose={adoption.closeEvidence} onReopen={adoption.reopenCheckedReview}
           onOpenFile={(path) => adoption.openFileFromReview(finder, path)} onOpenDiff={openFullDiff} />
@@ -489,7 +489,8 @@ export function WorkspaceOverlays({
           shownReceipt={shownReceipt?.kind === "update" ? shownReceipt.updateID : undefined}
           open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
-          disabled={disabled || companionState.designUpdatePending}
+          availability={actionAvailability}
+          pending={companionState.designUpdatePending}
           error={companionState.designUpdateError}
           onClose={() => {
             companionState.openDesignUpdates = null;

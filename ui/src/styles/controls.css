@@ -138,7 +138,7 @@
   font-size: 12.5px;
 }
 
-.ui-select:not(:disabled):hover {
+.ui-select:not(:disabled, [data-waiting]):hover {
   border-color: var(--border-input);
 }
 
@@ -153,7 +153,8 @@
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.ui-select:disabled {
+.ui-select:disabled,
+.ui-select[data-waiting] {
   background: var(--surface-2);
   color: var(--faint);
   cursor: not-allowed;
