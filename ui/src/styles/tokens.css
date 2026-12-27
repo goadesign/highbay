@@ -107,7 +107,7 @@
      follows the row stays in place as the emphasis changes. */
   --primary-control-block-size: 42px;
   --topbar-min-h: 56px;
-  /* WorkspaceBar publishes its measured height for panes, docks, and anchors. */
+  /* The sticky workspace top shell publishes its measured height for panes, docks, and anchors. */
   --topbar-h: var(--topbar-min-h);
   /* ChangeHeader publishes its measured height for supporting side panes. */
   --change-header-block-size: 40px;
@@ -146,6 +146,8 @@
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
   --workspace-activity-h: 0px;
+  /* The band the floating notices cover while a Set aside card shows (set-aside-notice.tsx). */
+  --set-aside-notice-cover: 0px;
   --answer-editor-clearance: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;

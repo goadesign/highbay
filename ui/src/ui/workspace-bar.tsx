@@ -30,9 +30,6 @@ export interface WorkspaceBarProps {
   buildAddress?: WorkspaceAddress;
   pauseBuild?: { state: BuildRunActionState; run: () => void };
   pausedBuild?: WorkspaceAddress;
-  // measureHeight defaults to true for standalone renders; when the app wraps
-  // the bar and global notices in one sticky top shell, the shell measures both.
-  measureHeight?: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onNewChange: () => void;
   onSupport: () => void;
@@ -45,37 +42,16 @@ export interface WorkspaceBarProps {
 export function WorkspaceBar({
   project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
-  pauseBuild, pausedBuild, measureHeight = true,
+  pauseBuild, pausedBuild,
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
-  const barRef = useRef<HTMLElement>(null);
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const pausedBuildLink = useRef<HTMLAnchorElement>(null);
   const recoverPauseFocus = useFocusOnRemoval(pausedBuildLink);
   const pausing = pauseBuild?.state === "pausing";
   const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
-  // Publish the measured top-bar height on :root when rendered standalone.
-  useLayoutEffect(() => {
-    if (!measureHeight) return;
-    const element = barRef.current;
-    if (element === null) return;
-    const root = element.ownerDocument.documentElement;
-    const measure = () => {
-      if (element.offsetHeight > 0) {
-        root.style.setProperty("--topbar-h", `${element.offsetHeight}px`);
-      }
-    };
-    measure();
-    const ResizeObs = element.ownerDocument.defaultView?.ResizeObserver;
-    const observer = ResizeObs === undefined ? undefined : new ResizeObs(measure);
-    observer?.observe(element);
-    return () => {
-      observer?.disconnect();
-      root.style.removeProperty("--topbar-h");
-    };
-  }, [measureHeight]);
   return (
-    <header ref={barRef} className="workspace-bar">
+    <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
         <WorkspaceLink address={{ kind: "project" }} title={`Go to ${project}`}
           current={address.kind === "project"} onNavigate={onNavigate}>

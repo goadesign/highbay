@@ -73,13 +73,20 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	})
 	// offer-addition makes the second change ready, so Build offers Add to
 	// this build now; AddToBuild then makes it the build's design source.
+	// Offering it again after it was set aside resumes it.
 	ps.act("offer-addition", func() {
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
 		journey.addition = &genhighbay.BuildAgreement{ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision}
-		fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
-			ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision, Summary: additionTitle,
+		journey.setAside = slices.DeleteFunc(journey.setAside, func(item *genhighbay.BuildAgreement) bool {
+			return item.ChangeID == addition.ChangeID && item.RequestRevision == addition.RequestRevision
 		})
+		if !slices.ContainsFunc(fixture.summaries,
+			func(summary *genhighbay.AgreedChangeSummary) bool { return summary.ChangeID == addition.ChangeID }) {
+			fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
+				ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision, Summary: additionTitle,
+			})
+		}
 	})
 	// new-build replaces the open build with a new numbered build: its start
 	// time and target change, and the new build starts active.
@@ -130,6 +137,9 @@ type workingCopyBuildJourney struct {
 	// afterSetAside is the explicit target ID assigned by SetAsideChange so the
 	// follow-up Pause gate binds to that target regardless of earlier steps.
 	afterSetAside genhighbay.BuildTargetID
+	// setAside lists the agreements SetAsideChange set aside, which every
+	// later workspace read lists under Set aside.
+	setAside []*genhighbay.BuildAgreement
 }
 
 // CheckBuildWorkingCopy returns the current observation when the files still
@@ -165,6 +175,7 @@ func (fixture checkedWorkingCopyPageFixture) GetWorkspace(ctx context.Context) (
 	if workspace.OpenBuild != nil {
 		workspace.OpenBuild.StartedAt = fixture.journey.startedAt
 	}
+	workspace.SetAsideAgreements = append(workspace.SetAsideAgreements, fixture.journey.setAside...)
 	return workspace, nil
 }
 
@@ -186,23 +197,33 @@ func (fixture checkedWorkingCopyPageFixture) AddToBuild(
 	return fixture.progress, nil
 }
 
-// SetAsideChange accepts the build's next target without the added change,
-// the last of two or more on the target the page showed.
+// SetAsideChange sets the waiting change aside, or accepts the build's next
+// target without the added change, the last of two or more on the target the
+// page showed.
 func (fixture checkedWorkingCopyPageFixture) SetAsideChange(
-	ctx context.Context, p *genhighbay.SetAsideChangePayload,
-) (*genhighbay.WorkspaceOverview, error) {
+	_ context.Context, p *genhighbay.SetAsideChangePayload,
+) (*genhighbay.SetAsideChangeResult, error) {
 	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if _, waiting := p.From.AsWaiting(); waiting {
+		addition := fixture.journey.addition
+		if addition == nil || *p.Agreement != *addition {
+			return nil, genhighbay.MakeConflict(errors.New("the page did not set aside the waiting change"))
+		}
+		fixture.journey.addition = nil
+		fixture.journey.setAside = append(fixture.journey.setAside, addition)
+		return &genhighbay.SetAsideChangeResult{Build: "unchanged"}, nil
+	}
 	agreements := fixture.progress.Target.Agreements
 	base, current := p.From.AsCurrentTarget()
 	if !current || base.TargetID != fixture.progress.Target.ID || len(agreements) < 2 ||
 		*p.Agreement != *agreements[len(agreements)-1] {
-		fixture.mu.Unlock()
 		return nil, genhighbay.MakeConflict(errors.New("the page did not set aside the added change of the shown target"))
 	}
+	fixture.journey.setAside = append(fixture.journey.setAside, agreements[len(agreements)-1])
 	fixture.journey.nextTarget(fixture.buildOperationsPageFixture, agreements[:len(agreements)-1])
 	fixture.progress.Target.ID = fixture.journey.afterSetAside
-	fixture.mu.Unlock()
-	return fixture.GetWorkspace(ctx)
+	return &genhighbay.SetAsideChangeResult{Build: "stays_open"}, nil
 }
 
 // nextTarget accepts the build's next target with agreements. The caller

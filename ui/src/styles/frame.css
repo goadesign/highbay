@@ -660,6 +660,7 @@ button.workspace-link:disabled {
    follows whichever element actually scrolls. */
 body {
   scroll-timeline-name: --dp-scroll;
+  scroll-padding-block-start: calc(var(--topbar-h) + var(--s2));
 }
 
 #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
