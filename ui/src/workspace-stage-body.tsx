@@ -1,6 +1,5 @@
 // WorkspaceStageBody selects and renders the primary stage view for the current WorkspaceAddress.
 import React from "react";
-import { saveStoredValue, storedValue } from "./browser-storage";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import { ArchitectWork, ArchitectWorkSummary } from "./features/brief/architect-work";
 import {
@@ -12,6 +11,7 @@ import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
+import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
@@ -40,8 +40,7 @@ import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
-import { matchingGeneratedMarkers } from "./domain/document-text";
-import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
+import { proposalWalkFlows } from "./domain/design-path";
 import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } from "./domain/earlier-requests";
 import type { StoredProposalAnswer, SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
@@ -53,7 +52,7 @@ import type { BuildErrorNotice, designBuildRecovery } from "./workspace-build-ad
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
+  confirmationFor, reviseAnswersMessage, selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation, type BuildRunActionState,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead, type WorkspaceActionAvailability,
 } from "./workspace-route";
@@ -609,85 +608,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key);
     const blockingRequest = blockingUpdate?.input.kind === "change_request" ? blockingUpdate : undefined;
     const documentEditing: DocumentEditing | undefined = !currentDesign || address.proposal?.saved || changeUpdates === undefined ||
-      workspace.merged.some((item) => item.change_id === changeID) ? undefined : {
+      workspace.merged.some((item) => item.change_id === changeID) ? undefined : proposalDocumentEditing({
+      changeID,
+      requestRevision,
       disabled: proposalDisabled,
-      read: (file, evaluated) => {
-        const update = pendingDocumentEdit(changeUpdates.items, file);
-        if (update?.source === "outside_file" && !matchingGeneratedMarkers(evaluated, update.input.markdown)) return undefined;
-        return update === undefined
-          ? documentDrafts.read(changeID, file, { from: { kind: "revision", request_revision: requestRevision } }, evaluated)
-          : documentDrafts.read(changeID, file, { from: { kind: "update", update_id: update.update_id } }, update.input.markdown);
-      },
-      actions: (file) => {
-        const path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file
-          ? companionState.editablePath : undefined;
-        const opening = path !== undefined && path.path === undefined && path.error === undefined;
-        return <Button variant="ghost" disabled={proposalDisabled || opening}
-          onClick={(event) => void companion.copyEditablePath(changeID, requestRevision, file, event.currentTarget)}>
-          {opening ? "Opening…" : "Copy path"}
-        </Button>;
-      },
-      pending: (file) => documentDrafts.status(changeID, file).accepted || pendingDocumentEdit(changeUpdates.items, file) !== undefined,
-      feedback: (file, jump) => {
-        const path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file
-          ? companionState.editablePath : undefined;
-        const draft = documentDrafts.status(changeID, file);
-        const pending = pendingDocumentEdit(changeUpdates.items, file);
-        const applied = lastDocumentEdit(changeUpdates.items, file, (status) =>
-          status.state === "applied" && status.request_revision === requestRevision);
-        const dismissKey = applied === undefined ? undefined : "highbay.design-result:" + JSON.stringify([changeID, applied.update_id]);
-        return (
-          <div className="document-update-feedback">
-            {path?.error === undefined ? null : <p role="alert">{path.error}</p>}
-            {draft.paused && draft.error === null ? (
-              <div className="workspace-actions document-save-prompt">
-                <p role="status">Autosave paused. Keep editing to resume it.</p>
-                <Button variant="secondary" disabled={proposalDisabled} onClick={draft.retry}>Save edits</Button>
-              </div>
-            ) : null}
-            {draft.error === null ? null : (
-              <div role="alert">
-                <p>{draft.error}</p>
-                <Button variant="ghost" disabled={proposalDisabled} onClick={draft.retry}>Retry save</Button>
-              </div>
-            )}
-            {pending?.source === "outside_file" ? (
-              <div className="workspace-actions">
-                <p role="status">{file.slice(file.lastIndexOf("/") + 1)} changed on disk.</p>
-                {jump === undefined ? null : <Button variant="ghost" onClick={jump}>Jump to change</Button>}
-              </div>
-            ) : draft.sending ? <p role="status">Saving…</p> : null}
-            {applied?.status.state !== "applied" || (applied.status.changes.length === 0 && !applied.status.reworded) ||
-              (dismissKey !== undefined && storedValue(dismissKey) !== null) ? null : (
-              <div className="workspace-actions">
-                <strong>{applied.status.changes.length === 0 ? "Reworded by Architect" : "Updated design"}</strong>
-                {applied.status.changes.map((change) => (
-                  <WorkspaceLink
-                    key={JSON.stringify([change.kind, change.parent_key, change.key])}
-                    address={{ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designChangePosition(change) } }}
-                    onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-                  >
-                    {change.title}
-                  </WorkspaceLink>
-                ))}
-                <Button
-                  variant="ghost"
-                  disabled={proposalDisabled || companionState.designUpdatePending}
-                  onClick={() => companion.requestDesignAction(changeID, requestRevision, "undo", applied.update_id)}
-                >
-                  Undo
-                </Button>
-                {dismissKey === undefined ? null : (
-                  <Button variant="ghost" onClick={() => { saveStoredValue(dismissKey, "true"); onRender(); }}>
-                    Dismiss
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      },
-    };
+      updates: changeUpdates.items,
+      documentDrafts,
+      companion,
+      onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
+      onRender,
+    });
     const launchChoices = availableAgents.length > 0 ? (
       <LaunchChoicesBox
         roles={buildRoles}
