@@ -68,6 +68,12 @@ func (c *ControlPlane) startNumberedBuild(
 	// Read the first-use checks in lock order, before the copy turns; the
 	// save admits the build on this reading.
 	firstUse, err := c.readWorkspaceAdoption(accepted)
+	var historyErr *buildHistoryReadError
+	if errors.As(err, &historyErr) {
+		// The unreadable file cannot prove a landing or waive the checks.
+		// The fresh build sets it aside under the card lock below.
+		firstUse, err = c.readUnlandedAdoption(accepted)
+	}
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the first-use checks")
 	}
@@ -112,34 +118,28 @@ func (c *ControlPlane) startNumberedBuild(
 	if _, _, err := designeval.StoryScenarios(record.stories); err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("the agreed Story cannot name its required tests: %w", err))
 	}
-	// The user decides against the exact open start before any copy effect.
-	c.mu.RLock()
+	// Read and preserve an unreadable history under the same lock so a
+	// concurrent save cannot replace the file between those steps.
+	c.mu.Lock()
 	open, openFound, loadErr := c.cards.loadOpenBuild()
-	var openCard storedChangeCard
-	if loadErr == nil && openFound {
-		openCard, err = c.ownedCard(principal, open.ChangeID)
-	}
-	c.mu.RUnlock()
 	if loadErr != nil {
 		// Starting a build is the person's action: set the unreadable
 		// history aside (reads never rename) and start empty rather than
 		// leaving the project unable to start any build again.
 		span.RecordError(loadErr)
-		c.mu.Lock()
-		asideErr := c.cards.setAsideUnreadableBuildFile()
-		if asideErr == nil {
-			open, openFound, loadErr = c.cards.loadOpenBuild()
-			if loadErr == nil && openFound {
-				openCard, err = c.ownedCard(principal, open.ChangeID)
-			}
-		}
-		c.mu.Unlock()
-		if asideErr != nil {
+		if asideErr := c.cards.setAsideUnreadableBuildFile(); asideErr != nil {
+			c.mu.Unlock()
 			return nil, recordBuildError(span, asideErr, "set aside the unreadable build history")
 		}
-		if loadErr != nil {
-			return nil, recordBuildError(span, loadErr, "read the open build")
-		}
+		open, openFound, loadErr = c.cards.loadOpenBuild()
+	}
+	var openCard storedChangeCard
+	if loadErr == nil && openFound {
+		openCard, err = c.ownedCard(principal, open.ChangeID)
+	}
+	c.mu.Unlock()
+	if loadErr != nil {
+		return nil, recordBuildError(span, loadErr, "read the open build")
 	}
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the open build")

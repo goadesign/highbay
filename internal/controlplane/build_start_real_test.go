@@ -152,6 +152,8 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 		// that check found.
 		scan     importScanOutcome
 		findings []importguard.SourceFinding
+		// unreadableHistory gives the fresh Build no evidence of a landing.
+		unreadableHistory bool
 		// afterRead changes the project once the start has read its checks.
 		afterRead func(t *testing.T, repo string)
 		// beforeSave changes the project after the start read its base,
@@ -166,6 +168,10 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 		{
 			name: "unchecked commit", refusal: "unprocessable", message: firstUseBuildInDiscover,
 			step: "run_baseline",
+		},
+		{
+			name: "unreadable history and unchecked commit", unreadableHistory: true,
+			refusal: "unprocessable", message: firstUseBuildInDiscover, step: "run_baseline",
 		},
 		{
 			name: "import check due", scan: needsDesignInventory, refusal: "unprocessable",
@@ -242,6 +248,10 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 			if tc.scan != "" {
 				savePassed(t, cp, c1, tc.scan, tc.findings)
 			}
+			if tc.unreadableHistory {
+				path := filepath.Join(cp.cards.dir, openBuildRecordFile)
+				require.NoError(t, os.WriteFile(path, []byte(`{} {}`), 0o600))
+			}
 			start := user
 			if tc.afterRead != nil {
 				var once sync.Once
@@ -254,9 +264,10 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 				}
 			}
 
-			_, err = addSingleAgreement(cp, start, &genhighbay.BuildAgreement{
+			agreement := &genhighbay.BuildAgreement{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			})
+			}
+			_, err = addSingleAgreement(cp, start, agreement)
 			assertRefusalSays(t, err, tc.refusal, tc.message)
 			assertNoBuildSaved(t, cp, card.ChangeID)
 			assert.Nil(t, team.lastRegisteredFolders())
@@ -271,6 +282,15 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 				saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: card.ChangeID})
 				require.NoError(t, err)
 				assert.Equal(t, tc.page, saved.Action, "the change's page offers its Start")
+			}
+			if tc.unreadableHistory {
+				savePassed(t, cp, c1, importsChecked, nil)
+				retried, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+					Agreements: []*genhighbay.BuildAgreement{agreement},
+					Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+				})
+				require.NoError(t, err)
+				assert.Equal(t, string(c1.Commit), retried.Target.ProjectCommit)
 			}
 		})
 	}

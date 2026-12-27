@@ -12,9 +12,21 @@ import (
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
+// buildHistoryReadError identifies the unreadable record a fresh Build can
+// set aside. Other operations keep reporting the underlying read failure.
+type buildHistoryReadError struct {
+	cause error
+}
+
 // establishedWorkspaceRefusal refuses a first-use step, such as a baseline
 // check or a test repair of a failed baseline, once first use ended.
 const establishedWorkspaceRefusal = "this workspace already has a Highbay design"
+
+// Error reports the history read failure without changing its message.
+func (e *buildHistoryReadError) Error() string { return e.cause.Error() }
+
+// Unwrap preserves the underlying failure for callers and traces.
+func (e *buildHistoryReadError) Unwrap() error { return e.cause }
 
 // firstUseEnded reports whether the project has left first use: Highbay
 // initialized it, or a change landed on it (hasLanding), counting a merge of
@@ -29,7 +41,7 @@ func (c *ControlPlane) firstUseEnded(ctx context.Context) (bool, error) {
 	}
 	builds, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return false, err
+		return false, &buildHistoryReadError{cause: err}
 	}
 	if builds.hasLanding() {
 		return true, nil
@@ -100,10 +112,10 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (adoptionReadi
 	return c.inspectedWorkspaceAdoption(insp, target)
 }
 
-// readUnlandedAdoption is readWorkspaceAdoption for GetWorkspace, whose
-// change list found no landing in the build evidence it read (landed), so
-// it reads no run history or Git for the held build again. Only an
-// initialization can still end first use since that read.
+// readUnlandedAdoption reads first-use checks without looking for a build
+// landing. GetWorkspace already looked, and a fresh Build recovering an
+// unreadable history cannot use it to prove a landing. Initialization still
+// ends first use in either case.
 func (c *ControlPlane) readUnlandedAdoption(ctx context.Context) (adoptionReading, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
