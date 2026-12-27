@@ -2,14 +2,15 @@
 // holds and interrupted branch updates that outlive the build that started them.
 // The page shows one review of an update at a time, opened from that update's
 // notice, and keeps it open while the stage behind it changes.
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   BrowserSession, FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyPreparation,
   WorkingCopyReconciliation, WorkingCopyUpdate, WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
 } from "./types";
 import {
   Button, CopyRecoveryDialog, DetailPane, ExternalBranchRecoveryLink, FileReviewPager, FileReviewRows,
-  FileReviewVersions, LinkButton, ModalDialog, WorkspaceWriteButton, canFocusCopyRecovery, useFocusOnRemoval, writeClipboardText,
+  FileReviewVersions, LinkButton, ModalDialog, WorkspaceReloadContext, WorkspaceWriteButton, canFocusCopyRecovery,
+  useFocusOnRemoval, workspaceWriteAvailability, writeClipboardText,
 } from "./ui";
 import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "./workspace-route";
@@ -298,14 +299,20 @@ function CopyUpdateReview({
   const restoreLabel = canRestoreMissing
     ? (previousPreparation === undefined ? "Recreate copy" : retryRestoreLabel)
     : undefined;
-  const primaryAction: { label: string; onClick: () => void } | undefined =
+  // writes says the click sends the change itself. Otherwise it opens a
+  // confirmation, which a page from an earlier build still opens: the dialog
+  // explains Reload and its confirm waits for it.
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const primaryAction: { label: string; writes: boolean; onClick: () => void } | undefined =
     review === undefined || (error !== undefined && loading) ? undefined
     : canRestoreMissing && restoreLabel !== undefined ? {
       label: restoreLabel,
+      writes: false,
       onClick: () => setConfirmRestoration({ review, previous: previousPreparation }),
     }
     : action !== undefined ? {
       label: action.label,
+      writes: action.resolution !== "release_deleted" && previousPreparation === undefined,
       onClick: () => {
         if (action.resolution === "release_deleted") {
           setConfirmReleaseDeleted({ review, previous: previousPreparation });
@@ -524,10 +531,10 @@ function CopyUpdateReview({
             ) : (
               <>
                 {primaryAction !== undefined ? (
-                  <WorkspaceWriteButton variant="primary" availability={availability} busy={busy}
-                    aria-describedby={effectID} onClick={primaryAction.onClick}>
+                  <Button variant="primary" busy={busy} aria-describedby={effectID} onClick={primaryAction.onClick}
+                    availability={primaryAction.writes ? workspaceWriteAvailability(availability, requiresReload) : availability}>
                     {primaryAction.label}
-                  </WorkspaceWriteButton>
+                  </Button>
                 ) : null}
                 {primaryAction === undefined || canRestoreMissing ? (
                   <Button variant="secondary" availability={availability} busy={busy} onClick={checkAgain}>Check again</Button>

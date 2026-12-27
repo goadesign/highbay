@@ -104,6 +104,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }, [props.agents]);
 
   const { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props;
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id);
   const repoCheckContact = useCheckContactState(repositoryCheckOpID);
   const repairCheckContact = useCheckContactState(repairCheckOpID);
@@ -177,7 +178,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         return suffix === undefined ? item : { ...item, row: { ...item.row, detail: [item.row.detail, suffix].filter(Boolean).join(" · ") } };
       };
       if (actor.type === "agent") {
-        const agent = describeAgent(props, subject, actor.role, actor.value);
+        const agent = describeAgent(props, requiresReload, subject, actor.role, actor.value);
         const onOpen: React.MouseEventHandler<HTMLButtonElement> = (event) =>
           agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget);
         agent.role.onOpen = onOpen;
@@ -280,7 +281,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
-    ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
+    ? describeAgent(props, requiresReload, { type: "project", value: {} }, delivery.agent, {
       handle: delivery.agent.handle, state: { type: "current", value: { status: "waiting_to_open", steps: [] } },
     })
     : undefined;
@@ -545,6 +546,7 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
   unsent?: React.ReactNode;
 }) {
   const { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props;
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const { subject, role: identity } = selection;
   const { id, title } = describeActivitySubject(subject, changes);
   const panel = useRef<HTMLElement>(null);
@@ -572,7 +574,7 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
   const openedIndex = scopedQuestions.findIndex(({ question_id }) => question_id === openedQuestion?.question_id);
   if (openedIndex > 0) scopedQuestions.unshift(...scopedQuestions.splice(openedIndex, 1));
   const observed = role !== undefined && work?.type === "agent"
-    ? describeAgent(props, subject, role, work.value).role : undefined;
+    ? describeAgent(props, requiresReload, subject, role, work.value).role : undefined;
   const composing = observed?.composer !== undefined ||
     scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey);
   const primaryAction = composing ? undefined : observed?.primaryAction;
@@ -710,9 +712,11 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
   </section>;
 }
 
-// describeAgent renders the agent's observed work and attaches controls for that role.
+// describeAgent renders the agent's observed work and attaches controls for that role. Start and
+// Restart send changes, so they wait for Reload on a page from an earlier build; the openers do not.
 function describeAgent(
-  props: WorkspaceActivityProps, subject: ObservedActivity["subject"], role: TeamRoleState, work: WorkspaceAgentActivity,
+  props: WorkspaceActivityProps, requiresReload: boolean, subject: ObservedActivity["subject"], role: TeamRoleState,
+  work: WorkspaceAgentActivity,
 ): ActivityPresentation {
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
@@ -720,7 +724,7 @@ function describeAgent(
   const roleKind = role.role;
   const terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : undefined;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
-    id: "recovery", label: "Start", disabled: disabled || agents.state.pendingModelAction !== null,
+    id: "recovery", label: "Start", disabled: disabled || requiresReload || agents.state.pendingModelAction !== null,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
   } : undefined;
   const startFailure = agents.state.modelActionFailure;
@@ -741,7 +745,7 @@ function describeAgent(
   const restartLabel = agentActivityRestartLabel(role, state, name);
   const restart = restartLabel !== undefined ? {
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
-    disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
+    disabled: disabled || requiresReload || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" && role.state === "ended"
