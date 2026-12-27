@@ -587,7 +587,9 @@ func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title
 }
 
 // passBaseline runs the baseline check for the current commit and waits for
-// dependency selection. The scenario can then exercise any service review.
+// that check's own result, which must pass. The tests run alone: the
+// dependency and service boundary checks wait for the person's Start, which
+// the scenario takes next.
 func (ws *workspace) passBaseline(ctx context.Context) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
@@ -605,16 +607,8 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 		return fmt.Errorf("start baseline check: %w", err)
 	}
 	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-		if view.Adoption == nil || view.Adoption.Baseline == nil ||
-			view.Adoption.Baseline.OpID != result.OpID || view.Adoption.Baseline.State == "running" {
-			return false
-		}
-		switch view.Adoption.NextAction {
-		case "check_design_dependencies", "checking_design_dependencies":
-			return false
-		default:
-			return true
-		}
+		return view.Adoption != nil && view.Adoption.Baseline != nil &&
+			view.Adoption.Baseline.OpID == result.OpID && view.Adoption.Baseline.State != "running"
 	}); err != nil {
 		return err
 	}
