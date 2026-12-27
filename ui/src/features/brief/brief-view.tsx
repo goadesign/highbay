@@ -8,7 +8,8 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
   adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, hasServiceCheck, isUnblockedNewWorkspace,
-  migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
+  migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit,
+  type OpenCheckOutput, type SavedBriefProgress, type StartState,
 } from "../../domain/adoption";
 import { designStartNotice } from "../../domain/start-notice";
 import { runningCheckWaitLabel } from "../../domain/check-progress";
@@ -27,6 +28,7 @@ import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
 import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
+import { BriefStartActions } from "./brief-start-actions";
 
 const scrollKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 
@@ -79,12 +81,14 @@ interface BriefViewProps {
   // none: the reread page shows the current step.
   actionError: string | null;
   start: StartState;
+  startProgress?: SavedBriefProgress;
   startSavedLabel?: string;
   startsSeparateMigration?: boolean;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   onSend: () => void;
   onStartSaved?: () => void;
+  onPlanSaved?: () => void;
   onOpenModels: (opener: HTMLButtonElement) => void;
   onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onWithdrawCorrection: (correctionID: string, revision: number) => Promise<string | null>;
@@ -121,12 +125,14 @@ export function BriefView({
   sending,
   actionError,
   start,
+  startProgress,
   startSavedLabel = "Start designing",
   startsSeparateMigration = false,
   activeNote,
   sendingNote,
   onSend,
   onStartSaved,
+  onPlanSaved,
   onOpenModels,
   onCorrect,
   onWithdrawCorrection,
@@ -212,7 +218,8 @@ export function BriefView({
   const staleDelivery = scopeRecheck === undefined && !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
   const canStartSaved = brief.actions.start && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
-  const canPlanSaved = brief.actions.plan && currentCommit !== undefined && onStartSaved !== undefined;
+  const planHandler = onPlanSaved ?? (brief.actions.start ? undefined : onStartSaved);
+  const canPlanSaved = brief.actions.plan && currentCommit !== undefined && planHandler !== undefined;
   const moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== undefined || startChoiceRequired);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
@@ -285,12 +292,16 @@ export function BriefView({
   // The request's one action result shows in the block that offers its
   // action, or in the stage on its own once the reread page offers neither.
   const startBlock = canStartSaved && currentCommitShort !== undefined;
-  const planBlock = canPlanSaved && currentCommitShort !== undefined;
+  const planBlock = canPlanSaved && !canStartSaved && currentCommitShort !== undefined;
+  const startWithPlan = startBlock && canPlanSaved && !startsSeparateMigration;
+  const startWithRetry = startBlock && showManualRetry && !offline;
+  const standaloneSend = showSend && !startWithRetry;
   const starting = start === "starting";
+  const startingStart = starting && startProgress !== "plan";
   const startButton = (
-    <Button ref={recoverFocus} variant="primary" availability={actionAvailability}
-      disabled={start === "held" || startChoiceRequired}
-      busy={starting} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
+    <Button key="start" ref={recoverFocus} variant="primary" availability={actionAvailability}
+      disabled={start === "held" || startChoiceRequired || (starting && !startingStart) || sending}
+      busy={startingStart} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
       onClick={onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
     >
       {startSavedLabel}
@@ -649,10 +660,10 @@ export function BriefView({
               )}
             </p>
             {savedServiceSelector}
-            <Button ref={recoverFocus} variant="secondary" availability={actionAvailability}
+            <Button key="plan" ref={recoverFocus} variant="secondary" availability={actionAvailability}
               disabled={start === "held" || startChoiceRequired}
               busy={starting} busyLabel="Planning…"
-              onClick={onStartSaved}
+              onClick={planHandler}
             >
               {startSavedLabel}
             </Button>
@@ -743,16 +754,25 @@ export function BriefView({
             ) : savedStartSummary === undefined ? <>{savedStrategySelector}{savedServiceSelector}</>
               : <div ref={startOptions} role="group" aria-label="Start options" tabIndex={-1}>{savedStrategySelector}{savedServiceSelector}</div>}
             {notice === undefined ? null : <p className="brief-submit-note" id={noticeID}>{notice}</p>}
-            {importReview ?? (
-              check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined ? (
-                <div className="adoption-actions">
-                  {startButton}
-                  <Button variant="ghost" disabled={disabled || start === "starting"} onClick={onRefresh}>
-                    Refresh repository status
-                  </Button>
-                </div>
-              ) : startButton
-            )}
+            <BriefStartActions
+              startButton={startButton}
+              importReview={importReview}
+              startWithPlan={startWithPlan}
+              startWithRetry={startWithRetry}
+              planningDelivery={delivery?.planning === true}
+              startRunsChecks={notice !== undefined && !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go")}
+              showRefresh={check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined}
+              actionAvailability={actionAvailability}
+              disabled={disabled}
+              start={start}
+              startProgress={startProgress}
+              startChoiceRequired={startChoiceRequired}
+              sending={sending}
+              sendLabel={sendLabel}
+              onPlanSaved={planHandler}
+              onSend={onSend}
+              onRefresh={onRefresh}
+            />
             {landedMigrationReady && onNavigate !== undefined ? (
               <WorkspaceLink variant="quiet" address={{ kind: "change", id: migration.migration_change_id }} onNavigate={onNavigate}>
                 Open migration
@@ -827,7 +847,7 @@ export function BriefView({
             {settledRepair?.state === "merged" ? originalRepairEvidence : null}
           </section>
         ) : null}
-        {showSend ? (
+        {standaloneSend ? (
           <div className="brief-delivery">
             {offline ? (
               <p>Run <code>highbay up</code> in your terminal to reconnect the Architect.</p>
@@ -853,7 +873,7 @@ export function BriefView({
             {startBlock ? null : actionResult}
           </div>
         ) : null}
-        {startBlock || planBlock || showSend ? null : actionResult}
+        {startBlock || planBlock || standaloneSend ? null : actionResult}
       </StageLead>
       {requestInLead ? null : (
         <StageRail title={railTitle} label="Submitted request">
