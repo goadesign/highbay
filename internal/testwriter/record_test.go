@@ -2,6 +2,7 @@ package testwriter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -161,6 +162,97 @@ func TestIdentityCheckMatchesRecord(t *testing.T) {
 	assert.ErrorIs(t, CheckIdentity(ctx, repo), context.Canceled)
 }
 
+// TestRecordReadsTheIndexItHolds checks the staged entries recording would
+// drop in two indexes Record reads through its open file: a split index,
+// with a staged entry in its shared part and one in the index itself, names
+// both, and a copy with no index file reads as an empty index, which drops
+// every committed path, so Record refuses as before. An index that is a
+// link is not opened: Record fails without a finding. None records.
+func TestRecordReadsTheIndexItHolds(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		// arrange prepares the copy's index before the check's snapshot.
+		arrange func(t *testing.T, wc WorkingCopy)
+		// want is the start of the paths the finding names, given the
+		// paths committed at the branch's tip.
+		want func(committed []string) string
+	}{
+		{
+			name: "a split index with changes in both parts",
+			arrange: func(t *testing.T, wc WorkingCopy) {
+				writeFiles(t, wc.Project(), map[string]string{"eval/shared_test.txt": "staged before the check\n"})
+				runGit(t, wc.Dir(), "add", "eval/shared_test.txt")
+				runGit(t, wc.Dir(), "update-index", "--split-index")
+				writeFiles(t, wc.Project(), map[string]string{"eval/delta_test.txt": "staged before the check\n"})
+				runGit(t, wc.Dir(), "add", "eval/delta_test.txt")
+				require.NotEmpty(t, runGit(t, wc.Dir(), "rev-parse", "--shared-index-path"), "the index is split")
+				writeFiles(t, wc.Project(), map[string]string{
+					"eval/shared_test.txt": "checked\n", "eval/delta_test.txt": "checked\n",
+				})
+			},
+			want: func([]string) string { return "stages entries for 'eval/delta_test.txt' and 1 other path that" },
+		},
+		{
+			name: "no index file",
+			arrange: func(t *testing.T, wc WorkingCopy) {
+				// A changed file, so the tree differs from the tip's and
+				// recording would replace the index.
+				writeFiles(t, wc.Project(), map[string]string{"eval/refund_test.txt": "checked\n"})
+				require.NoError(t, os.Remove(filepath.Join(wc.gitDir, "index")))
+			},
+			want: func(committed []string) string {
+				return fmt.Sprintf("stages entries for %s and %d other paths that", ShownName(committed[0]), len(committed)-1)
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo, _ := newProject(t, map[string]string{"eval/go.mod": "module example.com/shop/eval\n"})
+			branch := TestsRole.Branch(1)
+			wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+			require.NoError(t, err)
+			tip := runGit(t, repo, "rev-parse", branch)
+			tc.arrange(t, wc)
+			verdict := snapshotVerdict(t, wc)
+			index, readErr := os.ReadFile(filepath.Join(wc.gitDir, "index"))
+
+			_, err = Record(t.Context(), verdict, branch, tip, "Add the accepted tests")
+			var refused *AuthorError
+			require.ErrorAs(t, err, &refused)
+			committed := strings.Split(runGit(t, repo, "ls-tree", "-r", "--name-only", tip), "\n")
+			assert.Contains(t, refused.Finding.Message, tc.want(committed))
+			assert.Equal(t, tip, runGit(t, repo, "rev-parse", branch), "nothing is recorded")
+			after, afterErr := os.ReadFile(filepath.Join(wc.gitDir, "index"))
+			assert.Equal(t, readErr == nil, afterErr == nil, "an index appears or goes only with the copy's own Git commands")
+			assert.Equal(t, index, after, "the index stays as it was")
+			assert.NoFileExists(t, filepath.Join(wc.gitDir, "index.lock"))
+		})
+	}
+	t.Run("an index that is a link", func(t *testing.T) {
+		t.Parallel()
+		repo, _ := newProject(t, map[string]string{"eval/go.mod": "module example.com/shop/eval\n"})
+		branch := TestsRole.Branch(1)
+		wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+		require.NoError(t, err)
+		tip := runGit(t, repo, "rev-parse", branch)
+		writeFiles(t, wc.Project(), map[string]string{"eval/refund_test.txt": "checked\n"})
+		verdict := snapshotVerdict(t, wc)
+		index := filepath.Join(wc.gitDir, "index")
+		require.NoError(t, os.Rename(index, index+".real"))
+		require.NoError(t, os.Symlink("index.real", index))
+
+		_, err = Record(t.Context(), verdict, branch, tip, "Add the accepted tests")
+		require.ErrorContains(t, err, "open the working copy's index")
+		assert.False(t, errors.As(err, new(*AuthorError)), "nothing the author staged is judged")
+		assert.Equal(t, tip, runGit(t, repo, "rev-parse", branch), "nothing is recorded")
+		target, err := os.Readlink(index)
+		require.NoError(t, err)
+		assert.Equal(t, "index.real", target, "the link stays")
+		assert.NoFileExists(t, filepath.Join(wc.gitDir, "index.lock"))
+	})
+}
+
 // TestReviewRecordWithAnOnBranchLock verifies that an accepted verdict recorded
 // while index.lock exists in the copy (which is on its build's branch) fails
 // with *IndexLockError naming the lock file and leaves the branch tip unmoved,
@@ -215,8 +307,10 @@ func snapshotVerdict(t *testing.T, wc WorkingCopy) Verdict {
 	t.Helper()
 	dir := t.TempDir()
 	index, src := filepath.Join(dir, "index"), filepath.Join(dir, "src")
-	require.NoError(t, stageCopy(t.Context(), wc, index, src))
+	branch := strings.TrimPrefix(runGit(t, wc.Dir(), "symbolic-ref", "HEAD"), "refs/heads/")
+	tip, staged, err := stageOnBranch(t.Context(), wc, branch, index, src)
+	require.NoError(t, err)
 	tree, err := writeTree(t.Context(), wc, index, src)
 	require.NoError(t, err)
-	return Verdict{copy: wc, tree: tree}
+	return Verdict{copy: wc, tree: tree, tip: tip, staged: staged.paths()}
 }

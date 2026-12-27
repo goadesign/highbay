@@ -247,6 +247,7 @@ func TestReportAfterAVerdictClearsIt(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := buildableChange(t, cp, "chg")
 			saveAssignedBuildFixture(t, cp, card)
+			makeBuildFixtureTesterCopy(t, cp)
 			editBuildFile(t, cp, "chg", savedTestWriter(fields))
 			reported, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 				ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})

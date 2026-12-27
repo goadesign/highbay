@@ -88,12 +88,13 @@ func (u CopyAdvance) matchRegistration(folder WorkingCopyFolder, id string) reco
 }
 
 // recordedCopy compares update's recorded checkout, registration and
-// registration ID with the copy as it is now. It writes nothing.
+// registration ID with the copy as it is now. It writes nothing. A pinned
+// copy is identified by the folder its pin holds.
 func (w WorkingCopy) recordedCopy(update CopyAdvance) (recordMatch, error) {
 	if err := w.opened(); err != nil {
 		return 0, err
 	}
-	folder, err := folderIdentity(w.dir)
+	folder, err := w.copyFolderIdentity()
 	if err != nil {
 		return 0, err
 	}
@@ -109,7 +110,8 @@ func (w WorkingCopy) recordedCopy(update CopyAdvance) (recordMatch, error) {
 
 // admitRegistration returns the identity and ID of the copy's registration
 // for an update about to be saved, giving the registration an ID first when
-// it has none. Everything goes through one handle on the folder at
+// it has none. Everything goes through one handle on the registration
+// folder (registrationFolder): the one a pinned copy holds, or the folder at
 // w.gitDir, opened without following a link. Before anything is written,
 // the folder's gitdir file, read through that handle, must name the copy,
 // and the copy's .git file must name w.gitDir, so the ID goes only into the
@@ -117,15 +119,15 @@ func (w WorkingCopy) recordedCopy(update CopyAdvance) (recordMatch, error) {
 // folder's even if Git's path names another one afterwards; a later check of
 // the update then finds a different registration there.
 func (w WorkingCopy) admitRegistration() (WorkingCopyFolder, string, error) {
-	dir, folder, err := openRegistration(w.gitDir)
+	dir, folder, done, err := w.registrationFolder()
 	if err != nil {
 		return WorkingCopyFolder{}, "", fmt.Errorf("identify the working copy's registration: %w", err)
 	}
 	if err := w.linkedThrough(dir); err != nil {
-		return WorkingCopyFolder{}, "", errors.Join(err, dir.Close())
+		return WorkingCopyFolder{}, "", errors.Join(err, done())
 	}
 	id, err := giveRegistrationID(dir)
-	if err := errors.Join(err, dir.Close()); err != nil {
+	if err := errors.Join(err, done()); err != nil {
 		return WorkingCopyFolder{}, "", err
 	}
 	return folder, id, nil
@@ -133,9 +135,10 @@ func (w WorkingCopy) admitRegistration() (WorkingCopyFolder, string, error) {
 
 // linkedThrough checks that dir, the folder opened at w.gitDir, is the
 // registration Git keeps for the copy: its gitdir file, read through dir
-// without following a link or waiting on a FIFO, names w.dir/.git, and
-// w.dir/.git names w.gitDir. It returns errRegistrationNotTheCopys when
-// either does not, and any failure to read them as it is.
+// without following a link or waiting on a FIFO, names w.dir/.git, and the
+// copy's .git names w.gitDir (linksBack). It returns
+// errRegistrationNotTheCopys when either does not, and any failure to read
+// them as it is.
 func (w WorkingCopy) linkedThrough(dir *os.File) error {
 	fd, err := unix.Openat(int(dir.Fd()), "gitdir", unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	switch {
@@ -157,7 +160,7 @@ func (w WorkingCopy) linkedThrough(dir *os.File) error {
 	if len(raw) == 0 || len(raw) > maxGitFileSize || !namesCopy(w.gitDir, raw, w.dir) {
 		return errRegistrationNotTheCopys
 	}
-	linked, err := linksTo(w.dir, w.gitDir)
+	linked, err := w.linksBack()
 	switch {
 	case err != nil:
 		return err

@@ -174,7 +174,9 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	// 5. Open build (from cloned card stories) + report_tests_finished validate
 	// flow-scoped ExampleIDs, accept shared local keys across distinct flows,
 	// reject cross-flow keys, and round-trip cleanly through open-build storage
-	// and verifyrun.StoryContext.
+	// and verifyrun.StoryContext. The build's base is the project's real HEAD,
+	// where the Tester copy report_tests_finished needs is made.
+	base := productionBuildGit(t, cp.currentWorkspaceDir(), "rev-parse", "HEAD")
 	saved := buildFile{
 		ChangeID:           confirmed.ChangeID,
 		RequestRevision:    confirmed.RequestRevision,
@@ -186,11 +188,11 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		Examples:           confirmed.Examples,
 		PreservedBehaviors: []string{},
 		Number:             1,
-		Base:               standInCommit,
+		Base:               base,
 		MadeFrom:           codecOpenBuild().MadeFrom,
 		AttemptID:          "attempt-d1b",
 		BaseGeneration:     0,
-		BaseCommits:        map[int]string{0: standInCommit},
+		BaseCommits:        map[int]string{0: base},
 		WorkerSlots:        []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}},
 		Slices:             []sliceAssignment{{ServiceKey: "intake", State: "active", WorkerSlot: 0}},
 		TestWriter:         testWriterAssignment{State: testsAssigned, Read: true},
@@ -210,6 +212,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	assert.Equal(t, []string{"happy_path", "triage_escalates"}, startedBuild.RequiredTests[0].ExampleIds)
 	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, startedBuild.RequiredTests[1].ExampleIds)
 
+	makeBuildFixtureTesterCopy(t, cp)
 	twCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "tests", Kind: CallerTestWriter})
 	twAssign, err := getTestWriterMaterial(cp, twCtx)
 	require.NoError(t, err)

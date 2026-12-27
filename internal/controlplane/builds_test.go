@@ -226,7 +226,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 	first := buildableChange(t, cp, "chg")
 	build := saveAssignedBuildFixture(t, cp, first)
 	_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
-		testwriter.TestsRole.Branch(build.Number), build.Base)
+		testwriter.TestsRole.Branch(build.Number), build.testsBaseCommit())
 	require.NoError(t, err)
 	makeBuildFixtureBuilderCopy(t, cp)
 	// The work read waits when its outcome is no_work; keep that bound short
@@ -387,6 +387,7 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 	card := buildableChange(t, cp, "chg")
 	buildableChange(t, cp, "unbuilt")
 	saveAssignedBuildFixture(t, cp, card)
+	makeBuildFixtureTesterCopy(t, cp)
 	_, err := getTestWriterOutcome(cp, tests)
 	require.NoError(t, err)
 	before := readBuildFile(t, cp, "chg")
@@ -680,6 +681,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 
 	saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
+	makeBuildFixtureTesterCopy(t, cp)
 	// callers lists the fixture tokens the contract allows, independently of
 	// the policy table under test.
 	operations := []struct {

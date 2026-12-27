@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/gitenv"
 )
@@ -59,6 +62,20 @@ type (
 		// path is relative to the copy's root, slash-separated, with Git's
 		// bytes unchanged.
 		path string
+	}
+
+	// heldIndex is how Git reads the copy's index in heldStagedPaths: env
+	// names the index file and files are the open files the command
+	// inherits. close releases them.
+	heldIndex struct {
+		// env sets GIT_INDEX_FILE.
+		env []string
+		// files is the index opened through the registration folder, as
+		// descriptor 3, or nothing when the copy has no index file.
+		files []*os.File
+		// empty is the private folder whose missing "index" Git reads for a
+		// copy with no index file, or "" when files holds the index.
+		empty string
 	}
 
 	// IndexLockError reports that updating the working copy's index failed
@@ -160,9 +177,18 @@ func git(ctx context.Context, dir string, env []string, args ...string) (string,
 // returned as is. A failed command's error is git's, as git reports it; a
 // listing whose last entry has no NUL is an error.
 func gitEntries(ctx context.Context, dir string, env []string, visit func(string) error, args ...string) error {
+	return gitEntriesWithFiles(ctx, dir, env, nil, visit, args...)
+}
+
+// gitEntriesWithFiles is gitEntries for a command that also inherits files,
+// the first as file descriptor 3, as exec.Cmd's ExtraFiles passes them.
+func gitEntriesWithFiles(
+	ctx context.Context, dir string, env []string, files []*os.File, visit func(string) error, args ...string,
+) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	cmd, stderr := gitCommand(ctx, dir, env, args)
+	cmd.ExtraFiles = files
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -247,23 +273,46 @@ func gitFailed(args []string, err error, stderr *capBuffer) error {
 	return fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.buf.String()))
 }
 
-// stageCopy records the working copy's files, as `git add --all` would commit
-// them on top of its HEAD, in the private index file index, and writes those
-// files under dst, which must not exist. The copy's own index and files are
-// only read.
-func stageCopy(ctx context.Context, wc WorkingCopy, index, dst string) error {
+// stageOnBranch reads the commit branch points at in the working copy, and
+// records the copy's files, as `git add --all` would commit them on top of
+// that tip, in the private index file index. It then writes those files under
+// dst, which must not exist. It returns the tip and the entries the copy's
+// own index stages against it: Record requires their paths to be staged
+// still (heldStagedPaths), and the check's write of the generated files
+// requires the same entries (publishOnBranch).
+//
+// It reads the branch and the files in one holdOnBranch, so a Git command
+// that would write the index meanwhile, such as a branch switch, fails on
+// Git's lock error before it changes a file. A switch that wrote its index
+// and files before the lock was taken but has not yet moved HEAD leaves the
+// paths it changed staged against the tip, and those files are read as the
+// copy's staged work: Record refuses once any of them is no longer staged,
+// as when the copy returns to the branch, and records them while HEAD has
+// still not moved. A working file another program writes while the files are
+// read is recorded like any editor save. The copy's own index and files are
+// only read. Its errors are holdOnBranch's.
+func stageOnBranch(
+	ctx context.Context, wc WorkingCopy, branch, index, dst string,
+) (tip string, staged stagedEntries, err error) {
 	env := []string{"GIT_INDEX_FILE=" + index}
-	if _, err := wc.git(ctx, wc.dir, env, "read-tree", "HEAD"); err != nil {
-		return fmt.Errorf("snapshot the working copy: %w", err)
-	}
-	if _, err := wc.git(ctx, wc.dir, env, "add", "--all"); err != nil {
-		return fmt.Errorf("snapshot the working copy: %w", err)
+	err = holdOnBranch(ctx, wc, branch, func(heldTip string, heldStaged stagedEntries) error {
+		tip, staged = heldTip, heldStaged
+		if _, err := wc.git(ctx, wc.dir, env, "read-tree", tip); err != nil {
+			return fmt.Errorf("snapshot the working copy: %w", err)
+		}
+		if _, err := wc.git(ctx, wc.dir, env, "add", "--all"); err != nil {
+			return fmt.Errorf("snapshot the working copy: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", nil, err
 	}
 	prefix := "--prefix=" + dst + string(filepath.Separator)
 	if _, err := wc.git(ctx, wc.dir, env, "checkout-index", "--all", prefix); err != nil {
-		return fmt.Errorf("write the working copy's snapshot: %w", err)
+		return "", nil, fmt.Errorf("write the working copy's snapshot: %w", err)
 	}
-	return nil
+	return tip, staged, nil
 }
 
 // changedSince returns the paths, relative to the copy's root and in git's
@@ -296,7 +345,7 @@ func changedSince(ctx context.Context, wc WorkingCopy, index, base string) ([]ch
 	return paths, nil
 }
 
-// writeTree records every file under src, the snapshot stageCopy wrote and
+// writeTree records every file under src, the snapshot stageOnBranch wrote and
 // the check then changed and compiled, in the private index, and writes that
 // index as a tree into the working copy's repository. It returns the tree's
 // ID. Ignore rules do not apply here: a file the author's ignore file names,
@@ -315,23 +364,22 @@ func writeTree(ctx context.Context, wc WorkingCopy, index, src string) (string, 
 }
 
 // commitTree records an accepted tree only on the exact tip the caller
-// checked. Its index reservation spans the expected-tip reference CAS; the
-// real index is published only after that CAS succeeds. Under that
-// reservation it refuses, recording nothing, when the index stages an entry
-// that matches neither the checked tip nor tree. Join retains its separate
+// checked, refusing with *BranchMovedError when ref reads at another commit.
+// Its index reservation spans the expected-tip reference CAS; the real index
+// is published only after that CAS succeeds. Under that reservation it
+// refuses, recording nothing, when a path in checkedStaged, staged against
+// the tip when the files were read (stageOnBranch), is no longer staged, and
+// when the index stages an entry that matches neither the checked tip nor
+// tree. When the tip already holds tree, nothing moves the branch, so a last
+// read confirms the tip before it is returned. Join retains its separate
 // commitTreeWithHook ordering and crash-recovery boundary below.
 func commitTree(
 	ctx context.Context, wc WorkingCopy, ref, tree, checkedTip, message string,
+	checkedStaged []string,
 ) (commit string, err error) {
 	branch := strings.TrimPrefix(ref, "refs/heads/")
-	head, err := wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
-	if err != nil {
+	if err := confirmBranchTip(ctx, wc, ref, checkedTip); err != nil {
 		return "", err
-	}
-	if head != checkedTip {
-		return "", &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: fmt.Sprintf(
-			"The tests branch %s moved from checked commit %s to %s before recording. Put your own tests on %s, uncommitted (Highbay commits what it accepts), and report again.",
-			ShownBranch(branch), checkedTip, head, ShownBranch(branch))}}
 	}
 	headTree, err := wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", checkedTip+"^{tree}")
 	if err != nil {
@@ -344,6 +392,9 @@ func commitTree(
 		}
 		if facts.Detached || rawBranch != branch || facts.Operation != "none" {
 			return "", &AuthorError{Finding: workingCopyFinding(branch, facts)}
+		}
+		if err := confirmBranchTip(ctx, wc, ref, checkedTip); err != nil {
+			return "", err
 		}
 		return checkedTip, nil
 	}
@@ -368,17 +419,35 @@ func commitTree(
 			facts.IndexLock = ""
 			return &AuthorError{Finding: workingCopyFinding(branch, facts)}
 		}
-		staged, err := stagedOnlyPaths(ctx, wc, checkedTip, tree)
+		// A commit in the copy since the first read needed this lock, so it
+		// has finished: the index now matches that commit, and comparing it
+		// with checkedTip would call its entries staged work.
+		if err := confirmBranchTip(ctx, wc, ref, checkedTip); err != nil {
+			return err
+		}
+		staged, stagedOnly, err := heldStagedPaths(ctx, wc, checkedTip, tree)
 		if err != nil {
 			return err
 		}
-		if len(staged) > 0 {
+		if unstaged := notIn(checkedStaged, staged); len(unstaged) > 0 {
+			return &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: fmt.Sprintf(
+				"Git's index in your working copy no longer stages %s, which it staged when Highbay read your files, as after a switch to another branch and back. Highbay recorded nothing. Report again so Highbay checks the files your working copy holds now.",
+				ShownStagedPaths(unstaged))}}
+		}
+		if len(stagedOnly) > 0 {
 			return &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: fmt.Sprintf(
 				"Git's index in your working copy stages entries for %s that match neither the last commit on %s nor the files Highbay is about to record, and recording replaces the index. Highbay recorded nothing. Inspect the staged versions and save any you need, reconcile them with your files, and report again.",
-				ShownStagedPaths(staged), ShownBranch(branch))}}
+				ShownStagedPaths(stagedOnly), ShownBranch(branch))}}
 		}
 		return publishIndex(ctx, wc, false, []string{"read-tree", created}, func() error {
 			if _, err := wc.git(ctx, wc.dir, nil, "update-ref", ref, created, checkedTip); err != nil {
+				// A refused compare-and-swap is a move only when the branch
+				// then reads at another commit; any other failure keeps its
+				// cause.
+				var moved *BranchMovedError
+				if errors.As(confirmBranchTip(ctx, wc, ref, checkedTip), &moved) {
+					return moved
+				}
 				return fmt.Errorf("move %s to the new commit: %w", branch, err)
 			}
 			commit = created
@@ -391,31 +460,57 @@ func commitTree(
 	return commit, err
 }
 
+// confirmBranchTip reads ref, a full refs/heads/<branch> name, in wc. It
+// returns nil when ref points at checkedTip, a *BranchMovedError naming the
+// commit it points at instead, and the read's own error when Git cannot read
+// it, so a failed read is never reported as a move.
+func confirmBranchTip(ctx context.Context, wc WorkingCopy, ref, checkedTip string) error {
+	head, err := wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
+	if err != nil {
+		return err
+	}
+	if head != checkedTip {
+		return &BranchMovedError{Branch: strings.TrimPrefix(ref, "refs/heads/"), From: checkedTip, To: head}
+	}
+	return nil
+}
+
 // reserveIndex holds the copy's ordinary Git index lock while fn runs, so no
-// Git command changes the index between fn's checks and its replacement. A
-// lock another actor replaced while fn ran is left intact.
+// Git command changes the index between fn's checks and its replacement. The
+// lock is made and removed in one handle on the registration folder
+// (registrationFolder), the one a pinned copy holds. A lock another actor
+// replaced while fn ran is left intact.
 func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 	lockPath := filepath.Join(wc.gitDir, "index.lock")
-	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	admin, _, done, err := wc.registrationFolder()
 	if err != nil {
-		wrapped := fmt.Errorf("lock the working copy's index: %w", err)
-		if errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("lock the working copy's index: %w", err)
+	}
+	defer func() { err = errors.Join(err, done()) }()
+	adminFD := int(admin.Fd())
+	flags := unix.O_WRONLY | unix.O_CREAT | unix.O_EXCL | unix.O_NOFOLLOW | unix.O_CLOEXEC
+	fd, err := unix.Openat(adminFD, "index.lock", flags, 0o600)
+	if err != nil {
+		wrapped := fmt.Errorf("lock the working copy's index: %w", &os.PathError{Op: "open", Path: lockPath, Err: err})
+		if errors.Is(err, unix.EEXIST) {
 			return &IndexLockError{Path: lockPath, Err: wrapped}
 		}
 		return wrapped
 	}
+	lock := os.NewFile(uintptr(fd), lockPath)
 	defer func() {
-		owned, ownedErr := lock.Stat()
-		current, currentErr := os.Lstat(lockPath)
+		var owned, current unix.Stat_t
+		ownedErr := unix.Fstat(fd, &owned)
+		currentErr := unix.Fstatat(adminFD, "index.lock", &current, unix.AT_SYMLINK_NOFOLLOW)
 		var removeErr error
 		switch {
-		case errors.Is(currentErr, os.ErrNotExist):
+		case errors.Is(currentErr, unix.ENOENT):
 		case ownedErr != nil:
 			removeErr = ownedErr
 		case currentErr != nil:
 			removeErr = currentErr
-		case os.SameFile(owned, current):
-			removeErr = os.Remove(lockPath)
+		case owned.Dev == current.Dev && owned.Ino == current.Ino:
+			removeErr = unix.Unlinkat(adminFD, "index.lock", 0)
 		default:
 			removeErr = errors.New("the working copy's index lock was replaced; it was left intact")
 		}
@@ -428,32 +523,86 @@ func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 // over the copy's own after beforeRename succeeds. With fromCurrent the private
 // index starts as a copy of the current one, as a command that compares with
 // the existing entries or working files needs; otherwise it starts empty. The
-// caller holds the index lock through reserveIndex.
+// private index's folder, the copy of the current index and the final move
+// go through one handle on the registration folder (registrationFolder);
+// Git writes the private index by its path. The caller holds the index lock
+// through reserveIndex.
 func publishIndex(
 	ctx context.Context, wc WorkingCopy, fromCurrent bool, args []string, beforeRename func() error,
 ) (err error) {
-	tmp, err := os.MkdirTemp(wc.gitDir, "highbay-index-*")
+	admin, _, done, err := wc.registrationFolder()
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, os.RemoveAll(tmp)) }()
-	index := filepath.Join(tmp, "index")
+	defer func() { err = errors.Join(err, done()) }()
+	adminFD := int(admin.Fd())
+	name := "highbay-index-" + strings.ToLower(rand.Text())
+	if err := unix.Mkdirat(adminFD, name, 0o700); err != nil {
+		return fmt.Errorf("create the working copy's private index: %w", err)
+	}
+	tmpFD, err := unix.Openat(adminFD, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return errors.Join(
+			fmt.Errorf("open the working copy's private index: %w", err),
+			unix.Unlinkat(adminFD, name, unix.AT_REMOVEDIR),
+		)
+	}
+	tmp := os.NewFile(uintptr(tmpFD), name)
+	defer func() { err = errors.Join(err, removePrivateIndex(adminFD, tmp)) }()
 	if fromCurrent {
-		current, err := os.ReadFile(filepath.Join(wc.gitDir, "index"))
-		if err != nil {
-			return fmt.Errorf("read the working copy's index: %w", err)
-		}
-		if err := os.WriteFile(index, current, 0o600); err != nil {
+		if err := copyIndexInto(adminFD, tmpFD); err != nil {
 			return err
 		}
 	}
+	index := filepath.Join(wc.gitDir, name, "index")
 	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, args...); err != nil {
 		return fmt.Errorf("prepare the working copy's index: %w", err)
 	}
 	if err := beforeRename(); err != nil {
 		return err
 	}
-	return os.Rename(index, filepath.Join(wc.gitDir, "index"))
+	if err := unix.Renameat(tmpFD, "index", adminFD, "index"); err != nil {
+		return &os.LinkError{Op: "rename", Old: index, New: filepath.Join(wc.gitDir, "index"), Err: err}
+	}
+	return nil
+}
+
+// copyIndexInto copies the index in the registration folder adminFD into a
+// new file named index in the private folder tmpFD, reading and writing
+// neither through a link.
+func copyIndexInto(adminFD, tmpFD int) error {
+	from, err := unix.Openat(adminFD, "index", unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("read the working copy's index: %w", err)
+	}
+	src := os.NewFile(uintptr(from), "index")
+	to, err := unix.Openat(tmpFD, "index", unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
+	if err != nil {
+		return errors.Join(fmt.Errorf("copy the working copy's index: %w", err), src.Close())
+	}
+	dst := os.NewFile(uintptr(to), "index")
+	_, err = io.Copy(dst, src)
+	if err := errors.Join(err, dst.Close(), src.Close()); err != nil {
+		return fmt.Errorf("copy the working copy's index: %w", err)
+	}
+	return nil
+}
+
+// removePrivateIndex removes the private index folder tmp, inside the
+// registration folder adminFD, with the files Git left in it, and closes it.
+func removePrivateIndex(adminFD int, tmp *os.File) error {
+	names, err := tmp.Readdirnames(-1)
+	for _, name := range names {
+		err = errors.Join(err, unix.Unlinkat(int(tmp.Fd()), name, 0))
+	}
+	err = errors.Join(err, tmp.Close())
+	if err != nil {
+		return fmt.Errorf("remove the working copy's private index: %w", err)
+	}
+	if err := unix.Unlinkat(adminFD, tmp.Name(), unix.AT_REMOVEDIR); err != nil {
+		return fmt.Errorf("remove the working copy's private index: %w", err)
+	}
+	return nil
 }
 
 // checkIndexHead verifies the commit used to prepare an index just before
@@ -522,7 +671,9 @@ func resetFilesToHead(
 // index; an unmerged path matches neither. Replacing the index would drop those
 // entries, so the caller, holding the index lock, refuses instead. Rename
 // detection is off, so a staged rename keeps both of its paths. Working files
-// are not consulted: they can change at any time.
+// are not consulted: they can change at any time. For a pinned copy, a
+// folder put at the registration's path and still there after the last
+// listing fails the pin's Check, so no path read from it is returned.
 func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, objectEnv ...string) ([]string, error) {
 	fromHead, err := indexChanges(ctx, wc, head)
 	if err != nil || len(fromHead) == 0 {
@@ -532,6 +683,84 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, 
 	if err != nil {
 		return nil, err
 	}
+	// The pin was confirmed before each listing; confirm it after the last
+	// one, whose paths the caller's finding names.
+	if err := wc.checkPin(wc.dir); err != nil {
+		return nil, err
+	}
+	return inBoth(fromHead, fromTree), nil
+}
+
+// heldStagedPaths lists, for Record's check, whose caller holds the index
+// lock, the paths whose entries the copy's index stages against head, and
+// among them those staged in a version that matches neither head nor
+// treeish (stagedOnlyPaths). It opens the copy's index once, without
+// following a link, through the registration folder that registrationFolder
+// gives, the one a pinned copy holds, and both listings read that open file
+// as their index: the entries judged are the held registration's, whatever
+// is put at its path meanwhile. A split index's shared part is read by its
+// name, which holds its hash, from the registration folder's path: Git
+// refuses a file there whose recorded hash is not the one the open index
+// names, though it does not hash the file's bytes again. A copy with no index
+// file lists as an empty index, as Git reads a missing one, so every
+// committed path counts as staged-only. An index that is not a regular file
+// is an error.
+func heldStagedPaths(
+	ctx context.Context, wc WorkingCopy, head, treeish string,
+) (staged, stagedOnly []string, err error) {
+	held, err := openHeldIndex(wc)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { err = errors.Join(err, held.close()) }()
+	staged, err = held.changes(ctx, wc, head)
+	if err != nil || len(staged) == 0 {
+		return staged, nil, err
+	}
+	fromTree, err := held.changes(ctx, wc, treeish)
+	if err != nil {
+		return nil, nil, err
+	}
+	return staged, inBoth(staged, fromTree), nil
+}
+
+// openHeldIndex opens the copy's index for heldStagedPaths: the file, as
+// descriptor 3, or, when there is no index file, the path of a missing file
+// in a new private folder, which Git reads as an empty index. The caller
+// closes the result.
+func openHeldIndex(wc WorkingCopy) (_ heldIndex, err error) {
+	admin, _, done, err := wc.registrationFolder()
+	if err != nil {
+		return heldIndex{}, err
+	}
+	defer func() { err = errors.Join(err, done()) }()
+	indexPath := filepath.Join(wc.gitDir, "index")
+	flags := unix.O_RDONLY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
+	fd, err := unix.Openat(int(admin.Fd()), "index", flags, 0)
+	if errors.Is(err, unix.ENOENT) {
+		empty, err := os.MkdirTemp("", "highbay-no-index-")
+		if err != nil {
+			return heldIndex{}, err
+		}
+		return heldIndex{env: []string{"GIT_INDEX_FILE=" + filepath.Join(empty, "index")}, empty: empty}, nil
+	}
+	if err != nil {
+		return heldIndex{}, fmt.Errorf("open the working copy's index: %w", &os.PathError{Op: "open", Path: indexPath, Err: err})
+	}
+	index := os.NewFile(uintptr(fd), indexPath)
+	info, err := index.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("the working copy's index %s is not a regular file", indexPath)
+	}
+	if err != nil {
+		return heldIndex{}, errors.Join(err, index.Close())
+	}
+	return heldIndex{env: []string{"GIT_INDEX_FILE=/dev/fd/3"}, files: []*os.File{index}}, nil
+}
+
+// inBoth lists, in fromHead's order and once each, the paths fromHead and
+// fromTree both hold: the index's entries that match neither end.
+func inBoth(fromHead, fromTree []string) []string {
 	differs := make(map[string]bool, len(fromTree))
 	for _, name := range fromTree {
 		differs[name] = true
@@ -542,7 +771,24 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, 
 			paths = append(paths, name)
 		}
 	}
-	return paths, nil
+	return paths
+}
+
+// notIn lists, in want's order and once each, the paths of want that have
+// does not hold: the paths the index staged when the check read the copy's
+// files and no longer stages.
+func notIn(want, have []string) []string {
+	held := make(map[string]bool, len(have))
+	for _, name := range have {
+		held[name] = true
+	}
+	var paths []string
+	for _, name := range want {
+		if !held[name] && (len(paths) == 0 || paths[len(paths)-1] != name) {
+			paths = append(paths, name)
+		}
+	}
+	return paths
 }
 
 // indexChanges lists, in Git's path order, the paths the index changes from
@@ -555,8 +801,15 @@ func indexChanges(ctx context.Context, wc WorkingCopy, treeish string, objectEnv
 	err := wc.gitEntries(ctx, wc.dir, objectEnv, func(name string) error {
 		paths = append(paths, name)
 		return nil
-	}, "diff-index", "--cached", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", treeish, "--")
+	}, indexChangesArgs(treeish)...)
 	return paths, err
+}
+
+// indexChangesArgs is the listing indexChanges and heldIndex.changes run:
+// the paths the index changes from treeish, renames as both their paths and
+// submodule revisions whatever .gitmodules says.
+func indexChangesArgs(treeish string) []string {
+	return []string{"diff-index", "--cached", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", treeish, "--"}
 }
 
 // commitTreeWithHook commits tree onto ref (a full refs/heads/<branch> name)
@@ -618,16 +871,24 @@ func gitEnvFrom(environ []string) []string {
 // git runs one git command on the working copy's repository, with worktree
 // (the copy, or a snapshot of it) as the work tree: --git-dir names the
 // administrative folder found from the project's side, so git never reads the
-// copy's own .git, whose configuration the copy's author could write.
+// copy's own .git, whose configuration the copy's author could write. A
+// pinned copy's own folder first passes the pin's Check.
 func (w WorkingCopy) git(ctx context.Context, worktree string, env []string, args ...string) (string, error) {
+	if err := w.checkPin(worktree); err != nil {
+		return "", err
+	}
 	return git(ctx, worktree, env, append(w.repo(worktree), args...)...)
 }
 
 // gitEntries streams one -z listing of the working copy through gitEntries,
-// naming the copy's repository and worktree as w.git does.
+// naming the copy's repository and worktree as w.git does, with the same pin
+// check.
 func (w WorkingCopy) gitEntries(
 	ctx context.Context, worktree string, env []string, visit func(string) error, args ...string,
 ) error {
+	if err := w.checkPin(worktree); err != nil {
+		return err
+	}
 	return gitEntries(ctx, worktree, env, visit, append(w.repo(worktree), args...)...)
 }
 
@@ -637,4 +898,31 @@ func (w WorkingCopy) gitEntries(
 // first.
 func (w WorkingCopy) repo(worktree string) []string {
 	return []string{"--git-dir=" + w.gitDir, "--work-tree=" + worktree}
+}
+
+// changes lists, in Git's order, the paths whose entries the held index
+// changes from treeish, after confirming the copy's pin.
+func (h heldIndex) changes(ctx context.Context, wc WorkingCopy, treeish string) ([]string, error) {
+	if err := wc.checkPin(wc.dir); err != nil {
+		return nil, err
+	}
+	var paths []string
+	err := gitEntriesWithFiles(ctx, wc.dir, h.env, h.files, func(name string) error {
+		paths = append(paths, name)
+		return nil
+	}, append(wc.repo(wc.dir), indexChangesArgs(treeish)...)...)
+	return paths, err
+}
+
+// close closes the held index file, or removes the private folder that
+// stood for a missing one.
+func (h heldIndex) close() error {
+	var err error
+	for _, file := range h.files {
+		err = errors.Join(err, file.Close())
+	}
+	if h.empty != "" {
+		err = errors.Join(err, os.Remove(h.empty))
+	}
+	return err
 }

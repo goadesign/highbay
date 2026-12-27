@@ -102,6 +102,14 @@ type (
 		// generated folder written again from the Story. It is set exactly
 		// when Findings is empty; Record commits it.
 		tree string
+		// tip is the commit of the tests branch that the check staged the
+		// copy's files on, read once when the check began. It is set exactly
+		// when Findings is empty, and Record records only on it.
+		tip string
+		// staged lists, in Git's order, the paths whose entries the copy's
+		// index staged against tip when the check read the copy's files.
+		// Record refuses when any of them is no longer staged.
+		staged []string
 	}
 
 	// Finding is one reason a working copy is not accepted, worded for the
@@ -119,7 +127,7 @@ type (
 
 	// AuthorError is a failure of Prepare or Record that the working copy's
 	// author can fix: generation failed on module files, a module path cannot
-	// be opened/read, or the copy's branch/checked tip changed before recording.
+	// be opened/read, or the copy left its branch before recording.
 	// Finding states the recovery with paths relative to the working copy.
 	// Callers find it with errors.As; other errors retain operational causes.
 	AuthorError struct {
@@ -128,6 +136,20 @@ type (
 		Finding Finding
 		// cause is the underlying failure, kept for errors.Is and traces.
 		cause error
+	}
+
+	// BranchMovedError is Record's refusal when the tests branch no longer
+	// points at the commit the check started from, read successfully in
+	// both places, so the verdict no longer applies. Record wrote nothing.
+	// The tests may be sound and the copy is unchanged: reporting again
+	// checks it on the branch's new commit. Callers find it with errors.As.
+	BranchMovedError struct {
+		// Branch is the tests branch.
+		Branch string
+		// From is the commit the check staged the copy's files on.
+		From string
+		// To is the commit the branch was read at instead.
+		To string
 	}
 
 	// toolchain is the Go toolchain and module cache a check builds with.
@@ -286,57 +308,6 @@ func NewCheckerWithCache(
 	return c, nil
 }
 
-// Record commits an accepted verdict's tree, exactly the files Check built
-// and described, on branch in the working copy's repository with message and
-// the user's own git identity, never signed and with hooks disabled, and
-// returns the commit. checkedTip is the full commit ID the caller checked
-// with CheckBuildCommit; the commit uses exactly that parent, or refuses if
-// the branch changed. The message carries no attribution. When the branch
-// already holds that tree, as when the copy did not change since the last
-// record, it returns the branch's commit and makes
-// none, after confirming that the tip still equals checkedTip. Edits made
-// after Check are not recorded. AuthorError marks a changed tip/branch, an
-// index entry staged in a version that matches neither the checked tip nor the
-// recorded files (recording would replace the index and drop it), or a Git
-// operation the author can fix. Other errors preserve operational causes;
-// if the reference was published but its index could not be updated, both the
-// returned commit and error name that publication. Empty branch, checkedTip
-// or message, and a verdict not made by Check or with findings are refused.
-func Record(
-	ctx context.Context, v Verdict, branch, checkedTip, message string,
-) (string, error) {
-	if !v.Accepted() {
-		return "", errors.New("record: the verdict has findings; only an accepted working copy is recorded")
-	}
-	if v.tree == "" {
-		return "", errors.New("record: the verdict did not come from Check")
-	}
-	if strings.TrimSpace(branch) == "" {
-		return "", errors.New("record: the branch is empty")
-	}
-	if strings.TrimSpace(checkedTip) == "" {
-		return "", errors.New("record: the checked tip is empty")
-	}
-	if strings.TrimSpace(message) == "" {
-		return "", errors.New("record: the commit message is empty")
-	}
-	tip, err := v.copy.requireCommit(ctx, checkedTip)
-	if err != nil {
-		return "", err
-	}
-	if tip != checkedTip {
-		return "", errors.New("record: the checked tip must be a full commit ID")
-	}
-	rawBranch, facts, err := v.copy.readFacts(ctx)
-	if err != nil {
-		return "", err
-	}
-	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
-		return "", &AuthorError{Finding: workingCopyFinding(branch, facts)}
-	}
-	return commitTree(ctx, v.copy, "refs/heads/"+branch, v.tree, checkedTip, message)
-}
-
 // WithoutAbsolutePaths replaces every absolute file path in text with
 // <absolute path>, leaving URLs, import paths and relative paths such as
 // ./gen/cmd/shop-evals as they are. Every finding and every reason a check
@@ -349,28 +320,43 @@ func WithoutAbsolutePaths(text string) string {
 // Check judges the working copy on branch against stories and base without
 // trusting its author. It first verifies that the copy has branch checked out
 // with no Git operation in progress, then snapshots the copy's files as a
-// commit would hold them into a private folder, compares them with base,
-// writes the suite module's Story table there again from the stories (so the
-// author cannot change what is required) and generates its folder with it,
-// downloads the module's dependencies, compiles the generated suite command with
-// candidate.BuildModule, lists the scenarios it declares by running its --describe
-// with candidate.Output, reading standard output alone, each in its own
-// process group, and compares them with the required ones by the generator's
-// own names.
+// commit would hold them into a private folder (stageOnBranch), compares them
+// with base, writes the suite module's Story table there again from the
+// stories (so the author cannot change what is required) and generates its
+// folder with it, as Prepare does, downloads the module's dependencies,
+// compiles the generated suite command with
+// candidate.BuildModule, lists the scenarios it declares by running its
+// --describe with candidate.Output, reading standard output alone, each in
+// its own process group, and compares them with the required ones by the
+// generator's own names.
 //
 // The verdict is accepted, or carries findings for the first step the
 // author's files failed: a working copy not on branch or with a Git operation
-// in progress (FindingWorkingCopy), each file changed outside the test module,
-// the generation (including a module that does not declare exactly one
-// evaluation suite), dependencies, the build (quoting the compiler, which
-// names a missing hook method), the listing, or each declared scenario
-// tagged holdout and each required scenario not declared. A build that does
-// not finish within buildProgramLimit, or a listing within listTestsLimit,
-// is a finding too. No finding holds an absolute path
-// (WithoutAbsolutePaths). The working copy itself is not written. Errors are
-// failures that say nothing about the author's work: ctx ended, the module's
-// dependencies cannot be downloaded where Highbay runs for a cause outside the
-// author's changes (ErrDependencies), or git, the file system or the build's
+// in progress (FindingWorkingCopy), each file changed outside the test
+// module, the generation (including a module that does not declare exactly
+// one evaluation suite), a copy that changed before the generated files could
+// be written into it (publishOnBranch), dependencies, the build (quoting the
+// compiler, which names a missing hook method), the listing, or each declared
+// scenario tagged holdout and each required scenario not declared. A build
+// that does not finish within buildProgramLimit, or a listing within
+// listTestsLimit, is a finding too. No finding holds an absolute path
+// (WithoutAbsolutePaths).
+//
+// The working copy receives the files the check generated, the same bytes
+// an accepted verdict records, before the generated suite is built, so the
+// test writer has the required tests whatever the build finds. A copy with a
+// file changed outside the test module, or a Go workspace file, receives
+// nothing. Only that write changes the copy, and only under its index lock
+// while the copy still holds the branch's commit and the staged entries the
+// snapshot read (publishOnBranch). While the check reads or writes the copy
+// it holds the copy's Git index lock, so a Git command in the copy that
+// would write the index meanwhile fails on Git's lock error; no lock is held
+// while the generator, the compiler or the listing run. Errors are failures
+// that say nothing about the author's work: ctx ended, the module's
+// dependencies cannot be downloaded where Highbay runs for a cause outside
+// the author's changes (ErrDependencies), another Git command holds the
+// copy's index lock (*IndexLockError), the tests branch moved after the
+// snapshot (*BranchMovedError), or git, the file system or the build's
 // process cleanup failed. ctx bounds the whole check.
 //
 // The author's code runs as an ordinary process of the user, with the user's
@@ -394,13 +380,6 @@ func (c *Checker) Check(
 	if err != nil {
 		return Verdict{}, err
 	}
-	rawBranch, facts, err := wc.readFacts(ctx)
-	if err != nil {
-		return Verdict{}, err
-	}
-	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
-		return Verdict{Findings: []Finding{workingCopyFinding(branch, facts)}, copy: wc}, nil
-	}
 	if err := os.MkdirAll(c.workDir, 0o700); err != nil {
 		return Verdict{}, fmt.Errorf("create the check folder: %w", err)
 	}
@@ -417,7 +396,13 @@ func (c *Checker) Check(
 		err = errors.Join(err, candidate.RemoveStore(filepath.Join(tmp, "store")), os.RemoveAll(tmp))
 	}()
 	index, src := filepath.Join(tmp, "index"), filepath.Join(tmp, "src")
-	if err := stageCopy(ctx, wc, index, src); err != nil {
+	// The branch is read once, under the index lock that staging holds: the
+	// copy's files are staged on this commit, and Record records only on it.
+	tip, staged, err := stageOnBranch(ctx, wc, branch, index, src)
+	if author := (*AuthorError)(nil); errors.As(err, &author) {
+		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
+	}
+	if err != nil {
 		return Verdict{}, err
 	}
 	rel, err := filepath.Rel(wc.dir, wc.project)
@@ -451,7 +436,21 @@ func (c *Checker) Check(
 	source := gitread.NewModuleSource(ctx, wc.gitDir, projectRel, baseCommit)
 	defer func() { err = errors.Join(err, source.Close()) }()
 	closure.Source = source
-	required, err := c.generate(ctx, wc, baseCommit, src, ".", modulePath, s, closure, stories)
+	recorded := gitread.NewModuleSource(ctx, wc.gitDir, modulePath, baseCommit)
+	defer func() { err = errors.Join(err, recorded.Close()) }()
+	// The snapshot is generated once, and its generated files go into the
+	// snapshot for the build and into the copy, whatever the build finds.
+	in, err := readSuite(ctx, wc, src, ".", modulePath, stories)
+	var out suiteOutput
+	if err == nil {
+		out, err = c.generateSuite(ctx, wc, baseCommit, src, modulePath, s, closure, recorded, in)
+	}
+	if err == nil {
+		err = publishGenerated(ctx, wc, src, ".", out)
+	}
+	if err == nil {
+		err = publishOnBranch(ctx, wc, branch, tip, staged, out)
+	}
 	if author := (*AuthorError)(nil); errors.As(err, &author) {
 		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
 	}
@@ -487,7 +486,7 @@ func (c *Checker) Check(
 					"remove the tag from the test module's design, then report again.", sc.ID, holdoutTag)})
 		}
 	}
-	for _, r := range required {
+	for _, r := range in.required {
 		if !slices.Contains(ids, r.Scenario) {
 			findings = append(findings, Finding{Kind: FindingMissingScenario, Message: fmt.Sprintf(
 				"The suite command does not declare scenario %q, which the Story requires for flow %q of story %q: "+
@@ -498,7 +497,7 @@ func (c *Checker) Check(
 	if len(findings) > 0 {
 		return Verdict{Findings: findings, copy: wc}, nil
 	}
-	return Verdict{copy: wc, tree: tree, DeclaredScenarios: ids}, nil
+	return Verdict{copy: wc, tree: tree, tip: tip, staged: staged.paths(), DeclaredScenarios: ids}, nil
 }
 
 // Error returns the finding's message.
@@ -509,6 +508,13 @@ func (e *AuthorError) Error() string {
 // Unwrap returns the underlying failure.
 func (e *AuthorError) Unwrap() error {
 	return e.cause
+}
+
+// Error says which commit the check started from and where the branch is.
+func (e *BranchMovedError) Error() string {
+	return fmt.Sprintf(
+		"The tests branch %s moved from checked commit %s to %s while Highbay checked the report, so the check no longer applies. Highbay recorded nothing.",
+		ShownBranch(e.Branch), e.From, e.To)
 }
 
 // Accepted reports whether the working copy passed the check.
@@ -745,40 +751,6 @@ func resolveToolchain(ctx context.Context, dir string) (toolchain, error) {
 	return toolchain{goroot: goroot, modCache: lines[1]}, nil
 }
 
-// openModule opens the folder at the slash path rel below the copy's root,
-// which is the slash path copyDir below the real folder top, one folder at a
-// time, each through the folder above it. Each step is checked with Lstat and
-// then opened, and the opened folder must be the one checked, so a symbolic
-// link anywhere on the way, even one swapped in meanwhile, is refused with
-// ErrLinkedFolder naming it, and nothing outside top is opened. A message
-// names a folder on rel relative to the copy's root, which is how the copy's
-// author sees it, and a folder on copyDir, the copy's own folder, relative to
-// top. The caller closes the result.
-func openModule(top, copyDir, rel string) (_ *os.Root, err error) {
-	cur, err := os.OpenRoot(top)
-	if err != nil {
-		return nil, err
-	}
-	for _, part := range []string{copyDir, rel} {
-		walked := ""
-		for _, name := range strings.Split(path.Clean(part), "/") {
-			if name == "." {
-				continue
-			}
-			walked = path.Join(walked, name)
-			next, err := openFolder(cur, name, walked)
-			if err := errors.Join(err, cur.Close()); err != nil {
-				if next != nil {
-					err = errors.Join(err, next.Close())
-				}
-				return nil, err
-			}
-			cur = next
-		}
-	}
-	return cur, nil
-}
-
 // openFolder opens the folder name inside dir, which walked names for
 // messages, refusing a symbolic link or anything but a folder.
 func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
@@ -801,135 +773,6 @@ func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
 		return nil, errors.Join(fmt.Errorf("%w: %s changed while it was opened", ErrLinkedFolder, walked), err, next.Close())
 	}
 	return next, nil
-}
-
-// generate renders the suite module's Story table (designeval.StoryTestsPath)
-// from stories, generates the module with that table in place of whatever
-// the author left at its path, so the author's version never counts, then
-// publishes the table and the generated folder, and returns the required
-// scenarios. The table is included in the same generated-file publication
-// as the CLI. A generation that fails writes neither, so a working
-// copy whose preparation failed stays as it was and a later build can still
-// bring it forward; only a link at the table's path is replaced first,
-// because the snapshot rejects links at Go source paths. The module is at the
-// slash path modulePath below the copy's root, and the copy's root is the
-// slash path copyDir below the real folder top. Prepare runs it on the
-// working copy (top is the project folder and copyDir the copy's folder in
-// it) and Check on its snapshot (top is the snapshot and copyDir is "."). A
-// cause the module's author can fix is an *AuthorError whose finding
-// gives paths relative to the copy's root, in Prepare as in Check: the module
-// cannot be opened, including through a symbolic link, or read; its design
-// package cannot be named; a folder is at the table's path; its generation
-// failed while working on the module's own files, which includes a design that
-// does not declare exactly one evaluation suite, a rule of the table; or no
-// program was generated at s.Command. A failure of the generator that is not
-// the author's, or stories whose flows collide, wraps ErrGeneration, and a
-// failure to write the table or the generated folder ErrWriteGenerated. A
-// generation that fails while loading the module's dependencies is the
-// author's unless they cannot be downloaded for a cause outside the changes
-// the author made to wc, which is an error wrapping ErrDependencies
-// (loadFailure).
-func (c *Checker) generate(
-	ctx context.Context, wc WorkingCopy, base, top, copyDir, modulePath string, s Suite,
-	closure designeval.ContractFilesClosure, stories []designeval.StorySummary,
-) (_ []designeval.StoryScenario, err error) {
-	copyRoot := filepath.Join(top, filepath.FromSlash(copyDir))
-	author := func(cause error, message string) error {
-		return &AuthorError{Finding: Finding{Kind: FindingGeneration, Message: forAuthor(message, copyRoot)}, cause: cause}
-	}
-	root, err := openModule(top, copyDir, modulePath)
-	if err != nil {
-		return nil, author(err, fmt.Sprintf("The suite module %s could not be opened: %v", modulePath, err))
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	table, required, err := designeval.StoryTests(root.FS(), stories)
-	switch {
-	case errors.Is(err, designeval.ErrDesignPackage):
-		return nil, author(err, fmt.Sprintf("Highbay could not write the tests the Story requires into %s/%s: %v. "+
-			"Keep design/ holding the Go files of one package, then report again.", modulePath, designeval.StoryTestsPath, err))
-	case err != nil:
-		return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
-	}
-	writeTable := func() error {
-		err := writeStoryTests(root, table)
-		if errors.Is(err, errTableIsFolder) {
-			return author(err, fmt.Sprintf("%s/%s is a folder. Highbay writes the tests the Story requires in that file: "+
-				"delete the folder, then report again.", modulePath, designeval.StoryTestsPath))
-		}
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrWriteGenerated, err)
-		}
-		return nil
-	}
-	// The snapshot rejects links at Go source paths. Replace a link at the
-	// generated table's path before reading the module. The author must
-	// delete a folder at that path.
-	if info, err := root.Lstat(designeval.StoryTestsPath); err == nil && (info.IsDir() || info.Mode()&fs.ModeSymlink != 0) {
-		if err := writeTable(); err != nil {
-			return nil, err
-		}
-	}
-	files, err := designeval.ReadModuleSnapshotFromRoot(
-		ctx, filepath.Join(copyRoot, filepath.FromSlash(modulePath)), root,
-	)
-	if _, ok := files["go.mod"]; err == nil && !ok {
-		err = errors.New("it has no go.mod")
-	}
-	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
-		}
-		return nil, author(err, fmt.Sprintf("The suite module could not be read: %v", err))
-	}
-	files[designeval.StoryTestsPath] = string(table)
-	generated, err := c.evaluator.GenerateSuite(ctx, closure, files)
-	if err != nil {
-		if ctx.Err() != nil || !designeval.FailedOnModule(err) {
-			return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
-		}
-		cause := err
-		if designeval.FailedLoadingDependencies(err) {
-			// The load may have failed because the dependencies cannot be
-			// downloaded where Highbay runs, which is not the author's to fix
-			// unless the author's own lists are what cannot be downloaded.
-			depErr := c.loadFailure(ctx, wc, base, modulePath, files, closure)
-			switch {
-			case errors.Is(depErr, ErrDependencies):
-				return nil, depErr
-			case errors.As(depErr, new(*procgroup.StopError)):
-				// The download that decides did not stop: no finding about
-				// the author's code. depErr names the folder kept for its
-				// processes.
-				return nil, errors.Join(err, depErr)
-			case ctx.Err() != nil:
-				return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
-			case depErr != nil:
-				// Deciding failed: the finding stands, as when nothing decides.
-				cause = errors.Join(err, depErr)
-			}
-		}
-		return nil, author(cause, designeval.GenerationDiagnostic(err))
-	}
-	program := path.Join(strings.TrimPrefix(s.Command, "./"), "main.go")
-	if _, ok := generated[program]; !ok {
-		return nil, author(nil, fmt.Sprintf("Highbay generated no evaluator at %s. Keep eval/ next to the agreed system and provide the %s package with Hooks and New, then report again.",
-			s.Command, designeval.AcceptancePackage))
-	}
-	generated[designeval.StoryTestsPath] = table
-	source := gitread.NewModuleSource(ctx, wc.gitDir, modulePath, base)
-	defer func() { err = errors.Join(err, source.Close()) }()
-	outputs, err := genpublish.ReadOutputs(source)
-	if err != nil {
-		return nil, fmt.Errorf("%w: read generated files at %s: %w", ErrWriteGenerated, base, err)
-	}
-	if err := publish(ctx, root, generated, outputs.Publish); err != nil {
-		if errors.Is(err, genpublish.ErrHandwrittenOutput) {
-			return nil, author(err, fmt.Sprintf("%s/%s is not a Highbay-generated table. Move your file to another name, then report again.",
-				modulePath, designeval.StoryTestsPath))
-		}
-		return nil, err
-	}
-	return required, nil
 }
 
 // writeStoryTests replaces the Story table of the module open at root with

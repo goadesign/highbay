@@ -291,7 +291,8 @@ func TestCheckStopsWhenTheHistoryIsReplaced(t *testing.T) {
 
 // TestWorkingCopyFindingText checks the finding's prose against 9.9(4) and
 // rule 13(b): paths plain, the lock step when index.lock is present, and abort
-// for the test writer when an operation is in progress.
+// for the test writer when an operation is in progress. On the build's
+// branch, index.lock is no finding: the check fails with *IndexLockError.
 func TestWorkingCopyFindingText(t *testing.T) {
 	t.Parallel()
 	repo, _ := newProject(t, map[string]string{"README.md": "shop\n", "go.mod": "module example.com/shop\n", "eval/go.mod": "module example.com/shop/eval\n"})
@@ -315,10 +316,10 @@ func TestWorkingCopyFindingText(t *testing.T) {
 	runGit(t, wc.Dir(), "switch", "--quiet", branch)
 	writeFiles(t, wc.gitDir, map[string]string{"index.lock": ""})
 	v, err = testChecker.Check(t.Context(), wc, Suite{Module: "eval", Command: "./gen/cmd/shop-evals"}, branch, base, nil)
-	require.NoError(t, err)
-	for _, f := range v.Findings {
-		assert.NotEqual(t, FindingWorkingCopy, f.Kind, "index.lock on the build's branch with no operation in progress is not a working_copy finding")
-	}
+	var busy *IndexLockError
+	require.ErrorAs(t, err, &busy, "index.lock on the build's branch is no finding: the check cannot read the files")
+	assert.Equal(t, filepath.Join(wc.gitDir, "index.lock"), busy.Path)
+	assert.Empty(t, v.Findings)
 	require.NoError(t, os.Remove(filepath.Join(wc.gitDir, "index.lock")))
 
 	writeFiles(t, wc.gitDir, map[string]string{"MERGE_HEAD": base + "\n"})

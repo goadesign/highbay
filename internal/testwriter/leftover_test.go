@@ -13,7 +13,6 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
@@ -207,10 +206,7 @@ func TestALinkWithAStagingFoldersNameIsTheAuthorsFinding(t *testing.T) {
 	t.Run("a stopped snapshot read cannot blame the author", func(t *testing.T) {
 		readCtx, cancel := context.WithCancel(t.Context())
 		cancel()
-		_, err := testChecker.generate(
-			readCtx, wc, "HEAD", wc.Project(), ".", "eval", Suite{Module: "eval", Command: "./cmd/shop-evals"},
-			designeval.ContractFilesClosure{}, nil,
-		)
+		_, err := readSuite(readCtx, wc, wc.Project(), ".", "eval", nil)
 		assert.ErrorIs(t, err, ErrGeneration)
 		assert.ErrorIs(t, err, context.Canceled)
 		assert.NotErrorAs(t, err, new(*AuthorError))

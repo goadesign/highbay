@@ -7,8 +7,9 @@
 // operation and uncommitted paths, WorkingCopy.Join moves it onto a new
 // build's branch after saving any uncommitted work left on an earlier build
 // branch, Checker.Prepare writes the required tests into the test writer's
-// copy from a Story, Checker.Check judges it, and Record commits an accepted
-// result on the copy's branch, which the user merges.
+// copy from a Story when an assignment is read, Checker.Check judges the copy
+// at each report and writes the tests it generated into it again, and Record
+// commits an accepted result on the copy's branch, which the user merges.
 //
 // Nothing here trusts the copy's author. Its files are compiled and run only
 // through verify/candidate, from a private snapshot and with an explicit
@@ -104,6 +105,11 @@ type (
 		// rewrite; linkedCopy reads that file only to check that it names
 		// this folder.
 		gitDir string
+		// pin is set on the copy CopyPin.Copy returns, and nil otherwise.
+		// When set, every Git command on dir and Prepare's opening of the
+		// module first pass its Check, so a write never lands in a folder
+		// other than the one the pin's operation opened.
+		pin *CopyPin
 	}
 )
 
@@ -553,17 +559,24 @@ func linksTo(dir, admin string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read %s: %w", gitFile, err)
 	}
+	return gitFileNames(raw, dir, admin), nil
+}
+
+// gitFileNames reports whether raw, the .git file of the copy at dir, is one
+// "gitdir: " line whose path, absolute or relative to dir as Git reads it,
+// resolves to admin. A path that cannot be resolved does not name admin.
+func gitFileNames(raw []byte, dir, admin string) bool {
 	target, ok := strings.CutPrefix(string(raw), "gitdir: ")
 	// Git drops the line's trailing line breaks, as here, and reads a
 	// relative path from the folder holding the .git file.
 	if target = strings.TrimRight(target, "\r\n"); !ok || target == "" {
-		return false, nil
+		return false
 	}
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(dir, target)
 	}
 	same, err := samePath(target, admin)
-	return err == nil && same, nil
+	return err == nil && same
 }
 
 // branchInUse states why MakeCopy refuses a copy of the branch h holds for

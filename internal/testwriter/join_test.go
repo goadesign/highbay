@@ -671,7 +671,8 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, Refused, outcome)
 		assert.Equal(t, twLock, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"If no git command is running in your working folder, delete "+twLock+", then call get_test_writer_assignment again.")
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
+				"then call get_test_writer_assignment again. If the lock stays, tell the person that "+twLock+" stays locked, and wait for them.")
 		require.NoError(t, os.Remove(twLock))
 
 		outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b2, "exports")
@@ -725,7 +726,8 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, "none", facts.Operation)
 		assert.Equal(t, lockPath, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"If no git command is running in your working folder, delete "+lockPath+", then call get_builder_assignment again.")
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
+				"then call get_builder_assignment again. If the lock stays, tell the person that "+lockPath+" stays locked, and wait for them.")
 		assert.Zero(t, facts.UncommittedCount)
 		assert.FileExists(t, lockPath, "Join must not delete an existing index.lock")
 
@@ -743,7 +745,8 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, Refused, outcome)
 		assert.Equal(t, lockPath, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"If no git command is running in your working folder, delete "+lockPath+", then call get_builder_assignment again.")
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
+				"then call get_builder_assignment again. If the lock stays, tell the person that "+lockPath+" stays locked, and wait for them.")
 		assert.FileExists(t, lockPath)
 
 		// Interrupt the write after planting its lock. The next Join
@@ -764,7 +767,8 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, Refused, outcome)
 		assert.Equal(t, lockPath, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"If no git command is running in your working folder, delete "+lockPath+", then call get_builder_assignment again.")
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
+				"then call get_builder_assignment again. If the lock stays, tell the person that "+lockPath+" stays locked, and wait for them.")
 		require.NoError(t, os.Remove(lockPath))
 
 		// Cancel the caller as the real switch begins. Its write context

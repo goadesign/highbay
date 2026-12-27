@@ -237,7 +237,9 @@ func (c *ControlPlane) startNumberedBuild(
 // saveBuildPreparation saves the current outcome after generation. A drop or
 // a report made during generation takes precedence over a preparation failure.
 // The verdict is saved inside the server-owned operation. The calling read
-// records delivery separately once the reply is ready.
+// records delivery separately once the reply is ready. A target published
+// during generation refuses with working_copy_busy and saves nothing: the
+// preparation was for the earlier target, even when both share a base.
 func (c *ControlPlane) saveBuildPreparation(
 	ctx context.Context, saved buildFile, prepareErr error,
 ) (heldBuild, testWriterWorkSnapshot, error) {
@@ -251,6 +253,11 @@ func (c *ControlPlane) saveBuildPreparation(
 	if current == nil || current.ChangeID != saved.ChangeID || current.RequestRevision != saved.RequestRevision ||
 		!current.StartedAt.Equal(saved.StartedAt) {
 		return heldBuild{}, testWriterWorkSnapshot{}, errors.New("the saved build was replaced during preparation")
+	}
+	if current.testerTarget() != saved.testerTarget() {
+		return heldBuild{}, testWriterWorkSnapshot{}, genhighbay.MakeWorkingCopyBusy(errors.New(
+			"The build moved to a new target while Highbay was preparing your tests; call get_test_writer_assignment again.",
+		))
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {

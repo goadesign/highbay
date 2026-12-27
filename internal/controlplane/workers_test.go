@@ -1026,7 +1026,7 @@ func mustOpenBuildFile(t *testing.T, cp *ControlPlane) buildFile {
 }
 
 // armJoinPauseFilter configures a Git clean filter in repo and writes a dirty
-// tracked file in copyDir so the next wc.Join pauses inside stageCopy (git add
+// tracked file in copyDir so the next wc.Join pauses inside snapshotTree (git add
 // --all) after touching enteredFile until releaseFile exists.
 func armJoinPauseFilter(t *testing.T, repo, copyDir string) (string, string) {
 	t.Helper()

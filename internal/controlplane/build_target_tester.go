@@ -1,5 +1,4 @@
-// This file carries the Tester's work across build targets when taking work or
-// checking a report.
+// This file carries the Tester's work across build targets when taking work.
 package controlplane
 
 import (
