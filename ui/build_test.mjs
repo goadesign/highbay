@@ -17556,6 +17556,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   const currentFailSameCommit = makeRun("failed-now", "c".repeat(40), true, completedState(false));
   const currentFailNewCommit = makeRun("failed-new", "9".repeat(40), true, completedState(false));
   const currentPassSameCommit = makeRun("passed-now", "c".repeat(40), true, completedState(true));
+  const currentPassNewCommit = makeRun("passed-new", "9".repeat(40), true, completedState(true));
   const currentPassStale = makeRun("passed-stale", "c".repeat(40), false, completedState(true));
   const currentIncomplete = makeRun("incomplete-now", "c".repeat(40), true, {
     type: "not_completed", value: { summary: "Candidate failed to start." },
@@ -17578,7 +17579,17 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     ...run, state: { ...run.state, value: { ...run.state.value, missing_required_tests: [{ story: "refunds", flow_key: "audit_export" }] } },
   });
   assert.equal(verificationModel.earlierRunBannerText(earlierPass, withMissingTest(currentPassSameCommit)),
-    "Earlier verification run — the current check is missing required tests.");
+    "Earlier verification run — the current check is missing a required test.");
+  assert.equal(verificationModel.earlierRunBannerText(earlierPass, withMissingTest(currentPassNewCommit)),
+    "Earlier run from an outdated commit — the current build is missing a required test.",
+    "a missing test on the current build keeps the older commit in view");
+  const withMissingTests = (run) => ({
+    ...run, state: { ...run.state, value: { ...run.state.value, missing_required_tests: [
+      { story: "refunds", flow_key: "audit_export" }, { story: "refunds", flow_key: "partial_refund" },
+    ] } },
+  });
+  assert.equal(verificationModel.earlierRunBannerText(earlierPass, withMissingTests(currentPassSameCommit)),
+    "Earlier verification run — the current check is missing 2 required tests.");
   assert.equal(verificationModel.earlierRunBannerText(earlierPass, withMissingTest(currentFailSameCommit)),
     "Earlier verification run — the current check on this build did not pass.",
     "a current failure with a missing test reports the failure Builders repair first");
@@ -19199,7 +19210,7 @@ test("a Set aside menu open when Build becomes unavailable stays open and offers
   }
 });
 
-test("a failed check with a missing test goes to Builders first, and the next step for missing tests follows the suite and the Tester", () => {
+test("a failed check with a missing test goes to Builders first, and the next step for missing tests follows the Tester", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { createElement } = uiRequire("react");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
@@ -19211,7 +19222,7 @@ test("a failed check with a missing test goes to Builders first, and the next st
     ...(missing === undefined ? {} : { missing_required_test_count: missing }),
   });
   const failedCheck = [{ reason: "Expected the refund to be capped at $500." }];
-  const render = (phase, latest, paused = false, tester = { reusesProjectSuite: true }) => {
+  const render = (phase, latest, paused = false, tester = {}) => {
     const verification = { latest_attempt: latest };
     const target = {
       target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] }, paused, phase,
@@ -19238,38 +19249,40 @@ test("a failed check with a missing test goes to Builders first, and the next st
   assert.match(mixed.detail, /Expected the refund to be capped at \$500\./);
   assert.match(mixed.detail, />1 required test is also missing\.</);
   assert.match(mixed.detail,
-    /Highbay sends these failures to the Builders for repair\. After these checks pass, the Tester adds the missing tests\./);
-  assert.doesNotMatch(mixed.detail, /required tests? (is|are) missing<|keeps the checked service work/);
+    /Highbay sends these failures to the Builders for repair\. After these repairs, the missing test must pass too\./);
+  assert.doesNotMatch(mixed.detail, /required tests? (is|are) missing<|Every check that ran passed|Tester adds/);
+  const mixedMany = render("verification_failed", attempt(failedCheck, 3));
+  assert.match(mixedMany.detail, />3 required tests are also missing\.</);
+  assert.match(mixedMany.detail, /After these repairs, the 3 missing tests must pass too\./);
 
   const repairing = render("repairing", attempt(failedCheck, 1));
   assert.deepEqual([repairing.bar, repairing.row], ["Repairing", "Run #2 failed"]);
   assert.match(repairing.detail,
-    /once the updated services are checked\. After these checks pass, the Tester adds the missing tests\./);
+    /once the updated services are checked\. After these repairs, the missing test must pass too\./);
 
-  // Every reported check passed: only the Tester has work.
+  // Every reported check passed: only tests are missing. With no Tester
+  // status, as for a reused project suite before Highbay saves the Tester's
+  // assignment or when that save fails, the page promises no Tester work.
   const missingOnly = render("verification_failed", attempt([], 2));
-  assert.deepEqual([missingOnly.bar, missingOnly.row], ["Required tests missing", "Required tests missing"]);
+  assert.deepEqual([missingOnly.bar, missingOnly.row], ["2 required tests missing", "2 required tests missing"]);
   assert.match(missingOnly.detail, />2 required tests are missing</);
   assert.doesNotMatch(missingOnly.detail, /also missing/, "the card label already states the count");
-  assert.match(missingOnly.detail,
-    /Highbay keeps the checked service work\. The Tester adds the missing tests, then Highbay checks the build again\./);
-  assert.doesNotMatch(missingOnly.detail, /Builders for repair/);
+  assert.match(missingOnly.detail, /Every check that ran passed\. The 2 missing tests must pass before approval\.</);
+  assert.doesNotMatch(missingOnly.detail, /Builders for repair|Tester adds|Message Tester/);
+  const missingOne = render("verification_failed", attempt([], 1));
+  assert.deepEqual([missingOne.bar, missingOne.row], ["1 required test missing", "1 required test missing"]);
+  assert.match(missingOne.detail, />1 required test is missing</);
+  assert.match(missingOne.detail, /Every check that ran passed\. The missing test must pass before approval\.</);
 
   // Tests the Tester already wrote get no new assignment: a running Tester
   // can take the person's request, an ended one cannot.
-  const notReused = render("verification_failed", attempt(failedCheck, 1), false, {});
-  assert.match(notReused.detail,
-    /Highbay sends these failures to the Builders for repair\. After these checks pass, approval still requires the missing tests\./);
-  assert.doesNotMatch(notReused.detail, /Tester adds/);
   const running = render("verification_failed", attempt([], 1), false, { testerStatus: acceptedTests, testerRole: tester("running") });
   assert.match(running.detail,
-    /Highbay keeps the checked service work\. Ask the Tester to add the missing tests and submit them again\. <button[^>]*>Message Tester<\/button>/);
+    /Every check that ran passed\. Ask the Tester to add the missing test and submit again\. <button[^>]*>Message Tester<\/button>/);
   const ended = render("verification_failed", attempt([], 1), false, { testerStatus: acceptedTests, testerRole: tester("stopped") });
-  assert.match(ended.detail, /Approval requires the missing tests, and the Tester’s session has ended\./);
+  assert.match(ended.detail,
+    /Every check that ran passed\. The Tester’s session has ended\. The missing test must pass before approval\.</);
   assert.doesNotMatch(ended.detail, /Message Tester|Tester adds/);
-  const unknown = render("verification_failed", attempt([], 1), false, {});
-  assert.match(unknown.detail, /Highbay keeps the checked service work\. Approval requires the missing tests\.</);
-  assert.doesNotMatch(unknown.detail, /Message Tester|Tester adds|session has ended/);
   // Only a Tester reported ended has ended: a starting session or one with no
   // way to message it gets the neutral fact.
   for (const [name, props] of [
@@ -19280,19 +19293,19 @@ test("a failed check with a missing test goes to Builders first, and the next st
     ["tests sent again", { testerStatus: { ...acceptedTests, state: "reported", label: "Tests submitted" }, testerRole: tester("running") }],
   ]) {
     const neutral = render("verification_failed", attempt([], 1), false, props);
-    assert.match(neutral.detail, /Highbay keeps the checked service work\. Approval requires the missing tests\.</, name);
+    assert.match(neutral.detail, /Every check that ran passed\. The missing test must pass before approval\.</, name);
     assert.doesNotMatch(neutral.detail, /Message Tester|session has ended/, name);
   }
 
   // A failure with no missing test keeps its existing copy.
   const failedOnly = render("verification_failed", attempt(failedCheck));
   assert.equal(failedOnly.bar, "Verification failed");
-  assert.doesNotMatch(failedOnly.detail, /no test|Tester adds/);
+  assert.doesNotMatch(failedOnly.detail, /no test|Tester adds|must pass/);
 
   // A paused build states the result and promises no automatic next step.
   const paused = render("verification_failed", attempt(failedCheck, 1), true);
   assert.match(paused.detail, />1 required test is also missing\.</);
-  assert.doesNotMatch(paused.detail, /Tester adds|Builders for repair/);
+  assert.doesNotMatch(paused.detail, /must pass|Tester adds|Builders for repair/);
 });
 
 test("Verify and Needs you offer the same current service startup action", () => {
@@ -21108,7 +21121,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed", verification: {
       latest_attempt: { state: "failed", failure_reasons: [], missing_required_test_count: 1 },
     } }, savedBuildFixture, [], new Set())),
-    { label: "Required tests missing", tone: "attention", pulse: false },
+    { label: "1 required test missing", tone: "attention", pulse: false },
     "an omitted test warns without suggesting a worker is active",
   );
   assert.deepEqual(
@@ -21225,10 +21238,12 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       onNavigate: () => {}, onRefresh: () => {}, onUpdateBuild: () => {},
     }));
   };
-  assert.match(mixedStage({ state: "not_used" }), /After these checks pass, the Tester adds the missing tests\./);
+  const reusedStage = mixedStage({ state: "not_used" });
+  assert.match(reusedStage, /After these repairs, the missing test must pass too\./);
+  assert.doesNotMatch(reusedStage, /Tester adds|Message Tester/, "a reused suite's Tester assignment is not saved yet and can fail");
   const acceptedStage = mixedStage({ state: "accepted", checked_at: "2026-12-27T11:00:00Z", commit: "c".repeat(40),
     not_judged: "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert." });
-  assert.match(acceptedStage, /After these checks pass, approval still requires the missing tests\./);
+  assert.match(acceptedStage, /After these repairs, the missing test must pass too\./);
   assert.doesNotMatch(acceptedStage, /Tester adds/, "a Tester suite that was already accepted gets no new assignment");
 
   // verdictRunKey keeps tab switches on the same run flicker-free while separating earlier runs.

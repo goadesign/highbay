@@ -80,7 +80,7 @@ export function VerificationEvidencePanel({
   const missing = result.state.type === "completed" ? result.state.value.missing_required_tests : [];
   const flows = missing.length > 0 ? verificationAgreedFlows(result) : [];
   // A failed report lists its failed cases first: Builders repair them before
-  // the Tester adds the missing tests.
+  // the missing tests can pass.
   const reportFailed = result.state.type === "completed" && !result.state.value.report.passed;
   const missingTests = missing.length === 0 ? null : (
     <div className="verification-groups" aria-label="Missing required tests">

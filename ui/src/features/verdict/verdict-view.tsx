@@ -12,7 +12,7 @@ import {
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
-import { verificationPassed } from "../../domain/verification";
+import { missingTestsNoun, verificationPassed } from "../../domain/verification";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
@@ -191,7 +191,7 @@ export function VerdictView({
   // not read which suite the build uses, so it promises no Tester work.
   const missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0;
   const missingTests = result.state.type !== "completed" || missingCount === 0 ? undefined : {
-    label: missingCount === 1 ? "the missing test" : `the ${missingCount} missing tests`,
+    label: `the ${missingTestsNoun(missingCount)}`,
     afterRepair: !result.state.value.report.passed,
   };
   const environment = result.state.type === "completed" ? result.state.value.environment : undefined;
