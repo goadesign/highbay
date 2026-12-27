@@ -14,6 +14,34 @@ import { ServiceBoundaryReview, ServiceChoiceSection } from "./adoption-panel";
 // DiscoverGoal selects the inputs shown before the owner authorizes work.
 type DiscoverGoal = "start" | "feature" | "migration";
 
+// StoredDiscoverGoal ties a goal chosen during a service-boundary review to
+// that exact checked commit and check op_id, so a new commit or check forces a
+// fresh review before submitting instead of reusing an earlier choice.
+interface StoredDiscoverGoal {
+  kind: DiscoverGoal;
+  reviewKey?: string;
+}
+
+// boundaryReviewKey uniquely identifies one passing service-boundary check.
+function boundaryReviewKey(review: BoundaryReview | undefined): string | undefined {
+  return review === undefined ? undefined : `${review.baseline.commit}:${review.baseline.op_id}`;
+}
+
+// parseStoredGoal restores either a plain layout choice ("feature" / "migration")
+// or a boundary-review choice scoped to a specific commit and check op_id.
+function parseStoredGoal(saved: string | null): StoredDiscoverGoal {
+  if (saved === "feature" || saved === "migration") return { kind: saved };
+  if (saved?.startsWith("feature:")) return { kind: "feature", reviewKey: saved.slice("feature:".length) };
+  if (saved?.startsWith("migration:")) return { kind: "migration", reviewKey: saved.slice("migration:".length) };
+  return { kind: "start" };
+}
+
+// encodeStoredGoal formats a Discover choice for browser storage.
+function encodeStoredGoal(goal: StoredDiscoverGoal): string {
+  if (goal.kind === "start" || goal.reviewKey === undefined) return goal.kind;
+  return `${goal.kind}:${goal.reviewKey}`;
+}
+
 // ExistingRepositoryOpening connects observed repository facts to preview,
 // feature entry and standalone migration without changing a feature draft.
 // recoveryOffered says the check card below offers the step that unblocks
@@ -32,17 +60,15 @@ export function ExistingRepositoryOpening({
   discoverIntent?: DiscoverIntent;
   onClearDiscoverIntent?: () => void;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
-  renderReadiness?: (importEvidence?: React.ReactNode, omitBaseline?: boolean) => React.ReactNode;
+  renderReadiness?: (omitBaseline: boolean) => React.ReactNode;
   recoveryOffered: boolean;
 }) {
   const viewKey = draftKey(scope, "discover-goal");
   // An addressed Discover intent opens in this tab without reading or
   // overwriting another tab's stored discover-goal preference.
-  const [goal, setGoal] = useState<DiscoverGoal>(() => {
-    if (discoverIntent !== undefined) return "start";
-    const saved = storedValue(viewKey);
-    return saved === "feature" || saved === "migration" ? saved : "start";
-  });
+  const [goal, setGoal] = useState<StoredDiscoverGoal>(() =>
+    discoverIntent !== undefined ? { kind: "start" } : parseStoredGoal(storedValue(viewKey)),
+  );
   const [service, setService] = useState<AdoptionService>();
   const [comparison, setComparison] = useState<HTMLButtonElement>();
   const container = useRef<HTMLDivElement>(null);
@@ -58,11 +84,19 @@ export function ExistingRepositoryOpening({
   const activeImportIntent = discoverIntent === "import-fixes" && importFixesAvailable;
   const staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable;
   const direct = !layoutChoice && review === undefined;
+  const currentReviewKey = boundaryReviewKey(review);
+  const goalMatchesReview = currentReviewKey !== undefined && goal.reviewKey === currentReviewKey;
   const view: DiscoverGoal = direct ? "feature"
     : activeImportIntent ? "migration"
     : staleImportIntent ? "start"
-    : goal === "migration" && !canOfferMigration ? "start"
-    : goal;
+    : review !== undefined
+      ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration"
+      : goal.kind === "feature" && goalMatchesReview ? "feature"
+      : "start"
+    : goal.reviewKey !== undefined ? "start"
+    : goal.kind === "migration" && !canOfferMigration ? "start"
+    : goal.kind;
+  const previousView = useRef<DiscoverGoal>(view);
   const serviceChoice = needsServiceChoice(adoption);
   const commit = repository.commit;
   const branch = repository.branch;
@@ -88,26 +122,39 @@ export function ExistingRepositoryOpening({
   const action = controller.state.migration;
 
   useLayoutEffect(() => {
-    if (focus.current === undefined) return;
-    if (view === "start") {
-      const button = focus.current === "feature" ? featureButton.current : migrationButton.current;
-      (button ?? featureButton.current)?.focus();
-    } else {
+    const movedFrom = previousView.current;
+    previousView.current = view;
+    if (focus.current !== undefined) {
+      if (view === "start") {
+        const button = focus.current === "feature" ? featureButton.current : migrationButton.current;
+        (button ?? featureButton.current)?.focus();
+      } else {
+        container.current?.querySelector<HTMLElement>("h1[tabindex='-1']")?.focus();
+      }
+      focus.current = undefined;
+      return;
+    }
+    // When a changed commit or fresh boundary check returns an open form or
+    // preview to the review screen, move dropped focus to its heading.
+    if (movedFrom !== view && view === "start" &&
+      (document.activeElement === document.body || document.activeElement === null)) {
       container.current?.querySelector<HTMLElement>("h1[tabindex='-1']")?.focus();
     }
-    focus.current = undefined;
   }, [view]);
 
   function show(next: DiscoverGoal) {
     focus.current = next === "start" ? view : next;
-    setGoal(next);
+    const nextGoal: StoredDiscoverGoal = next === "start"
+      ? { kind: "start" }
+      : { kind: next, reviewKey: currentReviewKey };
+    setGoal(nextGoal);
     if (discoverIntent !== undefined) {
       // Leaving an addressed Discover intent clears the URL intent for this
       // tab without overwriting another tab's stored discover-goal.
       onClearDiscoverIntent?.();
       return;
     }
-    saveStoredValue(viewKey, next);
+    saveStoredValue(viewKey, encodeStoredGoal(nextGoal));
   }
 
   async function startMigration() {
@@ -135,13 +182,14 @@ export function ExistingRepositoryOpening({
     : outside === undefined ? "This Goa project is missing part of Highbay’s Golden Path layout"
       : `${outside.count === 1 ? "One Goa design folder is" : `${outside.count} Goa design folders are`} outside Highbay’s Golden Path`;
   const compare = <LinkButton variant="text" onClick={(event) => setComparison(event.currentTarget)}>Compare layouts</LinkButton>;
-  const featureLabel = review === undefined ? "Request a change" : "Keep and describe a change";
+  const featureLabel = "Request a change";
   const migrationLabel = review !== undefined ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path";
   const startLabel = review !== undefined ? "Start planning boundary fixes" : plain ? "Start planning the Goa design" : "Start migration";
-  const featureDetail = review !== undefined ? "Keep the reviewed exceptions in place and start a feature or fix."
+  const featureDetail = review !== undefined
+    ? `Keep ${review.findings.total === 1 ? "this exception" : "these exceptions"} when you submit. Highbay still blocks new violations.`
     : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first."
       : "Describe a feature or fix. Include the layout move with it, or migrate first.";
-  const migrationDetail = review !== undefined ? "Review scope for a separate migration to resolve the boundary exceptions. Nothing starts yet."
+  const migrationDetail = review !== undefined ? "Review a separate migration before planning starts."
     : plain ? "Review a Goa design for an existing Go program or a new service. Nothing changes yet."
       : "Review file moves on their own, without a feature request. Nothing changes yet.";
 
@@ -175,9 +223,11 @@ export function ExistingRepositoryOpening({
               {" "}{compare}
             </p>
           ) : (
-            <p className="discover-finding">
-              Highbay found {review.findings.total} {review.findings.total === 1 ? "service boundary exception" : "service boundary exceptions"}.
-            </p>
+            <div className="discover-evidence">
+              <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading omitCommit previewGroups={2}
+                disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
+                onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
+            </div>
           )}
           <div className="discover-goals">
             {canOfferMigration ? <Button ref={migrationButton} variant="secondary" onClick={() => show("migration")}>
@@ -191,7 +241,7 @@ export function ExistingRepositoryOpening({
           </div>
           {stopped === undefined ? null : <p className="discover-goals-note">Anything you start on this commit waits until you restart {stopped}.</p>}
         </section>
-      ) : view === "feature" ? renderComposer(review?.baseline.op_id) : (
+      ) : view === "feature" ? renderComposer(goalMatchesReview ? review?.baseline.op_id : undefined) : (
         <section>
           <h1 tabIndex={-1}>{review === undefined ? migrationLabel : "Plan service boundary fixes"}</h1>
           <div className="discover-preview">
@@ -217,7 +267,7 @@ export function ExistingRepositoryOpening({
               </>
             ) : (
               <>
-                <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading omitCommit
+                <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading omitCommit previewGroups={2}
                   disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
                   onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
                 <div className="discover-preview-scope">
@@ -242,14 +292,7 @@ export function ExistingRepositoryOpening({
           </div>
         </section>
       )}
-      {renderReadiness?.(
-        view === "start" && review !== undefined ? (
-          <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading omitCommit
-            disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
-            onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
-        ) : undefined,
-        view === "migration" && review !== undefined,
-      )}
+      {renderReadiness?.(view !== "feature" && review !== undefined)}
       {comparison === undefined ? null : (
         <DetailPane place="side" title="Compare layouts" returnTo="Discover" returnFocusTo={comparison} onClose={() => setComparison(undefined)}>
           <div className="discover-comparison">

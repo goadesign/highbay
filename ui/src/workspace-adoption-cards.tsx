@@ -43,7 +43,6 @@ import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/correctio
 
 export interface AdoptionCardsOptions {
   discoverOpening?: boolean;
-  importReviewEvidence?: React.ReactNode;
   omitBaseline?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
@@ -109,8 +108,8 @@ export function projectDiscoverEntry({
       discoverIntent={discoverIntent} onClearDiscoverIntent={onClearDiscoverIntent}
       renderComposer={composer}
       recoveryOffered={checkRecoveryOffered(workspace)}
-      renderReadiness={review === undefined ? undefined : (importReviewEvidence, omitBaseline) =>
-        renderAdoptionPanel({ ...options, importReviewEvidence, omitBaseline })} />
+      renderReadiness={review === undefined ? undefined : (omitBaseline) =>
+        renderAdoptionPanel({ ...options, omitBaseline })} />
   ) : showComposer ? composer() : migration !== undefined && featureID === undefined && hasUnsavedRequest
     ? <UnsentFeatureDraft>{composer()}</UnsentFeatureDraft> : null;
   return { entry, adoptionFirst, adoptionPanel: review === undefined ? renderAdoptionPanel(options) : null };
@@ -247,11 +246,11 @@ export function WorkspaceAdoptionCards({
   // their source links without offering a choice to accept them as kept.
   const standaloneImportReview = migration?.feature_change_id === undefined && migrationOffersImportReview(migration);
   const importReview = standaloneImportReview || migration?.state === "restart" ? currentServiceImports(checkAdoption) : undefined;
-  const importReviewEvidence = options?.importReviewEvidence ?? (importReview === undefined ? undefined : (
+  const importReviewEvidence = importReview === undefined ? undefined : (
     <ServiceBoundaryReview review={importReview} continuingRequest={false}
       disabled={disabled} outputOpen={adoption.isOutputOpen(importReview.baseline.op_id)}
       onOpenFiles={adoption.openAffectedFiles} onOpenOutput={adoption.openOutput} />
-  ));
+  );
   // The server's answer to the owner's last Confirm, Stop or Restart stays
   // readable when no panel for that check remains. The saved request page
   // places it before its own next step instead.

@@ -20,7 +20,8 @@ interface BriefComposerProps {
   // the step that unblocks the commit, such as a check's Restart.
   submitVariant: "primary" | "secondary";
   submittingLabel: string;
-  startNotice?: string;
+  startNotice?: React.ReactNode;
+  startNoticeAction?: React.ReactNode;
   submitHint?: string;
   reviewActions?: (disabled: boolean) => React.ReactNode;
   launchOptions: React.ReactNode;
@@ -32,7 +33,7 @@ interface BriefComposerProps {
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, reviewActions,
-  savingForRepair = false, existingRepository = false, submitLabel, submitVariant, submittingLabel, startNotice, submitHint, launchOptions,
+  savingForRepair = false, existingRepository = false, submitLabel, submitVariant, submittingLabel, startNotice, startNoticeAction, submitHint, launchOptions,
   onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
@@ -106,7 +107,9 @@ export function BriefComposer({
       {serviceSelector}
       {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
       {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
-      {startNotice === undefined ? null : <p className="brief-submit-note" id={noticeID}>{startNotice}</p>}
+      {startNotice === undefined ? null : startNoticeAction === undefined
+        ? <p className="brief-submit-note" id={noticeID}>{startNotice}</p>
+        : <p className="brief-submit-note"><span id={noticeID}>{startNotice}</span>{" "}{startNoticeAction}</p>}
       <div className="brief-submit">
         <FileInput ref={input} hidden multiple onChange={(event) => {
           addFiles(Array.from(event.currentTarget.files ?? []));
