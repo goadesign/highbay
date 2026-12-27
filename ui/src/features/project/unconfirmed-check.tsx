@@ -5,7 +5,7 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { checkStartedLabel, shortCommit } from "../../domain/adoption";
 import type { TesterCheckRecovery, UnconfirmedCheck } from "../../types";
-import { Button, DetailPane, LinkButton } from "../../ui";
+import { DetailPane, LinkButton, WorkspaceWriteButton } from "../../ui";
 
 // UnconfirmedCheckNoticeProps configures the notice:
 //   - check: the saved check that awaits confirmation.
@@ -99,10 +99,10 @@ export function UnconfirmedCheckNotice({
         <LinkButton variant="text" aria-pressed={guideOpen || undefined} onClick={onOpenGuide}>
           How to check
         </LinkButton>
-        <Button variant="secondary" aria-describedby={effectID} disabled={disabled || confirming}
+        <WorkspaceWriteButton variant="secondary" aria-describedby={effectID} disabled={disabled || confirming}
           onClick={() => onConfirm(check.op_id)}>
           {confirming ? "Confirming…" : "Confirm commands stopped"}
-        </Button>
+        </WorkspaceWriteButton>
       </div>
       {guideOpen ? (
         <DetailPane place="side" title="How to check that the earlier commands stopped" returnTo="the paused check"

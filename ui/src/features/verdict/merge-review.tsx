@@ -1,8 +1,11 @@
 // Validate opens one read-only comparison beside the merge decision. The
 // owner can inspect changed paths and their exact proposed content in place.
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FileChangeDetail, MergeReview, MergeReviewFile, MergeReviewFiles } from "../../types";
-import { Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, TextInput } from "../../ui";
+import {
+  Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, TextInput, WorkspaceReloadContext,
+  WorkspaceWriteButton,
+} from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
 
 // MergeReviewOffer names the run and destination already shown by Validate.
@@ -20,14 +23,28 @@ type Preparation =
 
 // useMergeReview prepares only on a different offer or explicit refresh.
 // Workspace polls that repeat the same run and branch leave the read alone.
+// Preparing can save a comparison, so a page from an earlier build requests
+// none: it keeps a review already prepared for the same offer, even across a
+// reconnect, and otherwise says that Reload prepares it.
 export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffer | undefined, offline: boolean) {
   const runID = offer?.runID;
   const key = JSON.stringify([runID, offer?.branch, offer?.head]);
   const [attempt, setAttempt] = useState(0);
   const [preparation, setPreparation] = useState<Preparation>();
   const current = preparation?.key === key ? preparation : undefined;
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const requiresReloadRef = useRef(requiresReload);
+  requiresReloadRef.current = requiresReload;
+  const reloadMessage = "Reload this page to prepare the merge comparison.";
+  // A blocked comparison can only be prepared again after Reload.
+  const needsReload = requiresReload && current?.state === "blocked";
   useEffect(() => {
     if (runID === undefined || offline) return;
+    if (requiresReloadRef.current) {
+      setPreparation((previous) => previous?.key === key && previous.state === "ready" ? previous
+        : { key, state: "blocked", message: reloadMessage });
+      return;
+    }
     const controller = new AbortController();
     setPreparation({ key, state: "loading" });
     void request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
@@ -43,7 +60,9 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
     review: runID === undefined || offline || current?.state !== "ready" ? undefined : current.review,
     loading: runID !== undefined && !offline && (current === undefined || current.state === "loading"),
     recorded: current?.state === "recorded",
-    message: current?.state === "blocked" || current?.state === "recorded" ? current.message : undefined,
+    needsReload,
+    message: needsReload ? reloadMessage
+      : current?.state === "blocked" || current?.state === "recorded" ? current.message : undefined,
     refresh: () => {
       setPreparation({ key, state: "loading" });
       setAttempt((value) => value + 1);
@@ -235,10 +254,10 @@ export function MergeReviewPane({
       {message === undefined ? null : (
         <>
           <p role="status" ref={preparationStatus} tabIndex={-1}>{message}</p>
-          <Button variant="secondary" onClick={(event) => {
+          <WorkspaceWriteButton variant="secondary" onClick={(event) => {
             keepPaneFocus.current = document.activeElement === event.currentTarget;
             onRefresh();
-          }}>Refresh comparison</Button>
+          }}>Refresh comparison</WorkspaceWriteButton>
         </>
       )}
       {review === undefined ? null : (

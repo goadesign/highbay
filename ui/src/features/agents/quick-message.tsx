@@ -2,7 +2,7 @@
 // live Chorus delivery tracker pill so the user can message any agent without
 // covering diagrams, proposals, or build screens, and see truthful read/work
 // status while the agent finishes its current task.
-import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef } from "react";
 import {
   channelMessageContent, contextualQuickPrompts, decodeRecipient, encodeRecipient, rewriteTeamMentions,
   teamMessageRefKey, teamMessageToRef,
@@ -13,7 +13,8 @@ import { canStartRoleSession, describeRoleError, formatSenderName } from "../../
 import type { TeamMessage, TeamRoleState } from "../../types";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import {
-  Button, Icon, LinkButton, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption,
+  Button, Icon, LinkButton, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceReloadContext,
+  WorkspaceWriteButton, renderMessageMarkdown, type SelectOption,
 } from "../../ui";
 
 // DeliveryStartAction starts the addressed role and keeps feedback with the sent message.
@@ -127,14 +128,14 @@ export function DeliveryStatusLine({
       </span>
       <span className="delivery-actions">
         {start !== undefined ? (
-          <Button
+          <WorkspaceWriteButton
             variant="secondary"
             disabled={offline || start.pending !== null}
             aria-describedby={error === undefined ? undefined : errorID}
             onClick={() => start.onStart(agent, messageKey)}
           >
             {starting ? `Starting ${name}…` : `Start ${name}`}
-          </Button>
+          </WorkspaceWriteButton>
         ) : null}
         {compact && onOpenChannel !== undefined ? (
           <LinkButton variant="text" onClick={onOpenChannel}>Channel</LinkButton>
@@ -314,7 +315,9 @@ export function QuickMessagePopover({
   const suggestions = contextualQuickPrompts(stage, working.size > 0);
   const disabled = actionAvailability !== "available";
   const draftDisabled = busy || actionAvailability === "unavailable";
-  const canSend = !busy && !disabled && words.trim() !== "";
+  // A page from an earlier build keeps the draft and sends nothing until Reload.
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const canSend = !busy && !disabled && !requiresReload && words.trim() !== "";
 
   useEffect(() => {
     if (!open) return;

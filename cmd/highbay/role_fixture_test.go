@@ -44,7 +44,8 @@ func workflowAuthenticator(owners map[string]controlplane.Principal) controlplan
 	return fixtureCredentials(credentials)
 }
 
-// workflowAuthorization chooses the fixture's role credential for its explicitly selected operation.
+// workflowAuthorization chooses the fixture's role credential for the operation.
+// Direct HTTP calls with the user credential use the current browser page.
 func workflowAuthorization(request *http.Request, token string) {
 	operation := ""
 	switch request.URL.Path {
@@ -109,6 +110,8 @@ func workflowAuthorization(request *http.Request, token string) {
 		token += "-skeptic"
 	case controlplane.OperationAllowed(controlplane.CallerBuilder, operation) && !controlplane.OperationAllowed(controlplane.CallerUser, operation):
 		token += "-builder"
+	case request.URL.Path != "/mcp":
+		request.Header.Set(controlplane.BrowserBuildHeader, controlplane.ViewsPageScriptSHA256)
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 }

@@ -608,11 +608,11 @@ func (j *wholeJourney) readTestWriterAssignment(
 // pageHeader returns the headers a browser adds to the views page's own
 // requests to the project server.
 func (j *wholeJourney) pageHeader() http.Header {
-	return http.Header{
-		"Sec-Fetch-Site":                {"same-origin"},
-		"Origin":                        {j.state.Origin()},
-		controlplane.BrowserBuildHeader: {controlplane.ViewsPageScriptSHA256},
-	}
+	header := make(http.Header)
+	header.Set("Sec-Fetch-Site", "same-origin")
+	header.Set("Origin", j.state.Origin())
+	header.Set(controlplane.BrowserBuildHeader, controlplane.ViewsPageScriptSHA256)
+	return header
 }
 
 // firstBuildAgreement selects an exact agreement when the page sees no build.

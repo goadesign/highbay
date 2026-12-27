@@ -1,6 +1,6 @@
 // This view presents the project changes and workspace reference.
 import React, { useLayoutEffect } from "react";
-import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, restoreWorkReadingPlace } from "../../ui";
+import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, restoreWorkReadingPlace } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
@@ -234,9 +234,9 @@ export function ProjectHome({
           change={change} onNavigate={onNavigate}
           verdictRunID={change.run_id} />)}</ul>}
         {mergeChecks.length === 0 ? null : <div className="workspace-actions">
-          {mergeChecks.map(({ id, title, run, disabled }) => <Button key={id} variant="secondary" onClick={run} disabled={disabled}>
+          {mergeChecks.map(({ id, title, run, disabled }) => <WorkspaceWriteButton key={id} variant="secondary" onClick={run} disabled={disabled}>
             Run checks again for {title}
-          </Button>)}
+          </WorkspaceWriteButton>)}
         </div>}
       </section>}
       {setAside}

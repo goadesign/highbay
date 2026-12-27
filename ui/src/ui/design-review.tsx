@@ -10,7 +10,7 @@ import { Icon } from "./icon";
 import { Badge, Button, Textarea, type ActionAvailability } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
 import { Select, type SelectOption } from "./select";
-import { WorkspaceReloadContext } from "./workspace-recovery";
+import { WorkspaceReloadContext, workspaceWriteAvailability } from "./workspace-recovery";
 
 // Ledger groups separate items inside an elevated card surface that the person can read and correct individually.
 export function Ledger({ label, children }: { label: string; children: React.ReactNode }) {
@@ -161,7 +161,9 @@ export function RowRequest({
   const audienceID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const canSend = availability === "available" && !saving && words.trim() !== "";
+  // A page from an earlier build keeps the words and sends nothing until Reload.
+  const writes = workspaceWriteAvailability(availability, useContext(WorkspaceReloadContext) !== undefined);
+  const canSend = writes === "available" && !saving && words.trim() !== "";
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -214,7 +216,7 @@ export function RowRequest({
       {intent === "ask" ? <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" /> : null}
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
-        <Button variant="secondary" type="submit" availability={availability} busy={saving}
+        <Button variant="secondary" type="submit" availability={writes} busy={saving}
           disabled={!saving && words.trim() === ""}>
           {intent === "correction" || intent === "replacement"
             ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"

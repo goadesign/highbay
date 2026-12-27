@@ -3,7 +3,10 @@
 // auto-starts a build on tab open.
 import React from "react";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
-import { Button, LinkButton, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput } from "../../ui";
+import {
+  LinkButton, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput, WorkspaceReloadContext,
+  WorkspaceWriteButton,
+} from "../../ui";
 import { formatVerificationEnvironment } from "./verification-model";
 
 const PROVIDER_LABELS: Readonly<Record<string, string>> = {
@@ -71,6 +74,10 @@ export function LiveTrialPanel({
   const missingAssignedBuilder = builderServices.length > 1 &&
     (requestedSubject === undefined || !builderServices.includes(requestedSubject));
   const canAskBuilder = !missingAssignedBuilder;
+  // canAsk decides the Ask form, its shortcut and its button together. A page
+  // from an earlier build keeps the words and sends nothing until Reload.
+  const requiresReload = React.useContext(WorkspaceReloadContext) !== undefined;
+  const canAsk = !pending && canAskBuilder && !requiresReload && words.trim() !== "";
   const preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit;
   const askingStart = observed !== undefined && running === undefined && observed.state !== "not_confirmed_stopped" && !preparing;
 
@@ -120,7 +127,7 @@ export function LiveTrialPanel({
             )}
             <form className="trial-form" onSubmit={(event) => {
               event.preventDefault();
-              if (pending || !canAskBuilder || words.trim() === "") return;
+              if (!canAsk) return;
               void onAsk(words, requestedSubject);
             }}>
               {availableServiceKeys.length < 2 ? null : (
@@ -155,7 +162,7 @@ export function LiveTrialPanel({
                   onChange={(event) => setWords(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing) return;
-                    if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !pending && canAskBuilder && words.trim() !== "") {
+                    if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canAsk) {
                       event.preventDefault();
                       void onAsk(words, requestedSubject);
                     }
@@ -163,13 +170,13 @@ export function LiveTrialPanel({
                 />
               </label>
               <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
-              <Button type="submit" variant="primary" disabled={pending || !canAskBuilder || words.trim() === ""}>
+              <WorkspaceWriteButton type="submit" variant="primary" disabled={!canAsk}>
                 {pending ? "Sending…" : "Ask Builder"}
-              </Button>
+              </WorkspaceWriteButton>
             </form>
-            <Button variant="ghost" disabled={pending} onClick={() => onStop(running.candidate_commit)}>
+            <WorkspaceWriteButton variant="ghost" disabled={pending} onClick={() => onStop(running.candidate_commit)}>
               {pending ? "Stopping…" : "Stop running result"}
-            </Button>
+            </WorkspaceWriteButton>
           </>
         )}
         {askingStart ? (
@@ -190,9 +197,9 @@ export function LiveTrialPanel({
               </label>
             ) : null}
             <ProjectChannelAudience id={startAudienceID} notify={trialBuilder(requestedSubject)} />
-            <Button variant="primary" disabled={pending || !canAskBuilder} aria-describedby={startAudienceID} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
+            <WorkspaceWriteButton variant="primary" disabled={pending || !canAskBuilder} aria-describedby={startAudienceID} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
               {pending ? "Sending…" : "Ask a Builder to start it"}
-            </Button>
+            </WorkspaceWriteButton>
           </>
         ) : null}
         {nextModel === undefined ? null : (
@@ -318,9 +325,9 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
               </label>
             </>
           )}
-          <Button type="submit" variant="secondary" disabled={pending || !valid}>
+          <WorkspaceWriteButton type="submit" variant="secondary" disabled={pending || !valid}>
             {pending ? "Saving…" : "Use for next start"}
-          </Button>
+          </WorkspaceWriteButton>
         </form>
       </div>
     </section>

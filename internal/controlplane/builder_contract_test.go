@@ -101,8 +101,12 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 					return Principal{ID: "alice@example.com", Kind: tc.role}, nil
 				}))
 			defer server.Close()
+			var doer goahttp.Doer = server.Client()
+			if tc.role == CallerUser {
+				doer = currentPageTestClient{server.Client()}
+			}
 			client := genclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
-				server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+				doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 			var err error
 			switch tc.operation {
 			case "start":

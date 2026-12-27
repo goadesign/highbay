@@ -5,7 +5,7 @@ import {
   startupDependencies, startupFacts, startupResources,
   type StartupChanges, type StartupResource, type StartupReview,
 } from "../../domain/service-startup";
-import { Badge, Button, DetailPane, Icon, LinkButton } from "../../ui";
+import { Badge, Button, DetailPane, Icon, LinkButton, WorkspaceWriteButton } from "../../ui";
 import { displayFilePath } from "../../domain/file-paths";
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
@@ -116,10 +116,10 @@ export function ServiceStartupReviewCard({
         )}
       </> : null}
       <div className="startup-actions">
-        {onApprove === undefined ? null : <Button variant="primary" disabled={busy}
+        {onApprove === undefined ? null : <WorkspaceWriteButton variant="primary" disabled={busy}
           onClick={() => onApprove(proposal.version)}>
           {review.state === "update_review" ? "Use updated setup" : "Use this setup"}
-        </Button>}
+        </WorkspaceWriteButton>}
         {onMessageTester === undefined ? null : <Button variant="secondary" disabled={busy} onClick={onMessageTester}>
           Ask the Tester for changes
         </Button>}

@@ -3,6 +3,8 @@ package controlplane
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -260,6 +262,67 @@ expect(!savedTab.$("#highbay-update-reload-confirmation[open]") && !savedTab.bef
   "a fully restorable draft still required confirmation");
 savedTab.close();
 reopened.close();
+page.close();
+`)
+
+	// A saved request in an existing Go repository shows a commit test and the
+	// Project channel on one page. After the build changes, both stay visibly
+	// unavailable, send nothing and keep the draft, while the request still opens.
+	repo := realTempDir(t)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing Go service")
+	repository := pageControlPlane(t, Options{
+		WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: newFakeCheckGo(t).checkHelper(t), CheckTimeout: time.Minute,
+		Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}},
+	})
+	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})
+	workspace, err := repository.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	saved, err := repository.StartRepositoryBrief(owner, &genhighbay.StartRepositoryBriefPayload{
+		Progress: "save", SubmissionKey: "7d2f4c1a-8b3e-4f6a-9c5d-1e2f3a4b5c6d",
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+		Commit:   *workspace.Adoption.Repository.Commit, Brief: "Add a health page.",
+		Attachments: []*genhighbay.TeamMessageAttachment{},
+		Service:     genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+	})
+	require.NoError(t, err)
+	repositoryPage := startPageServer(t, repository)
+	repositoryPage.act("updated-bundle", func() {
+		repositoryPage.mu.Lock()
+		repositoryPage.browserBuild = strings.Repeat("f", 64)
+		repositoryPage.mu.Unlock()
+	})
+	runPageScript(t, repositoryPage, map[string]any{"change": saved.ChangeID}, `
+const page = await openPage(origin, { link: input.link, search: "?change=" + input.change });
+const testCommit = () => page.$$("button").find((entry) => entry.textContent === "Test this commit");
+await until(() => testCommit() !== undefined && !testCommit().disabled, "the saved request did not offer its commit test");
+page.$("#highbay-agents-toggle").click();
+const note = await until(() => page.$(".workspace-channel textarea"), "the Project channel composer did not open");
+const words = "Keep this channel draft.";
+page.type(note, words);
+const send = () => page.$(".workspace-channel button[type=submit]");
+await until(() => !send().disabled, "the channel draft could not be sent before the build changed");
+await control(origin, "act", { key: "updated-bundle" });
+page.setHidden(false);
+await until(() => page.$(".workspace-top #highbay-update-reload"), "the request page did not offer Reload");
+expect(testCommit().disabled, "the stale commit test still looked available");
+expect(send().disabled, "the stale channel Send still looked available");
+testCommit().click();
+send().click();
+note.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+note.closest("form").dispatchEvent(new page.win.Event("submit", { bubbles: true, cancelable: true }));
+expect(page.sent("POST", "/workspace/adoption/baseline").length === 0, "a stale page started a commit test");
+expect(page.sent("POST", "/team/messages").length === 0, "a stale page sent the channel draft");
+expect(note.value === words, "the stale page lost the channel draft");
+page.$$("button").find((entry) => entry.textContent.trim() === "Read your submitted request").click();
+const request = page.doc.activeElement;
+expect(request.id === "highbay-saved-request" && request.closest(".brief-original").textContent.includes("Add a health page."),
+  "the saved request did not open on the stale page");
 page.close();
 `)
 }

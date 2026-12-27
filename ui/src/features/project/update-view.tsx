@@ -3,7 +3,7 @@
 
 import React, { useRef, useState } from "react";
 import type { UpdateStatusResult } from "../../types";
-import { Alert, Badge, Button, canFocusCopyRecovery, CopyRecoveryText, ModalDialog, writeClipboardText } from "../../ui";
+import { Alert, Badge, Button, WorkspaceWriteButton, canFocusCopyRecovery, CopyRecoveryText, ModalDialog, writeClipboardText } from "../../ui";
 
 // UpdateProgress tracks an explicit user-initiated self-update across install,
 // in-place server restart, readiness, conflict, and recoverable errors.
@@ -154,7 +154,7 @@ export function UpdateBanner({
               Check again
             </Button>
           ) : progress?.kind === "error" || canAutoUpdate ? (
-            <Button
+            <WorkspaceWriteButton
               id="highbay-update-install"
               variant="secondary"
               disabled={disabled || busy}
@@ -165,7 +165,7 @@ export function UpdateBanner({
                 : busy
                 ? "Updating…"
                 : "Update and restart"}
-            </Button>
+            </WorkspaceWriteButton>
           ) : null}
         </div>
       </div>
