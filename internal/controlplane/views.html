@@ -4697,7 +4697,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .workspace-activity-panel,
     .workspace-activity-panel[data-quiet] {
       position: sticky;
-      inset-inline: 0;
+      flex: none;
+      inset-inline: auto;
       inset-block-end: 0;
       inline-size: auto;
       border-inline: 0;
@@ -7130,6 +7131,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
   }
+  @media (min-width: 601px) and (width < 1360px) {
+    #highbay-workspace-view > .workspace-activity-panel {
+      margin-inline-end: calc(-1 * var(--workspace-pane-w));
+    }
+  }
   @media (min-width: 861px) and (max-width: 1599px) {
     #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-pane-slot=agents] .dp)) > .workspace-main[data-layout=split][data-view=brief] {
       grid-template-columns: minmax(0, 1fr);
@@ -7150,6 +7156,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
     bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
+  }
+  @media (width < 1360px) {
+    .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
+      bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h));
+    }
   }
   .dp[data-place=sheet] {
     right: var(--workspace-dock-w);

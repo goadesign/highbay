@@ -146,6 +146,16 @@
   }
 }
 
+/* Below the right-dock width, the collapsed Agents bar shares the full-width
+   bottom lane with the open Agents panel (activity-panel.css), so it spans
+   under a docked side pane too. On wide windows (1360 px and wider) the box
+   floats fixed at the bottom right and must not take this negative end margin. */
+@media (min-width: 601px) and (width < 1360px) {
+  #highbay-workspace-view > .workspace-activity-panel {
+    margin-inline-end: calc(-1 * var(--workspace-pane-w));
+  }
+}
+
 /* Below a full desktop width the open baseline pane leaves room for one
    Discover column. Keep its supporting request below the lead, as on phones. */
 @media (min-width: 861px) and (max-width: 1599px) {
@@ -175,13 +185,21 @@
    and publishes it on the workspace root — the Agents dock publishes
    --workspace-dock-h (dock.tsx), the activity panel publishes
    --workspace-activity-h (activity-panel.tsx) — and both pane places
-   read the sum here, plus --s6, the gutter the floating panel itself
-   floats by. The panes observe nothing; the bounds live in this one
-   rule. The sheet ends above the docks too, and beside the Agents panel
-   docked at the right, so both stay in use. On a phone every pane covers
-   everything below the top bar instead (below). */
+   read the sum here, plus --s6 on wide windows where the collapsed Agents
+   box floats by --s6. Below the right-dock width both the collapsed bar
+   and the open panel sit flush at the viewport bottom, so the panes end
+   flush on their top edge with no gap. The panes observe nothing; the
+   bounds live in these rules. The sheet ends above the docks too, and
+   beside the Agents panel docked at the right, so both stay in use. On a
+   phone every pane covers everything below the top bar instead (below). */
 .dp:is([data-place="side"], [data-place="overlay"], [data-place="sheet"]) {
   bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
+}
+
+@media (width < 1360px) {
+  .dp:is([data-place="side"], [data-place="overlay"], [data-place="sheet"]) {
+    bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h));
+  }
 }
 
 .dp[data-place="sheet"] {
