@@ -18,6 +18,18 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// The refusals of a new build in first use from a commit whose first-use
+// checks have not passed name where the person takes the next step. Discover
+// takes the repository checks' own steps. Only a request's Start runs the
+// committed design or keeps the imports its check found, so for those steps
+// a change agreed on an earlier commit is started on its own page.
+const (
+	firstUseBuildInDiscover = "This commit hasn't passed the project checks. " +
+		"Open Discover for the next step, then try the build again."
+	firstUseBuildOnTheChange = "This commit hasn't passed the project checks. " +
+		"Open the change and choose Start to check it, then try the build again."
+)
+
 // defaultBuildStartTimeout bounds opening and refreshing one copy and one
 // generation while the start holds the copy turn. The team owner's
 // window phase has its own 45-second bound after that turn is released.
@@ -25,7 +37,8 @@ const defaultBuildStartTimeout = 5 * time.Minute
 
 // startNumberedBuild validates the selected agreements and prepares their first
 // target. Server-owned work survives a client disconnect. It releases the copy
-// turns before starting worker terminals.
+// turns before starting worker terminals. In first use, the new build starts
+// only from a checkout whose first-use checks passed (admitFirstUseBuild).
 func (c *ControlPlane) startNumberedBuild(
 	ctx context.Context, team Team, principal Principal, agreements []buildAgreement,
 	choices map[string]*genhighbay.RoleAgentModel,
@@ -50,6 +63,12 @@ func (c *ControlPlane) startNumberedBuild(
 		attribute.String("highbay.request_revision", lastAgreement.RequestRevision),
 	))
 	defer span.End()
+	// Read the first-use checks in lock order, before the copy turns; the
+	// save admits the build on this reading.
+	firstUse, err := c.readWorkspaceAdoption(accepted)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read the first-use checks")
+	}
 	releaseBuilderTurns, gotBuilderTurns := c.acquireAllBuilderSlotTurns()
 	if !gotBuilderTurns {
 		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("Another build is starting or the builder is reading its assignment. Start the build again when that has ended."))
@@ -208,7 +227,7 @@ func (c *ControlPlane) startNumberedBuild(
 		cancel()
 	}
 	return c.startStudioBuild(
-		work, accepted, span, team, principal, agreements, choices, record, checkedHistory,
+		work, accepted, span, team, principal, agreements, choices, record, checkedHistory, firstUse,
 		open, openFound, openProgress, openMerge, source, workspace, repo, prefix, base, number, finishPreparation, takeFinish,
 	)
 }
@@ -370,6 +389,49 @@ func (c *ControlPlane) admitBuildStart(ctx context.Context) (context.Context, fu
 		stop()
 		c.work.finish(buildStartWork)
 	}, nil
+}
+
+// admitFirstUseBuild admits a new build of changeID in first use only from the
+// checkout whose first-use checks passed. reading, taken before the copy
+// turns, must describe base, the commit the build saves; the module folder it
+// inspected must still be the one at its path, by device and inode; and the
+// checks derived again from the saved state must still be ready, so a new
+// run, a failure or an import decision since the reading refuses the build.
+// Every writer of those checks holds the card lock, which the caller holds
+// through the build's save, so this is the build's admission instant. A
+// reading with no first-use checks, because first use ended or the workspace
+// is established, admits the build.
+func (c *ControlPlane) admitFirstUseBuild(reading adoptionReading, base, changeID string) error {
+	if reading.adoption == nil {
+		return nil
+	}
+	checkout := reading.checkout
+	if string(checkout.Commit) != base {
+		return genhighbay.MakeConflict(errors.New("The project checkout changed. Review its current branch and commit before trying again."))
+	}
+	_, root, err := openModuleRootWithIdentity(checkout.Directory, checkout.Device, checkout.Inode)
+	if err != nil {
+		return err
+	}
+	if err := root.Close(); err != nil {
+		return err
+	}
+	current, err := c.currentInspectedAdoption(reading.inspection, checkout)
+	if err != nil || adoptionReady(current.adoption) {
+		return err
+	}
+	switch checkoutSetupStep(current.adoption) {
+	case "check_design_dependencies", "retry_design_dependencies",
+		"prepare_service_imports", "retry_service_imports", "review_service_imports":
+		brief, found, err := c.cards.loadBrief(changeID)
+		if err != nil {
+			return err
+		}
+		if found && c.cardStartAction(brief, current) == "start" {
+			return genhighbay.MakeUnprocessable(errors.New(firstUseBuildOnTheChange))
+		}
+	}
+	return genhighbay.MakeUnprocessable(errors.New(firstUseBuildInDiscover))
 }
 
 // buildStartDeadline bounds only the work under the copy turn. Team start uses

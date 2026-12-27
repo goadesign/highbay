@@ -214,7 +214,8 @@ func newStudioAttemptID() (string, error) {
 // startStudioBuild validates fast pre-save invariants, records the first build
 // target as pending preparation, and launches server-owned async base synthesis,
 // working-copy creation, and worker startup so the browser transitions to Build
-// immediately while live setup steps stream.
+// immediately while live setup steps stream. firstUse is the first-use reading
+// the save admits the build on (admitFirstUseBuild).
 func (c *ControlPlane) startStudioBuild(
 	work, accepted context.Context,
 	span trace.Span,
@@ -224,6 +225,7 @@ func (c *ControlPlane) startStudioBuild(
 	choices map[string]*genhighbay.RoleAgentModel,
 	record storedChangeCard,
 	checkedHistory *madeFromSnapshot,
+	firstUse adoptionReading,
 	open buildFile,
 	openFound bool,
 	openProgress *genhighbay.StartedBuild,
@@ -310,6 +312,10 @@ func (c *ControlPlane) startStudioBuild(
 	if err := checkProjectCheckout(work, repo, projectBranch, base); err != nil {
 		c.mu.Unlock()
 		return nil, err
+	}
+	if err := c.admitFirstUseBuild(firstUse, base, lastAgreement.ChangeID); err != nil {
+		c.mu.Unlock()
+		return nil, recordBuildError(span, err, "check the first-use checks before save")
 	}
 	if err := c.checkReadyAgreements(work, principal, agreements, openMerge); err != nil {
 		c.mu.Unlock()

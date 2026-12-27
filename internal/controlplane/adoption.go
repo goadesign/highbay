@@ -42,6 +42,10 @@ type (
 		// reading describes, compared with a request's Start by authorizedOn.
 		// It is zero when the adoption is nil.
 		checkout adoptionTarget
+		// inspection is the repository inspection of checkout, kept so a
+		// later step can derive readiness for that same checkout again
+		// under the card lock (admitFirstUseBuild).
+		inspection repoclass.Inspection
 		// migration is the active migration, whose framed request holds the
 		// person's Start migration (authorizedOn). Zero when there is none.
 		migration migrationAuthorization
@@ -298,7 +302,9 @@ func (c *ControlPlane) currentInspectedAdoption(
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline), checkout: target}
+	reading := adoptionReading{
+		adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline), checkout: target, inspection: insp,
+	}
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped {
 		reading.stop = &entry
 	}

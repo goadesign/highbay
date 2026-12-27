@@ -20,6 +20,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/procgroup"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
@@ -107,6 +108,151 @@ func TestStartBuildPreSaveInspectRefusals(t *testing.T) {
 			assert.Nil(t, team.lastRegisteredFolders())
 			assert.Empty(t, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"))
 			assert.Equal(t, 1, strings.Count(productionBuildGit(t, repo, "worktree", "list", "--porcelain"), "worktree "))
+		})
+	}
+}
+
+// TestFirstUseBuildStartsFromCheckedCode admits a new build in first use only
+// at its save, from the commit and module folder whose first-use checks pass
+// then. Each refusal names where the person takes the next step and leaves no
+// build, worker or branch behind.
+func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
+	t.Parallel()
+	type afterReadKey struct{}
+	// savePassed saves passing first-use checks for target, with scan as the
+	// service-import outcome.
+	savePassed := func(t *testing.T, cp *ControlPlane, target adoptionTarget, scan importScanOutcome) {
+		t.Helper()
+		opID := newOperationID()
+		dir := filepath.Join(cp.checkWorkDir, opID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		require.NoError(t, (serviceImportScan{Outcome: scan}).save(openTestEvidenceRoot(t, dir)))
+		cp.mu.Lock()
+		defer cp.mu.Unlock()
+		require.NoError(t, cp.cards.saveAdoption(savedAdoption{
+			Baseline: &genhighbay.BaselineCheck{
+				OpID: opID, Commit: target.Commit, ModulePath: target.Module, State: "passed",
+			},
+			BaselineTarget: target, ImportScan: scan,
+			Dependencies: &adoptionDependencies{
+				Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed",
+			},
+		}))
+	}
+	for _, tc := range []struct {
+		name string
+		// scan is the import outcome of the checks saved for the new commit,
+		// or "" when Highbay has not checked it.
+		scan importScanOutcome
+		// afterRead changes the project once the start has read its checks.
+		afterRead func(t *testing.T, repo string)
+		// beforeSave changes the project after the start read its base,
+		// before the build's save.
+		beforeSave func(t *testing.T, cp *ControlPlane, repo string)
+		refusal    string
+		message    string
+		// step and page are Discover's step and the change page's action.
+		step string
+		page genhighbay.BriefAction
+	}{
+		{
+			name: "unchecked commit", refusal: "unprocessable", message: firstUseBuildInDiscover,
+			step: "run_baseline",
+		},
+		{
+			name: "import check due", scan: needsDesignInventory, refusal: "unprocessable",
+			message: firstUseBuildOnTheChange, step: "prepare_service_imports", page: "start",
+		},
+		{
+			name: "check failed before the save", scan: importsChecked,
+			beforeSave: func(t *testing.T, cp *ControlPlane, _ string) {
+				cp.mu.Lock()
+				defer cp.mu.Unlock()
+				saved, err := cp.cards.loadAdoption()
+				require.NoError(t, err)
+				saved.Dependencies.OpID, saved.Dependencies.State = newOperationID(), "failed"
+				saved.Dependencies.Message = "go mod download failed"
+				require.NoError(t, cp.cards.saveAdoption(saved))
+			},
+			refusal: "unprocessable", message: firstUseBuildOnTheChange,
+			step: "retry_design_dependencies", page: "start",
+		},
+		{
+			name: "commit after the reading", scan: importsChecked,
+			afterRead: func(t *testing.T, repo string) {
+				productionBuildGit(t, repo, "commit", "--allow-empty", "-m", "Commit after the reading")
+			},
+			refusal: "conflict", message: "The project checkout changed.", step: "run_baseline",
+		},
+		{
+			name: "folder replaced at the same commit", scan: importsChecked,
+			beforeSave: func(t *testing.T, _ *ControlPlane, repo string) {
+				require.NoError(t, os.Rename(repo, repo+".before"))
+				require.NoError(t, os.CopyFS(repo, os.DirFS(repo+".before")))
+			},
+			refusal: "unprocessable", message: "was replaced or removed",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo, team, cp := newStudioBuildHarness(t, func(opts *Options) {
+				opts.ObserveWorkspace = func(ctx context.Context, dir string) (WorkspaceObservation, error) {
+					view, err := ObserveLocalWorkspace(ctx, dir)
+					view.Inspection.Class = repoclass.ClassGoaGoldenPath
+					if after, ok := ctx.Value(afterReadKey{}).(func()); ok && err == nil {
+						after()
+					}
+					return view, err
+				}
+			})
+			user := asCaller(studioOwner, CallerUser)
+			_, c0, err := cp.inspectAdoption(user)
+			require.NoError(t, err)
+			savePassed(t, cp, c0, importsChecked)
+			brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+				Progress: "start", SubmissionKey: "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d", Commit: c0.Commit,
+				Brief: "Add an alpha report.", Attachments: []*genhighbay.TeamMessageAttachment{},
+			})
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			card := confirmTwoServiceBuild(t, cp, repo, brief.ChangeID)
+			// The project moves to C1 after the agreement.
+			productionBuildGit(t, repo, "commit", "--allow-empty", "-m", "Next commit")
+			_, c1, err := cp.inspectAdoption(user)
+			require.NoError(t, err)
+			if tc.scan != "" {
+				savePassed(t, cp, c1, tc.scan)
+			}
+			start := user
+			if tc.afterRead != nil {
+				var once sync.Once
+				start = context.WithValue(user, afterReadKey{}, func() { once.Do(func() { tc.afterRead(t, repo) }) })
+			}
+			if tc.beforeSave != nil {
+				cp.buildIdentityCheck = func(context.Context, string) error {
+					tc.beforeSave(t, cp, repo)
+					return nil
+				}
+			}
+
+			_, err = addSingleAgreement(cp, start, &genhighbay.BuildAgreement{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			})
+			assertRefusalSays(t, err, tc.refusal, tc.message)
+			assertNoBuildSaved(t, cp, card.ChangeID)
+			assert.Nil(t, team.lastRegisteredFolders())
+			assert.Empty(t, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"))
+			if tc.step != "" {
+				workspace, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				require.NotNil(t, workspace.Adoption)
+				assert.Equal(t, tc.step, string(workspace.Adoption.NextAction), "Discover's step")
+			}
+			if tc.page != "" {
+				saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: card.ChangeID})
+				require.NoError(t, err)
+				assert.Equal(t, tc.page, saved.Action, "the change's page offers its Start")
+			}
 		})
 	}
 }
