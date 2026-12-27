@@ -212,6 +212,8 @@ func (c *ControlPlane) claimDesignImports(
 		return errors.Join(err, releaseCheckLock(lock))
 	}
 	checkID := opID
+	// Only a baseline that needs a design check reaches this claim. A
+	// completed result here was saved before the workspace summary caught up.
 	if !scan.Outcome.finishedDesignCheck() {
 		if scan.Outcome != needsDesignInventory {
 			c.activeAdoptionBaseline = opID

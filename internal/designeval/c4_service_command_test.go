@@ -198,18 +198,51 @@ func main() { var _ alerts.Service = api.Service(nil) }
 		assert.Equal(t, output[client], generated[client])
 	})
 
+	brokenPackages := maps.Clone(files)
+	brokenPackages["unfinished/incomplete.go"] = "package unfinished\nimport broken\n"
+	const modelImport = ` _ "example.com/design/diagram/model"`
+	const serviceImports = " _ \"example.com/design/services/intake/design\"\n _ \"example.com/design/services/alerts/design\""
+
+	t.Run("bound model requires project package metadata", func(t *testing.T) {
+		brokenRoot := openProject(t, brokenPackages)
+		_, packageErr := ReadProjectPackages(t.Context(), brokenRoot.Name())
+		require.ErrorContains(t, packageErr, "example.com/design/unfinished")
+		_, err := testEvaluator.GenerateRepository(t.Context(), brokenRoot,
+			ModuleSnapshot{Files: brokenPackages, Source: SourceFromRoot(brokenRoot)})
+		assert.ErrorContains(t, err, "read project service locations: "+packageErr.Error())
+	})
+
+	t.Run("linked model without service bindings generates despite broken packages", func(t *testing.T) {
+		unbound := maps.Clone(brokenPackages)
+		unbound[model] = `package model
+import . "goa.design/model/dsl"
+var _ = Design("Support architecture", func() {
+ SoftwareSystem("Support", "Shows the system boundary.", func() { Key("support") })
+})`
+		unbound["design/design.go"] = strings.ReplaceAll(unbound["design/design.go"], modelImport,
+			modelImport+"\n"+serviceImports)
+		unboundRoot := openProject(t, unbound)
+		_, packageErr := ReadProjectPackages(t.Context(), unboundRoot.Name())
+		require.ErrorContains(t, packageErr, "example.com/design/unfinished")
+		generated, err := testEvaluator.GenerateRepository(t.Context(), unboundRoot,
+			ModuleSnapshot{Files: unbound, Source: SourceFromRoot(unboundRoot)})
+		require.NoError(t, err)
+		assert.Contains(t, generated, "gen/alerts/service.go")
+		assert.Contains(t, string(generated["diagram/design.json"]), "Support architecture")
+		assert.NotContains(t, generated, importguard.InventoryPath)
+	})
+
 	t.Run("unlinked model preserves ordinary generation", func(t *testing.T) {
-		unlinked := maps.Clone(files)
+		unlinked := maps.Clone(brokenPackages)
 		unlinked["design/architecture/model.go"] = unlinked[model]
 		delete(unlinked, model)
 		unlinked["design/design.go"] = strings.ReplaceAll(
 			unlinked["design/design.go"],
-			" _ \"example.com/design/diagram/model\"",
-			" _ \"example.com/design/services/intake/design\"\n _ \"example.com/design/services/alerts/design\"",
+			modelImport,
+			serviceImports,
 		)
 		// Ordinary Goa generation does not need to load a broken package
 		// outside the design, even though the unlinked model imports Model.
-		unlinked["unfinished/incomplete.go"] = "package unfinished\nimport broken\n"
 		unlinkedRoot := openProject(t, unlinked)
 		generated, err := testEvaluator.GenerateRepository(t.Context(), unlinkedRoot,
 			ModuleSnapshot{Files: unlinked, Source: SourceFromRoot(unlinkedRoot)})
