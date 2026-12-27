@@ -178,14 +178,19 @@ const placeNames: Record<SetAsideSource, string> = {
 // open says so in the past tense, since the build may since have changed. It
 // then says where the latest read lists the request when that is not Set
 // aside, without saying who moved it, or that the page has not read the
-// workspace since the reply, so a stale list is not taken for the result.
+// workspace since the reply, so a stale list is not taken for the result. A
+// request set aside and now listed where it was before is back there, which
+// names its list once.
 function noticeText(notice: SetAsideNotice, home: string, onHome: boolean): string {
   const request = `“${notice.title}”`;
+  const back = notice.kind === "set_aside" && notice.place === notice.from;
   const place = notice.place === "unread" ? " The page hasn’t caught up yet."
-    : notice.place === undefined || notice.place === "set_aside" ? "" : ` It’s now ${placeNames[notice.place]}.`;
+    : notice.place === undefined || notice.place === "set_aside" ? ""
+    : ` It’s ${back ? "back" : "now"} ${placeNames[notice.place]}.`;
   if (notice.kind === "set_aside") {
-    return `${request} was set aside from ${sourceNames[notice.from]}.${notice.build === "ended" ? " The build ended."
-      : notice.build === "stays_open" ? " The build stayed open without it." : ""}${place}`;
+    const build = notice.build === "ended" ? " The build ended."
+      : notice.build === "stays_open" ? " The build stayed open without it." : "";
+    return `${request} was set aside${back ? "" : ` from ${sourceNames[notice.from]}`}.${build}${place}`;
   }
   if (notice.kind === "refused") return `Couldn’t set ${request} aside from ${sourceNames[notice.from]}. ${notice.message}`;
   const check = ` Before trying again, check${onHome ? "" : ` in ${home}`} whether it is ${placeNames[notice.from]}` +

@@ -131575,9 +131575,11 @@ waiting: "under Waiting requests",
 preparing: "under Preparing the next build"
 };
 function noticeText(notice, home, onHome) {
-let request = "\u201C".concat(notice.title, "\u201D"), place = notice.place === "unread" ? " The page hasn\u2019t caught up yet." : notice.place === void 0 || notice.place === "set_aside" ? "" : " It\u2019s now ".concat(placeNames[notice.place], ".");
-if (notice.kind === "set_aside")
-return "".concat(request, " was set aside from ").concat(sourceNames[notice.from], ".").concat(notice.build === "ended" ? " The build ended." : notice.build === "stays_open" ? " The build stayed open without it." : "").concat(place);
+let request = "\u201C".concat(notice.title, "\u201D"), back = notice.kind === "set_aside" && notice.place === notice.from, place = notice.place === "unread" ? " The page hasn\u2019t caught up yet." : notice.place === void 0 || notice.place === "set_aside" ? "" : " It\u2019s ".concat(back ? "back" : "now", " ").concat(placeNames[notice.place], ".");
+if (notice.kind === "set_aside") {
+let build = notice.build === "ended" ? " The build ended." : notice.build === "stays_open" ? " The build stayed open without it." : "";
+return "".concat(request, " was set aside").concat(back ? "" : " from ".concat(sourceNames[notice.from]), ".").concat(build).concat(place);
+}
 if (notice.kind === "refused") return "Couldn\u2019t set ".concat(request, " aside from ").concat(sourceNames[notice.from], ". ").concat(notice.message);
 let check2 = " Before trying again, check".concat(onHome ? "" : " in ".concat(home), " whether it is ").concat(placeNames[notice.from]) + " or under Set aside.";
 return "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside.").concat(notice.place === "unread" ? place + check2 : place || check2);

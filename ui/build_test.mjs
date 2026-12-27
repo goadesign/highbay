@@ -7792,9 +7792,11 @@ test("Set aside notices share one card that lists them on request and keeps focu
       settled("Refunds", "unread"),
       { ...settled("Refunds", "waiting"), from: "waiting", build: undefined },
       { ...settled("Refunds", "build"), build: "ended" },
+      { ...settled("Refunds", "preparing"), from: "waiting", build: undefined },
       { ...settled("Refunds", undefined), from: "preparing", build: undefined },
       { ...refused("Cap"), from: "waiting", place: "unread" },
       lost("unread"),
+      lost("waiting", "waiting"),
       lost("preparing", "waiting"),
       lost(undefined, "preparing"),
     ]) {
@@ -7803,11 +7805,13 @@ test("Set aside notices share one card that lists them on request and keeps focu
     }
     assert.deepEqual(texts, [
       "“Refunds” was set aside from the build. The build stayed open without it. The page hasn’t caught up yet.",
-      "“Refunds” was set aside from Waiting requests. It’s now under Waiting requests.",
-      "“Refunds” was set aside from the build. The build ended. It’s now in the build.",
+      "“Refunds” was set aside. It’s back under Waiting requests.",
+      "“Refunds” was set aside. The build ended. It’s back in the build.",
+      "“Refunds” was set aside from Waiting requests. It’s now under Preparing the next build.",
       "“Refunds” was set aside from Preparing the next build.",
       "Couldn’t set “Cap” aside from Waiting requests. The build changed.",
       "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet." + check("in the build"),
+      "Highbay couldn’t confirm whether “Lost” was set aside. It’s now under Waiting requests.",
       "Highbay couldn’t confirm whether “Lost” was set aside. It’s now under Preparing the next build.",
       "Highbay couldn’t confirm whether “Lost” was set aside." + check("under Preparing the next build"),
     ], "each notice states the saved outcome, the list it left and where the request is now");
