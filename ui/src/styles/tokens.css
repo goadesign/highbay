@@ -146,6 +146,8 @@
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
   --workspace-activity-h: 0px;
+  /* The band the floating notices cover while a Set aside card shows (set-aside-notice.tsx). */
+  --set-aside-notice-cover: 0px;
   --answer-editor-clearance: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;

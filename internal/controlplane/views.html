@@ -716,6 +716,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-width: var(--dock-side-width);
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
+    --set-aside-notice-cover: 0px;
     --answer-editor-clearance: 0px;
     --activity-panel-w: 384px;
     --select-opening-height: 380px;
@@ -3980,6 +3981,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .set-aside-notice p {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
+    scroll-padding-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--set-aside-notice-cover) + var(--s2)));
   }
   .set-aside-notice-summary,
   .set-aside-notice-list,
@@ -127016,8 +127020,13 @@ payload: { agreements, base: { kind: "current_target", target_id: target.target.
 function settleSetAside(reply, reread) {
 return reply.ok ? { kind: "set_aside", build: reply.result.build === "unchanged" ? void 0 : reply.result.build } : replyUnconfirmed(reply) ? { kind: "unconfirmed" } : { kind: "refused", message: reply.message, reread };
 }
-function listsSetAside(workspace, id) {
-return workspace.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === id);
+function requestPlace(workspace, id) {
+return [
+["set_aside", workspace.set_aside_agreements],
+["build", workspace.open_build?.target_progress?.target.agreements ?? []],
+["waiting", workspace.waiting_agreements],
+["preparing", workspace.preparing_agreements]
+].find(([, agreements]) => agreements.some((agreement) => changeRevisionKey(agreement) === id))?.[0];
 }
 function setAsideOffers(lists, endOpenBuild) {
 return {
@@ -127098,22 +127107,26 @@ state.notices = state.notices.filter((notice) => notice.id !== id), host.render(
 async function send2(payload, press) {
 let opening = state.opening;
 if (opening === void 0 || !host.claimBuildOperation({ operation: "set_aside_change", payload })) return;
-let attempt = {
+let id = changeRevisionKey(payload.agreement), shown2 = host.workspace(), from = payload.from.kind !== "waiting" ? "build" : shown2 !== null && requestPlace(shown2, id) === "preparing" ? "preparing" : "waiting", attempt = {
 opening,
-id: changeRevisionKey(payload.agreement),
+id,
 title: press.title,
-from: payload.from.kind === "waiting" ? "waiting" : "build",
+from,
 session: host.session(),
-outcome: { kind: "pending" }
+outcome: { kind: "pending" },
+replied: !1,
+place: "unread"
 };
 state.attempt = attempt, state.notices = state.notices.filter((notice) => notice.id !== attempt.id), host.render();
-let reply = await host.request("set_aside_change", payload), reread = (reply.ok || reply.kind !== "session") && await host.refresh(), current = attempt.session === host.session() && host.isSessionActive(), read = current && reread ? host.workspace() : null, outcome2 = current ? settleSetAside(reply, reread) : { kind: "unconfirmed" }, listed = read !== null && listsSetAside(read, attempt.id);
+let reply = await host.request("set_aside_change", payload);
+attempt.replied = !0;
+let reread = (reply.ok || reply.kind !== "session") && await host.refresh(), current = attempt.session === host.session() && host.isSessionActive(), outcome2 = current ? settleSetAside(reply, reread) : { kind: "unconfirmed" }, listed = current && attempt.place === "set_aside";
 attempt.outcome = outcome2.kind === "unconfirmed" && listed ? { kind: "set_aside", build: void 0 } : outcome2, current && report(attempt, listed), host.releaseBuildOperation(), host.render();
 }
 function observe(workspace) {
 let attempts = new Set(state.attempt === void 0 ? state.notices : [state.attempt, ...state.notices]);
 for (let attempt of attempts)
-attempt.outcome.kind !== "unconfirmed" || attempt.session !== host.session() || !listsSetAside(workspace, attempt.id) || (attempt.outcome = { kind: "set_aside", build: void 0 }, state.opening === attempt.opening && (state.opening = void 0, state.notices.push(attempt)));
+!attempt.replied || attempt.session !== host.session() || (attempt.place = requestPlace(workspace, attempt.id), !(attempt.outcome.kind !== "unconfirmed" || attempt.place !== "set_aside") && (attempt.outcome = { kind: "set_aside", build: void 0 }, state.opening === attempt.opening && (state.opening = void 0, state.notices.push(attempt))));
 }
 function outcome() {
 let attempt = state.attempt;
@@ -127121,7 +127134,13 @@ if (!(attempt === void 0 || attempt.opening !== state.opening))
 return attempt.outcome.kind === "pending" || attempt.session === host.session() ? attempt.outcome : { kind: "unconfirmed" };
 }
 function shownNotices() {
-return state.notices.flatMap(({ id, title, from, session, outcome: outcome2 }) => session !== host.session() || outcome2.kind === "pending" ? [] : [{ id, title, from, ...outcome2.kind === "refused" ? { kind: "refused", message: outcome2.message } : outcome2 }]);
+return state.notices.flatMap(({ id, title, from, session, outcome: outcome2, place }) => session !== host.session() || outcome2.kind === "pending" ? [] : [{
+id,
+title,
+from,
+place,
+...outcome2.kind === "refused" ? { kind: "refused", message: outcome2.message } : outcome2
+}]);
 }
 function report(attempt, listed) {
 let watched = state.opening === attempt.opening, settled = attempt.outcome, ended = settled.kind === "set_aside" && settled.build === "ended";
@@ -131453,9 +131472,27 @@ function SetAsideNotices({ notices, home, onHome, onNavigate, onDismiss }) {
 let listID = (0, import_react51.useId)(), card = (0, import_react51.useRef)(null), list2 = (0, import_react51.useRef)(null), scrolled = (0, import_react51.useRef)(0), focusAfter = (0, import_react51.useRef)(void 0), [open2, setOpen] = (0, import_react51.useState)(!1), [focused, setFocused] = (0, import_react51.useState)(), many = notices.length > 1;
 open2 && !many && setOpen(!1), focused !== void 0 && !notices.some((notice) => notice.id === focused) && setFocused(void 0);
 let rows = many && !open2 ? notices.filter((notice) => notice.id === focused) : notices, held = many && !open2 && rows.length > 0;
-if ((0, import_react51.useLayoutEffect)(() => {
+(0, import_react51.useLayoutEffect)(() => {
 open2 && list2.current !== null && (list2.current.scrollTop = scrolled.current);
-}, [open2]), (0, import_react51.useLayoutEffect)(() => {
+}, [open2]);
+let shown2 = notices.length > 0;
+if ((0, import_react51.useLayoutEffect)(() => {
+let toasts = card.current?.parentElement;
+if (!shown2 || toasts === null || toasts === void 0) return;
+let root = document.documentElement, keepFocusClear = () => {
+let cover = toasts.getBoundingClientRect();
+root.style.setProperty("--set-aside-notice-cover", "".concat(Math.ceil(window.innerHeight - cover.top), "px"));
+let active = document.activeElement;
+if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
+let rect = active.getBoundingClientRect();
+rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right && active.scrollIntoView({ block: "nearest" });
+};
+keepFocusClear();
+let observer = new ResizeObserver(keepFocusClear);
+return observer.observe(toasts), window.addEventListener("resize", keepFocusClear), () => {
+observer.disconnect(), window.removeEventListener("resize", keepFocusClear), root.style.removeProperty("--set-aside-notice-cover");
+};
+}, [shown2]), (0, import_react51.useLayoutEffect)(() => {
 let target = focusAfter.current;
 if (target === void 0) return;
 if (focusAfter.current = void 0, target.kind === "heading") {
@@ -131528,9 +131565,22 @@ notice.id
 }
 );
 }
+var sourceNames = {
+build: "the build",
+waiting: "Waiting requests",
+preparing: "Preparing the next build"
+}, placeNames = {
+build: "in the build",
+waiting: "under Waiting requests",
+preparing: "under Preparing the next build"
+};
 function noticeText(notice, home, onHome) {
-let request = "\u201C".concat(notice.title, "\u201D");
-return notice.kind === "set_aside" ? "".concat(request, " was set aside.").concat(notice.build === "ended" ? " The build ended." : notice.build === "stays_open" ? " The build stayed open without it." : "") : notice.kind === "refused" ? "Couldn\u2019t set ".concat(request, " aside. ").concat(notice.message) : "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside. Before trying again, check").concat(onHome ? "" : " in ".concat(home)) + " whether it is ".concat(notice.from === "build" ? "in the build" : "under Waiting requests", " or under Set aside.");
+let request = "\u201C".concat(notice.title, "\u201D"), place = notice.place === "unread" ? " The page hasn\u2019t caught up yet." : notice.place === void 0 || notice.place === "set_aside" ? "" : " It\u2019s now ".concat(placeNames[notice.place], ".");
+if (notice.kind === "set_aside")
+return "".concat(request, " was set aside from ").concat(sourceNames[notice.from], ".").concat(notice.build === "ended" ? " The build ended." : notice.build === "stays_open" ? " The build stayed open without it." : "").concat(place);
+if (notice.kind === "refused") return "Couldn\u2019t set ".concat(request, " aside from ").concat(sourceNames[notice.from], ". ").concat(notice.message);
+let check2 = " Before trying again, check".concat(onHome ? "" : " in ".concat(home), " whether it is ").concat(placeNames[notice.from]) + " or under Set aside.";
+return "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside.").concat(notice.place === "unread" ? place + check2 : place || check2);
 }
 
 var import_react54 = __toESM(require_react());

@@ -353,7 +353,7 @@ expect(setAside.body.agreement.change_id === input.change && setAside.body.agree
 // to the page it is on.
 await until(() => page.$('main[data-view="project"]') && page.win.location.search === "" &&
   page.$$(".set-aside-notice").length === 1 &&
-  page.$('.set-aside-notice[role="status"] p')?.textContent === "“" + input.title + "” was set aside. The build ended." &&
+  page.$('.set-aside-notice[role="status"] p')?.textContent === "“" + input.title + "” was set aside from the build. The build ended." &&
   page.$(".set-aside-notice a") === null,
   "the page did not return to Work and report the ended build there");
 page.close();
@@ -505,18 +505,18 @@ const closedWhilePending = async (reply, role, text, problem, focusAfter = (focu
 };
 await closedWhilePending({
   status: 500, body: {name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true},
-}, "alert", "Highbay couldn’t confirm whether “" + input.olderTitle + "” was set aside. Before trying again, check in " + home +
-  " whether it is under Waiting requests or under Set aside.", "a lost reply after Close did not say on the page where to check");
+}, "alert", "Highbay couldn’t confirm whether “" + input.olderTitle + "” was set aside. It’s now under Waiting requests.",
+  "a lost reply after Close did not say on the page where the fresh read lists the request");
 expect(setAsideButton(page, input.olderTitle) !== undefined, "the request left Waiting after a lost Set aside reply");
 await closedWhilePending({
   status: 409, body: {name: "conflict", id: "x", message: "Refused for the test.", temporary: false, timeout: false, fault: false},
-}, "alert", "Couldn’t set “" + input.olderTitle + "” aside. Refused for the test.",
+}, "alert", "Couldn’t set “" + input.olderTitle + "” aside from Waiting requests. Refused for the test.",
   "a refusal after Close did not show the server's reason on the page");
 expect(setAsideButton(page, input.olderTitle) !== undefined, "the request left Waiting after a refused Set aside");
 // Pressing the same request again replaces the refusal. This time the server
 // sets it aside after the person closed the confirmation.
 const posted = page.sent("POST", route).length;
-await closedWhilePending(undefined, "status", "“" + input.olderTitle + "” was set aside.",
+await closedWhilePending(undefined, "status", "“" + input.olderTitle + "” was set aside from Waiting requests.",
   "a Set aside that succeeded after Close did not say so on the page", () => requestLink(input.fixTitle));
 const action = page.sent("POST", route).slice(posted).find(item => item.status !== undefined);
 expect(action !== undefined, "the Set aside request did not finish");
@@ -549,7 +549,7 @@ expect(current?.waiting_agreement_details.approval_blockers.some(item =>
 // notice stays there, now without a link to the page it is on.
 page.$(notice + " a").click();
 await until(() => page.$('main[data-view="project"]') && button(page, "Set aside (1)") &&
-  page.$(notice + '[role="status"] p')?.textContent === "“" + input.olderTitle + "” was set aside." &&
+  page.$(notice + '[role="status"] p')?.textContent === "“" + input.olderTitle + "” was set aside from Waiting requests." &&
   page.$(notice + " a") === null, "the notice's link did not open Work with the request under Set aside");
 page.close();
 

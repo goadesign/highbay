@@ -63,7 +63,7 @@ export function waitingBuildActions(
 // saves and reads nothing after, so a refusal means nothing was set aside.
 // A lost reply, or a server failure that is not a declared refusal, stays
 // unconfirmed: the press may have landed, and only a read listing the exact
-// request revision as set aside settles it (listsSetAside).
+// request revision as set aside settles it (requestPlace).
 export function settleSetAside(
   reply: Outcome<SetAsideChangeResult>, reread: boolean,
 ): Exclude<SetAsideOutcome, { kind: "pending" }> {
@@ -72,10 +72,23 @@ export function settleSetAside(
   return { kind: "refused", message: reply.message, reread };
 }
 
-// listsSetAside reports whether a workspace read lists the request revision
-// id (changeRevisionKey) as set aside, which proves a press for it landed.
-export function listsSetAside(workspace: WorkspaceOverview, id: string): boolean {
-  return workspace.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === id);
+// RequestPlace is the list of Work in which one workspace read shows a
+// request revision: Set aside, the open build, Waiting requests, or
+// Preparing the next build.
+export type RequestPlace = "set_aside" | "build" | "waiting" | "preparing";
+
+// requestPlace says in which of Work's lists a workspace read shows the
+// request revision id (changeRevisionKey), and is undefined when it shows it
+// in none, as after it merged or a newer revision replaced it. A read listing
+// it as set aside proves a press for it landed.
+export function requestPlace(workspace: WorkspaceOverview, id: string): RequestPlace | undefined {
+  const lists: readonly (readonly [RequestPlace, readonly BuildAgreement[]])[] = [
+    ["set_aside", workspace.set_aside_agreements],
+    ["build", workspace.open_build?.target_progress?.target.agreements ?? []],
+    ["waiting", workspace.waiting_agreements],
+    ["preparing", workspace.preparing_agreements],
+  ];
+  return lists.find(([, agreements]) => agreements.some((agreement) => changeRevisionKey(agreement) === id))?.[0];
 }
 
 // setAsideOffers lists the Set aside actions each kind of place offers on one

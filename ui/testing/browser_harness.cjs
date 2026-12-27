@@ -3028,8 +3028,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
     } finally {
       await devtools("Fetch.disable");
     }
-    const lost = "Highbay couldn’t confirm whether “Hold refunds for returns” was set aside. Before trying again, check in " +
-      home + " whether it is in the build or under Set aside.";
+    const lost = "Highbay couldn’t confirm whether “Hold refunds for returns” was set aside. It’s now in the build.";
     const notice = `document.querySelector('.set-aside-notice[role="alert"]')`;
     await wait(`(() => {
       const notice = ${notice};
@@ -3140,7 +3139,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "set-aside-landed" } },
     "publish the late Set aside");
   await wait(`!(${dialogOpen}) && !(${included("Hold refunds for returns")}) && location.search === '?view=build' &&
-    document.querySelector('.set-aside-notice[role="status"] p')?.textContent === '“Hold refunds for returns” was set aside.'`,
+    document.querySelector('.set-aside-notice[role="status"] p')?.textContent === '“Hold refunds for returns” was set aside from the build.'`,
     "A Set aside a later read confirmed did not close its confirmation with a notice and stay on Build");
   await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected} &&
     document.querySelector('[aria-label="Pause build"]:not(:disabled)') !== null`,

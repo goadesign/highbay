@@ -7435,7 +7435,7 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
 });
 
 test("a sent Set aside is settled by its own reply: the server's result, a declared refusal, or unconfirmed", () => {
-  const { settleSetAside, listsSetAside } = bundleChannelModule("src/workspace-build-agreements.ts");
+  const { settleSetAside, requestPlace } = bundleChannelModule("src/workspace-build-agreements.ts");
   const lost = { ok: false, kind: "network", status: 0, message: "Failed to fetch" };
   const conflict = { ok: false, kind: "server", status: 409, message: "The build changed.", body: { name: "conflict" } };
   const declared = { ok: false, kind: "server", status: 503, message: "Highbay couldn’t read the build.", body: { name: "unavailable" } };
@@ -7453,14 +7453,21 @@ test("a sent Set aside is settled by its own reply: the server's result, a decla
     ["a refusal", conflict, true, { kind: "refused", message: "The build changed.", reread: true }],
     ["a declared unavailable server", declared, false, { kind: "refused", message: "Highbay couldn’t read the build.", reread: false }],
   ]) assert.deepEqual([name, structuredClone(settleSetAside(reply, reread))], [name, outcome]);
-  // Only the exact request revision listed as set aside proves a press landed.
+  // A read places the exact request revision in one of Work's lists, or in
+  // none; only Set aside proves a press landed.
   const agreement = { change_id: "refunds", request_revision: "refunds@2" };
+  const older = { ...agreement, request_revision: "refunds@1" };
   const id = '["refunds","refunds@2"]';
+  const read = (lists) => ({ set_aside_agreements: [], waiting_agreements: [], preparing_agreements: [], ...lists });
+  const building = (agreements) => ({ open_build: { target_progress: { target: { agreements } } } });
   assert.deepEqual([
-    listsSetAside({ set_aside_agreements: [agreement] }, id),
-    listsSetAside({ set_aside_agreements: [{ ...agreement, request_revision: "refunds@1" }] }, id),
-    listsSetAside({ set_aside_agreements: [] }, id),
-  ], [true, false, false]);
+    requestPlace(read({ set_aside_agreements: [agreement] }), id),
+    requestPlace(read(building([older, agreement])), id),
+    requestPlace(read({ waiting_agreements: [agreement] }), id),
+    requestPlace(read({ preparing_agreements: [agreement] }), id),
+    requestPlace(read({ set_aside_agreements: [older], waiting_agreements: [older], ...building([older]) }), id),
+    requestPlace(read({ open_build: {} }), id),
+  ], ["set_aside", "build", "waiting", "preparing", undefined, undefined]);
 });
 
 test("each Set aside press has one record that its confirmation and its notice show, and only its session's reads confirm a lost reply", async () => {
@@ -7469,8 +7476,12 @@ test("each Set aside press has one record that its confirmation and its notice s
   const cap = { change_id: "chg-cap", request_revision: "rev-2" };
   const third = { change_id: "chg-third", request_revision: "rev-3" };
   const title = "Cap refunds at $500.";
-  // A read of the workspace, with the requests it lists as set aside.
-  const read = (setAside = []) => ({ set_aside_agreements: setAside });
+  // A read of the workspace, with the requests it lists as set aside and in
+  // Work's other lists.
+  const read = (setAside = [], lists = {}) => ({
+    set_aside_agreements: setAside, waiting_agreements: [], preparing_agreements: [], ...lists,
+  });
+  const building = (agreements) => ({ open_build: { target_progress: { target: { agreements } } } });
   const fromBuild = (agreement) => ({ agreement, from: { kind: "current_target", target_id: "tgt-1" } });
   const ok = (build) => ({ ok: true, result: { build } });
   const lost = { ok: false, kind: "network", status: 0, message: "Failed to fetch" };
@@ -7519,38 +7530,55 @@ test("each Set aside press has one record that its confirmation and its notice s
     };
     return { state, controller, press, shown };
   };
+  // A notice names the request's source list, and its place: where the
+  // latest read since the reply lists it, "unread" until such a read succeeds.
   const notice = (fields, agreement = cap) => ({
-    id: JSON.stringify([agreement.change_id, agreement.request_revision]), title, from: "build", ...fields,
+    id: JSON.stringify([agreement.change_id, agreement.request_revision]), title, from: "build", place: undefined, ...fields,
   });
-  const setAside = (agreement = cap) => notice({ kind: "set_aside", build: undefined }, agreement);
+  const setAside = (agreement = cap, place = "set_aside") => notice({ kind: "set_aside", build: undefined, place }, agreement);
+  const fromWaiting = { agreement: cap, from: { kind: "waiting" } };
   for (const [name, payload, setting, expected] of [
     // A person who closed the confirmation learns the outcome from a notice,
     // which states what the server said the press did to the build.
     ["closed while the build stays open", fromBuild(cap), { reply: ok("stays_open"), after: read([cap]), meanwhile: closes },
-      ["closed", [], [notice({ kind: "set_aside", build: "stays_open" })]]],
+      ["closed", [], [notice({ kind: "set_aside", build: "stays_open", place: "set_aside" })]]],
     ["closed while the build ended", fromBuild(cap), { reply: ok("ended"), after: read([cap]), meanwhile: closes },
-      ["closed", [], [notice({ kind: "set_aside", build: "ended" })]]],
+      ["closed", [], [notice({ kind: "set_aside", build: "ended", place: "set_aside" })]]],
     ["closed, its read failed", fromBuild(cap), { reply: ok("ended"), meanwhile: closes },
-      ["closed", [], [notice({ kind: "set_aside", build: "ended" })]]],
-    ["closed, a waiting request", { agreement: cap, from: { kind: "waiting" } },
-      { reply: ok("unchanged"), after: read([cap]), meanwhile: closes },
-      ["closed", [], [notice({ from: "waiting", kind: "set_aside", build: undefined })]]],
+      ["closed", [], [notice({ kind: "set_aside", build: "ended", place: "unread" })]]],
+    ["closed, a waiting request", fromWaiting, { reply: ok("unchanged"), after: read([cap]), meanwhile: closes },
+      ["closed", [], [notice({ from: "waiting", kind: "set_aside", build: undefined, place: "set_aside" })]]],
+    // A waiting request takes its source list from the read it was pressed on.
+    ["closed, a request preparing the next build", fromWaiting,
+      { workspace: read([], { preparing_agreements: [cap] }), reply: ok("unchanged"), after: read([cap]), meanwhile: closes },
+      ["closed", [], [notice({ from: "preparing", kind: "set_aside", build: undefined, place: "set_aside" })]]],
+    ["closed, a waiting request back under Waiting requests", fromWaiting,
+      { reply: ok("unchanged"), after: read([], { waiting_agreements: [cap] }), meanwhile: closes },
+      ["closed", [], [notice({ from: "waiting", kind: "set_aside", build: undefined, place: "waiting" })]]],
+    // A read the page applies before the reply arrives may predate the save,
+    // so it names no place: with no read after the reply, the page has not
+    // caught up.
+    ["closed, a read before the reply still showed it in the build", fromBuild(cap), { reply: ok("stays_open"),
+      meanwhile: (controller) => { controller.close(); controller.observe(read([], building([cap]))); } },
+      ["closed", [], [notice({ kind: "set_aside", build: "stays_open", place: "unread" })]]],
     ["closed, refused", fromBuild(cap), { reply: refused, after: read(), meanwhile: closes },
       ["closed", [], [notice({ kind: "refused", message: "The build changed." })]]],
     // The person still watches: the confirmation shows the outcome. Only a
     // build the press ended moves the page, to Work.
     ["watched while the build stays open", fromBuild(cap), { reply: ok("stays_open"), after: read([cap]) }, ["closed", [], []]],
     // A request set aside also reports in a notice when the read after the
-    // reply does not show it under Set aside: the read failed, or someone
-    // already restored it.
+    // reply does not show it under Set aside: the read failed, or the request
+    // already left Set aside, and the notice says where that read lists it.
     ["watched while the build stays open, its read failed", fromBuild(cap), { reply: ok("stays_open") },
-      ["closed", [], [notice({ kind: "set_aside", build: "stays_open" })]]],
-    ["watched, a waiting request, its read failed", { agreement: cap, from: { kind: "waiting" } }, { reply: ok("unchanged") },
-      ["closed", [], [notice({ from: "waiting", kind: "set_aside", build: undefined })]]],
-    ["watched, restored before its read", fromBuild(cap), { reply: ok("stays_open"), after: read() },
+      ["closed", [], [notice({ kind: "set_aside", build: "stays_open", place: "unread" })]]],
+    ["watched, a waiting request, its read failed", fromWaiting, { reply: ok("unchanged") },
+      ["closed", [], [notice({ from: "waiting", kind: "set_aside", build: undefined, place: "unread" })]]],
+    ["watched, back in the build before its read", fromBuild(cap), { reply: ok("stays_open"), after: read([], building([cap])) },
+      ["closed", [], [notice({ kind: "set_aside", build: "stays_open", place: "build" })]]],
+    ["watched, listed nowhere by its read", fromBuild(cap), { reply: ok("stays_open"), after: read() },
       ["closed", [], [notice({ kind: "set_aside", build: "stays_open" })]]],
     ["watched while the build ended", fromBuild(cap), { reply: ok("ended") },
-      ["closed", [{ kind: "project" }], [notice({ kind: "set_aside", build: "ended" })]]],
+      ["closed", [{ kind: "project" }], [notice({ kind: "set_aside", build: "ended", place: "unread" })]]],
     ["watched, refused", fromBuild(cap), { reply: refused, after: read() }, ["refused", [], []]],
     ["watched, a lost reply its read does not show", fromBuild(cap), { reply: lost, after: read() }, ["unconfirmed", [], []]],
     // The read after a lost reply proves the request set aside but says
@@ -7558,9 +7586,9 @@ test("each Set aside press has one record that its confirmation and its notice s
     ["watched, a lost reply its read shows", fromBuild(cap), { reply: lost, after: read([cap]) }, ["closed", [], []]],
     // Moving on, or opening the request again, ends watching that press.
     ["moved on while the build ended", fromBuild(cap), { reply: ok("ended"), meanwhile: movesOn },
-      ["closed", [], [notice({ kind: "set_aside", build: "ended" })]]],
+      ["closed", [], [notice({ kind: "set_aside", build: "ended", place: "unread" })]]],
     ["opened again while pending", fromBuild(cap), { reply: ok("stays_open"), meanwhile: reopens },
-      ["not pressed", [], [notice({ kind: "set_aside", build: "stays_open" })]]],
+      ["not pressed", [], [notice({ kind: "set_aside", build: "stays_open", place: "unread" })]]],
     // Another sign-in cannot tell what the press did and sees no notice.
     ["another sign-in", fromBuild(cap), { reply: ok("ended"), after: read([cap]), meanwhile: signsIn }, ["unconfirmed", [], []]],
   ]) assert.deepEqual([name, ...await page().press(payload, setting)], [name, ...expected]);
@@ -7579,8 +7607,10 @@ test("each Set aside press has one record that its confirmation and its notice s
     "another session neither sees the notice nor confirms it");
   controller.observe(read([cap]));
   assert.deepEqual(shown()[2], [setAside()], "a read that lists the request set aside answers the unknown");
-  controller.observe(read());
-  assert.deepEqual(shown()[2], [setAside()], "a later Resume does not undo what the press did");
+  controller.observe(read([], { waiting_agreements: [cap] }));
+  assert.deepEqual(shown()[2], [setAside(cap, "waiting")],
+    "a later Resume keeps what the press did, and the notice names where the request is now");
+  controller.observe(read([cap]));
 
   // A press of another request keeps the earlier notices.
   assert.deepEqual((await press(fromBuild(third), { reply: lost, after: read([cap]), meanwhile: closes }))[2],
@@ -7728,15 +7758,15 @@ test("Set aside notices share one card that lists them on request and keeps focu
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div><button id='outside'>Outside</button>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
-    queueMicrotask };
+    queueMicrotask, ResizeObserver: class { observe() {} disconnect() {} } };
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
   const root = createRoot(window.document.getElementById("root"));
   try {
     const { SetAsideNotices } = bundleChannelModule("src/features/build/set-aside-notice.tsx", new Map(), runtime);
     const doc = window.document;
-    const settled = (id) => ({ id, title: id, from: "build", kind: "set_aside", build: "stays_open" });
-    const refused = (id) => ({ id, title: id, from: "build", kind: "refused", message: "The build changed." });
+    const settled = (id, place = "set_aside") => ({ id, title: id, from: "build", place, kind: "set_aside", build: "stays_open" });
+    const refused = (id) => ({ id, title: id, from: "build", place: undefined, kind: "refused", message: "The build changed." });
     const dismissed = [];
     const render = (notices) => React.act(() => root.render(React.createElement(SetAsideNotices, {
       notices, home: "Work", onHome: false, onNavigate() {}, onDismiss: (id) => dismissed.push(id),
@@ -7752,10 +7782,44 @@ test("Set aside notices share one card that lists them on request and keeps focu
       : `[data-set-aside-notice="${row}"] button`)).find((control) => control.textContent.trim() === label);
     const focusedNotice = () => doc.activeElement.closest("[data-set-aside-notice]")?.dataset.setAsideNotice ?? null;
 
-    // One notice reads in full, as before.
+    // Each notice names the list its press left and, unless that is Set
+    // aside, where the latest read since the reply lists the request, or that
+    // no read since the reply succeeded.
+    const lost = (place, from = "build") => ({ id: "Lost", title: "Lost", from, place, kind: "unconfirmed" });
+    const check = (where) => ` Before trying again, check in Work whether it is ${where} or under Set aside.`;
+    const texts = [];
+    for (const notice of [
+      settled("Refunds", "unread"),
+      { ...settled("Refunds", "waiting"), from: "waiting", build: undefined },
+      { ...settled("Refunds", "build"), build: "ended" },
+      { ...settled("Refunds", undefined), from: "preparing", build: undefined },
+      { ...refused("Cap"), from: "waiting", place: "unread" },
+      lost("unread"),
+      lost("preparing", "waiting"),
+      lost(undefined, "preparing"),
+    ]) {
+      await render([notice]);
+      texts.push(card().querySelector("li > p").textContent);
+    }
+    assert.deepEqual(texts, [
+      "“Refunds” was set aside from the build. The build stayed open without it. The page hasn’t caught up yet.",
+      "“Refunds” was set aside from Waiting requests. It’s now under Waiting requests.",
+      "“Refunds” was set aside from the build. The build ended. It’s now in the build.",
+      "“Refunds” was set aside from Preparing the next build.",
+      "Couldn’t set “Cap” aside from Waiting requests. The build changed.",
+      "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet." + check("in the build"),
+      "Highbay couldn’t confirm whether “Lost” was set aside. It’s now under Preparing the next build.",
+      "Highbay couldn’t confirm whether “Lost” was set aside." + check("under Preparing the next build"),
+    ], "each notice states the saved outcome, the list it left and where the request is now");
+    await render([]);
+
+    // One notice reads in full, and while the card shows the page keeps the
+    // band it covers as scroll padding.
     await render([settled("Refunds")]);
-    assert.deepEqual(shown(), ["status", false, null, ["“Refunds” was set aside. The build stayed open without it."],
+    assert.deepEqual(shown(), ["status", false, null, ["“Refunds” was set aside from the build. The build stayed open without it."],
       ["Open Work", "Dismiss"]], "one notice keeps its single card");
+    const cover = () => doc.documentElement.style.getPropertyValue("--set-aside-notice-cover");
+    assert.match(cover(), /^\d+px$/, "the card measures the band it covers");
 
     // A second notice arriving while focus is in the card leaves the focused
     // notice in place, so its Dismiss still removes that notice.
@@ -7763,12 +7827,12 @@ test("Set aside notices share one card that lists them on request and keeps focu
     await React.act(() => focused.focus());
     await render([settled("Refunds"), refused("Cap")]);
     assert.deepEqual([doc.activeElement === focused, ...shown()], [true, null, true, "2 Set aside results. 1 needs attention.",
-      ["“Refunds” was set aside. The build stayed open without it."], ["Show all", "Open Work", "Dismiss"]],
+      ["“Refunds” was set aside from the build. The build stayed open without it."], ["Show all", "Open Work", "Dismiss"]],
       "a later notice neither replaced the focused one nor opened the list");
     await React.act(() => focused.click());
     await render([refused("Cap")]);
     assert.deepEqual([dismissed.splice(0), focusedNotice(), ...shown()], [["Refunds"], "Cap", "alert", false, null,
-      ["Couldn’t set “Cap” aside. The build changed."], ["Open Work", "Dismiss"]],
+      ["Couldn’t set “Cap” aside from the build. The build changed."], ["Open Work", "Dismiss"]],
       "Dismiss removed the focused notice and gave focus to the one left");
 
     // With focus elsewhere, two or more notices show only their summary
@@ -7783,8 +7847,9 @@ test("Set aside notices share one card that lists them on request and keeps focu
     ], "the summary counts the notices that need attention without listing them");
     await React.act(() => button(undefined, "Show all").click());
     assert.deepEqual([button(undefined, "Hide").getAttribute("aria-expanded"), ...shown()], ["true", null, false,
-      "3 Set aside results. 2 need attention.", ["Couldn’t set “Cap” aside. The build changed.",
-        "“Audit” was set aside. The build stayed open without it.", "Couldn’t set “Ledger” aside. The build changed."],
+      "3 Set aside results. 2 need attention.", ["Couldn’t set “Cap” aside from the build. The build changed.",
+        "“Audit” was set aside from the build. The build stayed open without it.",
+        "Couldn’t set “Ledger” aside from the build. The build changed."],
       ["Open Work", "Hide", "Dismiss", "Dismiss", "Dismiss"]], "Show all listed every notice in arrival order");
 
     // Dismiss in the list gives focus to the notice that takes its place;
@@ -7798,8 +7863,9 @@ test("Set aside notices share one card that lists them on request and keeps focu
     const last = [focusedNotice(), card().getAttribute("role"), controls()];
     await React.act(() => button("Cap", "Dismiss").click());
     await render([]);
-    assert.deepEqual([dismissed, next, last, card()], [["Audit", "Ledger", "Cap"], "Ledger",
-      ["Cap", "alert", ["Open Work", "Dismiss"]], null], "each Dismiss acted on its own notice and focus followed");
+    assert.deepEqual([dismissed, next, last, card(), cover()], [["Audit", "Ledger", "Cap"], "Ledger",
+      ["Cap", "alert", ["Open Work", "Dismiss"]], null, ""],
+    "each Dismiss acted on its own notice and focus followed, and the last one released the band");
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
