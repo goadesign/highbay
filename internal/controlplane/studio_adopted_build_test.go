@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/format"
 	"maps"
 	"net/http/httptest"
 	"os"
@@ -626,7 +627,15 @@ func TestBuildLocationError(t *testing.T) {
 func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 	repo, cp, files, manifests, project := adoptedStudioBuildProject(t, adoptedFixtureModule)
 	files["docs/design/alpha.md"] += "\nReport an accepted ping in the service dashboard.\n"
-	const model = "diagram/model/model.go"
+	// The project already works with a Golden Path layout. Build must use
+	// the linked model at the alternate source path in the approved draft.
+	const model = "design/architecture/model.go"
+	files[model] = files["diagram/model/model.go"]
+	delete(files, "diagram/model/model.go")
+	rootDesign := strings.ReplaceAll(files["design/design.go"], "/diagram/model\"", "/design/architecture\"")
+	formatted, err := format.Source([]byte(rootDesign))
+	require.NoError(t, err)
+	files["design/design.go"] = string(formatted)
 	files[model] = strings.Replace(files[model], `Key("alpha")`, `Key("alpha")
 			Uses("Studio Build System/Service beta", "Checks a peer's ping", func() {
 				Transport("http")
@@ -671,7 +680,6 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 			"the blocker carries the evaluator's message unchanged")
 
 		chosen := maps.Clone(files)
-		const model = "diagram/model/model.go"
 		chosen[model] = strings.Replace(chosen[model], `Key("alpha")`,
 			"Key(\"alpha\")\n\t\t\tProp(\"commandPackage\", \"services/alpha-api/cmd/second\")", 1)
 		resolved, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
@@ -704,7 +712,6 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 
 		chosen := maps.Clone(files)
-		const model = "diagram/model/model.go"
 		chosen[model] = strings.Replace(chosen[model], `Key("alpha")`,
 			"Key(\"alpha\")\n\t\t\tProp(\"implementationPackage\", \"services/alpha-api\")", 1)
 		resolved, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
@@ -774,6 +781,8 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 	require.NoError(t, err)
 	assert.Equal(t, "project labels\n", string(labels))
 	assert.FileExists(t, filepath.Join(assignment.WorkingFolder, filepath.FromSlash(client)))
+	assert.FileExists(t, filepath.Join(assignment.WorkingFolder, "diagram", "design.json"))
+	assert.NoFileExists(t, filepath.Join(assignment.WorkingFolder, "diagram", "model", "model.go"))
 	assert.FileExists(t, filepath.Join(assignment.WorkingFolder, filepath.FromSlash(adoptedDependencies)))
 	assert.Contains(t, assignment.HighbayGeneratedFiles, client)
 	assert.NotContains(t, assignment.HighbayGeneratedFiles, adoptedDependencies)

@@ -293,11 +293,19 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	// design-import check is due, and only a Start runs it. The agreed A's
 	// Start runs it and then offers each step the checks need on C3. The
 	// Architect read A after its notice on C2, so nothing is owed to it.
+	// C3's design links a shop service design that imports a package the
+	// module lacks, so the check cannot load the design to read which
+	// services it binds.
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: a})
 	require.NoError(t, err)
-	writeTree(t, repo, map[string]string{"NOTES.md": "Report notes\n"})
-	adoptionTestGit(t, repo, "add", "NOTES.md")
-	adoptionTestGit(t, repo, "commit", "-m", "Add notes")
+	writeTree(t, repo, map[string]string{
+		"NOTES.md": "Report notes\n",
+		"design/design.go": "package design\n\nimport _ \"example.com/shop/services/shop/design\"\n\n" +
+			"const ReportTitle = \"Reports\"\n",
+		"services/shop/design/shop.go": "package design\n\nimport _ \"example.com/shop/missing\"\n",
+	})
+	adoptionTestGit(t, repo, "add", "NOTES.md", "design/design.go", "services/shop/design/shop.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Link the shop service design")
 	_, checkout, err := cp.inspectAdoption(user)
 	require.NoError(t, err)
 	c3 := checkout.Commit
@@ -330,7 +338,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	assert.Equal(t, [2]string{"prepare_service_imports", "start"}, step())
 	runs := checksRun("check_design_imports")
 	require.NoError(t, start(a, c3, nil), "the person starts the agreed A on C3")
-	// The fixture design generates no inventory, so the check fails.
+	// The check fails to load C3's service design.
 	assert.Equal(t, [2]string{"retry_service_imports", "start"}, step(), "A's Start ran the check")
 	assert.Equal(t, runs+1, checksRun("check_design_imports"))
 	// While A's checks are unfinished, the person edits A's design. Its

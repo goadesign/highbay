@@ -413,11 +413,15 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, findings)
 	require.NoError(t, capture())
-	writeTree(t, module, map[string]string{"gen/file.go": "package gen\n"})
+	writeTree(t, module, map[string]string{
+		"gen/file.go":             "package gen\n",
+		"services/shop/README.md": "Reports\n",
+	})
+	require.NoError(t, os.Symlink("shared-docs", filepath.Join(module, "docs")))
 	require.NoError(t, capture())
 	scan, err := readServiceImports(dir)
 	require.NoError(t, err)
-	assert.Equal(t, noServiceDesign, scan.Outcome)
+	assert.Equal(t, noServiceBoundaries, scan.Outcome)
 
 	// A broken inventory must stop the check before any test can run.
 	inventory := filepath.Join(module, importguard.InventoryPath)

@@ -141,7 +141,7 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 	require.Equal(t, commit, target.Commit)
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
 		BaselineTarget: target,
-		ImportScan:     noServiceDesign,
+		ImportScan:     noServiceBoundaries,
 		Baseline: &genhighbay.BaselineCheck{
 			OpID: newOperationID(), Commit: commit, ModulePath: target.Module, State: "passed",
 		},

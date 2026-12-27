@@ -305,10 +305,18 @@ func ReadSystemDesignFromRoot(
 		}
 	}
 
-	for _, top := range []string{"design", "diagram", "docs", "services"} {
-		if walkErr := walkNoFollow(rootDir, top, func(rel string, data []byte) {
+	read := func(dir *os.File, rel string) error {
+		data, exists, err := readRegularNoFollow(dir, path.Base(rel))
+		if err != nil {
+			return fmt.Errorf("read %s: %w", rel, err)
+		}
+		if exists {
 			authored[rel] = string(data)
-		}); walkErr != nil {
+		}
+		return nil
+	}
+	for _, top := range []string{"design", "diagram", "docs", "services"} {
+		if walkErr := walkNoFollow(rootDir, top, read); walkErr != nil {
 			return nil, nil, walkErr
 		}
 	}
@@ -320,6 +328,22 @@ func ReadSystemDesignFromRoot(
 		maps.Copy(authored, entry)
 	}
 	return authored, manifests, nil
+}
+
+// HasModularServiceDesignFromRoot checks whether the committed module has
+// authored Go files under services/<service>/design. It visits only service
+// paths, follows no symbolic links, and opens no files to read their contents.
+func HasModularServiceDesignFromRoot(root *os.Root) (found bool, err error) {
+	dir, err := root.Open(".")
+	if err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, dir.Close()) }()
+	err = walkNoFollow(dir, "services", func(_ *os.File, _ string) error {
+		found = true
+		return nil
+	})
+	return found, err
 }
 
 // AffectedServices derives the sorted list of service keys whose C4 container,
@@ -466,8 +490,8 @@ func (e *Evaluator) ResolveSystemDesignDependencies(
 	if err != nil {
 		return nil, err
 	}
-	program := func(loaded designLoad) map[string]string {
-		return evaluateProgram(loaded, true)
+	program := func(loaded designLoad) (map[string]string, error) {
+		return evaluateProgram(loaded, true), nil
 	}
 	execution := programExecution{
 		designDir:           cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir),
@@ -596,8 +620,9 @@ func readRegularNoFollow(parent *os.File, name string) (_ []byte, exists bool, r
 }
 
 // walkNoFollow recursively opens directories with O_DIRECTORY|O_NOFOLLOW from
-// parent and visits authored regular files matching IsAuthoredDesignPath.
-func walkNoFollow(parent *os.File, relDir string, visit func(rel string, data []byte)) (retErr error) {
+// parent, visiting entries whose paths match IsAuthoredDesignPath. The visitor
+// opens any file it needs relative to the provided parent directory.
+func walkNoFollow(parent *os.File, relDir string, visit func(*os.File, string) error) (retErr error) {
 	base := path.Base(relDir)
 	fd, err := unix.Openat(int(parent.Fd()), base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -647,12 +672,8 @@ func walkNoFollow(parent *os.File, relDir string, visit func(rel string, data []
 		if !IsAuthoredDesignPath(childRel) {
 			continue
 		}
-		data, exists, readErr := readRegularNoFollow(dir, name)
-		if readErr != nil {
-			return fmt.Errorf("read %s: %w", childRel, readErr)
-		}
-		if exists {
-			visit(childRel, data)
+		if err := visit(dir, childRel); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -4,6 +4,7 @@ package designeval
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,7 +94,6 @@ var Alerts = Service("alerts", func() {
    Prop("implementationPackage", "services/intake-api")
    Prop("commandPackage", "services/intake-api/cmd/run")`, 1)
 	files = testmodule.Module(t, "example.com/design", "", files)
-	dir := t.TempDir()
 	files["services/alerts-api/service.go"] = `package api
 import "example.com/design/gen/alerts"
 type Service = alerts.Service
@@ -105,14 +105,20 @@ import (
 )
 func main() { var _ alerts.Service = api.Service(nil) }
 `
-	for name, content := range files {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
-		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+	openProject := func(t *testing.T, files map[string]string) *os.Root {
+		t.Helper()
+		dir := t.TempDir()
+		for name, content := range files {
+			path := filepath.Join(dir, filepath.FromSlash(name))
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+		}
+		root, err := os.OpenRoot(dir)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, root.Close()) })
+		return root
 	}
-	root, err := os.OpenRoot(dir)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	root := openProject(t, files)
 	snapshot := ModuleSnapshot{Files: files, Source: SourceFromRoot(root)}
 	output, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot, "design")
 	require.NoError(t, err)
@@ -143,6 +149,111 @@ func main() { var _ alerts.Service = api.Service(nil) }
 	require.NoError(t, err)
 	assert.Equal(t, output[importguard.InventoryPath], regenerated[importguard.InventoryPath])
 	assert.NotContains(t, regenerated, "services/intake-api/cmd/run/main.go")
+
+	// Moving the native model preserves the graph, resolved repository
+	// locations, and clients. Build also generates from its pinned locations.
+	const client = "services/intake-api/clients/alerts/client_gen.go"
+	t.Run("linked from root design", func(t *testing.T) {
+		alternate := maps.Clone(files)
+		alternate["design/architecture/model.go"] = alternate[model]
+		delete(alternate, model)
+		alternate["design/design.go"] = strings.ReplaceAll(
+			alternate["design/design.go"], "example.com/design/diagram/model", "example.com/design/design/architecture",
+		)
+		alternateRoot := openProject(t, alternate)
+		input := ModuleSnapshot{Files: alternate, Source: SourceFromRoot(alternateRoot)}
+		generated, err := testEvaluator.GenerateRepository(t.Context(), alternateRoot, input, "design")
+		require.NoError(t, err)
+		packages, found := generated[importguard.InventoryPath]
+		require.True(t, found, "the linked native model must produce the service inventory")
+		assert.JSONEq(t, string(output[importguard.InventoryPath]), string(packages))
+		assert.JSONEq(t, string(output["diagram/design.json"]), string(generated["diagram/design.json"]))
+		assert.Equal(t, output[client], generated[client])
+
+		pinned, err := testEvaluator.GenerateLocatedProject(t.Context(), input, "design", inventory.Locations())
+		require.NoError(t, err)
+		assert.JSONEq(t, string(output[importguard.InventoryPath]), string(pinned[importguard.InventoryPath]))
+		assert.Equal(t, output[client], pinned[client])
+	})
+
+	t.Run("linked from service design", func(t *testing.T) {
+		alternate := maps.Clone(files)
+		alternate["services/intake/design/model.go"] = strings.NewReplacer(
+			"package model", "package design",
+			" intake \"example.com/design/services/intake/design\"\n", "",
+			"intake.Intake", "Intake",
+		).Replace(alternate[model])
+		delete(alternate, model)
+		alternate["design/design.go"] = strings.ReplaceAll(
+			alternate["design/design.go"], "example.com/design/diagram/model", "example.com/design/services/intake/design",
+		)
+		alternateRoot := openProject(t, alternate)
+		generated, err := testEvaluator.GenerateRepository(t.Context(), alternateRoot,
+			ModuleSnapshot{Files: alternate, Source: SourceFromRoot(alternateRoot)}, "design")
+		require.NoError(t, err)
+		packages, found := generated[importguard.InventoryPath]
+		require.True(t, found, "the linked native model must produce the service inventory")
+		assert.JSONEq(t, string(output[importguard.InventoryPath]), string(packages))
+		assert.JSONEq(t, string(output["diagram/design.json"]), string(generated["diagram/design.json"]))
+		assert.Equal(t, output[client], generated[client])
+	})
+
+	brokenPackages := maps.Clone(files)
+	brokenPackages["unfinished/incomplete.go"] = "package unfinished\nimport broken\n"
+	const modelImport = ` _ "example.com/design/diagram/model"`
+	const serviceImports = " _ \"example.com/design/services/intake/design\"\n _ \"example.com/design/services/alerts/design\""
+
+	t.Run("bound model requires project package metadata", func(t *testing.T) {
+		brokenRoot := openProject(t, brokenPackages)
+		_, packageErr := ReadProjectPackages(t.Context(), brokenRoot.Name())
+		require.ErrorContains(t, packageErr, "example.com/design/unfinished")
+		_, err := testEvaluator.GenerateRepository(t.Context(), brokenRoot,
+			ModuleSnapshot{Files: brokenPackages, Source: SourceFromRoot(brokenRoot)}, "design")
+		assert.ErrorContains(t, err, "read project service locations: "+packageErr.Error())
+	})
+
+	t.Run("linked model without service bindings generates despite broken packages", func(t *testing.T) {
+		unbound := maps.Clone(brokenPackages)
+		unbound[model] = `package model
+import . "goa.design/model/dsl"
+var _ = Design("Support architecture", func() {
+ SoftwareSystem("Support", "Shows the system boundary.", func() { Key("support") })
+})`
+		unbound["design/design.go"] = strings.ReplaceAll(unbound["design/design.go"], modelImport,
+			modelImport+"\n"+serviceImports)
+		unboundRoot := openProject(t, unbound)
+		_, packageErr := ReadProjectPackages(t.Context(), unboundRoot.Name())
+		require.ErrorContains(t, packageErr, "example.com/design/unfinished")
+		generated, err := testEvaluator.GenerateRepository(t.Context(), unboundRoot,
+			ModuleSnapshot{Files: unbound, Source: SourceFromRoot(unboundRoot)}, "design")
+		require.NoError(t, err)
+		assert.Contains(t, generated, "gen/alerts/service.go")
+		assert.Contains(t, string(generated["diagram/design.json"]), "Support architecture")
+		assert.NotContains(t, generated, importguard.InventoryPath)
+	})
+
+	t.Run("unlinked model preserves ordinary generation", func(t *testing.T) {
+		unlinked := maps.Clone(brokenPackages)
+		unlinked["design/architecture/model.go"] = unlinked[model]
+		delete(unlinked, model)
+		unlinked["design/design.go"] = strings.ReplaceAll(
+			unlinked["design/design.go"],
+			modelImport,
+			serviceImports,
+		)
+		// Ordinary Goa generation does not need to load a broken package
+		// outside the design, even though the unlinked model imports Model.
+		unlinkedRoot := openProject(t, unlinked)
+		generated, err := testEvaluator.GenerateRepository(t.Context(), unlinkedRoot,
+			ModuleSnapshot{Files: unlinked, Source: SourceFromRoot(unlinkedRoot)}, "design")
+		require.NoError(t, err)
+		_, service := generated["gen/alerts/service.go"]
+		assert.True(t, service, "ordinary Goa still generates the service")
+		_, diagram := generated["diagram/design.json"]
+		assert.False(t, diagram, "an unlinked model produces no architecture")
+		_, packages := generated[importguard.InventoryPath]
+		assert.False(t, packages, "an unlinked model grants no service ownership")
+	})
 
 	// The same declaration would be valid against a commit without this file.
 	// The CLI sees the person's working files and protects them by name.
