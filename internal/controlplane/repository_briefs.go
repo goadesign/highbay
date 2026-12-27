@@ -61,7 +61,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 	owner, key := c.team.Owner, strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(owner, "browser", key, 0)
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
-	delivery.Strategy = p.Strategy
+	delivery.Strategy, delivery.Planning = p.Strategy, p.Progress == "plan"
 	scope := delivery.briefRepositoryScope
 	original := &briefSubmissionScope{Scope: &scope, Progress: p.Progress}
 	submission := &genhighbay.SubmitBriefPayload{
@@ -108,7 +108,12 @@ func (c *ControlPlane) acceptRepositoryBrief(
 			// The choices stay in the original submission; nothing is authorized.
 			return nil, nil
 		case "plan":
-			return delivery, admitPlan(briefRecord{OriginalSubmission: original}, adoption, delivery)
+			// A new request has no notice or migration of its own to hold it.
+			active, err := c.loadActiveMigration()
+			if err != nil {
+				return nil, err
+			}
+			return delivery, admitPlan(c.canPlan(briefRecord{OriginalSubmission: original}, adoption, active), delivery)
 		}
 		return delivery, nil
 	}, claim)
@@ -275,7 +280,7 @@ func (c *ControlPlane) setFirstUseScope(
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New(cardKeepsImports))
 		}
 		adoption := reading.adoption
-		if c.briefNextAction(brief, reading, nil) != "start" {
+		if !c.briefActions(brief, reading, nil).Start {
 			if checkoutSetupStep(adoption) == "fix_tests" {
 				return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("fix the baseline tests before starting this saved request"))
 			}
@@ -475,7 +480,7 @@ func (c *ControlPlane) admitRepositoryBrief(
 // accepting a new request now. A failed or held baseline still permits saving its
 // words and scope, and waiting for another check permits it where the
 // checkout's own step does. Starting an existing request also
-// requires briefNextAction.
+// requires the Start its actions offer (briefActions).
 func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
 	switch adoption.NextAction {
 	case "run_baseline":

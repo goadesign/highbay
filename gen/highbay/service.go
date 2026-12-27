@@ -659,16 +659,17 @@ type Service interface {
 	// including for a request whose proposal was drafted on an earlier commit:
 	// that Start authorizes the request's next draft on this commit and keeps its
 	// proposal. Plan tells the Architect to record the scope and outcomes on the
-	// current commit while its tests fail and runs nothing; a request already
-	// started keeps that start. Starting design authorizes Highbay to run the
-	// committed design with the owner's file and network access to check services
-	// without a committed inventory. Highbay retains the words and files. To
-	// restart a saved migration before the Architect opens its separate request,
-	// pass the current commit with a passing baseline and omit strategy. Highbay
-	// keeps the original migrate-first choice and notifies the Architect only
-	// about the migration. After the project's first merge, a request saved or
-	// planned before it starts with the commit and service its scope_recheck names
-	// and no strategy; Highbay runs no repository check and notifies the Architect.
+	// current commit where the request's actions offer plan, and runs nothing; a
+	// request already started keeps that start. Starting design authorizes Highbay
+	// to run the committed design with the owner's file and network access to
+	// check services without a committed inventory. Highbay retains the words and
+	// files. To restart a saved migration before the Architect opens its separate
+	// request, pass the current commit with a passing baseline and omit strategy.
+	// Highbay keeps the original migrate-first choice and notifies the Architect
+	// only about the migration. After the project's first merge, a request saved
+	// or planned before it starts with the commit and service its scope_recheck
+	// names and no strategy; Highbay runs no repository check and notifies the
+	// Architect.
 	StartSavedRepositoryBrief(context.Context, *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Send the Architect the notification a saved request or migration waits for
 	// once its checks pass on the observed commit. Highbay sends it itself when
@@ -1754,8 +1755,12 @@ type BriefActions struct {
 	// then, with the choices scope_recheck names.
 	Start bool
 	// True when the owner can let the Architect record the scope and outcomes on
-	// the current commit while its tests fail. Planning runs nothing, and a
-	// request already started keeps that start.
+	// the current commit before design starts, whether its tests are still to run,
+	// running, failed or passed. False while the owner must retry a failed
+	// dependency or service import check, settle a stopped check, run a fresh
+	// check or wait for another check, for a request that migrates first, and
+	// while a migration holds the project unless the commit's tests failed.
+	// Planning runs nothing, and a request already started keeps that start.
 	Plan bool
 	// The notice the owner can have Highbay send the Architect now.
 	Notice BriefNoticeAction
@@ -1831,11 +1836,10 @@ type BriefDelivery struct {
 	// not told. Queued waits for the request's checks. Retry means the server
 	// could not confirm delivery.
 	State string
-	// True when the person allowed only the Architect's planning on this commit
-	// while its tests fail: Highbay runs no check or design for the request, and
-	// design waits for the person's start. False for a saved or started request,
-	// including a started request whose Architect was told to plan while its tests
-	// fail.
+	// True when the person allowed only the Architect's planning on this commit:
+	// Highbay runs no check or design for the request, and design waits for the
+	// person's start. False for a saved or started request, including a started
+	// request whose Architect was told to plan while its tests fail.
 	Planning bool
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
@@ -1927,11 +1931,12 @@ type BriefOutcomes struct {
 
 // How far the person lets Highbay take the request now. save: keep the words,
 // files and choices; nothing runs and no agent is told until the person plans
-// or starts the request from its page. plan: the latest baseline of this
-// commit and checkout failed its tests; the Architect records the scope and
-// outcomes on this commit now, Highbay runs no check or design for the
-// request, and design waits for the person's start. start: run the request's
-// checks and design on this commit.
+// or starts the request from its page. plan: the Architect records the scope
+// and outcomes on this commit now, before design starts and whether its tests
+// are still to run, running, failed or passed; Highbay runs no check or design
+// for the request, records no choice about service imports under review, and
+// design waits for the person's start. start: run the request's checks and
+// design on this commit.
 type BriefProgress string
 
 // The system scope in the Architect's reported direction for the brief.
@@ -7594,9 +7599,8 @@ type StartRepositoryMigrationPayload struct {
 }
 
 // The person starts this saved request in Highbay with Start designing, or
-// with Plan change while its commit's tests fail. Highbay then tells the
-// Architect on the same change_id; the Architect drafts nothing for it before
-// that.
+// with Plan change before design starts. Highbay then tells the Architect on
+// the same change_id; the Architect drafts nothing for it before that.
 type StartRequest struct {
 }
 
@@ -13253,8 +13257,12 @@ type jsonBriefActionsTransport struct {
 	// then, with the choices scope_recheck names.
 	Start *bool `json:"start"`
 	// True when the owner can let the Architect record the scope and outcomes on
-	// the current commit while its tests fail. Planning runs nothing, and a
-	// request already started keeps that start.
+	// the current commit before design starts, whether its tests are still to run,
+	// running, failed or passed. False while the owner must retry a failed
+	// dependency or service import check, settle a stopped check, run a fresh
+	// check or wait for another check, for a request that migrates first, and
+	// while a migration holds the project unless the commit's tests failed.
+	// Planning runs nothing, and a request already started keeps that start.
 	Plan *bool `json:"plan"`
 	// The notice the owner can have Highbay send the Architect now.
 	Notice *jsonBriefNoticeActionTransport `json:"notice"`
@@ -13541,11 +13549,10 @@ type jsonBriefDeliveryTransport struct {
 	// not told. Queued waits for the request's checks. Retry means the server
 	// could not confirm delivery.
 	State *string `json:"state"`
-	// True when the person allowed only the Architect's planning on this commit
-	// while its tests fail: Highbay runs no check or design for the request, and
-	// design waits for the person's start. False for a saved or started request,
-	// including a started request whose Architect was told to plan while its tests
-	// fail.
+	// True when the person allowed only the Architect's planning on this commit:
+	// Highbay runs no check or design for the request, and design waits for the
+	// person's start. False for a saved or started request, including a started
+	// request whose Architect was told to plan while its tests fail.
 	Planning *bool `json:"planning"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
@@ -165470,7 +165477,7 @@ func validateBriefActionsJSONValue(path string, value any, description string) e
 		case "plan":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the owner can let the Architect record the scope and outcomes on the current commit while its tests fail. Planning runs nothing, and a request already started keeps that start.",
+				typed[key], "True when the owner can let the Architect record the scope and outcomes on the current commit before design starts, whether its tests are still to run, running, failed or passed. False while the owner must retry a failed dependency or service import check, settle a stopped check, run a fresh check or wait for another check, for a request that migrates first, and while a migration holds the project unless the commit's tests failed. Planning runs nothing, and a request already started keeps that start.",
 			); err != nil {
 				return err
 			}
@@ -165581,7 +165588,7 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 		case "planning":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
+				typed[key], "True when the person allowed only the Architect's planning on this commit: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
 			); err != nil {
 				return err
 			}

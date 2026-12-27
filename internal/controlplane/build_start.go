@@ -436,7 +436,7 @@ func (c *ControlPlane) admitFirstUseBuild(reading adoptionReading, base, changeI
 		if err != nil {
 			return err
 		}
-		if !found || c.cardStartAction(brief, current) != "start" {
+		if !found || !c.cardOffersStart(brief, current) {
 			break
 		}
 		if step == "review_service_imports" {

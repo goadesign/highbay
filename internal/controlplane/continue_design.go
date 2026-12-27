@@ -118,7 +118,7 @@ func (brief briefRecord) owesReadinessNotice() bool {
 
 // awaitsReadinessNotice reports whether the step after a check would send the
 // request a notice now: Discover is Ready on the request's own commit and the
-// request owes one. briefNextAction offers Continue, and claimContinuedBrief
+// request owes one. briefActions offers Continue, and claimContinuedBrief
 // accepts it, by this one predicate.
 func (brief briefRecord) awaitsReadinessNotice(adoption *genhighbay.WorkspaceAdoption) bool {
 	return adoption != nil && adoption.NextAction == "send_request" && adoption.Repository.Commit != nil &&

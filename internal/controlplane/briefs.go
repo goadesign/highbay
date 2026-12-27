@@ -100,7 +100,7 @@ func (c *ControlPlane) SendBriefToArchitect(
 		return c.deliverMigratedFeature(ctx, brief, true)
 	}
 	// A retry offered while checks still run sends the notice before drafting is allowed.
-	if brief.Delivery != nil && c.briefNextAction(brief, reading, nil) == "retry" {
+	if brief.Delivery != nil && c.briefActions(brief, reading, nil).Notice == "retry" {
 		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, true)
 	}
 	return c.deliverBriefWhenReady(ctx, brief, reading.adoption, true)
@@ -636,11 +636,11 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 // readiness cannot be observed. readiness yields the readiness its action
 // reflects, and runs only when that action depends on it. A Change Card
 // closes the brief's actions except the Start its Work row also offers
-// (cardStartAction).
+// (cardOffersStart).
 func (c *ControlPlane) briefResponse(
 	ctx context.Context, brief briefRecord, readiness func() (adoptionReading, error),
 ) *genhighbay.SubmittedBrief {
-	action := briefAction("none")
+	actions := &genhighbay.BriefActions{Notice: "none"}
 	c.mu.RLock()
 	_, proposed, err := c.cards.load(brief.ChangeID)
 	c.mu.RUnlock()
@@ -652,7 +652,7 @@ func (c *ControlPlane) briefResponse(
 	var reading adoptionReading
 	if err == nil && proposed {
 		if reading, err = readiness(); err == nil {
-			action = c.cardStartAction(brief, reading)
+			actions.Start = c.cardOffersStart(brief, reading)
 		}
 	}
 	if err == nil && !proposed {
@@ -664,7 +664,7 @@ func (c *ControlPlane) briefResponse(
 			reading, err = readiness()
 		}
 		if err == nil {
-			action = c.briefNextAction(brief, reading, migration)
+			actions = c.briefActions(brief, reading, migration)
 		}
 	}
 	if err != nil {
@@ -679,15 +679,15 @@ func (c *ControlPlane) briefResponse(
 	result := &genhighbay.SubmittedBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
 		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
-		Outcomes: brief.Outcomes, Delivery: brief.deliveryResult(), Actions: action.actions(), State: stage,
+		Outcomes: brief.Outcomes, Delivery: brief.deliveryResult(), Actions: actions, State: stage,
 	}
-	if action == "start" && reading.established && brief.startsEstablished() {
+	if actions.Start && reading.established && brief.startsEstablished() {
 		// A request saved before the project's first merge shows what its
 		// Start sends now that the first-use reading no longer applies.
 		result.ScopeRecheck, err = c.readSavedScopeRecheck(ctx, brief)
 		if err != nil {
 			trace.SpanFromContext(ctx).RecordError(err)
-			result.Actions = briefAction("none").actions()
+			result.Actions = &genhighbay.BriefActions{Notice: "none"}
 		}
 	}
 	return result

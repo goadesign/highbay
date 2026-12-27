@@ -9010,7 +9010,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The observed commit has changed, the submission key already saved different input, or plan was chosen after this commit''s tests stopped failing.'
+                    description: 'conflict: The observed commit has changed, the submission key already saved different input, or plan was chosen where this checkout no longer allows it.'
                     schema:
                         $ref: '#/definitions/HighbayStartRepositoryBriefConflictResponseBody'
                     examples:
@@ -9022,7 +9022,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.'
+                    description: 'unprocessable: The repository or a supplied agent choice is not ready to begin design, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.'
                     schema:
                         $ref: '#/definitions/HighbayStartRepositoryBriefUnprocessableResponseBody'
                     examples:
@@ -9055,7 +9055,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: 'Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project''s first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request''s next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner''s file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project''s first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.'
+            description: 'Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project''s first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request''s next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit where the request''s actions offer plan, and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner''s file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project''s first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.'
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -9109,7 +9109,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, the request''s proposal was drafted on this commit or the project''s first change has merged, or plan was chosen after this commit''s tests stopped failing.'
+                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, the request''s proposal was drafted on this commit or the project''s first change has merged, or plan was chosen where the request''s actions no longer offer it.'
                     schema:
                         $ref: '#/definitions/HighbayStartSavedRepositoryBriefConflictResponseBody'
                     examples:
@@ -9121,7 +9121,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The repository or its service selection cannot be used for this request, a strategy was chosen after the project''s first merge, or migrate_first was chosen while Go files that no service owns prevent a migration.'
+                    description: 'unprocessable: The repository or its service selection cannot be used for this request, a strategy was chosen after the project''s first merge, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.'
                     schema:
                         $ref: '#/definitions/HighbayStartSavedRepositoryBriefUnprocessableResponseBody'
                     examples:
@@ -14443,7 +14443,7 @@ definitions:
                     - continue
             plan:
                 type: boolean
-                description: True when the owner can let the Architect record the scope and outcomes on the current commit while its tests fail. Planning runs nothing, and a request already started keeps that start.
+                description: True when the owner can let the Architect record the scope and outcomes on the current commit before design starts, whether its tests are still to run, running, failed or passed. False while the owner must retry a failed dependency or service import check, settle a stopped check, run a fresh check or wait for another check, for a request that migrates first, and while a migration holds the project unless the commit's tests failed. Planning runs nothing, and a request already started keeps that start.
                 example: true
             start:
                 type: boolean
@@ -14758,7 +14758,7 @@ definitions:
                 minimum: 1
             planning:
                 type: boolean
-                description: 'True when the person allowed only the Architect''s planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person''s start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.'
+                description: 'True when the person allowed only the Architect''s planning on this commit: Highbay runs no check or design for the request, and design waits for the person''s start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.'
                 example: true
             service:
                 type: object
@@ -65644,7 +65644,7 @@ definitions:
     StartRequest:
         title: StartRequest
         type: object
-        description: The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.
+        description: The person starts this saved request in Highbay with Start designing, or with Plan change before design starts. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.
         example: {}
     StartedBuild:
         title: StartedBuild

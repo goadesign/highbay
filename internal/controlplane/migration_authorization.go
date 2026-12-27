@@ -151,6 +151,14 @@ func standaloneMigrationAuthorization(start *standaloneMigration) migrationAutho
 	return migrationAuthorization{changeID: start.ChangeID, binding: &start.Migration, standalone: start}
 }
 
+// holds reports whether this migration holds the project's first use: a
+// standalone migration, or one whose feature still waits for it. The Work
+// page reads its progress (projectChanges) and keeps its new-request composer
+// closed meanwhile, and Plan keeps only its failing-tests case (canPlan).
+func (m migrationAuthorization) holds() bool {
+	return m.binding != nil && (m.feature == nil || briefNeedsMigration(*m.feature))
+}
+
 // frames reports whether brief is the request the Architect framed for this
 // migration, which BeginMigrationChange saves under the migration's own
 // change ID. Only that request holds the person's Start migration; the

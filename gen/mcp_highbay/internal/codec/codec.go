@@ -28483,11 +28483,10 @@ type ListChangesResultBriefDeliveryTransport struct {
 	// not told. Queued waits for the request's checks. Retry means the server
 	// could not confirm delivery.
 	State *string `json:"state"`
-	// True when the person allowed only the Architect's planning on this commit
-	// while its tests fail: Highbay runs no check or design for the request, and
-	// design waits for the person's start. False for a saved or started request,
-	// including a started request whose Architect was told to plan while its tests
-	// fail.
+	// True when the person allowed only the Architect's planning on this commit:
+	// Highbay runs no check or design for the request, and design waits for the
+	// person's start. False for a saved or started request, including a started
+	// request whose Architect was told to plan while its tests fail.
 	Planning *bool `json:"planning"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.

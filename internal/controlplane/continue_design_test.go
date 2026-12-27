@@ -31,8 +31,8 @@ func TestContinueDesign(t *testing.T) {
 		tellArchitectToWait(t, p, owed)
 		p.passAway(t)
 
-		assert.Equal(t, "start", offeredActions(p.read(t, owed).Actions),
-			"away from its commit, the request offers its start on the current one")
+		assert.Equal(t, "start+plan", offeredActions(p.read(t, owed).Actions),
+			"away from its commit, the request offers its start or a plan on the current one")
 		assert.Equal(t, "conflict", goaErrorName(p.continueDesign(owed, p.commit)),
 			"the checkout is on another commit")
 

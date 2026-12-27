@@ -19091,11 +19091,10 @@ type BriefDeliveryResponseBody struct {
 	// not told. Queued waits for the request's checks. Retry means the server
 	// could not confirm delivery.
 	State string `form:"state" json:"state" xml:"state"`
-	// True when the person allowed only the Architect's planning on this commit
-	// while its tests fail: Highbay runs no check or design for the request, and
-	// design waits for the person's start. False for a saved or started request,
-	// including a started request whose Architect was told to plan while its tests
-	// fail.
+	// True when the person allowed only the Architect's planning on this commit:
+	// Highbay runs no check or design for the request, and design waits for the
+	// person's start. False for a saved or started request, including a started
+	// request whose Architect was told to plan while its tests fail.
 	Planning bool `form:"planning" json:"planning" xml:"planning"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
@@ -19126,8 +19125,12 @@ type BriefActionsResponseBody struct {
 	// then, with the choices scope_recheck names.
 	Start bool `form:"start" json:"start" xml:"start"`
 	// True when the owner can let the Architect record the scope and outcomes on
-	// the current commit while its tests fail. Planning runs nothing, and a
-	// request already started keeps that start.
+	// the current commit before design starts, whether its tests are still to run,
+	// running, failed or passed. False while the owner must retry a failed
+	// dependency or service import check, settle a stopped check, run a fresh
+	// check or wait for another check, for a request that migrates first, and
+	// while a migration holds the project unless the commit's tests failed.
+	// Planning runs nothing, and a request already started keeps that start.
 	Plan bool `form:"plan" json:"plan" xml:"plan"`
 	// The notice the owner can have Highbay send the Architect now.
 	Notice string `form:"notice" json:"notice" xml:"notice"`

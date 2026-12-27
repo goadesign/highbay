@@ -92,29 +92,28 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			}
 			continue
 		}
-		action := briefAction("none")
+		row.Actions = &genhighbay.BriefActions{Notice: "none"}
 		if brief, found := saved[row.ChangeID]; found && err == nil && c.initPhase.Load() == nil {
 			var migration *genhighbay.RepositoryMigration
 			if overview.Migration != nil && overview.Migration.FeatureChangeID != nil && *overview.Migration.FeatureChangeID == row.ChangeID {
 				migration = overview.Migration
 			}
-			action = c.briefNextAction(brief, reading, migration)
+			row.Actions = c.briefActions(brief, reading, migration)
 		}
-		row.Actions = action.actions()
 	}
 	return overview, err
 }
 
 // addProposalStart gives a proposal's Work row in first use its request's
 // delivery and, when the proposal was drafted on an earlier commit, the
-// Start that the request's own page also offers (cardStartAction).
+// Start that the request's own page also offers (cardOffersStart).
 func (c *ControlPlane) addProposalStart(row *genhighbay.WorkspaceChange, reading adoptionReading) error {
 	brief, found, err := c.lookupOwnedBrief(c.team.Owner, row.ChangeID)
 	if err != nil || !found {
 		return err
 	}
 	row.Delivery = brief.deliveryResult()
-	row.Actions = c.cardStartAction(brief, reading).actions()
+	row.Actions = &genhighbay.BriefActions{Start: c.cardOffersStart(brief, reading), Notice: "none"}
 	return nil
 }
 
@@ -170,7 +169,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	for _, brief := range list.Designing {
 		overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
 			ChangeID: brief.ChangeID, Summary: brief.Summary, State: stages[brief.ChangeID], Delivery: brief.Delivery,
-			Actions: briefAction("none").actions(),
+			Actions: &genhighbay.BriefActions{Notice: "none"},
 		})
 	}
 
@@ -189,7 +188,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		if latest.Status == StatusNeedsConfirmation {
 			row := &genhighbay.WorkspaceChange{
 				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
-				RequestRevision: new(latest.RequestRevision), Actions: briefAction("none").actions(),
+				RequestRevision: new(latest.RequestRevision), Actions: &genhighbay.BriefActions{Notice: "none"},
 			}
 			if record.proposalDeferred() {
 				row.Deferral = &genhighbay.ProposalDeferral{QuestionKeys: []string{}}
