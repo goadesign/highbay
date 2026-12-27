@@ -27,9 +27,12 @@ const ProgramHeader = "X-Highbay-Program"
 // named by its terminal ID or found by the session's process IDs, Highbay
 // labels that terminal as the guide: the page can then open it, and Chorus
 // can wake it. Such a terminal is the user's own; Highbay never ends it. A
-// session anywhere else, such as an editor, can attach only when no project
-// terminal runs the Architect. A conflict preserves the live Architect's
-// terminal and credential.
+// session anywhere else, such as an editor, can attach when Core's terminal
+// inventory shows no Architect running or starting. If Core is unreachable,
+// this attach is available only without a saved managed terminal. A refusal
+// preserves the current Architect's terminal and credential. After a
+// successful attach, any pane Core kept after the previous program exited
+// stays open and loses its old role labels.
 //
 // The attach is committed when the program is saved in the project's managed
 // agent sessions. Every refusal comes before that save, or from a save that
@@ -85,9 +88,6 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	if err := s.state.bindAgentSession(handle, managedTerminal); err != nil {
 		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
 	}
-	if !attached {
-		s.forgetEndedGuideTerminals(ctx)
-	}
 	// The user's own shell can keep its terminal and PID across programs, so
 	// only the program_id tells a new program apart from the one that
 	// attached last.
@@ -103,6 +103,9 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 		// The program is attached, so nothing below may refuse this call.
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "the attached program was saved but its folder could not be synced")
+	}
+	if !attached {
+		s.forgetEndedGuideTerminals(ctx)
 	}
 	if newProgram {
 		s.team.observed.clearWorkerActivity(teamRole{Role: "guide", Handle: handle})
@@ -128,7 +131,10 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, guide teamRole) 
 		return teamUnavailable(ctx, "check_guide_terminal", "hc")
 	}
 	for _, terminal := range terminals {
-		if hc.RoleRunning(terminal, s.team.dependencies.Shell) {
+		if terminal.State != hc.StateLive && terminal.State != hc.StateFinished {
+			return teamUnavailable(ctx, "check_guide_terminal", "hc")
+		}
+		if running, _ := roleTerminalProgram(terminal, s.team.dependencies.Shell); running {
 			return genproject.MakeArchitectActive(errors.New(
 				"The Architect is already running in Highbay. Continue with it in Project channel.",
 			))
@@ -217,11 +223,10 @@ func (s *Server) labelGuideTerminal(
 	return terminal.Address, terminal.Labels[labelManaged] == "true", nil
 }
 
-// forgetEndedGuideTerminals removes the guide's terminals whose program has
-// ended, after a guide session attached from outside herdr-core. An ended
-// terminal would otherwise make the guide look ended although the attached
-// session is at work. It is best effort: when herdr-core cannot be asked,
-// the terminals stay until the next start or attach.
+// forgetEndedGuideTerminals releases the prior guide's ended terminal after
+// an outside attachment is saved. Kept panes stay open with unrelated
+// labels intact. Finished managed records can be removed. Cleanup is best
+// effort, so the next start or attach can retry after a Core failure.
 func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
@@ -234,10 +239,11 @@ func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
 	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive {
+		finished := terminal.State == hc.StateFinished
+		if !finished && (terminal.State != hc.StateLive || !terminalProgramEnded(terminal)) {
 			continue
 		}
-		if terminal.Labels[labelManaged] == "true" {
+		if finished && terminal.Labels[labelManaged] == "true" {
 			err = s.removeTerminal(ctx, client, terminal)
 		} else {
 			_, err = client.Label(ctx, terminal.Address, clearedRoleLabels(record, guide, terminal))

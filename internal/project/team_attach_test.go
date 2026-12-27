@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
@@ -94,13 +95,20 @@ func TestArchitectAttachIsCommittedWhenItsProgramIsSaved(t *testing.T) {
 	assert.Equal(t, first, heldProgram)
 
 	// A new program whose save cannot replace the sessions file attaches
-	// nothing: it is refused, and memory keeps the program attached before.
+	// nothing. The prior program stays attached and the pane keeps its labels.
+	kept := hc.Terminal{Address: "kept", State: hc.StateLive, Reason: "exited", Labels: map[string]string{
+		labelProject: state.Record.ID, labelRole: "guide", labelManaged: "true", "user.workspace": "planning",
+	}}
+	fakes.core.add(kept)
 	sessions, err := os.ReadFile(sessionsFile)
 	require.NoError(t, err)
 	require.NoError(t, os.Remove(sessionsFile))
 	require.NoError(t, os.Mkdir(sessionsFile, 0o700))
 	_, err = attach(second)
 	assert.Equal(t, "team_unavailable", errorName(err))
+	remaining, found := fakes.core.record(kept.Address)
+	require.True(t, found)
+	assert.Equal(t, kept, remaining)
 	state.mu.Lock()
 	assert.Equal(t, first, state.sessions[handle].Program, "a save that replaced nothing attaches nothing")
 	state.mu.Unlock()
@@ -108,6 +116,9 @@ func TestArchitectAttachIsCommittedWhenItsProgramIsSaved(t *testing.T) {
 	require.NoError(t, os.WriteFile(sessionsFile, sessions, 0o600))
 	_, err = attach(second)
 	require.NoError(t, err)
+	remaining, found = fakes.core.record(kept.Address)
+	require.True(t, found)
+	assert.Equal(t, map[string]string{"user.workspace": "planning"}, remaining.Labels)
 	savedProgram, heldProgram = attached(handle)
 	assert.Equal(t, second, savedProgram)
 	assert.Equal(t, second, heldProgram)
