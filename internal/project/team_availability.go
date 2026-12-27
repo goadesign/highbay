@@ -34,6 +34,11 @@ func reviewerConnectionConflict() error {
 func (s *Server) liveRoleAvailability(
 	ctx context.Context, client TeamTerminals, role teamRole, terminals []hc.Terminal,
 ) (genhighbay.RoleAvailability, error) {
+	for _, terminal := range terminals {
+		if terminal.State != hc.StateLive && terminal.State != hc.StateFinished {
+			return "unknown", userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
+		}
+	}
 	now := s.now()
 	if role.Role == "skeptic" {
 		terminal, ended := roleTerminalAvailability(role, s.team.dependencies.Shell, slices.Values(terminals))
@@ -201,8 +206,8 @@ func roleTerminalAvailability(
 	var sawTerminal, managedRunning, managedEnded bool
 	for terminal := range terminals {
 		sawTerminal = true
-		ended := terminalProgramEnded(terminal)
-		if ended || !hc.RoleRunning(terminal, shell) {
+		running, ended := roleTerminalProgram(terminal, shell)
+		if !running {
 			managedEnded = managedEnded || (ended &&
 				(terminal.Address == role.ManagedTerminal || terminal.Address == role.ReleasedReviewerTerminal))
 			continue
@@ -219,6 +224,15 @@ func roleTerminalAvailability(
 		return "stopped", managedEnded
 	}
 	return "unknown", false
+}
+
+// roleTerminalProgram distinguishes an ended program from an idle shell.
+// Core can still be starting the program when there is no foreground yet.
+func roleTerminalProgram(terminal hc.Terminal, shell string) (running, ended bool) {
+	if terminalProgramEnded(terminal) {
+		return false, true
+	}
+	return terminal.Reason == "spawn_pending" || hc.RoleRunning(terminal, shell), false
 }
 
 // terminalProgramEnded recognizes Core's finished record or the exit reason
