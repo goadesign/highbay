@@ -528,6 +528,8 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 
 // TestIntentAndDamagedCardsLeaveRepositorySetupAvailable checks that an old
 // request and an unreadable sibling neither complete nor hide first-use setup.
+// A request proposed while the folder held no project needs the person's
+// Start once the folder holds one.
 func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	t.Parallel()
 	team := testTeamBinding()
@@ -551,10 +553,10 @@ func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
 	assert.Contains(t, view.Designing, &genhighbay.WorkspaceChange{
 		ChangeID: intent.ChangeID, Summary: intent.Summary, State: "proposal",
-		RequestRevision: new(intent.RequestRevision),
-	})
+		RequestRevision: new(intent.RequestRevision), Action: new(genhighbay.BriefAction("start")),
+	}, "the proposal drafted in the empty folder needs the person's Start on the existing app's commit")
 	_, err = cp.UpdateDraft(guide)
-	require.ErrorContains(t, err, "finish repository setup")
+	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit: its project checks have not passed")
 }
 
 // TestInitOnCommittedDocumentation preserves the branch, Git metadata, and
