@@ -3,7 +3,8 @@
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton,
-  ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown,
+  ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
+  renderMessageMarkdown,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import { verificationReplyAddress, type VerdictAddress } from "../../domain/journey";
@@ -155,7 +156,9 @@ export function ProjectChannel({
   const builders = roles.filter((role) => role.role === "builder");
   const addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== undefined);
   const tester = roles.find((role) => role.role === "test_writer");
-  const canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0);
+  // A page from an earlier build keeps the draft and sends nothing until Reload.
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const canSend = !busy && !disabled && !requiresReload && (words.trim() !== "" || files.length > 0);
   const isApple = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   useEffect(() => {
@@ -594,14 +597,14 @@ export function ProjectChannel({
                       {canChannelReply || directRecipient !== undefined || needsYouDismiss ? (
                         <span className="channel-reply-action" data-direct-reply={directRecipient !== undefined || undefined}>
                           {needsYouDismiss ? (
-                            <Button
+                            <WorkspaceWriteButton
                               variant="ghost"
                               aria-label="Remove from Needs you"
                               disabled={disabled || dismissingEntry}
                               onClick={() => entryQuestionID !== undefined && onDismissQuestion(entryQuestionID)}
                             >
                               {dismissingEntry ? "Removing…" : "Remove from Needs you"}
-                            </Button>
+                            </WorkspaceWriteButton>
                           ) : null}
                           {canChannelReply || directRecipient !== undefined ? (
                             <Button variant="ghost" onClick={() => onReplyMessage(entry,

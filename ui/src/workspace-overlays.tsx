@@ -1,5 +1,5 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, type PausableBuild } from "./features/build/build-view";
 import { SetAsideDialog, type SetAsideOutcome, type SetAsideSelection } from "./features/build/set-aside-dialog";
 import { SetAsideNotices, type SetAsideNotice } from "./features/build/set-aside-notice";
@@ -21,7 +21,7 @@ import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
-  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
+  Select, TerminalPane, Textarea, WorkspaceReloadContext, WorkspaceWriteButton, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
 import { activeRepositoryChecks, baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
@@ -357,7 +357,9 @@ export function WorkspaceOverlays({
     : session.draft_scope;
   const canSendInspectionLocally = newerProposal === undefined && (designNote?.words.trim() ?? "") !== "";
   const sendingInspectionQuestion = companionState.sendingDesignNote;
-  const canSubmitInspectionNow = actionAvailability === "available" && canSendInspectionLocally && !sendingInspectionQuestion;
+  // A page from an earlier build keeps the question and sends nothing until Reload.
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const canSubmitInspectionNow = actionAvailability === "available" && !requiresReload && canSendInspectionLocally && !sendingInspectionQuestion;
   const evidence = adoption.state.evidence;
   const finder = evidence !== null && "finder" in evidence ? evidence.finder : undefined;
   const reviewed = finder === undefined ? undefined : adoption.currentReviewFiles(finder);
@@ -536,7 +538,7 @@ export function WorkspaceOverlays({
         dismissible={!sendingInspectionQuestion}
         onClose={companion.closeDesignNote}
         footer={
-          <Button
+          <WorkspaceWriteButton
             variant="primary"
             type="submit"
             form="workspace-design-note-form"
@@ -545,7 +547,7 @@ export function WorkspaceOverlays({
             disabled={!canSendInspectionLocally}
           >
             {sendingInspectionQuestion ? "Sending…" : "Send to Architect"}
-          </Button>
+          </WorkspaceWriteButton>
         }
       >
         {designNote?.context.kind !== "inspection" ? null : (

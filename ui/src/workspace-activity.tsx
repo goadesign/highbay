@@ -1,5 +1,5 @@
 // The shell renders the workspace's selected activity without moving the stage.
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
@@ -19,7 +19,7 @@ import type {
 } from "./types";
 import {
   ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, LinkButton, ProjectChannelAudience,
-  renderMessageMarkdown, Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink,
+  renderMessageMarkdown, Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
@@ -867,7 +867,9 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
   const audienceID = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  const canSend = !disabled && !draft.sending && draft.words.trim() !== "";
+  // A page from an earlier build keeps the reply and sends nothing until Reload.
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const canSend = !disabled && !requiresReload && !draft.sending && draft.words.trim() !== "";
   const parent = draft.parent;
   useEffect(() => { if (focusOnOpen) field.current?.focus(); }, [focusOnOpen]);
 

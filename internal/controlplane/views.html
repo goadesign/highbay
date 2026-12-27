@@ -94801,7 +94801,7 @@ onWords,
 onCancel,
 onSend
 }) {
-let fieldID = (0, import_react24.useId)(), helpID = (0, import_react24.useId)(), audienceID = (0, import_react24.useId)(), formRef = (0, import_react24.useRef)(null), textareaRef = (0, import_react24.useRef)(null), canSend = availability === "available" && !saving && words.trim() !== "", guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
+let fieldID = (0, import_react24.useId)(), helpID = (0, import_react24.useId)(), audienceID = (0, import_react24.useId)(), formRef = (0, import_react24.useRef)(null), textareaRef = (0, import_react24.useRef)(null), writes = workspaceWriteAvailability(availability, (0, import_react24.useContext)(WorkspaceReloadContext) !== void 0), canSend = writes === "available" && !saving && words.trim() !== "", guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
 return (0, import_react24.useEffect)(() => {
 textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
 }, []), /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
@@ -94843,7 +94843,7 @@ Button,
 {
 variant: "secondary",
 type: "submit",
-availability,
+availability: writes,
 busy: saving,
 disabled: !saving && words.trim() === "",
 children: intent === "correction" || intent === "replacement" ? saving ? "Saving\u2026" : intent === "replacement" ? "Save replacement" : "Save correction" : saving ? "Sending\u2026" : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"
@@ -96329,7 +96329,7 @@ children: "Reply"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 "aria-label": "Dismiss from Needs you",
@@ -96522,7 +96522,7 @@ dismissal?.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "arrival-toast-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Button, { variant: "primary", disabled, onClick: () => onReply(request), children: "Reply" }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 "aria-label": "Remove from Needs you",
@@ -122526,6 +122526,8 @@ onFocusEscape
 }) {
 let hostRef = (0, import_react33.useRef)(null), termRef = (0, import_react33.useRef)(null), copyField = (0, import_react33.useRef)(null), copyHelpId = (0, import_react33.useId)(), escapeHelpId = (0, import_react33.useId)(), followLiveRef = (0, import_react33.useRef)(!0), autoFocusRef = (0, import_react33.useRef)(autoFocus), onConsumeAutoFocusRef = (0, import_react33.useRef)(onConsumeAutoFocus), onCreateTicketRef = (0, import_react33.useRef)(onCreateTicket), onFocusEscapeRef = (0, import_react33.useRef)(onFocusEscape);
 autoFocusRef.current = autoFocus, onConsumeAutoFocusRef.current = onConsumeAutoFocus, onCreateTicketRef.current = onCreateTicket, onFocusEscapeRef.current = onFocusEscape;
+let requiresReload = (0, import_react33.useContext)(WorkspaceReloadContext) !== void 0, requiresReloadRef = (0, import_react33.useRef)(requiresReload);
+requiresReloadRef.current = requiresReload;
 let [status, setStatus] = (0, import_react33.useState)("connecting"), [connectError, setConnectError] = (0, import_react33.useState)(null), [closedDetails, setClosedDetails] = (0, import_react33.useState)(null), [scrolledUp, setScrolledUp] = (0, import_react33.useState)(!1), [reconnectNonce, setReconnectNonce] = (0, import_react33.useState)(0), [copyRecovery, setCopyRecovery] = (0, import_react33.useState)(), hasTerminal = roleState?.has_terminal ?? !1, hadTerminalRef = (0, import_react33.useRef)(hasTerminal), isManaged = roleState?.terminal_managed ?? !1, isReadOnly = hasTerminal && !isManaged, needsInput = hasTerminal && isManaged && roleState !== void 0 && roleNeedsUserInput(roleState, roleAttention), chip = describeRoleChip(roleState, role, changes, roleAttention), pulseWorking = !disabled && isManaged && working;
 (0, import_react33.useEffect)(() => {
 copyRecovery !== void 0 && copyField.current?.focus({ preventScroll: !0 });
@@ -122543,7 +122545,10 @@ hadTerminalRef.current = !0;
 let host = hostRef.current;
 if (host === null)
 return;
-setStatus("connecting"), setConnectError(null), setClosedDetails(null), setScrolledUp(!1), setCopyRecovery(void 0), followLiveRef.current = !0;
+if (setStatus("connecting"), setConnectError(null), setClosedDetails(null), setScrolledUp(!1), setCopyRecovery(void 0), followLiveRef.current = !0, requiresReloadRef.current) {
+setStatus("reload");
+return;
+}
 let abortController = new AbortController(), disposed = !1, applyingServerResize = !1, socket = null, term = null, fitAddon = null, resizeObserver = null, latestCopy = 0, encoder = new TextEncoder(), sendFrame = (frame) => {
 socket !== null && socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(frame));
 }, syncScrollPosition = () => {
@@ -122736,7 +122741,7 @@ header,
 emptyMessage === null ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { className: "highbay-muted", children: emptyMessage }),
 hasEmptyError ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { role: "alert", children: toolbarError }) : null,
 canRestartError ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: disabled || restarting,
@@ -122744,7 +122749,7 @@ onClick: () => onRestart(role),
 children: restarting ? "Restarting\u2026" : "Restart " + ROLE_TITLES[role]
 }
 ) : canStartStopped ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: disabled || startPending2,
@@ -122756,7 +122761,7 @@ children: starting ? "Starting\u2026" : "Start " + ROLE_TITLES[role]
 }
 );
 }
-let disconnectedMessage = connectError !== null ? connectError : status === "closed" ? closedDetails !== null ? "".concat(describeClosedReason(closedDetails.reason)).concat(closedDetails.exitCode !== void 0 ? " (exit ".concat(closedDetails.exitCode, ")") : "", ".") : "Terminal connection lost." : null;
+let disconnectedMessage = connectError !== null ? connectError : status === "closed" ? closedDetails !== null ? "".concat(describeClosedReason(closedDetails.reason)).concat(closedDetails.exitCode !== void 0 ? " (exit ".concat(closedDetails.exitCode, ")") : "", ".") : "Terminal connection lost." : status === "reload" ? "This terminal is not connected." : null;
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 "div",
 {
@@ -122793,7 +122798,12 @@ children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { children: [
 ] })
 }
 ) : null,
-disconnectedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
+requiresReload && status !== "connected" && status !== "connecting" ? (
+// The page's own Reload stays reachable beside this pane, so the pane
+// only says what to do after it. A reloaded page opens no terminal by
+// itself, so the person opens this one again.
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "highbay-terminal-notice", "data-tone": "warning", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: status === "reload" ? "After reloading, open the terminal again." : "".concat(disconnectedMessage ?? "Terminal connection lost.", " After reloading, open the terminal again.") }) })
+) : disconnectedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 "div",
 {
 className: "highbay-terminal-notice",
@@ -122802,7 +122812,7 @@ role: connectError !== null ? "alert" : "status",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: disconnectedMessage }),
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 id: "highbay-terminal-reconnect-" + role,
 variant: "secondary",
@@ -123443,7 +123453,7 @@ onClick: () => onCheckRestart(progress.targetVersion),
 children: "Check again"
 }
 ) : progress?.kind === "error" || canAutoUpdate ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 id: "highbay-update-install",
 variant: "secondary",
@@ -125313,7 +125323,7 @@ verdictRunID: change.run_id
 },
 change.change_id
 )) }),
-mergeChecks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: mergeChecks.map(({ id, title, run, disabled }) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(Button, { variant: "secondary", onClick: run, disabled, children: [
+mergeChecks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: mergeChecks.map(({ id, title, run, disabled }) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(WorkspaceWriteButton, { variant: "secondary", onClick: run, disabled, children: [
 "Run checks again for ",
 title
 ] }, id)) })
@@ -128847,7 +128857,7 @@ recoverFocus
 let { changeFor, onStop, onRestart, takeRestartFocus } = controls, stopping = stop === void 0 ? void 0 : changeFor(stop.opID)?.pending, restarting = restart === void 0 ? void 0 : changeFor(restart.opID)?.pending;
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
 stop === void 0 || onStop === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 ref: recoverFocus,
 variant: "secondary",
@@ -129241,7 +129251,7 @@ module.floor,
 ] }, module.module)) }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { className: "adoption-finding-detail", children: waitDetail ?? "Highbay starts a separate agent with the Architect settings from Models when available. You can review the update before applying it." }),
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { role: "alert", className: "workspace-error", children: error62 }),
-onPrepare === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "primary", disabled: disabled || starting, onClick: onPrepare, children: starting ? "Preparing update\u2026" : "Prepare dependency update" }) })
+onPrepare === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(WorkspaceWriteButton, { variant: "primary", disabled: disabled || starting, onClick: onPrepare, children: starting ? "Preparing update\u2026" : "Prepare dependency update" }) })
 ] });
 }
 function AdoptionPanel({
@@ -129320,7 +129330,7 @@ renderFindingFiles: renderFiles
 }
 );
 let currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", cleanupHeld = baselineAwaitsCleanup(adoption), servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption, { migrationHeld }) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, checkOpID = (cleanupHeld ? baseline?.op_id : void 0) ?? (stopBaseline ?? restartBaseline)?.opID, checkChange = checkOpID === void 0 ? void 0 : checkControls?.changeFor(checkOpID), retryingCleanup = checkChange?.pending === "retry_cleanup", baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null, optionalOpeningTest = !recoveryOnly && discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !recoveryOnly && !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : runningCheckFor(adoption, baseline?.op_id), currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, baselineRunNote ?? (incompleteCheck ? void 0 : "Runs your tests locally.")].filter(Boolean).join(" ") : baselineHeld ? discoverOpening ? void 0 : heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
 disabled: disabled || startingBaseline,
@@ -129413,7 +129423,7 @@ children: homeServiceNotice
 retryError !== null ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { className: "workspace-error", role: "alert", children: retryError }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "adoption-actions", children: [
 serviceCheckAction?.onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 "aria-describedby": homeServiceNotice === void 0 ? void 0 : serviceNoticeID,
@@ -129504,7 +129514,7 @@ failedRerunCommit === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.j
 /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "adoption-actions", children: [
 recovery ? openOutput : null,
 canStartRepair && currentCommit !== void 0 && onStartRepair !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: recovery && canViewOutput ? "secondary" : "primary",
 disabled: disabled || startingRepair || startingBaseline,
@@ -129528,7 +129538,7 @@ stopDescribedBy: baselineDetail === void 0 ? void 0 : currentRun ? runningCheckS
 ),
 recovery || cleanupHeld ? null : openOutput,
 retryCleanup === void 0 || cleanupOpID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 disabled: disabled || startingBaseline || retryingCleanup,
@@ -129540,7 +129550,7 @@ children: retryingCleanup ? "Retrying cleanup\u2026" : "Retry cleanup"
 }
 ),
 rerunnable === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: next === "rerun_baseline" ? "primary" : "secondary",
 disabled: disabled || startingBaseline || startingRepair || retryingCleanup,
@@ -130877,7 +130887,7 @@ children: label(item)
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "startup-actions", children: [
 onApprove === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 disabled: busy,
@@ -131098,7 +131108,7 @@ recipientLabel: nameBuilder(builder),
 words: "",
 files: [],
 delivery: "draft"
-}), assigned = builder !== void 0 && reply !== void 0 && reply.builder.handle === builder.handle && reply.builder.service_key === builder.service_key && reply.builder.generation === builder.generation, recover = draft !== void 0 && !sending && (!assigned || discarding), canSend = !actions.disabled && !sending && assigned && draft !== void 0 && (draft.words.trim() !== "" || draft.files.length > 0);
+}), assigned = builder !== void 0 && reply !== void 0 && reply.builder.handle === builder.handle && reply.builder.service_key === builder.service_key && reply.builder.generation === builder.generation, recover = draft !== void 0 && !sending && (!assigned || discarding), requiresReload = (0, import_react50.useContext)(WorkspaceReloadContext) !== void 0, canSend = !actions.disabled && !requiresReload && !sending && assigned && draft !== void 0 && (draft.words.trim() !== "" || draft.files.length > 0);
 (0, import_react50.useEffect)(() => {
 if (!loaded || !open2 || reply !== void 0) return;
 let focusCheck = focusRecoveryOnOpen.current;
@@ -131379,7 +131389,7 @@ paused ? "" : " Then check again to resume."
 paused ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { id: resumeHintID, children: "Resume the build before checking again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: paused ? "secondary" : "primary",
 busy: checking,
@@ -131821,7 +131831,7 @@ autoVerifyFailure !== void 0 && !hasRecovery && phase !== "review_ready" ? /* @_
 "Automatic verification could not start: ",
 autoVerifyFailure.reason
 ] }),
-onVerifyNow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "primary", disabled: busy, onClick: onVerifyNow, children: "Run verification now" })
+onVerifyNow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(WorkspaceWriteButton, { variant: "primary", disabled: busy, onClick: onVerifyNow, children: "Run verification now" })
 ] }) : null,
 startupReview === void 0 && startup?.state !== "preparing" && phase !== "review_ready" && phase !== "verification_unreadable" && latest === void 0 && repair === void 0 && autoVerifyFailure === void 0 ? (
 // An otherwise empty Verify says when verification runs; a paused build
@@ -131843,7 +131853,7 @@ resource
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { children: startupFailureText(failure2, resource) }),
-retry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "primary", disabled, onClick: retry, children: "Retry startup" })
+retry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(WorkspaceWriteButton, { variant: "primary", disabled, onClick: retry, children: "Retry startup" })
 ] })
 ] }),
 failure2.resource_kind === "dependency" && serviceNames.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("li", { children: [
@@ -131896,7 +131906,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragm
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
 restart !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: disabled || actions.restarting,
@@ -132133,7 +132143,7 @@ onSetAside,
 disabled: lasting
 }
 ),
-start === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "primary", onClick: start, availability, children: "Start build" })
+start === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(WorkspaceWriteButton, { variant: "primary", onClick: start, availability, children: "Start build" })
 ] }, title))
 ] });
 }
@@ -132165,7 +132175,7 @@ agreements.length,
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("ul", { id: "project-set-aside", className: "workspace-rows", hidden: !open2, children: agreements.map((item) => /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("li", { className: "project-build-agreement", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(WorkspaceLink, { address: item.address, onNavigate, children: /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("strong", { children: item.title }) }),
 item.restore === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 availability,
@@ -132475,7 +132485,7 @@ id
 ] }),
 waiting.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("section", { className: "build-waiting", "aria-label": "Waiting requests", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("h2", { ref: waitingHeading, tabIndex: -1, children: "Waiting requests" }),
-addWaiting === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { ref: addWaitingButton, variant: "secondary", availability, onClick: addWaiting.run, children: addWaiting.count === 1 ? "Add to this build now" : "Add ".concat(addWaiting.count, " requests to this build") }),
+addWaiting === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(WorkspaceWriteButton, { ref: addWaitingButton, variant: "secondary", availability, onClick: addWaiting.run, children: addWaiting.count === 1 ? "Add to this build now" : "Add ".concat(addWaiting.count, " requests to this build") }),
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
 BuildAgreementList,
 {
@@ -132603,7 +132613,7 @@ review.id
 }),
 recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("p", { children: recovery.reason }),
-/* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "primary", availability, onClick: recovery.recover, children: recovery.action })
+/* @__PURE__ */ (0, import_jsx_runtime75.jsx)(WorkspaceWriteButton, { variant: "primary", availability, onClick: recovery.recover, children: recovery.action })
 ] })
 ]
 }
@@ -132730,7 +132740,7 @@ returnFocusTo: () => setAsideRowFocus(origin.current),
 footer: closeOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "build-confirm-actions", children: [
 keep === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 availability,
@@ -133160,7 +133170,7 @@ children: underway ? "View test results" : "View starting test results"
 }
 ),
 showTopResume ? /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: busy,
@@ -133179,7 +133189,7 @@ children: "Review files"
 }
 ) : null,
 showTopDiscard ? /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: busy,
@@ -133272,7 +133282,7 @@ onChange: (event) => onConfirmChange(confirmKey, event.currentTarget.checked)
 canApproveNow && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
 canApproveNow ? /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 disabled: busy || needsConfirmation && !confirmed,
@@ -133281,7 +133291,7 @@ children: pending === "approve" ? "Merging ".concat(mergeName, "\u2026") : "Appr
 }
 ),
 showDiscard ? /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: busy,
@@ -133302,7 +133312,7 @@ message,
 action === "restore" && canReviewFiles ? " You can still review individual files." : null
 ] }),
 action === "restore" || restoring ? /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 availability,
@@ -133648,7 +133658,7 @@ children: "Open migration"
 }
 ) : null,
 showServiceAction && serviceCheck?.onRetry !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 "aria-describedby": serviceCheck.notice === void 0 ? void 0 : serviceNoticeID,
@@ -133658,7 +133668,7 @@ children: serviceCheck.start === "starting" ? "Starting\u2026" : serviceCheck.ac
 }
 ) : null,
 showStop && serviceCheck.onStop !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 ref: recoverFocus,
 variant: "secondary",
@@ -133678,7 +133688,7 @@ children: !showServiceAction && (serviceCheck?.action === "retry_service_imports
 }
 ) : null,
 showRetryButton ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 ref: recoverFocus,
 variant: "primary",
@@ -133690,7 +133700,7 @@ children: "Send to Architect"
 }
 ) : null,
 readyToPlan ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 ref: recoverFocus,
 variant: "primary",
@@ -133702,7 +133712,7 @@ children: "Request migration plan"
 }
 ) : null,
 migration.can_stop ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 ref: recoverFocus,
 variant: "secondary",
@@ -133715,7 +133725,7 @@ children: "Stop migration"
 ) : null,
 showCleanupChoice ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 disabled: busy,
@@ -133724,7 +133734,7 @@ children: pending === "start" ? "Starting cleanup\u2026" : "Clean up legacy code
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: busy,
@@ -133734,7 +133744,7 @@ children: pending === "skip" ? "Keeping legacy code\u2026" : "Keep legacy code"
 )
 ] }) : null,
 showTopResume && activeCleanup !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: busy,
@@ -133753,7 +133763,7 @@ children: "Review files"
 }
 ) : null,
 showTopDiscard && activeCleanup !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 disabled: busy,
@@ -133834,7 +133844,7 @@ onChange: (event) => onConfirmChange(confirmKey, event.currentTarget.checked)
 canApproveCleanup && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
 canApproveCleanup && activeCleanup !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 disabled: busy || needsConfirmation && !confirmed,
@@ -133843,7 +133853,7 @@ children: pending === "approve" ? "Applying cleanup\u2026" : "Approve and apply 
 }
 ),
 showCleanupDiscard ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 disabled: busy,
@@ -134583,7 +134593,7 @@ JSON.stringify([messageKey, agent.handle, agent.terminal_managed, agent.state_si
 ) : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("strong", { className: "delivery-summary", children: summary }) }),
 /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("span", { className: "delivery-actions", children: [
 start !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 disabled: offline || start.pending !== null,
@@ -134689,7 +134699,7 @@ startRole
 }) {
 let audienceID = (0, import_react63.useId)(), shortcutID = (0, import_react63.useId)(), inputRef = (0, import_react63.useRef)(null), onCloseRef = (0, import_react63.useRef)(onClose);
 onCloseRef.current = onClose;
-let builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), disabled = actionAvailability !== "available", draftDisabled = busy || actionAvailability === "unavailable", canSend = !busy && !disabled && words.trim() !== "";
+let builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), disabled = actionAvailability !== "available", draftDisabled = busy || actionAvailability === "unavailable", requiresReload = (0, import_react63.useContext)(WorkspaceReloadContext) !== void 0, canSend = !busy && !disabled && !requiresReload && words.trim() !== "";
 if ((0, import_react63.useEffect)(() => {
 if (!open2) return;
 inputRef.current?.focus({ preventScroll: !0 });
@@ -134866,7 +134876,7 @@ onSend
 }) {
 let active = (0, import_react64.useContext)(DockTabActive), audienceID = (0, import_react64.useId)(), mentionListID = (0, import_react64.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [], [firstVisibleID, setFirstVisibleID] = (0, import_react64.useState)(readingPosition.firstVisibleID), [following, setFollowing] = (0, import_react64.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react64.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
-), [fileError, setFileError] = (0, import_react64.useState)(null), [caret, setCaret] = (0, import_react64.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react64.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react64.useState)(), [highlightedID, setHighlightedID] = (0, import_react64.useState)(null), picker = (0, import_react64.useRef)(null), composer = (0, import_react64.useRef)(null), moveDraftButton = (0, import_react64.useRef)(null), mentionList = (0, import_react64.useRef)(null), focusedSeq = (0, import_react64.useRef)(0), focusedMsgSeq = (0, import_react64.useRef)(0), sendSeq = (0, import_react64.useRef)(0), followSeqRef = (0, import_react64.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react64.useRef)(null), jumpBar = (0, import_react64.useRef)(null), remembered = (0, import_react64.useRef)(readingPosition), earlierHeight = (0, import_react64.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, shown2 = allMessages.slice(start), shownRef = (0, import_react64.useRef)(shown2), parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
+), [fileError, setFileError] = (0, import_react64.useState)(null), [caret, setCaret] = (0, import_react64.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react64.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react64.useState)(), [highlightedID, setHighlightedID] = (0, import_react64.useState)(null), picker = (0, import_react64.useRef)(null), composer = (0, import_react64.useRef)(null), moveDraftButton = (0, import_react64.useRef)(null), mentionList = (0, import_react64.useRef)(null), focusedSeq = (0, import_react64.useRef)(0), focusedMsgSeq = (0, import_react64.useRef)(0), sendSeq = (0, import_react64.useRef)(0), followSeqRef = (0, import_react64.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react64.useRef)(null), jumpBar = (0, import_react64.useRef)(null), remembered = (0, import_react64.useRef)(readingPosition), earlierHeight = (0, import_react64.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, shown2 = allMessages.slice(start), shownRef = (0, import_react64.useRef)(shown2), parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), requiresReload = (0, import_react64.useContext)(WorkspaceReloadContext) !== void 0, canSend = !busy && !disabled && !requiresReload && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
 (0, import_react64.useEffect)(() => {
 active && focusSeq > focusedSeq.current && (composer.current?.focus({ preventScroll: !0 }), focusedSeq.current = focusSeq);
 }, [focusSeq, active]), (0, import_react64.useEffect)(() => {
@@ -135121,7 +135131,7 @@ directToYou ? /* @__PURE__ */ (0, import_jsx_runtime89.jsx)("span", { className:
 ] }),
 canChannelReply || directRecipient !== void 0 || needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime89.jsxs)("span", { className: "channel-reply-action", "data-direct-reply": directRecipient !== void 0 || void 0, children: [
 needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 "aria-label": "Remove from Needs you",
@@ -135774,7 +135784,7 @@ revision: controls.revision,
 receipt: { kind: "update", updateID: id }
 } }, onNavigate: openUpdateLink, children: "Review answers" }) : null,
 canCancel ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 availability: controls.availability,
@@ -135796,9 +135806,9 @@ onNavigate: request === void 0 ? viewVersion : openUpdateLink,
 children: request === void 0 ? "View this version" : "View resulting version"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onUndo(id), children: "Undo" }),
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(WorkspaceWriteButton, { variant: "ghost", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onUndo(id), children: "Undo" }),
 status.request_revision === controls.revision ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 availability: controls.availability,
@@ -135853,9 +135863,9 @@ renderMessageMarkdown(attention.user_text, { softBreak: "space" })
 renderMessageMarkdown(attention.architect_text, { softBreak: "space" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "request-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "secondary", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onResolve(id, "use_user_edit"), children: "Use your edit" }),
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(WorkspaceWriteButton, { variant: "secondary", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onResolve(id, "use_user_edit"), children: "Use your edit" }),
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 availability: controls.availability,
@@ -135985,7 +135995,7 @@ onNavigate,
 children: "Read the earlier proposal"
 }
 ),
-sent || replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(Button, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send as a new message" }),
+sent || replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(WorkspaceWriteButton, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send as a new message" }),
 replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard draft" })
 ] }),
 replaced ? /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
@@ -136680,7 +136690,7 @@ onClick: (event) => props.agents.openTerminal(role, event.currentTarget)
 };
 }
 function ActivityMessageComposer({ name, draftKey: draftKey3, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, onReplySubmit, send: send2 }) {
-let audienceID = (0, import_react71.useId)(), field = (0, import_react71.useRef)(null), form = (0, import_react71.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
+let audienceID = (0, import_react71.useId)(), field = (0, import_react71.useRef)(null), form = (0, import_react71.useRef)(null), requiresReload = (0, import_react71.useContext)(WorkspaceReloadContext) !== void 0, canSend = !disabled && !requiresReload && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
 (0, import_react71.useEffect)(() => {
 focusOnOpen && field.current?.focus();
 }, [focusOnOpen]);
@@ -137045,7 +137055,7 @@ isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.serv
 },
 pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
-}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionLocally = newerProposal === void 0 && (designNote?.words.trim() ?? "") !== "", sendingInspectionQuestion = companionState.sendingDesignNote, canSubmitInspectionNow = actionAvailability === "available" && canSendInspectionLocally && !sendingInspectionQuestion, evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react73.useRef)(null), cleanupHeading = (0, import_react73.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
+}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionLocally = newerProposal === void 0 && (designNote?.words.trim() ?? "") !== "", sendingInspectionQuestion = companionState.sendingDesignNote, requiresReload = (0, import_react73.useContext)(WorkspaceReloadContext) !== void 0, canSubmitInspectionNow = actionAvailability === "available" && !requiresReload && canSendInspectionLocally && !sendingInspectionQuestion, evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react73.useRef)(null), cleanupHeading = (0, import_react73.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
 }, update = workspace.test_repair?.reason.type === "dependency_floor", filePane;
 if (evidence?.kind === "repair_file")
@@ -137268,7 +137278,7 @@ availability: actionAvailability,
 dismissible: !sendingInspectionQuestion,
 onClose: companion.closeDesignNote,
 footer: /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 type: "submit",
@@ -139066,7 +139076,7 @@ branch === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(impor
 action.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { className: "workspace-error", role: "alert", children: action.error }),
 branch === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "Switch to a local Git branch to start migration." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("div", { className: "discover-preview-start", children: /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 type: "button",
 variant: recoveryOffered ? "secondary" : "primary",
@@ -139187,7 +139197,7 @@ error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("p", { 
 /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(LinkButton, { variant: "text", "aria-pressed": guideOpen || void 0, onClick: onOpenGuide, children: "How to check" }),
 /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 "aria-describedby": effectID,
@@ -140194,7 +140204,7 @@ children: "Set aside\u2026"
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(Button, { variant: "secondary", availability, busy, onClick: checkAgain, children: "Check again" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)(import_jsx_runtime107.Fragment, { children: [
 primaryAction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 availability,
@@ -140304,7 +140314,7 @@ children: "Cancel"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 availability,
@@ -140350,7 +140360,7 @@ children: "Cancel"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 availability,
@@ -140390,7 +140400,7 @@ children: "Cancel"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 availability,
@@ -143405,7 +143415,7 @@ onNavigate(address({ kind: "architecture", viewKey: targetView, selection: nextS
 ),
 view === void 0 || editor === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime115.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime115.jsx)(Button, { variant: "secondary", disabled: editor.saving, "aria-pressed": editing, onClick: () => setEditing(!editing), children: editing ? "Finish arranging" : "Arrange layout" }),
-draft === null && !snapshot.baseline_layout_dirty ? null : /* @__PURE__ */ (0, import_jsx_runtime115.jsx)(Button, { variant: "primary", disabled: editor.saving, onClick: () => editor.onSave(view.view_key), children: editor.saving ? "Saving\u2026" : "Save layout" }),
+draft === null && !snapshot.baseline_layout_dirty ? null : /* @__PURE__ */ (0, import_jsx_runtime115.jsx)(WorkspaceWriteButton, { variant: "primary", disabled: editor.saving, onClick: () => editor.onSave(view.view_key), children: editor.saving ? "Saving\u2026" : "Save layout" }),
 editor.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime115.jsx)("p", { role: "alert", children: editor.error })
 ] })
 ] }),
@@ -143674,7 +143684,7 @@ return update === void 0 ? documentDrafts.read(changeID, file2, { from: { kind: 
 actions: (file2) => {
 let path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file2 ? companionState.editablePath : void 0, opening = path !== void 0 && path.path === void 0 && path.error === void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 disabled: disabled || opening,
@@ -143690,11 +143700,11 @@ return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "docu
 path?.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { role: "alert", children: path.error }),
 draft.paused && draft.error === null ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "workspace-actions document-save-prompt", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { role: "status", children: "Autosave paused. Keep editing to resume it." }),
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Button, { variant: "secondary", disabled, onClick: draft.retry, children: "Save edits" })
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceWriteButton, { variant: "secondary", disabled, onClick: draft.retry, children: "Save edits" })
 ] }) : null,
 draft.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: draft.error }),
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Button, { variant: "ghost", disabled, onClick: draft.retry, children: "Retry save" })
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceWriteButton, { variant: "ghost", disabled, onClick: draft.retry, children: "Retry save" })
 ] }),
 pending?.source === "outside_file" ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { role: "status", children: [
@@ -143715,7 +143725,7 @@ children: change.title
 JSON.stringify([change.kind, change.parent_key, change.key])
 )),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "ghost",
 disabled: disabled || companionState.designUpdatePending,
@@ -143737,9 +143747,15 @@ var import_react93 = __toESM(require_react());
 var import_react89 = __toESM(require_react());
 var import_jsx_runtime119 = __toESM(require_jsx_runtime());
 function useMergeReview(request, offer, offline) {
-let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react89.useState)(0), [preparation, setPreparation] = (0, import_react89.useState)(), current = preparation?.key === key ? preparation : void 0;
+let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react89.useState)(0), [preparation, setPreparation] = (0, import_react89.useState)(), current = preparation?.key === key ? preparation : void 0, requiresReload = (0, import_react89.useContext)(WorkspaceReloadContext) !== void 0, requiresReloadRef = (0, import_react89.useRef)(requiresReload);
+requiresReloadRef.current = requiresReload;
+let reloadMessage = "Reload this page to prepare the merge comparison.", needsReload = requiresReload && current?.state === "blocked";
 return (0, import_react89.useEffect)(() => {
 if (runID === void 0 || offline) return;
+if (requiresReloadRef.current) {
+setPreparation((previous) => previous?.key === key && previous.state === "ready" ? previous : { key, state: "blocked", message: reloadMessage });
+return;
+}
 let controller = new AbortController();
 return setPreparation({ key, state: "loading" }), request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
 controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message });
@@ -143748,7 +143764,8 @@ controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready",
 review: runID === void 0 || offline || current?.state !== "ready" ? void 0 : current.review,
 loading: runID !== void 0 && !offline && (current === void 0 || current.state === "loading"),
 recorded: current?.state === "recorded",
-message: current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,
+needsReload,
+message: needsReload ? reloadMessage : current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,
 refresh: () => {
 setPreparation({ key, state: "loading" }), setAttempt((value) => value + 1);
 },
@@ -143853,7 +143870,7 @@ children: [
 loading ? /* @__PURE__ */ (0, import_jsx_runtime119.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: "Preparing the merge comparison\u2026" }) : null,
 message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime119.jsxs)(import_jsx_runtime119.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime119.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
-/* @__PURE__ */ (0, import_jsx_runtime119.jsx)(Button, { variant: "secondary", onClick: (event) => {
+/* @__PURE__ */ (0, import_jsx_runtime119.jsx)(WorkspaceWriteButton, { variant: "secondary", onClick: (event) => {
 keepPaneFocus.current = document.activeElement === event.currentTarget, onRefresh();
 }, children: "Refresh comparison" })
 ] }),
@@ -144161,7 +144178,7 @@ onAsk,
 onStop,
 onConfigure
 }) {
-let askAudienceID = import_react90.default.useId(), startAudienceID = import_react90.default.useId(), serviceKey = draft.serviceKey || selection.service_key || "", words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit, askingStart = observed !== void 0 && running === void 0 && observed.state !== "not_confirmed_stopped" && !preparing;
+let askAudienceID = import_react90.default.useId(), startAudienceID = import_react90.default.useId(), serviceKey = draft.serviceKey || selection.service_key || "", words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, requiresReload = import_react90.default.useContext(WorkspaceReloadContext) !== void 0, canAsk = !pending && canAskBuilder && !requiresReload && words.trim() !== "", preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit, askingStart = observed !== void 0 && running === void 0 && observed.state !== "not_confirmed_stopped" && !preparing;
 return /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("section", { id: "live-trial-panel", className: "trial-panel surface-card", "aria-label": "Try it live", children: /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "trial-content", children: [
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { role: "status", children: notice }),
@@ -144206,7 +144223,7 @@ prompt.version
 ] }, JSON.stringify([prompt.service_key, prompt.prompt_id]))) })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("form", { className: "trial-form", onSubmit: (event) => {
-event.preventDefault(), !(pending || !canAskBuilder || words.trim() === "") && onAsk(words, requestedSubject);
+event.preventDefault(), canAsk && onAsk(words, requestedSubject);
 }, children: [
 availableServiceKeys.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("label", { children: [
 "Service",
@@ -144241,15 +144258,15 @@ rows: 3,
 disabled: !canAskBuilder,
 onChange: (event) => setWords(event.target.value),
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && !pending && canAskBuilder && words.trim() !== "" && (event.preventDefault(), onAsk(words, requestedSubject));
+event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && canAsk && (event.preventDefault(), onAsk(words, requestedSubject));
 }
 }
 )
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(ProjectChannelAudience, { id: askAudienceID, notify: "".concat(trialBuilder(requestedSubject), " and anyone you @mention") }),
-/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Button, { type: "submit", variant: "primary", disabled: pending || !canAskBuilder || words.trim() === "", children: pending ? "Sending\u2026" : "Ask Builder" })
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceWriteButton, { type: "submit", variant: "primary", disabled: !canAsk, children: pending ? "Sending\u2026" : "Ask Builder" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Button, { variant: "ghost", disabled: pending, onClick: () => onStop(running.candidate_commit), children: pending ? "Stopping\u2026" : "Stop running result" })
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceWriteButton, { variant: "ghost", disabled: pending, onClick: () => onStop(running.candidate_commit), children: pending ? "Stopping\u2026" : "Stop running result" })
 ] }),
 askingStart ? /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fragment, { children: [
 observed.state === "running" ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: "A different result is running." }) : observed.state === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: observed.message }) : observed.state === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: "Another result is starting." }) : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: "This build isn\u2019t running." }),
@@ -144266,7 +144283,7 @@ onValueChange: setServiceKey
 )
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(ProjectChannelAudience, { id: startAudienceID, notify: trialBuilder(requestedSubject) }),
-/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Button, { variant: "primary", disabled: pending || !canAskBuilder, "aria-describedby": startAudienceID, onClick: () => void onAsk("Start this result so I can try it.", requestedSubject), children: pending ? "Sending\u2026" : "Ask a Builder to start it" })
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceWriteButton, { variant: "primary", disabled: pending || !canAskBuilder, "aria-describedby": startAudienceID, onClick: () => void onAsk("Start this result so I can try it.", requestedSubject), children: pending ? "Sending\u2026" : "Ask a Builder to start it" })
 ] }) : null,
 nextModel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
 TrialModel,
@@ -144377,7 +144394,7 @@ onChange: (event) => setDraft({ ...choice, model: event.target.value })
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("small", { className: "highbay-muted", children: "Uses the API key in Highbay\u2019s environment; keys are never entered or shown here." })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Button, { type: "submit", variant: "secondary", disabled: pending || !valid, children: pending ? "Saving\u2026" : "Use for next start" })
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceWriteButton, { type: "submit", variant: "secondary", disabled: pending || !valid, children: pending ? "Saving\u2026" : "Use for next start" })
 ] })
 ] })
 ] });
@@ -144424,7 +144441,7 @@ error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", 
 
 var import_jsx_runtime122 = __toESM(require_jsx_runtime());
 function CheckAgainButton({ onCheckAgain, availability, pending, currentRunID, resultRunID }) {
-return /* @__PURE__ */ (0, import_jsx_runtime122.jsx)(Button, { variant: "secondary", availability, busy: pending, onClick: onCheckAgain, children: pending ? "Starting check\u2026" : currentRunID !== void 0 && resultRunID !== void 0 && currentRunID !== resultRunID ? "Check current build" : "Check again" });
+return /* @__PURE__ */ (0, import_jsx_runtime122.jsx)(WorkspaceWriteButton, { variant: "secondary", availability, busy: pending, onClick: onCheckAgain, children: pending ? "Starting check\u2026" : currentRunID !== void 0 && resultRunID !== void 0 && currentRunID !== resultRunID ? "Check current build" : "Check again" });
 }
 function VerificationEvidencePanel({
 address,
@@ -145106,7 +145123,7 @@ onMerge === void 0 ? "Merges the earlier verified result into " : "Merges this r
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("code", { children: review.destination.head_commit.slice(0, 8) }),
 "."
 ] }),
-offer === void 0 || preparingDestination || preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(import_jsx_runtime123.Fragment, { children: [
+offer === void 0 || preparingDestination || preparation.recorded || preparation.needsReload && reviewOpener === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(import_jsx_runtime123.Fragment, { children: [
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
 LinkButton,
@@ -145129,8 +145146,8 @@ children: reviewOpener === void 0 && preparation.message !== void 0 ? "Retry com
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("small", { children: "Merging deploys nothing." })
 ] }),
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)("div", { className: "verdict-decide-actions", children: [
-onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
-previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "secondary", ...mergeControl, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
+onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
+previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(WorkspaceWriteButton, { variant: "secondary", ...mergeControl, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
 ] })
 ]
 }
@@ -145212,7 +145229,7 @@ availability,
 onClose: () => setConfirmPrevious(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(import_jsx_runtime123.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "secondary", onClick: () => setConfirmPrevious(void 0), children: "Cancel" }),
-/* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "primary", ...mergeControl, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => {
 let merge2 = previousReview?.merge;
 setConfirmPrevious(void 0), applyReview(merge2);
 }, children: "Merge verified result" })
@@ -145979,7 +145996,7 @@ children: listLabel
 ] }) }),
 unfinishedFlows.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)("div", { id: flowListID, className: "proposal-agreement-flow-list", hidden: !controls.expanded, children: /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Ledger, { label: "Unfinished flows", children: otherFlows.map((flow) => /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(LedgerRow, { children: flowLink(flow) }, flow.key)) }) })
 ] }), agreeLabel = buildEffect === "update_build" ? "Agree and update build" : buildEffect === "agree_only" ? "Agree to design" : "Agree and build", earlyTitle = buildEffect === "update_build" ? "Update the build without a completed review?" : buildEffect === "agree_only" ? "Agree without a completed review?" : "Start the build without a completed review?", earlyConfirmLabel = buildEffect === "update_build" ? "Update build" : buildEffect === "agree_only" ? "Agree without review" : "Start build", hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: holdFirst ? prominent ? "primary" : "secondary" : "ghost",
 availability,
@@ -145988,7 +146005,7 @@ onClick: onHold,
 children: "Agree for after this build"
 }
 ), preferHold = holdFirst && hold !== null, agree = blocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(Button, { variant: prominent ? "primary" : "secondary", disabled: !0, "aria-describedby": blockerID, children: agreeLabel }) : ready ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary",
 availability,
@@ -145999,7 +146016,7 @@ onClick: () => onAgree(),
 children: pending === "saving" ? "Saving agreement\u2026" : pending === "adding" ? "Adding to build\u2026" : agreeLabel
 }
 ) : reviewing && reviewID !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 availability,
@@ -146016,7 +146033,7 @@ admission.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime126.jsxs)("div", { className: "workspace-actions", children: [
 admission.onRetry === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(WorkspaceLink, { address: admission.link, onNavigate, variant: prominent ? "primary" : "accent", children: admission.label }) : /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 availability: admission.availability,
@@ -146090,7 +146107,7 @@ availability,
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime126.jsxs)(import_jsx_runtime126.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime126.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "secondary",
 availability,
@@ -146623,7 +146640,7 @@ children: "Open Skeptic terminal"
 /* @__PURE__ */ (0, import_jsx_runtime129.jsx)("p", { role: "status", children: "The independent review is incomplete." }),
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime129.jsx)("p", { role: "alert", children: failure2 }),
 /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: secondary ? "secondary" : "primary",
 availability,
@@ -146991,7 +147008,7 @@ footer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime130.js
 draft.check.state === "unchecked" || draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(Button, { variant: "primary", availability: draftAvailability, onClick: (event) => {
 event.currentTarget.closest("dialog")?.querySelector("#".concat(draftDialogID, "-close"))?.focus({ preventScroll: !0 }), openDraft(draft.choice, draft.storage, draft.value);
 }, children: "Check proposal" }) : draft.check.state !== "current" ? null : draft.value.conflict !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(Button, { variant: "primary", onClick: reviewDraftConflict, children: "Review saved answer" }) : /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(
-Button,
+WorkspaceWriteButton,
 {
 variant: "primary",
 availability: draftAvailability,

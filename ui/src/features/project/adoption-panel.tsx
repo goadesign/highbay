@@ -1,7 +1,7 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, useFocusOnRemoval, type ActionAvailability } from "../../ui";
+import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, WorkspaceWriteButton, useFocusOnRemoval, type ActionAvailability } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
@@ -121,9 +121,9 @@ export function DependencyUpdate({
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       {onPrepare === undefined ? null : (
         <div className="adoption-actions">
-          <Button variant="primary" disabled={disabled || starting} onClick={onPrepare}>
+          <WorkspaceWriteButton variant="primary" disabled={disabled || starting} onClick={onPrepare}>
             {starting ? "Preparing update…" : "Prepare dependency update"}
-          </Button>
+          </WorkspaceWriteButton>
         </div>
       )}
     </section>
@@ -253,14 +253,14 @@ export function AdoptionPanel({
         ? `Check commit ${commitShort}`
         : optionalOpeningTest ? "Run tests now" : "Test this commit";
   const baselineAction = canRunBaseline ? (
-    <Button
+    <WorkspaceWriteButton
       variant={primaryBaselineAction ? "primary" : "secondary"}
       disabled={disabled || startingBaseline}
       aria-describedby={baselineNoticeID}
       onClick={() => onRunBaseline(currentCommit)}
     >
       {baselineButtonLabel}
-    </Button>
+    </WorkspaceWriteButton>
   ) : null;
   const failedTests = baseline?.state === "tests_failed" || baseline?.verdict === "tests_failed";
   const openCheckOutput = failedTests || checkDetails !== undefined
@@ -379,14 +379,14 @@ export function AdoptionPanel({
           {retryError !== null ? <p className="workspace-error" role="alert">{retryError}</p> : null}
           <div className="adoption-actions">
             {serviceCheckAction?.onRetry === undefined ? null : (
-              <Button
+              <WorkspaceWriteButton
                 variant="primary"
                 aria-describedby={homeServiceNotice === undefined ? undefined : serviceNoticeID}
                 disabled={disabled || retryStart !== "ready"}
                 onClick={serviceCheckAction.onRetry}
               >
                 {retryStart === "starting" ? "Starting…" : retryDependencies ? "Retry dependency check" : "Retry boundary check"}
-              </Button>
+              </WorkspaceWriteButton>
             )}
             {retryBrief !== undefined && serviceCheckAction?.onNavigate !== undefined ? (
               <WorkspaceLink
@@ -478,13 +478,13 @@ export function AdoptionPanel({
           <div className="adoption-actions">
             {recovery ? openOutput : null}
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
-              <Button
+              <WorkspaceWriteButton
                 variant={recovery && canViewOutput ? "secondary" : "primary"}
                 disabled={disabled || startingRepair || startingBaseline}
                 onClick={() => onStartRepair(currentCommit)}
               >
                 {startingRepair ? "Starting repair…" : "Prepare a fix"}
-              </Button>
+              </WorkspaceWriteButton>
             ) : null}
             {firstCommitTest ? null : baselineAction}
             {checkControls === undefined ? null : (
@@ -500,21 +500,21 @@ export function AdoptionPanel({
             )}
             {recovery || cleanupHeld ? null : openOutput}
             {retryCleanup === undefined || cleanupOpID === undefined ? null : (
-              <Button variant="primary" disabled={disabled || startingBaseline || retryingCleanup}
+              <WorkspaceWriteButton variant="primary" disabled={disabled || startingBaseline || retryingCleanup}
                 aria-describedby={baselineNoticeID} onClick={(event) => {
                   focusBaselineNotice(event);
                   retryCleanup(cleanupOpID);
                 }}>
                 {retryingCleanup ? "Retrying cleanup…" : "Retry cleanup"}
-              </Button>
+              </WorkspaceWriteButton>
             )}
             {rerunnable === undefined ? null : (
-              <Button variant={next === "rerun_baseline" ? "primary" : "secondary"}
+              <WorkspaceWriteButton variant={next === "rerun_baseline" ? "primary" : "secondary"}
                 disabled={disabled || startingBaseline || startingRepair || retryingCleanup}
                 aria-describedby={failedRerunCommit === undefined ? baselineNoticeID : rerunNoticeID}
                 onClick={(event) => { if (cleanupHeld) focusBaselineNotice(event); onRerunBaseline(rerunnable.op_id); }}>
                 {startingBaseline ? "Starting check…" : cleanupHeld ? "Run a fresh check" : "Rerun tests"}
-              </Button>
+              </WorkspaceWriteButton>
             )}
             {cleanupHeld ? openOutput : null}
             {next === "resolve_findings" ? (
