@@ -806,7 +806,7 @@ function copyUpdateEffect(
     case "busy":
       return "Git or Highbay is using this copy. Check again after that operation ends.";
     case "git_index_locked":
-      return "A Git index lock is blocking this working copy. Let any running Git command finish, then check again. If no Git command is running, inspect the checkout’s lock before trying again.";
+      return "Git, another tool or Highbay is changing this working copy’s index. Wait for it to finish, then check again. If the lock stays, find which program created it and confirm that its work has ended before you remove it.";
     case "evidence_missing":
       return "Save any files and staged changes you want to keep outside this working copy. The entire copy must agree with its recorded branch before Highbay can use it again.";
   }

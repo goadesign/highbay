@@ -845,7 +845,9 @@ func (r *reportChecker) couldNotRun(err error, deadline time.Time, failed string
 	case errors.As(err, &lockErr):
 		reason = failed + ": Git's index is locked."
 		step = fmt.Sprintf(
-			"If no Git command is running in the test writer's working copy, delete %s; then ask the test writer to report again.",
+			"A Git command, another tool or Highbay may be changing the test writer's working copy. Wait for "+
+				"it to finish, then ask the test writer to report again. If %s stays, find which program "+
+				"created it and confirm that its work has ended before you remove the file.",
 			lockErr.Path,
 		)
 	default:

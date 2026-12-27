@@ -29156,7 +29156,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
 
     // 13. Held and moved states preserve uncertainty and explain what the owner can check without recommending deletion.
     for (const [status, expected, forbidden] of [
-      ["git_index_locked", "inspect the checkout’s lock", "rm "],
+      ["git_index_locked", "find which program created it", "no Git command is running"],
       ["staged_state_unusable", "clean Git index", "Git registration"],
       ["copy_replaced", "using Git if it is a linked working copy you own", "Git registration"],
       ["registration_changed", "move it aside with Git without removing its setup", "Git registration"],

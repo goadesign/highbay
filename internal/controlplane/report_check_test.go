@@ -1784,7 +1784,9 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, "Highbay could not record the accepted tests: Git's index is locked.", failed.Reason)
 		assert.Equal(t,
-			fmt.Sprintf("If no Git command is running in the test writer's working copy, delete %s; then ask the test writer to report again.", lockFile),
+			fmt.Sprintf("A Git command, another tool or Highbay may be changing the test writer's working copy. "+
+				"Wait for it to finish, then ask the test writer to report again. If %s stays, find which "+
+				"program created it and confirm that its work has ended before you remove the file.", lockFile),
 			failed.Step,
 		)
 	})
