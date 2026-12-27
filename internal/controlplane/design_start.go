@@ -8,6 +8,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -50,7 +51,7 @@ func (c *ControlPlane) currentDraftWorkspace(ctx context.Context) (draftWorkspac
 // inspects the checkout and returns it once setup is finished and a saved
 // request's Start covers it (startCoversCheckout): the draft then reads the
 // project at checkout.Commit rather than reading HEAD again. Otherwise it
-// refuses with the step that lets the draft continue. The result is a
+// refuses with the Architect's next step (draftNotStarted). The result is a
 // snapshot: a later Start or a move of the checkout can change the answer,
 // so the draft records the commit it read. The caller holds none of the
 // workspace, draft and card locks.
@@ -74,20 +75,46 @@ func (c *ControlPlane) requireDraftCheckout(
 	if err != nil || reading.adoption == nil {
 		return adoptionTarget{}, false, err
 	}
-	if !adoptionReady(reading.adoption) {
-		return adoptionTarget{}, false, adoptionNotReady()
+	ready := adoptionReady(reading.adoption)
+	if ready {
+		covered, err := c.startCoversCheckout(reading.checkout)
+		if err != nil {
+			return adoptionTarget{}, false, err
+		}
+		if covered {
+			return reading.checkout, true, nil
+		}
 	}
-	covered, err := c.startCoversCheckout(reading.checkout)
+	return adoptionTarget{}, false, c.draftNotStarted(ready)
+}
+
+// draftNotStarted is the draft operations' refusal before a first-use
+// checkout's project checks pass under a saved request's Start (ready says
+// they passed). Only the Architect calls those operations, and the person
+// owns the Start and setup, so the refusal names the Architect's own next
+// step. With a saved request, get_brief reports what that change waits for,
+// and reading it records that the Architect was told to wait, so Highbay
+// tells the Architect when the change can continue. With none, the person
+// has a request to start first. The caller holds the card lock.
+func (c *ControlPlane) draftNotStarted(ready bool) error {
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
 	if err != nil {
-		return adoptionTarget{}, false, err
+		return err
 	}
-	if !covered {
-		return adoptionTarget{}, false, genhighbay.MakeUnprocessable(errors.New(
-			"design has not started on this commit: the person starts the request, or a migration, on this " +
+	if len(briefs.pending) == 0 {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"design has not started on this commit: the person starts a request, or a migration, on this " +
 				"commit in Highbay. Until then, plan from the committed files",
 		))
 	}
-	return reading.checkout, true, nil
+	reason := "its project checks have not passed"
+	if ready {
+		reason = "the person has not started a request, or a migration, on it"
+	}
+	return genhighbay.MakeUnprocessable(fmt.Errorf(
+		"design has not started on this commit: %s. Call get_brief for the change you are designing "+
+			"and follow its next_action", reason,
+	))
 }
 
 // startCoversCheckout reports whether a saved request's Start covers

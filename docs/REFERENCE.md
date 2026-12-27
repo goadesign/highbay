@@ -4105,7 +4105,12 @@ project's Goa package, module manifests and embedded files from the commit the
 person started. A proposal, or a revision with a new draft, also needs the
 person's Start of that request on that commit; another request's Start does
 not cover it. Until then both return
-`unprocessable` ("design has not started on this commit"), and the Architect
+`unprocessable` ("design has not started on this commit") with the reason:
+the commit's project checks have not passed, or nobody started a request on
+it. When a saved request exists, the error tells the Architect to call
+[`get_brief`](#get_brief) for the change it is designing and follow its
+`next_action`, which names what the change waits for; Highbay then tells the
+Architect when the change can continue. With no saved request, the Architect
 plans from the committed files. When the person starts a request on a new
 commit, `refresh_story` returns `conflict` for a draft made from the earlier
 commit; `update_draft` brings the draft to the new one.

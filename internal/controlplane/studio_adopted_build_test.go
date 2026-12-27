@@ -435,7 +435,8 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	productionBuildGit(t, repo, "mv", "--", entry, movedDir+"/design.go")
 	productionBuildGit(t, repo, "commit", "-m", "Move the API after Start")
 	_, err = cp.RefreshStory(guide)
-	assertRefusalSays(t, err, "unprocessable", "finish repository setup in Discover")
+	assertRefusalSays(t, err, "unprocessable",
+		"its project checks have not passed. Call get_brief for the change you are designing")
 	assert.NoDirExists(t, filepath.Join(repo, draftFolderName))
 	productionBuildGit(t, repo, "switch", branch)
 

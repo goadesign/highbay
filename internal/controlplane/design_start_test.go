@@ -92,7 +92,10 @@ func TestFirstUseDraftWaitsForAStartOnTheCheckout(t *testing.T) {
 			[2]any{next.Actor, next.Action.Kind()}, msg)
 	}
 
-	// Nothing runs the committed design before the person's Start.
+	// Nothing runs the committed design before the person's Start. With no
+	// saved request, the Architect plans from the committed files.
+	_, err := cp.UpdateDraft(guide)
+	assertRefusalSays(t, err, "unprocessable", "the person starts a request, or a migration, on this commit")
 	begin := &genhighbay.BeginChangePayload{Brief: "Add an order report."}
 	for _, call := range []string{"begin", "replay"} {
 		begun, err := cp.BeginChange(guide, begin)
@@ -104,10 +107,14 @@ func TestFirstUseDraftWaitsForAStartOnTheCheckout(t *testing.T) {
 	planned, err := cp.RecordBriefOutcomes(guide, healthOutcomes(begun.ChangeID))
 	require.NoError(t, err, "planning needs no evaluation")
 	waitsForStart(planned.NextAction, "planned")
+	// With a saved request, the refusal sends the Architect to the change's
+	// own next step.
+	const waitsForTheChange = "the person has not started a request, or a migration, on it. " +
+		"Call get_brief for the change you are designing and follow its next_action"
 	_, err = cp.UpdateDraft(guide)
-	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit")
+	assertRefusalSays(t, err, "unprocessable", waitsForTheChange)
 	_, err = cp.RefreshStory(guide)
-	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit")
+	assertRefusalSays(t, err, "unprocessable", waitsForTheChange)
 	assert.Empty(t, architectNotices(), "nothing tells the Architect before the Start")
 
 	// The person's Start of that same request tells the Architect once and
