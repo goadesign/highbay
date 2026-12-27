@@ -19485,7 +19485,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     role: "skeptic", handle: "skeptic-1", state: "unknown", attention: "none", assignment: "unread",
     has_terminal: false, terminal_managed: false, availability: "unknown",
   };
-  const unconfirmedMsg = "Highbay cannot confirm that the Skeptic stopped. Reconnect the existing session to Project channel if it is available.";
+  const unconfirmedMsg = "Highbay cannot confirm that the Skeptic stopped. Reconnect the existing Skeptic to Project channel. If you know it exited and left an unused shell, close that terminal in Herdr and retry.";
   nextStartResult = { ok: false, kind: "server", status: 409, message: unconfirmedMsg };
   refreshedRoles = [unknownSkeptic];
   await conflictCtrl.startModelRole("skeptic");
