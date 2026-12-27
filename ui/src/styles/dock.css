@@ -4,7 +4,7 @@
 }
 
 #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
-  --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
+  --stage-avail-h: calc(100cqb - var(--workspace-dock-h));
 }
 
 .ui-dock {
@@ -15,10 +15,10 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  /* Size the dock's limits from the workspace container below any global
-     notices, using the same topbar and 48px stage constraints as tokens.css. */
+  /* Size the dock's limits from the workspace container below the sticky top
+     region, preserving the 48px stage floor. */
   --dock-default-height: min(300px, 60cqb);
-  --dock-maximum: min(75cqb, calc(100cqb - var(--topbar-h) - 48px));
+  --dock-maximum: min(75cqb, calc(100cqb - 48px));
   /* Every tab and a terminal share one normal height: the default, or the
      height Project channel needs below the stage (dock.tsx) when that is
      taller, so switching tabs never moves the panel. */
@@ -77,7 +77,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
   scrollbar-gutter: auto;
 }
 
-#highbay-workspace-view:has(> .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) > .workspace-bar {
+#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar {
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -85,7 +85,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
 .ui-dock[data-expanded="true"] {
   position: absolute;
-  inset: var(--topbar-h) 0 0;
+  inset: 0;
   z-index: 24;
   block-size: auto;
   min-block-size: 0;
@@ -145,7 +145,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
     scrollbar-gutter: auto;
   }
 
-  #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > .workspace-bar {
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar {
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -169,7 +169,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
     position: absolute;
-    inset-block: var(--topbar-h) 0;
+    inset-block: 0;
     inset-inline: auto 0;
     z-index: 24;
     inline-size: var(--dock-width);
@@ -453,7 +453,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
      match the opening height the panel records, so switching tabs never
      moves it. */
   .ui-dock[data-state="open"] {
-    max-block-size: calc(100cqb - var(--topbar-h));
+    max-block-size: 100cqb;
   }
 
   .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72cqb, 1px); }
@@ -467,10 +467,15 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
   .ui-dock[data-state="open"][data-terminal] {
     position: fixed;
     inset: 0;
-    z-index: 25;
+    z-index: 33;
     block-size: 100dvh;
     min-block-size: 0;
     max-block-size: none;
+  }
+
+  #highbay-workspace-root:has(#highbay-workspace-notices:not(:empty)) .ui-dock[data-state="open"][data-terminal] {
+    inset-block-start: var(--topbar-h);
+    block-size: calc(100dvh - var(--topbar-h));
   }
 
   .ui-dock[data-tab="activity"] .ui-dock-grip,

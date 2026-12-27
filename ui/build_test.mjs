@@ -22453,6 +22453,67 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         assert.equal(barDisconnected, true, "WorkspaceBar disconnects ResizeObserver on unmount");
         assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "",
           "WorkspaceBar removes inline --topbar-h on unmount");
+
+        // When the app shell measures #highbay-workspace-top via observeTopbarHeight,
+        // WorkspaceBar(measureHeight=false) adds no second ResizeObserver.
+        const { observeTopbarHeight } = bundleModule("src/workspace-page-events.ts");
+        const { WorkspaceNotices } = bundleModule("src/workspace-overlays.tsx");
+        const { SignedOutView } = bundleModule("src/features/project/session-view.tsx");
+        let observerCount = 0;
+        let topHeight = 0;
+        let topCb;
+        let topDisconnected = false;
+        dom.window.ResizeObserver = class {
+          constructor(cb) { observerCount++; topCb = cb; }
+          observe() {}
+          disconnect() { topDisconnected = true; }
+        };
+        const topEl = dom.window.document.createElement("div");
+        topEl.id = "highbay-workspace-top";
+        Object.defineProperty(topEl, "offsetHeight", { configurable: true, get: () => topHeight });
+        dom.window.document.body.appendChild(topEl);
+        const stopTop = observeTopbarHeight(topEl);
+        const topRoot = createRoot(barHost);
+        try {
+          assert.equal(observerCount, 1, "observeTopbarHeight creates one ResizeObserver");
+          assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "0px",
+            "empty top shell publishes 0px before bar or notices appear");
+          React.act(() => {
+            topRoot.render(React.createElement(WorkspaceBar, {
+              project: "Orders", disconnected: false, address: { kind: "project" }, measureHeight: false,
+              onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
+            }));
+          });
+          assert.equal(observerCount, 1, "WorkspaceBar with measureHeight=false registers no second observer");
+          topHeight = 56;
+          topCb?.();
+          assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "56px");
+          topHeight = 88;
+          topCb?.();
+          assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "88px",
+            "top shell publishes combined bar and notice height onto --topbar-h");
+          topHeight = 56;
+          topCb?.();
+          assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "56px",
+            "top shell shrinks --topbar-h when notice clears");
+          React.act(() => { topRoot.unmount(); });
+        } finally {
+          stopTop();
+          topEl.remove();
+        }
+        assert.equal(topDisconnected, true, "observeTopbarHeight disconnects its observer");
+        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "");
+        const { renderToStaticMarkup } = uiRequire("react-dom/server");
+        const reconnectHtml = renderToStaticMarkup(React.createElement(WorkspaceNotices, {
+          sessionStatus: "active", unsavedLines: [], fileNames: [], readError: {},
+          openFailed: false, replacementLinkRejected: false, onOpenOtherProject: () => {},
+          onStayOnPage: () => {}, updateStatus: null, updateProgress: null, uiBuildChanged: false,
+          selectedFileNames: [], disabled: true, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {}, onReloadPage: () => {},
+        }));
+        assert.match(reconnectHtml, /class="recovery-banner" data-tone="reconnecting" role="status"/);
+        assert.match(reconnectHtml, /Reconnecting to the Highbay server…[\s\S]*Actions are paused until the page catches up\./);
+        const signedOutNoBar = renderToStaticMarkup(React.createElement(SignedOutView, { reason: "no-link", message: "", showBar: false }));
+        assert.equal(signedOutNoBar.includes('class="workspace-bar"'), false, "SignedOutView omits inline bar when portal owns it");
       } finally {
         if (origOffsetHeight) Object.defineProperty(dom.window.HTMLElement.prototype, "offsetHeight", origOffsetHeight);
         barHost.remove();

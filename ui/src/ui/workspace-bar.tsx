@@ -30,6 +30,9 @@ export interface WorkspaceBarProps {
   buildAddress?: WorkspaceAddress;
   pauseBuild?: { state: BuildRunActionState; run: () => void };
   pausedBuild?: WorkspaceAddress;
+  // measureHeight defaults to true for standalone renders; when the app wraps
+  // the bar and global notices in one sticky top shell, the shell measures both.
+  measureHeight?: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onNewChange: () => void;
   onSupport: () => void;
@@ -42,7 +45,7 @@ export interface WorkspaceBarProps {
 export function WorkspaceBar({
   project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
-  pauseBuild, pausedBuild,
+  pauseBuild, pausedBuild, measureHeight = true,
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const barRef = useRef<HTMLElement>(null);
@@ -51,9 +54,9 @@ export function WorkspaceBar({
   const recoverPauseFocus = useFocusOnRemoval(pausedBuildLink);
   const pausing = pauseBuild?.state === "pausing";
   const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
-  // Publish the measured top-bar height on :root so phone sheets, docks, and
-  // scroll anchors stay flush below the bar whenever narrow widths wrap it.
+  // Publish the measured top-bar height on :root when rendered standalone.
   useLayoutEffect(() => {
+    if (!measureHeight) return;
     const element = barRef.current;
     if (element === null) return;
     const root = element.ownerDocument.documentElement;
@@ -70,7 +73,7 @@ export function WorkspaceBar({
       observer?.disconnect();
       root.style.removeProperty("--topbar-h");
     };
-  }, []);
+  }, [measureHeight]);
   return (
     <header ref={barRef} className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">

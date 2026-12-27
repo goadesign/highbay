@@ -308,6 +308,19 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
 .recovery-notice { border-radius: var(--r-md); }
 .recovery-error { background: var(--danger-soft); color: var(--danger); }
 .recovery-banner { padding-inline: clamp(16px, 5vw, 72px); }
+.recovery-banner[data-tone="reconnecting"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s3);
+  padding: 6px var(--s6);
+  font-size: 13px;
+  line-height: 1.4;
+  border-block-end: 1px solid var(--warning);
+}
+@media (max-width: 680px) {
+  .recovery-banner[data-tone="reconnecting"] { padding-inline: 12px; }
+}
 .workspace-reopen { max-inline-size: 64ch; }
 .workspace-reopen code { white-space: nowrap; }
 .recovery-draft { margin: var(--s3) auto; width: min(100%, 700px); }

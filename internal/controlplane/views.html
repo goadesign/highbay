@@ -827,20 +827,40 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     block-size: 100dvh;
     overflow: hidden;
   }
-  #highbay-workspace-view[hidden] {
+  #highbay-workspace-view[hidden],
+  #highbay-workspace-bar:empty,
+  #highbay-workspace-notices:empty {
     display: none !important;
   }
-  #highbay-workspace-notices:empty {
-    display: none;
+  #highbay-workspace-top {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 32;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    background: var(--surface);
+  }
+  #highbay-workspace-bar {
+    flex: 0 0 auto;
   }
   #highbay-workspace-notices {
-    flex: 0 0 auto;
-    padding: .35rem 1rem 0;
-  }
-  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-notices {
     flex: 0 1 auto;
     min-block-size: 0;
+    max-block-size: 45dvh;
     overflow-y: auto;
+    padding: 0;
+  }
+  #highbay-workspace-notices:has(> :not(.recovery-banner[data-tone=reconnecting])) {
+    padding: .35rem 1rem 0;
+  }
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-top {
+    flex: 0 1 auto;
+    min-block-size: 0;
+  }
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) #highbay-workspace-notices {
+    max-block-size: none;
   }
   #highbay-workspace-view {
     display: flex;
@@ -2089,7 +2109,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --sticky-top: 0px;
   }
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > main {
-    --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
+    --stage-avail-h: calc(100cqb - var(--workspace-dock-h));
   }
   .ui-dock {
     position: relative;
@@ -2097,7 +2117,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: flex;
     flex-direction: column;
     --dock-default-height: min(300px, 60cqb);
-    --dock-maximum: min(75cqb, calc(100cqb - var(--topbar-h) - 48px));
+    --dock-maximum: min(75cqb, calc(100cqb - 48px) );
     --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
     block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
     min-block-size: 0;
@@ -2128,14 +2148,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow: hidden;
     scrollbar-gutter: auto;
   }
-  #highbay-workspace-view:has(> .ui-dock[data-state=open][data-expanded=true]:not([hidden])) > .workspace-bar {
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open][data-expanded=true]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar {
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
   .ui-dock[data-expanded=true] {
     position: absolute;
-    inset: var(--topbar-h) 0 0;
+    inset: 0;
     z-index: 24;
     block-size: auto;
     min-block-size: 0;
@@ -2175,7 +2195,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       overflow: hidden;
       scrollbar-gutter: auto;
     }
-    #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > .workspace-bar {
+    #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-top > #highbay-workspace-bar {
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-gutter: stable;
@@ -2192,7 +2212,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: absolute;
-      inset-block: var(--topbar-h) 0;
+      inset-block: 0;
       inset-inline: auto 0;
       z-index: 24;
       inline-size: var(--dock-width);
@@ -2455,7 +2475,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       --dock-place: sheet;
     }
     .ui-dock[data-state=open] {
-      max-block-size: calc(100cqb - var(--topbar-h));
+      max-block-size: 100cqb;
     }
     .ui-dock[data-tab=channel] {
       --dock-default-height: round(down, 72cqb, 1px);
@@ -2468,10 +2488,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .ui-dock[data-state=open][data-terminal] {
       position: fixed;
       inset: 0;
-      z-index: 25;
+      z-index: 33;
       block-size: 100dvh;
       min-block-size: 0;
       max-block-size: none;
+    }
+    #highbay-workspace-root:has(#highbay-workspace-notices:not(:empty)) .ui-dock[data-state=open][data-terminal] {
+      inset-block-start: var(--topbar-h);
+      block-size: calc(100dvh - var(--topbar-h));
     }
     .ui-dock[data-tab=activity] .ui-dock-grip,
     .ui-dock[data-terminal] .ui-dock-header,
@@ -2690,16 +2714,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: none;
     padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
   }
-  #highbay-workspace-view > :is(.workspace-bar, .change-header, .project-header-band, .recovery-banner) {
+  #highbay-workspace-view > :is(.change-header, .project-header-band, .recovery-banner) {
     flex: none;
   }
-  #highbay-workspace-view > .workspace-bar {
-    margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
-  }
   .workspace-bar {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 20;
     min-height: var(--topbar-min-h);
     display: flex;
     align-items: center;
@@ -3276,7 +3294,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) {
     flex: 1 1 0;
-    min-block-size: min(100%, calc(var(--topbar-h) + var(--dock-resize-minimum) + 48px));
+    min-block-size: min(100%, calc(var(--dock-resize-minimum) + 48px));
     container: workspace / size;
     overflow: hidden;
   }
@@ -9516,6 +9534,21 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .recovery-banner {
     padding-inline: clamp(16px, 5vw, 72px);
   }
+  .recovery-banner[data-tone=reconnecting] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--s3);
+    padding: 6px var(--s6);
+    font-size: 13px;
+    line-height: 1.4;
+    border-block-end: 1px solid var(--warning);
+  }
+  @media (max-width: 680px) {
+    .recovery-banner[data-tone=reconnecting] {
+      padding-inline: 12px;
+    }
+  }
   .workspace-reopen {
     max-inline-size: 64ch;
   }
@@ -13492,7 +13525,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   <div id="highbay-workspace-root" data-session="starting">
     <a id="highbay-skip-link" class="highbay-skip-link" href="#highbay-workspace-view">Skip to the current stage</a>
     <p id="highbay-workspace-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
-    <div id="highbay-workspace-notices"></div>
+    <div id="highbay-workspace-top">
+      <div id="highbay-workspace-bar"></div>
+      <div id="highbay-workspace-notices"></div>
+    </div>
     <div id="highbay-workspace-view" data-stage="starting" tabindex="-1"></div>
   </div>
   <script>
@@ -13529,247 +13565,6 @@ mod
 ));
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key != "symbol" ? key + "" : key, value), __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
 var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj)), __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value), __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
-
-var require_scheduler_production = __commonJS({
-"node_modules/scheduler/cjs/scheduler.production.js"(exports) {
-"use strict";
-/**
-* @license React
-* scheduler.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-function push(heap, node2) {
-var index2 = heap.length;
-heap.push(node2);
-a: for (; 0 < index2; ) {
-var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
-if (0 < compare(parent, node2))
-heap[parentIndex] = node2, heap[index2] = parent, index2 = parentIndex;
-else break a;
-}
-}
-function peek(heap) {
-return heap.length === 0 ? null : heap[0];
-}
-function pop(heap) {
-if (heap.length === 0) return null;
-var first = heap[0], last = heap.pop();
-if (last !== first) {
-heap[0] = last;
-a: for (var index2 = 0, length = heap.length, halfLength = length >>> 1; index2 < halfLength; ) {
-var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
-if (0 > compare(left, last))
-rightIndex < length && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last, index2 = leftIndex);
-else if (rightIndex < length && 0 > compare(right, last))
-heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex;
-else break a;
-}
-}
-return first;
-}
-function compare(a2, b3) {
-var diff = a2.sortIndex - b3.sortIndex;
-return diff !== 0 ? diff : a2.id - b3.id;
-}
-exports.unstable_now = void 0;
-typeof performance == "object" && typeof performance.now == "function" ? (localPerformance = performance, exports.unstable_now = function() {
-return localPerformance.now();
-}) : (localDate = Date, initialTime = localDate.now(), exports.unstable_now = function() {
-return localDate.now() - initialTime;
-});
-var localPerformance, localDate, initialTime, taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = !1, isHostCallbackScheduled = !1, isHostTimeoutScheduled = !1, needsPaint = !1, localSetTimeout = typeof setTimeout == "function" ? setTimeout : null, localClearTimeout = typeof clearTimeout == "function" ? clearTimeout : null, localSetImmediate = typeof setImmediate < "u" ? setImmediate : null;
-function advanceTimers(currentTime) {
-for (var timer = peek(timerQueue); timer !== null; ) {
-if (timer.callback === null) pop(timerQueue);
-else if (timer.startTime <= currentTime)
-pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
-else break;
-timer = peek(timerQueue);
-}
-}
-function handleTimeout(currentTime) {
-if (isHostTimeoutScheduled = !1, advanceTimers(currentTime), !isHostCallbackScheduled)
-if (peek(taskQueue) !== null)
-isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
-else {
-var firstTimer = peek(timerQueue);
-firstTimer !== null && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
-}
-}
-var isMessageLoopRunning = !1, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
-function shouldYieldToHost() {
-return needsPaint ? !0 : !(exports.unstable_now() - startTime < frameInterval);
-}
-function performWorkUntilDeadline() {
-if (needsPaint = !1, isMessageLoopRunning) {
-var currentTime = exports.unstable_now();
-startTime = currentTime;
-var hasMoreWork = !0;
-try {
-a: {
-isHostCallbackScheduled = !1, isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1), isPerformingWork = !0;
-var previousPriorityLevel = currentPriorityLevel;
-try {
-b: {
-for (advanceTimers(currentTime), currentTask = peek(taskQueue); currentTask !== null && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
-var callback = currentTask.callback;
-if (typeof callback == "function") {
-currentTask.callback = null, currentPriorityLevel = currentTask.priorityLevel;
-var continuationCallback = callback(
-currentTask.expirationTime <= currentTime
-);
-if (currentTime = exports.unstable_now(), typeof continuationCallback == "function") {
-currentTask.callback = continuationCallback, advanceTimers(currentTime), hasMoreWork = !0;
-break b;
-}
-currentTask === peek(taskQueue) && pop(taskQueue), advanceTimers(currentTime);
-} else pop(taskQueue);
-currentTask = peek(taskQueue);
-}
-if (currentTask !== null) hasMoreWork = !0;
-else {
-var firstTimer = peek(timerQueue);
-firstTimer !== null && requestHostTimeout(
-handleTimeout,
-firstTimer.startTime - currentTime
-), hasMoreWork = !1;
-}
-}
-break a;
-} finally {
-currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
-}
-hasMoreWork = void 0;
-}
-} finally {
-hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
-}
-}
-}
-var schedulePerformWorkUntilDeadline;
-typeof localSetImmediate == "function" ? schedulePerformWorkUntilDeadline = function() {
-localSetImmediate(performWorkUntilDeadline);
-} : typeof MessageChannel < "u" ? (channel = new MessageChannel(), port = channel.port2, channel.port1.onmessage = performWorkUntilDeadline, schedulePerformWorkUntilDeadline = function() {
-port.postMessage(null);
-}) : schedulePerformWorkUntilDeadline = function() {
-localSetTimeout(performWorkUntilDeadline, 0);
-};
-var channel, port;
-function requestHostTimeout(callback, ms2) {
-taskTimeoutID = localSetTimeout(function() {
-callback(exports.unstable_now());
-}, ms2);
-}
-exports.unstable_IdlePriority = 5;
-exports.unstable_ImmediatePriority = 1;
-exports.unstable_LowPriority = 4;
-exports.unstable_NormalPriority = 3;
-exports.unstable_Profiling = null;
-exports.unstable_UserBlockingPriority = 2;
-exports.unstable_cancelCallback = function(task) {
-task.callback = null;
-};
-exports.unstable_forceFrameRate = function(fps) {
-0 > fps || 125 < fps ? console.error(
-"forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
-) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
-};
-exports.unstable_getCurrentPriorityLevel = function() {
-return currentPriorityLevel;
-};
-exports.unstable_next = function(eventHandler) {
-switch (currentPriorityLevel) {
-case 1:
-case 2:
-case 3:
-var priorityLevel = 3;
-break;
-default:
-priorityLevel = currentPriorityLevel;
-}
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = priorityLevel;
-try {
-return eventHandler();
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-exports.unstable_requestPaint = function() {
-needsPaint = !0;
-};
-exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
-switch (priorityLevel) {
-case 1:
-case 2:
-case 3:
-case 4:
-case 5:
-break;
-default:
-priorityLevel = 3;
-}
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = priorityLevel;
-try {
-return eventHandler();
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
-var currentTime = exports.unstable_now();
-switch (typeof options == "object" && options !== null ? (options = options.delay, options = typeof options == "number" && 0 < options ? currentTime + options : currentTime) : options = currentTime, priorityLevel) {
-case 1:
-var timeout = -1;
-break;
-case 2:
-timeout = 250;
-break;
-case 5:
-timeout = 1073741823;
-break;
-case 4:
-timeout = 1e4;
-break;
-default:
-timeout = 5e3;
-}
-return timeout = options + timeout, priorityLevel = {
-id: taskIdCounter++,
-callback,
-priorityLevel,
-startTime: options,
-expirationTime: timeout,
-sortIndex: -1
-}, options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), peek(taskQueue) === null && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline()))), priorityLevel;
-};
-exports.unstable_shouldYield = shouldYieldToHost;
-exports.unstable_wrapCallback = function(callback) {
-var parentPriorityLevel = currentPriorityLevel;
-return function() {
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = parentPriorityLevel;
-try {
-return callback.apply(this, arguments);
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-};
-}
-});
-
-var require_scheduler = __commonJS({
-"node_modules/scheduler/index.js"(exports, module) {
-"use strict";
-module.exports = require_scheduler_production();
-}
-});
 
 var require_react_production = __commonJS({
 "node_modules/react/cjs/react.production.js"(exports) {
@@ -14365,6 +14160,247 @@ console.error(err);
 }
 }
 checkDCE(), module.exports = require_react_dom_production();
+}
+});
+
+var require_scheduler_production = __commonJS({
+"node_modules/scheduler/cjs/scheduler.production.js"(exports) {
+"use strict";
+/**
+* @license React
+* scheduler.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+function push(heap, node2) {
+var index2 = heap.length;
+heap.push(node2);
+a: for (; 0 < index2; ) {
+var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
+if (0 < compare(parent, node2))
+heap[parentIndex] = node2, heap[index2] = parent, index2 = parentIndex;
+else break a;
+}
+}
+function peek(heap) {
+return heap.length === 0 ? null : heap[0];
+}
+function pop(heap) {
+if (heap.length === 0) return null;
+var first = heap[0], last = heap.pop();
+if (last !== first) {
+heap[0] = last;
+a: for (var index2 = 0, length = heap.length, halfLength = length >>> 1; index2 < halfLength; ) {
+var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
+if (0 > compare(left, last))
+rightIndex < length && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last, index2 = leftIndex);
+else if (rightIndex < length && 0 > compare(right, last))
+heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex;
+else break a;
+}
+}
+return first;
+}
+function compare(a2, b3) {
+var diff = a2.sortIndex - b3.sortIndex;
+return diff !== 0 ? diff : a2.id - b3.id;
+}
+exports.unstable_now = void 0;
+typeof performance == "object" && typeof performance.now == "function" ? (localPerformance = performance, exports.unstable_now = function() {
+return localPerformance.now();
+}) : (localDate = Date, initialTime = localDate.now(), exports.unstable_now = function() {
+return localDate.now() - initialTime;
+});
+var localPerformance, localDate, initialTime, taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = !1, isHostCallbackScheduled = !1, isHostTimeoutScheduled = !1, needsPaint = !1, localSetTimeout = typeof setTimeout == "function" ? setTimeout : null, localClearTimeout = typeof clearTimeout == "function" ? clearTimeout : null, localSetImmediate = typeof setImmediate < "u" ? setImmediate : null;
+function advanceTimers(currentTime) {
+for (var timer = peek(timerQueue); timer !== null; ) {
+if (timer.callback === null) pop(timerQueue);
+else if (timer.startTime <= currentTime)
+pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
+else break;
+timer = peek(timerQueue);
+}
+}
+function handleTimeout(currentTime) {
+if (isHostTimeoutScheduled = !1, advanceTimers(currentTime), !isHostCallbackScheduled)
+if (peek(taskQueue) !== null)
+isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
+else {
+var firstTimer = peek(timerQueue);
+firstTimer !== null && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
+}
+}
+var isMessageLoopRunning = !1, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
+function shouldYieldToHost() {
+return needsPaint ? !0 : !(exports.unstable_now() - startTime < frameInterval);
+}
+function performWorkUntilDeadline() {
+if (needsPaint = !1, isMessageLoopRunning) {
+var currentTime = exports.unstable_now();
+startTime = currentTime;
+var hasMoreWork = !0;
+try {
+a: {
+isHostCallbackScheduled = !1, isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1), isPerformingWork = !0;
+var previousPriorityLevel = currentPriorityLevel;
+try {
+b: {
+for (advanceTimers(currentTime), currentTask = peek(taskQueue); currentTask !== null && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
+var callback = currentTask.callback;
+if (typeof callback == "function") {
+currentTask.callback = null, currentPriorityLevel = currentTask.priorityLevel;
+var continuationCallback = callback(
+currentTask.expirationTime <= currentTime
+);
+if (currentTime = exports.unstable_now(), typeof continuationCallback == "function") {
+currentTask.callback = continuationCallback, advanceTimers(currentTime), hasMoreWork = !0;
+break b;
+}
+currentTask === peek(taskQueue) && pop(taskQueue), advanceTimers(currentTime);
+} else pop(taskQueue);
+currentTask = peek(taskQueue);
+}
+if (currentTask !== null) hasMoreWork = !0;
+else {
+var firstTimer = peek(timerQueue);
+firstTimer !== null && requestHostTimeout(
+handleTimeout,
+firstTimer.startTime - currentTime
+), hasMoreWork = !1;
+}
+}
+break a;
+} finally {
+currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
+}
+hasMoreWork = void 0;
+}
+} finally {
+hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
+}
+}
+}
+var schedulePerformWorkUntilDeadline;
+typeof localSetImmediate == "function" ? schedulePerformWorkUntilDeadline = function() {
+localSetImmediate(performWorkUntilDeadline);
+} : typeof MessageChannel < "u" ? (channel = new MessageChannel(), port = channel.port2, channel.port1.onmessage = performWorkUntilDeadline, schedulePerformWorkUntilDeadline = function() {
+port.postMessage(null);
+}) : schedulePerformWorkUntilDeadline = function() {
+localSetTimeout(performWorkUntilDeadline, 0);
+};
+var channel, port;
+function requestHostTimeout(callback, ms2) {
+taskTimeoutID = localSetTimeout(function() {
+callback(exports.unstable_now());
+}, ms2);
+}
+exports.unstable_IdlePriority = 5;
+exports.unstable_ImmediatePriority = 1;
+exports.unstable_LowPriority = 4;
+exports.unstable_NormalPriority = 3;
+exports.unstable_Profiling = null;
+exports.unstable_UserBlockingPriority = 2;
+exports.unstable_cancelCallback = function(task) {
+task.callback = null;
+};
+exports.unstable_forceFrameRate = function(fps) {
+0 > fps || 125 < fps ? console.error(
+"forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
+) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
+};
+exports.unstable_getCurrentPriorityLevel = function() {
+return currentPriorityLevel;
+};
+exports.unstable_next = function(eventHandler) {
+switch (currentPriorityLevel) {
+case 1:
+case 2:
+case 3:
+var priorityLevel = 3;
+break;
+default:
+priorityLevel = currentPriorityLevel;
+}
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = priorityLevel;
+try {
+return eventHandler();
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+exports.unstable_requestPaint = function() {
+needsPaint = !0;
+};
+exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
+switch (priorityLevel) {
+case 1:
+case 2:
+case 3:
+case 4:
+case 5:
+break;
+default:
+priorityLevel = 3;
+}
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = priorityLevel;
+try {
+return eventHandler();
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
+var currentTime = exports.unstable_now();
+switch (typeof options == "object" && options !== null ? (options = options.delay, options = typeof options == "number" && 0 < options ? currentTime + options : currentTime) : options = currentTime, priorityLevel) {
+case 1:
+var timeout = -1;
+break;
+case 2:
+timeout = 250;
+break;
+case 5:
+timeout = 1073741823;
+break;
+case 4:
+timeout = 1e4;
+break;
+default:
+timeout = 5e3;
+}
+return timeout = options + timeout, priorityLevel = {
+id: taskIdCounter++,
+callback,
+priorityLevel,
+startTime: options,
+expirationTime: timeout,
+sortIndex: -1
+}, options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), peek(taskQueue) === null && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline()))), priorityLevel;
+};
+exports.unstable_shouldYield = shouldYieldToHost;
+exports.unstable_wrapCallback = function(callback) {
+var parentPriorityLevel = currentPriorityLevel;
+return function() {
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = parentPriorityLevel;
+try {
+return callback.apply(this, arguments);
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+};
+}
+});
+
+var require_scheduler = __commonJS({
+"node_modules/scheduler/index.js"(exports, module) {
+"use strict";
+module.exports = require_scheduler_production();
 }
 });
 
@@ -38904,7 +38940,7 @@ return _coercedDate(ZodDate, params);
 
 external_exports.config({ jitless: !0 });
 
-var import_client = __toESM(require_client());
+var import_react_dom4 = __toESM(require_react_dom()), import_client = __toESM(require_client());
 
 var needsYouLabel = "Needs you";
 function isConfigurableAgentRole(role) {
@@ -48830,6 +48866,7 @@ buildStatusPulse = !1,
 buildAddress,
 pauseBuild,
 pausedBuild,
+measureHeight = !0,
 onNavigate,
 onNewChange,
 onSupport,
@@ -48837,6 +48874,7 @@ onReference
 }) {
 let barRef = (0, import_react16.useRef)(null), pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
 return (0, import_react16.useLayoutEffect)(() => {
+if (!measureHeight) return;
 let element = barRef.current;
 if (element === null) return;
 let root = element.ownerDocument.documentElement, measure = () => {
@@ -48847,7 +48885,7 @@ let ResizeObs = element.ownerDocument.defaultView?.ResizeObserver, observer = Re
 return observer?.observe(element), () => {
 observer?.disconnect(), root.style.removeProperty("--topbar-h");
 };
-}, []), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { ref: barRef, className: "workspace-bar", children: [
+}, [measureHeight]), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { ref: barRef, className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
 WorkspaceLink,
@@ -92434,7 +92472,7 @@ function keepSelectionVisibleAboveSheet(stage, panel) {
 if (stage === null || panel === null) return;
 let selected = stage.querySelector("g.node.selected, g.edge.mdl-selected") ?? stage, sheetRect = panel.getBoundingClientRect(), selectedRect = selected.getBoundingClientRect();
 if (sheetRect.height === 0 || selectedRect.height === 0) return;
-let visibleTop = (document.querySelector(".workspace-bar")?.getBoundingClientRect().bottom ?? 0) + 12, visibleBottom = window.innerHeight - sheetRect.height - 16;
+let visibleTop = ((document.getElementById("highbay-workspace-top") ?? document.querySelector(".workspace-bar"))?.getBoundingClientRect().bottom ?? 0) + 12, visibleBottom = window.innerHeight - sheetRect.height - 16;
 if (visibleBottom <= visibleTop) return;
 let delta = 0;
 if (selectedRect.bottom > visibleBottom) {
@@ -95106,7 +95144,7 @@ if (slot === null) return;
 let rect = slot.getBoundingClientRect();
 if (rect.width <= 0) return;
 let stageEnd = window.innerWidth - Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w")), studioHead = document.querySelector(".design-studio-head");
-if (watch(document.querySelector(".workspace-bar")), watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
+if (watch(document.getElementById("highbay-workspace-top") ?? document.querySelector(".workspace-bar")), watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
 let anchor2 = studioHead?.nextElementSibling ?? slot, railRect = anchor2.querySelector(".stage-rail")?.getBoundingClientRect();
 railRect !== void 0 && railRect.width > 0 && railRect.width < stageEnd * 0.98 ? (aside.dataset.measured = "true", aside.style.left = "".concat(railRect.left, "px")) : (delete aside.dataset.measured, aside.style.left = "".concat(Math.max(0, stageEnd - Math.min(520, stageEnd)), "px")), aside.style.setProperty("--dp-rest-top", "".concat(restTop(anchor2), "px"));
 } else
@@ -122557,12 +122595,12 @@ role.composer
 }
 
 var import_jsx_runtime56 = __toESM(require_jsx_runtime());
-function SignedOutView({ reason, message }) {
+function SignedOutView({ reason, message, showBar = !0 }) {
 return /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)(import_jsx_runtime56.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime56.jsx)("header", { className: "workspace-bar", children: /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("div", { className: "workspace-where", children: [
+showBar ? /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("header", { className: "workspace-bar", children: /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("div", { className: "workspace-where", children: [
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("span", { className: "workspace-mark", "aria-hidden": "true", children: "H" }),
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("strong", { children: "Highbay" })
-] }) }),
+] }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(WorkspaceStage, { layout: "recovery", view: "signed-out", children: /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("section", { id: "highbay-signed-out", className: "recovery-card recovery-stack", "aria-labelledby": "highbay-signed-out-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("h1", { id: "highbay-signed-out-title", children: reason === "link-used" ? "This sign-in link was already used or expired." : reason === "link-failed" ? "Highbay could not open this link." : "Open this project in Highbay" }),
 reason === "link-used" ? /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("p", { id: "highbay-link-used", className: "recovery-notice", role: "alert", children: [
@@ -135144,9 +135182,9 @@ readBlocked && readError.workspaceReplaced ? /* @__PURE__ */ (0, import_jsx_runt
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: "highbay" }),
 ". Restore the original folder if prompted."
 ] })
-] }) : readBlocked && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
+] }) : readBlocked && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("div", { className: "recovery-banner", "data-tone": "reconnecting", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
-/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { children: "Actions are paused until the page catches up." })
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("span", { children: "Actions are paused until the page catches up." })
 ] }) : null,
 otherProject !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("section", { id: "highbay-pending-link", className: "recovery-notice recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("p", { children: [
@@ -136155,6 +136193,16 @@ host.resetCompanionSession(returnToUpdate), host.clearRequestErrors(), host.rend
 return { navigate, replaceAddress, onPopState };
 }
 
+function observeTopbarHeight(topElement) {
+let root = topElement.ownerDocument.documentElement, measure = () => {
+root.style.setProperty("--topbar-h", "".concat(topElement.offsetHeight, "px"));
+};
+measure();
+let ResizeObs = topElement.ownerDocument.defaultView?.ResizeObserver, observer = ResizeObs === void 0 ? void 0 : new ResizeObs(measure);
+return observer?.observe(topElement), () => {
+observer?.disconnect(), root.style.removeProperty("--topbar-h");
+};
+}
 function listenForPageEvents(host) {
 document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
 event.preventDefault(), host.view.focus();
@@ -141026,7 +141074,7 @@ targetRect.left - containerRect.left + container.scrollLeft - Math.round(contain
 ));
 }
 if (typeof window < "u") {
-let updated = line.getBoundingClientRect(), topbarBottom = document.querySelector(".workspace-bar")?.getBoundingClientRect().bottom ?? 52, desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
+let updated = line.getBoundingClientRect(), topbarBottom = (document.getElementById("highbay-workspace-top") ?? document.querySelector(".workspace-bar"))?.getBoundingClientRect().bottom ?? 52, desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
 (!hasScrollableBox || updated.top < topbarBottom + 16 || updated.bottom > window.innerHeight - 64) && window.scrollBy(0, updated.top - desiredTop);
 }
 return;
@@ -146850,13 +146898,20 @@ onAsk: subjectNotice === null ? void 0 : () => agents.askArchitect(subjectNotice
 
 var import_jsx_runtime130 = __toESM(require_jsx_runtime()), waitRetryMS = 4e3;
 function bootstrapViewsPage() {
-let rootElement = document.getElementById("highbay-workspace-root"), viewElement = document.getElementById("highbay-workspace-view"), statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
-if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
+let rootElement = document.getElementById("highbay-workspace-root"), topElement = document.getElementById("highbay-workspace-top"), barElement = document.getElementById("highbay-workspace-bar"), viewElement = document.getElementById("highbay-workspace-view"), statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
+if (rootElement === null || topElement === null || barElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
+observeTopbarHeight(topElement);
 let root = rootElement, view = viewElement, status = statusElement, viewRoot = (0, import_client.createRoot)(viewElement), sessionCtrl = createSessionController(
 () => {
-root.dataset.session = "signed-out", view.dataset.stage = "signed-out", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime130.jsx)(SignedOutView, { ...sessionCtrl.state.signedOut }));
+root.dataset.session = "signed-out", view.dataset.stage = "signed-out", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime130.jsxs)(import_jsx_runtime130.Fragment, { children: [
+(0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime130.jsx)("header", { className: "workspace-bar", children: /* @__PURE__ */ (0, import_jsx_runtime130.jsxs)("div", { className: "workspace-where", children: [
+/* @__PURE__ */ (0, import_jsx_runtime130.jsx)("span", { className: "workspace-mark", "aria-hidden": "true", children: "H" }),
+/* @__PURE__ */ (0, import_jsx_runtime130.jsx)("strong", { children: "Highbay" })
+] }) }), barElement),
+/* @__PURE__ */ (0, import_jsx_runtime130.jsx)(SignedOutView, { ...sessionCtrl.state.signedOut, showBar: !1 })
+] }));
 },
-(draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, (0, import_client.createRoot)(noticesElement))
+(draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, barElement, viewRoot, (0, import_client.createRoot)(noticesElement))
 );
 function readLink() {
 let link = browserLink();
@@ -146869,7 +146924,7 @@ let link = readLink();
 link !== null && sessionCtrl.signIn(link);
 }), viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime130.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" })), sessionCtrl.signIn(readLink());
 }
-function openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, notices) {
+function openWorkspace(sessionCtrl, draftScope, root, view, status, barHost, viewRoot, notices) {
 let address = addressFromReadingEntry(), visit2 = 0, review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, pendingBuild, buildError, buildAdmission, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, setAside2, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, agreementAction, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), reconnect = (error62) => {
 reconnecting = !0, readError = error62, loseServerContact();
 }, canAct = () => sessionCtrl.isActive() && !reconnecting, workspaceActions = {
@@ -147271,7 +147326,7 @@ selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_prop
 });
 viewRoot.render(
 /* @__PURE__ */ (0, import_jsx_runtime130.jsxs)(import_jsx_runtime130.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime130.jsx)(
+(0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime130.jsx)(
 WorkspaceBar,
 {
 project: projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption) ? session.project_name : "Highbay",
@@ -147280,6 +147335,8 @@ earlierProposalLatest: latestFromEarlierProposal(address, selected),
 agreed: agreedSubject,
 merged: mergedSubject,
 address,
+disconnected,
+measureHeight: !1,
 needsYouTray: /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(
 WorkspaceNeedsYouTray,
 {
@@ -147301,20 +147358,19 @@ buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
 buildAddress: showBuild ? void 0 : buildAddress,
 pauseBuild: !showBuild && pauseBuildHandler !== void 0 ? { state: buildRunAction, run: pauseBuildHandler } : void 0,
 pausedBuild: targetProgress?.paused && !showBuild ? buildAddress : void 0,
-disconnected,
 onNavigate: navigate,
+onSupport: companion.openSupport,
+onReference: () => {
+adoption.closeEvidence(), companion.state.referenceOpen = !0, render();
+},
 onNewChange: () => {
 navigate({ kind: "project" }), window.requestAnimationFrame(() => {
 let field = document.querySelector("textarea[name=brief]");
 field instanceof HTMLTextAreaElement && field.focus();
 });
-},
-onSupport: companion.openSupport,
-onReference: () => {
-adoption.closeEvidence(), companion.state.referenceOpen = !0, render();
 }
 }
-),
+), barHost),
 !showChangeHeader || stage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime130.jsx)(
 ChangeHeader,
 {

@@ -1,6 +1,7 @@
 // The Highbay workspace opens its browser session and follows the saved project.
 import "./zod-jitless";
 import React from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
@@ -47,7 +48,7 @@ import {
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
-import { listenForPageEvents } from "./workspace-page-events";
+import { listenForPageEvents, observeTopbarHeight } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import { confirmServerContact, loseServerContact } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
@@ -56,22 +57,23 @@ const waitRetryMS = 4000;
 
 // bootstrapViewsPage owns session, navigation, and the saved state behind /views.
 export function bootstrapViewsPage() {
-  const rootElement = document.getElementById("highbay-workspace-root");
-  const viewElement = document.getElementById("highbay-workspace-view");
-  const statusElement = document.getElementById("highbay-workspace-status");
-  const noticesElement = document.getElementById("highbay-workspace-notices");
-  if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-  const root = rootElement;
-  const view = viewElement;
-  const status = statusElement;
+  const rootElement = document.getElementById("highbay-workspace-root"), topElement = document.getElementById("highbay-workspace-top");
+  const barElement = document.getElementById("highbay-workspace-bar"), viewElement = document.getElementById("highbay-workspace-view");
+  const statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
+  if (rootElement === null || topElement === null || barElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
+  observeTopbarHeight(topElement);
+  const root = rootElement, view = viewElement, status = statusElement;
   const viewRoot = createRoot(viewElement);
   const sessionCtrl: SessionController = createSessionController(
     () => {
       root.dataset.session = "signed-out";
       view.dataset.stage = "signed-out";
-      viewRoot.render(<SignedOutView {...sessionCtrl.state.signedOut} />);
+      viewRoot.render(<>
+        {createPortal(<header className="workspace-bar"><div className="workspace-where"><span className="workspace-mark" aria-hidden="true">H</span><strong>Highbay</strong></div></header>, barElement)}
+        <SignedOutView {...sessionCtrl.state.signedOut} showBar={false} />
+      </>);
     },
-    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, createRoot(noticesElement)),
+    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, barElement, viewRoot, createRoot(noticesElement)),
   );
 
   function readLink() {
@@ -95,7 +97,7 @@ export function bootstrapViewsPage() {
 // openWorkspace keeps draft owners and editors across credentials for this project.
 function openWorkspace(
   sessionCtrl: SessionController, draftScope: string, root: HTMLElement, view: HTMLElement,
-  status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
+  status: HTMLElement, barHost: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
 ): SessionControllerHost {
   let address = addressFromReadingEntry();
   let visit = 0;
@@ -772,24 +774,15 @@ function openWorkspace(
 
     viewRoot.render(
       <>
-        <WorkspaceBar
+        {createPortal(<WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
           subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
-          agreed={agreedSubject} merged={mergedSubject}
-          address={address}
+          agreed={agreedSubject} merged={mergedSubject} address={address} disconnected={disconnected} measureHeight={false}
           needsYouTray={
-            <WorkspaceNeedsYouTray
-              workspace={workspace} changes={changes}
-              disconnected={disconnected}
-              disabled={disabled}
-              showChannelLink={showAgents}
-              serviceTitles={serviceTitles}
-              singleServiceKey={singleServiceKey}
-              agents={agents}
-              onNavigate={navigate}
-              onRefresh={() => refresh()}
-            />
+            <WorkspaceNeedsYouTray workspace={workspace} changes={changes} disconnected={disconnected} disabled={disabled}
+              showChannelLink={showAgents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
+              agents={agents} onNavigate={navigate} onRefresh={() => refresh()} />
           }
           buildStatus={!showBuild ? barBuild?.label : undefined}
           buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
@@ -797,8 +790,8 @@ function openWorkspace(
           buildAddress={!showBuild ? buildAddress : undefined}
           pauseBuild={!showBuild && pauseBuildHandler !== undefined ? { state: buildRunAction, run: pauseBuildHandler } : undefined}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
-          disconnected={disconnected}
-          onNavigate={navigate}
+          onNavigate={navigate} onSupport={companion.openSupport}
+          onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
           onNewChange={() => {
             navigate({ kind: "project" });
             window.requestAnimationFrame(() => {
@@ -806,9 +799,7 @@ function openWorkspace(
               if (field instanceof HTMLTextAreaElement) field.focus();
             });
           }}
-          onSupport={companion.openSupport}
-          onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
-        />
+        />, barHost)}
         {!showChangeHeader || stage === undefined ? null : (
           <ChangeHeader
             stage={stage}

@@ -91,9 +91,9 @@ export function WorkspaceNotices({
             Restore the original folder if prompted.</p>
         </div>
       ) : readBlocked && !uiBuildChanged ? (
-        <div className="recovery-banner recovery-stack" role="status">
+        <div className="recovery-banner" data-tone="reconnecting" role="status">
           <strong>Reconnecting to the Highbay server…</strong>
-          <p>Actions are paused until the page catches up.</p>
+          <span>Actions are paused until the page catches up.</span>
         </div>
       ) : null}
       {otherProject !== undefined ? (
