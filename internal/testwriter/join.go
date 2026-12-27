@@ -168,11 +168,13 @@ func ShownBranch(branch string) string {
 }
 
 // IndexLockStep formats a coding agent's next step when its working copy's
-// index.lock is present at lockPath: wait for the program changing the index
+// index.lock is present at lockPath: wait for any program changing the index
 // to finish and call tool again, and leave a lock that stays to the person.
-// The program may be a Git command, another tool or Highbay itself, which
+// Such a program may be a Git command, another tool or Highbay itself, which
 // holds the lock between its own git commands, so neither a missing git
 // process nor a lock file that no program has open shows it was abandoned.
+// A lock that was abandoned looks the same, so the step says only that one
+// of them may be changing the index.
 func IndexLockStep(tool, lockPath string) string {
 	shown := lockPath
 	if !printableName(lockPath) {
@@ -180,8 +182,8 @@ func IndexLockStep(tool, lockPath string) string {
 	}
 	return fmt.Sprintf(
 		"Your working folder's Git index is locked (index.lock): %s. A Git command, another tool or "+
-			"Highbay itself is changing the index. Wait for it to finish, then call %s again. If the lock "+
-			"stays, tell the person that %s stays locked, and wait for them.",
+			"Highbay itself may be changing the index. Wait for it to finish, then call %s again. If the "+
+			"lock stays, tell the person that %s stays locked, and wait for them.",
 		shown,
 		tool,
 		shown,

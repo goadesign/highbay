@@ -5834,11 +5834,12 @@ against the build's saved Story:
    them, into a private snapshot. It holds the copy's Git index lock while it
    reads the copy, so a Git command there that would change the index, such
    as `git switch` or `git add`, fails with Git's `index.lock` error until the
-   read ends. When a Git command, another tool or Highbay already holds that
-   lock, here or in step 2, the verdict is `could_not_run`. Its step is to
-   wait for that work to finish and ask the Tester to report again, and to
-   remove a lock that stays only after confirming which program created it
-   and that its work has ended. It then checks that only files inside the test module changed
+   read ends. When the copy's index is already locked, here or in step 2,
+   the verdict is `could_not_run`: a Git command, another tool or Highbay may
+   be changing the index. Its step is to wait for that work to finish and ask
+   the Tester to report again, and to remove a lock that stays only after
+   confirming which program created it and that its work has ended. It then
+   checks that only files inside the test module changed
    since the commit the tests branch started from (`g0` for a system) and
    that the snapshot holds no `go.work` or `go.work.sum` file. Either finding
    comes before anything is generated or written into the copy. The Tester

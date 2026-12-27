@@ -671,7 +671,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, Refused, outcome)
 		assert.Equal(t, twLock, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"A Git command, another tool or Highbay itself is changing the index. Wait for it to finish, "+
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
 				"then call get_test_writer_assignment again. If the lock stays, tell the person that "+twLock+" stays locked, and wait for them.")
 		require.NoError(t, os.Remove(twLock))
 
@@ -726,7 +726,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, "none", facts.Operation)
 		assert.Equal(t, lockPath, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"A Git command, another tool or Highbay itself is changing the index. Wait for it to finish, "+
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
 				"then call get_builder_assignment again. If the lock stays, tell the person that "+lockPath+" stays locked, and wait for them.")
 		assert.Zero(t, facts.UncommittedCount)
 		assert.FileExists(t, lockPath, "Join must not delete an existing index.lock")
@@ -745,7 +745,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, Refused, outcome)
 		assert.Equal(t, lockPath, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"A Git command, another tool or Highbay itself is changing the index. Wait for it to finish, "+
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
 				"then call get_builder_assignment again. If the lock stays, tell the person that "+lockPath+" stays locked, and wait for them.")
 		assert.FileExists(t, lockPath)
 
@@ -767,7 +767,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, Refused, outcome)
 		assert.Equal(t, lockPath, facts.IndexLock)
 		assert.Contains(t, facts.Step,
-			"A Git command, another tool or Highbay itself is changing the index. Wait for it to finish, "+
+			"A Git command, another tool or Highbay itself may be changing the index. Wait for it to finish, "+
 				"then call get_builder_assignment again. If the lock stays, tell the person that "+lockPath+" stays locked, and wait for them.")
 		require.NoError(t, os.Remove(lockPath))
 
