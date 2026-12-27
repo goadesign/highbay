@@ -312,21 +312,29 @@ observed repository class, module path, commit, and any readiness findings:
 - **Service boundary exceptions:** When the checked code violates a service
   boundary policy, Discover pauses drafting and shows **Service boundary exceptions**
   (**Review boundaries** on a draft, or **Review existing service boundaries** on a saved
-  request). After the choices, each rule shows an example you can open. Select **Review affected
+  request). Before the choices, each rule shows an example you can open. Select **Review affected
   files** to browse all affected files, choose a rule, or search the full
   selection with **Find a file**. Opening a file shows its findings and the
   source the check read, with each refused import highlighted. Select **Back to
   affected files** to resume the same search and page. Select **View check output** to read every
   `Service import` line and the test output the check recorded, or **See which
   policies Highbay enforces** to open
-  [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
-  **Fix imports first** to keep your feature request queued while the
-  Architect opens a separate migration change for your review. Discover offers
-  it only when every finding is in a file a designed service owns; otherwise it
-  says how many files no service owns and how to make a migration possible. Or
-  choose **Keep and start design** to keep only those exact reviewed
-  service-source occurrences (`N boundary exceptions kept at last review` on **Your request**)
-  while Highbay blocks new or moved imports, edits to files refused as a whole
+  [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). On a
+  request, choose **Fix imports first** to keep your feature request queued
+  while the Architect opens a separate migration change for your review.
+  Before you write a request, Discover offers **Fix imports first** and
+  **Request a change** below the findings. There, **Fix imports first** opens
+  a preview of the migration, and nothing starts until you choose **Start
+  planning boundary fixes**. Discover offers it only when every finding is in
+  a file a designed service owns; otherwise it names the files no service owns
+  and links to how to assign them. Or keep the exceptions: choose **Keep and
+  start design** on a request, or submit the form that **Request a change**
+  opens with **Keep exceptions and start design** (**Keep exception and start
+  design** for one). That form names the commit it keeps them on. If the
+  commit or its check changes before you submit, Discover asks you to review
+  again and keeps your words. Either way, only those exact reviewed
+  service-source occurrences stay (`N boundary exceptions kept at last review` on **Your request**),
+  and Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local
   `replace` violations. A build cannot bring back an import missing from its
   starting commit. Fresh projects and modules with neither a service

@@ -2423,8 +2423,8 @@ channel, or wake the Architect. A notice that fails to post waits for that retry
 
 `POST /workspace/adoption/migrations`, the browser user. Pass a
 `submission_key` UUID and the observed `commit` and `branch`. Include `service` when the
-repository needs a service choice and `import_check_op_id` when confirming a
-passing rerun with service import findings. Highbay saves the standalone
+repository needs a service choice and `import_check_op_id` to name the passing
+check whose service import findings the migration fixes. Highbay saves the standalone
 migration and schedules its checks. Replaying the exact submission returns its
 current state, including `stopped` after the owner withdraws it. Returns
 `RepositoryMigration` (`202 Accepted`), or `conflict` (`409`) for a changed
@@ -7094,7 +7094,13 @@ list and logs with **View check output** via
 choice with **Fix imports first** (`strategy: "migrate_first"`) or
 **Keep and start design** (`strategy: "leave_as_is"`) via
 [`start_repository_brief`](#start_repository_brief) or
-[`start_saved_repository_brief`](#start_saved_repository_brief). For a request
+[`start_saved_repository_brief`](#start_saved_repository_brief). Before any
+request exists, Discover's **Fix imports first** only opens a preview:
+**Start planning boundary fixes** calls
+[`start_repository_migration`](#start_repository_migration) with the reviewed
+`import_check_op_id`, and the form that **Request a change** opens submits
+**Keep exceptions and start design** as `strategy: "leave_as_is"` with that
+`import_check_op_id` via `start_repository_brief`. For a request
 already delivered on that commit, **Keep existing exceptions** confirms the
 passing check through `start_saved_repository_brief`. When adopting
 an off-path Go module with **Plan a separate migration first**, **Start migration** saves the

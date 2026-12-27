@@ -10367,7 +10367,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
       requests: designing.length,
     }));
   }
-  if ((await until(tab, `Boolean(${fixImports} && ${discoverGoal("Keep and describe a change")}) &&
+  if ((await until(tab, `Boolean(${fixImports} && ${discoverGoal("Request a change")}) &&
     document.querySelector('main [aria-label="Service boundary findings"] .adoption-finding') !== null`)).timed_out) {
     const state = await evaluate(tab, overview);
     throw new Error("Discover did not offer the reviewed import choices and evidence: " +
