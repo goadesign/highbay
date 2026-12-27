@@ -437,6 +437,18 @@ func (c *ControlPlane) claimRepositoryBrief(
 	if brief.Delivery.Commit != commit {
 		return briefNotice{}, nil
 	}
+	if !explicit && brief.Delivery.Resume == "checking" {
+		// A Start of a proposal or agreement owes the Architect a notice
+		// when its checks pass only for the work its card has then: a
+		// Design update or Skeptic follow-up those checks held back.
+		record, carded, err := c.cards.load(changeID)
+		if err != nil {
+			return briefNotice{}, err
+		}
+		if carded && architectOwesCardWork([]storedChangeCard{record}) {
+			brief.Delivery.Resume = "owed"
+		}
+	}
 	claim, changed := brief.claimBriefNotice(explicit)
 	if !changed {
 		return claim, nil

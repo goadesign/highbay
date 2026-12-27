@@ -311,6 +311,16 @@ func (c *ControlPlane) setFirstUseScope(
 			// Keeping the imports resolves a check on the existing request.
 			// Preserve its first notice and any readiness notice still owed.
 			delivery.State, delivery.Resume = prior.State, prior.Resume
+		} else if carded {
+			// The Architect holds the proposal or agreement: this Start lets
+			// the checks and design work use the checkout and asks for no
+			// redraft. A wait the Architect was told stays owed. Otherwise
+			// the checks owe a result, and when they pass the Architect is
+			// told only if the card then has work for it (claimRepositoryBrief).
+			delivery.State, delivery.Resume = "sent", "checking"
+			if prior != nil && (prior.Resume == "owed" || prior.Resume == "retry") {
+				delivery.Resume = "owed"
+			}
 		} else if prior != nil && prior.Migration == nil && delivery.Migration == nil &&
 			(brief.ArchitectReadAt != nil || prior.Resume == "owed") {
 			// The Architect holds the saved request. When its new scope is

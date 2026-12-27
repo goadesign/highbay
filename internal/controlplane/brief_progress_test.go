@@ -73,6 +73,94 @@ func TestCombinedBriefNoticeDeliversFollowup(t *testing.T) {
 	assert.Empty(t, saved.Delivery.Resume)
 }
 
+// TestChangeStartNoticeFollowsTheCardsWork covers the step after the checks
+// that a Start of a proposal or agreement let run ("checking"). The Architect
+// already holds the change, so it hears that the checks passed only for a
+// wait it was told or for work its card has then; otherwise the follow-up
+// settles with no notice.
+func TestChangeStartNoticeFollowsTheCardsWork(t *testing.T) {
+	t.Parallel()
+	const commit genhighbay.RepositoryCommit = "2222222222222222222222222222222222222222"
+	const changeID = "order-report"
+	for _, tc := range []struct {
+		name   string
+		resume string
+		// update is the state of the card's Design update, nil for none.
+		update *genhighbay.DesignUpdateState
+		told   bool
+	}{
+		{name: "nothing waits for the Architect", resume: "checking"},
+		{
+			name: "a Design update waits", resume: "checking", told: true,
+			update: new(genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})),
+		},
+		{
+			name: "a Design update is being applied", resume: "checking", told: true,
+			update: new(genhighbay.NewDesignUpdateStateApplying(&genhighbay.DesignUpdateApplying{})),
+		},
+		{
+			name: "the Design update was cancelled before the checks passed", resume: "checking",
+			update: new(genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})),
+		},
+		{name: "the Architect was told to wait", resume: "owed", told: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			team := testTeamBinding()
+			release := make(chan struct{})
+			close(release)
+			fixture := &repositoryBriefTeam{
+				teamServiceFixture: team.Service.(*teamServiceFixture),
+				started:            make(chan ArchitectNotice, 2), release: release,
+			}
+			team.Service = fixture
+			cp := newControlPlane(t, Options{Team: team})
+			card := saveProposedCardFixture(t, cp, team.Owner, changeID, "Add an order report.", studioCP1Analysis())
+			brief, found, err := cp.cards.loadBrief(changeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			brief.Delivery = queuedRepositoryDelivery(commit,
+				genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}))
+			brief.Delivery.State, brief.Delivery.Resume = "sent", tc.resume
+			cp.mu.Lock()
+			require.NoError(t, cp.cards.replaceBriefManifest(brief))
+			if tc.update != nil {
+				record, found, err := cp.cards.load(changeID)
+				require.NoError(t, err)
+				require.True(t, found)
+				record.designUpdates = append(record.designUpdates, savedDesignUpdate{
+					Item: genhighbay.DesignUpdate{
+						UpdateID: newOperationID(), AcceptedAt: time.Now().UTC().Format(time.RFC3339Nano),
+						Source: "document", Base: designRevisionBase(card.RequestRevision), Status: *tc.update,
+						Input: genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{
+							Path: "docs/design/report.md", Markdown: "# Order report\n",
+						}),
+					},
+					RetryKey: "report-edit",
+				})
+				require.NoError(t, cp.cards.save(record))
+			}
+			cp.mu.Unlock()
+
+			require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, nil, false))
+			var notices []ArchitectNotice
+			for len(fixture.started) > 0 {
+				notices = append(notices, <-fixture.started)
+			}
+			if tc.told {
+				assert.Equal(t, []ArchitectNotice{{Task: ArchitectTask{Kind: ArchitectBriefReady, ChangeID: changeID}}}, notices)
+			} else {
+				assert.Empty(t, notices)
+			}
+			saved, found, err := cp.cards.loadBrief(changeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Equal(t, [2]string{"sent", ""}, [2]string{saved.Delivery.State, saved.Delivery.Resume},
+				"the step after the checks settles the follow-up either way")
+		})
+	}
+}
+
 // TestStartedRequestReachesArchitectWhileChecksRun follows requests the owner
 // starts while Highbay's baseline test runs, through each order of the
 // Architect's read, its outcome report and the passing test. The Architect

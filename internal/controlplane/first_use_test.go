@@ -135,6 +135,34 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 			return !strings.HasPrefix(call, "wake")
 		})
 	}
+	// noticesOf lists the notices Highbay has sent the Architect about change.
+	noticesOf := func(changeID string) []string {
+		return slices.DeleteFunc(architectNotices(), func(call string) bool {
+			return !strings.HasSuffix(call, ":"+changeID)
+		})
+	}
+	// askForDocumentEdit saves the person's Design update on change, waiting
+	// for the Architect, as accepting a document edit saves it.
+	askForDocumentEdit := func(changeID string) {
+		t.Helper()
+		cp.mu.Lock()
+		defer cp.mu.Unlock()
+		record, found, err := cp.cards.load(changeID)
+		require.NoError(t, err)
+		require.True(t, found)
+		record.designUpdates = append(record.designUpdates, savedDesignUpdate{
+			Item: genhighbay.DesignUpdate{
+				UpdateID: newOperationID(), AcceptedAt: time.Now().UTC().Format(time.RFC3339Nano), Source: "document",
+				Base: designRevisionBase(record.latest().card.RequestRevision),
+				Input: genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{
+					Path: "docs/design/report.md", Markdown: "# Order report\n\nGroup orders by week.\n",
+				}),
+				Status: genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{}),
+			},
+			RetryKey: "group-orders-by-week",
+		})
+		require.NoError(t, cp.cards.save(record))
+	}
 	const ownStartRefusal = "the person has not started this request on the current commit"
 
 	// On C0, A is started and B and D are only saved; A's proposal waits
@@ -207,9 +235,11 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 		},
 	})
 	assertRefusalSays(t, err, "conflict", ownStartRefusal)
+	told := noticesOf(a)
 	require.NoError(t, start(a, c1, nil), "the person starts A again on C1")
 	assert.Equal(t, [2]genhighbay.BriefAction{"", "none"}, [2]genhighbay.BriefAction{rowAction(a), pageAction(a)},
 		"A's own Start covers C1")
+	assert.Equal(t, told, noticesOf(a), "a proposal's Start asks the Architect for no redraft")
 
 	// The person agrees to A. On C2, which A's Start does not cover, the
 	// agreed card has no Work row; its page offers A's Start, and that Start
@@ -238,6 +268,12 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 		},
 	}))
 	assert.Equal(t, genhighbay.BriefAction("none"), pageAction(a), "A's Start waits while C2's tests fail")
+	// The Architect opens A meanwhile and is told to wait for the person.
+	waiting, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: a})
+	require.NoError(t, err)
+	require.NotNil(t, waiting.NextAction)
+	assert.Equal(t, "person", waiting.NextAction.Actor)
+	told = noticesOf(a)
 	c2 := ready()
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -247,6 +283,8 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	assert.Equal(t, genhighbay.BriefAction("start"), pageAction(a), "the agreed A's page offers A's Start on C2")
 	require.NoError(t, start(a, c2, nil), "the person starts the agreed A on C2")
 	assert.Equal(t, genhighbay.BriefAction("none"), pageAction(a), "A's own Start covers C2")
+	assert.Equal(t, append(told, "wake-brief-ready:"+a), noticesOf(a),
+		"the Architect told to wait on A hears once that A's checks on C2 passed")
 	draft, err := cp.currentDraftWorkspace(guide)
 	require.NoError(t, err)
 	assert.Equal(t, string(c2), draft.started, "A's Start lets drafts read C2")
@@ -254,7 +292,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	// On C3 the design's services have no committed inventory, so the
 	// design-import check is due, and only a Start runs it. The agreed A's
 	// Start runs it and then offers each step the checks need on C3. The
-	// Architect read A after its notice on C2.
+	// Architect read A after its notice on C2, so nothing is owed to it.
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: a})
 	require.NoError(t, err)
 	writeTree(t, repo, map[string]string{"NOTES.md": "Report notes\n"})
@@ -295,6 +333,10 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	// The fixture design generates no inventory, so the check fails.
 	assert.Equal(t, [2]string{"retry_service_imports", "start"}, step(), "A's Start ran the check")
 	assert.Equal(t, runs+1, checksRun("check_design_imports"))
+	// While A's checks are unfinished, the person edits A's design. Its
+	// Design update waits for the Architect, which can apply it only once
+	// the checks pass.
+	askForDocumentEdit(a)
 	require.NoError(t, start(a, c3, nil), "the person retries the check")
 	assert.Equal(t, runs+2, checksRun("check_design_imports"), "the retry runs the check again")
 	// A failed dependency check is retried through the same Start.
@@ -337,7 +379,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	require.NoError(t, review("leave_as_is", reviewOp), "A keeps the reviewed import")
 	assert.Equal(t, [2]string{"send_request", "none"}, step())
 	assert.Equal(t, []string{"wake-brief-ready:" + a}, architectNotices()[notices:],
-		"the Architect is told once that A's checks on C3 passed")
+		"the Architect is told once that A's checks on C3 passed, for the Design update they held back")
 	kept := architectNotices()
 	require.NoError(t, review("leave_as_is", reviewOp), "a repeated choice is accepted")
 	assert.Equal(t, kept, architectNotices(), "a repeated choice sends no notice")

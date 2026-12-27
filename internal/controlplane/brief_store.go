@@ -81,8 +81,10 @@ type (
 		// and design waits for the person's start.
 		Planning bool `json:"planning,omitempty"`
 		// Resume is Highbay's remaining duty to a request the Architect can read
-		// before the checks on its commit finish. "checking": the request was
-		// delivered while those checks ran, and they still owe a result.
+		// before the checks on its commit finish. "checking": the Architect
+		// holds the request, delivered while those checks ran or started
+		// again with a Change Card, and the checks still owe a result: a
+		// notice only when the card then has work for the Architect.
 		// "owed": the Architect was told to wait; one notice is due once the
 		// checks pass. "sending": that notice is claimed. "retry": it could not
 		// be confirmed, and only the owner's retry sends it again. Empty when

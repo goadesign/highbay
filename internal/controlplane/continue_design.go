@@ -106,8 +106,10 @@ func staleContinueNotice() error {
 // takes at readiness: a first notice never claimed, or the follow-up owed to
 // an Architect told to wait. A request the Architect received while its
 // checks ran ("checking") waits for none: its next read reports the passed
-// checks. An unconfirmed notice ("retry") waits for the owner's Retry. A
-// request a migration holds or released keeps the migration's own notices.
+// checks, and a proposal or agreement is told only of its card's work
+// (claimRepositoryBrief). An unconfirmed notice ("retry") waits for the
+// owner's Retry. A request a migration holds or released keeps the
+// migration's own notices.
 func (brief briefRecord) owesReadinessNotice() bool {
 	delivery := brief.Delivery
 	return delivery != nil && delivery.Migration == nil && !delivery.Planning && !briefNeedsMigration(brief) &&

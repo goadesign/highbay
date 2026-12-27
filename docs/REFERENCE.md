@@ -2333,7 +2333,12 @@ keeps its original choices. During first use, a request with a proposal or
 agreement also starts here when its Work row or its page offers `start`: on
 a commit its proposal was drafted before, or, on a commit its Start already
 covers, to retry a check or to keep the imports a new check found with
-`leave_as_is`. Such a request cannot choose `migrate_first`; that returns
+`leave_as_is`. That Start lets the checks, and later the Architect's design
+work, use the commit. It leaves the proposal or agreement unchanged and asks
+the Architect for no new draft. When the checks pass, the Architect hears
+from Highbay only when it was told to wait on the request, or when the change
+has a Design update or Skeptic finding waiting for it. Such a request cannot
+choose `migrate_first`; that returns
 `conflict` (`409`) naming
 [**Fix imports first**](HOW_IT_WORKS.md#existing-go-and-goa-repositories) in
 Discover, which starts the same migration without a request when every
