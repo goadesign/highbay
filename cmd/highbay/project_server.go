@@ -53,8 +53,6 @@ type projectRuntime struct {
 	consoleInput func() (io.Reader, bool)
 	// listen binds only the saved project address; tests observe the actual close boundary.
 	listen func(string, string) (net.Listener, error)
-	// idleWindow overrides the project's quiet period in tests.
-	idleWindow time.Duration
 	// teamDependencies binds the server login environment and accepted-work lifetime; its
 	// []string holds the login environment for herdr-core and the agents it runs.
 	teamDependencies func(context.Context, []string) (project.TeamDependencies, error)
@@ -630,20 +628,6 @@ func (runtime projectRuntime) serveUntilStopped(
 	application.Handle("GET /views", controlplane.ViewsPage())
 	application.Handle("/", controlplane.NewHTTPHandler(cp, management.Authenticate))
 	server := &http.Server{Handler: management.Handler(application), ReadHeaderTimeout: 10 * time.Second}
-	idleWindow := runtime.idleWindow
-	if idleWindow <= 0 {
-		idleWindow = projectIdleWindow
-	}
-	idleCtx, cancelIdle := context.WithCancel(ctx)
-	idleDone := make(chan struct{})
-	go func() {
-		defer close(idleDone)
-		management.StopWhenIdle(idleCtx, idleWindow)
-	}()
-	defer func() {
-		cancelIdle()
-		<-idleDone
-	}()
 	writeServeStatus(os.Stderr, listener.Addr().(*net.TCPAddr), opts)
 	err = serveProjectHTTP(ctx, server, &ownedProjectListener{Listener: listener, management: management, start: start})
 	return pending.Load(), err

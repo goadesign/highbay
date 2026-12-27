@@ -24,11 +24,17 @@ func TestStopWhileIdle(t *testing.T) {
 	cases := []struct {
 		name string
 		work ProjectWork
+		// generation remains visible after the work drains.
+		generation WorkGeneration
 		// outlivesReplacement is work that a replacement does not interrupt.
 		outlivesReplacement bool
 		occupy              func(*testing.T, *ControlPlane)
 	}{
 		{name: "idle"},
+		{name: "finished test report", generation: 1, occupy: func(_ *testing.T, cp *ControlPlane) {
+			cp.work.begin(reportWork)
+			cp.work.finish(reportWork)
+		}},
 		{name: "check", work: "check", occupy: func(t *testing.T, cp *ControlPlane) {
 			cp.work.begin(checkWork)
 			t.Cleanup(func() { cp.work.finish(checkWork) })
@@ -61,12 +67,13 @@ func TestStopWhileIdle(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cp := idleTestControlPlane(t)
-			idle := tc.occupy == nil
-			if !idle {
+			idle := tc.work == NoProjectWork
+			if tc.occupy != nil {
 				tc.occupy(t, cp)
 			}
 			called := false
-			stopped, work, err := cp.StopWhileIdle(t.Context(), func() bool {
+			stopped, work, err := cp.StopWhileIdle(t.Context(), func(generation WorkGeneration) bool {
+				assert.Equal(t, tc.generation, generation)
 				called = true
 				return true
 			})

@@ -684,9 +684,10 @@ func TestServeStopsIdleAndReopensTheProject(t *testing.T) {
 	state, err := fixtureProjectState("")
 	require.NoError(t, err)
 	runtime := testProjectRuntime()
-	runtime.idleWindow = time.Second
 	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
-		return fixtureTeam(ctx), nil
+		team := fixtureTeam(ctx)
+		team.IdleWindow = time.Second
+		return team, nil
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
