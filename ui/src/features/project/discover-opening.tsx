@@ -4,6 +4,7 @@ import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import {
   checkoutSetupStep, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview,
 } from "../../domain/adoption";
+import { designStartNotice } from "../../domain/start-notice";
 import { checkoutOwnerStep, stoppedCheckName } from "../../domain/checkout-recovery";
 import type { DiscoverIntent } from "../../domain/journey";
 import type { WorkspaceAdoption } from "../../types";
@@ -111,7 +112,6 @@ export function ExistingRepositoryOpening({
   const serviceChoice = needsServiceChoice(adoption);
   const commit = repository.commit;
   const branch = repository.branch;
-  const baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed";
   // A check the owner stopped holds anything started on this commit. Each
   // view states that beside the step it offers: the request form beside
   // Save, the goals here, and the migration preview under What starts. The
@@ -126,6 +126,9 @@ export function ExistingRepositoryOpening({
   // pass on a later commit leave this migration waiting on a changed
   // checkout. A request instead starts again from the commit with a fix, as
   // the request form says.
+  // startNotice says what Start runs before planning, from the checkout's
+  // step: a migration started here saves no request beside it.
+  const startNotice = designStartNotice(adoption, { standalone: true });
   const ownerStep = checkoutSetupStep(adoption) === "fix_tests"
     ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption);
   const serviceRequired = serviceChoice && repository.main_packages.length > 0 &&
@@ -278,8 +281,7 @@ export function ExistingRepositoryOpening({
                     <dt>What starts</dt>
                     <dd>{ownerStep !== undefined
                       ? `Highbay saves the migration. Planning waits until you ${ownerStep}.`
-                      : baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
-                      : <>Highbay waits for passing repository checks on commit <code>{shortCommit(commit)}</code>.</>}
+                      : startNotice ?? (adoption.next_action === "send_request" ? "Planning starts now." : null)}
                       {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.</dd>
                   </div>
                 </dl>
@@ -295,7 +297,7 @@ export function ExistingRepositoryOpening({
                   <p>
                     {ownerStep !== undefined
                       ? `Highbay saves the migration and waits to plan until you ${ownerStep}.`
-                      : `Highbay plans how each affected service can resolve ${review.findings.total === 1 ? "this boundary exception" : "these boundary exceptions"} while preserving existing behavior.`}
+                      : `Highbay plans how each affected service can resolve ${review.findings.total === 1 ? "this boundary exception" : "these boundary exceptions"} while preserving existing behavior.${startNotice === undefined ? "" : ` ${startNotice}`}`}
                     {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.
                   </p>
                 </div>

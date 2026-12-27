@@ -10,13 +10,14 @@ import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
   adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
-  currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository,
+  currentServiceImports, dependencyCheckFailure, firstRequestStrategyRepository,
   firstUseBuildAdmitted, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers,
   repositorySetupHeading, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck, type SavedBriefProgress,
 } from "./domain/adoption";
+import { designStartNotice } from "./domain/start-notice";
 import {
   checkRecoveryOffered, serviceCheckRequest, serviceCheckRetryable, type ServiceCheckRequest,
 } from "./domain/checkout-recovery";
@@ -324,11 +325,11 @@ export function WorkspaceAdoptionCards({
         : {
           ...adoptionReadinessBadge(migrationCheck),
           action: migrationCheckAction,
-          // The notice below says what the service boundary check runs.
+          // The notice below says what the dependency or service boundary
+          // check runs.
           summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" ||
             migrationCheckAction === "retry_design_dependencies"
-            ? migration.feature_change_id === undefined ? "Highbay checks design dependencies before planning the migration."
-              : "Your request stays saved. Highbay checks design dependencies before planning the migration."
+            ? migration.feature_change_id === undefined ? undefined : "Your request stays saved."
             : migration.feature_change_id === undefined ? `Tests passed on commit ${checkedCommit}.`
               : `Tests passed on commit ${checkedCommit}. Your request stays saved.`,
           failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
@@ -887,7 +888,7 @@ export function WorkspaceProposalCommitStart({
   const resolvedService = !showServiceChoice ? undefined
     : packages.length === 0 ? { type: "new_service" as const, value: {} }
     : serviceStillAvailable ? chosenService : undefined;
-  const notice = review === undefined ? designStartNotice(workspaceAdoption, { carded: true }) : undefined;
+  const notice = designStartNotice(workspaceAdoption, { carded: true });
   const checksAlreadyPassed = review === undefined && workspaceAdoption.next_action === "send_request";
   const actionLabel = workspaceAdoption.next_action === "retry_design_dependencies"
     ? "Retry dependency check"

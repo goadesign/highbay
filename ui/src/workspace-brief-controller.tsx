@@ -7,11 +7,12 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox, LinkButton } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type BriefProgress, type SavedBriefProgress, type StartState,
 } from "./domain/adoption";
+import { designStartNotice } from "./domain/start-notice";
 import { migrationHoldsComposer } from "./domain/migration";
 import { checkoutOwnerStep, checkRecoveryOffered } from "./domain/checkout-recovery";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
@@ -544,12 +545,16 @@ export function createBriefController(host: BriefControllerHost) {
     const submitLabel = keepReviewedImports
       ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design"
       : submission.label;
+    // keepNotice says what keeping the exceptions lets Highbay run before
+    // design: the dependency check while it has no result, else nothing.
+    const keepNotice = designStartNotice(adoption);
     const startNotice: React.ReactNode = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds
       ? undefined
       : keepReviewedImports && review !== undefined
         ? <>
           Submitting keeps {keepCount === 1 ? "this boundary exception" : `these ${keepCount} boundary exceptions`} on
           commit <code title={review.baseline.commit}>{shortCommit(review.baseline.commit)}</code> and blocks new violations.
+          {keepNotice === undefined ? null : <> {keepNotice}</>}
         </>
         : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
     const startNoticeAction = keepReviewedImports && review !== undefined ? (

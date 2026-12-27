@@ -529,6 +529,14 @@ func (c *ControlPlane) designReadiness(
 			OpID: result.OpID, Commit: target.Commit, State: "interrupted",
 		}
 	}
+	if checked && state.NextAction == "review_service_imports" {
+		// Each Start from the review checks dependencies first when they
+		// have no result. Reporting the passed check lets each Start say
+		// that it runs nothing before design.
+		state.DependencyCheck = &genhighbay.DependencyCheck{
+			OpID: result.OpID, Commit: target.Commit, State: "passed",
+		}
+	}
 	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {
 		// The tests passed, but the modular services have no committed
 		// inventory, so a Start runs the design to find them, after the
@@ -554,7 +562,7 @@ func (c *ControlPlane) designReadiness(
 	}
 	// A review without a dependency result stays: its findings come from the
 	// passing baseline's scan of the committed service inventory, which runs
-	// no design code. Each Start from the review checks dependencies first.
+	// no design code.
 	return state, nil
 }
 

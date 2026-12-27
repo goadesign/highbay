@@ -3369,11 +3369,12 @@ type (
 		// running_check marks it unobserved or unsaved. Stopping means Highbay is
 		// ending the commands after the owner's stop. A stopped check restarts only
 		// with retry_repository_check. Failed means the check could not advance
-		// design. Passed means the next check is starting with the selected
-		// dependencies. Interrupted means a server stop ended the check a Start began
-		// before it saved a result, and none of its commands still runs: it is neither
-		// a failure nor the owner's stop, and the next Start runs it again before any
-		// check this commit still needs.
+		// design. Passed means Go selected this commit's dependencies, so no Start
+		// runs the check again: while the action is checking_design_dependencies, the
+		// next check is starting with them. Interrupted means a server stop ended the
+		// check a Start began before it saved a result, and none of its commands still
+		// runs: it is neither a failure nor the owner's stop, and the next Start runs
+		// it again before any check this commit still needs.
 		State *string `json:"state"`
 		// Why the check could not advance design, any dependency evidence it
 		// collected, and what the owner can do before retrying. Present exactly when
@@ -6439,7 +6440,8 @@ type (
 		// The design dependency check of the inspected commit. Present when its action
 		// is checking_design_dependencies or retry_design_dependencies, when a stopped
 		// dependency check needs restart_check, including while its restart must wait,
-		// and whenever the check is interrupted.
+		// whenever the check is interrupted, and while the owner reviews service
+		// imports once it passed.
 		DependencyCheck *DependencyCheckTransport `json:"dependency_check,omitempty"`
 		// Why the service check stopped. Present when the next action is
 		// retry_service_imports.

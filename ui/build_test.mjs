@@ -375,11 +375,11 @@ test("Start designing binds the request to the shown commit and names the check 
     });
     if (next_action === "check_design_dependencies") {
       assert.equal(composer().startNotice, dependency === "interrupted"
-        ? "Highbay retries the dependency check, then continues the checks you started."
+        ? "Highbay retries the dependency check, which may download Go modules, then runs your tests and, if needed, your Goa design locally."
         : "Highbay may download Go modules. No project code runs.");
     } else if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
       assert.equal(composer().startNotice, next_action === "run_baseline" ? goaBaselinePurpose
-        : "Design waits until the running tests pass. Then Highbay may download Go modules and run your Goa design locally if needed.");
+        : "Once the running tests pass, Highbay may download Go modules and run your Goa design locally if needed.");
       assert.equal(composer().submitHint, undefined);
     } else if (next_action === "checking_service_imports") {
       assert.match(composer().startNotice, /comparing service imports with the committed Goa design/);
@@ -6276,7 +6276,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...homeHeldProps,
     workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
   }));
-  assert.ok(migrationUnsavedDep.includes("Your request stays saved. Highbay checks design dependencies before planning the migration."));
+  assert.match(migrationUnsavedDep, /class="repair-copy">Your request stays saved\.<\/p>/);
   assert.match(migrationUnsavedDep, />Result not saved</);
   // Stop is described by its notice and by what stopping holds, the
   // paragraph after it, so a screen reader hears the consequence on Stop.
@@ -8139,7 +8139,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         {},
         false,
         "Retry dependency check",
-        /Highbay retries the dependency check, then continues the checks you started\./,
+        /Highbay retries the dependency check, which may download Go modules, then runs your Goa design locally if needed\./,
         undefined,
       ],
       [
@@ -8632,6 +8632,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       React.act(() => fixBtn.click());
       assert.equal(requests.length, 0, "clicking Fix imports first opens preview without starting migration");
       assert.match(doc.body.textContent, /Plan service boundary fixes/);
+      // Without a dependency result, the plan's Start checks dependencies first.
+      assert.match(doc.body.textContent,
+        /preserving existing behavior\. Highbay may download Go modules\. No project code runs\. You review the plan/);
       const backFromMigration = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back"));
       React.act(() => backFromMigration.click());
       assert.equal(doc.activeElement?.querySelector?.("strong")?.textContent?.trim(), "Fix imports first",
@@ -8645,7 +8648,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.equal(requests.length, 0, "clicking Request a change records zero consent");
       assert.equal(stored.get("highbay.discover-delta.discover-goal"), `feature:${commitA}:op-avail-1`,
         "stored goal scopes Request a change to exact commit and check op_id");
-      assert.match(doc.body.textContent, /Submitting keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\./);
+      assert.match(doc.body.textContent,
+        /Submitting keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\. Highbay may download Go modules\. No project code runs\./);
       const submitBtn = () => doc.querySelector('button[type="submit"]');
       assert.equal(submitBtn()?.textContent, "Keep exceptions and start design");
       const composerFilesBtn = [...doc.querySelectorAll("button")].find((b) => b.textContent === "Review affected files");
@@ -8669,6 +8673,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       mount(availableMany, "reloaded-same");
       assert.equal(submitBtn()?.textContent, "Keep exceptions and start design", "reload on same check retains composer and explicit consent label");
       assert.ok([...doc.querySelectorAll("button")].some((b) => b.textContent === "Review affected files"), "reload keeps evidence directly accessible");
+      // Once the dependency check passed here, keeping the exceptions runs
+      // nothing before design, and the note says nothing more.
+      mount({ ...availableMany, dependency_check: { op_id: "d".repeat(32), commit: commitA, state: "passed" } }, "reloaded-same");
+      assert.match(doc.body.textContent, /blocks new violations\./);
+      assert.doesNotMatch(doc.body.textContent, /Highbay may download Go modules/);
+      mount(availableMany, "reloaded-same");
 
       // 5. Same commit, NEW check op_id while composer is open -> forces return to
       //    Review service boundary exceptions, preserves draft, blocks silent consent.
@@ -11220,7 +11230,14 @@ test("Discover's opening states a stopped check's hold beside the step each view
         // pass, never tests on a later commit.
         ["failed tests", { next_action: "fix_tests", baseline: baseline({ state: "tests_failed", verdict: "tests_failed" }) },
           "Highbay saves the migration. Planning waits until you rerun the tests and they pass on this commit."],
-        ["tests not run yet", { next_action: "run_baseline" }, "Highbay waits for passing repository checks on commit eeeeeee."],
+        // Otherwise What starts names what Start runs before planning, or
+        // that planning starts when nothing is left to run.
+        ["tests not run yet", { next_action: "run_baseline" },
+          "Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally. If tests fail, the migration stays saved and planning waits."],
+        ["dependencies to check", { next_action: "check_design_dependencies", baseline: baseline({ state: "passed", verdict: "passed" }) },
+          "Highbay may download Go modules. No project code runs."],
+        ["checks passed", { next_action: "send_request", baseline: baseline({ state: "passed", verdict: "passed" }) },
+          "Planning starts now."],
       ]) {
         window.localStorage.clear();
         await React.act(async () => root.render(React.createElement(ExistingRepositoryOpening, {

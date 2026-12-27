@@ -27,7 +27,9 @@ export interface MigrationServiceCheckState {
   label: string;
   variant: AdoptionBadgeVariant;
   action: NonNullable<ReturnType<typeof serviceCheckStep>>;
-  summary: string;
+  // summary says what the check means for the migration's saved work, or is
+  // absent when its badge and notice say everything.
+  summary?: string;
   failure?: string;
   notice?: string;
   running?: RunningRepositoryCheck;
@@ -171,6 +173,9 @@ export function RepositoryMigrationPanel({
     activeCleanup.approval.type === "unavailable";
   const approvalReasonVisible = migration.state === "cleanup" &&
     activeCleanup?.state === "ready_for_approval" && (diffProblem !== undefined || showUnavailableApproval);
+  // statusCopy is the shown service check's own summary, else the migration's
+  // status, which an approval reason replaces.
+  const statusCopy = serviceCheck !== undefined ? serviceCheck.summary : approvalReasonVisible ? undefined : status.detail;
   const showCleanupResume = activeCleanup !== undefined &&
     migration.state === "cleanup" &&
     activeCleanup.worker_action !== "none";
@@ -253,9 +258,7 @@ export function RepositoryMigrationPanel({
           </LinkButton>
         </p>
       )}
-      {approvalReasonVisible && serviceCheck === undefined ? null : (
-        <p className="repair-copy">{serviceCheck?.summary ?? status.detail}</p>
-      )}
+      {statusCopy === undefined ? null : <p className="repair-copy">{statusCopy}</p>}
       {cleanup?.state === "discarded" && cleanup.message !== undefined ? (
         <p className="repair-copy repair-discard-notice">{cleanup.message}</p>
       ) : null}

@@ -120,6 +120,21 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	require.Equal(t, rerun.OpID, view.Adoption.Baseline.OpID)
 	require.Equal(t, "passed", view.Adoption.Baseline.State)
 	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), view.Adoption.NextAction)
+	// The dependencies passed on this commit, so the review's Starts run no
+	// dependency check.
+	assert.Equal(t, &genhighbay.DependencyCheck{
+		OpID: saved.Dependencies.OpID, Commit: target.Commit, State: "passed",
+	}, view.Adoption.DependencyCheck)
+	// Without a dependency result, the same review reports no check, and each
+	// of its Starts runs one.
+	unchecked, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	unchecked.Dependencies = nil
+	insp, _, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	review := cp.adoptionForDesign(insp, target, unchecked, "")
+	assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), review.NextAction)
+	assert.Nil(t, review.DependencyCheck)
 	require.NotNil(t, view.Adoption.ServiceImports)
 	require.Greater(t, view.Adoption.ServiceImports.Total, priorImports.Total)
 	assertMigrationBriefAction(t, cp, user, brief.ChangeID, "start")

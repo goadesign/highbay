@@ -7,9 +7,10 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, hasServiceCheck, isUnblockedNewWorkspace,
   migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
 } from "../../domain/adoption";
+import { designStartNotice } from "../../domain/start-notice";
 import { runningCheckWaitLabel } from "../../domain/check-progress";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
@@ -382,8 +383,9 @@ export function BriefView({
     </p>
   ) : null;
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
+  // An import review decides its own status: heldImportReview above.
   const showSavedStatus = check !== undefined || heldImportReview || confirmHeld || stopHeld ||
-    (canStartSaved && (startingBaseline || notice !== undefined));
+    (canStartSaved && (startingBaseline || (notice !== undefined && importReview === undefined)));
   // A heading that names the repository check wait already says why the
   // request waits, and the commit notice says it was saved.
   const waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check";

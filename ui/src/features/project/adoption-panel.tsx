@@ -7,13 +7,14 @@ import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
+  baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure,
   failedBaselineCopy, findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
   retryableBaselineCleanup, runningCheckFor, setupHeadingNamesBaseline, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineFailureList, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenBaselineTestFailure, type OpenCheckOutput, type OpenRequestCheck, type StartState,
 } from "../../domain/adoption";
+import { designStartNotice } from "../../domain/start-notice";
 import { displayFilePath } from "../../domain/file-paths";
 import { BaselineTestFailures, CodeIdentifier, FailedBaselinePreview, revealFailureRow } from "./baseline-test-failures";
 import { BaselineTestSourceView, type BaselineSourcePosition } from "./baseline-test-source";
