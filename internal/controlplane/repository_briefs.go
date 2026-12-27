@@ -331,9 +331,16 @@ func (c *ControlPlane) setFirstUseScope(
 			// The Architect holds the saved request. When its new scope is
 			// ready, the Architect needs to read it again on that checkout.
 			delivery.State, delivery.Resume = "sent", "owed"
-		} else if prior != nil && prior.Planning && prior.Commit == delivery.Commit {
-			// The Architect was told about the plan; the start only adds design.
-			delivery.State, delivery.Resume = prior.State, prior.Resume
+		} else if prior != nil && prior.Planning && prior.Commit == delivery.Commit &&
+			delivery.Migration == nil {
+			// The Architect was told about the plan and reads this start when it
+			// opens the request, so the start owes it no notice. The start's
+			// checks still owe a result ("checking"), which lets the step for
+			// queued requests run them: a plain Go module has no design check
+			// that would. A start that migrates first keeps its queued notice,
+			// as without a plan: the plan's notice named this request, not its
+			// migration.
+			delivery.State, delivery.Resume = "sent", "checking"
 		}
 		if prior != nil && prior.Planning && prior.Commit == delivery.Commit && brief.firstNoticeUnconfirmed() {
 			// Nothing else tells the Architect about a plan whose notice Highbay
