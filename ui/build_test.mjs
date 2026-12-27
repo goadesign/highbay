@@ -23606,8 +23606,9 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           let currentModelsAvail = "available";
           const renderModels = (availability = currentModelsAvail, extra = {}) => {
             currentModelsAvail = availability;
+            const { dialogOpen = true, opener, ...viewExtra } = extra;
             return React.act(() => modalRoot.render(React.createElement(ModalDialog, {
-              id: "highbay-agents-models", open: true, title: "Models", variant: "sheet", availability, onClose: () => {},
+              id: "highbay-agents-models", open: dialogOpen, title: "Models", variant: "sheet", availability, opener, onClose: () => {},
             }, React.createElement(ModelsView, {
               team: modelsTeam, roleAttention: new Map(), options: modelsOptions, draft: modelDraft,
               discoveryError: null, actionFailure: null, pendingAction: null, restartingHandle: null, restartFailure: null,
@@ -23619,7 +23620,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
               onStart: () => { modelStarts++; },
               onRestart: () => { modelRestarts++; },
               onLimit: () => { modelLimits++; },
-              ...extra,
+              ...viewExtra,
             }))));
           };
           // Connected auto-save (same executable) keeps permission mounted and omits transient Saving button;
@@ -23653,6 +23654,78 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(dom.window.document.activeElement, savingRetryBtn, "explicit Save Architect keeps focus while saving");
           assert.equal(savingRetryBtn.querySelector(".ui-button-label")?.getAttribute("data-reserve"), "Save Architect",
             "explicit Save Architect reserves width via busyLabel");
+          // Refresh arriving while pendingAction is still in flight keeps Saving Architect…
+          // mounted and focused until pendingAction clears and the picker re-enables.
+          const savedNextTeam = {
+            ...modelsTeam,
+            saved_choices: {
+              ...modelsTeam.saved_choices,
+              guide: { ...codexNextChoice, permission: modelsTeam.saved_choices.guide.permission },
+            },
+          };
+          await renderModels("available", { team: savedNextTeam, pendingAction: { kind: "model", role: "guide", source: "explicit" }, working: true });
+          assert.equal(dom.window.document.activeElement, btnNamed(modelsDlg, "Saving Architect…"),
+            "explicit Save Architect stays mounted and focused while refresh finishes before pendingAction clears");
+          modelDraft = {};
+          await renderModels("available", { team: savedNextTeam, pendingAction: null, working: false });
+          await new Promise((resolve) => queueMicrotask(resolve));
+          const architectPicker = modelsDlg.querySelector('button[aria-label^="Architect model,"]');
+          assert.equal(btnNamed(modelsDlg, "Save Architect"), undefined);
+          assert.equal(architectPicker.disabled, false);
+          assert.equal(dom.window.document.activeElement, architectPicker,
+            "explicit Save Architect returns focus to Architect's model picker when it unmounts on success");
+          // Stale refresh (pendingAction clears before saved_choices catches up, then draft clears):
+          // Save Architect stays focused until draft clears, then hands focus to Architect's model picker.
+          modelDraft = { guide: codexChoice };
+          await renderModels("available", { team: savedNextTeam });
+          btnNamed(modelsDlg, "Save Architect").focus();
+          await renderModels("available", { team: savedNextTeam, pendingAction: { kind: "model", role: "guide", source: "explicit" }, working: true });
+          await renderModels("available", { team: savedNextTeam, pendingAction: null, working: false });
+          assert.equal(dom.window.document.activeElement, btnNamed(modelsDlg, "Save Architect"),
+            "stale refresh keeps focus on Save Architect until the draft clears");
+          modelDraft = {};
+          await renderModels("available", { team: savedNextTeam, pendingAction: null, working: false });
+          await new Promise((resolve) => queueMicrotask(resolve));
+          assert.equal(dom.window.document.activeElement, architectPicker,
+            "clearing the draft after a stale refresh returns focus to Architect's model picker");
+          // Moving focus elsewhere during the request (e.g. tabbing to Close Models) must not be stolen on success.
+          const closeModelsBtn = modelsDlg.querySelector('button[aria-label="Close Models"]');
+          modelDraft = { guide: codexChoice };
+          await renderModels("available", { team: savedNextTeam });
+          btnNamed(modelsDlg, "Save Architect").focus();
+          await renderModels("available", { team: savedNextTeam, pendingAction: { kind: "model", role: "guide", source: "explicit" }, working: true });
+          closeModelsBtn.focus();
+          modelDraft = {};
+          await renderModels("available", { team: modelsTeam, pendingAction: null, working: false });
+          await new Promise((resolve) => queueMicrotask(resolve));
+          assert.equal(dom.window.document.activeElement, closeModelsBtn,
+            "completing Save Architect does not steal deliberately moved focus");
+          // Dismissing Models while Save Architect is focused returns focus to the dialog opener, never back inside.
+          const openerBtn = dom.window.document.createElement("button");
+          openerBtn.textContent = "Models opener";
+          dom.window.document.body.appendChild(openerBtn);
+          modelDraft = { guide: codexNextChoice };
+          await renderModels("available", { opener: openerBtn });
+          btnNamed(modelsDlg, "Save Architect").focus();
+          await renderModels("available", { opener: openerBtn, pendingAction: { kind: "model", role: "guide", source: "explicit" }, working: true });
+          modelDraft = {};
+          await renderModels("available", { dialogOpen: false, opener: openerBtn, team: savedNextTeam, pendingAction: null, working: false });
+          await new Promise((resolve) => queueMicrotask(resolve));
+          assert.equal(modelsDlg.contains(dom.window.document.activeElement), false,
+            "dismissing Models does not pull focus back into the closed dialog");
+          openerBtn.remove();
+          // Connected auto-save never steals focus from another control.
+          await renderModels("available");
+          modelsDlg = dom.window.document.getElementById("highbay-agents-models");
+          const closeAfterReopen = modelsDlg.querySelector('button[aria-label="Close Models"]');
+          closeAfterReopen.focus();
+          modelDraft = { guide: codexNextChoice };
+          await renderModels("available", { pendingAction: { kind: "model", role: "guide", source: "auto" }, working: true });
+          modelDraft = {};
+          await renderModels("available", { team: savedNextTeam, pendingAction: null, working: false });
+          await new Promise((resolve) => queueMicrotask(resolve));
+          assert.equal(dom.window.document.activeElement, closeAfterReopen,
+            "connected auto-save never steals focus");
           modelDraft = {};
           modelSaves = 0;
           lastSavedChoice = null;

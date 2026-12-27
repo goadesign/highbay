@@ -211,12 +211,17 @@ export function ModelsView({
                   const hasUnsavedDraft = roleDraft !== undefined && available && !choicesEqual(roleDraft, savedOrSuggested);
                   const savingDraft = pendingAction?.kind === "model" && pendingAction.role === role;
                   const autoSavingModel = savingDraft && pendingAction.source === "auto";
-                  const showExplicitSave = hasUnsavedDraft && !autoSavingModel;
+                  const explicitSavingModel = savingDraft && pendingAction.source === "explicit";
+                  // Keep an explicit Save button mounted through the post-save
+                  // workspace refresh until pendingAction clears and re-enables
+                  // the role's model picker in the same commit, so removing the
+                  // focused Save button hands focus cleanly to that picker.
+                  const showExplicitSave = (hasUnsavedDraft && !autoSavingModel) || explicitSavingModel;
                   // Keep the permission checkbox mounted (and disabled via working)
                   // during a same-executable connected auto-save so following rows
-                  // do not jump; hide it on executable changes or unsaved drafts
-                  // until the server confirms that executable's saved permission.
-                  const showPermission = selected !== undefined && (
+                  // do not jump; hide it on executable changes or unsaved/explicit
+                  // drafts until the server confirms that executable's saved permission.
+                  const showPermission = selected !== undefined && !explicitSavingModel && (
                     !hasUnsavedDraft ||
                     (autoSavingModel && savedOrSuggested !== undefined && sameExecutable(selected, savedOrSuggested))
                   );
@@ -250,17 +255,19 @@ export function ModelsView({
                           onSave(role, nextChoice, showExplicitSave ? "explicit" : "auto");
                         }
                       }}
-                      pendingContent={!hasPending ? undefined : (
+                      pendingContent={!hasPending ? undefined : (recoverFocus) => (
                         <div className="model-pending">
                           {showExplicitSave ? (
-                            <div className="model-pending-line">
+                            <div ref={recoverFocus} className="model-pending-line">
                               <Button
                                 variant="secondary"
                                 availability={availability}
                                 busy={savingDraft}
                                 busyLabel={`Saving ${ROLE_TITLES[role]}…`}
                                 disabled={working && !savingDraft}
-                                onClick={() => onSave(role, roleDraft, "explicit")}
+                                onClick={() => {
+                                  if (roleDraft !== undefined) onSave(role, roleDraft, "explicit");
+                                }}
                               >
                                 {`Save ${ROLE_TITLES[role]}`}
                               </Button>

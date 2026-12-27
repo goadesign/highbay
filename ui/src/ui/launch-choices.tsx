@@ -17,6 +17,7 @@ import { ROLE_TITLES, type ConfigurableAgentRole } from "../domain/roles";
 import type { InstalledAgentOption, RoleAgentModel } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { DockTabActive } from "./dock";
+import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
 import { Popover } from "./popover";
 import { Button, Checkbox, TextInput, actionControl, type ActionAvailability } from "./primitives";
@@ -59,7 +60,10 @@ interface AgentChoiceFieldsProps {
     error?: string;
     onChange: (limit: number) => void;
   };
-  pendingContent?: React.ReactNode;
+  // pendingContent receives a removal-focus callback bound to this role's
+  // model picker so a focused transient control (such as explicit Save)
+  // hands focus back to the role's picker when it unmounts on success.
+  pendingContent?: (recoverFocus: React.RefCallback<HTMLElement>) => React.ReactNode;
   onChange: (choice: RoleAgentModel) => void;
   permission?: RolePermissionControl;
 }
@@ -90,6 +94,7 @@ export function AgentChoiceFields({
   const listID = useId();
   const permissionEffectID = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const recoverPendingFocus = useFocusOnRemoval(triggerRef);
   const customInputRef = useRef<HTMLInputElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const active = React.useContext(DockTabActive);
@@ -501,7 +506,7 @@ export function AgentChoiceFields({
         )}
       </div>
 
-      {pendingContent}
+      {pendingContent?.(recoverPendingFocus)}
     </section>
   );
 }

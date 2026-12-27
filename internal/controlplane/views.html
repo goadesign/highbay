@@ -47987,7 +47987,7 @@ let localDisabled = disabled || availability === "unavailable", segmentControl =
 function changeParallelLimit(next) {
 availability === "available" && parallelBuilders?.onChange(Number(next));
 }
-let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react14.useId)(), listID = (0, import_react14.useId)(), permissionEffectID = (0, import_react14.useId)(), triggerRef = (0, import_react14.useRef)(null), customInputRef = (0, import_react14.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react14.useState)(!1), active = import_react14.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react14.useState)(null), [customDraft, setCustomDraft] = (0, import_react14.useState)(""), [activeIndex, setActiveIndex] = (0, import_react14.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
+let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react14.useId)(), listID = (0, import_react14.useId)(), permissionEffectID = (0, import_react14.useId)(), triggerRef = (0, import_react14.useRef)(null), recoverPendingFocus = useFocusOnRemoval(triggerRef), customInputRef = (0, import_react14.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react14.useState)(!1), active = import_react14.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react14.useState)(null), [customDraft, setCustomDraft] = (0, import_react14.useState)(""), [activeIndex, setActiveIndex] = (0, import_react14.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
 (0, import_react14.useEffect)(() => {
 editingCustomClient !== null && customInputRef.current?.focus();
 }, [editingCustomClient]), (0, import_react14.useEffect)(() => {
@@ -48327,7 +48327,7 @@ parallelBuilders?.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runti
 parallelBuilders.error
 ] })
 ] }),
-pendingContent
+pendingContent?.(recoverPendingFocus)
 ] });
 }
 function CheckInstalledAgentsButton({ refreshing, availability, onRefresh }) {
@@ -134439,7 +134439,7 @@ return canStartRoleSession(item) && !guideNeedsRestart;
 }), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
 label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
 message: actionFailure.message
-} : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, autoSavingModel = savingDraft && pendingAction.source === "auto", showExplicitSave = hasUnsavedDraft && !autoSavingModel, showPermission = selected !== void 0 && (!hasUnsavedDraft || autoSavingModel && savedOrSuggested !== void 0 && sameExecutable(selected, savedOrSuggested)), hasPending = showExplicitSave || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
+} : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, autoSavingModel = savingDraft && pendingAction.source === "auto", explicitSavingModel = savingDraft && pendingAction.source === "explicit", showExplicitSave = hasUnsavedDraft && !autoSavingModel || explicitSavingModel, showPermission = selected !== void 0 && !explicitSavingModel && (!hasUnsavedDraft || autoSavingModel && savedOrSuggested !== void 0 && sameExecutable(selected, savedOrSuggested)), hasPending = showExplicitSave || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 AgentChoiceFields,
 {
@@ -134467,8 +134467,8 @@ availability === "available" && onLimit(limit);
 onChange: (nextChoice) => {
 onChoice(role, nextChoice), availability === "available" && installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice, showExplicitSave ? "explicit" : "auto");
 },
-pendingContent: hasPending ? /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending", children: [
-showExplicitSave ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("div", { className: "model-pending-line", children: /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
+pendingContent: hasPending ? (recoverFocus) => /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "model-pending", children: [
+showExplicitSave ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("div", { ref: recoverFocus, className: "model-pending-line", children: /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 Button,
 {
 variant: "secondary",
@@ -134476,7 +134476,9 @@ availability,
 busy: savingDraft,
 busyLabel: "Saving ".concat(ROLE_TITLES[role], "\u2026"),
 disabled: working && !savingDraft,
-onClick: () => onSave(role, roleDraft, "explicit"),
+onClick: () => {
+roleDraft !== void 0 && onSave(role, roleDraft, "explicit");
+},
 children: "Save ".concat(ROLE_TITLES[role])
 }
 ) }) : null,
