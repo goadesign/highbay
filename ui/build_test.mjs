@@ -7809,6 +7809,15 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     change_id: "chg-prop", brief: "Hold flagged refunds", attachments: [], submitted_at: "2026-12-08T12:00:00Z",
     state: "proposal", action: "start", delivery: movedProposal.delivery,
   };
+  const draftedSnapshot = {
+    subject_kind: "proposal", skeptic_status: "pending", repository_document_commit: startCommit,
+  };
+  const reviewedSnapshot = {
+    subject_kind: "proposal", skeptic_status: "reviewed", repository_document_commit: startCommit,
+  };
+  const agreedSnapshot = {
+    subject_kind: "confirmed", skeptic_status: "reviewed", repository_document_commit: startCommit,
+  };
   for (const [label, adoption, savedChoices, disabledBtn, expectedCopy, expectedService] of [
     [
       "serving entry point omits earlier service",
@@ -7823,7 +7832,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       { ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, findings: [noEntryFinding], main_packages: ["cmd/api", "cmd/worker"] } },
       {},
       true,
-      /The earlier package <code>cmd\/old<\/code> is not in the current code/,
+      /The earlier package <code>cmd\/old<\/code> is not in the current checkout/,
       undefined,
     ],
     [
@@ -7845,14 +7854,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   ]) {
     const calls = [];
     const el = WorkspaceProposalCommitStart({
-      brief: movedProposalBrief, subjectKind: "proposal", leadAction: false, workspaceAdoption: adoption, adoption: briefStageProps.adoption,
+      brief: movedProposalBrief, snapshot: draftedSnapshot, leadAction: false, workspaceAdoption: adoption, adoption: briefStageProps.adoption,
       actionAvailability: "available", requestActions: new Map(), savedServiceChoices: savedChoices,
       onChangeSavedService: () => {}, onStartSavedBrief: (...args) => calls.push(args), onNavigate: () => {},
     });
     const html = renderToStaticMarkup(el);
     assert.match(html, expectedCopy, label);
-    assert.match(html, /earlier version of the repository[\s\S]*before the current code/, `${label}: plain-English orientation`);
-    assert.doesNotMatch(html, /role="alert"|ui-alert|Agreeing builds/, `${label}: no duplicate warning alert or promise of building A`);
+    assert.match(html, /The code changed since this proposal was drafted\./, `${label}: drafted copy without false reviewed claim`);
+    assert.doesNotMatch(html, /was reviewed|role="alert"|ui-alert|Agreeing builds/, `${label}: no duplicate alert, false reviewed claim, or build promise`);
     const btn = findButton(el, "Start update for current code");
     assert.equal(btn?.props.variant, "secondary", `${label}: secondary when proposal keeps its own primary action`);
     assert.equal(Boolean(btn?.props.disabled), disabledBtn, `${label}: button disabled state`);
@@ -7861,26 +7870,24 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assertStartCall(calls.pop(), "chg-prop", migrationCommit, expectedService, undefined, "start");
     }
   }
-  // When commit B still needs checks (brief.action === "none"), direct the person
-  // to Work without offering Start.
-  for (const [label, nextAction, expectedCopy, linkLabel] of [
-    ["baseline needed", "run_baseline", /Run baseline tests on the current code in Work/, "Go to Work"],
-    ["tests failed", "fix_tests", /Existing tests fail on the current code/, "Go to Work"],
-    ["check running", "wait_for_baseline", /Highbay is checking the current code/, "View check in Work"],
-    ["boundary review needed", "review_service_imports", /Review existing service boundaries on the current code in Work/, "Go to Work"],
-  ]) {
-    const html = renderToStaticMarkup(WorkspaceProposalCommitStart({
-      brief: { ...movedProposalBrief, action: "none" }, subjectKind: "proposal", leadAction: false,
-      workspaceAdoption: { ...firstUseOnMigration, next_action: nextAction },
-      adoption: briefStageProps.adoption, actionAvailability: "available", requestActions: new Map(),
-      savedServiceChoices: {}, onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
-    }));
-    assert.match(html, expectedCopy, label);
-    assert.match(html, new RegExp(linkLabel), label);
-    assert.doesNotMatch(html, /Start update for current code/, `${label}: never offers Start while checks hold B`);
-  }
-  // Boundary review inside commit Start demotes "Keep existing exceptions" to
-  // secondary when leadAction is false, and leads as primary when true.
+  // Heading matches the shown revision's real status: reviewed, drafted, or agreed.
+  // After Start updates brief.delivery.commit before a new revision exists,
+  // snapshot.repository_document_commit still proves the shown revision's base.
+  const reviewedHtml = renderToStaticMarkup(WorkspaceProposalCommitStart({
+    brief: { ...movedProposalBrief, delivery: { ...movedProposal.delivery, commit: migrationCommit } },
+    snapshot: reviewedSnapshot, leadAction: false, workspaceAdoption: firstUseOnMigration,
+    adoption: briefStageProps.adoption, actionAvailability: "available", requestActions: new Map(),
+    savedServiceChoices: {}, onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
+  }));
+  assert.match(reviewedHtml, /The code changed since this proposal was reviewed\./);
+  const afterStartSameCommit = WorkspaceProposalCommitStart({
+    brief: { ...movedProposalBrief, action: "none", delivery: { ...movedProposal.delivery, commit: migrationCommit } },
+    snapshot: { ...draftedSnapshot, repository_document_commit: migrationCommit }, leadAction: false,
+    workspaceAdoption: { ...firstUseOnMigration, next_action: "fix_tests" },
+    adoption: briefStageProps.adoption, actionAvailability: "available", requestActions: new Map(),
+    savedServiceChoices: {}, onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
+  });
+  assert.equal(afterStartSameCommit, null, "unchanged snapshot base commit emits no code-changed notice when action=none");
   const boundaryCommitAdoption = {
     ...firstUseOnMigration,
     next_action: "review_service_imports",
@@ -7891,18 +7898,106 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       migration: { type: "available", value: {} },
     },
   };
+  // When commit B still needs checks (brief.action === "none"), reuse Work's
+  // actual step label and follow the Open in Work link through to that real action.
+  const findLink = (node, label) => {
+    if (node == null || typeof node !== "object") return undefined;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = findLink(item, label);
+        if (found) return found;
+      }
+      return undefined;
+    }
+    if (node.props?.address !== undefined && node.props?.children === label) return node;
+    return findLink(node.props?.children, label);
+  };
+  for (const [label, snap, adoption, expectedStep, expectedWorkAction] of [
+    [
+      "tests failed",
+      draftedSnapshot,
+      {
+        ...firstUseOnMigration, next_action: "fix_tests",
+        baseline: { op_id: "op-fail", commit: migrationCommit, state: "tests_failed", failed_count: 1 },
+      },
+      /Next in Work: Existing tests failed\./,
+      /Prepare a fix|Rerun tests/,
+    ],
+    [
+      "stopped check (confirm)",
+      reviewedSnapshot,
+      {
+        ...firstUseOnMigration, next_action: "confirm_check_stopped",
+        unconfirmed_check: { op_id: "op-stop", check: "baseline", commit: migrationCommit, accepts_requests: false, message: "Baseline tests did not confirm stopping." },
+      },
+      /Next in Work: Check whether the earlier commands stopped\./,
+      /confirm/i,
+    ],
+    [
+      "stopped check (restart)",
+      reviewedSnapshot,
+      {
+        ...firstUseOnMigration, next_action: "restart_check",
+        baseline: { op_id: "op-stopped", commit: migrationCommit, state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." },
+      },
+      /Next in Work: Baseline tests stopped\./,
+      /Restart tests/,
+    ],
+    [
+      "disk full (no_space)",
+      agreedSnapshot,
+      {
+        ...firstUseOnMigration, next_action: "wait_for_repository_check", baseline: undefined,
+        repository_check_wait: {
+          blocked_step: "run_baseline", accepts_requests: false,
+          reason: { type: "unsaved_check", value: { check: "baseline", commit: migrationCommit, module_path: "example.com/orders", reason: "no_space" } },
+        },
+      },
+      /Next in Work: Free up disk space\./,
+      /Free up disk space so Highbay can save the baseline test results/,
+    ],
+    [
+      "boundaries review",
+      reviewedSnapshot,
+      boundaryCommitAdoption,
+      /Next in Work: Review boundaries\./,
+      /Fix imports first[\s\S]*Keep and describe a change[\s\S]*Review affected files[\s\S]*View check output/,
+    ],
+  ]) {
+    const navigated = [];
+    const el = WorkspaceProposalCommitStart({
+      brief: { ...movedProposalBrief, action: "none" }, snapshot: snap, leadAction: false,
+      workspaceAdoption: adoption, adoption: briefStageProps.adoption, actionAvailability: "available",
+      requestActions: new Map(), savedServiceChoices: {},
+      onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: (dest) => navigated.push(dest),
+    });
+    const html = renderToStaticMarkup(el);
+    assert.match(html, expectedStep, `${label}: reuses Work's exact step label`);
+    assert.doesNotMatch(html, /Start update for current code|once the check finishes/, `${label}: never offers Start or promises check success`);
+    const link = findLink(el, "Open in Work");
+    assert.ok(link !== undefined, `${label}: links directly to Work`);
+    const workDestHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+      ...projectMigrationProps,
+      address: link.props.address,
+      workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption },
+    }));
+    assert.match(workDestHtml, expectedWorkAction, `${label}: following Open in Work reaches the actual action`);
+  }
+  // Boundary review inside commit Start demotes "Keep existing exceptions" to
+  // secondary when leadAction is false, and leads as primary when true.
   for (const [leadAction, expectedVariant] of [[false, "secondary"], [true, "primary"]]) {
     const boundaryHtml = renderToStaticMarkup(WorkspaceProposalCommitStart({
-      brief: movedProposalBrief, subjectKind: "proposal", leadAction,
+      brief: movedProposalBrief, snapshot: reviewedSnapshot, leadAction,
       workspaceAdoption: boundaryCommitAdoption, adoption: briefStageProps.adoption,
       actionAvailability: "available", requestActions: new Map(), savedServiceChoices: {},
       onChangeSavedService: () => {}, onStartSavedBrief: () => {}, onNavigate: () => {},
     }));
     assert.match(boundaryHtml, new RegExp(`data-variant="${expectedVariant}"[^>]*>(?:<[^>]+>)*Keep existing exceptions`),
       `boundary review leadAction=${leadAction}`);
+    assert.match(boundaryHtml, /Review affected files[\s\S]*View check output/, `boundary review keeps evidence (${leadAction})`);
   }
   const minimalDesignSnapshot = {
-    subject_kind: "proposal", head_commit: startCommit, head_verified: false, stale: false, refresh_state: "succeeded",
+    subject_kind: "proposal", head_commit: startCommit, repository_document_commit: startCommit, head_verified: false, stale: false, refresh_state: "succeeded",
     areas: [], baseline_layout_dirty: false, layout_json: "", model_json: "", trace_ticks: [],
     flows: [], proposal_flow_keys: [], services_views: [], system_context_views: [],
     service_contracts: [], pulse_streams: [], pulse_pools: [], decisions: [],
@@ -7949,8 +8044,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       },
     }));
   // Ready proposal keeps Agree and build as the single visible primary action; commit update is secondary.
-  const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { agreement: { state: "ready", blockers: [] } });
+  const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } });
   const visibleReadyHtml = readyProposalHtml.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
+  assert.match(visibleReadyHtml, /The code changed since this proposal was reviewed\./);
   assert.match(visibleReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Start update for current code/);
   assert.match(visibleReadyHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Agree and build/);
   assert.equal([...visibleReadyHtml.matchAll(/data-primary-action="true"/g)].length, 1,
@@ -7959,6 +8055,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const blockedProposalHtml = renderMovedStage({ revision: "rev-1" }, {
     agreement: { state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
   });
+  assert.match(blockedProposalHtml, /The code changed since this proposal was drafted\./);
   assert.match(blockedProposalHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Start update for current code/);
   // Historical saved bookmark of an open proposal still omits commit Start.
   assert.equal(renderMovedStage({ revision: "rev-1", saved: true }).includes("Start update for current code"), false,
@@ -7970,7 +8067,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     { subject_kind: "confirmed" },
     { ready_agreements: [{ change_id: "chg-prop", request_revision: "rev-1" }] },
   );
-  assert.match(confirmedReadyHtml, /This agreed design is for an earlier version of the repository/);
+  assert.match(confirmedReadyHtml, /The code changed since this design was agreed\./);
   assert.match(confirmedReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Start update for current code/);
   const confirmedBlockedHtml = renderMovedStage(
     { revision: "rev-1", saved: true, design: { kind: "overview" } },

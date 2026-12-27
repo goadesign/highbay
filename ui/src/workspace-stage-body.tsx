@@ -709,7 +709,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const commitStart = showsCommitStart
       ? <WorkspaceProposalCommitStart
           brief={brief}
-          subjectKind={isConfirmed ? "confirmed" : "proposal"}
+          snapshot={design.snapshot}
           leadAction={!hasProposalAction}
           workspaceAdoption={workspaceAdoption}
           adoption={adoption}

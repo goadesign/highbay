@@ -31,7 +31,7 @@ import {
   repairStartingBaseline,
 } from "./domain/test-repair";
 import type {
-  BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
+  BriefCorrection, RepositoryMigration, StudioSnapshot, SubmittedBrief, TeamRoleState,
   TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -767,7 +767,9 @@ export function WorkspaceBriefStage({
 
 export interface WorkspaceProposalCommitStartProps {
   brief: SubmittedBrief;
-  subjectKind: "proposal" | "confirmed";
+  // snapshot supplies the shown revision's own subject kind, review status,
+  // and base commit rather than assuming brief.delivery.commit matches it.
+  snapshot: Pick<StudioSnapshot, "subject_kind" | "skeptic_status" | "repository_document_commit" | "base_commit">;
   // leadAction is true only when no proposal or build action remains and
   // updating for the current code is the next step.
   leadAction: boolean;
@@ -781,93 +783,46 @@ export interface WorkspaceProposalCommitStartProps {
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
-// currentCodeCheckDirection names the exact Work step needed on the current
-// checkout before starting a design update, or undefined when checks are done.
-function currentCodeCheckDirection(adoption: WorkspaceAdoption): { message: string; linkLabel: string } | undefined {
-  switch (adoption.next_action) {
-    case "send_request":
-    case "write_request":
-      return undefined;
-    case "resolve_findings":
-      return { message: "Resolve repository blockers on the current code in Work before starting a design update.", linkLabel: "Go to Work" };
-    case "run_baseline":
-      return { message: "Run baseline tests on the current code in Work before starting a design update.", linkLabel: "Go to Work" };
-    case "fix_tests":
-      return { message: "Existing tests fail on the current code. Fix them in Work before starting a design update.", linkLabel: "Go to Work" };
-    case "check_design_dependencies":
-    case "retry_design_dependencies":
-    case "prepare_dependency_update":
-      return { message: "Check design dependencies on the current code in Work before starting a design update.", linkLabel: "Go to Work" };
-    case "prepare_service_imports":
-    case "retry_service_imports":
-    case "review_service_imports":
-      return { message: "Review existing service boundaries on the current code in Work before starting a design update.", linkLabel: "Go to Work" };
-    case "confirm_check_stopped":
-    case "restart_check":
-    case "retry_check_cleanup":
-    case "rerun_baseline":
-      return {
-        message: `${repositorySetupHeading(adoption) ?? "Settle the unfinished repository check"} in Work before starting a design update.`,
-        linkLabel: "Go to Work",
-      };
-    case "wait_for_baseline":
-    case "checking_design_dependencies":
-    case "checking_service_imports":
-    case "wait_for_repository_check":
-      return {
-        message: `Highbay is checking the current code (${adoptionReadinessBadge(adoption).label}). You can start a design update once the check finishes.`,
-        linkLabel: "View check in Work",
-      };
-  }
-}
-
 // WorkspaceProposalCommitStart orients the owner when a proposal or agreed
-// design was created on an earlier version of the repository, and offers
-// starting an update for the current code (or directing them to finish checks
-// in Work first) without replacing the existing version or adding duplicate alerts.
+// design was created on a different checkout, and offers starting an update
+// for the current checkout (or links directly to Work's actual setup step)
+// without replacing the existing version or stacking a second warning Alert.
 export function WorkspaceProposalCommitStart({
-  brief, subjectKind, leadAction, workspaceAdoption, adoption, actionAvailability, requestActions, savedServiceChoices,
+  brief, snapshot, leadAction, workspaceAdoption, adoption, actionAvailability, requestActions, savedServiceChoices,
   onChangeSavedService, onStartSavedBrief, onNavigate,
 }: WorkspaceProposalCommitStartProps): React.ReactElement | null {
   const currentCommit = workspaceAdoption.repository.commit;
   if (currentCommit === undefined) return null;
+  const isConfirmed = snapshot.subject_kind === "confirmed";
+  if (!isConfirmed && snapshot.subject_kind !== "proposal") return null;
   const canStart = brief.action === "start";
-  const currentShort = shortCommit(currentCommit) ?? currentCommit;
-  const earlierCommit = brief.delivery?.commit;
-  const earlierShort = shortCommit(earlierCommit);
-  const movedCommit = earlierCommit !== undefined && earlierCommit !== currentCommit;
-  const checkDirection = canStart || !movedCommit ? undefined : currentCodeCheckDirection(workspaceAdoption);
-  if (!canStart && checkDirection === undefined) return null;
+  const designCommit = snapshot.repository_document_commit ?? snapshot.base_commit;
+  const codeChanged = designCommit !== undefined && designCommit !== currentCommit;
+  const setupStep = canStart || !codeChanged ||
+    workspaceAdoption.next_action === "send_request" ||
+    workspaceAdoption.next_action === "write_request"
+    ? undefined
+    : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
+  if (!canStart && setupStep === undefined) return null;
 
-  const isConfirmed = subjectKind === "confirmed";
-  const orientation = movedCommit ? (
-    isConfirmed ? (
-      <>
-        This agreed design is for an earlier version of the repository (<code>{earlierShort}</code>), before the
-        current code (<code>{currentShort}</code>).
-      </>
-    ) : (
-      <>
-        This proposal and its review are for an earlier version of the repository (<code>{earlierShort}</code>),
-        before the current code (<code>{currentShort}</code>).
-      </>
-    )
-  ) : (
-    <>
-      This {isConfirmed ? "agreed design" : "proposal"} needs your start on the current code (<code>{currentShort}</code>)
-      before the Architect can draft a newer revision.
-    </>
-  );
+  const reviewed = snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family";
+  const heading = codeChanged
+    ? isConfirmed
+      ? "The code changed since this design was agreed."
+      : reviewed
+        ? "The code changed since this proposal was reviewed."
+        : "The code changed since this proposal was drafted."
+    : "Update for the current checkout";
+  const preservedSubject = isConfirmed ? "agreed design" : "proposal";
 
-  if (!canStart && checkDirection !== undefined) {
+  if (!canStart && setupStep !== undefined) {
     return (
-      <section className="brief-delivery" aria-label="Earlier repository version">
-        <strong>Earlier repository version</strong>
-        <p>{orientation} Highbay keeps this {isConfirmed ? "agreed version" : "proposal"} while you check the current code.</p>
-        <p>{checkDirection.message}</p>
+      <section className="brief-delivery" aria-label={heading}>
+        <strong>{heading}</strong>
+        <p>Highbay keeps this {preservedSubject}. Next in Work: {setupStep}.</p>
         <div className="workspace-actions">
           <WorkspaceLink variant={leadAction ? "primary" : "accent"} address={{ kind: "project" }} onNavigate={onNavigate}>
-            {checkDirection.linkLabel}
+            Open in Work
           </WorkspaceLink>
         </div>
       </section>
@@ -878,6 +833,7 @@ export function WorkspaceProposalCommitStart({
   const disabled = actionAvailability !== "available";
   const start = startState(requestActions, changeID);
   const error = startError(requestActions, changeID);
+  const currentShort = shortCommit(currentCommit) ?? currentCommit;
   const showServiceChoice = needsServiceChoice(workspaceAdoption);
   const packages = workspaceAdoption.repository.main_packages;
   const chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service;
@@ -895,19 +851,18 @@ export function WorkspaceProposalCommitStart({
     ? brief.delivery.service.value.package_dir : undefined;
 
   return (
-    <section className="brief-delivery" aria-label={movedCommit ? "Earlier repository version" : "Update for current code"}>
-      <strong>{movedCommit ? "Earlier repository version" : "Update for current code"}</strong>
+    <section className="brief-delivery" aria-label={heading}>
+      <strong>{heading}</strong>
       <p>
-        {orientation}{" "}
         {isConfirmed
-          ? "Starting an update for the current code keeps this agreed version until you agree to a newer revision."
-          : "Starting an update for the current code keeps this proposal until a newer revision is ready."}
+          ? "Starting an update for the current checkout keeps this agreed design until you agree to a newer revision."
+          : "Starting an update for the current checkout keeps this proposal until a newer revision is ready."}
       </p>
       {!showServiceChoice && brief.delivery?.service !== undefined ? (
-        <p>The current code (<code>{currentShort}</code>) has a serving entry point, so the earlier service choice no longer applies.</p>
+        <p>The current checkout has a serving entry point, so the earlier service choice no longer applies.</p>
       ) : null}
       {missingSavedPackage === undefined ? null : (
-        <p>The earlier package <code>{missingSavedPackage}</code> is not in the current code (<code>{currentShort}</code>).</p>
+        <p>The earlier package <code>{missingSavedPackage}</code> is not in the current checkout.</p>
       )}
       {showServiceChoice ? (
         <ServiceChoiceSection
