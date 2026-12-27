@@ -488,7 +488,7 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 
 	// Caller returned state="running", but the server-owned check still holds checkWork.
 	stopCalled := false
-	stopped, _, err := cp.StopWhileIdle(t.Context(), func() bool {
+	stopped, _, err := cp.StopWhileIdle(t.Context(), func(WorkGeneration) bool {
 		stopCalled = true
 		return true
 	})
@@ -515,7 +515,7 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 	// Once the detached check finishes and releases checkWork, StopWhileIdle succeeds.
 	require.Eventually(t, func() bool {
 		called := false
-		ok, _, stopErr := cp.StopWhileIdle(t.Context(), func() bool {
+		ok, _, stopErr := cp.StopWhileIdle(t.Context(), func(WorkGeneration) bool {
 			called = true
 			return true
 		})

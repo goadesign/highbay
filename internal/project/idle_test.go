@@ -4,12 +4,14 @@ package project
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayserver "github.com/goadesign/highbay/gen/http/highbay/server"
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -22,7 +24,7 @@ import (
 // stopDecision stands in for the control plane's work in tests of the stop
 // decisions: StopWhileIdle runs the case's decision, and a replacement finds
 // no work to interrupt.
-type stopDecision func(ctx context.Context, stop func() bool) (bool, controlplane.ProjectWork, error)
+type stopDecision func(context.Context, func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error)
 
 // TestIdleStopWaitsForAuthenticatedRequests admits an actual HTTP request
 // during the first idle check and keeps the server until the handler has
@@ -32,7 +34,10 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		defer stop()
-		server, err := NewServer(state, stop, fixtureTeamDependencies(state))
+		const window = time.Minute
+		team := fixtureTeamDependencies(state)
+		team.IdleWindow = window
+		server, err := NewServer(state, stop, team)
 		require.NoError(t, err)
 		server.team.observed.applyTerminals(hc.Snapshot{}, state.Record.ID)
 
@@ -50,8 +55,7 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		}))
 		probing, releaseProbe := make(chan struct{}), make(chan struct{})
-		const window = time.Minute
-		server.BindShutdownWork(stopDecision(func(ctx context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+		server.BindShutdownWork(stopDecision(func(ctx context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
 			select {
 			case <-probing:
 			default:
@@ -62,9 +66,9 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 					return false, controlplane.NoProjectWork, ctx.Err()
 				}
 			}
-			return decide(), controlplane.NoProjectWork, nil
+			return decide(0), controlplane.NoProjectWork, nil
 		}))
-		go server.StopWhenIdle(ctx, window)
+		go server.followAssignments(ctx, emptyIdleAssignments, nil)
 
 		// Admit the request while the first idle check is reading its work owners.
 		time.Sleep(window)
@@ -106,15 +110,17 @@ func TestVisibleWorkspaceWaitDefersIdleStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		defer stop()
-		server, err := NewServer(state, stop, fixtureTeamDependencies(state))
+		const window = time.Minute
+		team := fixtureTeamDependencies(state)
+		team.IdleWindow = window
+		server, err := NewServer(state, stop, team)
 		require.NoError(t, err)
 		server.team.observed.applyTerminals(hc.Snapshot{}, state.Record.ID)
 		server.sessions["workspace-session"] = "user-test"
-		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
-			return decide(), controlplane.NoProjectWork, nil
+		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
+			return decide(0), controlplane.NoProjectWork, nil
 		}))
-		const window = time.Minute
-		go server.StopWhenIdle(ctx, window)
+		go server.followAssignments(ctx, emptyIdleAssignments, nil)
 
 		following, finished := make(chan struct{}), make(chan struct{})
 		waitResponse := httptest.NewRecorder()
@@ -161,13 +167,15 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		defer stop()
-		server, err := NewServer(state, stop, fixtureTeamDependencies(state))
-		require.NoError(t, err)
 		const window = time.Minute
-		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
-			return decide(), controlplane.NoProjectWork, nil
+		team := fixtureTeamDependencies(state)
+		team.IdleWindow = window
+		server, err := NewServer(state, stop, team)
+		require.NoError(t, err)
+		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
+			return decide(0), controlplane.NoProjectWork, nil
 		}))
-		go server.StopWhenIdle(ctx, window)
+		go server.followAssignments(ctx, emptyIdleAssignments, nil)
 		time.Sleep(window + idleWorkRecheck)
 		synctest.Wait()
 		require.NoError(t, ctx.Err(), "a disconnected terminal subscription keeps the server alive")
@@ -201,9 +209,186 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 	})
 }
 
+// TestIdleStopRequiresCurrentAssignmentPass proves that a busy or unreadable
+// owner keeps the project running. Work that starts between the probe and
+// commit requires another pass, even if it ends before the final check.
+func TestIdleStopRequiresCurrentAssignmentPass(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		unbound    bool
+		busy       bool
+		readErr    error
+		request    bool
+		newWork    bool
+		cancelRead bool
+		wantRead   bool
+		wantStop   bool
+	}{
+		{name: "shutdown owner not yet bound", unbound: true},
+		{name: "verification still owns run", busy: true},
+		{name: "assignments unavailable", readErr: errors.New("assignment read failed"), wantRead: true},
+		{name: "request at probe time", request: true, wantRead: true},
+		{name: "automatic verification starts and finishes during the pass", newWork: true, wantRead: true},
+		{name: "shutdown during assignment read", cancelRead: true, wantRead: true},
+		{name: "nothing owed", wantRead: true, wantStop: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, _ := teamServer(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			stopCalled := false
+			server.stop = func() { stopCalled = true }
+			const window = time.Minute
+			now := time.Now()
+			server.now = func() time.Time { return now }
+			server.idle.lastRequest = now.Add(-window)
+			server.team.observed.applyTerminals(hc.Snapshot{}, server.state.Record.ID)
+			probed := false
+			var generation controlplane.WorkGeneration
+			if !tc.unbound {
+				server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
+					if tc.busy {
+						return false, controlplane.RunningVerification, nil
+					}
+					stopped := decide(generation)
+					probed = true
+					return stopped, controlplane.NoProjectWork, nil
+				}))
+			}
+			read := false
+			stopped, _ := server.stopIfIdle(ctx, func(context.Context) (controlplane.TeamAssignments, error) {
+				read = true
+				assert.True(t, probed, "probe verification work before reading assignments")
+				if tc.request {
+					activity := &requestActivity{}
+					request := context.WithValue(t.Context(), requestActivityKey{}, activity)
+					server.mu.Lock()
+					admitted := server.admitRequestLocked(request)
+					server.mu.Unlock()
+					require.True(t, admitted)
+					server.finishRequest(activity)
+					now = now.Add(window)
+				}
+				if tc.cancelRead {
+					cancel()
+				}
+				if tc.newWork {
+					// The report checker admits work after the probe and its
+					// automatic verification releases the run lock before commit.
+					generation++
+				}
+				return controlplane.TeamAssignments{}, tc.readErr
+			}, window)
+			assert.Equal(t, tc.wantRead, read)
+			assert.Equal(t, tc.wantStop, stopped)
+			assert.Equal(t, tc.wantStop, stopCalled)
+			if tc.newWork {
+				stopped, _ = server.stopIfIdle(ctx, emptyIdleAssignments, window)
+				assert.True(t, stopped, "a fresh pass after the completed work allows idle stop")
+				assert.True(t, stopCalled)
+			}
+		})
+	}
+}
+
+// TestIdleStopWaitsForAnOwedRepairStart checks that a run that finishes after
+// the assignment read forces another pass. That pass can start the Builder,
+// and shutdown waits for the terminal stream to show the new session.
+func TestIdleStopWaitsForAnOwedRepairStart(t *testing.T) {
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+		Builders:         []controlplane.BuilderWorkerSlot{{Slot: 1, Folder: t.TempDir(), ServiceKey: "catalog"}},
+		TestWriterFolder: t.TempDir(),
+	}))
+	handle := teamName("builder-1", record.ID)
+	fakes.core.add(hc.Terminal{
+		Address: "ended-builder", State: hc.StateFinished,
+		Labels: map[string]string{labelProject: record.ID, labelRole: "builder", "chorus.handle": handle, labelManaged: "true"},
+	})
+	observeCore(t, server, fakes)
+	const window = time.Minute
+	server.idle.lastRequest = server.now().Add(-window)
+	stopCalled := false
+	server.stop = func() { stopCalled = true }
+	verificationDone := false
+	var generation controlplane.WorkGeneration
+	server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
+		return decide(generation), controlplane.NoProjectWork, nil
+	}))
+	reads := 0
+	read := func(context.Context) (controlplane.TeamAssignments, error) {
+		if !verificationDone {
+			// The first read saw no run. A saved report then started
+			// verification, which failed before the idle decision.
+			verificationDone = true
+			generation++
+			return controlplane.TeamAssignments{}, nil
+		}
+		reads++
+		if reads == 2 {
+			return controlplane.TeamAssignments{}, errors.New("assignment recheck failed")
+		}
+		return controlplane.TeamAssignments{
+			Target: &genhighbay.BuildTarget{ID: "target"}, TargetReady: true,
+			WorkerHasWork: map[string]bool{handle: true},
+			Unread: []controlplane.AssignmentGeneration{{
+				Role: "builder", Handle: handle, Generation: "repair", Delivery: controlplane.AssignmentUnreadWork,
+				NoticeKind: controlplane.NoticeVerificationRepair,
+			}},
+		}, nil
+	}
+	stopped, _ := server.stopIfIdle(t.Context(), read, window)
+	assert.False(t, stopped, "work admitted after the read requires another pass")
+	assert.Empty(t, fakes.core.runs)
+
+	stopped, _ = server.stopIfIdle(t.Context(), read, window)
+	assert.False(t, stopped, "a failed recheck leaves the repair start owed")
+	assert.Empty(t, fakes.core.runs)
+
+	fakes.core.callErr = errors.New("Core list failed")
+	stopped, _ = server.stopIfIdle(t.Context(), read, window)
+	assert.False(t, stopped, "a failed terminal lookup leaves the repair start owed")
+	assert.Empty(t, fakes.core.runs)
+	fakes.core.callErr = nil
+
+	stopped, _ = server.stopIfIdle(t.Context(), read, window)
+	assert.False(t, stopped, "an unlisted managed terminal keeps the server running")
+	assert.False(t, stopCalled)
+	require.Len(t, fakes.core.runs, 1, "the fresh assignment starts the repair before the idle decision")
+	assert.Equal(t, handle, fakes.core.runs[0].Labels["chorus.handle"])
+
+	started, found := fakes.core.record(fakes.core.runs[0].address)
+	require.True(t, found)
+	observeCore(t, server, fakes)
+	stopped, _ = server.stopIfIdle(t.Context(), read, window)
+	assert.False(t, stopped, "the listed worker is still running")
+
+	started.State = hc.StateFinished
+	fakes.core.add(started)
+	observeCore(t, server, fakes)
+	stopped, _ = server.stopIfIdle(t.Context(), emptyIdleAssignments, window)
+	assert.True(t, stopped, "a finished worker and no work allow normal idle shutdown")
+	assert.True(t, stopCalled)
+}
+
+// TestNewServerRequiresAnIdleWindow rejects an invalid timer configuration.
+func TestNewServerRequiresAnIdleWindow(t *testing.T) {
+	state := testState(t)
+	team := fixtureTeamDependencies(state)
+	team.IdleWindow = 0
+	_, err := NewServer(state, func() {}, team)
+	assert.ErrorContains(t, err, "positive idle window")
+}
+
+// emptyIdleAssignments reports that no worker needs a start during the test.
+func emptyIdleAssignments(context.Context) (controlplane.TeamAssignments, error) {
+	return controlplane.TeamAssignments{}, nil
+}
+
 // StopWhileIdle runs the case's decision.
 func (decide stopDecision) StopWhileIdle(
-	ctx context.Context, stop func() bool,
+	ctx context.Context, stop func(controlplane.WorkGeneration) bool,
 ) (bool, controlplane.ProjectWork, error) {
 	return decide(ctx, stop)
 }

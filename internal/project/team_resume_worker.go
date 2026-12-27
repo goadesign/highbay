@@ -29,12 +29,15 @@ type (
 
 // resumeManagedWorkers considers only exact workers with unread assignments.
 // A pause retains the current attempt record for when the owner resumes.
+// It returns false when a restart looked due but the final assignment or
+// terminal check could not confirm an attempt. The next pass rechecks it.
 func (s *Server) resumeManagedWorkers(
 	ctx context.Context, read controlplane.AssignmentReader, current controlplane.TeamAssignments,
-) {
+) bool {
 	if current.Target == nil || current.Dropped || current.Merged || current.Paused || !current.TargetReady {
-		return
+		return true
 	}
+	settled := true
 	_, roles := s.currentTeam()
 	for _, role := range roles {
 		if !workerRole(role.Role) {
@@ -47,11 +50,14 @@ func (s *Server) resumeManagedWorkers(
 		attempt, err := s.resumeWorker(ctx, read, role, current.Target.ID, recovery.generation)
 		if attempt.generation != "" {
 			s.team.observed.workerResumeAttempted(current.Target.ID, role.Handle, attempt)
+		} else {
+			settled = false
 		}
 		if err != nil && ctx.Err() == nil {
 			teamOutage(ctx, "highbay.team.resume_worker_failed", "worker launch", err)
 		}
 	}
+	return settled
 }
 
 // resumeWorker checks the current assignment and core terminal while holding

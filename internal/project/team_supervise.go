@@ -73,6 +73,7 @@ func (s *Server) Supervise(
 	loops.Go(func() { s.followTerminals(ctx, changed) })
 	loops.Go(func() { s.followChorus(ctx, changed) })
 	s.followAssignments(ctx, assignments, changed)
+	cancel()
 	loops.Wait()
 	return nil
 }
@@ -312,25 +313,41 @@ func (s *Server) readChorus(ctx context.Context, etag string) (*genchorus.SwarmV
 	return view, err
 }
 
-// followAssignments checks missing terminal bindings and reads assignments at
-// start, whenever the build, terminals or swarm change, and on the periodic
-// wake. A terminal lookup that failed is retried even without new events.
+// followAssignments runs worker reconciliation on changes and periodic wakes.
+// It also owns idle shutdown so a final pass can start owed workers before
+// the server decides to stop.
 func (s *Server) followAssignments(ctx context.Context, read controlplane.AssignmentReader, changed <-chan struct{}) {
 	ticker := time.NewTicker(teamAssignmentInterval)
 	defer ticker.Stop()
+	window := s.team.dependencies.IdleWindow
+	_, wait := s.idleDue(window)
+	idle := time.NewTimer(wait)
+	defer idle.Stop()
+	s.runAssignmentPass(ctx, read)
 	for {
-		s.reconcileManagedTerminalInventory(ctx)
-		assignments, ok := s.refreshAssignments(ctx, read)
-		if ok {
-			s.resumeManagedWorkers(ctx, read, assignments)
-		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-changed:
 		case <-ticker.C:
+		case <-idle.C:
+			stopped, next := s.stopIfIdle(ctx, read, window)
+			if stopped {
+				return
+			}
+			idle.Reset(next)
+			continue
 		}
+		s.runAssignmentPass(ctx, read)
 	}
+}
+
+// runAssignmentPass reconciles bound terminals and acts on current work. An
+// unreadable assignment or an unresolved restart prevents idle shutdown.
+func (s *Server) runAssignmentPass(ctx context.Context, read controlplane.AssignmentReader) bool {
+	s.reconcileManagedTerminalInventory(ctx)
+	assignments, ok := s.refreshAssignments(ctx, read)
+	return ok && s.resumeManagedWorkers(ctx, read, assignments)
 }
 
 // refreshAssignments records current work, ends workers of merged or dropped

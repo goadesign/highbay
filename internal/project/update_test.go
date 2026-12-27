@@ -129,7 +129,9 @@ func (r fakeRelease) Close() error {
 }
 
 // StopWhileIdle is not part of an update.
-func (updateWork) StopWhileIdle(context.Context, func() bool) (bool, controlplane.ProjectWork, error) {
+func (updateWork) StopWhileIdle(
+	context.Context, func(controlplane.WorkGeneration) bool,
+) (bool, controlplane.ProjectWork, error) {
 	return false, controlplane.NoProjectWork, errors.New("an update does not stop the server while idle")
 }
 

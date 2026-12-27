@@ -68,6 +68,11 @@ type (
 	TeamDependencies struct {
 		// Lifetime ends accepted work only when the owning server shuts down.
 		Lifetime context.Context
+		// IdleWindow is how long the server runs without an authenticated
+		// request before it stops on its own. The assignment supervisor
+		// stops it only when no owed start, accepted work, verification run
+		// or managed program needs it.
+		IdleWindow time.Duration
 		// DialTerminals opens a connection to herdr-core, starting the core
 		// when none runs. The team keeps one connection and dials again when
 		// it ends.
