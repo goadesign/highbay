@@ -23,8 +23,8 @@ import (
 // author sees it, and a folder on copyDir, the copy's own folder, relative to
 // top. When top and copyDir name wc's own folder and wc is pinned, the folder
 // copyDir opens must be the one the pin holds, or the walk stops with
-// ErrCopyReplaced before following rel: every file Prepare then reads or
-// writes through the returned root is in the folder the pin's operation
+// ErrCopyReplaced before following rel: every file then read or written
+// through the returned root is in the folder the pin's operation
 // opened, whatever is put at its path later. When a pinned copy's own
 // folder cannot be opened on the way, the pin's Check says why:
 // ErrCopyTemporarilyMissing, ErrCopyReplaced or, with the held folder back

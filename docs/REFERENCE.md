@@ -5806,18 +5806,37 @@ Highbay, not the Tester, decides whether the tests count. Each
 number and wakes the server's report checker, which judges the working copy
 against the build's saved Story:
 
-1. It writes the required tests into the copy again from the Story. Like the
-   Tester's read that marks its assignment read, it first removes any
-   `.highbay-gen-*` staging folder that a
-   write cut short by a server's death left in the test module. An entry with
-   such a name that is a link, a file, or a folder holding anything but a
-   generated `gen` folder is the Tester's and is left alone.
-2. It checks that `.highbay-tests` is on `highbay/tests-<n>` with no Git operation
-   in progress and that only files inside the test module changed since the
-   commit the tests branch started from (`g0` for a system), regenerates the
-   generated folder in a private snapshot, downloads the module's
-   dependencies, builds the [evaluator command](#system-test-module) (10 minutes), and lists its
-   scenarios (60 seconds). The build and the listing run as ordinary
+1. It checks that `.highbay-tests` is on `highbay/tests-<n>` with no Git
+   operation in progress and copies the copy's files, as a commit would hold
+   them, into a private snapshot. It holds the copy's Git index lock while it
+   reads the copy, so a Git command there that would change the index, such
+   as `git switch` or `git add`, fails with Git's `index.lock` error until the
+   read ends. When another Git command already holds that lock, here or in
+   step 2, the verdict is `could_not_run`, with the step to delete
+   `index.lock` if no Git command is running. It then checks that only files inside the test module changed
+   since the commit the tests branch started from (`g0` for a system) and
+   that the snapshot holds no `go.work` or `go.work.sum` file. Either finding
+   comes before anything is generated or written into the copy. The Tester
+   restores the files it names, or deletes the workspace file, and reports
+   again, and that report writes the required tests.
+2. It writes the required tests into the snapshot from the Story,
+   regenerates the generated folder there, and writes the same files into
+   `.highbay-tests`. Like the Tester's read that marks its assignment read,
+   it first removes any `.highbay-gen-*` staging folder that a write cut short
+   by a server's death left in the test module. An entry with such a name
+   that is a link, a file, or a folder holding anything but a generated `gen`
+   folder is the Tester's and is left alone. Highbay writes into the copy
+   only while it holds the index lock again, and only if the copy is still on
+   `highbay/tests-<n>` at the commit the snapshot read, with the same changes
+   staged. A refresh of the index that changes no staged entry passes.
+   Otherwise nothing is written into the copy. A copy off its branch, or one
+   that stages other changes, for example after a `git add`, gets a
+   `needs_changes` finding. A branch that points at another commit gets
+   `could_not_run`.
+3. It downloads the module's dependencies, builds the
+   [evaluator command](#system-test-module) (10 minutes), and lists its
+   scenarios (60 seconds). No lock is held while the generator, the build or
+   the listing run. The build and the listing run as ordinary
    processes with your file and network access, each in its own process
    group that the check stops; a process that starts its own session leaves
    its group and keeps running. The whole judgment has 15 minutes. The check
@@ -5831,11 +5850,10 @@ against the build's saved Story:
    verdict is `could_not_run`, with the step to have the Tester report
    again, and the next check starts from the branch's new commit.
    For a system, generation stages the base commit's design and generated
-   contracts beside `eval/`, a committed `go.work` is refused, and the test
-   program compiles against the base commit's design and generated code
-   only, without any service's implementation, so the tests cannot import
-   one.
-3. Its verdict replaces `reported` and marks the Tester's assignment
+   contracts beside `eval/`, and the test program compiles against the base
+   commit's design and generated code only, without any service's
+   implementation, so the tests cannot import one.
+4. Its verdict replaces `reported` and marks the Tester's assignment
    unread:
    - `needs_changes`, with findings, such as a missing hook method, a file
      changed outside the test module, a scenario tagged `holdout`, a module
@@ -5846,6 +5864,24 @@ against the build's saved Story:
      verification once the candidate is assembled;
    - `could_not_run`: a cause the Tester cannot fix, with the user's
      step.
+
+<a id="branch-switches-during-a-check"></a>
+
+Highbay sees a branch switch in `.highbay-tests` only through what Git has
+written. `git switch` writes the other branch's files and index, releases the
+index lock, and only then points the copy's `HEAD` at the other branch.
+Highbay reads the copy's branch, the commit it points at and the changes
+Git's index stages when it reads the copy, and checks them again before it
+writes or records. Suppose a switch has
+written the files and the index but not yet `HEAD` when Highbay first reads
+the copy, and it stays there until Highbay has written or recorded. The copy
+then looks like the other branch's files staged on purpose on
+`highbay/tests-<n>`. Highbay accepts that as the Tester's work: it writes the
+generated files beside those files, and an accepted report records them on
+the tests branch. A report refuses such a copy before anything is generated
+or written when the two branches differ outside the test module. The
+Tester's first assignment read has no such check. Finish any branch switch in
+`.highbay-tests` before reading the assignment or reporting.
 
 Highbay checks a report only in the working copy it was made in. When it
 accepts a report, it keeps two folders open: the copy's folder and the

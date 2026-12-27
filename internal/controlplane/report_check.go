@@ -538,11 +538,11 @@ func (r *reportChecker) requireReportedTestsBase(ctx context.Context, saved buil
 	}}
 }
 
-// check opens pin's working copy, writes the required tests for stories into
-// it, and checks it, returning the copy, which records an accepted verdict.
-// A failure to open the copy is an *openCopyError, and an error from Prepare
-// that the author caused an *testwriter.AuthorError; any other error says
-// nothing about the author's work.
+// check opens pin's working copy and checks it, returning the copy, which
+// records an accepted verdict. The check generates the required tests for
+// stories once and writes them into the copy too, so a copy missing them gets
+// them back at each report. A failure to open the copy is an *openCopyError;
+// any other error says nothing about the author's work.
 func (r *reportChecker) check(
 	ctx context.Context, pin *testwriter.CopyPin, branch, base string, stories []designeval.StorySummary,
 	designDeps map[string]string,
@@ -550,9 +550,6 @@ func (r *reportChecker) check(
 	copy, err := r.cp.openReportCopy(ctx, pin, base, designDeps)
 	if err != nil {
 		return nil, testwriter.Verdict{}, &openCopyError{err: err}
-	}
-	if err := copy.Prepare(ctx, branch, base, stories); err != nil {
-		return nil, testwriter.Verdict{}, err
 	}
 	v, err := copy.Check(ctx, branch, base, stories)
 	return copy, v, err

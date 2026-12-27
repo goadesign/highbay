@@ -319,12 +319,17 @@ accepted-tests commit records every file the check built, including the
 regenerated table and `eval/gen/`, so a merged build brings them onto the
 user's branch. When the Tester first reads its assignment, and
 again at each report, `Checker.Prepare` and `Checker.Check` in
+[`internal/testwriter/prepare.go`](../internal/testwriter/prepare.go) and
 [`internal/testwriter/check.go`](../internal/testwriter/check.go) read the
 contract files of the base commit (its `design/`, `services/*/design/`,
 `diagram/`, `diagram/design.json` and `gen/` files), render the Story table
 from the build's saved Story in place of whatever the Tester left at that
 path, and generate the module with `GenerateSuite` against those contract
-files. The Tester's version of the table never counts. Highbay does this
+files. The Tester's version of the table never counts. Each generates the
+module once: Prepare from the Tester's copy, Check from its private snapshot
+of that copy. Each writes the result into the copy only while the copy still
+holds what was read, as [writing the required tests](#writing-the-required-tests)
+describes. Highbay does this
 while preparing the first assignment read after a build start and again at
 each report. A build start itself writes nothing into the Tester's working
 copy. The table is replaced by renaming a new file over it, so a
@@ -492,7 +497,17 @@ next read can receive the saved work. Highbay generates the module with the Stor
 removing any `.highbay-gen-*` staging folder that a write cut short by a
 server's death left in the test module, the generated folder. A generation
 that fails writes neither, so the copy stays as it was; only a symbolic link
-at the table's path is replaced by the table first. A problem the Tester can
+at the table's path is replaced by the table first. Highbay reads the module
+while it holds the copy's Git index lock and generates with no lock held,
+because the generator runs the module's design code. It writes only while it
+holds the lock again, and only if the copy is still on `highbay/tests-<n>` at
+the same commit with the same changes staged. A refresh of the index that
+changes no staged entry passes. Otherwise, and when another Git command holds
+the lock, it writes nothing, and the state is `needs_changes` with a
+working-copy finding: the Tester's next report writes the tests. A branch
+switch that has not yet moved `HEAD` is not seen, as
+[branch switches during a check](REFERENCE.md#branch-switches-during-a-check)
+describes. A problem the Tester can
 fix, such as a test module design that does not compile, makes the Tester's
 state `needs_changes` with that finding, at report number 0. A problem it
 cannot fix makes the state `could_not_run`, with a reason that says what
@@ -584,21 +599,26 @@ findings below, the base is the commit `highbay/tests-<n>` started from,
    base, and nothing is run. That happens when the branch moved back after
    the report, or when the report followed a check that could not run, where
    the Tester had no assignment to read. Reading the finding returns the
-   assignment and moves the copy. Highbay then writes the required tests into
-   the copy again from the build's saved Story, after removing, as the
-   Tester's first read does,
-   any `.highbay-gen-*` staging folder left in the test module. Only a folder
-   that holds nothing but a generated `gen` folder is removed; a link, a file
-   or any other folder with such a name is the author's and stays.
+   assignment and moves the copy.
 3. It copies the copy's files, as a commit would hold them, into a private
-   folder, and compares them with the base, so the Tester's own
-   commits on `highbay/tests-<n>` count as changes too. A `go.work` or
-   `go.work.sum` file anywhere in the copy is a finding.
-4. It generates the test module again in that private copy, with the Story
+   folder, with the commit `highbay/tests-<n>` points at and the changes the
+   copy's index stages, while it holds the copy's Git index lock. It compares
+   the files with the base, so the Tester's own commits on
+   `highbay/tests-<n>` count as changes too. Each file changed outside the
+   test module is a finding, and so is a `go.work` or `go.work.sum` file
+   anywhere in the copy. These findings come before anything
+   is generated or written: the Tester restores the files or deletes the
+   workspace file and reports again, and that report writes the tests.
+4. It generates the test module once in that private copy, with the Story
    table rendered from the saved Story in place of whatever the author left
    at that path and with the base commit's contract files, and writes the
    table and the generated folder there, so the author cannot change what is
-   required.
+   required. It writes the same files into the Tester's copy, after removing,
+   as the Tester's first read does, any `.highbay-gen-*` staging folder left
+   in the test module. Only a folder that holds nothing but a generated `gen`
+   folder is removed; a link, a file or any other folder with such a name is
+   the author's and stays. It writes into the copy as the first read does:
+   under the index lock, only while the copy holds what step 3 read.
 5. It downloads the module's dependencies, builds the test program against a
    copy of the system that holds the base commit's contract files and no
    service implementation, and runs the program's `--describe` to list the
@@ -637,7 +657,7 @@ output can be read. When the base's lists download and the author's do not,
 the failure is the author's finding. The author cannot hide a defect of its
 own lists behind this comparison, because the base's lists come from the
 base commit, read through the project's repository, not from the copy. A
-generation, in step 2 or step 4, that fails while loading the module's
+generation in step 4 that fails while loading the module's
 dependencies is decided the same way.
 
 The verdict replaces `reported`:
@@ -902,7 +922,7 @@ the role can act. Highbay posts a Project channel notice for new work.
 | Starting and updating a build target | [`build_target_add.go`](../internal/controlplane/build_target_add.go), [`build_target_setup.go`](../internal/controlplane/build_target_setup.go), [`build_target_carry.go`](../internal/controlplane/build_target_carry.go) |
 | The working copies, their branches and joining a build | [`testwriter/copy.go`](../internal/testwriter/copy.go), [`testwriter/buildbranch.go`](../internal/testwriter/buildbranch.go), [`testwriter/join.go`](../internal/testwriter/join.go), [`workers.go`](../internal/controlplane/workers.go), [`studio_slices.go`](../internal/controlplane/studio_slices.go) |
 | Slice checks, assembly and base advances | [`studio_slice_check.go`](../internal/controlplane/studio_slice_check.go), [`testwriter/slice.go`](../internal/testwriter/slice.go), [`studio_base_gen.go`](../internal/controlplane/studio_base_gen.go), [`importguard`](../internal/importguard/guard.go) |
-| The check and the record | [`testwriter/check.go`](../internal/testwriter/check.go), [`testwriter/git.go`](../internal/testwriter/git.go) |
+| The check and the record | [`testwriter/check.go`](../internal/testwriter/check.go), [`testwriter/prepare.go`](../internal/testwriter/prepare.go), [`testwriter/git.go`](../internal/testwriter/git.go), [`testwriter/record.go`](../internal/testwriter/record.go) |
 | Judging reports | [`report_check.go`](../internal/controlplane/report_check.go) |
 | Choosing a run's tests and the candidate-versus-base gate | [`verification_plan.go`](../internal/controlplane/verification_plan.go), [`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go), [`verify/program_env.go`](../internal/verify/program_env.go) |
 | Running verification | [`verification.go`](../internal/controlplane/verification.go), [`verifyrun`](../internal/verifyrun/verifyrun.go), [`verify/suite/cluster_infrastructure.go`](../verify/suite/cluster_infrastructure.go) |

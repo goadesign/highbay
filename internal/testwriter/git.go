@@ -276,44 +276,27 @@ func gitFailed(args []string, err error, stderr *capBuffer) error {
 // stageOnBranch reads the commit branch points at in the working copy, and
 // records the copy's files, as `git add --all` would commit them on top of
 // that tip, in the private index file index. It then writes those files under
-// dst, which must not exist. It returns the tip and, in Git's order, each path
-// whose entry the copy's own index stages against it, which Record requires
-// to be staged still (heldStagedPaths).
+// dst, which must not exist. It returns the tip and the entries the copy's
+// own index stages against it: Record requires their paths to be staged
+// still (heldStagedPaths), and the check's write of the generated files
+// requires the same entries (publishOnBranch).
 //
-// From the first read of the copy's branch to the last read of its files, it
-// holds the copy's index lock (reserveIndex). A Git command that would write
-// the index, such as a branch switch, fails meanwhile on Git's lock error
-// before it changes a file. A switch that wrote its index and files before
-// the lock was taken but has not yet moved HEAD leaves the paths it changed
-// staged against the tip. Record refuses when returning to the branch puts
-// any of them back at the tip's version. A working file another program
-// writes while the files are read is recorded like any editor save. The
-// copy's own index and files are only read.
-//
-// A copy that is not on branch, is detached or has a Git operation in
-// progress is an *AuthorError holding the working-copy finding, which names
-// an index lock another command holds. On its branch, such a lock is an
-// *IndexLockError. Neither stages anything.
+// It reads the branch and the files in one holdOnBranch, so a Git command
+// that would write the index meanwhile, such as a branch switch, fails on
+// Git's lock error before it changes a file. A switch that wrote its index
+// and files before the lock was taken but has not yet moved HEAD leaves the
+// paths it changed staged against the tip, and those files are read as the
+// copy's staged work: Record refuses once any of them is no longer staged,
+// as when the copy returns to the branch, and records them while HEAD has
+// still not moved. A working file another program writes while the files are
+// read is recorded like any editor save. The copy's own index and files are
+// only read. Its errors are holdOnBranch's.
 func stageOnBranch(
 	ctx context.Context, wc WorkingCopy, branch, index, dst string,
-) (tip string, staged []string, err error) {
+) (tip string, staged stagedEntries, err error) {
 	env := []string{"GIT_INDEX_FILE=" + index}
-	err = reserveIndex(wc, func() error {
-		rawBranch, facts, err := wc.readFacts(ctx)
-		if err != nil {
-			return err
-		}
-		if facts.Detached || rawBranch != branch || facts.Operation != "none" {
-			// The lock the finding would name is this call's own.
-			facts.IndexLock = ""
-			return &AuthorError{Finding: workingCopyFinding(branch, facts)}
-		}
-		if tip, err = wc.requireCommit(ctx, "refs/heads/"+branch); err != nil {
-			return err
-		}
-		if staged, err = heldIndexChanges(ctx, wc, tip); err != nil {
-			return err
-		}
+	err = holdOnBranch(ctx, wc, branch, func(heldTip string, heldStaged stagedEntries) error {
+		tip, staged = heldTip, heldStaged
 		if _, err := wc.git(ctx, wc.dir, env, "read-tree", tip); err != nil {
 			return fmt.Errorf("snapshot the working copy: %w", err)
 		}
@@ -322,15 +305,6 @@ func stageOnBranch(
 		}
 		return nil
 	})
-	if busy := (*IndexLockError)(nil); errors.As(err, &busy) {
-		// A copy that also left its branch gets the author's finding, which
-		// names the lock another command holds.
-		rawBranch, facts, factsErr := wc.readFacts(ctx)
-		if factsErr == nil && (facts.Detached || rawBranch != branch || facts.Operation != "none") {
-			return "", nil, &AuthorError{Finding: workingCopyFinding(branch, facts)}
-		}
-		return "", nil, errors.Join(err, factsErr)
-	}
 	if err != nil {
 		return "", nil, err
 	}
@@ -715,19 +689,6 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, 
 		return nil, err
 	}
 	return inBoth(fromHead, fromTree), nil
-}
-
-// heldIndexChanges lists, in Git's order, each path whose entry the copy's
-// index changes from treeish: its content, its mode, its addition or its
-// deletion. It reads the index as heldStagedPaths does, and its caller holds
-// the index lock.
-func heldIndexChanges(ctx context.Context, wc WorkingCopy, treeish string) (_ []string, err error) {
-	held, err := openHeldIndex(wc)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, held.close()) }()
-	return held.changes(ctx, wc, treeish)
 }
 
 // heldStagedPaths lists, for Record's check, whose caller holds the index

@@ -312,5 +312,5 @@ func snapshotVerdict(t *testing.T, wc WorkingCopy) Verdict {
 	require.NoError(t, err)
 	tree, err := writeTree(t.Context(), wc, index, src)
 	require.NoError(t, err)
-	return Verdict{copy: wc, tree: tree, tip: tip, staged: staged}
+	return Verdict{copy: wc, tree: tree, tip: tip, staged: staged.paths()}
 }

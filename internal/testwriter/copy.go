@@ -7,8 +7,9 @@
 // operation and uncommitted paths, WorkingCopy.Join moves it onto a new
 // build's branch after saving any uncommitted work left on an earlier build
 // branch, Checker.Prepare writes the required tests into the test writer's
-// copy from a Story, Checker.Check judges it, and Record commits an accepted
-// result on the copy's branch, which the user merges.
+// copy from a Story when an assignment is read, Checker.Check judges the copy
+// at each report and writes the tests it generated into it again, and Record
+// commits an accepted result on the copy's branch, which the user merges.
 //
 // Nothing here trusts the copy's author. Its files are compiled and run only
 // through verify/candidate, from a private snapshot and with an explicit

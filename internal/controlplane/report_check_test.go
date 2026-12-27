@@ -39,14 +39,12 @@ import (
 )
 
 // standInCopy is a stand-in for the test writer's working copy that the
-// report checker opens. Prepare returns prepareErr; each Check and Record call
+// report checker opens. Prepare returns nil; each Check and Record call
 // is answered by check and record with its call number, starting at 1, and
 // Record also keeps its message. Without check, a check waits until its
 // context ends, so a report stays reported.
 type standInCopy struct {
 	mu sync.Mutex
-	// prepareErr is what Prepare returns.
-	prepareErr error
 	// check answers Check calls.
 	check func(ctx context.Context, call int) (testwriter.Verdict, error)
 	// record answers Record calls; nil returns standInCommit.
@@ -64,11 +62,11 @@ var standInCommit = strings.Repeat("a", 40)
 // Project returns a folder no check reads.
 func (s *standInCopy) Project() string { return "/nonexistent/stand-in" }
 
-// Prepare returns prepareErr.
+// Prepare returns nil: only an assignment read prepares the copy.
 func (s *standInCopy) Prepare(
 	context.Context, string, string, []designeval.StorySummary,
 ) error {
-	return s.prepareErr
+	return nil
 }
 
 // Check answers with check, or waits until ctx ends when check is nil.
@@ -1384,8 +1382,7 @@ func TestTheWholeCheckLimit(t *testing.T) {
 // for a cause the test writer cannot fix. Each saves could_not_run with a
 // reason holding no absolute path and at most the contract's length, the
 // step for its cause, and an error on the judgment's span; the test writer's
-// assignment becomes unread and the builder's stays read. An author's
-// failure from Prepare is a finding instead, recorded as no error.
+// assignment becomes unread and the builder's stays read.
 func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -1399,8 +1396,8 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 		{name: "the working copy cannot be opened", copyErr: errors.New("open /Users/someone/shop/.highbay-tests: permission denied"),
 			tests: &standInCopy{check: accepting}, wantKind: genhighbay.WrittenTestProgressKindCouldNotRun,
 			wantReason: []string{"could not open the test writer's working copy", "open <absolute path>: permission denied"}, wantStep: stepOpenCopy},
-		{name: "the required tests cannot be written", tests: &standInCopy{prepareErr: fmt.Errorf(
-			"%w: create staging directory: mkdirat /Users/someone/shop/.highbay-tests/eval/.highbay-gen-abc: permission denied", testwriter.ErrWriteGenerated)},
+		{name: "the required tests cannot be written", tests: &standInCopy{check: failing(fmt.Errorf(
+			"%w: create staging directory: mkdirat /Users/someone/shop/.highbay-tests/eval/.highbay-gen-abc: permission denied", testwriter.ErrWriteGenerated))},
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not write the required tests", "permission denied"},
 			wantStep: stepWriteCopy + ", then ask the test writer to report again."},
 		{name: "the dependencies cannot be downloaded where Highbay runs", tests: &standInCopy{check: failing(fmt.Errorf(
@@ -1409,8 +1406,8 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{
 				"check could not run", "dependencies could not be downloaded where Highbay runs", "commit " + standInCommit},
 			wantStep: stepDependencies + ", then ask the test writer to report again."},
-		{name: "the copy's folder was briefly away while it was opened", tests: &standInCopy{prepareErr: fmt.Errorf(
-			"%w: openat /Users/someone/shop/.highbay-tests: no such file or directory", testwriter.ErrCopyInterrupted)},
+		{name: "the copy's folder was briefly away while it was opened", tests: &standInCopy{check: failing(fmt.Errorf(
+			"%w: openat /Users/someone/shop/.highbay-tests: no such file or directory", testwriter.ErrCopyInterrupted))},
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not be opened at its path", "no such file"},
 			wantStep: stepReportAfterInterruptedCopy},
 		{name: "git fails", tests: &standInCopy{check: failing(errors.New("git write-tree in /private/var/folders/x/check: exit status 128"))},
@@ -1420,9 +1417,6 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 		}}, wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not record the accepted tests", "exit status 1"}, wantStep: stepFailure},
 		{name: "a long failure", tests: &standInCopy{check: failing(errors.New(strings.Repeat("é", 2*maxCheckReason)))},
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"…"}, wantStep: stepFailure},
-		{name: "the author's design does not compile", tests: &standInCopy{prepareErr: &testwriter.AuthorError{Finding: testwriter.Finding{
-			Kind: testwriter.FindingGeneration, Message: "Code generation failed while compiling the design.",
-		}}}, wantKind: genhighbay.WrittenTestProgressKindNeedsChanges},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1444,10 +1438,7 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			assert.True(t, build.Builder.Read)
 			span := waitForSpan(t, exporter, "highbay.controlplane.check_reported_tests")
 			failed, ok := build.TestWriter.Tests.AsCouldNotRun()
-			if !ok {
-				assert.Equal(t, codes.Unset, span.Status.Code, "findings are not a failure")
-				return
-			}
+			require.True(t, ok)
 			assert.Equal(t, codes.Error, span.Status.Code)
 			for _, want := range tc.wantReason {
 				assert.Contains(t, failed.Reason, want)
