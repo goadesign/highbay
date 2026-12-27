@@ -2,6 +2,8 @@
 package controlplane
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +13,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -101,17 +104,200 @@ func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 }
 
 // TestApproveAndMergeExistingSuite binds approval and merge to the committed
-// project suite selected by a specification-only build without a Tester.
+// project suite and required Story tests of a specification-only build.
 func TestApproveAndMergeExistingSuite(t *testing.T) {
 	t.Parallel()
+	cp, build, repo, otherSuite := existingStorySuiteBuild(t)
+	user := asCaller("alice@example.com", CallerUser)
+	candidate := build.AssembledCommit
+	request := func(suiteCommit string, coversStory bool) *mergeSelection {
+		report := passingReport(t, build.RequestRevision, candidate, reportSpec{
+			SuiteID: "shop_acceptance", SuiteCommit: suiteCommit, Environment: "sim",
+			Artifacts: map[string]string{"shop": "d1"},
+		})
+		if coversStory {
+			report = coveringRefundReport(t, report)
+		}
+		run := writeTargetVerificationFixture(t, cp, build, report)
+		return &mergeSelection{
+			ChangeID: run.ChangeID, RequestRevision: run.Plan.RequestRevision,
+			CandidateCommit: candidate, ReportDigest: report.Digest, TargetBranch: "project",
+			TargetID: genhighbay.BuildTargetID(run.StoryContext.TargetID), RunID: run.RunID, ExpectedHeadCommit: build.Base,
+		}
+	}
+	_, err := testApproveMerge(t, cp, user, request(otherSuite, true))
+	assertRefusalSays(t, err, "unprocessable", "The saved verification ran a different suite")
+	require.Equal(t, build.Base, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
+
+	incomplete := request(build.Base, false)
+	review, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: incomplete.RunID})
+	require.NoError(t, err)
+	story, ok := review.Review.StoryContext.AsRecorded()
+	require.True(t, ok)
+	mapping, ok := story.Mapping.AsMapped()
+	require.True(t, ok)
+	require.Len(t, mapping.RequiredTests, 1)
+	assert.Equal(t, "refund_over_limit", mapping.RequiredTests[0].Scenario)
+	assert.Equal(t, []string{"check_01"}, mapping.RequiredTests[0].ExampleIds)
+	completed, ok := review.State.AsCompleted()
+	require.True(t, ok)
+	assert.True(t, completed.Report.Passed, "preserve the suite's own verdict")
+	assert.Equal(t, incomplete.ReportDigest, completed.Report.ReportDigest)
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, review.Review.Approval.Kind())
+	require.Len(t, completed.MissingRequiredTests, 1)
+	assert.Equal(t, "refund-over-limit", completed.MissingRequiredTests[0].FlowKey)
+	_, err = testApproveMerge(t, cp, user, incomplete)
+	assertRefusalSays(t, err, "unprocessable", requiredStoryVerification)
+	assert.Equal(t, build.Base, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
+	open := mustStartedBuild(t, cp, user, build.ChangeID)
+	require.NotNil(t, open.TargetProgress.Verification)
+	assert.Equal(t, "failed", open.TargetProgress.Verification.LatestAttempt.State)
+	require.Len(t, open.TargetProgress.Verification.LatestAttempt.FailureReasons, 1)
+	require.NotNil(t, open.TargetProgress.Verification.LatestAttempt.FailureReasons[0].FlowKey)
+	assert.Equal(t, "refund-over-limit", *open.TargetProgress.Verification.LatestAttempt.FailureReasons[0].FlowKey)
+	require.NotNil(t, open.TargetProgress.Verification.LatestAttempt.MissingRequiredTestCount)
+	assert.Equal(t, len(completed.MissingRequiredTests), *open.TargetProgress.Verification.LatestAttempt.MissingRequiredTestCount)
+
+	selected := request(build.Base, true)
+	landing, err := testApproveMerge(t, cp, user, selected)
+	require.NoError(t, err)
+	assert.Equal(t, selected.RunID, landing.RunID)
+	assert.Equal(t, landing.HeadCommit, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
+	assert.FileExists(t, filepath.Join(cp.currentWorkspaceDir(), "updated.txt"))
+	assertNoBuildSaved(t, cp, build.ChangeID)
+}
+
+// TestReconcileMissingStoryTestsKeepsCheckedWork exercises recovery of an
+// existing completed report. A paused build does not accept worker changes,
+// and a repeated reconciliation leaves the one successor in place.
+func TestReconcileMissingStoryTestsKeepsCheckedWork(t *testing.T) {
+	t.Parallel()
+	cp, build, repo, _ := existingStorySuiteBuild(t)
+	team := cp.team.Service.(*teamServiceFixture)
+	team.mu.Lock()
+	team.register = func(_ context.Context, folders BuildFolders) error {
+		assert.IsType(t, TestWriterForTarget{}, folders)
+		return errors.New("fixture Tester registration stopped")
+	}
+	team.mu.Unlock()
+	report := passingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: build.Base, Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	priorReport := passingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: build.Base, Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	prior := writeTargetVerificationFixture(t, cp, build, coveringRefundReport(t, priorReport))
+	run := writeTargetVerificationFixture(t, cp, build, report)
+
+	build.Paused = true
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+	cp.reconcileAutoVerification(t.Context())
+	require.Equal(t, build.Targets, mustOpenBuildFile(t, cp).Targets)
+
+	build.Paused = false
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+	require.NoError(t, cp.resumeSavedBuildSetup())
+	require.EventuallyWithT(t, func(check *assert.CollectT) {
+		cp.mu.RLock()
+		current, _, err := cp.cards.loadOpenBuild()
+		cp.mu.RUnlock()
+		if assert.NoError(check, err) && assert.Len(check, current.Targets, 2) {
+			assert.Equal(check, "stopped", current.TargetSetup.State, current.TargetSetup.Reason)
+			assert.Contains(check, current.TargetSetup.Reason, "fixture Tester registration stopped")
+		}
+	}, 5*time.Second, 10*time.Millisecond)
+	user := asCaller("alice@example.com", CallerUser)
+	stopped := mustOpenBuildFile(t, cp)
+	oldTarget := genhighbay.BuildTargetID(build.Targets[0].ID)
+	newTarget := genhighbay.BuildTargetID(stopped.Targets[1].ID)
+	_, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{TargetID: oldTarget})
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &changed)
+	assert.Equal(t, newTarget, changed.Target.ID)
+
+	team.mu.Lock()
+	team.register = nil
+	team.mu.Unlock()
+	retried, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{TargetID: newTarget})
+	require.NoError(t, err)
+	assert.Equal(t, newTarget, retried.Target.ID)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, retried.Setup.Progress.Kind())
+	cp.reconcileAutoVerification(t.Context())
+
+	repaired := mustOpenBuildFile(t, cp)
+	require.Len(t, repaired.Targets, 2)
+	assert.Equal(t, build.Targets[0], repaired.Targets[0])
+	assert.Equal(t, build.Number, repaired.Number)
+	assert.Equal(t, build.BaseGeneration, repaired.BaseGeneration)
+	assert.Equal(t, build.BaseCommits, repaired.BaseCommits)
+	assert.Equal(t, build.AssembledCommit, repaired.AssembledCommit)
+	assert.Equal(t, build.Slices, repaired.Slices)
+	assert.Equal(t, build.WorkerSlots, repaired.WorkerSlots)
+	assert.Equal(t, build.Targets[0].Agreements, repaired.Targets[1].Agreements)
+	assert.False(t, repaired.Targets[1].UsesExistingSuite)
+	assert.Equal(t, "ready", repaired.TargetSetup.State, repaired.TargetSetup.Reason)
+	assert.Equal(t, testsAssigned, repaired.TestWriter.State)
+	assert.Equal(t, build.Base, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
+	assignment, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, assignment.BuilderHasWork)
+	assert.True(t, assignment.TestWriterHasWork)
+	runs, _, err := verifyrun.List(cp.runsDir, run.Owner, run.ChangeID)
+	require.NoError(t, err)
+	require.Len(t, runs, 2)
+	assert.Equal(t, run.RunID, runs[0].Request.RunID)
+	assert.Equal(t, report.Digest, runs[0].State.Report.Digest)
+	assert.Equal(t, prior.RunID, runs[1].Request.RunID)
+	assert.True(t, runs[1].Passed(), "the earlier passing report remains readable")
+
+	// If a suite the Tester accepted later omits a case at execution time,
+	// it still cannot approve. An existing Tester assignment cannot spawn
+	// another tests-only target in response to the same verification result.
+	tests := commitStudioMutation(t, repo, build.Base, testwriter.TestsRole.Branch(build.Number), map[string]string{
+		"eval/acceptance/replacement.go": "package acceptance\n",
+	})
+	acceptTests(t, cp, build.ChangeID, tests)
+	repaired = mustOpenBuildFile(t, cp)
+	replacement := passingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: tests, Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	replacementRun := writeTargetVerificationFixture(t, cp, repaired, replacement)
+	cp.reconcileAutoVerification(t.Context())
+	again := mustOpenBuildFile(t, cp)
+	assert.Equal(t, repaired.Targets, again.Targets)
+	assert.Equal(t, tests, again.TestWriter.Commit)
+	newReview, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: replacementRun.RunID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, newReview.Review.Approval.Kind())
+}
+
+// coveringRefundReport records the named Story test on the same bound suite
+// and candidate used by the fixture.
+func coveringRefundReport(t *testing.T, report verify.Report) verify.Report {
+	t.Helper()
+	report.Suite.Scenarios[0].ID = "refund_over_limit"
+	report.Evidence.Scenarios[0].ID = "refund_over_limit"
+	complete, err := verify.Assemble(report.Binding, report.Suite, report.Evidence, report.SuiteExit)
+	require.NoError(t, err)
+	return complete
+}
+
+// existingStorySuiteBuild supplies a checked candidate and an unchanged public
+// Story on a target that selects the committed project suite.
+func existingStorySuiteBuild(t *testing.T) (*ControlPlane, buildFile, string, string) {
+	t.Helper()
 	layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
 	productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
 	cp := newBuildControlPlane(t, Options{
 		WorkspaceDir: layout.workspace, RunsDir: realTempDir(t), BuildCacheDir: realTempDir(t),
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute},
 	})
-	user := asCaller("alice@example.com", CallerUser)
-	card := buildableChange(t, cp, "keep-existing-suite")
+	stories := refundStory("Manager reviews refunds over the limit")
+	stories[0].Flows[0].ExampleIDs = []string{"check_01"}
+	card := saveBuildStoryCard(t, cp, "keep-existing-suite", StatusConfirmed, stories)
 	build := numberedTargetFixture(t, cp, card, 1)
 	build.Roles = buildRolesBuilderOnly
 	build.Targets[0].UsesExistingSuite = true
@@ -126,30 +312,7 @@ func TestApproveAndMergeExistingSuite(t *testing.T) {
 	build.Slices[0].TreeDigest = tree
 	build.Slices[0].ProofDigest = computeSliceProofDigest(build.AttemptID, 0, "shop", candidate, tree, "fixture")
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
-
-	request := func(suiteCommit string) *mergeSelection {
-		report := passingReport(t, card.RequestRevision, candidate, reportSpec{
-			SuiteID: "shop_acceptance", SuiteCommit: suiteCommit, Environment: "sim",
-			Artifacts: map[string]string{"shop": "d1"},
-		})
-		run := writeTargetVerificationFixture(t, cp, build, report)
-		return &mergeSelection{
-			ChangeID: run.ChangeID, RequestRevision: run.Plan.RequestRevision,
-			CandidateCommit: candidate, ReportDigest: report.Digest, TargetBranch: "project",
-			TargetID: genhighbay.BuildTargetID(run.StoryContext.TargetID), RunID: run.RunID, ExpectedHeadCommit: build.Base,
-		}
-	}
-	_, err := testApproveMerge(t, cp, user, request(layout.tests))
-	assertRefusalSays(t, err, "unprocessable", "The saved verification ran a different suite")
-	require.Equal(t, build.Base, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
-
-	selected := request(build.Base)
-	landing, err := testApproveMerge(t, cp, user, selected)
-	require.NoError(t, err)
-	assert.Equal(t, selected.RunID, landing.RunID)
-	assert.Equal(t, landing.HeadCommit, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
-	assert.FileExists(t, filepath.Join(layout.workspace, "updated.txt"))
-	assertNoBuildSaved(t, cp, card.ChangeID)
+	return cp, build, repo, layout.tests
 }
 
 // TestRunChecksAgain recognizes exact prior merges and keeps the original

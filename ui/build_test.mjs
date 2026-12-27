@@ -7762,6 +7762,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           type: "completed",
           value: {
             suite_id: "orders-suite",
+            missing_required_tests: [],
             environment: "sim",
             report: {
               report_digest: "e".repeat(64),
@@ -7875,6 +7876,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           type: "completed",
           value: {
             environment: "service-test",
+            missing_required_tests: [],
             report: {
               passed: false,
               report_digest: "sha256:mixed",
@@ -7923,6 +7925,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           type: "completed",
           value: {
             environment: "service-test",
+            missing_required_tests: [],
             report: {
               passed: false,
               report_digest: "sha256:incomplete",
@@ -10077,7 +10080,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     state: {
       type: "completed",
       value: {
-        suite_id: "suite", environment: "sim",
+        suite_id: "suite", environment: "sim", missing_required_tests: [],
         report: {
           report_digest: "e".repeat(64), passed: false,
           counts: { required: 1, passed: 0, failed: 1, not_run: 0, harness_error: 0 },
@@ -10259,7 +10262,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
       run_id: "run-2", change_id: "chg-1", request_revision: "rev-1", target_id: "tgt-1", agreements: [agreement],
       accepted_at: "2026-12-26T10:05:00Z", candidate_commit: "c".repeat(40), suite_commit: "d".repeat(40),
       inputs_current: true, test_source: { source: "evaluator" },
-      state: { type: "completed", value: { suite_id: "suite", environment: "sim", report: {
+      state: { type: "completed", value: { suite_id: "suite", environment: "sim", missing_required_tests: [], report: {
         report_digest: "e".repeat(64), passed: true,
         counts: { required: 1, passed: 1, failed: 0, not_run: 0, harness_error: 0 },
         scenarios: [{ id: "refund_cap", outcome: "passed" }],
@@ -14867,6 +14870,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           type: "completed",
           value: {
             suite_id: "suite",
+            missing_required_tests: [],
             environment: "sim",
             report: { report_digest: "c".repeat(64), passed: true, counts: { required: 1, passed: 1, failed: 0, not_run: 0, harness_error: 0 }, scenarios: [] },
           },
@@ -17341,6 +17345,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     type: "completed",
     value: {
       suite_id: "refund-tests",
+      missing_required_tests: [],
       environment: "simulated devices",
       report: {
         report_digest: "e".repeat(64),
@@ -20265,6 +20270,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       type: "completed",
       value: {
         suite_id: "orders-suite",
+        missing_required_tests: [],
         environment: "sim",
         report: {
           report_digest: "e".repeat(64),
@@ -20789,6 +20795,13 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed" }, savedBuildFixture, [], new Set())),
     { label: "Repairing", attention: false, pulse: false },
     "autonomous verification failure stays calm in top-bar pill instead of raising amber attention",
+  );
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed", verification: {
+      latest_attempt: { missing_required_test_count: 1 },
+    } }, savedBuildFixture, [], new Set())),
+    { label: "Required tests missing", attention: true, pulse: false },
+    "an omitted test warns without suggesting a worker is active",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "repairing" }, savedBuildFixture, [
@@ -26631,6 +26644,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       type: "completed",
       value: {
         suite_id: "suite",
+        missing_required_tests: [],
         environment: "sim",
         report: {
           report_digest: "e".repeat(64),
@@ -26680,6 +26694,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       type: "completed",
       value: {
         suite_id: "suite",
+        missing_required_tests: [],
         environment: "sim",
         report: {
           report_digest: "f".repeat(64),
@@ -26817,6 +26832,39 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   }));
   assert.match(checksOnlyHtml, /<h1>Existing checks and tests passed<\/h1>/);
   assert.match(checksOnlyHtml, />2 scenarios passed<\/p>/, "the checks-only overview keeps its total outside the evidence link");
+
+  const missingTestResult = {
+    ...checksOnlyResult,
+    state: {
+      ...passedResult.state,
+      value: {
+        ...passedResult.state.value,
+        missing_required_tests: [{ story: "refunds", flow_key: "audit_export" }],
+      },
+    },
+    review: {
+      ...checksOnlyResult.review,
+      approval: { state: "blocked", reason: "The suite omitted a required test." },
+    },
+  };
+  const missingTestView = {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    result: missingTestResult,
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [missingTestResult] },
+    onNavigate: () => {},
+    pending: false,
+    repairing: true,
+  };
+  const missingTestHtml = renderToStaticMarkup(React.createElement(VerdictView, missingTestView));
+  assert.match(missingTestHtml, /<h1>1 required test missing<\/h1>/);
+  assert.match(missingTestHtml, /Export audit log[\s\S]*Unchanged[\s\S]*No test ran/);
+  assert.doesNotMatch(missingTestHtml, /Existing checks and tests passed|Builders repair the failing services/);
+  const missingTestEvidence = renderToStaticMarkup(React.createElement(VerdictView, {
+    ...missingTestView,
+    address: { ...missingTestView.address, tab: "evidence" },
+  }));
+  assert.match(missingTestEvidence, /<h3>[\s\S]*Export audit log[\s\S]*<\/h3>[\s\S]*>No test ran<\/span>/);
+  assert.match(missingTestEvidence, /Approve refund[\s\S]*>Passed<\/span>/);
 
   const approvedResult = {
     ...passedResult,
@@ -27207,6 +27255,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       type: "completed",
       value: {
         environment: "service-test",
+        missing_required_tests: [],
         report: {
           passed: false,
           report_digest: "sha256:abc",
@@ -28570,6 +28619,7 @@ test("person-facing copy removes internal plumbing words", () => {
       type: "completed",
       value: {
         environment: { kind: "isolated_service_tests" },
+        missing_required_tests: [],
         report: {
           passed: true,
           report_digest: "report-digest",

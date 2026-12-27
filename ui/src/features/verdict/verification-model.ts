@@ -1,6 +1,7 @@
 // Verification views use the report and Story captured for the selected run.
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatShortDateTime, formatVerificationEnvironment, verificationScenarioOutcomeLabel } from "../../domain/roles";
+import { verificationPassed } from "../../domain/verification";
 import type {
   AgreedChangeSummary, BuildVerificationList, ProgressStep, VerificationReviewResult, VerificationRun,
   VerificationRunning, VerificationScenario,
@@ -11,6 +12,7 @@ export interface AgreedFlowVerification {
   flowKey: string;
   story: string;
   title: string;
+  changed: boolean;
   address: WorkspaceAddress;
   status: VerificationSummary["status"] | "uncovered" | "unmapped" | "not_reported" | "running" | "not_completed";
   summary: string;
@@ -46,7 +48,10 @@ interface AdditionalVerificationSummary extends VerificationSummary {
 export function verificationHeading(run: VerificationRun): string {
   if (run.state.type === "running") return "Verification is running";
   if (run.state.type === "not_completed") return "Verification did not finish";
-  const { report } = run.state.value;
+  const { report, missing_required_tests: missing } = run.state.value;
+  if (missing.length > 0) {
+    return missing.length === 1 ? "1 required test missing" : `${missing.length} required tests missing`;
+  }
   if (report.passed && report.counts.required === 0) return "Existing checks passed";
   if (report.passed) return `${scenarioCountLabel(report.counts.passed)} passed`;
   const failures = report.counts.failed;
@@ -99,7 +104,7 @@ export function earlierRunBannerText(
     return "Earlier verification run — open the current result to see the latest build check.";
   }
   const sameCommit = currentRun.candidate_commit === result.candidate_commit;
-  if (currentRun.state.type === "completed" && currentRun.state.value.report.passed) {
+  if (verificationPassed(currentRun)) {
     if (currentRun.inputs_current) {
       return sameCommit
         ? "Earlier verification run — Approve and merge on Validate uses the latest passed run."
@@ -118,6 +123,9 @@ export function earlierRunBannerText(
     return sameCommit
       ? "Earlier verification run — the current check on this build did not finish."
       : "Earlier run from an outdated commit — the current check on the current build did not finish.";
+  }
+  if (currentRun.state.value.missing_required_tests.length > 0) {
+    return "Earlier verification run — the current check is missing required tests.";
   }
   return sameCommit
     ? "Earlier verification run — the current check on this build did not pass."
@@ -185,14 +193,15 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
   }));
 }
 
-// verificationAgreedFlows pairs every changed agreed flow from the recorded
-// Story context with its observed outcome. It reports "Not covered by a scenario"
-// only when Highbay recorded the flow-to-test mapping and no scenario was
-// mapped to that flow.
+// verificationAgreedFlows shows changed flows and any unchanged flow whose
+// required scenario the report omitted, against the recorded Story.
 export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFlowVerification[] {
   const { story_context: story } = run.review;
-  if (story.state !== "recorded" || story.changed_flow_keys.length === 0) return [];
+  if (story.state !== "recorded") return [];
   const changedKeys = new Set(story.changed_flow_keys);
+  const missing = new Set(run.state.type === "completed"
+    ? run.state.value.missing_required_tests.map((test) => JSON.stringify([test.story, test.flow_key]))
+    : undefined);
   const mappingRecorded = story.mapping.state === "mapped";
   const tests = story.mapping.state === "mapped" ? story.mapping.required_tests : [];
   const coverage = story.test_coverage.state === "recorded" ? story.test_coverage.coverage_statements : [];
@@ -206,8 +215,10 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
   const rows: AgreedFlowVerification[] = [];
   for (const recordedStory of story.stories) {
     for (const flow of recordedStory.flows) {
-      if (!changedKeys.has(flow.key)) continue;
       const dedupeKey = JSON.stringify([recordedStory.name, flow.key]);
+      const changed = changedKeys.has(flow.key);
+      const missingTest = missing.has(dedupeKey);
+      if (!changed && !missingTest) continue;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       const address: WorkspaceAddress = {
@@ -219,7 +230,11 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
           design: { kind: "overview", flowKey: flow.key },
         },
       };
-      const row = { key: dedupeKey, flowKey: flow.key, story: recordedStory.name, title: flow.title, address };
+      const row = { key: dedupeKey, flowKey: flow.key, story: recordedStory.name, title: flow.title, changed, address };
+      if (missingTest) {
+        rows.push({ ...row, status: "failed", summary: "No test ran" });
+        continue;
+      }
       if (run.state.type === "running") {
         rows.push({
           ...row,
@@ -287,13 +302,13 @@ export function verificationEarlierFailures(
   run: VerificationReviewResult,
   history: BuildVerificationList,
 ): VerificationRun[] {
-  if (run.state.type !== "completed" || !run.state.value.report.passed) return [];
+  if (!verificationPassed(run)) return [];
   const currentTime = Date.parse(run.accepted_at);
   return history.runs.filter((entry) => {
     if (entry.run_id === run.run_id || entry.target_id !== run.target_id) return false;
     const entryTime = Date.parse(entry.accepted_at);
     if (Number.isFinite(currentTime) && Number.isFinite(entryTime) && entryTime > currentTime) return false;
-    return entry.state.type === "completed" && !entry.state.value.report.passed;
+    return entry.state.type === "completed" && !verificationPassed(entry);
   });
 }
 

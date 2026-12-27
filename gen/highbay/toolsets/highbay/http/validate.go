@@ -7229,6 +7229,17 @@ func ValidateMigrationAssignmentTransport(body *MigrationAssignmentTransport) (e
 	return
 }
 
+// ValidateMissingStoryTestTransport runs the validations defined on MissingStoryTestTransport.
+func ValidateMissingStoryTestTransport(body *MissingStoryTestTransport) (err error) {
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	return
+}
+
 // ValidateModelConnectionTransport runs the validations defined on ModelConnectionTransport.
 func ValidateModelConnectionTransport(body *ModelConnectionTransport) (err error) {
 	if body.Connection == nil {
@@ -10800,6 +10811,11 @@ func ValidateVerificationAttemptTransport(body *VerificationAttemptTransport) (e
 			}
 		}
 	}
+	if body.MissingRequiredTestCount != nil {
+		if *body.MissingRequiredTestCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.missing_required_test_count", *body.MissingRequiredTestCount, 1, true))
+		}
+	}
 	if body.StartupFailure != nil {
 		if err2 := ValidateVerificationStartupFailureTransport(body.StartupFailure); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -10883,9 +10899,19 @@ func ValidateVerificationCompletedTransport(body *VerificationCompletedTransport
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
+	if body.MissingRequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
+	}
 	if body.Report != nil {
 		if err2 := ValidateBuilderVerificationReportTransport(body.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.MissingRequiredTests {
+		if e != nil {
+			if err2 := ValidateMissingStoryTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return

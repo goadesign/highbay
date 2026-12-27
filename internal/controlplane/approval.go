@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -509,6 +510,23 @@ func (c *ControlPlane) observeSavedApproval(
 	if !approvalEvidenceMatches(owner, card, req, state) {
 		reason := "The saved run no longer proves the inputs named by this approval. Review the target and verify again."
 		return unverifiedSavedApproval(card, reason), verifyrun.Request{}
+	}
+	run := verifyrun.Run{Request: req, State: state}
+	if !run.Passed() {
+		c.mu.RLock()
+		builds, err := c.cards.loadProjectBuilds()
+		c.mu.RUnlock()
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read saved landing")
+		}
+		landed := err == nil && slices.ContainsFunc(builds.Finished, func(build finishedBuild) bool {
+			return build.Merge != nil && build.Merge.Landing != nil &&
+				build.Merge.RunID == req.RunID && build.Merge.TargetID == req.StoryContext.TargetID
+		})
+		if !landed {
+			return unverifiedSavedApproval(card, requiredStoryVerification), verifyrun.Request{}
+		}
 	}
 	a := *saved
 	a.TestSource = approvalTestSource(req.Plan.Tests, saved.SuiteCommit)

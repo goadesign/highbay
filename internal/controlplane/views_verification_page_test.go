@@ -775,7 +775,8 @@ func pageVerification(
 		CandidateCommit: strings.Repeat("c", 40), SuiteCommit: strings.Repeat("d", 40), InputsCurrent: passed,
 		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		State: genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
-			SuiteID: "refund-tests", Environment: "simulated devices", Report: &genhighbay.BuilderVerificationReport{
+			SuiteID: "refund-tests", Environment: "simulated devices", MissingRequiredTests: []*genhighbay.MissingStoryTest{},
+			Report: &genhighbay.BuilderVerificationReport{
 				ReportDigest: strings.Repeat("c", 64), Passed: passed, Counts: counts,
 				Scenarios: []*genhighbay.VerificationScenario{{ID: scenario, Outcome: outcome}},
 			},

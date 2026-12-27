@@ -188,7 +188,7 @@ func (c *ControlPlane) verificationProgressMilestone(
 		row.Status = "in_progress"
 		detail = "Running"
 	case verifyrun.StateCompleted:
-		if latest.State.Report.Passed {
+		if latest.Passed() {
 			row.Status = "done"
 			detail = "Passed"
 		} else {

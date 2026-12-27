@@ -636,6 +636,34 @@ func Wait(root, runID string) error {
 	return nil
 }
 
+// WaitForCompletion observes the lock of an already accepted run after the
+// project server restarts. It returns once the supervisor releases the lock,
+// the caller stops observing, or the run's deadline and shutdown grace pass.
+// It does not signal or take ownership of the supervisor.
+func WaitForCompletion(ctx context.Context, root string, request Request) error {
+	if request.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, request.AcceptedAt.Add(request.Timeout+stopGrace))
+		defer cancel()
+	}
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		lock, busy, err := tryRunReadLock(filepath.Join(root, request.RunID))
+		if err != nil {
+			return err
+		}
+		if !busy {
+			return lock.Close()
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
 // Write keeps what fits and reports every byte as written, so the writer
 // never blocks or fails the executor.
 func (l *limitedWriter) Write(p []byte) (int, error) {

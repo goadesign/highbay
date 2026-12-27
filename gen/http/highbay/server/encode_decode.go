@@ -19652,6 +19652,18 @@ func marshalHighbayVerificationCompletedToVerificationCompletedResponseBody(v *h
 	if v.Report != nil {
 		res.Report = marshalHighbayBuilderVerificationReportToBuilderVerificationReportResponseBody(v.Report)
 	}
+	if v.MissingRequiredTests != nil {
+		res.MissingRequiredTests = make([]*MissingStoryTestResponseBody, len(v.MissingRequiredTests))
+		for i, val := range v.MissingRequiredTests {
+			if val == nil {
+				res.MissingRequiredTests[i] = nil
+				continue
+			}
+			res.MissingRequiredTests[i] = marshalHighbayMissingStoryTestToMissingStoryTestResponseBody(val)
+		}
+	} else {
+		res.MissingRequiredTests = []*MissingStoryTestResponseBody{}
+	}
 
 	return res
 }
@@ -19730,6 +19742,18 @@ func marshalHighbayVerificationCheckToVerificationCheckResponseBody(v *highbay.V
 		Name:       v.Name,
 		Passed:     v.Passed,
 		Diagnostic: v.Diagnostic,
+	}
+
+	return res
+}
+
+// marshalHighbayMissingStoryTestToMissingStoryTestResponseBody builds a value
+// of type *MissingStoryTestResponseBody from a value of type
+// *highbay.MissingStoryTest.
+func marshalHighbayMissingStoryTestToMissingStoryTestResponseBody(v *highbay.MissingStoryTest) *MissingStoryTestResponseBody {
+	res := &MissingStoryTestResponseBody{
+		Story:   v.Story,
+		FlowKey: v.FlowKey,
 	}
 
 	return res
@@ -22593,12 +22617,13 @@ func marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseB
 // *highbay.VerificationAttempt.
 func marshalHighbayVerificationAttemptToVerificationAttemptResponseBody(v *highbay.VerificationAttempt) *VerificationAttemptResponseBody {
 	res := &VerificationAttemptResponseBody{
-		Number:        v.Number,
-		TargetID:      string(v.TargetID),
-		RunID:         v.RunID,
-		State:         v.State,
-		InputsCurrent: v.InputsCurrent,
-		AcceptedAt:    v.AcceptedAt,
+		Number:                   v.Number,
+		TargetID:                 string(v.TargetID),
+		MissingRequiredTestCount: v.MissingRequiredTestCount,
+		RunID:                    v.RunID,
+		State:                    v.State,
+		InputsCurrent:            v.InputsCurrent,
+		AcceptedAt:               v.AcceptedAt,
 	}
 	if v.FailureReasons != nil {
 		res.FailureReasons = make([]*VerificationFailureResponseBody, len(v.FailureReasons))

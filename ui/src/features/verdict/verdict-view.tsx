@@ -12,6 +12,7 @@ import {
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
+import { verificationPassed } from "../../domain/verification";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
@@ -184,7 +185,9 @@ export function VerdictView({
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
 
   const { approval, story_context: story } = result.review;
-  const passed = result.state.type === "completed" && result.state.value.report.passed;
+  const passed = verificationPassed(result);
+  const missingRequiredTests = result.state.type === "completed" &&
+    result.state.value.missing_required_tests.length > 0;
   const environment = result.state.type === "completed" ? result.state.value.environment : undefined;
   const environmentNote = environment === "scripted-model"
     ? "These tests used scripted model replies. A live trial can show how the configured model responds."
@@ -469,6 +472,7 @@ export function VerdictView({
                                 {flowQualifiers.has(flow) ? (
                                   <span className="verdict-flow-story">{flowQualifiers.get(flow)}</span>
                                 ) : null}
+                                {flow.changed ? null : <span className="verdict-flow-story">Unchanged</span>}
                               </span>
                               <Badge
                                 variant={flow.status === "passed" ? "success" : flow.status === "failed" ? "destructive" : "outline"}
@@ -648,10 +652,19 @@ export function VerdictView({
         </div>
         {repairing ? (
           <ul className="verdict-next-steps" aria-label="What happens next">
-            <li>Builders repair the failing services.</li>
-            <li>{result.state.type === "completed" && result.state.value.report.counts.required > 1
-              ? `Highbay re-runs all ${result.state.value.report.counts.required} scenarios.`
-              : "Highbay runs verification again."}</li>
+            {missingRequiredTests ? (
+              <>
+                <li>Highbay keeps the checked service work on this build.</li>
+                <li>The suite needs the required tests before verification can pass.</li>
+              </>
+            ) : (
+              <>
+                <li>Builders repair the failing services.</li>
+                <li>{result.state.type === "completed" && result.state.value.report.counts.required > 1
+                  ? `Highbay re-runs all ${result.state.value.report.counts.required} scenarios.`
+                  : "Highbay runs verification again."}</li>
+              </>
+            )}
             <li>This failed result stays on record for comparison.</li>
           </ul>
         ) : null}

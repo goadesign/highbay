@@ -2,9 +2,11 @@
 package verifyrun
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -15,6 +17,86 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/verify"
 )
+
+// TestWaitForCompletionObservesDetachedLock checks that restarting the
+// observer neither signals an active run nor keeps waiting after shutdown.
+func TestWaitForCompletionObservesDetachedLock(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	req := Request{RunID: NewRunID()}
+	dir := filepath.Join(root, req.RunID)
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	owner, err := os.OpenFile(filepath.Join(dir, lockFile), os.O_CREATE|os.O_RDWR, 0o600)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, owner.Close()) })
+	require.NoError(t, syscall.Flock(int(owner.Fd()), syscall.LOCK_EX))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.ErrorIs(t, WaitForCompletion(ctx, root, req), context.Canceled)
+	require.NoError(t, syscall.Flock(int(owner.Fd()), syscall.LOCK_UN))
+	require.NoError(t, WaitForCompletion(t.Context(), root, req))
+}
+
+// TestRunPassedRequiresPublicStoryTests covers declared, absent, and private
+// scenarios, and distinguishes suites without a recorded Story mapping.
+func TestRunPassedRequiresPublicStoryTests(t *testing.T) {
+	stories := []designeval.StorySummary{{
+		Name: "Orders",
+		Flows: []designeval.StoryFlow{
+			{Key: "place-order", Complete: true, ExampleIDs: []string{"in_stock"}},
+			{Key: "defer-order"},
+		},
+	}}
+	for _, test := range []struct {
+		name        string
+		source      verify.TestsSource
+		storyState  StoryContextState
+		declared    []verify.Scenario
+		wantMissing bool
+	}{
+		{"a public match serves the finished flow", verify.TestsWritten, StoryRecorded,
+			[]verify.Scenario{{ID: "place_order"}, {ID: "smoke_test"}}, false},
+		{"a smoke test cannot replace it", verify.TestsWritten, StoryRecorded,
+			[]verify.Scenario{{ID: "smoke_test"}}, true},
+		{"a holdout cannot attest to the required public test", verify.TestsWritten, StoryRecorded,
+			[]verify.Scenario{{ID: "place_order", Holdout: true}, {ID: "private_case", Holdout: true}}, true},
+		{"the configured evaluator owns its scenario set", verify.TestsEvaluator, StoryRecorded,
+			[]verify.Scenario{{ID: "another_test"}}, false},
+		{"a legacy run with no Story has no mapping", verify.TestsWritten, StoryNotRecorded,
+			[]verify.Scenario{{ID: "another_test"}}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			run := Run{
+				Request: Request{
+					Plan:         verify.Plan{Tests: test.source},
+					StoryContext: StoryContext{State: test.storyState},
+				},
+				State: State{
+					Kind: StateCompleted,
+					Report: verify.Report{
+						Passed: true,
+						Suite:  verify.Suite{Scenarios: test.declared},
+					},
+				},
+			}
+			if test.storyState == StoryRecorded {
+				run.Request.StoryContext.Stories = stories
+			}
+			missing, err := run.MissingStoryTests()
+			require.NoError(t, err)
+			assert.Equal(t, !test.wantMissing, run.Passed())
+			if test.wantMissing {
+				require.Len(t, missing, 1)
+				assert.Equal(t, "place_order", missing[0].Scenario)
+				assert.Equal(t, []string{"in_stock"}, missing[0].ExampleIDs)
+			} else {
+				assert.Empty(t, missing)
+			}
+			assert.True(t, run.State.Report.Passed)
+		})
+	}
+}
 
 // TestRequestStoryContextPersistence checks the owner boundary, including old
 // records, malformed explicit contexts and newly written standalone requests.

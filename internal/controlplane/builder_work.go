@@ -243,7 +243,7 @@ func (c *ControlPlane) builderAfterCheck(
 		if run.Request.AcceptedAt.Before(saved.StartedAt) || !c.verificationInputsCurrent(work.held.record, saved, true, run.Request) {
 			continue
 		}
-		if run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
+		if run.Passed() {
 			return work.wait("review")
 		}
 		if run.State.Kind == verifyrun.StateRunning {
