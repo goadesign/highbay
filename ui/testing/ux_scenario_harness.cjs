@@ -7347,16 +7347,27 @@ async function checkMergeReviewLayout(tab, stage) {
       }
     }
     for (const row of body.querySelectorAll('.file-review-row')) {
-      const name = row.querySelector('.file-review-name').getBoundingClientRect();
-      if (name.width === 0) continue;
+      const nameEl = row.querySelector('.file-review-name');
+      const name = nameEl.getBoundingClientRect();
+      if (name.width === 0 && name.height === 0) continue;
       const parent = row.querySelector('button .file-review-parent')?.getBoundingClientRect();
       const folder = row.querySelector('.file-review-folder')?.getBoundingClientRect();
-      const kind = row.querySelector('.file-review-kind')?.getBoundingClientRect();
-      if ((folder && (folder.bottom > name.top + 1 || folder.left < bodyBounds.left - 1 ||
-          folder.right > bodyBounds.right + 1)) ||
-          (parent && parent.top < name.bottom - 1) ||
-          (kind && Math.max(name.right, parent?.right ?? 0) > kind.left + 1)) {
-        failures.push(row.querySelector('button').getAttribute('aria-label'));
+      const kindEl = row.querySelector('.file-review-kind');
+      const kind = kindEl?.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(nameEl).lineHeight) || 20;
+      const belowName = kind && kind.top >= Math.max(name.bottom, parent?.bottom ?? 0) - 1;
+      const besideName = kind && !belowName;
+      const overlapsKind = besideName && Math.max(name.right, parent?.right ?? 0) > kind.left + 1;
+      const crushedBeside = besideName && name.height > lineHeight * 1.6 && name.width < Math.min(bodyBounds.width * 0.45, 160);
+      const detailBeside = Boolean(row.querySelector('[data-file-detail]')) && besideName;
+      if (name.left < bodyBounds.left - 1 || name.right > bodyBounds.right + 1 ||
+          (folder && (folder.bottom > name.top + 1 || folder.left < bodyBounds.left - 1 ||
+            folder.right > bodyBounds.right + 1)) ||
+          (parent && (parent.top < name.bottom - 1 || parent.left < bodyBounds.left - 1 ||
+            parent.right > bodyBounds.right + 1)) ||
+          (kind && (kind.left < bodyBounds.left - 1 || kind.right > bodyBounds.right + 1)) ||
+          overlapsKind || crushedBeside || detailBeside) {
+        failures.push(row.querySelector('button')?.getAttribute('aria-label') ?? nameEl.textContent.trim());
       }
     }
     return failures;

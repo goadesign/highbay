@@ -6,6 +6,7 @@ import { useDialogPortalContainer } from "./dialog";
 import { DockTabActive } from "./dock";
 import { Icon } from "./icon";
 import { useOpenListOrder } from "./open-list-order";
+import type { ActionAvailability } from "./primitives";
 
 const EMPTY_VALUE = "__highbay_empty__";
 
@@ -27,6 +28,9 @@ interface SelectProps {
   onValueChange: (value: string) => void;
   onCloseAutoFocus?: (event: Event) => void;
   disabled?: boolean;
+  // availability keeps the trigger focusable and inert during reconnect while
+  // reserving native disabled for lasting unavailability.
+  availability?: ActionAvailability;
   size?: "default" | "sm";
   "aria-label"?: string;
   "aria-labelledby"?: string;
@@ -43,12 +47,15 @@ function decodeValue(value: string): string {
 
 // Select renders a themed combobox trigger and portaled top-layer option list.
 export function Select({
-  id, triggerRef, value, options, selectedLabel, onValueChange, onCloseAutoFocus, disabled, size = "default", ...aria
+  id, triggerRef, value, options, selectedLabel, onValueChange, onCloseAutoFocus, disabled, availability = "available",
+  size = "default", ...aria
 }: SelectProps) {
   const portalContainer = useDialogPortalContainer();
   const active = React.useContext(DockTabActive);
   const [open, setOpen] = React.useState(false);
-  const menuOpen = active && open;
+  const waiting = availability === "reconnecting";
+  const rootDisabled = disabled === true || availability === "unavailable" || !active;
+  const menuOpen = active && !waiting && open;
   const orderedOptions = useOpenListOrder(menuOpen, options, (option) => option.value);
   const groups = new Map<string | undefined, Map<string | undefined, SelectOption[]>>();
   for (const option of orderedOptions) {
@@ -60,8 +67,8 @@ export function Select({
     groups.set(heading, sections);
   }
   React.useEffect(() => {
-    if (!active) setOpen(false);
-  }, [active]);
+    if (!active || waiting) setOpen(false);
+  }, [active, waiting]);
   const selected = options.find((option) => option.value === value) ?? options[0];
   const renderOption = (option: SelectOption) => (
     <Primitive.Item key={encodeValue(option.value)} value={encodeValue(option.value)} disabled={option.disabled}
@@ -76,16 +83,18 @@ export function Select({
   return (
     <Primitive.Root
       value={encodeValue(value)}
-      disabled={disabled || !active}
+      disabled={rootDisabled}
       open={menuOpen}
-      onOpenChange={setOpen}
-      onValueChange={(next) => onValueChange(decodeValue(next))}
+      onOpenChange={(next) => { if (!waiting) setOpen(next); }}
+      onValueChange={(next) => { if (!waiting) onValueChange(decodeValue(next)); }}
     >
       <Primitive.Trigger
         ref={triggerRef}
         id={id}
         className="ui-select"
         data-size={size}
+        aria-disabled={waiting || undefined}
+        data-waiting={waiting || undefined}
         aria-label={aria["aria-label"]}
         aria-labelledby={aria["aria-labelledby"]}
         aria-describedby={aria["aria-describedby"]}

@@ -1,19 +1,20 @@
 // Read the saved output in sections and search or copy across those sections.
 import React, { useEffect, useRef, useState } from "react";
-import { Button, CheckLogText, DropdownItem, DropdownMenu, Icon, LinkButton, TextInput } from "../../ui";
+import { Button, CheckLogText, DropdownItem, DropdownMenu, Icon, LinkButton, TextInput, type ActionAvailability } from "../../ui";
 import type { BaselineOutputState } from "../../domain/adoption";
 import { formatBytes } from "../../domain/attachments";
 import { findCheckLogMatch, type CheckLogMatch, type CheckLogSection } from "../../domain/check-log";
 
 interface CheckOutputLogProps {
   output: BaselineOutputState;
-  disabled: boolean;
+  availability?: ActionAvailability;
+  disabled?: boolean;
   onLoadMore: () => void;
 }
 
 // CheckOutputLog shows the available evidence and the status of an unfinished read.
 export function CheckOutputLog({
-  output, disabled, onLoadMore,
+  output, availability, disabled = false, onLoadMore,
 }: CheckOutputLogProps) {
   const { pages, selection, loading, error, droppedBytes, nextCursor } = output;
   const atTest = selection?.kind === "test";
@@ -40,7 +41,7 @@ export function CheckOutputLog({
       ) : (
         <div className="check-output-actions" role="alert">
           <p>{error.message}</p>
-          <LinkButton variant="text" disabled={disabled} onClick={onLoadMore}>Retry log read</LinkButton>
+          <LinkButton variant="text" availability={availability} disabled={disabled} onClick={onLoadMore}>Retry log read</LinkButton>
         </div>
       )}
       {loading ? <p role="status" className="adoption-output-meta">Reading saved output…</p> : null}
@@ -59,7 +60,7 @@ export function CheckOutputLog({
       )}
       {atTest && nextCursor !== undefined && error === null ? (
         <div className="adoption-actions check-output-pagination">
-          <Button variant="secondary" disabled={disabled || loading} onClick={onLoadMore}>Load more output</Button>
+          <Button variant="secondary" availability={availability} disabled={disabled || loading} onClick={onLoadMore}>Load more output</Button>
         </div>
       ) : null}
     </>

@@ -1,12 +1,13 @@
 // Named failures and their retained output in the original baseline check.
 import React, { useRef, useState } from "react";
-import { Button, Icon, LinkButton, PillSwitch } from "../../ui";
+import { Button, Icon, LinkButton, PillSwitch, type ActionAvailability } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
 import type { BaselineTestFailure } from "../../types";
 
 // FailureActions keeps each saved result tied to the evidence and control that opened it.
 interface FailureActions {
-  disabled: boolean;
+  availability?: ActionAvailability;
+  disabled?: boolean;
   returned?: Pick<BaselineTestFailure, "package" | "test">;
   onOpen: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
 }
@@ -92,7 +93,7 @@ export function BaselineTestFailures({ evidence, modulePath, onLoad, viewport, .
           </li>
         ))}
       </BaselineFailureRows>
-      <Button ref={load} variant="secondary" disabled={actions.disabled} busy={loading}
+      <Button ref={load} variant="secondary" availability={actions.availability} disabled={actions.disabled} busy={loading}
         data-exhausted={!hasContinuation || undefined} aria-disabled={!hasContinuation || undefined} onClick={onLoad}>
         {loading ? "Loading…" : !hasContinuation ? "All available failures loaded"
           : error === null ? "Load more failed tests" : "Try again"}
@@ -180,7 +181,7 @@ export function revealFailureRow(viewport: HTMLElement, control: HTMLElement) {
 }
 
 // BaselineFailureGroup labels related subtests while keeping every result openable.
-function BaselineFailureGroup({ root, packageLabel, rows, disabled, returned, onOpen }: FailureActions & {
+function BaselineFailureGroup({ root, packageLabel, rows, availability, disabled, returned, onOpen }: FailureActions & {
   root: string;
   packageLabel: string;
   rows: ReportedFailure[];
@@ -198,7 +199,7 @@ function BaselineFailureGroup({ root, packageLabel, rows, disabled, returned, on
           return (
             <li key={test} className="baseline-failure-row" data-failure-index={index}
               data-returned={returned?.package === pkg && returned.test === test ? true : undefined}>
-              <LinkButton variant="quiet" disabled={disabled}
+              <LinkButton variant="quiet" availability={availability} disabled={disabled}
                 aria-label={`View ${test} in ${pkg}`} onClick={(event) => onOpen(failure, event.currentTarget)}>
                 <CodeIdentifier value={name} root={grouped || name === root ? undefined : root} />
                 <Icon name="chevron" />
