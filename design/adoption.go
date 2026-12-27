@@ -426,8 +426,8 @@ var InitializeProject = Type("InitializeProject", func() {
 // StartRequest names the person's own step on a saved request no Start
 // covers yet, such as one the Architect began from a coding session.
 var StartRequest = Type("StartRequest", func() {
-	Description("The person starts this saved request in Highbay with Start designing, or with Plan change while " +
-		"its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts " +
+	Description("The person starts this saved request in Highbay with Start designing, or with Plan change " +
+		"before design starts. Highbay then tells the Architect on the same change_id; the Architect drafts " +
 		"nothing for it before that.")
 })
 

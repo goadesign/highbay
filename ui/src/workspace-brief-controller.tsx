@@ -57,6 +57,7 @@ export interface BriefControllerHost {
 // one; a successful reply, or a refusal that leaves no error, removes it.
 export interface RequestAction {
   step: "start" | "notify";
+  progress?: SavedBriefProgress;
   pending: boolean;
   error: string | null;
 }
@@ -84,6 +85,13 @@ export function startError(actions: RequestActions, changeID: string | undefined
   return action?.step === "start" ? action.error : null;
 }
 
+// startProgress returns the submitted SavedBriefProgress while changeID's
+// start/plan action is pending, so dual-choice views mark only the clicked button busy.
+export function startProgress(actions: RequestActions, changeID: string | undefined): SavedBriefProgress | undefined {
+  const action = changeID === undefined ? undefined : actions.get(changeID);
+  return action?.step === "start" && action.pending ? action.progress : undefined;
+}
+
 // ComposerSubmissionDecision is the single UI decision shared by the
 // new-request composer's button label, hint, emphasis, and submitted progress
 // so what the person sees and what Highbay authorizes never disagree.
@@ -94,6 +102,9 @@ interface ComposerSubmissionDecision {
   hint?: string;
   planningOnFailed: boolean;
   saveOnly: boolean;
+  // canPlanAlongside reports that Plan change is admitted beside Start (or
+  // beneath ServiceBoundaryReview) on the current first-use checkout.
+  canPlanAlongside: boolean;
 }
 
 // composerSubmissionDecision resolves how far a new repository request can
@@ -124,6 +135,7 @@ function composerSubmissionDecision(
       hint,
       planningOnFailed: false,
       saveOnly: true,
+      canPlanAlongside: false,
     };
   }
   if (adoption?.next_action === "fix_tests" && !migrationHolds) {
@@ -133,8 +145,16 @@ function composerSubmissionDecision(
       submittingLabel: "Planning…",
       planningOnFailed: true,
       saveOnly: false,
+      canPlanAlongside: false,
     };
   }
+  const rerunWaiting = adoption?.next_action === "wait_for_baseline" && adoption.previous_baseline !== undefined;
+  const canPlanAlongside = !migrationHolds &&
+    adoption !== undefined &&
+    canStartRepositoryBrief(adoption) &&
+    !adoptionBlocksStart(adoption) &&
+    !rerunWaiting &&
+    selectedStrategy !== "migrate_first";
   return {
     progress: "start",
     label: selectedStrategy === "migrate_first"
@@ -143,6 +163,7 @@ function composerSubmissionDecision(
     submittingLabel: "Starting…",
     planningOnFailed: false,
     saveOnly: false,
+    canPlanAlongside,
   };
 }
 
@@ -234,9 +255,11 @@ export function createBriefController(host: BriefControllerHost) {
 
   // beginRequestAction records step as changeID's pending action, unless
   // that request already waits for a reply.
-  function beginRequestAction(changeID: string, step: RequestAction["step"]): RequestAction | undefined {
+  function beginRequestAction(
+    changeID: string, step: RequestAction["step"], progress?: SavedBriefProgress,
+  ): RequestAction | undefined {
     if (state.requestActions.get(changeID)?.pending === true) return undefined;
-    const action: RequestAction = { step, pending: true, error: null };
+    const action: RequestAction = { step, progress, pending: true, error: null };
     state.requestActions.set(changeID, action);
     return action;
   }
@@ -337,6 +360,7 @@ export function createBriefController(host: BriefControllerHost) {
   // A sign-in can check an interrupted request, but only the live upload
   // can say whether it succeeded. A lookup can arrive before the upload.
   let action: "submit" | "check" | null = null;
+  let submittingProgress: BriefProgress | "check" | null = null;
   // Signing in and Check saved request can overlap. Only the newest read of
   // this attempt may open the saved request or make it editable again.
   let recovery = 0;
@@ -357,19 +381,27 @@ export function createBriefController(host: BriefControllerHost) {
   async function submitDraft(
     shown: WorkspaceAdoption | undefined,
     decision?: { strategy: BoundaryChoice; importCheckOpID: string },
+    chosenProgress?: BriefProgress,
   ) {
     if (action !== null || !host.canAct() || (!state.draft.attempted && host.needsReload())) return;
     const adoption = host.getAdoption();
+    const progress: BriefProgress = decision !== undefined
+      ? "start"
+      : chosenProgress ?? composerSubmissionDecision(adoption, state.draft.strategy, false).progress;
+    const reviewStep = adoption?.next_action === "review_service_imports";
     // Only authorize the commit, action, and exact boundary check shown with
-    // this button. Checking a previous submission never starts design or
-    // answers a review.
+    // this button. Plan during import review carries no boundary decision or
+    // check ID; Start during import review requires both. Checking a previous
+    // submission never starts design or answers a review.
     if (!state.draft.attempted && (
       adoptionBlocksStart(adoption) || shown?.repository.commit !== adoption?.repository.commit ||
       shown?.next_action !== adoption?.next_action ||
-      (adoption?.next_action === "review_service_imports") !== (decision !== undefined) ||
+      (reviewStep && progress !== "plan" && decision === undefined) ||
+      ((!reviewStep || progress === "plan") && decision !== undefined) ||
       (decision !== undefined && decision.importCheckOpID !== adoption?.baseline?.op_id)
     )) return;
     action = state.draft.attempted ? "check" : "submit";
+    submittingProgress = action === "check" ? "check" : progress;
     state.draftMessage = null;
     host.render();
     try {
@@ -397,12 +429,11 @@ export function createBriefController(host: BriefControllerHost) {
       const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
         ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service)
         : undefined;
-      const strategy = decision?.strategy ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
-        ? resolveStrategySelection(state.draft.strategy)
-        : undefined);
-      const progress: BriefProgress = decision !== undefined
-        ? "start"
-        : composerSubmissionDecision(adoption, state.draft.strategy, false).progress;
+      const strategy = progress === "plan"
+        ? (useAdoptionStart && needsAdoptionStrategy(adoption) ? "adopt_with_request" : undefined)
+        : (decision?.strategy ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
+          ? resolveStrategySelection(state.draft.strategy)
+          : undefined));
       if (host.needsReload()) return;
       const attempt = markAttempted(true);
       const result = useAdoptionStart
@@ -423,6 +454,7 @@ export function createBriefController(host: BriefControllerHost) {
       state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
     } finally {
       action = null;
+      submittingProgress = null;
       host.render();
     }
   }
@@ -436,7 +468,7 @@ export function createBriefController(host: BriefControllerHost) {
     importCheckOpID?: string,
   ) {
     if (startPending(state.requestActions) || !host.canAct() || host.needsReload()) return;
-    const action = beginRequestAction(changeID, "start");
+    const action = beginRequestAction(changeID, "start", progress);
     if (action === undefined) return;
     const adoption = host.getAdoption() ?? host.getMigrationRecovery?.();
     const check = serviceCheckStep(adoption);
@@ -565,7 +597,7 @@ export function createBriefController(host: BriefControllerHost) {
       ? undefined
       : keepReviewedImports && review !== undefined
         ? <>
-          Submitting keeps {keepCount === 1 ? "this boundary exception" : `these ${keepCount} boundary exceptions`} on
+          Starting design keeps {keepCount === 1 ? "this boundary exception" : `these ${keepCount} boundary exceptions`} on
           commit <code title={review.baseline.commit}>{shortCommit(review.baseline.commit)}</code> and blocks new violations.
           {keepNotice === undefined ? null : <> {keepNotice}</>}
         </>
@@ -576,6 +608,22 @@ export function createBriefController(host: BriefControllerHost) {
         opening: { kind: "list" }, opener: event.currentTarget,
       })}>Review affected files</LinkButton>
     ) : undefined;
+    const secondaryPlan = state.draft.attempted || !submission.canPlanAlongside ? undefined : {
+      label: "Plan change",
+      submittingLabel: "Planning…",
+      note: review !== undefined
+        ? review.findings.total === 1
+          ? "Planning leaves this exception undecided."
+          : "Planning leaves these exceptions undecided."
+        : startNotice !== undefined
+          ? "Plan change lets the Architect outline the scope now without running checks or starting design."
+          : "Plan change lets the Architect outline the scope first without starting design.",
+      onSubmit: () => void submitDraft(adoption, undefined, "plan"),
+    };
+    const reviewChoiceLabels: readonly string[] | undefined = review === undefined || keepReviewedImports ? undefined
+      : review.findings.migration.type === "available"
+        ? ["Keep and start design", "Fix imports first"]
+        : ["Keep and start design"];
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
@@ -601,21 +649,25 @@ export function createBriefController(host: BriefControllerHost) {
         draft={state.draft}
         files={state.files}
         saving={saving}
+        submittingProgress={submittingProgress}
         disabled={disabled || (!state.draft.attempted && (host.needsReload() || launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         savingForRepair={savingForRepair}
         existingRepository={adoption?.repository.commit !== undefined}
+        primaryActionKey={submission.progress}
         submitLabel={submitLabel}
         submitVariant={submitVariant}
         submittingLabel={submission.submittingLabel}
+        secondaryPlan={secondaryPlan}
         startNotice={startNotice}
         startNoticeAction={startNoticeAction}
         submitHint={host.needsReload() && !state.draft.attempted ? "Reload before sending this request." : submitHint}
+        reviewChoiceLabels={reviewChoiceLabels}
         reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}
             outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
             onOpenOutput={host.adoption.openOutput} onOpenFiles={host.adoption.openAffectedFiles}
-            onChoose={(strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id })} />
+            onChoose={(strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id }, "start")} />
         )}
         strategySelector={strategyRepository === undefined ? undefined : (
           <div className="discover-migration-timing">
@@ -664,7 +716,11 @@ export function createBriefController(host: BriefControllerHost) {
           state.files = next;
           editDraft({ ...state.draft, fileNames: [...next.map((file) => file.name), ...missingNames] });
         }}
-        onSubmit={() => void submitDraft(adoption, keepReviewedImports ? { strategy: "leave_as_is", importCheckOpID: keepImportsAt } : undefined)}
+        onSubmit={() => void submitDraft(
+          adoption,
+          keepReviewedImports ? { strategy: "leave_as_is", importCheckOpID: keepImportsAt } : undefined,
+          submission.progress,
+        )}
       />
     );
   }

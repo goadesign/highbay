@@ -31,16 +31,16 @@ func TestContinueDesign(t *testing.T) {
 		tellArchitectToWait(t, p, owed)
 		p.passAway(t)
 
-		assert.EqualValues(t, "start", p.read(t, owed).Action,
-			"away from its commit, the request offers its start on the current one")
+		assert.Equal(t, "start+plan", offeredActions(p.read(t, owed).Actions),
+			"away from its commit, the request offers its start or a plan on the current one")
 		assert.Equal(t, "conflict", goaErrorName(p.continueDesign(owed, p.commit)),
 			"the checkout is on another commit")
 
 		p.returnToChecked(t)
 		before := savedRequest(t, p, owed)
 		require.Equal(t, "owed", before.Delivery.Resume)
-		assert.EqualValues(t, "continue", p.read(t, owed).Action)
-		assert.EqualValues(t, "none", p.read(t, received).Action,
+		assert.Equal(t, "continue", offeredActions(p.read(t, owed).Actions))
+		assert.Equal(t, "none", offeredActions(p.read(t, received).Actions),
 			"the Architect's next read reports the passed baseline")
 		baseline := savedBaselineOp(t, p)
 		assert.Equal(t, "conflict", goaErrorName(p.continueDesign(owed, p.away)), "the page showed another commit")
@@ -58,7 +58,7 @@ func TestContinueDesign(t *testing.T) {
 		assert.Equal(t, &settled, after.Delivery, "Continue keeps the scope and settles the follow-up")
 		assert.Equal(t, before.ArchitectReadAt, after.ArchitectReadAt)
 		assert.Equal(t, before.Outcomes, after.Outcomes)
-		assert.EqualValues(t, "none", p.read(t, owed).Action)
+		assert.Equal(t, "none", offeredActions(p.read(t, owed).Actions))
 
 		assert.Equal(t, "conflict", goaErrorName(p.continueDesign(owed, p.commit)),
 			"a second click from the same page sends nothing")
@@ -81,7 +81,7 @@ func TestContinueDesign(t *testing.T) {
 		p.setWakeErr(errors.New("the team call was interrupted"))
 		require.ErrorContains(t, p.continueDesign(owed, p.commit), "the team call was interrupted")
 		assert.Equal(t, "retry", savedRequest(t, p, owed).Delivery.Resume)
-		assert.EqualValues(t, "retry", p.read(t, owed).Action)
+		assert.Equal(t, "retry", offeredActions(p.read(t, owed).Actions))
 		p.setWakeErr(nil)
 		assert.Equal(t, "conflict", goaErrorName(p.continueDesign(owed, p.commit)),
 			"Continue never resends a notice Highbay could not confirm")
@@ -102,7 +102,7 @@ func TestContinueDesign(t *testing.T) {
 		p.reopen(t)
 		p.returnToChecked(t)
 
-		assert.EqualValues(t, "continue", p.read(t, owed).Action)
+		assert.Equal(t, "continue", offeredActions(p.read(t, owed).Actions))
 		require.NoError(t, p.continueDesign(owed, p.commit))
 		assert.Equal(t, 1, p.wakes("wake-brief-ready:"+owed))
 	})
@@ -122,7 +122,7 @@ func TestContinueDesign(t *testing.T) {
 		require.NoError(t, p.continueDesign(second, p.commit))
 		assert.Equal(t, 1, p.wakes("wake-brief-ready:"+second))
 		assert.Zero(t, p.wakes("wake-brief-ready:"+first), "the other request still waits for its own Continue")
-		assert.EqualValues(t, "continue", p.read(t, first).Action)
+		assert.Equal(t, "continue", offeredActions(p.read(t, first).Actions))
 
 		// Two clicks on the first request at once: the claim admits one.
 		var clicks sync.WaitGroup

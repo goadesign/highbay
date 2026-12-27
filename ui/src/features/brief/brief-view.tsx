@@ -7,8 +7,9 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, hasServiceCheck, isUnblockedNewWorkspace,
-  migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
+  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, hasMissedPlanNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit,
+  type OpenCheckOutput, type SavedBriefProgress, type StartState,
 } from "../../domain/adoption";
 import { designStartNotice } from "../../domain/start-notice";
 import { runningCheckWaitLabel } from "../../domain/check-progress";
@@ -27,6 +28,7 @@ import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
 import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
+import { BriefStartActions, MissedPlanRetryCard } from "./brief-start-actions";
 
 const scrollKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 
@@ -66,6 +68,7 @@ interface BriefViewProps {
   onOpenStartingOutput: OpenCheckOutput;
   originalRepairEvidence?: React.ReactNode;
   importReview?: React.ReactNode;
+  importExceptionCount?: number;
   savedStrategySelector?: React.ReactNode;
   savedServiceSelector?: React.ReactNode;
   savedStartSummary?: string;
@@ -73,18 +76,21 @@ interface BriefViewProps {
   team: TeamSnapshot | null;
   actionAvailability: WorkspaceActionAvailability;
   sending: boolean;
+  actionStep?: "start" | "notify";
   // actionError is the error the owner's last Start or Architect notice for
   // this request left. The page shows it once, whatever the reread page still
   // offers. A Continue refused because the page no longer matched leaves
   // none: the reread page shows the current step.
   actionError: string | null;
   start: StartState;
+  startProgress?: SavedBriefProgress;
   startSavedLabel?: string;
   startsSeparateMigration?: boolean;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   onSend: () => void;
   onStartSaved?: () => void;
+  onPlanSaved?: () => void;
   onOpenModels: (opener: HTMLButtonElement) => void;
   onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onWithdrawCorrection: (correctionID: string, revision: number) => Promise<string | null>;
@@ -112,6 +118,7 @@ export function BriefView({
   onOpenStartingOutput,
   originalRepairEvidence,
   importReview,
+  importExceptionCount,
   savedStrategySelector,
   savedServiceSelector,
   savedStartSummary,
@@ -119,14 +126,17 @@ export function BriefView({
   team,
   actionAvailability,
   sending,
+  actionStep,
   actionError,
   start,
+  startProgress,
   startSavedLabel = "Start designing",
   startsSeparateMigration = false,
   activeNote,
   sendingNote,
   onSend,
   onStartSaved,
+  onPlanSaved,
   onOpenModels,
   onCorrect,
   onWithdrawCorrection,
@@ -210,9 +220,10 @@ export function BriefView({
   }, [editingStartCommit, currentCommit]);
   const currentCommitShort = shortCommit(currentCommit);
   const staleDelivery = scopeRecheck === undefined && !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
-  const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
+  const canStartSaved = brief.actions.start && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
-  const canPlanSaved = brief.action === "plan" && currentCommit !== undefined && onStartSaved !== undefined;
+  const planHandler = onPlanSaved ?? (brief.actions.start ? undefined : onStartSaved);
+  const canPlanSaved = brief.actions.plan && currentCommit !== undefined && planHandler !== undefined;
   const moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== undefined || startChoiceRequired);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
@@ -262,10 +273,10 @@ export function BriefView({
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
   const sent = delivery?.state === "sent" && !staleDelivery;
-  const retryMigrationNotice = brief.action === "retry" && delivery?.strategy === "migrate_first";
+  const retryMigrationNotice = brief.actions.notice === "retry" && delivery?.strategy === "migrate_first";
   // The saved delivery distinguishes an interrupted first notice from the tests-passed notice.
   const retryingDelivery = delivery?.state === "retry";
-  const retryCheckNotice = brief.action === "retry" && delivery !== undefined && !retryMigrationNotice && !retryingDelivery;
+  const retryCheckNotice = brief.actions.notice === "retry" && delivery !== undefined && !retryMigrationNotice && !retryingDelivery;
   const checkingRequest = !heldByMigration && adoption !== undefined && delivery !== undefined && delivery.commit === adoption.repository.commit &&
     (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" ||
       adoption.next_action === "checking_service_imports");
@@ -274,23 +285,32 @@ export function BriefView({
     (architect.state === "ended" || architect.state === "error" || sent);
   const architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== undefined || recheckPlan) && !hasDesign && !adoptionLeads && sent &&
     architect !== undefined && canStartRoleSession(architect);
-  const showManualRetry = brief.action === "retry" &&
+  const showManualRetry = brief.actions.notice === "retry" &&
     (retryMigrationNotice || retryCheckNotice || retryingDelivery || (!architectStopped && (adoptionLeads || !running)));
   // Continue sends the notice the request's checks left due while the
   // checkout was on another commit; the server sends nothing else. A feature
   // behind its migration continues from the migration's card, which owns
   // that action on every page.
-  const continueNotice = brief.action === "continue" && !heldByMigration;
+  const continueNotice = brief.actions.notice === "continue" && !heldByMigration;
   const showSend = showManualRetry || continueNotice || (sending && !running && !architectStopped);
   // The request's one action result shows in the block that offers its
   // action, or in the stage on its own once the reread page offers neither.
   const startBlock = canStartSaved && currentCommitShort !== undefined;
-  const planBlock = canPlanSaved && currentCommitShort !== undefined;
+  const planBlock = canPlanSaved && !canStartSaved && currentCommitShort !== undefined;
+  const startWithPlan = startBlock && canPlanSaved && !startsSeparateMigration;
+  const missedPlanRetry = !offline && !staleDelivery && !blockedByTests &&
+    ((startBlock && hasMissedPlanNotice(delivery, brief.actions, currentCommit)) ||
+      (delivery?.planning === true && sending));
+  const standaloneSend = showSend && !missedPlanRetry;
+  const startRunsChecks = notice !== undefined &&
+    !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go");
   const starting = start === "starting";
+  const startingStart = starting && startProgress !== "plan";
   const startButton = (
-    <WorkspaceWriteButton ref={recoverFocus} variant="primary" availability={actionAvailability}
-      disabled={start === "held" || startChoiceRequired}
-      busy={starting} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
+    <WorkspaceWriteButton key="start" ref={missedPlanRetry ? undefined : recoverFocus}
+      variant={missedPlanRetry ? "secondary" : "primary"} availability={actionAvailability}
+      disabled={start === "held" || startChoiceRequired || (starting && !startingStart) || sending}
+      busy={startingStart} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
       onClick={onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
     >
       {startSavedLabel}
@@ -324,7 +344,7 @@ export function BriefView({
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
       ? migrationBaselineHeading !== undefined
         ? { text: migrationBaselineHeading, namesRequest: false }
-        : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), namesRequest: false }
+        : { text: migrationHeadingForBrief(migration, brief.actions, blockedByTests), namesRequest: false }
       : activeRepair !== undefined ? { text: repairHeadingForBrief(activeRepair), namesRequest: false }
         : canStartSaved || repositoryHeading === undefined ? undefined : { text: repositoryHeading, namesRequest: false };
   const setupHeading = setupStage?.text;
@@ -455,7 +475,9 @@ export function BriefView({
       (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ||
       (planningOnFailed && !reachedArchitect) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
 
-  const stage: StageHeading = setupStage ?? (repairLeads ? { text: repairResult, namesRequest: false }
+  const stage: StageHeading = missedPlanRetry
+    ? { text: "The Architect may not have received your request", namesRequest: false }
+    : setupStage ?? (repairLeads ? { text: repairResult, namesRequest: false }
     : canStartSaved
       ? scopeRecheck !== undefined
         ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0
@@ -625,6 +647,12 @@ export function BriefView({
         {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
         ) : null}
+        {missedPlanRetry ? (
+          <MissedPlanRetryCard importReview={importReview !== undefined} importExceptionCount={importExceptionCount}
+            startRunsChecks={startRunsChecks} actionAvailability={actionAvailability} starting={starting}
+            sending={sending} sendLabel={sendLabel} recoverFocus={recoverFocus}
+            actionResult={actionStep === "start" ? null : actionResult} onSend={onSend} />
+        ) : null}
         {requestInLead && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
@@ -649,10 +677,10 @@ export function BriefView({
               )}
             </p>
             {savedServiceSelector}
-            <WorkspaceWriteButton ref={recoverFocus} variant="secondary" availability={actionAvailability}
+            <WorkspaceWriteButton key="plan" ref={recoverFocus} variant="secondary" availability={actionAvailability}
               disabled={start === "held" || startChoiceRequired}
               busy={starting} busyLabel="Planning…"
-              onClick={onStartSaved}
+              onClick={planHandler}
             >
               {startSavedLabel}
             </WorkspaceWriteButton>
@@ -743,22 +771,19 @@ export function BriefView({
             ) : savedStartSummary === undefined ? <>{savedStrategySelector}{savedServiceSelector}</>
               : <div ref={startOptions} role="group" aria-label="Start options" tabIndex={-1}>{savedStrategySelector}{savedServiceSelector}</div>}
             {notice === undefined ? null : <p className="brief-submit-note" id={noticeID}>{notice}</p>}
-            {importReview ?? (
-              check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined ? (
-                <div className="adoption-actions">
-                  {startButton}
-                  <Button variant="ghost" disabled={disabled || start === "starting"} onClick={onRefresh}>
-                    Refresh repository status
-                  </Button>
-                </div>
-              ) : startButton
-            )}
+            <BriefStartActions startButton={startButton} importReview={importReview}
+              importExceptionCount={importExceptionCount} startWithPlan={startWithPlan}
+              startRunsChecks={startRunsChecks} actionAvailability={actionAvailability}
+              showRefresh={check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined}
+              disabled={disabled} start={start} startProgress={startProgress}
+              startChoiceRequired={startChoiceRequired} sending={sending}
+              onPlanSaved={planHandler} onRefresh={onRefresh} />
             {landedMigrationReady && onNavigate !== undefined ? (
               <WorkspaceLink variant="quiet" address={{ kind: "change", id: migration.migration_change_id }} onNavigate={onNavigate}>
                 Open migration
               </WorkspaceLink>
             ) : null}
-            {actionResult}
+            {missedPlanRetry && actionStep !== "start" ? null : actionResult}
           </div>
         ) : null}
         {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
@@ -827,7 +852,7 @@ export function BriefView({
             {settledRepair?.state === "merged" ? originalRepairEvidence : null}
           </section>
         ) : null}
-        {showSend ? (
+        {standaloneSend ? (
           <div className="brief-delivery">
             {offline ? (
               <p>Run <code>highbay up</code> in your terminal to reconnect the Architect.</p>
@@ -853,7 +878,7 @@ export function BriefView({
             {startBlock ? null : actionResult}
           </div>
         ) : null}
-        {startBlock || planBlock || showSend ? null : actionResult}
+        {startBlock || planBlock || standaloneSend || missedPlanRetry ? null : actionResult}
       </StageLead>
       {requestInLead ? null : (
         <StageRail title={railTitle} label="Submitted request">

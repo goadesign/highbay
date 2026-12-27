@@ -58,7 +58,7 @@ export function checkoutOwnerStep(adoption: WorkspaceAdoption): string | undefin
 // ServiceCheckRequest is the part of a saved request a dependency or
 // boundary check's card reads: which request it is, its next step and the
 // commit it was saved on.
-export type ServiceCheckRequest = Pick<WorkspaceChange, "change_id" | "summary" | "state" | "action" | "delivery">;
+export type ServiceCheckRequest = Pick<WorkspaceChange, "change_id" | "summary" | "state" | "actions" | "delivery">;
 
 // serviceCheckRequest finds the saved request that a dependency or boundary
 // check of the checked-out commit holds: the request saved on that commit,
@@ -83,7 +83,7 @@ export function serviceCheckRetryable(
 ): boolean {
   if (adoption?.repository.commit === undefined) return false;
   const request = serviceCheckRequest(adoption, designing, migration);
-  return request !== undefined ? request.action === "start" : migration !== undefined;
+  return request !== undefined ? request.actions.start : migration !== undefined;
 }
 
 // checkRecoveryOffered reports whether a check card offers the step that

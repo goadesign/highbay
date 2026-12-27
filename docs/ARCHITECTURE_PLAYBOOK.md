@@ -454,13 +454,23 @@ the same delivery rule as the first run.
 Repository requests carry an explicit `BriefProgress` (`save`, `plan`, or
 `start`). `save` retains the owner's choices in `OriginalSubmission` without a
 `Delivery`, so no check runs and no agent is notified until the owner plans or
-starts the request from its page. `plan` is governed by a single rule shared by
-`briefNextAction` and admission (`canPlan`): only while the checked-out
-commit's latest baseline is `tests_failed` and the request does not migrate
-first. It either creates a planning delivery (`Planning: true`, `DesignTarget:
-nil`, running no check or committed design code and owing no readiness notice
-when tests pass) or, for a request already started on that commit whose notice
-is still `queued`, sends the first notice early while keeping `Planning: false`.
+starts the request from its page. A saved request's `actions` (`start`,
+`plan`, `notice`) come from one derivation (`briefActions`): a shared hold
+(`briefHeld`) closes all three, `canPlan` decides `plan`, and
+`briefStartAndNotice` decides `start` and `notice`. The request's page, its
+Work row, and the admission of each Start, Plan, and Retry read the same
+field. `canPlan` also admits a new request's `plan`: in first use, before or
+after the commit's tests pass, except where the owner must retry a failed
+check, settle a stopped one, run a fresh one, or wait for another check;
+while a migration
+holds the project (`migrationAuthorization.holds`), only while the commit's
+latest baseline is `tests_failed`; never for a request that migrates first.
+It either creates a planning delivery (`Planning: true`, `DesignTarget:
+nil`, running no check or committed design code, recording no choice about
+service imports under review, and owing no readiness notice when tests pass)
+or, for a request already started on that commit whose notice is still
+`queued` while its tests fail, sends the first notice early while keeping
+`Planning: false`.
 Every scope replacement advances the brief's `ScopeRevision` / `revision`, and
 one shared stage derivation (`changeStage` / `needsRecheck`) drives `recheck`
 across `get_workspace`, `read_submitted_brief`, `get_brief`, and

@@ -163,7 +163,7 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 		message    string
 		// step and page are Discover's step and the change page's action.
 		step string
-		page genhighbay.BriefAction
+		page string
 	}{
 		{
 			name: "unchecked commit", refusal: "unprocessable", message: firstUseBuildInDiscover,
@@ -281,7 +281,7 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 			if tc.page != "" {
 				saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: card.ChangeID})
 				require.NoError(t, err)
-				assert.Equal(t, tc.page, saved.Action, "the change's page offers its Start")
+				assert.Equal(t, tc.page, offeredActions(saved.Actions), "the change's page offers its Start")
 			}
 			if tc.unreadableHistory {
 				savePassed(t, cp, c1, importsChecked, nil)

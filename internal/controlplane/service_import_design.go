@@ -380,7 +380,7 @@ func (c *ControlPlane) startedOn(delivery *briefDelivery, checkout adoptionTarge
 }
 
 // authorizedOn reports whether design may continue for brief on checkout,
-// the one checkout decision behind the request's action (briefNextAction),
+// the one checkout decision behind the request's actions (briefActions),
 // the admission of the person's Start, and the request's notices. See
 // authorizedTarget for the checkout each request's Start covers.
 func (c *ControlPlane) authorizedOn(

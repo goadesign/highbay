@@ -296,7 +296,7 @@ var _ = Service("orders", func() {
 	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: posted.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, posted.Brief, saved.Brief, "the saved request keeps its words")
-	assert.EqualValues(t, "start", saved.Action, "the request's own Start covers the merged commit")
+	assert.Equal(t, "start+plan", offeredActions(saved.Actions), "the request can start or plan on the merged commit")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
 		Progress: "start", ChangeID: posted.ChangeID, Commit: head, Strategy: posted.Delivery.Strategy,
 	})

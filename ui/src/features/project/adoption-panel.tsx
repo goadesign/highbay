@@ -28,7 +28,7 @@ import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./repository-
 import { RepositoryReadinessBadge, RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 export interface ServiceCheckActionState {
-  brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
+  brief?: Pick<WorkspaceChange, "change_id" | "summary" | "actions">;
   start: StartState;
   error?: string | null;
   onRetry?: () => void;

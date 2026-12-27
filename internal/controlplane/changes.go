@@ -630,7 +630,7 @@ func (c *ControlPlane) readProjectChanges(
 		for _, target := range targets {
 			checkable = append(checkable, buildTargetResult(target))
 		}
-		if currentMigration.binding != nil && (currentMigration.feature == nil || briefNeedsMigration(*currentMigration.feature)) {
+		if currentMigration.holds() {
 			migration, err = c.readRepositoryMigrationProgress(ctx, currentMigration.changeID)
 			if err != nil && !expectedRequestRefusal(err) {
 				return nil, err

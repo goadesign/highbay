@@ -147,7 +147,7 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, waiting.Delivery)
 	assert.EqualValues(t, "queued", waiting.Delivery.State, "the Start on the earlier folder authorizes nothing here")
-	assert.EqualValues(t, "start", waiting.Action)
+	assert.Equal(t, "start", offeredActions(waiting.Actions))
 	assert.Equal(t, "Add a readiness endpoint.", waiting.Brief)
 
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
@@ -294,7 +294,7 @@ var _ = Service("shop", func() {})
 		require.NoError(t, err)
 		assert.EqualValues(t, 1, inspections.Load()-before,
 			"the submit admits its baseline and answers from the same reading")
-		assert.EqualValues(t, "none", saved.Action, "the response offers no step while its baseline runs")
+		assert.Equal(t, "none", offeredActions(saved.Actions), "the response offers no step while its baseline runs")
 		reading, err := cp.readWorkspaceAdoption(user)
 		adoption := reading.adoption
 		require.NoError(t, err)
@@ -488,8 +488,8 @@ var _ = Service("shop", func() {})
 		require.NoError(t, err)
 		require.NotNil(t, concurrent)
 		assert.Equal(t, concurrent.ChangeID, saved.ChangeID)
-		assert.EqualValues(t, "none", concurrent.Action, "the concurrent save answers from its own reading")
-		assert.EqualValues(t, "start", saved.Action, "the later answer offers the request on the moved checkout")
+		assert.Equal(t, "none", offeredActions(concurrent.Actions), "the concurrent save answers from its own reading")
+		assert.Equal(t, "start+plan", offeredActions(saved.Actions), "the later answer offers the request on the moved checkout")
 	})
 
 	t.Run("a request saved before a restart starts its baseline after one inspection", func(t *testing.T) {
@@ -906,13 +906,13 @@ var _ = Service("shop", func() {})
 		first, err := cp.StartRepositoryBrief(user, request(commit))
 		require.NoError(t, err)
 		cp.work.wait(checkWork)
-		require.EqualValues(t, "none", first.Action, "a server without a check runner only saves the request")
+		require.Equal(t, "none", offeredActions(first.Actions), "a server without a check runner only saves the request")
 		adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Move on")
 		before := inspections.Load()
 		replay, err := cp.StartRepositoryBrief(user, request(commit))
 		require.NoError(t, err)
 		assert.Equal(t, first.ChangeID, replay.ChangeID)
-		assert.EqualValues(t, "start", replay.Action, "the replay offers to start the request on the new commit")
+		assert.Equal(t, "start+plan", offeredActions(replay.Actions), "the replay offers to start or plan the request on the new commit")
 		assert.EqualValues(t, 1, inspections.Load()-before, "the replay reads the checkout once, for its reply")
 	})
 
@@ -1174,9 +1174,9 @@ var _ = Service("shop", func() {})
 				reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 				require.NoError(t, err)
 				if !tc.toldToWait {
-					require.EqualValues(t, "none", reopened.Action, "the Architect's next read reports the passed checks")
+					require.Equal(t, "none", offeredActions(reopened.Actions), "the Architect's next read reports the passed checks")
 				} else {
-					require.EqualValues(t, "continue", reopened.Action)
+					require.Equal(t, "continue", offeredActions(reopened.Actions))
 					require.NoError(t, cp.ContinueRepositoryDesign(user, &genhighbay.ContinueRepositoryDesignPayload{
 						ChangeID: saved.ChangeID, Commit: original.Commit,
 					}))
@@ -1209,7 +1209,7 @@ var _ = Service("shop", func() {})
 				firstAgain, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 				require.NoError(t, err)
 				assert.EqualValues(t, "sent", firstAgain.Delivery.State)
-				assert.EqualValues(t, "start", firstAgain.Action, "the person restarts it on the current commit")
+				assert.Equal(t, "start+plan", offeredActions(firstAgain.Actions), "the person starts or plans it again on the current commit")
 				fixture := team.Service.(*teamServiceFixture)
 				fixture.mu.Lock()
 				assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+saved.ChangeID))
@@ -1319,7 +1319,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, first.Delivery)
 	assert.Equal(t, "queued", first.Delivery.State)
-	assert.Equal(t, genhighbay.BriefAction("none"), first.Action)
+	assert.Equal(t, "none", offeredActions(first.Actions))
 	select {
 	case <-checkStarted:
 	case <-time.After(15 * time.Second):
@@ -1419,7 +1419,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	pending, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: attached.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, pending.ArchitectReadAt)
-	assert.Equal(t, genhighbay.BriefAction("start"), pending.Action)
+	assert.Equal(t, "start+plan", offeredActions(pending.Actions))
 	scoped, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
 		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
@@ -1478,7 +1478,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	told.State = "sent"
 	assert.Equal(t, stale.ChangeID, replay.ChangeID)
 	assert.Equal(t, &told, replay.Delivery)
-	assert.Equal(t, genhighbay.BriefAction("start"), replay.Action)
+	assert.Equal(t, "start+plan", offeredActions(replay.Actions), "the moved checkout can start or plan the request again")
 	work, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, work, "an earlier request bound to an old commit cannot take the next launch")
@@ -1574,7 +1574,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	saved, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: unsent.ChangeID})
 	require.NoError(t, err)
 	require.Equal(t, "retry", saved.Delivery.State)
-	require.Equal(t, genhighbay.BriefAction("retry"), saved.Action)
+	require.Equal(t, "retry", offeredActions(saved.Actions))
 	waited, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: behind.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, "sent", waited.Delivery.State, "a request still queued at the stop is delivered after the restart")
@@ -1582,7 +1582,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Show the release notes.", kept.Brief)
 	assert.Equal(t, "queued", kept.Delivery.State, "a Start without a folder authorizes no checks after the restart")
-	assert.Equal(t, genhighbay.BriefAction("start"), kept.Action)
+	assert.Equal(t, "start", offeredActions(kept.Actions))
 	fixture.mu.Lock()
 	assert.Zero(t, slicesCount(fixture.calls, "wake:"+unsent.ChangeID))
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+behind.ChangeID))
@@ -1590,9 +1590,10 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	fixture.mu.Unlock()
 }
 
-// TestSavedRepositoryBriefActions checks the admission and proposal decisions
-// together, including a read request that must be restarted on a newer commit
-// and a request whose Start does not name the checkout the page reads.
+// TestSavedRepositoryBriefActions checks the actions and proposal decisions
+// together, including a read request that must be restarted on a newer commit,
+// a request whose Start does not name the checkout the page reads, and where
+// Plan is offered beside Start, alone, or not at all.
 func TestSavedRepositoryBriefActions(t *testing.T) {
 	const current genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
 	const previous genhighbay.RepositoryCommit = "2222222222222222222222222222222222222222"
@@ -1606,8 +1607,14 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		name, state, next, resume string
 		commit                    genhighbay.RepositoryCommit
 		read, answered            bool
-		action                    genhighbay.BriefAction
-		refusal                   string
+		// planning marks a request the person only let the Architect plan.
+		planning bool
+		// failed makes the latest baseline of the current commit fail its tests.
+		failed bool
+		// held has a migration hold the project.
+		held    bool
+		actions string
+		refusal string
 		// stopping names the checkout's check the owner is stopping.
 		stopping string
 		// started is where the request's Start was saved: "" on the page's
@@ -1615,42 +1622,64 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		// or "replaced" on an earlier folder at the same path.
 		started string
 	}{
-		{name: "no scope", next: "send_request", action: "start", refusal: "choose the service"},
-		{name: "stale queued", state: "queued", next: "send_request", commit: previous, action: "start", refusal: "commit changed"},
-		{name: "stale sending", state: "sending", next: "send_request", commit: previous, action: "none", refusal: "commit changed"},
-		{name: "commit changed while follow-up sends", state: "sent", resume: "sending", next: "send_request", commit: previous, read: true, answered: true, action: "none", refusal: "commit changed"},
-		{name: "stale sent", state: "sent", next: "send_request", commit: previous, action: "start", refusal: "commit changed"},
-		{name: "stale read", state: "sent", next: "send_request", commit: previous, read: true, action: "start", refusal: "commit changed"},
-		{name: "stale queued with known failure", state: "queued", next: "fix_tests", commit: previous, action: "none", refusal: "Discover"},
-		{name: "stale read with known failure", state: "sent", next: "fix_tests", commit: previous, read: true, action: "none", refusal: "Discover"},
-		{name: "review queued imports", state: "queued", next: "review_service_imports", commit: current, action: "start", refusal: "Discover"},
-		{name: "review before retry", state: "retry", next: "review_service_imports", commit: current, action: "start", refusal: "Discover"},
-		{name: "review before first proposal", state: "sent", read: true, next: "review_service_imports", commit: current, action: "start", refusal: "Discover"},
-		{name: "wait for in-flight notification", state: "sending", next: "review_service_imports", commit: current, action: "none", refusal: "Discover"},
-		{name: "current queued", state: "queued", next: "send_request", commit: current, action: "continue"},
-		{name: "current sending", state: "sending", next: "send_request", commit: current, action: "none"},
-		{name: "current sent", state: "sent", next: "send_request", commit: current, action: "none"},
-		{name: "current retry", state: "retry", next: "send_request", commit: current, action: "retry"},
-		{name: "opened after uncertain delivery", state: "retry", next: "send_request", commit: current, read: true, action: "none"},
-		{name: "earlier outcomes before a new scope's uncertain delivery", state: "retry", next: "send_request", commit: current, answered: true, action: "retry"},
-		{name: "uncertain delivery while checks run", state: "retry", next: "wait_for_baseline", commit: current, action: "retry", refusal: "Discover"},
-		{name: "uncertain delivery while imports are checked", state: "retry", next: "checking_service_imports", commit: current, action: "retry", refusal: "Discover"},
-		{name: "stale queued while the dependency check stops", state: "queued", next: "checking_design_dependencies", stopping: stoppedDependencies, commit: previous, action: "none", refusal: "commit changed"},
-		{name: "stale queued while the tests stop", state: "queued", next: "wait_for_baseline", stopping: stoppedBaseline, commit: previous, action: "none", refusal: "commit changed"},
-		{name: "no scope while the dependency check stops", next: "checking_design_dependencies", stopping: stoppedDependencies, action: "none", refusal: "Discover"},
-		{name: "uncertain delivery while the tests stop", state: "retry", next: "wait_for_baseline", stopping: stoppedBaseline, commit: current, action: "retry", refusal: "Discover"},
-		{name: "follow-up owed while checks run", state: "sent", resume: "owed", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
-		{name: "follow-up owed when ready", state: "sent", resume: "owed", next: "send_request", commit: current, read: true, answered: true, action: "continue"},
-		{name: "follow-up sending", state: "sent", resume: "sending", next: "send_request", commit: current, read: true, answered: true, action: "none"},
-		{name: "uncertain follow-up", state: "sent", resume: "retry", next: "send_request", commit: current, read: true, answered: true, action: "retry"},
-		{name: "uncertain follow-up while checks rerun", state: "sent", resume: "retry", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
-		{name: "workspace blocker", state: "retry", next: "resolve_findings", commit: previous, action: "none", refusal: "commit changed"},
-		{name: "earlier check unconfirmed", state: "queued", next: "confirm_check_stopped", commit: current, action: "none", refusal: "Discover"},
-		{name: "earlier check unconfirmed after the commit changed", state: "sent", next: "confirm_check_stopped", commit: previous, action: "none", refusal: "finish repository setup in Discover"},
-		{name: "read request started before its folder was saved", state: "sent", next: "send_request", commit: current, read: true, started: "nowhere", action: "start"},
-		{name: "queued request started before its folder was saved", state: "queued", next: "send_request", commit: current, started: "nowhere", action: "start"},
-		{name: "request started on a folder since replaced", state: "sent", next: "send_request", commit: current, started: "replaced", action: "start"},
-		{name: "replaced folder while the notice sends", state: "sending", next: "send_request", commit: current, started: "replaced", action: "none"},
+		{name: "no scope", next: "send_request", actions: "start+plan", refusal: "choose the service"},
+		{name: "stale queued", state: "queued", next: "send_request", commit: previous, actions: "start+plan", refusal: "commit changed"},
+		{name: "stale sending", state: "sending", next: "send_request", commit: previous, actions: "none", refusal: "commit changed"},
+		{name: "commit changed while follow-up sends", state: "sent", resume: "sending", next: "send_request", commit: previous, read: true, answered: true, actions: "none", refusal: "commit changed"},
+		{name: "stale sent", state: "sent", next: "send_request", commit: previous, actions: "start+plan", refusal: "commit changed"},
+		{name: "stale read", state: "sent", next: "send_request", commit: previous, read: true, actions: "start+plan", refusal: "commit changed"},
+		{name: "stale queued with known failure", state: "queued", next: "fix_tests", commit: previous, actions: "none", refusal: "Discover"},
+		{name: "stale read with known failure", state: "sent", next: "fix_tests", commit: previous, read: true, actions: "none", refusal: "Discover"},
+		{name: "review queued imports", state: "queued", next: "review_service_imports", commit: current, actions: "start", refusal: "Discover"},
+		{name: "review before retry", state: "retry", next: "review_service_imports", commit: current, actions: "start", refusal: "Discover"},
+		{name: "review before first proposal", state: "sent", read: true, next: "review_service_imports", commit: current, actions: "start", refusal: "Discover"},
+		{name: "wait for in-flight notification", state: "sending", next: "review_service_imports", commit: current, actions: "none", refusal: "Discover"},
+		{name: "current queued", state: "queued", next: "send_request", commit: current, actions: "continue"},
+		{name: "current sending", state: "sending", next: "send_request", commit: current, actions: "none"},
+		{name: "current sent", state: "sent", next: "send_request", commit: current, actions: "none"},
+		{name: "current retry", state: "retry", next: "send_request", commit: current, actions: "retry"},
+		{name: "opened after uncertain delivery", state: "retry", next: "send_request", commit: current, read: true, actions: "none"},
+		{name: "earlier outcomes before a new scope's uncertain delivery", state: "retry", next: "send_request", commit: current, answered: true, actions: "retry"},
+		{name: "uncertain delivery while checks run", state: "retry", next: "wait_for_baseline", commit: current, actions: "retry", refusal: "Discover"},
+		{name: "uncertain delivery while imports are checked", state: "retry", next: "checking_service_imports", commit: current, actions: "retry", refusal: "Discover"},
+		{name: "stale queued while the dependency check stops", state: "queued", next: "checking_design_dependencies", stopping: stoppedDependencies, commit: previous, actions: "none", refusal: "commit changed"},
+		{name: "stale queued while the tests stop", state: "queued", next: "wait_for_baseline", stopping: stoppedBaseline, commit: previous, actions: "none", refusal: "commit changed"},
+		{name: "no scope while the dependency check stops", next: "checking_design_dependencies", stopping: stoppedDependencies, actions: "none", refusal: "Discover"},
+		{name: "uncertain delivery while the tests stop", state: "retry", next: "wait_for_baseline", stopping: stoppedBaseline, commit: current, actions: "retry", refusal: "Discover"},
+		{name: "follow-up owed while checks run", state: "sent", resume: "owed", next: "wait_for_baseline", commit: current, read: true, answered: true, actions: "none", refusal: "Discover"},
+		{name: "follow-up owed when ready", state: "sent", resume: "owed", next: "send_request", commit: current, read: true, answered: true, actions: "continue"},
+		{name: "follow-up sending", state: "sent", resume: "sending", next: "send_request", commit: current, read: true, answered: true, actions: "none"},
+		{name: "uncertain follow-up", state: "sent", resume: "retry", next: "send_request", commit: current, read: true, answered: true, actions: "retry"},
+		{name: "uncertain follow-up while checks rerun", state: "sent", resume: "retry", next: "wait_for_baseline", commit: current, read: true, answered: true, actions: "none", refusal: "Discover"},
+		{name: "workspace blocker", state: "retry", next: "resolve_findings", commit: previous, actions: "none", refusal: "commit changed"},
+		{name: "earlier check unconfirmed", state: "queued", next: "confirm_check_stopped", commit: current, actions: "none", refusal: "Discover"},
+		{name: "earlier check unconfirmed after the commit changed", state: "sent", next: "confirm_check_stopped", commit: previous, actions: "none", refusal: "finish repository setup in Discover"},
+		{name: "read request started before its folder was saved", state: "sent", next: "send_request", commit: current, read: true, started: "nowhere", actions: "start"},
+		{name: "queued request started before its folder was saved", state: "queued", next: "send_request", commit: current, started: "nowhere", actions: "start"},
+		{name: "request started on a folder since replaced", state: "sent", next: "send_request", commit: current, started: "replaced", actions: "start"},
+		{name: "replaced folder while the notice sends", state: "sending", next: "send_request", commit: current, started: "replaced", actions: "none"},
+		{name: "no scope before the tests run", next: "run_baseline", actions: "start+plan", refusal: "Discover"},
+		{name: "no scope while the tests run", next: "wait_for_baseline", actions: "start+plan", refusal: "Discover"},
+		{name: "no scope while the tests fail", next: "fix_tests", failed: true, actions: "plan", refusal: "Discover"},
+		{name: "no scope while the dependency check is due", next: "check_design_dependencies", actions: "start+plan", refusal: "Discover"},
+		{name: "no scope while the owner retries the dependency check", next: "retry_design_dependencies", actions: "start", refusal: "Discover"},
+		{name: "no scope while the owner retries the import check", next: "retry_service_imports", actions: "start", refusal: "Discover"},
+		{name: "no scope during the import review", next: "review_service_imports", actions: "start+plan", refusal: "Discover"},
+		{name: "queued start while the tests run", state: "queued", next: "wait_for_baseline", commit: current, actions: "none", refusal: "Discover"},
+		{name: "queued start while the tests fail", state: "queued", next: "fix_tests", failed: true, commit: current, actions: "plan", refusal: "Discover"},
+		{name: "plan while the tests run", planning: true, state: "sent", next: "wait_for_baseline", commit: current, actions: "start", refusal: "Discover"},
+		{name: "uncertain plan notice while the tests run", planning: true, state: "retry", next: "wait_for_baseline", commit: current, actions: "start+retry", refusal: "Discover"},
+		{name: "uncertain plan notice while the tests fail", planning: true, state: "retry", next: "fix_tests", failed: true, commit: current, actions: "retry", refusal: "Discover"},
+		{name: "plan once the tests pass", planning: true, state: "sent", next: "send_request", commit: current, actions: "start"},
+		{name: "uncertain plan notice once the tests pass", planning: true, state: "retry", next: "send_request", commit: current, actions: "start+retry"},
+		{name: "uncertain plan notice at the dependency check", planning: true, state: "retry", next: "check_design_dependencies", commit: current, actions: "start+retry", refusal: "Discover"},
+		{name: "uncertain plan notice while the owner retries the import check", planning: true, state: "retry", next: "retry_service_imports", commit: current, actions: "start+retry", refusal: "Discover"},
+		{name: "uncertain plan notice during the import review", planning: true, state: "retry", next: "review_service_imports", commit: current, actions: "start+retry", refusal: "Discover"},
+		{name: "plan on an earlier commit once the tests pass", planning: true, state: "sent", next: "send_request", commit: previous, actions: "start+plan", refusal: "commit changed"},
+		{name: "uncertain plan notice while it sends", planning: true, state: "retry", resume: "sending", next: "send_request", commit: current, actions: "none"},
+		{name: "no scope while the tests fail beside a held migration", next: "fix_tests", failed: true, held: true, actions: "plan", refusal: "Discover"},
+		{name: "no scope while the tests run beside a held migration", next: "wait_for_baseline", held: true, actions: "start", refusal: "Discover"},
+		{name: "no scope once the tests pass beside a held migration", next: "send_request", held: true, actions: "start", refusal: "choose the service"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var brief briefRecord
@@ -1665,6 +1694,9 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 				case "replaced":
 					started.Inode++
 					brief.Delivery.DesignTarget = &started
+				}
+				if tc.planning {
+					brief.Delivery.Planning, brief.Delivery.DesignTarget = true, nil
 				}
 			}
 			if tc.read {
@@ -1685,7 +1717,16 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 			case stoppedBaseline:
 				adoption.Baseline = &genhighbay.BaselineCheck{OpID: newOperationID(), Commit: current, State: "stopping"}
 			}
-			assert.Equal(t, tc.action, cp.briefNextAction(brief, adoptionReading{adoption: adoption, checkout: checkout}, nil))
+			if tc.failed {
+				adoption.Baseline = &genhighbay.BaselineCheck{OpID: newOperationID(), Commit: current, State: "tests_failed"}
+			}
+			reading := adoptionReading{adoption: adoption, checkout: checkout}
+			if tc.held {
+				reading.migration = migrationAuthorization{
+					changeID: "held-migration", binding: &repositoryMigration{}, standalone: &standaloneMigration{},
+				}
+			}
+			assert.Equal(t, tc.actions, offeredActions(cp.briefActions(brief, reading, nil)))
 			err := requireBriefAdoption(brief, adoption)
 			if tc.refusal == "" {
 				require.NoError(t, err)
@@ -1700,9 +1741,9 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 	held := briefRecord{Delivery: queuedRepositoryDelivery(current, existing)}
 	held.Delivery.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
 	for _, tc := range []struct {
-		next   genhighbay.WorkspaceNextAction
-		state  string
-		action genhighbay.BriefAction
+		next    genhighbay.WorkspaceNextAction
+		state   string
+		actions string
 	}{
 		{"check_design_dependencies", "waiting_for_baseline", "start"},
 		{"retry_design_dependencies", "waiting_for_baseline", "start"},
@@ -1714,10 +1755,33 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 			NextAction: tc.next, Repository: &genhighbay.RepositoryInspection{Commit: new(current)},
 		}
 		card := &genhighbay.RepositoryMigration{State: tc.state}
-		firstUse := cp.briefNextAction(held, adoptionReading{adoption: checks, checkout: checkout}, card)
+		firstUse := cp.briefActions(held, adoptionReading{adoption: checks, checkout: checkout}, card)
 		recovering := &genhighbay.RepositoryMigration{State: tc.state, Recovery: checks}
-		landed := cp.briefNextAction(held, adoptionReading{established: true, checkout: checkout}, recovering)
-		assert.Equal(t, [2]genhighbay.BriefAction{tc.action, tc.action}, [2]genhighbay.BriefAction{firstUse, landed},
+		landed := cp.briefActions(held, adoptionReading{established: true, checkout: checkout}, recovering)
+		assert.Equal(t, [2]string{tc.actions, tc.actions}, [2]string{offeredActions(firstUse), offeredActions(landed)},
 			"held feature at %s on %s", tc.next, tc.state)
 	}
+}
+
+// offeredActions names what actions offer, as the tests compare it: "start",
+// "plan" and a notice to send, in that order and joined by "+", or "none"
+// when nothing is offered.
+func offeredActions(actions *genhighbay.BriefActions) string {
+	if actions == nil {
+		return "absent"
+	}
+	var offered []string
+	if actions.Start {
+		offered = append(offered, "start")
+	}
+	if actions.Plan {
+		offered = append(offered, "plan")
+	}
+	if actions.Notice != "none" {
+		offered = append(offered, string(actions.Notice))
+	}
+	if len(offered) == 0 {
+		return "none"
+	}
+	return strings.Join(offered, "+")
 }

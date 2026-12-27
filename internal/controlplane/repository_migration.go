@@ -114,8 +114,15 @@ func (c *ControlPlane) BeginMigrationChange(
 	return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
 }
 
+// planTakesNoImportReview refuses a plan that carries a choice about the
+// service imports under review: only a Start records one.
+const planTakesNoImportReview = "a plan records no choice about the service imports under review; " +
+	"omit strategy and import_check_op_id, or start the request"
+
 // admitRepositoryStrategy validates the browser's choice against the observed
 // commit, then binds migrate-first to one pending feature on the original ref.
+// A plan (delivery.Planning) during the review of service imports takes no
+// strategy or review: it records no choice about them.
 // The caller holds the card lock through the feature's manifest write.
 func (c *ControlPlane) admitRepositoryStrategy(
 	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
@@ -126,6 +133,12 @@ func (c *ControlPlane) admitRepositoryStrategy(
 		return genhighbay.MakeConflict(errors.New(serviceImportReviewChanged))
 	}
 	switch {
+	case adoption.NextAction == "review_service_imports" && delivery.Planning:
+		// A plan authorizes no design, so the owner's review of the imports
+		// waits for the Start that does.
+		if delivery.Strategy != nil || importCheck != nil {
+			return genhighbay.MakeUnprocessable(errors.New(planTakesNoImportReview))
+		}
 	case adoption.NextAction == "review_service_imports":
 		if err := recordImportReview(adoption, delivery, importCheck, rerun); err != nil {
 			return err

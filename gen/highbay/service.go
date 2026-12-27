@@ -659,16 +659,17 @@ type Service interface {
 	// including for a request whose proposal was drafted on an earlier commit:
 	// that Start authorizes the request's next draft on this commit and keeps its
 	// proposal. Plan tells the Architect to record the scope and outcomes on the
-	// current commit while its tests fail and runs nothing; a request already
-	// started keeps that start. Starting design authorizes Highbay to run the
-	// committed design with the owner's file and network access to check services
-	// without a committed inventory. Highbay retains the words and files. To
-	// restart a saved migration before the Architect opens its separate request,
-	// pass the current commit with a passing baseline and omit strategy. Highbay
-	// keeps the original migrate-first choice and notifies the Architect only
-	// about the migration. After the project's first merge, a request saved or
-	// planned before it starts with the commit and service its scope_recheck names
-	// and no strategy; Highbay runs no repository check and notifies the Architect.
+	// current commit where the request's actions offer plan, and runs nothing; a
+	// request already started keeps that start. Starting design authorizes Highbay
+	// to run the committed design with the owner's file and network access to
+	// check services without a committed inventory. Highbay retains the words and
+	// files. To restart a saved migration before the Architect opens its separate
+	// request, pass the current commit with a passing baseline and omit strategy.
+	// Highbay keeps the original migrate-first choice and notifies the Architect
+	// only about the migration. After the project's first merge, a request saved
+	// or planned before it starts with the commit and service its scope_recheck
+	// names and no strategy; Highbay runs no repository check and notifies the
+	// Architect.
 	StartSavedRepositoryBrief(context.Context, *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Send the Architect the notification a saved request or migration waits for
 	// once its checks pass on the observed commit. Highbay sends it itself when
@@ -1745,15 +1746,26 @@ type BranchCommit struct {
 	HeadCommit string
 }
 
-// The next action the owner can take. Start selects scope for a current
-// commit; after the project's first merge it sends a request saved or planned
-// before then, with the choices scope_recheck names. Plan lets the Architect
-// record the scope and outcomes on the current commit while its tests fail; it
-// runs nothing, and a request already started keeps that start. Continue sends
-// the Architect the notification the request waits for after its checks passed
-// while the checkout was on another commit. Retry sends an unsent or
-// unconfirmed notification.
-type BriefAction string
+// What the owner can do now with a saved request, as its page and its Work row
+// offer it. A request with nothing to offer has start and plan false and
+// notice none.
+type BriefActions struct {
+	// True when the owner can start the request: on first use it runs the
+	// request's checks and design on the current commit with the chosen scope;
+	// after the project's first merge it sends a request saved or planned before
+	// then, with the choices scope_recheck names.
+	Start bool
+	// True when the owner can let the Architect record the scope and outcomes on
+	// the current commit before design starts, whether its tests are still to run,
+	// running, failed or passed. False while the owner must retry a failed
+	// dependency or service import check, settle a stopped check, run a fresh
+	// check or wait for another check, for a request that migrates first, and
+	// while a migration holds the project unless the commit's tests failed.
+	// Planning runs nothing, and a request already started keeps that start.
+	Plan bool
+	// The notice the owner can have Highbay send the Architect now.
+	Notice BriefNoticeAction
+}
 
 // A file the person attached to a submitted brief.
 type BriefAttachmentInfo struct {
@@ -1825,11 +1837,10 @@ type BriefDelivery struct {
 	// not told. Queued waits for the request's checks. Retry means the server
 	// could not confirm delivery.
 	State string
-	// True when the person allowed only the Architect's planning on this commit
-	// while its tests fail: Highbay runs no check or design for the request, and
-	// design waits for the person's start. False for a saved or started request,
-	// including a started request whose Architect was told to plan while its tests
-	// fail.
+	// True when the person allowed only the Architect's planning on this commit:
+	// Highbay runs no check or design for the request, and design waits for the
+	// person's start. False for a saved or started request, including a started
+	// request whose Architect was told to plan while its tests fail.
 	Planning bool
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
@@ -1889,6 +1900,12 @@ type BriefNextActionOutcome struct {
 	Action BriefNextAction
 }
 
+// The notice the owner can have Highbay send the Architect about a saved
+// request. retry sends an unsent or unconfirmed notice. continue sends the
+// notice the request waits for after its checks passed while the checkout was
+// on another commit. none: no notice is owed.
+type BriefNoticeAction string
+
 // One outcome selected by its number in the saved direction the person is
 // reading.
 type BriefOutcomeNumber struct {
@@ -1915,11 +1932,12 @@ type BriefOutcomes struct {
 
 // How far the person lets Highbay take the request now. save: keep the words,
 // files and choices; nothing runs and no agent is told until the person plans
-// or starts the request from its page. plan: the latest baseline of this
-// commit and checkout failed its tests; the Architect records the scope and
-// outcomes on this commit now, Highbay runs no check or design for the
-// request, and design waits for the person's start. start: run the request's
-// checks and design on this commit.
+// or starts the request from its page. plan: the Architect records the scope
+// and outcomes on this commit now, before design starts and whether its tests
+// are still to run, running, failed or passed; Highbay runs no check or design
+// for the request, records no choice about service imports under review, and
+// design waits for the person's start. start: run the request's checks and
+// design on this commit.
 type BriefProgress string
 
 // The system scope in the Architect's reported direction for the brief.
@@ -7591,9 +7609,8 @@ type StartRepositoryMigrationPayload struct {
 }
 
 // The person starts this saved request in Highbay with Start designing, or
-// with Plan change while its commit's tests fail. Highbay then tells the
-// Architect on the same change_id; the Architect drafts nothing for it before
-// that.
+// with Plan change before design starts. Highbay then tells the Architect on
+// the same change_id; the Architect drafts nothing for it before that.
 type StartRequest struct {
 }
 
@@ -8862,8 +8879,8 @@ type SubmittedBrief struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDelivery
-	// The action the workspace can offer for this request now.
-	Action BriefAction
+	// What the owner can do now with this request.
+	Actions *BriefActions
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -10652,8 +10669,10 @@ type WorkspaceChange struct {
 	Deferral *ProposalDeferral
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDelivery
-	// The action the workspace can offer for a saved brief. Absent on a proposal.
-	Action *BriefAction
+	// What the owner can do now with this change from Work: for a saved request,
+	// what its page offers; for a proposal in first use, only the start its
+	// request's page also offers.
+	Actions *BriefActions
 }
 
 // A saved Design update awaiting the person's input on the current proposal.
@@ -13248,13 +13267,43 @@ func validatejsonBranchCommitTransport(value *jsonBranchCommitTransport) (err er
 	return err
 }
 
-// jsonBriefActionTransport stores JSON fields until they have been validated.
-type jsonBriefActionTransport string
+// jsonBriefActionsTransport stores JSON fields until they have been validated.
+type jsonBriefActionsTransport struct {
+	// True when the owner can start the request: on first use it runs the
+	// request's checks and design on the current commit with the chosen scope;
+	// after the project's first merge it sends a request saved or planned before
+	// then, with the choices scope_recheck names.
+	Start *bool `json:"start"`
+	// True when the owner can let the Architect record the scope and outcomes on
+	// the current commit before design starts, whether its tests are still to run,
+	// running, failed or passed. False while the owner must retry a failed
+	// dependency or service import check, settle a stopped check, run a fresh
+	// check or wait for another check, for a request that migrates first, and
+	// while a migration holds the project unless the commit's tests failed.
+	// Planning runs nothing, and a request already started keeps that start.
+	Plan *bool `json:"plan"`
+	// The notice the owner can have Highbay send the Architect now.
+	Notice *jsonBriefNoticeActionTransport `json:"notice"`
+}
 
-// validatejsonBriefActionTransport checks decoded JSON before it becomes a service value.
-func validatejsonBriefActionTransport(value jsonBriefActionTransport) (err error) {
-	if !(string(value) == "start" || string(value) == "plan" || string(value) == "continue" || string(value) == "retry" || string(value) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"start", "plan", "continue", "retry", "none"}))
+// validatejsonBriefActionsTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefActionsTransport(value *jsonBriefActionsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Start == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("start", "body"))
+	}
+	if value.Plan == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("plan", "body"))
+	}
+	if value.Notice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("notice", "body"))
+	}
+	if value.Notice != nil {
+		if !(string(*value.Notice) == "none" || string(*value.Notice) == "retry" || string(*value.Notice) == "continue") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.notice", string(*value.Notice), []any{"none", "retry", "continue"}))
+		}
 	}
 	return err
 }
@@ -13518,11 +13567,10 @@ type jsonBriefDeliveryTransport struct {
 	// not told. Queued waits for the request's checks. Retry means the server
 	// could not confirm delivery.
 	State *string `json:"state"`
-	// True when the person allowed only the Architect's planning on this commit
-	// while its tests fail: Highbay runs no check or design for the request, and
-	// design waits for the person's start. False for a saved or started request,
-	// including a started request whose Architect was told to plan while its tests
-	// fail.
+	// True when the person allowed only the Architect's planning on this commit:
+	// Highbay runs no check or design for the request, and design waits for the
+	// person's start. False for a saved or started request, including a started
+	// request whose Architect was told to plan while its tests fail.
 	Planning *bool `json:"planning"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
@@ -13813,6 +13861,17 @@ func validatejsonBriefNextActionOutcomeTransport(value *jsonBriefNextActionOutco
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonBriefNoticeActionTransport stores JSON fields until they have been validated.
+type jsonBriefNoticeActionTransport string
+
+// validatejsonBriefNoticeActionTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefNoticeActionTransport(value jsonBriefNoticeActionTransport) (err error) {
+	if !(string(value) == "none" || string(value) == "retry" || string(value) == "continue") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"none", "retry", "continue"}))
 	}
 	return err
 }
@@ -32343,8 +32402,8 @@ type jsonSubmittedBriefTransport struct {
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
-	// The action the workspace can offer for this request now.
-	Action *jsonBriefActionTransport `json:"action"`
+	// What the owner can do now with this request.
+	Actions *jsonBriefActionsTransport `json:"actions"`
 	// Present only for a request the person saved, or let the Architect only plan,
 	// before the project's first merge, read after that merge: the commit and
 	// service its start sends now. delivery keeps the earlier choices.
@@ -32371,8 +32430,8 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if value.Action == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	if value.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
 	}
 	for _, e := range value.Attachments {
 		if e != nil {
@@ -32407,9 +32466,9 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "plan" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "plan", "continue", "retry", "none"}))
+	if value.Actions != nil {
+		if err2 := validatejsonBriefActionsTransport(value.Actions); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.ScopeRecheck != nil {
@@ -38088,8 +38147,10 @@ type jsonWorkspaceChangeTransport struct {
 	Deferral *jsonProposalDeferralTransport `json:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
-	// The action the workspace can offer for a saved brief. Absent on a proposal.
-	Action *jsonBriefActionTransport `json:"action,omitempty"`
+	// What the owner can do now with this change from Work: for a saved request,
+	// what its page offers; for a proposal in first use, only the start its
+	// request's page also offers.
+	Actions *jsonBriefActionsTransport `json:"actions"`
 }
 
 // validatejsonWorkspaceChangeTransport checks decoded JSON before it becomes a service value.
@@ -38105,6 +38166,9 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 	}
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "body"))
 	}
 	if value.State != nil {
 		if !(string(*value.State) == "brief_saved" || string(*value.State) == "reading" || string(*value.State) == "recheck" || string(*value.State) == "proposal") {
@@ -38126,9 +38190,9 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "plan" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "plan", "continue", "retry", "none"}))
+	if value.Actions != nil {
+		if err2 := validatejsonBriefActionsTransport(value.Actions); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -41112,10 +41176,10 @@ func validateBranchCommitOriginal(value *BranchCommit) (err error) {
 	return err
 }
 
-// validateBriefActionOriginal checks the original typed value before JSON conversion.
-func validateBriefActionOriginal(value BriefAction) (err error) {
-	if !(string(value) == "start" || string(value) == "plan" || string(value) == "continue" || string(value) == "retry" || string(value) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"start", "plan", "continue", "retry", "none"}))
+// validateBriefActionsOriginal checks the original typed value before JSON conversion.
+func validateBriefActionsOriginal(value *BriefActions) (err error) {
+	if !(string(value.Notice) == "none" || string(value.Notice) == "retry" || string(value.Notice) == "continue") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.notice", string(value.Notice), []any{"none", "retry", "continue"}))
 	}
 	return err
 }
@@ -41198,6 +41262,14 @@ func validateBriefFeedbackOriginal(value *BriefFeedback) (err error) {
 	return err
 }
 
+// validateBriefNoticeActionOriginal checks the original typed value before JSON conversion.
+func validateBriefNoticeActionOriginal(value BriefNoticeAction) (err error) {
+	if !(string(value) == "none" || string(value) == "retry" || string(value) == "continue") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"none", "retry", "continue"}))
+	}
+	return err
+}
+
 // validateBriefProgressOriginal checks the original typed value before JSON conversion.
 func validateBriefProgressOriginal(value BriefProgress) (err error) {
 	if !(string(value) == "save" || string(value) == "plan" || string(value) == "start") {
@@ -41234,6 +41306,9 @@ func validateSubmittedBriefOriginal(value *SubmittedBrief) (err error) {
 	if value.Attachments == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "value"))
 	}
+	if value.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "value"))
+	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.submitted_at", value.SubmittedAt, goa.FormatDateTime))
 	if value.ArchitectReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("value.architect_read_at", *value.ArchitectReadAt, goa.FormatDateTime))
@@ -41256,8 +41331,10 @@ func validateSubmittedBriefOriginal(value *SubmittedBrief) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(string(value.Action) == "start" || string(value.Action) == "plan" || string(value.Action) == "continue" || string(value.Action) == "retry" || string(value.Action) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"start", "plan", "continue", "retry", "none"}))
+	if value.Actions != nil {
+		if err2 := validateBriefActionsOriginal(value.Actions); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.ScopeRecheck != nil {
 		if err2 := validateSavedScopeRecheckOriginal(value.ScopeRecheck); err2 != nil {
@@ -50547,6 +50624,9 @@ func validateWorkspaceVerdictOriginal(value *WorkspaceVerdict) (err error) {
 
 // validateWorkspaceChangeOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
+	if value.Actions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actions", "value"))
+	}
 	if !(string(value.State) == "brief_saved" || string(value.State) == "reading" || string(value.State) == "recheck" || string(value.State) == "proposal") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", string(value.State), []any{"brief_saved", "reading", "recheck", "proposal"}))
 	}
@@ -50565,9 +50645,9 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "plan" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(*value.Action), []any{"start", "plan", "continue", "retry", "none"}))
+	if value.Actions != nil {
+		if err2 := validateBriefActionsOriginal(value.Actions); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -72103,75 +72183,93 @@ func DecodeBranchCommit(data []byte) (out *BranchCommit, err error) {
 	return out, nil
 }
 
-// EncodeBriefAction turns a service value into JSON using the field names in the Goa design.
-func EncodeBriefAction(in BriefAction) ([]byte, error) {
-	if err := checkBriefActionValue(in); err != nil {
-		return nil, fmt.Errorf("encode BriefAction JSON: %w", err)
+// EncodeBriefActions turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefActions(in *BriefActions) ([]byte, error) {
+	if err := checkBriefActionsValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefActions JSON: %w", err)
 	}
-	if err := validateBriefActionOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate BriefAction value: %w", err)
+	if err := validateBriefActionsOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefActions value: %w", err)
 	}
-	var body jsonBriefActionTransport
+	var body *jsonBriefActionsTransport
 	{
-		body = jsonBriefActionTransport(in)
+		body = &jsonBriefActionsTransport{
+			Start: &in.Start,
+			Plan:  &in.Plan,
+		}
+		notice := jsonBriefNoticeActionTransport(in.Notice)
+		body.Notice = &notice
 	}
-	if err := validatejsonBriefActionTransport(body); err != nil {
-		return nil, fmt.Errorf("validate BriefAction JSON: %w", err)
+	if err := validatejsonBriefActionsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefActions JSON: %w", err)
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("encode BriefAction JSON: %w", err)
+		return nil, fmt.Errorf("encode BriefActions JSON: %w", err)
 	}
 	return data, nil
 }
 
-// ValidateBriefActionValue checks the original Go fields against their declared constraints.
+// ValidateBriefActionsValue checks the original Go fields against their declared constraints.
 // It returns validation errors without encoding the value as JSON.
 
-func ValidateBriefActionValue(in BriefAction) error {
-	if err := checkBriefActionValue(in); err != nil {
-		return fmt.Errorf("validate BriefAction value: %w", err)
+func ValidateBriefActionsValue(in *BriefActions) error {
+	if err := checkBriefActionsValue(in); err != nil {
+		return fmt.Errorf("validate BriefActions value: %w", err)
 	}
-	if err := validateBriefActionOriginal(in); err != nil {
-		return fmt.Errorf("validate BriefAction value: %w", err)
+	if err := validateBriefActionsOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefActions value: %w", err)
 	}
 
-	var body jsonBriefActionTransport
-	{
-		body = jsonBriefActionTransport(in)
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefActions")
 	}
-	if err := validatejsonBriefActionTransport(body); err != nil {
-		return fmt.Errorf("validate BriefAction value: %w", err)
+
+	var body *jsonBriefActionsTransport
+	{
+		body = &jsonBriefActionsTransport{
+			Start: &in.Start,
+			Plan:  &in.Plan,
+		}
+		notice := jsonBriefNoticeActionTransport(in.Notice)
+		body.Notice = &notice
+	}
+	if err := validatejsonBriefActionsTransport(body); err != nil {
+		return fmt.Errorf("validate BriefActions value: %w", err)
 	}
 	return nil
 }
 
-// DecodeBriefAction checks JSON field names from the Goa design and returns a service value.
-func DecodeBriefAction(data []byte) (out BriefAction, err error) {
+// DecodeBriefActions checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefActions(data []byte) (out *BriefActions, err error) {
 	root, err := readStrictJSON(data)
 	if err != nil {
-		return out, fmt.Errorf("decode BriefAction JSON: %w", err)
+		return out, fmt.Errorf("decode BriefActions JSON: %w", err)
 	}
-	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
-		return out, fmt.Errorf("decode BriefAction JSON: %w", err)
+	if err := validateBriefActionsJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefActions JSON: %w", err)
 	}
-	var body jsonBriefActionTransport
+	var body *jsonBriefActionsTransport
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode BriefAction JSON: %w", err)
+		return out, fmt.Errorf("decode BriefActions JSON: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
-			return out, fmt.Errorf("decode BriefAction JSON: multiple JSON values")
+			return out, fmt.Errorf("decode BriefActions JSON: multiple JSON values")
 		}
-		return out, fmt.Errorf("decode BriefAction JSON after first value: %w", err)
+		return out, fmt.Errorf("decode BriefActions JSON after first value: %w", err)
 	}
-	if err := validatejsonBriefActionTransport(body); err != nil {
-		return out, fmt.Errorf("validate BriefAction JSON: %w", err)
+	if err := validatejsonBriefActionsTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefActions JSON: %w", err)
 	}
 	{
-		out = BriefAction(body)
+		out = &BriefActions{
+			Start:  *body.Start,
+			Plan:   *body.Plan,
+			Notice: BriefNoticeAction(*body.Notice),
+		}
 	}
 	return out, nil
 }
@@ -73966,6 +74064,79 @@ func DecodeBriefNextActionOutcome(data []byte) (out *BriefNextActionOutcome, err
 			u.SetClarifyCorrection((*BriefCorrection)(obj))
 			out.Action = u
 		}
+	}
+	return out, nil
+}
+
+// EncodeBriefNoticeAction turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefNoticeAction(in BriefNoticeAction) ([]byte, error) {
+	if err := checkBriefNoticeActionValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefNoticeAction JSON: %w", err)
+	}
+	if err := validateBriefNoticeActionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefNoticeAction value: %w", err)
+	}
+	var body jsonBriefNoticeActionTransport
+	{
+		body = jsonBriefNoticeActionTransport(in)
+	}
+	if err := validatejsonBriefNoticeActionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefNoticeAction JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefNoticeAction JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefNoticeActionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefNoticeActionValue(in BriefNoticeAction) error {
+	if err := checkBriefNoticeActionValue(in); err != nil {
+		return fmt.Errorf("validate BriefNoticeAction value: %w", err)
+	}
+	if err := validateBriefNoticeActionOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefNoticeAction value: %w", err)
+	}
+
+	var body jsonBriefNoticeActionTransport
+	{
+		body = jsonBriefNoticeActionTransport(in)
+	}
+	if err := validatejsonBriefNoticeActionTransport(body); err != nil {
+		return fmt.Errorf("validate BriefNoticeAction value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefNoticeAction checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefNoticeAction(data []byte) (out BriefNoticeAction, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefNoticeAction JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefNoticeAction JSON: %w", err)
+	}
+	var body jsonBriefNoticeActionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefNoticeAction JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefNoticeAction JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefNoticeAction JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefNoticeActionTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefNoticeAction JSON: %w", err)
+	}
+	{
+		out = BriefNoticeAction(body)
 	}
 	return out, nil
 }
@@ -122018,8 +122189,6 @@ func EncodeSubmittedBrief(in *SubmittedBrief) ([]byte, error) {
 		}
 		state := jsonChangeStageTransport(in.State)
 		body.State = &state
-		action := jsonBriefActionTransport(in.Action)
-		body.Action = &action
 		body.Attachments = make([]*jsonBriefAttachmentInfoTransport, len(in.Attachments))
 		for i, val := range in.Attachments {
 			if val == nil {
@@ -122037,6 +122206,7 @@ func EncodeSubmittedBrief(in *SubmittedBrief) ([]byte, error) {
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
 		}
+		body.Actions = encodeBriefActionsToBriefActionsTransport(in.Actions)
 		if in.ScopeRecheck != nil {
 			body.ScopeRecheck = encodeSavedScopeRecheckToSavedScopeRecheckTransport(in.ScopeRecheck)
 		}
@@ -122076,8 +122246,6 @@ func ValidateSubmittedBriefValue(in *SubmittedBrief) error {
 		}
 		state := jsonChangeStageTransport(in.State)
 		body.State = &state
-		action := jsonBriefActionTransport(in.Action)
-		body.Action = &action
 		body.Attachments = make([]*jsonBriefAttachmentInfoTransport, len(in.Attachments))
 		for i, val := range in.Attachments {
 			if val == nil {
@@ -122095,6 +122263,7 @@ func ValidateSubmittedBriefValue(in *SubmittedBrief) error {
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
 		}
+		body.Actions = encodeBriefActionsToBriefActionsTransport(in.Actions)
 		if in.ScopeRecheck != nil {
 			body.ScopeRecheck = encodeSavedScopeRecheckToSavedScopeRecheckTransport(in.ScopeRecheck)
 		}
@@ -122136,7 +122305,6 @@ func DecodeSubmittedBrief(data []byte) (out *SubmittedBrief, err error) {
 			SubmittedAt:     *body.SubmittedAt,
 			ArchitectReadAt: body.ArchitectReadAt,
 			State:           ChangeStage(*body.State),
-			Action:          BriefAction(*body.Action),
 		}
 		out.Attachments = make([]*BriefAttachmentInfo, len(body.Attachments))
 		for i, val := range body.Attachments {
@@ -122155,6 +122323,7 @@ func DecodeSubmittedBrief(data []byte) (out *SubmittedBrief, err error) {
 		if body.Delivery != nil {
 			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
 		}
+		out.Actions = decodeBriefActionsTransportToBriefActions(body.Actions)
 		if body.ScopeRecheck != nil {
 			out.ScopeRecheck = decodeSavedScopeRecheckTransportToSavedScopeRecheck(body.ScopeRecheck)
 		}
@@ -136580,10 +136749,6 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 		}
 		state := jsonChangeStageTransport(in.State)
 		body.State = &state
-		if in.Action != nil {
-			action := jsonBriefActionTransport(*in.Action)
-			body.Action = &action
-		}
 		if in.ReviewRecovery != nil {
 			body.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport2(in.ReviewRecovery)
 		}
@@ -136593,6 +136758,7 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(in.Delivery)
 		}
+		body.Actions = encodeBriefActionsToBriefActionsTransport2(in.Actions)
 	}
 	if err := validatejsonWorkspaceChangeTransport(body); err != nil {
 		return nil, fmt.Errorf("validate WorkspaceChange JSON: %w", err)
@@ -136628,10 +136794,6 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 		}
 		state := jsonChangeStageTransport(in.State)
 		body.State = &state
-		if in.Action != nil {
-			action := jsonBriefActionTransport(*in.Action)
-			body.Action = &action
-		}
 		if in.ReviewRecovery != nil {
 			body.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport2(in.ReviewRecovery)
 		}
@@ -136641,6 +136803,7 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(in.Delivery)
 		}
+		body.Actions = encodeBriefActionsToBriefActionsTransport2(in.Actions)
 	}
 	if err := validatejsonWorkspaceChangeTransport(body); err != nil {
 		return fmt.Errorf("validate WorkspaceChange value: %w", err)
@@ -136679,10 +136842,6 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 			State:           ChangeStage(*body.State),
 			RequestRevision: body.RequestRevision,
 		}
-		if body.Action != nil {
-			action := BriefAction(*body.Action)
-			out.Action = &action
-		}
 		if body.ReviewRecovery != nil {
 			out.ReviewRecovery = decodeReviewRecoveryTransportToReviewRecovery(body.ReviewRecovery)
 		}
@@ -136692,6 +136851,7 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 		if body.Delivery != nil {
 			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
 		}
+		out.Actions = decodeBriefActionsTransportToBriefActions(body.Actions)
 	}
 	return out, nil
 }
@@ -138431,6 +138591,16 @@ func decodeBranchCommitTransportToBranchCommit(v *jsonBranchCommitTransport) *Br
 	res := &BranchCommit{
 		Branch:     *v.Branch,
 		HeadCommit: *v.HeadCommit,
+	}
+
+	return res
+}
+
+func decodeBriefActionsTransportToBriefActions(v *jsonBriefActionsTransport) *BriefActions {
+	res := &BriefActions{
+		Start:  *v.Start,
+		Plan:   *v.Plan,
+		Notice: BriefNoticeAction(*v.Notice),
 	}
 
 	return res
@@ -144453,7 +144623,6 @@ func decodeSubmittedBriefTransportToSubmittedBrief(v *jsonSubmittedBriefTranspor
 		SubmittedAt:     *v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
 		State:           ChangeStage(*v.State),
-		Action:          BriefAction(*v.Action),
 	}
 	res.Attachments = make([]*BriefAttachmentInfo, len(v.Attachments))
 	for i, val := range v.Attachments {
@@ -144472,6 +144641,7 @@ func decodeSubmittedBriefTransportToSubmittedBrief(v *jsonSubmittedBriefTranspor
 	if v.Delivery != nil {
 		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
 	}
+	res.Actions = decodeBriefActionsTransportToBriefActions(v.Actions)
 	if v.ScopeRecheck != nil {
 		res.ScopeRecheck = decodeSavedScopeRecheckTransportToSavedScopeRecheck(v.ScopeRecheck)
 	}
@@ -146247,10 +146417,6 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 		State:           ChangeStage(*v.State),
 		RequestRevision: v.RequestRevision,
 	}
-	if v.Action != nil {
-		action := BriefAction(*v.Action)
-		res.Action = &action
-	}
 	if v.ReviewRecovery != nil {
 		res.ReviewRecovery = decodeReviewRecoveryTransportToReviewRecovery(v.ReviewRecovery)
 	}
@@ -146260,6 +146426,7 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 	if v.Delivery != nil {
 		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
 	}
+	res.Actions = decodeBriefActionsTransportToBriefActions(v.Actions)
 
 	return res
 }
@@ -146850,6 +147017,28 @@ func encodeBranchCommitToBranchCommitTransport2(v *BranchCommit) *jsonBranchComm
 		Branch:     &v.Branch,
 		HeadCommit: &v.HeadCommit,
 	}
+
+	return res
+}
+
+func encodeBriefActionsToBriefActionsTransport(v *BriefActions) *jsonBriefActionsTransport {
+	res := &jsonBriefActionsTransport{
+		Start: &v.Start,
+		Plan:  &v.Plan,
+	}
+	notice := jsonBriefNoticeActionTransport(v.Notice)
+	res.Notice = &notice
+
+	return res
+}
+
+func encodeBriefActionsToBriefActionsTransport2(v *BriefActions) *jsonBriefActionsTransport {
+	res := &jsonBriefActionsTransport{
+		Start: &v.Start,
+		Plan:  &v.Plan,
+	}
+	notice := jsonBriefNoticeActionTransport(v.Notice)
+	res.Notice = &notice
 
 	return res
 }
@@ -156035,8 +156224,6 @@ func encodeSubmittedBriefToSubmittedBriefTransport(v *SubmittedBrief) *jsonSubmi
 	}
 	state := jsonChangeStageTransport(v.State)
 	res.State = &state
-	action := jsonBriefActionTransport(v.Action)
-	res.Action = &action
 	res.Attachments = make([]*jsonBriefAttachmentInfoTransport, len(v.Attachments))
 	for i, val := range v.Attachments {
 		if val == nil {
@@ -156054,6 +156241,7 @@ func encodeSubmittedBriefToSubmittedBriefTransport(v *SubmittedBrief) *jsonSubmi
 	if v.Delivery != nil {
 		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(v.Delivery)
 	}
+	res.Actions = encodeBriefActionsToBriefActionsTransport(v.Actions)
 	if v.ScopeRecheck != nil {
 		res.ScopeRecheck = encodeSavedScopeRecheckToSavedScopeRecheckTransport(v.ScopeRecheck)
 	}
@@ -158392,10 +158580,6 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 	}
 	state := jsonChangeStageTransport(v.State)
 	res.State = &state
-	if v.Action != nil {
-		action := jsonBriefActionTransport(*v.Action)
-		res.Action = &action
-	}
 	if v.ReviewRecovery != nil {
 		res.ReviewRecovery = encodeReviewRecoveryToReviewRecoveryTransport2(v.ReviewRecovery)
 	}
@@ -158405,6 +158589,7 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 	if v.Delivery != nil {
 		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(v.Delivery)
 	}
+	res.Actions = encodeBriefActionsToBriefActionsTransport2(v.Actions)
 
 	return res
 }
@@ -165494,6 +165679,58 @@ func validateBranchCommitJSONValue(path string, value any, description string) e
 	return nil
 }
 
+// validateBriefActionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefActionsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "notice":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The notice the owner can have Highbay send the Architect now.",
+			); err != nil {
+				return err
+			}
+		case "plan":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the owner can let the Architect record the scope and outcomes on the current commit before design starts, whether its tests are still to run, running, failed or passed. False while the owner must retry a failed dependency or service import check, settle a stopped check, run a fresh check or wait for another check, for a request that migrates first, and while a migration holds the project unless the commit's tests failed. Planning runs nothing, and a request already started keeps that start.",
+			); err != nil {
+				return err
+			}
+		case "start":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the owner can start the request: on first use it runs the request's checks and design on the current commit with the chosen scope; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"notice",
+				"plan",
+				"start",
+			})
+		}
+	}
+	return nil
+}
+
 // validateBriefAttachmentInfoJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBriefAttachmentInfoJSONValue(path string, value any, description string) error {
 	field := path
@@ -165583,7 +165820,7 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 		case "planning":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
+				typed[key], "True when the person allowed only the Architect's planning on this commit: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
 			); err != nil {
 				return err
 			}
@@ -165864,10 +166101,10 @@ func validateBriefSubmissionRecordJSONValue4(path string, value any, description
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "action":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "actions":
+			if err := validateBriefActionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The action the workspace can offer for this request now.",
+				typed[key], "What the owner can do now with this request.",
 			); err != nil {
 				return err
 			}
@@ -165943,7 +166180,7 @@ func validateBriefSubmissionRecordJSONValue4(path string, value any, description
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"action",
+				"actions",
 				"architect_read_at",
 				"attachments",
 				"brief",
@@ -202422,10 +202659,10 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "action":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "actions":
+			if err := validateBriefActionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The action the workspace can offer for a saved brief. Absent on a proposal.",
+				typed[key], "What the owner can do now with this change from Work: for a saved request, what its page offers; for a proposal in first use, only the start its request's page also offers.",
 			); err != nil {
 				return err
 			}
@@ -202480,7 +202717,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"action",
+				"actions",
 				"change_id",
 				"deferral",
 				"delivery",
@@ -206934,17 +207171,38 @@ func checkBranchCommitBranchCommitValue(in *BranchCommit, active map[any]bool) (
 	return "", nil
 }
 
-// checkBriefActionValue checks text and cycles before conversion.
-func checkBriefActionValue(in BriefAction) error {
+// checkBriefActionsValue checks text and cycles before conversion.
+func checkBriefActionsValue(in *BriefActions) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
 	active := make(map[any]bool)
-	if suffix, err := checkBriefActionBriefActionValue(in, active); err != nil {
+	if suffix, err := checkBriefActionsBriefActionsValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkBriefActionBriefActionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkBriefActionBriefActionValue(in BriefAction, active map[any]bool) (string, error) {
+// checkBriefActionsBriefActionsValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefActionsBriefActionsValue(in *BriefActions, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkBriefActionsBriefNoticeActionValue(in.Notice, active); err != nil {
+			return generatedJSONChildPath("", "notice", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkBriefActionsBriefNoticeActionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefActionsBriefNoticeActionValue(in BriefNoticeAction, active map[any]bool) (string, error) {
 	if !utf8.ValidString(string(in)) {
 		return "", fmt.Errorf("invalid UTF-8")
 	}
@@ -207190,6 +207448,15 @@ func checkBriefNextActionOutcomeValue(in *BriefNextActionOutcome) error {
 	return nil
 }
 
+// checkBriefNoticeActionValue checks text and cycles before conversion.
+func checkBriefNoticeActionValue(in BriefNoticeAction) error {
+	active := make(map[any]bool)
+	if suffix, err := checkBriefActionsBriefNoticeActionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkBriefOutcomeNumberValue checks text and cycles before conversion.
 func checkBriefOutcomeNumberValue(in *BriefOutcomeNumber) error {
 	if in == nil {
@@ -207365,8 +207632,8 @@ func checkBriefSubmissionRecordSubmittedBriefValue(in *SubmittedBrief, active ma
 		if suffix, err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, active); err != nil {
 			return generatedJSONChildPath("", "delivery", false) + suffix, err
 		}
-		if suffix, err := checkBriefActionBriefActionValue(in.Action, active); err != nil {
-			return generatedJSONChildPath("", "action", false) + suffix, err
+		if suffix, err := checkBriefActionsBriefActionsValue(in.Actions, active); err != nil {
+			return generatedJSONChildPath("", "actions", false) + suffix, err
 		}
 		if suffix, err := checkBriefSubmissionRecordSavedScopeRecheckValue(in.ScopeRecheck, active); err != nil {
 			return generatedJSONChildPath("", "scope_recheck", false) + suffix, err
@@ -229077,10 +229344,8 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, active map[an
 		if suffix, err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, active); err != nil {
 			return generatedJSONChildPath("", "delivery", false) + suffix, err
 		}
-		if in.Action != nil {
-			if suffix, err := checkBriefActionBriefActionValue(*in.Action, active); err != nil {
-				return generatedJSONChildPath("", "action", false) + suffix, err
-			}
+		if suffix, err := checkBriefActionsBriefActionsValue(in.Actions, active); err != nil {
+			return generatedJSONChildPath("", "actions", false) + suffix, err
 		}
 	}
 	return "", nil
