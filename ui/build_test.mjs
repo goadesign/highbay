@@ -25525,27 +25525,116 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         }
         assert.equal(topDisconnected, true, "WorkspaceBar disconnects its ResizeObserver on unmount");
         assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "");
-        const noticesRoot = createRoot(barHost);
+        const { createPortal } = uiRequire("react-dom");
+        const appSource = fs.readFileSync(path.join(dirname, "src", "app.tsx"), "utf8");
+        assert.equal((appSource.match(/\bcreateRoot\(/g) ?? []).length, 1,
+          "app.tsx creates one React root so global notices and the workspace commit atomically");
+        const { ModalDialog } = bundleModule("src/ui/index.ts");
+        const shellRoot = dom.window.document.createElement("div");
+        shellRoot.id = "highbay-workspace-root";
+        const skipLink = dom.window.document.createElement("a");
+        skipLink.id = "highbay-skip-link";
+        skipLink.href = "#highbay-workspace-view";
+        const noticesHost = dom.window.document.createElement("div");
+        noticesHost.id = "highbay-workspace-notices";
+        const viewHost = dom.window.document.createElement("div");
+        viewHost.id = "highbay-workspace-view";
+        viewHost.tabIndex = -1;
+        shellRoot.append(skipLink, noticesHost, viewHost);
+        dom.window.document.body.appendChild(shellRoot);
+        const origShellShowModal = dom.window.HTMLDialogElement.prototype.showModal;
+        const origShellClose = dom.window.HTMLDialogElement.prototype.close;
+        dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+        dom.window.HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
+        const singleRoot = createRoot(viewHost);
+        const baseNoticeProps = {
+          sessionStatus: "active", unsavedLines: [], fileNames: [], readError: null,
+          openFailed: false, replacementLinkRejected: false, onOpenOtherProject: () => {},
+          onStayOnPage: () => {}, updateStatus: {
+            current_version: "v1.0.0", latest_version: "v1.1.0", update_available: true,
+            can_auto_update: true, release_url: "https://example.invalid/v1.1.0",
+          }, updateProgress: null, uiBuildChanged: false,
+          selectedFileNames: [], disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {}, onReloadPage: () => {},
+        };
+        const overlaps = [];
+        const shellObserver = new dom.window.MutationObserver(() => {
+          const hasReconnecting = viewHost.querySelector('[data-tone="reconnecting"]') !== null;
+          const hasReplaced = noticesHost.textContent.includes("The project folder changed");
+          const hasReload = noticesHost.querySelector("#highbay-update-reload") !== null;
+          if (hasReconnecting && (hasReplaced || hasReload)) {
+            overlaps.push({ hasReplaced, hasReload });
+          }
+        });
+        shellObserver.observe(shellRoot, { childList: true, subtree: true, attributes: true });
         try {
-          React.act(() => noticesRoot.render(React.createElement(WorkspaceNotices, {
-            sessionStatus: "active", unsavedLines: [], fileNames: [], readError: {},
-            openFailed: false, replacementLinkRejected: false, onOpenOtherProject: () => {},
-            onStayOnPage: () => {}, updateStatus: {
-              current_version: "v1.0.0", latest_version: "v1.1.0", update_available: true,
-              can_auto_update: true, release_url: "https://example.invalid/v1.1.0",
-            }, updateProgress: null, uiBuildChanged: false,
-            selectedFileNames: [], disabled: true, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {}, onReloadPage: () => {},
-          })));
-          assert.ok(barHost.querySelector("#highbay-update-banner"),
-            "unrelated notices such as UpdateBanner remain in WorkspaceNotices");
-          assert.equal(barHost.querySelector('[data-tone="reconnecting"]'), null,
+          const renderShell = ({ stage, noticeOverrides = {}, reconnecting = false, dialogOpen = false }) => React.act(() => {
+            if (stage === "signed-out") {
+              singleRoot.render(React.createElement(SignedOutView, { reason: "no-link", message: "" }));
+              return;
+            }
+            const portal = createPortal(React.createElement(WorkspaceNotices, { ...baseNoticeProps, ...noticeOverrides }), noticesHost);
+            if (stage === "loading") {
+              singleRoot.render(React.createElement(React.Fragment, null, portal,
+                React.createElement("p", { className: "workspace-status" }, "Loading project…")));
+              return;
+            }
+            singleRoot.render(React.createElement(React.Fragment, null,
+              portal,
+              React.createElement(WorkspaceBar, {
+                project: "Orders", disconnected: reconnecting, reconnecting, address: { kind: "project" },
+                onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
+              }),
+              React.createElement("main", null, "Workspace stage"),
+              React.createElement(ModalDialog, {
+                id: "single-root-dialog", open: dialogOpen, title: "Confirm", onClose: () => {},
+              }, React.createElement("p", null, "Dialog body")),
+            ));
+          });
+
+          // Loading -> active preserves WorkspaceNotices mount, focus, and scroll offset.
+          renderShell({ stage: "loading" });
+          const updateBtn = noticesHost.querySelector("#highbay-update-banner button");
+          assert.ok(updateBtn, "unrelated notices such as UpdateBanner remain in WorkspaceNotices");
+          assert.equal(noticesHost.querySelector('[data-tone="reconnecting"]'), null,
             "WorkspaceNotices never renders the sticky reconnect strip");
+          updateBtn.focus();
+          noticesHost.scrollTop = 18;
+          renderShell({ stage: "active", dialogOpen: true });
+          assert.equal(dom.window.document.activeElement, updateBtn,
+            "loading to active keeps focus inside portaled WorkspaceNotices without remounting");
+          assert.equal(noticesHost.scrollTop, 18, "loading to active preserves notice scroll offset");
+          assert.equal(dom.window.document.getElementById("single-root-dialog")?.hasAttribute("open"), true,
+            "ModalDialog renders in document.body top layer alongside portaled notices");
+
+          // Reconnecting -> workspace_replaced commits atomically with zero banner overlap.
+          renderShell({ stage: "active", reconnecting: true, noticeOverrides: { readError: {}, disabled: true } });
+          assert.ok(viewHost.querySelector('[data-tone="reconnecting"]'));
+          renderShell({ stage: "active", reconnecting: false, noticeOverrides: { readError: { workspaceReplaced: true }, disabled: true } });
+          assert.match(noticesHost.textContent, /The project folder changed/);
+          assert.equal(viewHost.querySelector('[data-tone="reconnecting"]'), null);
+
+          // Reconnecting -> ui_build_changed commits atomically with zero banner overlap.
+          renderShell({ stage: "active", reconnecting: true, noticeOverrides: { readError: {}, disabled: true } });
+          assert.ok(viewHost.querySelector('[data-tone="reconnecting"]'));
+          renderShell({ stage: "active", reconnecting: false, noticeOverrides: { readError: {}, uiBuildChanged: true, disabled: true } });
+          assert.ok(noticesHost.querySelector("#highbay-update-reload"));
+          assert.equal(viewHost.querySelector('[data-tone="reconnecting"]'), null);
+          await Promise.resolve();
+          assert.deepEqual(overlaps, [], "replacement and reload notices never overlap with the reconnecting banner");
+
+          // Keyboard skip-link destination stays focusable, and sign-out empties portaled notices.
+          viewHost.focus();
+          assert.equal(dom.window.document.activeElement, viewHost);
+          renderShell({ stage: "signed-out" });
+          assert.equal(noticesHost.childNodes.length, 0, "sign-out unmounts portaled notices in the same commit");
+          assert.ok(viewHost.querySelector(".workspace-bar"), "SignedOutView renders its own workspace bar directly");
         } finally {
-          React.act(() => noticesRoot.unmount());
+          shellObserver.disconnect();
+          React.act(() => { singleRoot.unmount(); });
+          dom.window.HTMLDialogElement.prototype.showModal = origShellShowModal;
+          dom.window.HTMLDialogElement.prototype.close = origShellClose;
+          shellRoot.remove();
         }
-        const { renderToStaticMarkup } = uiRequire("react-dom/server");
-        const signedOutHtml = renderToStaticMarkup(React.createElement(SignedOutView, { reason: "no-link", message: "" }));
-        assert.equal(signedOutHtml.includes('class="workspace-bar"'), true, "SignedOutView renders its own workspace bar directly");
 
         // SupportInfo, CleanupStoryReportDialog, and RepairDiffDialog share
         // temporary (reconnecting) vs lasting (unavailable) semantics, keep

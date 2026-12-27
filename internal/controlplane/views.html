@@ -13900,247 +13900,6 @@ mod
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key != "symbol" ? key + "" : key, value), __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
 var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj)), __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value), __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
 
-var require_scheduler_production = __commonJS({
-"node_modules/scheduler/cjs/scheduler.production.js"(exports) {
-"use strict";
-/**
-* @license React
-* scheduler.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-function push(heap, node2) {
-var index2 = heap.length;
-heap.push(node2);
-a: for (; 0 < index2; ) {
-var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
-if (0 < compare(parent, node2))
-heap[parentIndex] = node2, heap[index2] = parent, index2 = parentIndex;
-else break a;
-}
-}
-function peek(heap) {
-return heap.length === 0 ? null : heap[0];
-}
-function pop(heap) {
-if (heap.length === 0) return null;
-var first = heap[0], last = heap.pop();
-if (last !== first) {
-heap[0] = last;
-a: for (var index2 = 0, length = heap.length, halfLength = length >>> 1; index2 < halfLength; ) {
-var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
-if (0 > compare(left, last))
-rightIndex < length && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last, index2 = leftIndex);
-else if (rightIndex < length && 0 > compare(right, last))
-heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex;
-else break a;
-}
-}
-return first;
-}
-function compare(a2, b3) {
-var diff = a2.sortIndex - b3.sortIndex;
-return diff !== 0 ? diff : a2.id - b3.id;
-}
-exports.unstable_now = void 0;
-typeof performance == "object" && typeof performance.now == "function" ? (localPerformance = performance, exports.unstable_now = function() {
-return localPerformance.now();
-}) : (localDate = Date, initialTime = localDate.now(), exports.unstable_now = function() {
-return localDate.now() - initialTime;
-});
-var localPerformance, localDate, initialTime, taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = !1, isHostCallbackScheduled = !1, isHostTimeoutScheduled = !1, needsPaint = !1, localSetTimeout = typeof setTimeout == "function" ? setTimeout : null, localClearTimeout = typeof clearTimeout == "function" ? clearTimeout : null, localSetImmediate = typeof setImmediate < "u" ? setImmediate : null;
-function advanceTimers(currentTime) {
-for (var timer = peek(timerQueue); timer !== null; ) {
-if (timer.callback === null) pop(timerQueue);
-else if (timer.startTime <= currentTime)
-pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
-else break;
-timer = peek(timerQueue);
-}
-}
-function handleTimeout(currentTime) {
-if (isHostTimeoutScheduled = !1, advanceTimers(currentTime), !isHostCallbackScheduled)
-if (peek(taskQueue) !== null)
-isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
-else {
-var firstTimer = peek(timerQueue);
-firstTimer !== null && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
-}
-}
-var isMessageLoopRunning = !1, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
-function shouldYieldToHost() {
-return needsPaint ? !0 : !(exports.unstable_now() - startTime < frameInterval);
-}
-function performWorkUntilDeadline() {
-if (needsPaint = !1, isMessageLoopRunning) {
-var currentTime = exports.unstable_now();
-startTime = currentTime;
-var hasMoreWork = !0;
-try {
-a: {
-isHostCallbackScheduled = !1, isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1), isPerformingWork = !0;
-var previousPriorityLevel = currentPriorityLevel;
-try {
-b: {
-for (advanceTimers(currentTime), currentTask = peek(taskQueue); currentTask !== null && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
-var callback = currentTask.callback;
-if (typeof callback == "function") {
-currentTask.callback = null, currentPriorityLevel = currentTask.priorityLevel;
-var continuationCallback = callback(
-currentTask.expirationTime <= currentTime
-);
-if (currentTime = exports.unstable_now(), typeof continuationCallback == "function") {
-currentTask.callback = continuationCallback, advanceTimers(currentTime), hasMoreWork = !0;
-break b;
-}
-currentTask === peek(taskQueue) && pop(taskQueue), advanceTimers(currentTime);
-} else pop(taskQueue);
-currentTask = peek(taskQueue);
-}
-if (currentTask !== null) hasMoreWork = !0;
-else {
-var firstTimer = peek(timerQueue);
-firstTimer !== null && requestHostTimeout(
-handleTimeout,
-firstTimer.startTime - currentTime
-), hasMoreWork = !1;
-}
-}
-break a;
-} finally {
-currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
-}
-hasMoreWork = void 0;
-}
-} finally {
-hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
-}
-}
-}
-var schedulePerformWorkUntilDeadline;
-typeof localSetImmediate == "function" ? schedulePerformWorkUntilDeadline = function() {
-localSetImmediate(performWorkUntilDeadline);
-} : typeof MessageChannel < "u" ? (channel = new MessageChannel(), port = channel.port2, channel.port1.onmessage = performWorkUntilDeadline, schedulePerformWorkUntilDeadline = function() {
-port.postMessage(null);
-}) : schedulePerformWorkUntilDeadline = function() {
-localSetTimeout(performWorkUntilDeadline, 0);
-};
-var channel, port;
-function requestHostTimeout(callback, ms2) {
-taskTimeoutID = localSetTimeout(function() {
-callback(exports.unstable_now());
-}, ms2);
-}
-exports.unstable_IdlePriority = 5;
-exports.unstable_ImmediatePriority = 1;
-exports.unstable_LowPriority = 4;
-exports.unstable_NormalPriority = 3;
-exports.unstable_Profiling = null;
-exports.unstable_UserBlockingPriority = 2;
-exports.unstable_cancelCallback = function(task) {
-task.callback = null;
-};
-exports.unstable_forceFrameRate = function(fps) {
-0 > fps || 125 < fps ? console.error(
-"forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
-) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
-};
-exports.unstable_getCurrentPriorityLevel = function() {
-return currentPriorityLevel;
-};
-exports.unstable_next = function(eventHandler) {
-switch (currentPriorityLevel) {
-case 1:
-case 2:
-case 3:
-var priorityLevel = 3;
-break;
-default:
-priorityLevel = currentPriorityLevel;
-}
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = priorityLevel;
-try {
-return eventHandler();
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-exports.unstable_requestPaint = function() {
-needsPaint = !0;
-};
-exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
-switch (priorityLevel) {
-case 1:
-case 2:
-case 3:
-case 4:
-case 5:
-break;
-default:
-priorityLevel = 3;
-}
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = priorityLevel;
-try {
-return eventHandler();
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
-var currentTime = exports.unstable_now();
-switch (typeof options == "object" && options !== null ? (options = options.delay, options = typeof options == "number" && 0 < options ? currentTime + options : currentTime) : options = currentTime, priorityLevel) {
-case 1:
-var timeout = -1;
-break;
-case 2:
-timeout = 250;
-break;
-case 5:
-timeout = 1073741823;
-break;
-case 4:
-timeout = 1e4;
-break;
-default:
-timeout = 5e3;
-}
-return timeout = options + timeout, priorityLevel = {
-id: taskIdCounter++,
-callback,
-priorityLevel,
-startTime: options,
-expirationTime: timeout,
-sortIndex: -1
-}, options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), peek(taskQueue) === null && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline()))), priorityLevel;
-};
-exports.unstable_shouldYield = shouldYieldToHost;
-exports.unstable_wrapCallback = function(callback) {
-var parentPriorityLevel = currentPriorityLevel;
-return function() {
-var previousPriorityLevel = currentPriorityLevel;
-currentPriorityLevel = parentPriorityLevel;
-try {
-return callback.apply(this, arguments);
-} finally {
-currentPriorityLevel = previousPriorityLevel;
-}
-};
-};
-}
-});
-
-var require_scheduler = __commonJS({
-"node_modules/scheduler/index.js"(exports, module) {
-"use strict";
-module.exports = require_scheduler_production();
-}
-});
-
 var require_react_production = __commonJS({
 "node_modules/react/cjs/react.production.js"(exports) {
 "use strict";
@@ -14735,6 +14494,247 @@ console.error(err);
 }
 }
 checkDCE(), module.exports = require_react_dom_production();
+}
+});
+
+var require_scheduler_production = __commonJS({
+"node_modules/scheduler/cjs/scheduler.production.js"(exports) {
+"use strict";
+/**
+* @license React
+* scheduler.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+function push(heap, node2) {
+var index2 = heap.length;
+heap.push(node2);
+a: for (; 0 < index2; ) {
+var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
+if (0 < compare(parent, node2))
+heap[parentIndex] = node2, heap[index2] = parent, index2 = parentIndex;
+else break a;
+}
+}
+function peek(heap) {
+return heap.length === 0 ? null : heap[0];
+}
+function pop(heap) {
+if (heap.length === 0) return null;
+var first = heap[0], last = heap.pop();
+if (last !== first) {
+heap[0] = last;
+a: for (var index2 = 0, length = heap.length, halfLength = length >>> 1; index2 < halfLength; ) {
+var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
+if (0 > compare(left, last))
+rightIndex < length && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last, index2 = leftIndex);
+else if (rightIndex < length && 0 > compare(right, last))
+heap[index2] = right, heap[rightIndex] = last, index2 = rightIndex;
+else break a;
+}
+}
+return first;
+}
+function compare(a2, b3) {
+var diff = a2.sortIndex - b3.sortIndex;
+return diff !== 0 ? diff : a2.id - b3.id;
+}
+exports.unstable_now = void 0;
+typeof performance == "object" && typeof performance.now == "function" ? (localPerformance = performance, exports.unstable_now = function() {
+return localPerformance.now();
+}) : (localDate = Date, initialTime = localDate.now(), exports.unstable_now = function() {
+return localDate.now() - initialTime;
+});
+var localPerformance, localDate, initialTime, taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = !1, isHostCallbackScheduled = !1, isHostTimeoutScheduled = !1, needsPaint = !1, localSetTimeout = typeof setTimeout == "function" ? setTimeout : null, localClearTimeout = typeof clearTimeout == "function" ? clearTimeout : null, localSetImmediate = typeof setImmediate < "u" ? setImmediate : null;
+function advanceTimers(currentTime) {
+for (var timer = peek(timerQueue); timer !== null; ) {
+if (timer.callback === null) pop(timerQueue);
+else if (timer.startTime <= currentTime)
+pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
+else break;
+timer = peek(timerQueue);
+}
+}
+function handleTimeout(currentTime) {
+if (isHostTimeoutScheduled = !1, advanceTimers(currentTime), !isHostCallbackScheduled)
+if (peek(taskQueue) !== null)
+isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline());
+else {
+var firstTimer = peek(timerQueue);
+firstTimer !== null && requestHostTimeout(handleTimeout, firstTimer.startTime - currentTime);
+}
+}
+var isMessageLoopRunning = !1, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
+function shouldYieldToHost() {
+return needsPaint ? !0 : !(exports.unstable_now() - startTime < frameInterval);
+}
+function performWorkUntilDeadline() {
+if (needsPaint = !1, isMessageLoopRunning) {
+var currentTime = exports.unstable_now();
+startTime = currentTime;
+var hasMoreWork = !0;
+try {
+a: {
+isHostCallbackScheduled = !1, isHostTimeoutScheduled && (isHostTimeoutScheduled = !1, localClearTimeout(taskTimeoutID), taskTimeoutID = -1), isPerformingWork = !0;
+var previousPriorityLevel = currentPriorityLevel;
+try {
+b: {
+for (advanceTimers(currentTime), currentTask = peek(taskQueue); currentTask !== null && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
+var callback = currentTask.callback;
+if (typeof callback == "function") {
+currentTask.callback = null, currentPriorityLevel = currentTask.priorityLevel;
+var continuationCallback = callback(
+currentTask.expirationTime <= currentTime
+);
+if (currentTime = exports.unstable_now(), typeof continuationCallback == "function") {
+currentTask.callback = continuationCallback, advanceTimers(currentTime), hasMoreWork = !0;
+break b;
+}
+currentTask === peek(taskQueue) && pop(taskQueue), advanceTimers(currentTime);
+} else pop(taskQueue);
+currentTask = peek(taskQueue);
+}
+if (currentTask !== null) hasMoreWork = !0;
+else {
+var firstTimer = peek(timerQueue);
+firstTimer !== null && requestHostTimeout(
+handleTimeout,
+firstTimer.startTime - currentTime
+), hasMoreWork = !1;
+}
+}
+break a;
+} finally {
+currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = !1;
+}
+hasMoreWork = void 0;
+}
+} finally {
+hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = !1;
+}
+}
+}
+var schedulePerformWorkUntilDeadline;
+typeof localSetImmediate == "function" ? schedulePerformWorkUntilDeadline = function() {
+localSetImmediate(performWorkUntilDeadline);
+} : typeof MessageChannel < "u" ? (channel = new MessageChannel(), port = channel.port2, channel.port1.onmessage = performWorkUntilDeadline, schedulePerformWorkUntilDeadline = function() {
+port.postMessage(null);
+}) : schedulePerformWorkUntilDeadline = function() {
+localSetTimeout(performWorkUntilDeadline, 0);
+};
+var channel, port;
+function requestHostTimeout(callback, ms2) {
+taskTimeoutID = localSetTimeout(function() {
+callback(exports.unstable_now());
+}, ms2);
+}
+exports.unstable_IdlePriority = 5;
+exports.unstable_ImmediatePriority = 1;
+exports.unstable_LowPriority = 4;
+exports.unstable_NormalPriority = 3;
+exports.unstable_Profiling = null;
+exports.unstable_UserBlockingPriority = 2;
+exports.unstable_cancelCallback = function(task) {
+task.callback = null;
+};
+exports.unstable_forceFrameRate = function(fps) {
+0 > fps || 125 < fps ? console.error(
+"forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
+) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
+};
+exports.unstable_getCurrentPriorityLevel = function() {
+return currentPriorityLevel;
+};
+exports.unstable_next = function(eventHandler) {
+switch (currentPriorityLevel) {
+case 1:
+case 2:
+case 3:
+var priorityLevel = 3;
+break;
+default:
+priorityLevel = currentPriorityLevel;
+}
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = priorityLevel;
+try {
+return eventHandler();
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+exports.unstable_requestPaint = function() {
+needsPaint = !0;
+};
+exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
+switch (priorityLevel) {
+case 1:
+case 2:
+case 3:
+case 4:
+case 5:
+break;
+default:
+priorityLevel = 3;
+}
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = priorityLevel;
+try {
+return eventHandler();
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
+var currentTime = exports.unstable_now();
+switch (typeof options == "object" && options !== null ? (options = options.delay, options = typeof options == "number" && 0 < options ? currentTime + options : currentTime) : options = currentTime, priorityLevel) {
+case 1:
+var timeout = -1;
+break;
+case 2:
+timeout = 250;
+break;
+case 5:
+timeout = 1073741823;
+break;
+case 4:
+timeout = 1e4;
+break;
+default:
+timeout = 5e3;
+}
+return timeout = options + timeout, priorityLevel = {
+id: taskIdCounter++,
+callback,
+priorityLevel,
+startTime: options,
+expirationTime: timeout,
+sortIndex: -1
+}, options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), peek(taskQueue) === null && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = !0, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = !0, isMessageLoopRunning || (isMessageLoopRunning = !0, schedulePerformWorkUntilDeadline()))), priorityLevel;
+};
+exports.unstable_shouldYield = shouldYieldToHost;
+exports.unstable_wrapCallback = function(callback) {
+var parentPriorityLevel = currentPriorityLevel;
+return function() {
+var previousPriorityLevel = currentPriorityLevel;
+currentPriorityLevel = parentPriorityLevel;
+try {
+return callback.apply(this, arguments);
+} finally {
+currentPriorityLevel = previousPriorityLevel;
+}
+};
+};
+}
+});
+
+var require_scheduler = __commonJS({
+"node_modules/scheduler/index.js"(exports, module) {
+"use strict";
+module.exports = require_scheduler_production();
 }
 });
 
@@ -39274,7 +39274,7 @@ return _coercedDate(ZodDate, params);
 
 external_exports.config({ jitless: !0 });
 
-var import_client = __toESM(require_client());
+var import_react_dom4 = __toESM(require_react_dom()), import_client = __toESM(require_client());
 
 var needsYouLabel = "Needs you";
 function isConfigurableAgentRole(role) {
@@ -148744,11 +148744,11 @@ var import_jsx_runtime134 = __toESM(require_jsx_runtime()), waitRetryMS = 4e3;
 function bootstrapViewsPage() {
 let rootElement = document.getElementById("highbay-workspace-root"), viewElement = document.getElementById("highbay-workspace-view"), statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
 if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-let root = rootElement, view = viewElement, status = statusElement, viewRoot = (0, import_client.createRoot)(viewElement), sessionCtrl = createSessionController(
+let root = rootElement, view = viewElement, status = statusElement, notices = noticesElement, viewRoot = (0, import_client.createRoot)(viewElement), sessionCtrl = createSessionController(
 () => {
 root.dataset.session = "signed-out", view.dataset.stage = "signed-out", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime134.jsx)(SignedOutView, { ...sessionCtrl.state.signedOut }));
 },
-(draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, (0, import_client.createRoot)(noticesElement))
+(draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, notices, viewRoot)
 );
 function readLink() {
 let link = browserLink();
@@ -148761,7 +148761,7 @@ let link = readLink();
 link !== null && sessionCtrl.signIn(link);
 }), viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" })), sessionCtrl.signIn(readLink());
 }
-function openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, notices) {
+function openWorkspace(sessionCtrl, draftScope, root, view, status, notices, viewRoot) {
 let address = addressFromReadingEntry(), visit2 = 0, review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, pendingBuild, buildError, buildAdmission, buildToPause, verdictRead = null, verdictError = null, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, agreementAction, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), reconnect = (error62) => {
 reconnecting = !0, readError = error62, loseServerContact();
 }, canAct = () => sessionCtrl.isActive() && !reconnecting, workspaceActions = {
@@ -149072,8 +149072,7 @@ followRequest = null, controller.signal.aborted && !document.hidden && follow();
 function render(preserveScroll = !1) {
 let mergedDesign = currentDesign.state.snapshot, sessionState = sessionCtrl.state, { status: sessionStatus, session } = sessionState, briefState = brief.state;
 root.dataset.session = sessionStatus;
-let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n"), channelFiles = agents.state.channelFiles;
-if (notices.render(
+let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n"), channelFiles = agents.state.channelFiles, noticesPortal = (0, import_react_dom4.createPortal)(
 /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(
 WorkspaceNotices,
 {
@@ -149095,9 +149094,16 @@ onInstallUpdate: () => void sessionCtrl.installUpdate(),
 onCheckUpdateRestart: (target2) => void sessionCtrl.checkUpdate(target2),
 onReloadPage: sessionCtrl.reloadPage
 }
-)
-), workspace === null || session === null) {
-view.dataset.stage = "loading", viewRoot.render(readError?.workspaceReplaced ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { className: "workspace-status", children: readError?.message ?? "Loading project\u2026" }));
+),
+notices
+);
+if (workspace === null || session === null) {
+view.dataset.stage = "loading", viewRoot.render(
+/* @__PURE__ */ (0, import_jsx_runtime134.jsxs)(import_jsx_runtime134.Fragment, { children: [
+noticesPortal,
+readError?.workspaceReplaced ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { className: "workspace-status", children: readError?.message ?? "Loading project\u2026" })
+] })
+);
 return;
 }
 let { team, waiting, unreadable } = workspace, openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, agreementTitles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary])), activeTitles = (target?.agreements ?? []).flatMap((item) => {
@@ -149172,6 +149178,7 @@ selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_prop
 });
 viewRoot.render(
 /* @__PURE__ */ (0, import_jsx_runtime134.jsxs)(import_jsx_runtime134.Fragment, { children: [
+noticesPortal,
 /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(
 WorkspaceBar,
 {

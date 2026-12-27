@@ -648,9 +648,18 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   outdatedTab.setHidden(false);
   await until(() => outdatedTab.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting")),
     "the tab never failed its workspace read");
+  let updateOverlap = false;
+  const updateObserver = new outdatedTab.win.MutationObserver(() => {
+    const reload = outdatedTab.$("#highbay-update-reload") !== null;
+    const reconnecting = outdatedTab.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting"));
+    if (reload && reconnecting) updateOverlap = true;
+  });
+  updateObserver.observe(outdatedTab.$("#highbay-workspace-root"), { childList: true, subtree: true, attributes: true });
   expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", unreadable: true })).status === 204,
     "the server could not change its build");
   await until(() => outdatedTab.$("#highbay-update-reload"), "a tab that cannot read the workspace never found the new build");
+  updateObserver.disconnect();
+  expect(!updateOverlap, "the outdated-build reload notice overlapped with the reconnecting banner");
   expect(outdatedTab.text("#highbay-update-message") === "Highbay was updated. Reload this page to continue.",
     "the outdated tab did not ask for a reload: " + outdatedTab.text("#highbay-update-message"));
   expect(!outdatedTab.$(".recovery-banner"), "the outdated tab still promised to reconnect");
