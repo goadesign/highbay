@@ -2,6 +2,7 @@
   display: grid;
   gap: var(--s4);
   min-inline-size: 0;
+  scroll-margin-top: calc(var(--topbar-h, 56px) + var(--s4));
 }
 
 .discover-repository {

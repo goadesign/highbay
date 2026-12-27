@@ -64,30 +64,41 @@ export function ExistingRepositoryOpening({
   recoveryOffered: boolean;
 }) {
   const viewKey = draftKey(scope, "discover-goal");
-  // An addressed Discover intent opens in this tab without reading or
-  // overwriting another tab's stored discover-goal preference.
-  const [goal, setGoal] = useState<StoredDiscoverGoal>(() =>
-    discoverIntent !== undefined ? { kind: "start" } : parseStoredGoal(storedValue(viewKey)),
-  );
-  const [service, setService] = useState<AdoptionService>();
-  const [comparison, setComparison] = useState<HTMLButtonElement>();
-  const container = useRef<HTMLDivElement>(null);
-  const featureButton = useRef<HTMLButtonElement>(null);
-  const migrationButton = useRef<HTMLButtonElement>(null);
-  const focus = useRef<DiscoverGoal>(undefined);
   const { repository } = adoption;
   const outside = repository.outside_service_design_packages;
   const plain = repository.class === "go";
   const layoutChoice = plain || repository.class === "goa_off_path";
   const canOfferMigration = review === undefined ? layoutChoice : review.findings.migration.type === "available";
   const importFixesAvailable = review !== undefined && review.findings.migration.type === "available";
-  const activeImportIntent = discoverIntent === "import-fixes" && importFixesAvailable;
+  const currentReviewKey = boundaryReviewKey(review);
+  // An addressed Discover intent opens in this tab using the same scoped goal
+  // owner without reading or overwriting another tab's stored discover-goal.
+  const [goal, setGoal] = useState<StoredDiscoverGoal>(() =>
+    discoverIntent === "import-fixes"
+      ? importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" }
+      : parseStoredGoal(storedValue(viewKey)),
+  );
+  const [syncedIntent, setSyncedIntent] = useState(discoverIntent);
+  const [displacedReviewKey, setDisplacedReviewKey] = useState<string>();
+  const [service, setService] = useState<AdoptionService>();
+  const [comparison, setComparison] = useState<HTMLButtonElement>();
+  const container = useRef<HTMLDivElement>(null);
+  const featureButton = useRef<HTMLButtonElement>(null);
+  const migrationButton = useRef<HTMLButtonElement>(null);
+  const focus = useRef<DiscoverGoal>(undefined);
+  const tabLocal = useRef(discoverIntent !== undefined);
+  if (discoverIntent !== undefined) tabLocal.current = true;
+  if (syncedIntent !== discoverIntent) {
+    setSyncedIntent(discoverIntent);
+    if (discoverIntent === "import-fixes") {
+      setGoal(importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" });
+      setDisplacedReviewKey(undefined);
+    }
+  }
   const staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable;
   const direct = !layoutChoice && review === undefined;
-  const currentReviewKey = boundaryReviewKey(review);
   const goalMatchesReview = currentReviewKey !== undefined && goal.reviewKey === currentReviewKey;
   const view: DiscoverGoal = direct ? "feature"
-    : activeImportIntent ? "migration"
     : staleImportIntent ? "start"
     : review !== undefined
       ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration"
@@ -134,13 +145,17 @@ export function ExistingRepositoryOpening({
       focus.current = undefined;
       return;
     }
-    // When a changed commit or fresh boundary check returns an open form or
-    // preview to the review screen, move dropped focus to its heading.
-    if (movedFrom !== view && view === "start" &&
-      (document.activeElement === document.body || document.activeElement === null)) {
-      container.current?.querySelector<HTMLElement>("h1[tabindex='-1']")?.focus();
+    // When a changed commit or fresh boundary check displaces an open form or
+    // preview back to the review screen, explain why once, bring the updated
+    // heading and evidence into view even if focus moved, and restore dropped focus.
+    if (movedFrom !== "start" && view === "start" && currentReviewKey !== undefined) {
+      setDisplacedReviewKey(currentReviewKey);
+      container.current?.scrollIntoView?.({ block: "start" });
+      if (document.activeElement === document.body || document.activeElement === null) {
+        container.current?.querySelector<HTMLElement>("h1[tabindex='-1']")?.focus({ preventScroll: true });
+      }
     }
-  }, [view]);
+  }, [view, currentReviewKey]);
 
   function show(next: DiscoverGoal) {
     focus.current = next === "start" ? view : next;
@@ -148,10 +163,11 @@ export function ExistingRepositoryOpening({
       ? { kind: "start" }
       : { kind: next, reviewKey: currentReviewKey };
     setGoal(nextGoal);
-    if (discoverIntent !== undefined) {
-      // Leaving an addressed Discover intent clears the URL intent for this
-      // tab without overwriting another tab's stored discover-goal.
-      onClearDiscoverIntent?.();
+    setDisplacedReviewKey(undefined);
+    if (tabLocal.current) {
+      // Keep navigation tab-local when this tab opened from an addressed
+      // Discover intent so it never overwrites another tab's discover-goal.
+      if (discoverIntent !== undefined) onClearDiscoverIntent?.();
       return;
     }
     saveStoredValue(viewKey, encodeStoredGoal(nextGoal));
@@ -215,6 +231,9 @@ export function ExistingRepositoryOpening({
       {view === "start" ? (
         <section className="discover-choices" aria-label="Choose how to start">
           <h1 tabIndex={-1} data-check-destination={review !== undefined ? "" : undefined}>{review === undefined ? layoutHeading : "Review service boundary exceptions"}</h1>
+          {review !== undefined && displacedReviewKey === currentReviewKey ? (
+            <p className="discover-goals-note" role="status">Check results changed. Review them again.</p>
+          ) : null}
           {review === undefined ? (
             <p className="discover-finding">
               {plain ? "Highbay uses a Goa design to generate API code."

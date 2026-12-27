@@ -8507,6 +8507,84 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.equal(requests.length, 2);
       assert.equal(requests[1].payload.strategy, "adopt_with_request", "ordinary start never sends leave_as_is");
       assert.equal(requests[1].payload.import_check_op_id, undefined, "ordinary start never sends import_check_op_id");
+
+      // 9. Addressed ?discover=import-fixes preview: fresh open starts on preview
+      //    with no displacement note; replacing check A with a different available
+      //    passing check B while already open forces return to Review service
+      //    boundary exceptions, scrolls into view even if focus moved, shows the
+      //    brief displacement note once, and preserves tab-local navigation on
+      //    re-open and Back without clobbering another tab's stored discover-goal.
+      stored.set("highbay.discover-delta.discover-goal", "feature");
+      let intentCleared = 0;
+      let currentIntent = "import-fixes";
+      let scrolledTargets = 0;
+      const origScrollIntoView = dom.window.HTMLElement.prototype.scrollIntoView;
+      dom.window.HTMLElement.prototype.scrollIntoView = function () { scrolledTargets++; };
+      const mountIntent = (adoption, key = "addressed-open") => {
+        liveAdoption = adoption;
+        const review = adoption.next_action === "review_service_imports"
+          ? { baseline: adoption.baseline, findings: adoption.service_imports } : undefined;
+        const workspace = { adoption, designing: [] };
+        renderNow = () => React.act(() => {
+          root.render(React.createElement(ExistingRepositoryOpening, {
+            key, scope: "discover-delta", projectName: "Shop", adoption, controller: adoptionController,
+            disabled: false, review, discoverIntent: currentIntent,
+            onClearDiscoverIntent: currentIntent === undefined ? undefined : () => {
+              intentCleared++;
+              currentIntent = undefined;
+              mountIntent(liveAdoption, key);
+            },
+            renderComposer: (keepImportsAt) => briefController.renderComposer(workspace, false, keepImportsAt),
+            renderReadiness: () => null,
+            recoveryOffered: false,
+          }));
+        });
+        renderNow();
+      };
+      try {
+        mountIntent(availableMany);
+        assert.match(doc.body.textContent, /Plan service boundary fixes/, "fresh ?discover=import-fixes opens migration preview");
+        assert.doesNotMatch(doc.body.textContent, /Check results changed/, "normal fresh open shows no displacement note");
+        // Refreshing with the same check does not reset or displace the open preview.
+        mountIntent({ ...availableMany });
+        assert.match(doc.body.textContent, /Plan service boundary fixes/, "same-check refresh keeps addressed preview open");
+        assert.doesNotMatch(doc.body.textContent, /Check results changed/);
+        // Simulate focus elsewhere (e.g. an unrelated control) while scrolled to Start,
+        // then replace check A with a different available passing check B on commit B.
+        const outsideBtn = doc.createElement("button");
+        doc.body.appendChild(outsideBtn);
+        outsideBtn.focus();
+        scrolledTargets = 0;
+        mountIntent(nextCommitAdoption);
+        assert.match(doc.body.textContent, /Review service boundary exceptions/,
+          "replacing available check A with available check B while ?discover=import-fixes is open forces review before Start");
+        assert.doesNotMatch(doc.body.textContent, /Start planning boundary fixes/,
+          "Start planning boundary fixes is hidden until the reader reviews check B");
+        assert.match(doc.body.textContent, /Check results changed\. Review them again\./,
+          "displaced reader sees brief reason once");
+        assert.ok(scrolledTargets > 0, "displacement scrolls the new heading and evidence into view even when focus moved");
+        assert.equal(stored.get("highbay.discover-delta.discover-goal"), "feature",
+          "displacement preserves unrelated tab's stored discover-goal");
+        // Re-opening Fix imports first for check B and clicking Back stays tab-local
+        // and clears the displacement note cleanly.
+        React.act(() => goalButtons()[0].click());
+        assert.equal(intentCleared, 1, "choosing from displaced screen clears URL intent");
+        assert.match(doc.body.textContent, /Plan service boundary fixes/, "Fix imports first opens check B preview");
+        assert.doesNotMatch(doc.body.textContent, /Check results changed/);
+        assert.equal(stored.get("highbay.discover-delta.discover-goal"), "feature",
+          "re-opening Fix imports first after displacement stays tab-local");
+        const backAfterReplace = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back"));
+        React.act(() => backAfterReplace.click());
+        assert.match(doc.body.textContent, /Review service boundary exceptions/);
+        assert.doesNotMatch(doc.body.textContent, /Check results changed/, "normal Back does not re-show displacement note");
+        assert.equal(doc.activeElement?.querySelector?.("strong")?.textContent?.trim(), "Fix imports first",
+          "Back after changed check returns focus to Fix imports first");
+        assert.equal(stored.get("highbay.discover-delta.discover-goal"), "feature",
+          "Back after changed check preserves unrelated tab's stored discover-goal");
+        outsideBtn.remove();
+      } finally {
+        dom.window.HTMLElement.prototype.scrollIntoView = origScrollIntoView;
+      }
     } finally {
       await React.act(() => root.unmount());
       if (prevStorage) Object.defineProperty(dom.window, "localStorage", prevStorage);
