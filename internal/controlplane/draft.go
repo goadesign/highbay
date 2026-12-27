@@ -217,18 +217,22 @@ func (c *ControlPlane) withDraftSnapshot(
 			// Repository commands run outside draftMu. A concurrent refresh or
 			// Drop wins rather than being overwritten by this prepared read.
 			c.draftMu.Unlock()
-			if fromProject {
+			switch {
+			case fromProject:
 				revision, entryDir, committed, err = workspace.committedDesign(ctx)
-			} else if start := list.Start.ProjectCommit; start != "" || workspace.started != "" {
-				// The starting commit selects the entry. Resolving its
-				// repository and module needs no read of the live HEAD.
-				revision.commit = workspace.started
+			case remake:
+				// Recreating the draft takes its restored files at the
+				// selected project revision and records that revision.
+				revision, err = workspace.projectRevision(ctx)
+			default:
+				// The existing draft's entry comes from its starting
+				// commit. Reopening it does not take files from HEAD.
 				repoRead, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 				revision.repo, revision.prefix, err = resolveStarterRepo(repoRead, wsDir)
 				cancel()
-				if err == nil && start != "" {
-					entryDir, err = draftEntryAt(ctx, revision.repo, revision.prefix, start)
-				}
+			}
+			if start := list.Start.ProjectCommit; !fromProject && err == nil && start != "" {
+				entryDir, err = draftEntryAt(ctx, revision.repo, revision.prefix, start)
 			}
 			c.draftMu.Lock()
 			if err != nil {
