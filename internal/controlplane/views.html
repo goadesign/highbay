@@ -128359,7 +128359,7 @@ return missing;
 var import_react47 = __toESM(require_react());
 
 function dependencyNotice(adoption, designAfter) {
-return adoption.baseline?.state === "passed" && adoption.baseline.commit === adoption.repository.commit ? designAfter ? "Checking dependencies may download Go modules. Highbay then runs your Goa design locally if needed." : "Checking dependencies may download Go modules. No project code runs." : "Checking dependencies may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally.";
+return adoption.baseline?.state === "passed" && adoption.baseline.commit === adoption.repository.commit ? designAfter ? "Checking dependencies may download Go modules. Highbay then runs your Goa design locally if needed." : "Checking dependencies may download Go modules." : "Checking dependencies may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally.";
 }
 function designStartNotice(adoption, options) {
 let standalone = options?.standalone === !0, migration = options?.migration === !0 || standalone, carded = options?.carded === !0, commit = carded ? void 0 : options?.commit, goa = adoption !== void 0 && adoption.repository.class !== "go";

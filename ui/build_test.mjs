@@ -377,7 +377,7 @@ test("Start designing binds the request to the shown commit and names the check 
     if (next_action === "check_design_dependencies") {
       assert.equal(composer().startNotice, dependency === "interrupted"
         ? "Checking dependencies may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
-        : "Checking dependencies may download Go modules. No project code runs.");
+        : "Checking dependencies may download Go modules.");
     } else if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
       assert.equal(composer().startNotice, next_action === "run_baseline" ? goaBaselinePurpose
         : "Once the running tests pass, Highbay may download Go modules and run your Goa design locally if needed.");
@@ -8827,7 +8827,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.match(doc.body.textContent, /Plan service boundary fixes/);
       // Without a dependency result, the plan's Start checks dependencies first.
       assert.match(doc.body.textContent,
-        /preserving existing behavior\. Checking dependencies may download Go modules\. No project code runs\. You review the plan/);
+        /preserving existing behavior\. Checking dependencies may download Go modules\. You review the plan/);
       const backFromMigration = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back"));
       React.act(() => backFromMigration.click());
       assert.equal(doc.activeElement?.querySelector?.("strong")?.textContent?.trim(), "Fix imports first",
@@ -8842,7 +8842,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.equal(stored.get("highbay.discover-delta.discover-goal"), `feature:${commitA}:op-avail-1`,
         "stored goal scopes Request a change to exact commit and check op_id");
       assert.match(doc.body.textContent,
-        /Starting design keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\. Checking dependencies may download Go modules\. No project code runs\./);
+        /Starting design keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\. Checking dependencies may download Go modules\./);
+      assert.doesNotMatch(doc.body.textContent, /No project code runs\./);
       assert.match(doc.body.textContent, /Planning leaves these exceptions undecided\./);
       const submitBtn = () => [...doc.querySelectorAll("[data-brief-form] button")]
         .find((b) => {
@@ -11540,7 +11541,7 @@ test("Discover's opening states a stopped check's hold beside the step each view
         ["tests not run yet", { next_action: "run_baseline" },
           "Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally. If tests fail, the migration stays saved and planning waits."],
         ["dependencies to check", { next_action: "check_design_dependencies", baseline: baseline({ state: "passed", verdict: "passed" }) },
-          "Checking dependencies may download Go modules. No project code runs."],
+          "Checking dependencies may download Go modules."],
         ["checks passed", { next_action: "send_request", baseline: baseline({ state: "passed", verdict: "passed" }) },
           "Planning starts now."],
       ]) {
