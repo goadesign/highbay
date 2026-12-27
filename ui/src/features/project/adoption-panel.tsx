@@ -214,7 +214,7 @@ export function AdoptionPanel({
     !(committedGo && code === "uncommitted_changes") &&
     !(hideServiceNotice && code === "no_serving_entrypoint") &&
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
-  const summary = showBaseline ? baselineSummary(adoption) : undefined;
+  const summary = showBaseline ? baselineSummary(adoption, { migrationHeld }) : undefined;
   const checkDetails = baselineRecovery(baseline);
   const incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== undefined && !summary?.stale;
   const diagnosticExcerpt = incompleteCheck && checkDetails.summary.kind === "diagnostic"
@@ -418,7 +418,7 @@ export function AdoptionPanel({
           {compactRecovery ? (
             <p ref={setHeading} id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
               {openRequest === "other_commit" && baseline !== undefined ? <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</> : null}
-              {failedBaselineCopy(adoption, { migrationHeld, otherCommit: openRequest === "other_commit", planActionShown })}
+              {failedBaselineCopy(adoption, { migrationHeld, planActionShown })}
               {adoption.repository_check_wait === undefined ? null : ` ${repositoryCheckWaitDetail(adoption.repository_check_wait)}`}
             </p>
           ) : (

@@ -213,7 +213,6 @@ export function BriefView({
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
   const canPlanSaved = brief.action === "plan" && currentCommit !== undefined && onStartSaved !== undefined;
-  const existingStartAuthorized = delivery !== undefined && !staleDelivery && delivery.state !== "saved" && !delivery.planning;
   const moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== undefined || startChoiceRequired);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
@@ -637,9 +636,15 @@ export function BriefView({
         {planBlock ? (
           <div className="brief-delivery">
             <p>
-              {existingStartAuthorized
-                ? "Design will start when checks pass. The Architect can outline scope and outcomes now."
-                : "The Architect can outline scope and outcomes now. Design waits for you to start it."}
+              {staleDelivery && delivery !== undefined ? (
+                <>
+                  {commitMoveNotice === null ? <>This request was saved on <code>{shortCommit(delivery.commit)}</code>.{" "}</> : null}
+                  The Architect can outline the scope for commit <code>{currentCommitShort}</code> now. Once tests pass
+                  here, start design on this commit.
+                </>
+              ) : (
+                "The Architect can outline the scope now. Planning doesn’t change which checks you’ve approved."
+              )}
             </p>
             {savedServiceSelector}
             <Button ref={recoverFocus} variant="secondary" availability={actionAvailability}
@@ -869,7 +874,6 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
   const delivery = brief.delivery;
   const recheck = brief.scope_recheck;
   const kept = stale || recheck !== undefined ? undefined : delivery?.kept_service_imports;
-  const adoptionAuthorized = recheck === undefined && delivery !== undefined && delivery.state !== "saved" && delivery.planning !== true;
   return (
     <section className="brief-original" aria-label="Submitted request">
       {showHeading ? (
@@ -895,14 +899,12 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at last review</span>}
           {delivery.service?.type === "existing" ? (
             <span>
-              {adoptionAuthorized ? (
-                <>Adopting {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</>
-              ) : (
-                <>Saved target: {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}{recheck?.service.type === "omit" ? " (no longer applies)" : ""}</>
-              )}
+              Selected service:{" "}
+              {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}
+              {recheck?.service.type === "omit" ? " (no longer applies)" : ""}
             </span>
           ) : delivery.service?.type === "new_service" ? (
-            <span>{adoptionAuthorized ? "Adding a new service" : `Saved target: new service${recheck?.service.type === "omit" ? " (no longer applies)" : ""}`}</span>
+            <span>{`Selected service: new service${recheck?.service.type === "omit" ? " (no longer applies)" : ""}`}</span>
           ) : null}
         </div>
       ) : null}

@@ -23,9 +23,9 @@ export interface DesignStartNoticeOptions {
 // designAfter says whether the design can still run once the tests passed.
 function dependencyNotice(adoption: WorkspaceAdoption, designAfter: boolean): string {
   const tested = adoption.baseline?.state === "passed" && adoption.baseline.commit === adoption.repository.commit;
-  return !tested ? "This check may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
-    : designAfter ? "This check may download Go modules. Highbay then runs your Goa design locally if needed."
-      : "This check may download Go modules. No project code runs.";
+  return !tested ? "Checking dependencies may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
+    : designAfter ? "Checking dependencies may download Go modules. Highbay then runs your Goa design locally if needed."
+      : "Checking dependencies may download Go modules. No project code runs.";
 }
 
 // Start and retry actions say what the click lets Highbay run on the person's
@@ -65,7 +65,7 @@ export function designStartNotice(
     case "prepare_service_imports":
     case "retry_service_imports": {
       const design = commit === undefined ? "your Goa design" : `the Goa design on commit ${commit}`;
-      return `This check may download Go modules. Highbay then runs ${design} locally to check service boundaries${migration ? " before migration" : ""}.`;
+      return `Checking service boundaries may download Go modules. Highbay then runs ${design} locally${migration ? " before migration" : ""}.`;
     }
     case "checking_service_imports":
       return "Highbay is comparing service imports with the committed Goa design.";

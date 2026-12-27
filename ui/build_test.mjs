@@ -375,8 +375,8 @@ test("Start designing binds the request to the shown commit and names the check 
     });
     if (next_action === "check_design_dependencies") {
       assert.equal(composer().startNotice, dependency === "interrupted"
-        ? "This check may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
-        : "This check may download Go modules. No project code runs.");
+        ? "Checking dependencies may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
+        : "Checking dependencies may download Go modules. No project code runs.");
     } else if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
       assert.equal(composer().startNotice, next_action === "run_baseline" ? goaBaselinePurpose
         : "Once the running tests pass, Highbay may download Go modules and run your Goa design locally if needed.");
@@ -385,7 +385,7 @@ test("Start designing binds the request to the shown commit and names the check 
       assert.match(composer().startNotice, /comparing service imports with the committed Goa design/);
     } else {
       assert.equal(composer().startNotice,
-        "This check may download Go modules. Highbay then runs your Goa design locally to check service boundaries.");
+        "Checking service boundaries may download Go modules. Highbay then runs your Goa design locally.");
     }
     assert.equal(composer().submitLabel, "Start designing", `${next_action} ${dependency ?? ""}: a ready check lets the request start`);
     const count = calls.length;
@@ -734,15 +734,16 @@ test("Plan change on failed tests announces what happened to the Architect notic
   const { host, controllerWith } = workBriefPage();
   // Planning a saved request on failed tests sends explicit progress: "plan"
   // and never starts a repository check, announcing the actual returned delivery state
-  // (saying the Architect was notified only when state is "sent").
-  for (const [delivery, expectedAnnouncement] of [
-    [{ commit: "c".repeat(40), state: "sent", planning: true }, "The Architect was notified."],
-    [{ commit: "c".repeat(40), state: "sending", planning: true }, "Notifying the Architect."],
-    [{ commit: "c".repeat(40), state: "sending", planning: false }, "Notifying the Architect."],
-    [{ commit: "c".repeat(40), state: "retry", planning: true }, "Highbay couldn’t confirm the Architect notice."],
-    [{ commit: "c".repeat(40), state: "queued", planning: false }, "Design waits for the checks on this commit."],
-    [{ commit: "c".repeat(40), state: "saved", planning: false }, "Request saved."],
-    [undefined, "Request saved."],
+  // (saying the Architect was notified only when state is "sent", and emitting no
+  // false announcement when an already-saved request returns a state Plan never produces).
+  for (const [delivery, expectedAnnouncements] of [
+    [{ commit: "c".repeat(40), state: "sent", planning: true }, ["The Architect was notified."]],
+    [{ commit: "c".repeat(40), state: "sending", planning: true }, ["Notifying the Architect."]],
+    [{ commit: "c".repeat(40), state: "sending", planning: false }, ["Notifying the Architect."]],
+    [{ commit: "c".repeat(40), state: "retry", planning: true }, ["Highbay couldn’t confirm the Architect notice."]],
+    [{ commit: "c".repeat(40), state: "queued", planning: false }, []],
+    [{ commit: "c".repeat(40), state: "saved", planning: false }, []],
+    [undefined, []],
   ]) {
     const planActions = [];
     const planPayloads = [];
@@ -761,7 +762,7 @@ test("Plan change on failed tests announces what happened to the Architect notic
     await planner.startSavedBrief("chg-plan", "c".repeat(40), undefined, undefined, "plan");
     assert.deepEqual(planActions, ["start_saved_repository_brief"], "plan must not call beginCheckAction");
     assert.equal(planPayloads[0].progress, "plan");
-    assert.deepEqual(planAnnouncements, [expectedAnnouncement]);
+    assert.deepEqual(planAnnouncements, expectedAnnouncements);
   }
   // Submitting a new request with Plan change uses the same delivery-state mapping
   // (including idempotent replays whose delivery later changed).
@@ -769,7 +770,8 @@ test("Plan change on failed tests announces what happened to the Architect notic
     [{ commit: "c".repeat(40), state: "sent", planning: true }, "The Architect was notified."],
     [{ commit: "c".repeat(40), state: "sending", planning: true }, "Request saved. Notifying the Architect."],
     [{ commit: "c".repeat(40), state: "retry", planning: true }, "Request saved. Highbay couldn’t confirm the Architect notice."],
-    [{ commit: "c".repeat(40), state: "queued", planning: false }, "Request saved. Design waits for the checks on this commit."],
+    [{ commit: "c".repeat(40), state: "queued", planning: false }, "Request saved."],
+    [{ commit: "c".repeat(40), state: "saved", planning: false }, "Request saved."],
     [undefined, "Request saved."],
   ]) {
     const planAnnouncements = [];
@@ -2058,13 +2060,19 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(baselineSummary(earlierFailure).detail, "Checked commit 1111111.");
   const retry = baselineSummary({ ...earlierFailure, next_action: "fix_tests" });
   assert.equal(retry.badgeLabel, "Tests failed");
-  assert.equal(retry.detail, "These tests already fail on this commit. You can plan now. Design waits until they pass.");
+  assert.equal(retry.detail, "These tests already fail on this commit. Drafting is on hold.");
   const retryOnMain = baselineSummary({
     ...earlierFailure,
     repository: { ...earlierFailure.repository, branch: "main" },
     next_action: "fix_tests",
   });
-  assert.equal(retryOnMain.detail, "These tests already fail on main. You can plan now. Design waits until they pass.");
+  assert.equal(retryOnMain.detail, "These tests already fail on main. Drafting is on hold.");
+  const retryOnMigration = baselineSummary({
+    ...earlierFailure,
+    repository: { ...earlierFailure.repository, branch: "main" },
+    next_action: "fix_tests",
+  }, { migrationHeld: true });
+  assert.equal(retryOnMigration.detail, "These tests already fail on main. Migration waits until they pass.");
   const held = {
     ...ambiguousGo,
     baseline: { ...earlierFailure.baseline, state: "cleanup_pending", verdict: "passed" },
@@ -2429,7 +2437,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   const attachedHtml = renderWithArchitect([{ title: "Trace how reservations expire", status: "in_progress" }]);
   assert.match(attachedHtml, /class="architect-work"[\s\S]+>Trace how reservations expire · 1 of 1</);
-  assert.match(attachedHtml, /runs your Goa design locally to check service boundaries[\s\S]*>Start designing</);
+  assert.match(attachedHtml, /Checking service boundaries may download Go modules\. Highbay then runs your Goa design locally\.[\s\S]*>Start designing</);
   assert.match(renderWithArchitect([], "Checking the reservation rules"), /class="architect-work"[\s\S]+>Checking the reservation rules</);
   assert.doesNotMatch(renderWithArchitect([]), /class="architect-work"|Your request is waiting to be opened/);
   const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -2615,7 +2623,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /<h1 tabindex="-1" data-check-destination="">Existing tests failed<\/h1>/);
     assert.doesNotMatch(failedHtml, />Baseline tests</, "no duplicate Baseline tests heading under Existing tests failed");
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
-    assert.match(failedHtml, /These tests already fail on this commit\. Design waits until they pass\./);
+    assert.match(failedHtml, /These tests already fail on this commit\. Drafting is on hold\./);
     const olderRerunID = failedHtml.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
     assert.ok(olderRerunID, "older-commit Rerun tests carries an accessible description");
     assert.match(failedHtml, new RegExp(`<p id="${olderRerunID}"[^>]*>Runs tests locally on commit <code>bbbbbbb</code>\\. Commit your fix to test it\\.</p>`));
@@ -2654,7 +2662,33 @@ test("Discover views derive manual actions strictly from server brief.action and
   const readOnFailed = sameCommitFailed({ architect_read_at: "2026-12-08T12:01:00Z" });
   assert.match(readOnFailed, /<h1[^>]*>Existing tests failed<\/h1>/);
   assert.doesNotMatch(readOnFailed, />Baseline tests</, "compact recovery omits duplicate heading even when repair cannot start");
-  assert.match(readOnFailed, /These tests already fail on main\. You can plan now\. Design waits until they pass\./);
+  assert.match(readOnFailed, /These tests already fail on main\. Drafting is on hold\./);
+  assert.doesNotMatch(readOnFailed, /You can plan now|Design waits until|choose when to start design/);
+  // An already-planned request on failing tests has no Plan control and states
+  // only the failure and its present consequence; a migration-held request says
+  // migration waits.
+  const plannedOnFailed = sameCommitFailed({
+    architect_read_at: "2026-12-08T12:01:00Z",
+    delivery: { ...sentBrief.delivery, commit: commitA, state: "sent", planning: true },
+  });
+  assert.match(plannedOnFailed, /These tests already fail on main\. Drafting is on hold\./);
+  assert.doesNotMatch(plannedOnFailed, /You can plan now|Design waits until|choose when to start design/);
+  const migrationOnFailed = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: failedOnMain,
+    brief: { ...sentBrief, delivery: { ...sentBrief.delivery, commit: commitA, strategy: "migrate_first" } },
+    adoptionPanel: () => React.createElement(AdoptionPanel, {
+      adoption: failedOnMain,
+      inFeatureBrief: true,
+      migrationHeld: true,
+      requestSaved: true,
+      canStartRepair: false,
+      baselineError: null,
+      onOpenBaselineOutput() {},
+    }),
+  }));
+  assert.match(migrationOnFailed, /These tests already fail on main\. Migration waits until they pass\./);
+  assert.doesNotMatch(migrationOnFailed, /You can plan now|Drafting is on hold/);
   const currentRerunID = readOnFailed.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
   assert.ok(currentRerunID, "same-commit Rerun tests carries an accessible description");
   assert.match(readOnFailed, new RegExp(`<p id="${currentRerunID}"[^>]*>Runs tests locally on commit <code>aaaaaaa</code>\\. Commit your fix to test it\\.</p>`));
@@ -2755,10 +2789,11 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(recheckRetry, /The code changed\. The Architect needs to check your plan again before design starts\./);
   assert.match(recheckRetry, new RegExp(`data-variant="primary"[^>]*${labelled("Retry request delivery")}`));
 
-  // Saved request offering Plan change on failed baseline distinguishes
-  // storage-only Save from already-authorized queued Start (delivery.planning
-  // false with state !== "saved"), keeps View test results primary and Plan
-  // change secondary, and names the Architect without repeating saved copy.
+  // Saved request offering Plan change on failed baseline describes only what
+  // Plan does (never inferring start authorization from delivery.state/planning),
+  // names a different saved commit once when commitMoveNotice is absent, keeps
+  // View test results primary and Plan change secondary, and names the
+  // Architect without repeating saved copy.
   const planSavedBrief = (delivery, extra = {}) => renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     adoption: failedOnMain,
@@ -2780,17 +2815,44 @@ test("Discover views derive manual actions strictly from server brief.action and
   const storageOnlyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false });
   assert.match(storageOnlyPlan, /These tests already fail on main\.<\/p>/);
   assert.doesNotMatch(storageOnlyPlan, /You can plan now/);
-  assert.match(storageOnlyPlan, /The Architect can outline scope and outcomes now\. Design waits for you to start it\./);
+  assert.match(storageOnlyPlan, /The Architect can outline the scope now\. Planning doesn’t change which checks you’ve approved\./);
   assert.match(storageOnlyPlan,
     new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Plan change")}`));
   assert.doesNotMatch(storageOnlyPlan, /Your request is saved/);
   const busyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false }, { start: "starting" });
   assert.match(busyPlan, busyButton("Planning…", "Plan change"), "Plan change shows Planning… while submitting, not Starting…");
   assert.doesNotMatch(busyPlan, />Starting…</);
+  // Same-commit queued Start (including folder-replaced or legacy untargeted Start)
+  // describes only what Plan does without promising automatic design.
   const authorizedStartPlan = planSavedBrief({ commit: commitA, state: "queued", planning: false });
-  assert.match(authorizedStartPlan, /Design will start when checks pass\. The Architect can outline scope and outcomes now\./);
+  assert.match(authorizedStartPlan, /The Architect can outline the scope now\. Planning doesn’t change which checks you’ve approved\./);
+  assert.doesNotMatch(authorizedStartPlan, /Design will start when checks pass/);
   assert.match(authorizedStartPlan,
     new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Plan change")}`));
+  // Changed-commit Plan names the saved commit once and explains the need to start on the current commit once tests pass.
+  const movedCommitPlan = planSavedBrief({ commit: commitB, state: "queued", planning: false });
+  assert.match(movedCommitPlan, new RegExp(
+    `This request was saved on <code>${commitB.slice(0, 7)}</code>\\. The Architect can outline the scope for commit <code>${commitA.slice(0, 7)}</code> now\\. Once tests pass here, start design on this commit\\.`,
+  ));
+  assert.doesNotMatch(movedCommitPlan, /Design will start when checks pass/);
+  // When commitMoveNotice already names the saved commit (for example during an active repair),
+  // Plan does not repeat "This request was saved on".
+  const movedCommitRepairPlan = planSavedBrief(
+    { commit: commitB, state: "queued", planning: false },
+    {
+      testRepair: {
+        repair_id: "active-repair", base_commit: commitA, state: "working", worker_action: "none", target_branch: "main",
+        reason: { type: "failed_baseline", value: failedOnMain.baseline },
+      },
+    },
+  );
+  assert.match(movedCommitRepairPlan, new RegExp(
+    `This request was saved for commit <code>${commitB.slice(0, 7)}</code>, and the repository is now at <code>${commitA.slice(0, 7)}</code>\\.`,
+  ));
+  assert.doesNotMatch(movedCommitRepairPlan, /This request was saved on/);
+  assert.match(movedCommitRepairPlan, new RegExp(
+    `The Architect can outline the scope for commit <code>${commitA.slice(0, 7)}</code> now\\. Once tests pass here, start design on this commit\\.`,
+  ));
   // A planned request whose tests later pass on the same commit leads with
   // Ready to start design rather than Your request.
   const passedSameCommitPlanned = renderToStaticMarkup(React.createElement(BriefView, {
@@ -3579,7 +3641,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenFailedTest: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /These tests already fail on main\. You can plan now\. Design waits until they pass\./);
+  assert.match(canStartHtml, /These tests already fail on main\. Drafting is on hold\./);
+  assert.doesNotMatch(canStartHtml, /You can plan now|Design waits until|choose when to start design/);
   assert.match(canStartHtml, /TestOrderTotalRounding[\s\S]*\.\/internal\/pricing[\s\S]*\+ 2 more in \.\/internal\/orders/);
   assert.doesNotMatch(canStartHtml, /All 3/, "no duplicate All N button beside View test results");
   assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*data-variant="secondary"[^>]*>Prepare a fix<\/button>[\s\S]*Rerun tests/);
@@ -5570,7 +5633,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     workspaceAdoption: { repository: reviewAdoption.repository, baseline: reviewAdoption.baseline, next_action: "prepare_service_imports" },
   };
   const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
-  assert.match(prepare, /locally to check service boundaries[\s\S]*>Start designing</);
+  assert.match(prepare, /Checking service boundaries may download Go modules\. Highbay then runs your Goa design locally\.[\s\S]*>Start designing</);
   assert.doesNotMatch(prepare, /Design my change|send it to the Architect/);
   assert.match(prepare, new RegExp(`<button[^>]*${labelled("Start designing")}`));
   assert.doesNotMatch(prepare, new RegExp(`<button[^>]*disabled=""[^>]*${labelled("Start designing")}`));
@@ -5611,7 +5674,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retryMarkup = renderToStaticMarkup(retry);
   assert.ok(retryMarkup.includes(serverDiagnostic), "full multiline server phase and remedy must survive intact");
   assert.match(retryMarkup, /refund.csv/);
-  assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Refresh repository status</);
+  assert.match(retryMarkup, /Checking service boundaries may download Go modules\. Highbay then runs your Goa design locally\.[\s\S]*>Retry boundary check<[\s\S]*>Refresh repository status</);
   assert.match(retryMarkup, />View baseline test output</);
   assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
   // The heading names the failed check, so the repository card doesn't repeat it as a badge.
@@ -5715,7 +5778,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeRetryCards.includes(serverDiagnostic));
   assert.match(homeRetryCards, /Service boundary check failed/);
   assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong><\/p>/, "the request's own words end the line");
-  assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Refresh repository status</);
+  assert.match(homeRetryCards, /Checking service boundaries may download Go modules\. Highbay then runs your Goa design locally\.[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Refresh repository status</);
   assert.match(homeRetryCards, />View baseline test output</);
   // The check card's retry starts the saved request it names: it shows that
   // request's Start and error, and another request's waiting Start only
@@ -5756,10 +5819,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards(homeHeldProps));
   assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved.</p>`));
-  assert.ok(homeHeldRetry.includes("This check may download Go modules. Highbay then runs your Goa design locally to check service boundaries before migration."),
+  assert.ok(homeHeldRetry.includes("Checking service boundaries may download Go modules. Highbay then runs your Goa design locally before migration."),
     "the notice names the design run once, without repeating the commit or sounding automatic");
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
-  assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
+  assert.match(homeHeldRetry, /Checking service boundaries may download Go modules\. Highbay then runs your Goa design locally before migration\.[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
   assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Refresh repository status</);
   // The migration panel's retry shows only its feature's Start and error. A
   // standalone migration's retry resumes the migration itself, so no
@@ -5783,7 +5846,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     migration: queuedMigration,
   });
   const heldPrepareMarkup = renderToStaticMarkup(heldPrepare);
-  assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*to check service boundaries[\s\S]*>Check service boundaries</);
+  assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*Checking service boundaries may download Go modules\. Highbay then runs the Goa design on commit bbbbbbb locally\.[\s\S]*>Check service boundaries</);
   // The check names the page, so the request's section names itself.
   assert.match(heldPrepareMarkup, /<h1 tabindex="-1" data-check-destination="">Check service boundaries<\/h1>/);
   assert.match(heldPrepareMarkup, /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts\./);
@@ -5839,12 +5902,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const planNoStartNote = "Runs your tests locally. Once checks pass, you choose when to start design.";
   const queuedEffect = "Runs your tests locally. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect.";
   for (const [label, action, commit, delivery, expected, absent, status, scope] of [
-    ["plan with start", "start", migrationCommit, { state: "sent", planning: true }, planStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting /, "Sent to the Architect for planning.", "Saved target: <code>cmd/legacy</code>"],
-    ["plan sending", "none", migrationCommit, { state: "sending", planning: true }, planNoStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting /, "Sending to the Architect for planning.", "Saved target: <code>cmd/legacy</code>"],
-    ["plan retry", "start", migrationCommit, { state: "retry", planning: true }, planStartNote, /Sent to the Architect for planning\.|Your request is saved\.|Adopting /, "Saved. Highbay couldn’t confirm that the Architect received this request for planning.", "Saved target: <code>cmd/legacy</code>"],
-    ["queued", "none", migrationCommit, { state: "queued", planning: false }, queuedEffect, /without starting design|Once checks pass, you choose when to start design\.|Saved target:/, undefined, "Adopting <code>cmd/legacy</code>"],
-    ["saved", "start", migrationCommit, { state: "saved", planning: false }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Adopting /, "Your request is saved.", "Saved target: <code>cmd/legacy</code>"],
-    ["stale plan", "start", cleanupCommitA, { state: "sent", planning: true }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Sent to the Architect for planning\./, undefined, "Saved target: <code>cmd/legacy</code>"],
+    ["plan with start", "start", migrationCommit, { state: "sent", planning: true }, planStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting |Saved target:/, "Sent to the Architect for planning.", "Selected service: <code>cmd/legacy</code>"],
+    ["plan sending", "none", migrationCommit, { state: "sending", planning: true }, planNoStartNote, /before sending your saved request to the Architect|Your request is saved\.|Adopting |Saved target:/, "Sending to the Architect for planning.", "Selected service: <code>cmd/legacy</code>"],
+    ["plan retry", "start", migrationCommit, { state: "retry", planning: true }, planStartNote, /Sent to the Architect for planning\.|Your request is saved\.|Adopting |Saved target:/, "Saved. Highbay couldn’t confirm that the Architect received this request for planning.", "Selected service: <code>cmd/legacy</code>"],
+    ["queued", "none", migrationCommit, { state: "queued", planning: false }, queuedEffect, /without starting design|Once checks pass, you choose when to start design\.|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
+    ["folder replaced or legacy untargeted start", "start", migrationCommit, { state: "queued", planning: false }, "Runs your tests locally.", /before sending your saved request to the Architect|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
+    ["saved", "start", migrationCommit, { state: "saved", planning: false }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Adopting |Saved target:/, "Your request is saved.", "Selected service: <code>cmd/legacy</code>"],
+    ["stale plan", "start", cleanupCommitA, { state: "sent", planning: true }, "Runs your tests locally.", /without starting design|Once checks pass, you choose when to start design\.|before sending your saved request to the Architect|Sent to the Architect for planning\.|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
+    ["stale queued start", "start", cleanupCommitA, { state: "queued", planning: false }, "Runs your tests locally.", /before sending your saved request to the Architect|Adopting |Saved target:/, undefined, "Selected service: <code>cmd/legacy</code>"],
   ]) {
     const markup = renderToStaticMarkup(WorkspaceBriefStage({
       ...checkedCommit,
@@ -5878,8 +5943,24 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.ok(runningSavedStart.includes("Design waits until the running tests pass."), "running tests explain why Start waits");
   assert.ok(runningSavedStart.includes("Which program should Highbay use?"), "service picker asks a choice prompt");
-  assert.ok(runningSavedStart.includes("Saved target: <code>cmd/legacy</code>"), "pre-authorization rail distinguishes saved target");
-  assert.doesNotMatch(runningSavedStart, /couldn’t identify a server or worker|Adopting <code>cmd\/legacy<\/code>/);
+  assert.ok(runningSavedStart.includes("Selected service: <code>cmd/legacy</code>"), "pre-authorization rail labels selected service");
+  assert.doesNotMatch(runningSavedStart, /couldn’t identify a server or worker|Adopting <code>cmd\/legacy<\/code>|Saved target:/);
+  // Same-commit rerun with previous_baseline also uses neutral Selected service rather than claiming adoption.
+  const rerunSavedScope = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: {
+      ...checkedCommit.brief, action: "none",
+      delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "queued", planning: false, service: { type: "new_service", value: {} } },
+    },
+    workspaceAdoption: {
+      repository: { ...reviewAdoption.repository, class: "go", commit: migrationCommit, main_packages: ["cmd/legacy"] },
+      baseline: { op_id: "8".repeat(32), commit: migrationCommit, module_path: "example.com/orders", state: "running" },
+      previous_baseline: { op_id: "7".repeat(32), commit: migrationCommit, module_path: "example.com/orders", state: "tests_failed" },
+      next_action: "wait_for_baseline",
+    },
+  }));
+  assert.ok(rerunSavedScope.includes("Selected service: new service"));
+  assert.doesNotMatch(rerunSavedScope, /Adding a new service|Adopting /);
   assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally\. If tests fail, your request stays saved and design waits\.</,
     "a Goa Start names the design run it may need");
   assert.equal(staleGoaMarkup.match(/If tests fail, your request stays saved/g)?.length, 1);
@@ -5932,7 +6013,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ["migration card", renderToStaticMarkup(WorkspaceAdoptionCards(failedOn))],
   ]) {
     assert.match(html,
-      /role="alert"[^>]*>Highbay could not resolve the committed design dependencies\. Check go\.mod and go\.sum, then retry\.<[\s\S]*This check may download Go modules\. Highbay then runs (?:your tests and, if needed, )?your Goa design locally[\s\S]*>Retry dependency check</,
+      /role="alert"[^>]*>Highbay could not resolve the committed design dependencies\. Check go\.mod and go\.sum, then retry\.<[\s\S]*Checking dependencies may download Go modules\. Highbay then runs (?:your tests and, if needed, )?your Goa design locally[\s\S]*>Retry dependency check</,
       surface);
     assert.doesNotMatch(html, /Highbay retries the dependency check|committed Go dependencies|repository tests and Goa design checks/, surface);
   }
@@ -6155,9 +6236,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   // Stop names its effect once, beside Stop; from the moment the owner
   // presses it, the card states the hold as a fact until the restart.
-  const dependencyStopHolds = "Stopping the dependency check puts design on hold for all requests saved on this commit until you restart it.";
-  const testsStopHolds = "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
-  const holdsAllRequests = (subject) => `Design is on hold for all requests saved on this commit until you restart ${subject}.`;
+  const dependencyStopHolds = "Stopping the dependency check puts drafting on hold for all requests saved on this commit until you restart it.";
+  const testsStopHolds = "Stopping the tests puts drafting on hold for all requests saved on this commit until you restart them.";
+  const holdsAllRequests = (subject) => `Drafting is on hold for all requests saved on this commit until you restart ${subject}.`;
   const literal = (text) => new RegExp(text.replaceAll(".", "\\."));
   const testsStep = "Copying the committed module.";
   const dependencyStep = "Comparing this commit’s Go module versions with the versions Highbay needs to read its design.";
@@ -6191,7 +6272,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       hidden: />Stop tests<|>Restart tests<|on hold|Started before|commands (have )?ended|Checking baseline|>Running</ },
     { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       shown: [/Stopping dependency check/, literal(holdsAllRequests("the dependency check"))],
-      hidden: /Stop dependency check<|Restart|Highbay is stopping|puts design on hold/ },
+      hidden: /Stop dependency check<|Restart|Highbay is stopping|puts (?:design|drafting) on hold/ },
     // A stopping check whose result Highbay retries to save says only that:
     // no stop label, no hold sentence, and no step or Stop.
     { name: "a stopping dependency check whose result is unsaved",
@@ -6220,7 +6301,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       hidden: /already present|-holds"/ },
     { name: "stopping tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })),
       shown: [literal(holdsAllRequests("the tests")), />Stopping</],
-      hidden: /Stop tests<|Restart|View check|Highbay is stopping|puts design on hold/ },
+      hidden: /Stop tests<|Restart|View check|Highbay is stopping|puts (?:design|drafting) on hold/ },
     { name: "stopping tests whose result is unsaved",
       adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" }, unsaved("no_space"))),
       shown: [literal(fullDisk), literal(testsPurpose), />Result not saved</],
@@ -6412,8 +6493,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // one heading, and the check's card owns the state, in one sentence beside
   // its one action. The request names the commit, so the card leaves it out.
   const savedShort = `<code>${migrationCommit.slice(0, 7)}</code>`;
-  const testsWait = "Design for your request waits until you restart the tests.";
-  const dependencyWait = "Design for your request waits until you restart the dependency check.";
+  const testsWait = "Drafting for your request waits until you restart the tests.";
+  const dependencyWait = "Drafting for your request waits until you restart the dependency check.";
   for (const [name, adoption, state, sentences, action] of [
     ["running tests", stopAdoption("wait_for_baseline", testsCheck({ state: "running" })), "Running",
       [testsStep, testsStopHolds], "Stop tests"],
@@ -7198,7 +7279,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     savedServiceChoices: { "chg-feature": chosenService },
   });
   const savedScopeHtml = renderToStaticMarkup(reviewSavedScope);
-  assert.match(savedScopeHtml, /Adopting <code>cmd\/legacy<\/code>/);
+  assert.match(savedScopeHtml, /Selected service: <code>cmd\/legacy<\/code>/);
   assert.doesNotMatch(savedScopeHtml, /Adoption target|Main package to adopt/,
     "Reviewing again on the same commit must not offer to change the saved service");
   reviewSavedScope.props.importReview.props.onChoose("leave_as_is");
@@ -7283,7 +7364,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...briefStageProps, brief: completedBrief, migration: completedMigration, workspaceAdoption: undefined,
   }));
   assert.match(completedHtml, /<h1 tabindex="-1" data-check-destination="">Migration complete<\/h1>/);
-  assert.match(completedHtml, /Adopting .*the module root/);
+  assert.match(completedHtml, /Selected service: the module root/);
   assert.equal(completedHtml.match(/>Start designing</g)?.length, 1);
   assert.match(completedHtml, /href="\/views\?change=chg-migrate"[^>]*>Open migration/);
   assert.match(completedHtml, /Branch <code>main<\/code>[\s\S]*Ready at <code>ddddddd<\/code>/);
@@ -8139,7 +8220,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         {},
         false,
         "Retry dependency check",
-        /This check may download Go modules\. Highbay then runs your Goa design locally if needed\./,
+        /Checking dependencies may download Go modules\. Highbay then runs your Goa design locally if needed\./,
         undefined,
       ],
       [
@@ -8148,7 +8229,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         {},
         false,
         "Retry boundary check",
-        /This check may download Go modules\. Highbay then runs your Goa design locally to check service boundaries\./,
+        /Checking service boundaries may download Go modules\. Highbay then runs your Goa design locally\./,
         undefined,
       ],
       [
@@ -8657,7 +8738,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.match(doc.body.textContent, /Plan service boundary fixes/);
       // Without a dependency result, the plan's Start checks dependencies first.
       assert.match(doc.body.textContent,
-        /preserving existing behavior\. This check may download Go modules\. No project code runs\. You review the plan/);
+        /preserving existing behavior\. Checking dependencies may download Go modules\. No project code runs\. You review the plan/);
       const backFromMigration = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back"));
       React.act(() => backFromMigration.click());
       assert.equal(doc.activeElement?.querySelector?.("strong")?.textContent?.trim(), "Fix imports first",
@@ -8672,7 +8753,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.equal(stored.get("highbay.discover-delta.discover-goal"), `feature:${commitA}:op-avail-1`,
         "stored goal scopes Request a change to exact commit and check op_id");
       assert.match(doc.body.textContent,
-        /Submitting keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\. This check may download Go modules\. No project code runs\./);
+        /Submitting keeps these 5 boundary exceptions on commit aaaaaaa and blocks new violations\. Checking dependencies may download Go modules\. No project code runs\./);
       const submitBtn = () => doc.querySelector('button[type="submit"]');
       assert.equal(submitBtn()?.textContent, "Keep exceptions and start design");
       const composerFilesBtn = [...doc.querySelectorAll("button")].find((b) => b.textContent === "Review affected files");
@@ -11258,7 +11339,7 @@ test("Discover's opening states a stopped check's hold beside the step each view
         ["tests not run yet", { next_action: "run_baseline" },
           "Highbay may download Go modules, then runs your tests and, if needed, your Goa design locally. If tests fail, the migration stays saved and planning waits."],
         ["dependencies to check", { next_action: "check_design_dependencies", baseline: baseline({ state: "passed", verdict: "passed" }) },
-          "This check may download Go modules. No project code runs."],
+          "Checking dependencies may download Go modules. No project code runs."],
         ["checks passed", { next_action: "send_request", baseline: baseline({ state: "passed", verdict: "passed" }) },
           "Planning starts now."],
       ]) {
