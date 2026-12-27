@@ -10399,13 +10399,15 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   if (!await evaluate(tab, `(() => {
     const controls = ${importOutput};
     const output = controls[0];
-    const baseline = output?.closest('.adoption-baseline');
-    if (controls.length !== 1 || output.dataset.variant !== 'secondary' || baseline === null) return false;
-    const style = getComputedStyle(baseline);
+    const review = output?.closest('.adoption-boundary-review');
+    if (controls.length !== 1 || output.dataset.variant !== 'secondary' ||
+      review?.parentElement?.matches('.discover-preview') !== true) return false;
+    const style = getComputedStyle(review);
     return style.borderBlockStartWidth === '0px' && style.paddingBlockStart === '0px' &&
+      document.querySelector('.adoption-baseline') === null &&
       !Array.from(document.querySelectorAll('.discover-return button')).some(button => button.textContent === 'Compare layouts');
   })()`)) {
-    throw new Error("The import preview did not provide one secondary output button in a baseline card without a top divider or layout detour");
+    throw new Error("The import preview did not show one secondary output button in its own boundary review, without a top divider, a second check card or a layout detour");
   }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
   await setViewport(tab, 1440, 900, false);
