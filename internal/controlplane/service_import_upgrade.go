@@ -50,7 +50,9 @@ func (c *ControlPlane) resumeAdoptionImports() error {
 	if err != nil || !saved.needsImportScan() {
 		return err
 	}
-	if established, err := c.workspaceHasDesign(); err != nil || established {
+	// This recovery runs outside any request; the first-use check bounds
+	// its own Git reads.
+	if established, err := c.firstUseEnded(context.Background()); err != nil || established {
 		return err
 	}
 	_, err = c.saveCheckedAdoption(saved)

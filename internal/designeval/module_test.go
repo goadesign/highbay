@@ -218,7 +218,7 @@ func TestALoadFailureNamesTheStoryRequirementStepOnlyWhenItIsMissing(t *testing.
 			target, err := modfile.Parse("go.mod", []byte(test.files["go.mod"]), nil)
 			require.NoError(t, err)
 			cause := errors.New("go list -mod=readonly -deps ./design/...: exit status 1")
-			loadErr := withStoryRequirementStep(cause, test.files, target, evalMod)
+			loadErr := withStoryRequirementStep(cause, test.files, target, evalMod, "./design/...")
 			assert.ErrorIs(t, loadErr, cause)
 			assert.Equal(t, cause.Error(), loadErr.Error(), "the CLI and trace text is unchanged")
 			diagnostic := GenerationDiagnostic(&phaseError{phase: phaseLoadModules, err: loadErr})

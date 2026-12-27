@@ -21,6 +21,8 @@ type designHistory struct {
 	start madeFromStart
 	// design is the head's design, even when head belongs to Start's history.
 	design map[string]string
+	// entryDir is the Goa package selected from that same head.
+	entryDir string
 	// repo and prefix identify the files in the observed project module.
 	repo   string
 	prefix string
@@ -48,13 +50,13 @@ func checkDesignBase(ctx context.Context, dir, commit string, saved *madeFromSna
 		}
 	}
 	if base := saved.projectCommit(); base != "" && commit != "" && base != commit {
-		baseline, err := committedDesignAt(ctx, dir, history.repo, history.prefix, base)
+		baseline, entryDir, err := committedDesignAt(ctx, dir, history.repo, history.prefix, base)
 		if err != nil {
 			return err
 		}
 		before := gitread.NewModuleSource(ctx, history.repo, history.prefix, base)
 		after := gitread.NewModuleSource(ctx, history.repo, history.prefix, commit)
-		changed, err := changedEmbeddedDesignPaths(ctx, baseline, before, history.design, after)
+		changed, err := changedEmbeddedDesignPaths(ctx, baseline, before, history.design, after, entryDir)
 		if err := errors.Join(err, before.Close(), after.Close()); err != nil {
 			return err
 		}
@@ -83,7 +85,7 @@ func readDesignHistory(
 		return h, err
 	}
 	h.repo, h.prefix = repo, prefix
-	h.design, err = committedDesignAt(ctx, dir, repo, prefix, head)
+	h.design, h.entryDir, err = committedDesignAt(ctx, dir, repo, prefix, head)
 	if err != nil {
 		return h, err
 	}

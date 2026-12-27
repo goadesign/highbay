@@ -311,7 +311,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		s.hold.releaseOnce()
 		err = awaitHeld(t, done)
 		assertServiceError(t, err, "conflict")
-		assert.ErrorContains(t, err, "current outcomes revision from get_brief")
+		assert.ErrorContains(t, err, "current revision from get_brief")
 		_, err = s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: id})
 		assertServiceError(t, err, "not_found")
 

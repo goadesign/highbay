@@ -64,12 +64,10 @@ func dependencyFloorBlock(floors []designeval.ModuleFloorBlock) *genhighbay.Depe
 
 // evaluateSystemAt evaluates authored files with the replacement source at
 // commit. A new project without a commit cannot supply committed replacements.
-// progress, when set, receives each stage the evaluation enters.
+// The supplied snapshot identifies the selected Goa entry and authored files.
 func (c *ControlPlane) evaluateSystemAt(
-	ctx context.Context, repo, prefix, commit, capturedDesign string, authored, manifests map[string]string,
-	progress func(designeval.SystemStep),
+	ctx context.Context, repo, prefix, commit, capturedDesign string, snapshot designeval.SystemSnapshot,
 ) (_ *designeval.SystemEvaluation, err error) {
-	snapshot := designeval.SystemSnapshot{Authored: authored, Manifests: manifests, Progress: progress}
 	if commit != "" {
 		source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 		defer func() { err = errors.Join(err, source.Close()) }()
@@ -87,13 +85,13 @@ func (c *ControlPlane) evaluateSystemAt(
 // newly matched by an unchanged glob. Only path and content determine changes.
 func changedEmbeddedDesignPaths(
 	ctx context.Context, before map[string]string, beforeSource designeval.ModuleSource,
-	after map[string]string, afterSource designeval.ModuleSource,
+	after map[string]string, afterSource designeval.ModuleSource, entryDir string,
 ) ([]string, error) {
-	original, err := embeddedDesignHashes(ctx, before, beforeSource)
+	original, err := embeddedDesignHashes(ctx, before, beforeSource, entryDir)
 	if err != nil {
 		return nil, err
 	}
-	current, err := embeddedDesignHashes(ctx, after, afterSource)
+	current, err := embeddedDesignHashes(ctx, after, afterSource, entryDir)
 	if err != nil {
 		return nil, err
 	}
@@ -115,9 +113,9 @@ func changedEmbeddedDesignPaths(
 // embeddedDesignHashes streams the selected asset bytes and keeps their
 // digests for comparison. The source can be a draft or an immutable Git tree.
 func embeddedDesignHashes(
-	ctx context.Context, authored map[string]string, source designeval.ModuleSource,
+	ctx context.Context, authored map[string]string, source designeval.ModuleSource, entryDir string,
 ) (map[string]string, error) {
-	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, source)
+	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, source, entryDir)
 	if err != nil || len(paths) == 0 {
 		return nil, err
 	}

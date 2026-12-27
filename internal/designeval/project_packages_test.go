@@ -423,33 +423,39 @@ func TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand(t *testin
 	assert.ErrorIs(t, issues[service], ErrServiceImplementationMissing)
 }
 
-// A project's first services need explicit placement only after the project
-// has real application code.
-func TestDependencyPinsKeepAutomaticServicePlacement(t *testing.T) {
+// TestApplicationPackagesControlFirstServicePlacement checks that dependency
+// pins and the selected design package retain automatic service placement.
+func TestApplicationPackagesControlFirstServicePlacement(t *testing.T) {
 	const dependencyPin = "package app\n\nimport _ \"example.com/tools/func\" // func pins a tool\n"
 	const service = "orders"
 	contracts := map[string]string{service: "example.com/project/gen/orders"}
 	for _, test := range []struct {
 		name        string
 		source      string
+		file        string
 		application bool
 	}{
-		{name: "tools build tag", source: "//go:build tools\n\n" + dependencyPin},
-		{name: "ordinary Go file", source: dependencyPin},
-		{name: "function", source: dependencyPin + "\nfunc run() {}\n", application: true},
-		{name: "malformed source", source: "package app\nimport )\n", application: true},
+		{name: "tools build tag", file: "tools.go", source: "//go:build tools\n\n" + dependencyPin},
+		{name: "ordinary Go file", file: "tools.go", source: dependencyPin},
+		{name: "function", file: "tools.go", source: dependencyPin + "\nfunc run() {}\n", application: true},
+		{name: "malformed source", file: "tools.go", source: "package app\nimport )\n", application: true},
+		{name: "selected Goa package", file: "api/public/contract.go", source: "package public\nvar Contract = 1\n"},
+		{name: "neighboring package", file: "api/private/logic.go", source: "package private\nvar Logic = 1\n", application: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "tools.go"), []byte(test.source), 0o600))
+			file := filepath.Join(dir, filepath.FromSlash(test.file))
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+			require.NoError(t, os.WriteFile(file, []byte(test.source), 0o600))
 			root, err := os.OpenRoot(dir)
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
-			application, err := hasWorkingApplicationGo(root)
+			const entryDir = "api/public"
+			application, err := hasWorkingApplicationGo(root, entryDir)
 			require.NoError(t, err)
 			assert.Equal(t, test.application, application)
-			designOnly, err := UnpublishedDesignOnly(map[string]bool{"tools.go": true}, func(name string) (io.ReadCloser, error) {
+			designOnly, err := UnpublishedDesignOnly(map[string]bool{test.file: true}, entryDir, func(name string) (io.ReadCloser, error) {
 				return root.Open(name)
 			})
 			require.NoError(t, err)

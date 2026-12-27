@@ -382,8 +382,9 @@ exec "$HIGHBAY_TEST_GIT" "$@"
 // TestPrepareOfAPinnedCopyWhoseFolderLeavesSaysSo moves a pinned copy's
 // folder away just after one Git command of the base contract read, the last
 // Git step Prepare takes before it opens the suite module: after its listing
-// of the base tree, so its object read fails, or after that object read, so
-// opening the module fails. Either way Prepare returns
+// of the base tree, or after its object read. Both read committed objects
+// through the copy's Git registration, which stays in place, so opening the
+// module is what fails. Either way Prepare returns
 // ErrCopyTemporarilyMissing, the step to return the folder, rather than a
 // finding that the author's module could not be opened or a failure with no
 // step. It sets PATH, so it cannot run in parallel.

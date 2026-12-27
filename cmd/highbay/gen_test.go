@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -43,8 +44,14 @@ func TestGenPublishesGenAndLeavesNothingBehind(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
-	dir := writeModule(t, testmodule.Snapshot(t, completeSourcesGoa, genDesign))
+	design := genDesign + "\nvar _ = API(\"orders\", func() { Title(\"Orders\") })\n"
+	dir := writeModule(t, testmodule.Snapshot(t, completeSourcesGoa, design))
 	layout(t, dir, map[string]string{
+		"api/alternate/design.go": `package alternate
+import . "goa.design/goa/v3/dsl"
+var _ = API("alternate", func() {})
+var _ = Service("alternate", func() { Method("ping", func() { Result(String) }) })
+`,
 		"gen/NOTES.md":          "mine\n",
 		"gen/orders/extra/data": "project\x00bytes",
 		"gen/stale/keep":        "another generator\n",
@@ -67,6 +74,7 @@ func TestGenPublishesGenAndLeavesNothingBehind(t *testing.T) {
 	assert.True(t, notice >= 0 && notice < next, "the success output says generation did not build the whole application, before its next step")
 	got := files(t, dir, "gen")
 	assert.Contains(t, got["gen/orders/service.go"], "$ highbay gen")
+	assert.NotContains(t, got, "gen/alternate/service.go")
 	assert.Contains(t, got, "gen/goa.json")
 	assert.Equal(t, "mine\n", got["gen/NOTES.md"], "a top-level user file is kept")
 	assert.Equal(t, "project\x00bytes", got["gen/orders/extra/data"])
@@ -74,6 +82,65 @@ func TestGenPublishesGenAndLeavesNothingBehind(t *testing.T) {
 	assert.Contains(t, got, genpublish.OutputsPath)
 	assert.NotContains(t, got, "gen/stale/old.go")
 	assertNothingLeft(t, dir, tmp)
+}
+
+// TestGenPublishesOpenAPIFromNonstandardEntry checks that generation reads
+// a working-tree edit to the Goa entry and preserves the neighboring package.
+func TestGenPublishesOpenAPIFromNonstandardEntry(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
+	}
+	const entry = "api/public/design.go"
+	const metadata = "api/public/metadata.go"
+	const overview = "api/public/overview.txt"
+	const neighbor = "api/private/doc.go"
+	const doc = "design/doc.go"
+	const nestedMod = "tools/go.mod"
+	const nestedDesign = "tools/design/design.go"
+	const api = `package public
+
+import (
+	_ "embed"
+	. "goa.design/goa/v3/dsl"
+)
+
+//go:embed overview.txt
+var overview string
+
+var _ = API("orders", func() {
+	Title("Public orders")
+	Description(overview)
+})
+`
+	dir := writeModule(t, testmodule.Module(t, "example.com/orders", completeSourcesGoa, map[string]string{
+		entry:        strings.Replace(genDesign, "package design", "package public", 1),
+		metadata:     api,
+		overview:     "Orders can be read by ID.",
+		neighbor:     "package private\n\nconst Title = \"Private orders\"\n",
+		doc:          "// Package design contains project design notes.\npackage design\n",
+		nestedMod:    "module example.com/tools\n",
+		nestedDesign: "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"tools\", func(){})\n",
+	}))
+	runTestGit(t, dir, "init", "-q", "-b", "main")
+	runTestGit(t, dir, "add", "--", "go.mod", "go.sum", entry, metadata, overview, neighbor, doc, nestedMod, nestedDesign)
+	runTestGit(t, dir, "commit", "-q", "-m", "Define orders in the public API package")
+	edited := strings.Replace(api, "Public orders", "Edited public orders", 1)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, metadata), []byte(edited), 0o600))
+
+	var stderr bytes.Buffer
+	require.NoError(t, runGen([]string{"-dir", dir}, io.Discard, &stderr), "%s", stderr.String())
+	raw, err := os.ReadFile(filepath.Join(dir, "gen", "http", "openapi3.json"))
+	require.NoError(t, err)
+	var spec struct {
+		Info struct {
+			Title       string `json:"title"`
+			Description string `json:"description"`
+		} `json:"info"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &spec))
+	assert.Equal(t, "Edited public orders", spec.Info.Title)
+	assert.Equal(t, "Orders can be read by ID.", spec.Info.Description)
+	assert.Equal(t, " M "+metadata+"\n", runTestGit(t, dir, "status", "--porcelain=v1", "--", "api", "design", "tools"))
 }
 
 func TestGenRefusesAnInvalidDesignAndChangesNothing(t *testing.T) {

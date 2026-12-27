@@ -27,7 +27,7 @@ const (
 // prepareBuild verifies the opening repository, records a reviewed agreement,
 // and starts the build using the same user operation as the page.
 func prepareBuild(ctx context.Context, ws *workspace) error {
-	if err := ws.passBaseline(ctx); err != nil {
+	if _, err := ws.startFirstUseDesign(ctx, libraryChange, true); err != nil {
 		return err
 	}
 	folder, err := ws.draftFolder(ctx)
@@ -67,6 +67,23 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err := ws.awaitWorkspace(ctx, ws.readyWorkers); err != nil {
 		return fmt.Errorf("wait for library workers: %w", err)
 	}
+	// The Architect finished proposing the agreed design before Build opened,
+	// so any managed Architect terminal launched by Start is now idle.
+	if _, ok := ws.team.Terminal(ws.guideHandle); ok {
+		if err := ws.setTerminalStatus(ws.guideHandle, "idle"); err != nil {
+			return err
+		}
+		if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+			for _, role := range view.Team.Roles {
+				if role.Handle == ws.guideHandle && (role.State == "starting" || role.State == "working") {
+					return false
+				}
+			}
+			return true
+		}); err != nil {
+			return err
+		}
+	}
 	ws.run.summary = "The agreed library change is in Build."
 	return nil
 }
@@ -80,9 +97,21 @@ func (ws *workspace) proposeLibraryChange(
 	if err != nil {
 		return nil, fmt.Errorf("begin library change: %w", err)
 	}
+	// During first use (before the first change merges), each additional
+	// request must also be authorized on the current commit through Start.
+	if begun.NextAction != nil && begun.NextAction.Actor == "person" {
+		if err := ws.startSavedBrief(ctx, begun.ChangeID, true); err != nil {
+			return nil, err
+		}
+	}
+	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(),
+		&genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
+	if err != nil {
+		return nil, fmt.Errorf("read library brief %s: %w", begun.ChangeID, err)
+	}
 	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
 		&genhighbay.ProposeChangePayload{
-			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: 0,
+			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: brief.Revision,
 			Analysis: &genhighbay.CP1Analysis{
 				Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 				Examples:           []*genhighbay.CP1AnalysisExample{},
@@ -558,7 +587,9 @@ func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title
 }
 
 // passBaseline runs the baseline check for the current commit and waits for
-// dependency selection. The scenario can then exercise any service review.
+// that check's own result, which must pass. The tests run alone: the
+// dependency and service boundary checks wait for the person's Start, which
+// the scenario takes next.
 func (ws *workspace) passBaseline(ctx context.Context) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
@@ -576,16 +607,8 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 		return fmt.Errorf("start baseline check: %w", err)
 	}
 	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-		if view.Adoption == nil || view.Adoption.Baseline == nil ||
-			view.Adoption.Baseline.OpID != result.OpID || view.Adoption.Baseline.State == "running" {
-			return false
-		}
-		switch view.Adoption.NextAction {
-		case "check_design_dependencies", "checking_design_dependencies":
-			return false
-		default:
-			return true
-		}
+		return view.Adoption != nil && view.Adoption.Baseline != nil &&
+			view.Adoption.Baseline.OpID == result.OpID && view.Adoption.Baseline.State != "running"
 	}); err != nil {
 		return err
 	}

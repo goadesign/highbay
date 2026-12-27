@@ -335,11 +335,12 @@ func (c *ControlPlane) checkRepairDesign(
 		result.Message = "The dependency update must keep the project's existing replacement modules."
 		return result, new(err.Error()), nil
 	}
-	authored, err := committedDesignFiles(ctx, repair.Repo, prefix, commit)
+	authored, entryDir, err := committedDesignInputs(ctx, repair.Repo, prefix, commit)
 	if err != nil {
 		return result, new(err.Error()), nil
 	}
-	if _, err := c.evaluateSystemAt(ctx, repair.Repo, prefix, commit, "", authored, manifests, nil); err != nil {
+	snapshot := designeval.SystemSnapshot{Authored: authored, Manifests: manifests, EntryDir: entryDir}
+	if _, err := c.evaluateSystemAt(ctx, repair.Repo, prefix, commit, "", snapshot); err != nil {
 		return repairDesignEvaluationFailure(result, repair, authored, err)
 	}
 	result.State = "passed"

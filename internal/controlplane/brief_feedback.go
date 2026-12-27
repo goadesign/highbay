@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -270,8 +271,7 @@ func (brief briefRecord) correctionNextAction() *genhighbay.BriefNextActionOutco
 // directionStatus returns the Architect's next step for the exact saved
 // direction from the derivation get_brief uses. Saved outcomes mean it is
 // never record_outcomes.
-func (brief briefRecord) directionStatus(adoption *genhighbay.WorkspaceAdoption) *genhighbay.BriefDirectionStatus {
-	next := brief.architectNextAction(adoption)
+func (brief briefRecord) directionStatus(next *genhighbay.BriefNextActionOutcome) *genhighbay.BriefDirectionStatus {
 	if next == nil {
 		next = &genhighbay.BriefNextActionOutcome{
 			Actor: "architect", Action: genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}),
@@ -287,23 +287,30 @@ func (brief briefRecord) directionStatus(adoption *genhighbay.WorkspaceAdoption)
 func (c *ControlPlane) recordBriefDirection(
 	brief *briefRecord, p *genhighbay.RecordBriefOutcomesPayload,
 ) (bool, error) {
+	if brief.savedOnly() {
+		return false, savedRequestWaits()
+	}
 	if brief.hasOpenCorrection() {
 		return false, genhighbay.MakeConflict(errors.New("a brief correction still needs a response; reopen it with get_brief"))
 	}
 	direction := *p.Direction
-	var revision int64
-	if saved := brief.Outcomes; saved != nil {
+	revision := brief.revision()
+	// A direction saved for another commit is confirmed or replaced, never
+	// replayed, so a recheck always records the request's current commit.
+	recheck := brief.needsRecheck(false)
+	saved := brief.Outcomes
+	if saved != nil {
 		direction.SourceReads = includeBriefSourceReads(saved.Direction.SourceReads, p.Direction.SourceReads)
-		if sameBriefDirection(saved.Direction, &direction) &&
+		if !recheck && sameBriefDirection(saved.Direction, &direction) &&
 			brief.canReplayOutcomeReport(p.PreviousRevision) {
 			return false, nil
 		}
-		revision = saved.Revision
 	} else {
 		direction.SourceReads = includeBriefSourceReads(nil, direction.SourceReads)
 	}
 	if p.PreviousRevision != revision {
-		return false, genhighbay.MakeConflict(errors.New("the brief has newer outcomes or corrections; reopen it with get_brief"))
+		return false, genhighbay.MakeConflict(errors.New(
+			"the request's scope, outcomes or corrections changed; reopen it with get_brief"))
 	}
 	_, hasProposal, err := c.cards.load(brief.ChangeID)
 	if err != nil {
@@ -315,9 +322,19 @@ func (c *ControlPlane) recordBriefDirection(
 	if slices.ContainsFunc(brief.Corrections, func(correction briefCorrection) bool {
 		return correction.State == correctionApplied || correction.State == correctionCovered
 	}) {
-		return false, genhighbay.MakeConflict(errors.New("a correction already settled the saved direction; reopen it with get_brief and report new private sources with record_brief_source_reads"))
+		switch {
+		case !recheck:
+			return false, genhighbay.MakeConflict(errors.New("a correction already settled the saved direction; reopen it with get_brief and report new private sources with record_brief_source_reads"))
+		case !sameBriefScopeAndOutcomes(saved.Direction, &direction):
+			// The person settled this wording. Only the person changes it.
+			return false, genhighbay.MakeConflict(fmt.Errorf("a correction the person settled fixed this direction; "+
+				"record the same scope and outcomes on commit %s, or ask the person with ask_person to request "+
+				"a change from the request's page", brief.Delivery.Commit))
+		}
 	}
-	brief.Outcomes = &genhighbay.BriefOutcomes{Revision: revision + 1, Direction: &direction}
+	brief.Outcomes = &genhighbay.BriefOutcomes{
+		Revision: revision + 1, Direction: &direction, PlannedCommit: brief.requestCommit(),
+	}
 	return true, nil
 }
 
@@ -351,10 +368,27 @@ func includeBriefSourceReads(saved, reported []*genhighbay.BriefSourceRead) []*g
 
 // sameBriefDirection compares the direction and its source evidence for a report replay.
 func sameBriefDirection(a, b *genhighbay.BriefDesignDirection) bool {
-	return a.SystemScope == b.SystemScope && slices.Equal(a.Outcomes, b.Outcomes) &&
+	return sameBriefScopeAndOutcomes(a, b) &&
 		slices.EqualFunc(a.SourceReads, b.SourceReads, func(left, right *genhighbay.BriefSourceRead) bool {
 			return reflect.DeepEqual(left, right)
 		})
+}
+
+// sameBriefScopeAndOutcomes reports whether two directions state the same
+// system scope and outcomes, the words a person's correction settles. Source
+// reads are evidence the Architect may add without changing them.
+func sameBriefScopeAndOutcomes(a, b *genhighbay.BriefDesignDirection) bool {
+	return a.SystemScope == b.SystemScope && slices.Equal(a.Outcomes, b.Outcomes)
+}
+
+// requestCommit is the commit the request is scoped to, which a direction
+// recorded now is planned on, or nil for a request without one.
+func (brief briefRecord) requestCommit() *genhighbay.RepositoryCommit {
+	if brief.Delivery == nil {
+		return nil
+	}
+	commit := brief.Delivery.Commit
+	return &commit
 }
 
 // feedback returns the accepted corrections in the same order as their brief manifest.
@@ -425,29 +459,63 @@ func (brief briefRecord) hasOpenCorrection() bool {
 	return slices.ContainsFunc(brief.Corrections, briefCorrection.open)
 }
 
-// checkProposalOutcomes checks that the proposal uses the saved direction
-// and that no correction still needs a response. Zero names a brief without
-// saved direction.
+// checkProposalOutcomes checks that the proposal names the brief's current
+// revision, that no correction still needs a response, and that the saved
+// direction was recorded on the request's commit.
 func (brief briefRecord) checkProposalOutcomes(expected int64) error {
 	if brief.hasOpenCorrection() {
 		return genhighbay.MakeConflict(errors.New("a brief correction still needs a response; reopen it with get_brief"))
 	}
-	var current int64
-	if brief.Outcomes != nil {
-		current = brief.Outcomes.Revision
+	if expected != brief.revision() {
+		return genhighbay.MakeConflict(errors.New("the proposal must use the current revision from get_brief"))
 	}
-	if expected != current {
-		return genhighbay.MakeConflict(errors.New("the proposal must use the current outcomes revision from get_brief"))
+	if brief.needsRecheck(false) {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"record the scope and outcomes on commit %s with record_brief_outcomes before proposing", brief.Delivery.Commit))
 	}
 	return nil
 }
 
+// revision is the one revision an Architect write names: the saved
+// direction's revision, or before any direction the revision the last scope
+// replacement produced. Every scope replacement raises it, so a report or
+// proposal prepared on an earlier scope never passes, even after the request
+// returns to that scope.
+func (brief briefRecord) revision() int64 {
+	if brief.Outcomes != nil {
+		return brief.Outcomes.Revision
+	}
+	return brief.ScopeRevision
+}
+
+// noteScopeChanged raises revision when the request's repository scope is
+// replaced, and records that revision as the scope's own, so a replay check
+// never mistakes it for a direction write. The caller holds the card lock.
+func (brief *briefRecord) noteScopeChanged() {
+	next := brief.revision() + 1
+	if brief.Outcomes != nil {
+		brief.Outcomes.Revision = next
+	}
+	brief.ScopeRevision = next
+}
+
+// needsRecheck reports whether the saved direction must be recorded again on
+// the request's commit before design: the request has a commit, the direction
+// was recorded on another commit or Highbay holds none for it, and the change
+// has no proposal. get_brief, propose_change and the change's stage all use it.
+func (brief briefRecord) needsRecheck(proposed bool) bool {
+	return !proposed && brief.Delivery != nil && brief.Outcomes != nil &&
+		(brief.Outcomes.PlannedCommit == nil || *brief.Outcomes.PlannedCommit != brief.Delivery.Commit)
+}
+
 // canReplayOutcomeReport distinguishes a retry from an unchanged report prepared before a person acted.
 func (brief briefRecord) canReplayOutcomeReport(previous int64) bool {
-	if len(brief.Corrections) == 0 || previous == brief.Outcomes.Revision {
+	if previous == brief.Outcomes.Revision {
 		return true
 	}
-	if previous != brief.Outcomes.Revision-1 {
+	// Only the write that produced the saved revision can be retried: a scope
+	// replacement or an older report never replays.
+	if previous != brief.Outcomes.Revision-1 || brief.ScopeRevision == brief.Outcomes.Revision {
 		return false
 	}
 	for _, correction := range brief.Corrections {

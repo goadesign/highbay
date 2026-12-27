@@ -40,6 +40,8 @@ type (
 	moduleImports struct {
 		main  string
 		local map[string]string
+		// entryDir identifies the Goa package selected in the committed module.
+		entryDir string
 		// reserved excludes service and module roots even on case-insensitive volumes.
 		reserved map[string]bool
 		// shared records the eligibility of each referenced package for this check.
@@ -118,7 +120,7 @@ func checkReplacementPackages(
 
 // readModuleImports identifies the main module and the in-module replacements
 // declared at the root whose sources the guard may inspect.
-func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error) {
+func readModuleImports(root *os.Root, inventory Inventory, entryDir string) (moduleImports, error) {
 	if info, err := root.Lstat("go.mod"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 		return moduleImports{}, errors.New("checked go.mod is a symbolic link")
 	}
@@ -126,13 +128,13 @@ func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error
 	if err != nil {
 		return moduleImports{}, fmt.Errorf("read checked go.mod: %w", err)
 	}
-	return parseModuleImports(mod, inventory.Locations(), localContracts{root})
+	return parseModuleImports(mod, inventory.Locations(), localContracts{root}, entryDir)
 }
 
 // parseModuleImports uses the same project boundaries for a proposed design
 // and the generated inventory that Build checks.
 func parseModuleImports(
-	mod []byte, locations map[string]ServiceLocation, source contractSource,
+	mod []byte, locations map[string]ServiceLocation, source contractSource, entryDir string,
 ) (moduleImports, error) {
 	manifest, err := modfile.Parse("go.mod", mod, nil)
 	if err != nil {
@@ -142,7 +144,7 @@ func parseModuleImports(
 		return moduleImports{}, errors.New("the checked go.mod must declare a module path")
 	}
 	modules := moduleImports{
-		main: manifest.Module.Mod.Path, local: make(map[string]string),
+		main: manifest.Module.Mod.Path, local: make(map[string]string), entryDir: entryDir,
 		reserved: make(map[string]bool),
 		shared:   make(map[string]bool),
 		source:   source,
@@ -318,6 +320,9 @@ func checkServiceSource(modules moduleImports, name string, data []byte, invento
 		return []SourceFinding{{SourceIssue: issue, Message: msg}}
 	}
 	if !valid || !known {
+		if rel == modules.entryDir {
+			return modules.checkServiceImports(name, data, "", "", Service{}, false)
+		}
 		if design, ok := serviceDesignFolder(rel); ok {
 			return modules.checkServiceImports(name, data, "", design, Service{}, false)
 		}
@@ -370,12 +375,13 @@ func (modules moduleImports) checkServiceImports(
 		scope = generatedWiringScope
 	}
 	var findings []SourceFinding
+	design := rel == modules.entryDir || isDesign(local)
 	for _, spec := range file.Imports {
 		imported, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
 			return nil, fmt.Errorf("read import in %s: %w", name, err)
 		}
-		rule, msg, err := modules.checkImport(imported, key, local, service, scope)
+		rule, msg, err := modules.checkImport(imported, key, design, service, scope)
 		if err != nil {
 			return nil, fmt.Errorf("inspect %s imported by %s: %w", imported, name, err)
 		}
@@ -390,7 +396,7 @@ func (modules moduleImports) checkServiceImports(
 // checkImport checks service and generated boundaries before considering
 // whether an otherwise unrelated package contains shareable scalar constants.
 func (modules moduleImports) checkImport(
-	imported, key, local string, service Service, scope importScope,
+	imported, key string, design bool, service Service, scope importScope,
 ) (SourceRule, string, error) {
 	dependency, relative := modules.directory(imported)
 	if relative {
@@ -400,22 +406,23 @@ func (modules moduleImports) checkImport(
 			importedLocal = fallbackLocal
 		}
 		isService := declared || belowServices
-		authored := isDesign(dependency) || dependency == "diagram" || strings.HasPrefix(dependency, "diagram/")
+		authored := path.Clean(dependency) == modules.entryDir || isDesign(dependency) ||
+			dependency == "diagram" || strings.HasPrefix(dependency, "diagram/")
 		switch {
-		case isService && (!declared || other != key) && !(isDesign(local) && isDesign(importedLocal)):
+		case isService && (!declared || other != key) && !(design && (authored || isDesign(importedLocal))):
 			// A design describes the service and calls nothing, so it is
 			// pointed at the packages a design can share instead of a client.
 			// A design no service owns has no service to call another.
-			if isDesign(local) && key == "" {
+			if design && key == "" {
 				return RuleOtherService, fmt.Sprintf("imports %s, which is service code, not a design. A design can "+
 					"import a service's design package or a shared constants package", imported), nil
 			}
-			if isDesign(local) {
+			if design {
 				return RuleOtherService, fmt.Sprintf("imports %s from another service. A design can import another "+
 					"service's design package or a shared constants package", imported), nil
 			}
 			return RuleOtherService, fmt.Sprintf("imports %s from another service. Call it through %s/clients", imported, service.Implementation), nil
-		case !isDesign(local) && (authored || isService && isDesign(importedLocal)):
+		case !design && (authored || isService && isDesign(importedLocal)):
 			return RuleAuthoredDesign, fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported), nil
 		case (isService || authored || dependency == "gen" || strings.HasPrefix(dependency, "gen/")) &&
 			slices.ContainsFunc(strings.Split(dependency, "/"), isSkippedPackageName):
@@ -493,5 +500,6 @@ func (m moduleImports) serviceAt(rel string) (key, local string, found bool) {
 func (m moduleImports) protectedModuleDirectory(rel string) bool {
 	_, _, service := m.serviceAt(rel)
 	first, _, _ := strings.Cut(rel, "/")
-	return service || first == "services" || first == "gen" || first == "design" || first == "diagram"
+	return path.Clean(rel) == m.entryDir || service || first == "services" || first == "gen" ||
+		first == "design" || first == "diagram"
 }

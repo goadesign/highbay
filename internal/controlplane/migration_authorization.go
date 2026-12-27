@@ -81,6 +81,16 @@ func (c *ControlPlane) loadMigrationAuthorization(changeID string) (migrationAut
 	return migrationAuthorization{}, genhighbay.MakeNotFound(errors.New("this migration is unavailable; reopen Discover or read list_changes for the current assignment"))
 }
 
+// loadActiveMigration reads the one start still holding authority
+// (activeMigration), or none, under the card lock the caller holds.
+func (c *ControlPlane) loadActiveMigration() (migrationAuthorization, error) {
+	starts, err := c.migrationAuthorizations()
+	if err != nil {
+		return migrationAuthorization{}, err
+	}
+	return activeMigration(starts)
+}
+
 // migrationAuthorizationsFor combines standalone starts with the caller's
 // saved features. The caller holds the card lock across both reads.
 func (c *ControlPlane) migrationAuthorizationsFor(briefs []briefRecord) ([]migrationAuthorization, error) {
@@ -139,6 +149,14 @@ func jointMigrationAuthorization(feature briefRecord) migrationAuthorization {
 // standaloneMigrationAuthorization addresses a migration with no feature.
 func standaloneMigrationAuthorization(start *standaloneMigration) migrationAuthorization {
 	return migrationAuthorization{changeID: start.ChangeID, binding: &start.Migration, standalone: start}
+}
+
+// frames reports whether brief is the request the Architect framed for this
+// migration, which BeginMigrationChange saves under the migration's own
+// change ID. Only that request holds the person's Start migration; the
+// feature a migration holds keeps its own Start.
+func (m migrationAuthorization) frames(brief briefRecord) bool {
+	return m.binding != nil && brief.ChangeID == m.changeID
 }
 
 // save records a transition in the same manifest that authorized the start.

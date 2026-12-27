@@ -3,6 +3,7 @@
 // that a check the server runs made progress. Only components that show the
 // contact subscribe, so recording it never renders the whole page.
 import { useSyncExternalStore } from "react";
+import { activeRepositoryChecks } from "./domain/adoption";
 import type { CheckContactState } from "./domain/check-progress";
 import type { WorkspaceOverview } from "./types";
 
@@ -37,7 +38,7 @@ export function confirmServerContact(shown: WorkspaceOverview | null, answered =
   if (shown === null || shown.version !== answered) return;
   clearTimeout(staleTimer);
   contact = {
-    opIDs: [shown.adoption?.running_check?.op_id, shown.test_repair?.running_check?.op_id],
+    opIDs: [activeRepositoryChecks(shown)?.running_check?.op_id, shown.test_repair?.running_check?.op_id],
     at: now,
     state: "recent",
   };

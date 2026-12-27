@@ -252,9 +252,7 @@ func (f *teamServiceFixture) SendVerificationReply(
 // WakeArchitect records an attempt to deliver a saved brief task to the
 // fixture's Architect: "wake:<change>" for a first notice,
 // "wake-migration" for a migration, or "wake-<kind>:<change>".
-func (f *teamServiceFixture) WakeArchitect(
-	_ context.Context, notice ArchitectNotice, _ *genhighbay.WorkspaceAdoption,
-) error {
+func (f *teamServiceFixture) WakeArchitect(_ context.Context, notice ArchitectNotice) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	task := notice.Task

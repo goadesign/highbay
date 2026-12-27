@@ -63,6 +63,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	_, err := cp.BeginMigrationChange(guide, begin)
 	require.Equal(t, "not_found", goaErrorName(err))
 	request := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "ed29bde1-6540-4e91-b861-ba7ce8a623ba",
 		Commit:        commit, Brief: "Add a report after migration.",
 		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -163,11 +164,13 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "waiting for its repository migration")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: commit, Service: request.Service,
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 	})
 	require.ErrorContains(t, err, "already has a migration strategy")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: feature.ChangeID, Commit: commit,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
 	})
@@ -208,6 +211,10 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assert.Equal(t, &feature.ChangeID, workspace.Migration.FeatureChangeID)
 	assert.Equal(t, migration.ChangeID, workspace.Migration.MigrationChangeID)
 	assert.Equal(t, "designing", workspace.Migration.State)
+	// The person's Start migration authorized the framed migration's own
+	// request, so neither it nor the held feature offers another Start.
+	assertMigrationBriefAction(t, cp, user, migration.ChangeID, "none")
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	changes, err = cp.ListChanges(guide)
 	require.NoError(t, err)
 	assert.Nil(t, changes.MigrationToFrame)
@@ -273,6 +280,52 @@ func TestMigrationContinuesAfterChecksPassAway(t *testing.T) {
 			// delivery, so continuing it again finds nothing outstanding.
 			assert.Equal(t, "conflict", goaErrorName(f.cp.ContinueRepositoryDesign(f.user, continued)))
 			assert.Equal(t, []string{"wake-migration"}, migrationWakes(f))
+
+			// The framed request holds the person's Start migration on the
+			// migration's saved checkout only. On another commit it offers
+			// nothing, and the Architect is told to wait for the checkout.
+			framed := migration.MigrationChangeID
+			adoptionTestGit(t, f.opts.WorkspaceDir, "switch", "away")
+			_, err = f.cp.GetBrief(f.guide, &genhighbay.GetBriefPayload{ChangeID: framed})
+			require.NoError(t, err)
+			assertMigrationBriefAction(t, f.cp, f.user, framed, "none")
+			f.returnToChecked(t)
+			assertMigrationBriefAction(t, f.cp, f.user, framed, "continue")
+			// A Start from a page read earlier repeats nothing on the saved
+			// scope and is refused on another; neither changes the request.
+			f.cp.mu.RLock()
+			before, _, loadErr := f.cp.cards.loadBrief(framed)
+			f.cp.mu.RUnlock()
+			require.NoError(t, loadErr)
+			start := &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start", ChangeID: framed, Commit: f.commit,
+				Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+			}
+			_, err = f.cp.StartSavedRepositoryBrief(f.user, start)
+			assert.NoError(t, err)
+			start.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+			_, err = f.cp.StartSavedRepositoryBrief(f.user, start)
+			assert.Equal(t, "conflict", goaErrorName(err))
+			f.cp.mu.RLock()
+			after, _, loadErr := f.cp.cards.loadBrief(framed)
+			f.cp.mu.RUnlock()
+			require.NoError(t, loadErr)
+			assert.Equal(t, before, after)
+			assert.Zero(t, f.wakes("wake-brief-ready:"+framed))
+			// The owed follow-up goes out once, from a restart or from the
+			// owner's Continue, and the page and Work agree after a restart.
+			// Behind a feature, the held feature is queued on the same commit
+			// too, so only the standalone migration leaves the framed request
+			// alone in the restart's step.
+			if row.feature {
+				require.NoError(t, f.continueDesign(framed, f.commit))
+			} else {
+				f.reopen(t)
+			}
+			assert.Equal(t, 1, f.wakes("wake-brief-ready:"+framed))
+			f.reopen(t)
+			assert.Equal(t, 1, f.wakes("wake-brief-ready:"+framed))
+			assertMigrationBriefAction(t, f.cp, f.user, framed, "none")
 		})
 	}
 	t.Run("another baseline replaced the ready result", func(t *testing.T) {
@@ -395,6 +448,7 @@ func startAwayMigration(t *testing.T, f *heldBaselineProject, feature bool) stri
 	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})
 	if feature {
 		saved, err := f.cp.StartRepositoryBrief(f.user, &genhighbay.StartRepositoryBriefPayload{
+			Progress:      "start",
 			SubmissionKey: "0d6f5b0e-3b55-4f58-9a6d-2f3c4e5a6b7c", Commit: f.commit,
 			Brief: "Add a report after migration.", Attachments: []*genhighbay.TeamMessageAttachment{},
 			Strategy: new(genhighbay.RepositoryStrategy("migrate_first")), Service: service,

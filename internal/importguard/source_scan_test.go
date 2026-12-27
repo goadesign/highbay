@@ -19,7 +19,7 @@ import (
 func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 	t.Parallel()
 	dir := writeScanFixture(t)
-	findings, err := ScanServiceSources(t.Context(), dir, scanInventory())
+	findings, err := ScanServiceSources(t.Context(), dir, "design", scanInventory())
 	require.NoError(t, err)
 
 	content := func(name string) string {
@@ -70,7 +70,7 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 	assert.Equal(t, want, got)
 
 	// Check reports the same source findings with today's package and wording.
-	checked, err := Check(t.Context(), writeScanFixtureWithoutClients(t), scanInventoryWithoutClients(), nil, nil)
+	checked, err := Check(t.Context(), writeScanFixtureWithoutClients(t), "design", scanInventoryWithoutClients(), nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, []Finding{{
 		Package: "services/orders", File: orders,
@@ -80,7 +80,7 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 
 	bad := writeScanFixtureWithoutClients(t)
 	writeFixture(t, bad, "services/orders/broken.go", "package orders\nimport (\n")
-	_, err = ScanServiceSources(t.Context(), bad, scanInventoryWithoutClients())
+	_, err = ScanServiceSources(t.Context(), bad, "design", scanInventoryWithoutClients())
 	assert.ErrorContains(t, err, "read source imports", "a file the scan cannot read is never a waivable finding")
 }
 
@@ -138,7 +138,7 @@ func TestScanServiceSourcesJudgesDesignFoldersByRole(t *testing.T) {
 		"reports": {ServiceLocation: HighbayServiceLocation("reports"), ServicePackage: "gen/reports",
 			Generated: []string{}, Clients: []string{}},
 	}
-	findings, err := ScanServiceSources(t.Context(), dir, inventory)
+	findings, err := ScanServiceSources(t.Context(), dir, "design", inventory)
 	require.NoError(t, err)
 	got := make([]SourceIssue, len(findings))
 	for i, finding := range findings {
@@ -160,6 +160,43 @@ func TestScanServiceSourcesJudgesDesignFoldersByRole(t *testing.T) {
 	}, got)
 	assert.Contains(t, findings[1].Message, "which is service code, not a design")
 	assert.Contains(t, findings[7].Message, "A design can import another service's design package")
+}
+
+// TestGoaEntryUsesTheDesignImportBoundary checks that a selected package is
+// available to design code while business code and project wiring use contracts.
+func TestGoaEntryUsesTheDesignImportBoundary(t *testing.T) {
+	t.Parallel()
+	for _, entryDir := range []string{"design", "api/public"} {
+		t.Run(entryDir, func(t *testing.T) {
+			dir := t.TempDir()
+			const business = "services/orders/orders.go"
+			const command = "cmd/orders/main.go"
+			const design = "services/orders/design/design.go"
+			const module = "example.org/shop"
+			entryImport := module + "/" + entryDir
+			writeFixture(t, dir, "go.mod", "module "+module+"\n")
+			writeFixture(t, dir, entryDir+"/contract.go", "package api\n")
+			writeFixture(t, dir, "api/enums/values.go", "package enums\nconst Paid = 1\n")
+			writeFixture(t, dir, "api/flags/values.go", "package flags\nvar Enabled bool\n")
+			writeFixture(t, dir, business, "package orders\nimport (\n_ \""+entryImport+"\"\n_ \""+module+"/api/enums\"\n)\n")
+			writeFixture(t, dir, command, "package main\nimport (\n_ \""+entryImport+"\"\n_ \""+module+"/api/flags\"\n)\n")
+			writeFixture(t, dir, design, "package design\nimport (\n_ \""+entryImport+"\"\n_ \""+module+"/api/enums\"\n_ \""+module+"/api/flags\"\n)\n")
+			inventory := Inventory{"orders": {ServiceLocation: ServiceLocation{
+				Composition: ProjectComposition, Implementation: "services/orders", Command: "cmd/orders",
+			}}}
+			findings, err := ScanServiceSources(t.Context(), dir, entryDir, inventory)
+			require.NoError(t, err)
+			var got []SourceIssue
+			for _, finding := range findings {
+				got = append(got, finding.SourceIssue)
+			}
+			assert.ElementsMatch(t, []SourceIssue{
+				{Rule: RuleAuthoredDesign, Service: "orders", File: business, Imported: entryImport},
+				{Rule: RuleAuthoredDesign, Service: "orders", File: command, Imported: entryImport},
+				{Rule: RuleModulePackage, Service: "orders", File: design, Imported: module + "/api/flags"},
+			}, got)
+		})
+	}
 }
 
 // TestScanDesignImports refuses every import the resolved placements decide.
@@ -189,7 +226,7 @@ func TestScanDesignImports(t *testing.T) {
 		"services/orders/design/peer.go":     "package design\n\nimport _ \"example.org/shop/services/billing/design\"\n",
 	}
 	locations := scanInventory().Locations()
-	findings, err := ScanDesignImports(t.Context(), authored, mod, locations, localContracts{root})
+	findings, err := ScanDesignImports(t.Context(), authored, mod, "design", locations, localContracts{root})
 	require.NoError(t, err)
 	issues := make([]SourceIssue, 0, len(findings))
 	for _, finding := range findings {
@@ -211,7 +248,7 @@ func TestScanDesignImports(t *testing.T) {
 	assert.Contains(t, findings[4].Message, "A design can import another service's design package")
 
 	authored[file] = ordersSource("example.org/shop/unrelated")
-	_, err = ScanDesignImports(t.Context(), authored, mod, locations, localContracts{root})
+	_, err = ScanDesignImports(t.Context(), authored, mod, "design", locations, localContracts{root})
 	require.ErrorContains(t, err, "unrelated/bad.go contains invalid Go syntax")
 	assert.ErrorContains(t, err, file)
 }
@@ -221,7 +258,7 @@ func TestScanDesignImports(t *testing.T) {
 func TestPartitionSourceFindings(t *testing.T) {
 	t.Parallel()
 	dir := writeScanFixture(t)
-	before, err := ScanServiceSources(t.Context(), dir, scanInventory())
+	before, err := ScanServiceSources(t.Context(), dir, "design", scanInventory())
 	require.NoError(t, err)
 	known := make([]SourceIssue, len(before))
 	for i, f := range before {
@@ -241,7 +278,7 @@ func TestPartitionSourceFindings(t *testing.T) {
 	// import in the same file and an import hidden by a whole-file refusal.
 	writeFixture(t, dir, "services/orders/orders.go", ordersSource("example.org/shop/shared/flags"))
 	writeFixture(t, dir, "services/ghost/ghost.go", "package ghost\n\nimport _ \"example.org/shop/services/orders\"\n")
-	after, err := ScanServiceSources(t.Context(), dir, scanInventory())
+	after, err := ScanServiceSources(t.Context(), dir, "design", scanInventory())
 	require.NoError(t, err)
 	matched, unmatched = PartitionSourceFindings(after, known)
 	assert.Len(t, matched, len(before)-2)
@@ -278,14 +315,14 @@ func TestPartitionSourceFindings(t *testing.T) {
 	// Check leaves out exactly the recorded source findings.
 	plain := writeScanFixtureWithoutClients(t)
 	inventory := scanInventoryWithoutClients()
-	findings, err := ScanServiceSources(t.Context(), plain, inventory)
+	findings, err := ScanServiceSources(t.Context(), plain, "design", inventory)
 	require.NoError(t, err)
 	require.Len(t, findings, 1)
-	checked, err := Check(t.Context(), plain, inventory, nil, []SourceIssue{findings[0].SourceIssue})
+	checked, err := Check(t.Context(), plain, "design", inventory, nil, []SourceIssue{findings[0].SourceIssue})
 	require.NoError(t, err)
 	assert.Empty(t, checked)
 	writeFixture(t, plain, "services/orders/more.go", "package orders\n\nimport _ \"example.org/shop/shared/enums\"\n")
-	checked, err = CheckService(t.Context(), plain, os.Environ(), inventory, "orders", nil,
+	checked, err = CheckService(t.Context(), plain, os.Environ(), inventory, "orders", "design", nil,
 		[]SourceIssue{findings[0].SourceIssue})
 	require.NoError(t, err)
 	require.Len(t, checked, 1)
@@ -296,6 +333,7 @@ func TestPartitionSourceFindings(t *testing.T) {
 // file as it is keeps exactly what today's check refuses in that file of the
 // reviewed project, and that every other accepted issue is kept unchanged.
 func TestReviewedDesignIssues(t *testing.T) {
+	selectEntry := func() (string, error) { return "design", nil }
 	t.Parallel()
 	const (
 		design  = "services/orders/design/design.go"
@@ -326,7 +364,7 @@ func TestReviewedDesignIssues(t *testing.T) {
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	defer func() { assert.NoError(t, root.Close()) }()
-	issues, err := ReviewedDesignIssues(reviewed, localContracts{root})
+	issues, err := ReviewedDesignIssues(reviewed, localContracts{root}, selectEntry)
 	require.NoError(t, err)
 	assert.Equal(t, []SourceIssue{
 		ordinary, unrelated, {Rule: RuleOtherService, File: design, Imported: runtime},
@@ -334,7 +372,7 @@ func TestReviewedDesignIssues(t *testing.T) {
 
 	// Unchanged, the project keeps every accepted file. A review that never
 	// accepted the design file leaves its import to be reviewed.
-	findings, err := ScanServiceSources(t.Context(), dir, Inventory{"orders": {
+	findings, err := ScanServiceSources(t.Context(), dir, "design", Inventory{"orders": {
 		ServiceLocation: ServiceLocation{Composition: ProjectServiceWithoutCommand, Implementation: "apps/orders"},
 		ServicePackage:  "gen/orders", Generated: []string{}, Clients: []string{},
 	}})
@@ -344,13 +382,13 @@ func TestReviewedDesignIssues(t *testing.T) {
 	_, unmatched = PartitionSourceFindings(findings, []SourceIssue{ordinary, unrelated})
 	require.Len(t, unmatched, 1)
 	assert.Equal(t, design, unmatched[0].File)
-	same, err := ReviewedDesignIssues([]SourceIssue{ordinary, unrelated}, localContracts{root})
+	same, err := ReviewedDesignIssues([]SourceIssue{ordinary, unrelated}, localContracts{root}, selectEntry)
 	require.NoError(t, err)
 	assert.Equal(t, []SourceIssue{ordinary, unrelated}, same)
 
 	// Bytes that differ from the record cannot carry the decision.
 	writeFixture(t, dir, design, designSource+"// Edited\n")
-	_, err = ReviewedDesignIssues(reviewed, localContracts{root})
+	_, err = ReviewedDesignIssues(reviewed, localContracts{root}, selectEntry)
 	assert.ErrorContains(t, err, "differs from its check record")
 }
 

@@ -375,7 +375,7 @@ var _ = Story("Order Lookup", func() {
 		require.NoError(t, os.MkdirAll(logDir, 0o750))
 		require.NoError(t, stageSnapshot(filepath.Join(buildDir, "target"), goaFiles))
 		gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
-		input := harnessTarget{module: target, moduleDir: "target"}
+		input := harnessTarget{module: target, moduleDir: "target", designDir: "design"}
 		prepared, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, input, evalMod,
 			func(loaded designLoad) (map[string]string, error) { return evaluateProgram(loaded, false), nil }, false)
 		require.NoError(t, err)

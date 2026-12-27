@@ -1484,7 +1484,7 @@ const UNCONFIRMED_CHECK_LABELS = {
   stale: "This check changed. Discover shows its current state.",
   request: "Let staff look up an order by its number.",
   save: "Save request",
-  wait: "Your request will wait until you confirm the earlier commands stopped.",
+  wait: "Saves your request only. Start it after you confirm the earlier commands stopped.",
   saved: "Your request is saved.",
   // unflushed is the server's whole answer to a confirmation whose save it
   // could not flush, and unflushedStart is how it begins.
@@ -1822,14 +1822,18 @@ const CHECK_STOP_LABELS = {
   restart: "Restart tests",
   restarting: "Restarting…",
   stopped: "Tests stopped",
+  stoppingHeading: "Stopping baseline tests",
   stoppedHeading: "Baseline tests stopped",
   request: "Let staff look up an order by its number.",
   save: "Save request",
-  wait: "All requests saved on this commit wait until you restart the tests.",
+  wait: "Saves your request only. Start it after you restart the tests.",
   heading: "Your request is saved",
-  holdsRequest: "Design for your request waits until you restart the tests.",
+  saved: "Your request is saved.",
+  holdsCommit: "Drafting is on hold for all requests saved on this commit until you restart the tests.",
+  holdsRequest: "Drafting for your request waits until you restart the tests.",
   otherCommit: "Restarting the tests won’t move your request to this commit.",
   stale: "This check changed. Discover shows its current state.",
+  sent: "Sent to the Architect. It hasn’t been opened yet.",
 };
 
 // runRepositoryCheckStopScenario stops baseline tests whose dependency
@@ -2014,7 +2018,12 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   }
   await capture("check-stop-save");
   await evaluate(tab, `(${save}).click(), true`);
-  const savedRequest = `document.querySelector('main h1')?.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.heading)}`;
+  const stoppedUnderHeading = `document.querySelector('main h1')?.textContent.trim() ===
+    ${JSON.stringify(CHECK_STOP_LABELS.stoppedHeading)} && !head.includes(${JSON.stringify(CHECK_STOP_LABELS.stopped)}) &&
+    actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restart)}) && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`;
+  const savedRequest = `document.querySelector('main h1')?.textContent.trim() ===
+    ${JSON.stringify(CHECK_STOP_LABELS.stoppedHeading)} &&
+    document.body.innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.saved)})`;
   if ((await until(tab, savedRequest)).timed_out) {
     throw new Error("The saved request did not open: " + JSON.stringify(await read()));
   }
@@ -2023,12 +2032,13 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   if ((await until(tab, savedRequest)).timed_out) {
     throw new Error("The saved request did not reopen: " + JSON.stringify(await read()));
   }
-  facts.check_stop.saved = await waitFor("The saved request lost the stopped check's Restart", stopped);
+  facts.check_stop.saved = await waitFor("The saved request lost the stopped check's Restart", stoppedUnderHeading);
   await act("check-saved-request");
-  // The request names its commit, so the card leaves it out and says the
-  // stop holds this request's design.
-  if (facts.check_stop.saved.copy !== CHECK_STOP_LABELS.holdsRequest || await evaluate(tab, shownCommit) !== "") {
-    throw new Error("The saved request's card misnamed what its stop holds: " + JSON.stringify(facts.check_stop.saved));
+  // An explicit Save while tests are stopped authorizes storage only, so the
+  // page leads with Baseline tests stopped and states that the commit's stop
+  // holds all requests saved on this commit until restart.
+  if (facts.check_stop.saved.copy !== CHECK_STOP_LABELS.holdsCommit) {
+    throw new Error(`The saved request's card misnamed what its stop holds: expected ${JSON.stringify(CHECK_STOP_LABELS.holdsCommit)}, got ${JSON.stringify(facts.check_stop.saved.copy)} (${JSON.stringify(facts.check_stop.saved)})`);
   }
   await capture("check-stop-saved");
 
@@ -2038,15 +2048,12 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   // or move this request.
   await act("revisit");
   const otherCommit = `(${shownCommit} === ${JSON.stringify(second)})`;
-  const stoppedUnderHeading = `document.querySelector('main h1')?.textContent.trim() ===
-    ${JSON.stringify(CHECK_STOP_LABELS.stoppedHeading)} && !head.includes(${JSON.stringify(CHECK_STOP_LABELS.stopped)}) &&
-    actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restart)}) && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`;
   facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
     `${stoppedUnderHeading} && ${otherCommit}`);
   const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
-  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || await evaluate(tab, requestWait)) {
-    throw new Error("The second commit's stop misnamed what it means for the request: " +
-      JSON.stringify(facts.check_stop.saved_elsewhere));
+  const showedRequestWait = await evaluate(tab, requestWait);
+  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || showedRequestWait) {
+    throw new Error(`The second commit's stop misnamed what it means for the request: expected ${JSON.stringify(CHECK_STOP_LABELS.otherCommit)} without ${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)}, got ${JSON.stringify(facts.check_stop.saved_elsewhere.copy)} (showedRequestWait=${showedRequestWait}; ${JSON.stringify(facts.check_stop.saved_elsewhere)})`);
   }
   await act("check-no-run");
   await capture("check-stop-saved-elsewhere");
@@ -2071,8 +2078,10 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await capture("check-stop-start-elsewhere");
   await act("return");
   facts.check_stop.saved_returned = await waitFor("The saved request did not return to its own stop",
-    `${stopped} && !${otherCommit} && section.querySelector('.adoption-baseline-copy')?.textContent.trim() ===
-      ${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)}`);
+    `${stoppedUnderHeading} && ${shownCommit} === ${JSON.stringify(first)}`);
+  if (facts.check_stop.saved_returned.copy !== CHECK_STOP_LABELS.holdsCommit) {
+    throw new Error(`The returned stop card misnamed what its stop holds: expected ${JSON.stringify(CHECK_STOP_LABELS.holdsCommit)}, got ${JSON.stringify(facts.check_stop.saved_returned.copy)} (${JSON.stringify(facts.check_stop.saved_returned)})`);
+  }
   await act("check-no-run");
   await act("check-saved-request");
 
@@ -2096,14 +2105,16 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   }
   await capture("check-stop-stale-restart");
 
-  // While the server ends the download of a stop, the page shows the stop
-  // under way, with no Stop or Restart.
+  // While the server ends the download of a stop, the page heading names the
+  // stopping check, the card's row repeats no Stopping badge, and no Stop or
+  // Restart is offered.
+  const stoppingUnderHeading = `document.querySelector('main h1')?.textContent.trim() ===
+    ${JSON.stringify(CHECK_STOP_LABELS.stoppingHeading)} && !head.includes('Stopping') && actions.length === 0`;
   await act("stop-window");
-  facts.check_stop.stopping = await waitFor("The page did not show the stop under way",
-    `head.includes('Stopping') && actions.length === 0`);
+  facts.check_stop.stopping = await waitFor("The page did not show the stop under way", stoppingUnderHeading);
   await capture("check-stop-stopping");
   await act("end-stop-window");
-  await waitFor("The stop under way did not end in a stopped check", stopped);
+  await waitFor("The stop under way did not end in a stopped check", stoppedUnderHeading);
 
   // A Restart pressed from the keyboard leaves the focus on the tests'
   // notice, where a repeated Enter does nothing and Tab reaches Stop. Stop is
@@ -2218,8 +2229,23 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
     throw new Error("The late Stop was not announced: " + JSON.stringify(await read()));
   }
   facts.check_stop.stale = await read();
-  await act("check-delivered");
+  // Explicit Save stays saved after the restarted tests pass; only the person's
+  // Start designing wakes the Architect.
+  await act("check-saved-request");
+  const startDesign = button("Start designing");
+  if ((await until(tab, `Boolean(${startDesign}) && !(${startDesign}).disabled`)).timed_out) {
+    throw new Error("Explicit Save did not wait for Start designing after tests passed: " + JSON.stringify(await read()));
+  }
   await capture("check-stop-stale");
+  await click("Start designing");
+  // The page says the request was sent only after Highbay saved its notice as
+  // sent, so the server's check reads a settled delivery.
+  const sent = `Array.from(document.querySelectorAll('main .stage-subtitle'))
+    .some((item) => item.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.sent)})`;
+  if ((await until(tab, sent)).timed_out) {
+    throw new Error("Start designing did not send the saved request to the Architect: " + JSON.stringify(await read()));
+  }
+  await act("check-delivered");
 }
 
 // runMigrationPlanActionScenario opens a saved feature at each viewport and
@@ -7795,10 +7821,10 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Boolean(location.search.startsWith('?change=') &&
       document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
       document.querySelector('.brief-scope')?.textContent.includes('cmd/worker') &&
-      document.querySelector('.adoption-baseline')?.textContent.includes('Your request is saved.') &&
+      document.querySelector('.adoption-baseline')?.textContent.includes('These tests already fail on') &&
       !document.querySelector('.adoption-card')?.textContent.includes('No serving entrypoint detected'))`);
   if (savedWithScope.timed_out) {
-    throw new Error("Save request did not open the scoped brief on the failing commit: url=" +
+    throw new Error("Plan change did not open the scoped brief on the failing commit: url=" +
       await evaluate(tab, "location.href") + " text=" + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await captureBriefScreens(tab, input.capture_directory, "adoption-brief-failed");
@@ -7841,17 +7867,18 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const recoveryCopy = await evaluate(tab, `(() => {
     const card = document.querySelector('.adoption-card');
     return card?.innerText.includes('Checked commit ' + ${JSON.stringify(newerCommit.slice(0, 7))}) &&
-      card.innerText.includes('Commit your fix to test it here.') &&
+      card.innerText.includes('These tests already fail on') &&
       !card.innerText.includes('Check for repository changes') &&
       !card.innerText.includes('before starting a Build');
   })()`);
   if (!recoveryCopy) {
-    throw new Error("Failed tests did not name the checked commit and the next step for a local fix");
+    throw new Error("Failed tests did not name the checked commit and why design waits");
   }
   const changeID = new URL(savedAddress).searchParams.get("change");
   const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
   const startPayload = {
     commit: newerCommit,
+    progress: "start",
     strategy: "adopt_with_request",
     service: { type: "existing", value: { package_dir: "cmd/worker" } },
   };
@@ -7863,18 +7890,40 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("The server did not refuse to start the saved request on the failed commit: " + refused.status);
   }
   await reload(tab);
+  const planBtn = `Array.from(document.querySelectorAll('.brief-delivery button')).find((button) =>
+    button.textContent.trim() === 'Plan change')`;
   const heldOnFailure = `location.href === ${JSON.stringify(savedAddress)} && (${failedAgain}) &&
     document.querySelector('.brief-scope code')?.textContent === ${JSON.stringify(savedCommit)} &&
     document.querySelector('.brief-original')?.textContent.includes('Adopt the worker package') &&
-    !document.querySelector('.brief-delivery') &&
+    Boolean(${planBtn}) &&
+    !Array.from(document.querySelectorAll('.brief-delivery button')).some((button) =>
+      button.textContent.trim() === 'Start designing') &&
     Array.from(document.querySelectorAll('.adoption-actions button')).some((button) =>
       button.textContent.trim() === 'View test results')`;
   if ((await until(tab, heldOnFailure)).timed_out) {
-    throw new Error("Reopening did not keep the request and current test output without a Start action: " +
+    throw new Error("Reopening did not keep the request and offer Plan change without Start designing: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await captureBriefScreens(tab, input.capture_directory, "adoption-brief-newer-failed");
   await setViewport(tab, 1440, 900);
+  // Click Plan change on the newer failing commit: advances planning on that
+  // commit without starting a repository check or authorizing design execution.
+  await evaluate(tab, `(${planBtn}).click(), true`);
+  if ((await until(tab, `!(${planBtn}) &&
+    document.querySelector('.brief-scope code')?.textContent === ${JSON.stringify(newerCommit.slice(0, 7))}`)).timed_out) {
+    throw new Error("Plan change on the newer failing commit did not update the request: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  const plannedCheck = await evaluate(tab, `Promise.all([
+    fetch('/changes/briefs/' + encodeURIComponent(${JSON.stringify(changeID)}), { headers: { Authorization: ${JSON.stringify(tab.session)} } }).then((r) => r.json()),
+    fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } }).then((r) => r.json()),
+  ]).then(([brief, overview]) => ({ delivery: brief.delivery, running_check: overview.adoption?.running_check ?? null }))`);
+  if (plannedCheck.delivery?.commit !== newerCommit || plannedCheck.delivery?.planning !== true ||
+      (plannedCheck.delivery?.state !== "sending" && plannedCheck.delivery?.state !== "sent") ||
+      plannedCheck.running_check !== null) {
+    throw new Error("Plan change did not record planning-only delivery without starting checks: " +
+      JSON.stringify(plannedCheck));
+  }
 
   // Drop the workspace read that follows the commit while scrolled down. The
   // sticky reconnect strip must stay visible at the viewport top, and reconnect
@@ -8018,16 +8067,18 @@ async function runHeldBaselineCleanupScenario(dt, input, facts) {
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
   const retry = action("Retry cleanup");
   const fresh = action("Run a fresh check");
-  const saved = "document.querySelector('main h1')?.textContent === 'Your request is saved'";
+  const saved = "document.body.innerText.includes('Your request is saved.')";
   const noRunning = `!Array.from(document.querySelectorAll('.adoption-baseline-head [data-variant]'))
     .some(badge => ['success', 'accent'].includes(badge.dataset.variant))`;
   const check = "document.querySelector('.adoption-baseline-head')?.textContent";
   const pending = `Boolean(${check}?.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
   const unavailable = `Boolean(${check}?.includes('Needs fresh check') && !(${retry}) && (${fresh}) && ${noRunning})`;
-  // A request saved on another commit names the checkout's cleanup wait in
-  // its page heading, so the tests' row repeats no badge.
+  // Explicit Save and requests on another commit both lead with the checkout's
+  // cleanup step in the page heading, so the tests' row repeats no badge.
   const pendingUnderHeading = `Boolean(document.querySelector('main h1')?.textContent === 'Waiting for cleanup' &&
     (${check}) !== undefined && !${check}.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
+  const unavailableUnderHeading = `Boolean(document.querySelector('main h1')?.textContent === 'Needs fresh check' &&
+    (${check}) !== undefined && !${check}.includes('Needs fresh check') && !(${retry}) && (${fresh}) && ${noRunning})`;
   const viewportSizes = BRIEF_VIEWPORTS.filter(([width]) => [1280, 390, 320].includes(width));
   async function expect(expression, message) {
     if ((await until(tab, expression)).timed_out) throw new Error(message);
@@ -8100,17 +8151,17 @@ async function runHeldBaselineCleanupScenario(dt, input, facts) {
   await tab.dt.send("Input.insertText", { text: request }, tab.sessionId);
   await expect(`Boolean((${save}) && !(${save}).disabled)`, "A cleanup hold did not let the owner save a request");
   await activateLogControl(tab, save);
-  await capture("request-failed", `${saved} && ${pending}`);
+  await capture("request-failed", `${saved} && ${pendingUnderHeading}`);
   const savedURL = await evaluate(tab, "location.href");
   await navigate(tab, savedURL);
-  await expect(`${saved} && ${pending}`, "The saved request lost its cleanup hold on reopen");
+  await expect(`${saved} && ${pendingUnderHeading}`, "The saved request lost its cleanup hold on reopen");
 
   await retryWithCapture(failed.op_id, "request-retrying");
-  await expect(`${pending} && document.querySelector('.adoption-baseline [role=alert]')?.textContent.includes('temporary files')`,
+  await expect(`${pendingUnderHeading} && document.querySelector('.adoption-baseline [role=alert]')?.textContent.includes('temporary files')`,
     "The cleanup refusal did not leave the saved verdict and both actions available");
   await putFixture("finish-check-cleanup");
   await activateLogControl(tab, retry);
-  await capture("request-unverified", `${saved} && ${unavailable}`);
+  await capture("request-unverified", `${saved} && ${unavailableUnderHeading}`);
   await navigate(tab, work);
   await capture("work-unverified", unavailable);
   await activateLogControl(tab, fresh);
@@ -8268,6 +8319,10 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
     }
     const settled = (await readBrowserWorkspace(tab, input)).adoption;
     if (settled.baseline.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.baseline.state);
+    if (test.mode === "single") {
+      await checkRetryingFirstFailurePage(tab, button(test.next), button(test.open));
+      continue;
+    }
     await reload(tab);
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The saved " + test.mode + " result was not actionable after reload");
@@ -8278,10 +8333,6 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
         !(${ready})?.textContent.includes(${JSON.stringify(test.remainder ?? "read_check_output")})`)) {
         throw new Error("The " + test.mode + " result did not show just the first diagnostic line on Work");
       }
-    }
-    if (test.mode === "single") {
-      await checkRetryingFirstFailurePage(tab, button(test.open));
-      continue;
     }
     if (test.mode === "incomplete") {
       // Reopen the seeded Work list before testing how its Agents surface
@@ -8464,49 +8515,69 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
   }
 }
 
-// A failed first read has no list yet. A keyboard retry keeps its own focus
-// while reading, then offers the first result when no more pages are needed.
-async function checkRetryingFirstFailurePage(tab, opener) {
-  await evaluate(tab, `(() => {
-    const fetchPage = window.fetch;
-    let failed = false;
-    window.fetch = async (route, options) => {
-      if (new URL(route, location.origin).pathname.endsWith('/failures')) {
-        if (!failed) {
-          failed = true;
-          return new Response('{}', {status:502});
+// A failed first read has no list yet. FailedBaselinePreview and
+// BaselineOutputPane share page 1: reloading under a temporary 502 surfaces
+// the outage on the card without duplicating the failed read when opening View
+// test results, and a keyboard retry keeps focus while reading before offering
+// the first result in both the pane and card preview.
+async function checkRetryingFirstFailurePage(tab, nextAction, opener) {
+  const { identifier } = await tab.dt.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `(() => {
+      const fetchPage = window.fetch.bind(window);
+      let failureRequests = 0;
+      window.firstFailureRequests = () => failureRequests;
+      window.fetch = async (route, options) => {
+        if (new URL(route, location.origin).pathname.endsWith('/failures')) {
+          failureRequests += 1;
+          if (failureRequests === 1) {
+            return new Response('{}', { status: 502 });
+          }
+          if (failureRequests === 2) {
+            await new Promise(resolve => { window.releaseFirstFailurePage = resolve; });
+          }
         }
-        await new Promise(resolve => { window.releaseFirstFailurePage = resolve; });
-      }
-      return fetchPage(route, options);
-    };
-    window.restoreFirstFailureFetch = () => { window.fetch = fetchPage; };
-    (${opener}).click();
-    return true;
-  })()`);
+        return fetchPage(route, options);
+      };
+      window.restoreFirstFailureFetch = () => { window.fetch = fetchPage; };
+    })()`,
+  }, tab.sessionId);
+  const previewAlert = "document.querySelector('.baseline-preview [role=alert]')";
+  const previewRetry = `Array.from(document.querySelectorAll('.baseline-preview button'))
+    .find(button => button.textContent.trim() === 'Try again')`;
   const retry = `Array.from(document.querySelectorAll('[data-baseline-output] button'))
     .find(button => button.textContent.trim() === 'Try again')`;
   try {
-    if ((await until(tab, `Boolean(${retry})`)).timed_out) {
-      throw new Error("A failed first read did not offer a retry");
+    await reload(tab);
+    if ((await until(tab, `Boolean(${nextAction}) && Boolean(${opener})`)).timed_out) {
+      throw new Error("The saved single result was not actionable after reload");
+    }
+    if ((await until(tab, `Boolean((${previewAlert})?.textContent.includes('Couldn’t load failed tests.')) && Boolean(${previewRetry}) && window.firstFailureRequests?.() === 1`)).timed_out) {
+      throw new Error("A failed first preview read did not surface an explicit alert and Try again on Work");
+    }
+    await evaluate(tab, `(${opener}).click(), true`);
+    if ((await until(tab, `Boolean(${retry}) && window.firstFailureRequests?.() === 1`)).timed_out) {
+      throw new Error("A failed first read did not reuse its recorded error and offer a retry without a duplicate request");
     }
     await evaluate(tab, `(${retry}).focus(), true`);
     await pressEnter(tab);
-    if ((await until(tab, "typeof window.releaseFirstFailurePage === 'function'")).timed_out ||
+    if ((await until(tab, "typeof window.releaseFirstFailurePage === 'function' && window.firstFailureRequests?.() === 2")).timed_out ||
         !await evaluate(tab, "document.activeElement?.textContent.trim() === 'Loading…'")) {
       throw new Error("The focused retry did not show the pending first-page read");
     }
     await evaluate(tab, "window.releaseFirstFailurePage(), true");
     const first = `document.querySelector('[data-baseline-output] button[aria-label="View TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
-    if ((await until(tab, `Boolean(${first}) && document.activeElement === (${first})`)).timed_out) {
-      throw new Error("The one-page retry did not transfer focus to its first saved result");
+    const previewFirst = `document.querySelector('.baseline-preview button[aria-label="View TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
+    if ((await until(tab, `Boolean(${first}) && document.activeElement === (${first}) && (${previewAlert}) === null && Boolean(${previewFirst}) && window.firstFailureRequests?.() === 2`)).timed_out) {
+      throw new Error("The one-page retry did not transfer focus to its first saved result and recover the card preview");
     }
   } finally {
+    await tab.dt.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }, tab.sessionId);
     await evaluate(tab, `(() => {
       window.releaseFirstFailurePage?.();
-      window.restoreFirstFailureFetch();
+      window.restoreFirstFailureFetch?.();
       delete window.releaseFirstFailurePage;
       delete window.restoreFirstFailureFetch;
+      delete window.firstFailureRequests;
       return true;
     })()`);
   }
@@ -8758,8 +8829,8 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
   }
   const consequence = await evaluate(tab, `(() => {
     const description = document.getElementById((${normal}).getAttribute('aria-describedby'))?.textContent;
-    return description?.includes("Runs your tests locally.") &&
-      description.includes("before sending your saved request to the Architect");
+    return description?.includes("Runs your tests locally without starting design.") &&
+      !description.includes("before sending your saved request to the Architect");
   })()`);
   if (!consequence) throw new Error("Testing this saved request did not explain what follows a pass");
   await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-normal-check-ready");
@@ -9510,10 +9581,10 @@ async function runTestRepairScenario(dt, input, facts) {
     }
   }
   await evaluate(tab, `(${requestGoal}).click()`);
-  const saveRequest = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
-    button.textContent.trim() === 'Save request')`;
-  if ((await until(tab, `Boolean(${saveRequest})`)).timed_out) {
-    throw new Error("A failing baseline did not offer Save request");
+  const planRequest = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
+    button.textContent.trim() === 'Plan change')`;
+  if ((await until(tab, `Boolean(${planRequest})`)).timed_out) {
+    throw new Error("A failing baseline did not offer Plan change");
   }
 
   await evaluate(tab,
@@ -9551,8 +9622,8 @@ async function runTestRepairScenario(dt, input, facts) {
     file.files = transfer.files;
     file.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
-  if ((await until(tab, `(${saveRequest})?.disabled === false`)).timed_out) throw new Error("Repair did not enable Save request");
-  await evaluate(tab, `(${saveRequest}).click()`);
+  if ((await until(tab, `(${planRequest})?.disabled === false`)).timed_out) throw new Error("Repair did not enable Plan change");
+  await evaluate(tab, `(${planRequest}).click()`);
   const saved = `(${fixing}) && (${savedWords}) && !document.querySelector('main [data-brief-form]')`;
   if ((await until(tab, `(${saved}) && document.activeElement?.id === 'highbay-saved-request'`)).timed_out) {
     throw new Error("Saving during repair did not focus the read-only request: " +
@@ -9850,8 +9921,9 @@ async function runTestRepairScenario(dt, input, facts) {
   }
   await reload(tab);
   const merged = `location.href === ${JSON.stringify(savedAddress)} && (${savedWords}) &&
-    document.querySelector('main h1')?.textContent === 'Fix merged' &&
-    document.querySelector('main .stage-subtitle code')?.textContent === ${JSON.stringify(targetBranch)} &&
+    document.querySelector('main h1')?.textContent === 'Ready to start design' &&
+    document.querySelector('main .brief-delivery')?.textContent.includes('Fix merged') &&
+    document.querySelector('main .brief-delivery code')?.textContent === ${JSON.stringify(targetBranch)} &&
     Boolean(document.querySelector('main [data-kind=original][data-state=build_failed]')) &&
     Array.from(document.querySelectorAll('main button')).some((button) => button.textContent.trim() === 'Start designing')`;
   if ((await until(tab, merged)).timed_out) {
@@ -10330,6 +10402,13 @@ async function runMigrationScenario(dt, input, facts) {
   if (previewState.migration !== undefined || previewState.designing.length !== 0) {
     throw new Error("Opening the preview accepted work");
   }
+  // The tests passed, and the dependency check waits for the person's Start:
+  // Discover owes it and has saved none.
+  const testedBaseline = previewState.adoption?.baseline;
+  if (testedBaseline?.state !== "passed" || previewState.adoption.next_action !== "check_design_dependencies" ||
+      previewState.adoption.dependency_check !== undefined) {
+    throw new Error("Opening the preview claimed a dependency check: " + JSON.stringify(previewState.adoption));
+  }
   await evaluate(tab, `document.querySelector('.discover-preview [data-primary-action]').click()`);
   const standaloneStarted = await until(tab, `Boolean(document.querySelector('.repair-card')?.textContent.includes('Repository migration') &&
     Array.from(document.querySelectorAll('.repair-card button')).some((b) => b.textContent.trim() === 'Stop migration'))`);
@@ -10339,13 +10418,27 @@ async function runMigrationScenario(dt, input, facts) {
       standaloneState.designing.length !== 0) {
     throw new Error("Standalone migration created a feature or a premature brief");
   }
-  if (!await evaluate(tab, `(() => {
+  // The Start is the person's consent to resolve the commit's dependencies:
+  // Discover shows that check until it passes, then the tested baseline again.
+  const baselineKept = await until(tab, `(() => {
     const baseline = document.querySelector('.adoption-card > .adoption-head ~ .adoption-baseline');
     const output = baseline?.querySelector('button[data-variant="secondary"]');
     return output?.textContent.trim() === 'View check output' &&
       getComputedStyle(baseline).borderBlockStartWidth === '1px';
-  })()`)) {
-    throw new Error("A baseline below the repository heading did not keep its divider and secondary output button");
+  })()`);
+  const { adoption: startedAdoption } = await evaluate(tab, migrationOverview);
+  if (baselineKept.timed_out) {
+    throw new Error("A baseline below the repository heading did not keep its divider and secondary output button: " +
+      JSON.stringify({ next: startedAdoption.next_action, dependency: startedAdoption.dependency_check?.state }));
+  }
+  // The Start's dependency check passed on the tested commit: Discover owes
+  // none and shows no running or failed check. The baseline is the same test
+  // run, not a second one.
+  if (startedAdoption.next_action !== "send_request" || startedAdoption.dependency_check !== undefined ||
+      startedAdoption.repository.commit !== testedBaseline.commit ||
+      startedAdoption.baseline?.op_id !== testedBaseline.op_id || startedAdoption.baseline.commit !== testedBaseline.commit) {
+    throw new Error("Starting the migration did not check dependencies on the tested commit and keep its baseline: " +
+      JSON.stringify({ before: testedBaseline, after: startedAdoption }));
   }
   await captureBriefScreens(tab, input.capture_directory, "discover-standalone-started");
   await setViewport(tab, 1440, 900, false);
@@ -10392,12 +10485,16 @@ async function runMigrationScenario(dt, input, facts) {
   if (!switched.ok) throw new Error("Could not switch the migration fixture branch: " + await switched.text());
   for (const [view, suffix] of [["home", ""], ["request", "?stage=discover&change=" + encodeURIComponent(featureID)]]) {
     await navigate(tab, input.origin + "/views" + suffix);
+    // The owner reads the branch and the reviewed commit somewhere on the
+    // migration card, and can check again from it.
     const recovery = await until(tab, `(() => {
-      const alert = document.querySelector('.repair-card[data-state="checkout_changed"] .repair-alert-row');
-      const [branch, commit] = alert?.querySelectorAll('code') ?? [];
-      return branch?.textContent === 'main' && commit?.title === ${JSON.stringify(originalCommit)} &&
-        commit.textContent === ${JSON.stringify(originalCommit.slice(0, 7))} &&
-        alert.querySelector('button')?.textContent.trim() === 'Check again';
+      const card = document.querySelector('.repair-card[data-state="checkout_changed"]');
+      if (card === null) return false;
+      const visible = (node) => node.getClientRects().length > 0;
+      const shown = Array.from(card.querySelectorAll('code')).filter(visible).map((code) => code.textContent);
+      const checkAgain = Array.from(card.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Check again');
+      return shown.includes('main') && shown.includes(${JSON.stringify(originalCommit.slice(0, 7))}) &&
+        checkAgain !== undefined && visible(checkAgain);
     })()`);
     if (recovery.timed_out) throw new Error(`Migration ${view} did not identify the original branch and reviewed commit`);
     await captureBriefScreens(tab, input.capture_directory, "migration-checkout-" + view);
@@ -10534,8 +10631,8 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
       requests: designing.length,
     }));
   }
-  if ((await until(tab, `Boolean(${fixImports} && ${discoverGoal("Keep and describe a change")}) &&
-    document.querySelector('main')?.textContent.includes('Examples by policy')`)).timed_out) {
+  if ((await until(tab, `Boolean(${fixImports} && ${discoverGoal("Request a change")}) &&
+    document.querySelector('main [aria-label="Service boundary findings"] .adoption-finding') !== null`)).timed_out) {
     const state = await evaluate(tab, overview);
     throw new Error("Discover did not offer the reviewed import choices and evidence: " +
       JSON.stringify({ next: state.adoption.next_action, findings: state.adoption.service_imports?.total,
@@ -10555,8 +10652,8 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   await activateLogControl(tab, fixImports);
   if (!await evaluate(tab, `(() => {
     const preview = document.querySelector('.discover-preview')?.textContent;
-    return preview?.includes('replace imports that cross service boundaries') && preview.includes('uses the passing test results');
-  })()`)) throw new Error("The preview did not describe repairing the reviewed imports and reusing the passing check");
+    return preview?.includes('Highbay plans how each affected service can resolve') && preview.includes('Tests passed.');
+  })()`)) throw new Error("The preview did not describe resolving the reviewed exceptions on the passing check");
   const previewHeading = "document.querySelector('.discover-opening h1[tabindex=\"-1\"]')";
   if (!await evaluate(tab, `document.activeElement === ${previewHeading} &&
     getComputedStyle(${previewHeading}).outlineStyle === 'none'`)) {
@@ -10566,13 +10663,15 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   if (!await evaluate(tab, `(() => {
     const controls = ${importOutput};
     const output = controls[0];
-    const baseline = output?.closest('.adoption-baseline');
-    if (controls.length !== 1 || output.dataset.variant !== 'secondary' || baseline === null) return false;
-    const style = getComputedStyle(baseline);
+    const review = output?.closest('.adoption-boundary-review');
+    if (controls.length !== 1 || output.dataset.variant !== 'secondary' ||
+      review?.parentElement?.matches('.discover-preview') !== true) return false;
+    const style = getComputedStyle(review);
     return style.borderBlockStartWidth === '0px' && style.paddingBlockStart === '0px' &&
+      document.querySelector('.adoption-baseline') === null &&
       !Array.from(document.querySelectorAll('.discover-return button')).some(button => button.textContent === 'Compare layouts');
   })()`)) {
-    throw new Error("The import preview did not provide one secondary output button in a baseline card without a top divider or layout detour");
+    throw new Error("The import preview did not show one secondary output button in its own boundary review, without a top divider, a second check card or a layout detour");
   }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
   await setViewport(tab, 1440, 900, false);
@@ -10605,14 +10704,14 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview-keyboard");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `(${importOutput})[0].click()`);
-  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Baseline check output'`)).timed_out) {
-    throw new Error("The import preview did not open its passing check output");
+  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Service boundary exceptions and test output'`)).timed_out) {
+    throw new Error("The import preview did not open its boundary review's check output");
   }
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   if ((await until(tab, `document.activeElement === (${importOutput})[0]`)).timed_out) {
     throw new Error("Closing the passing check output did not return to its opener");
   }
-  await evaluate(tab, `(${button("Start planning import fixes")}).click()`);
+  await evaluate(tab, `(${button("Start planning boundary fixes")}).click()`);
   if ((await until(tab, `Boolean(${button("Stop migration")})`)).timed_out) throw new Error("The import plan did not offer Stop migration");
   const after = await evaluate(tab, overview);
   if (after.migration?.starting_commit !== before.adoption.baseline.commit || after.migration.feature_change_id !== undefined ||

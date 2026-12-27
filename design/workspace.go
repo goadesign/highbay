@@ -4,14 +4,19 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
+// ChangeStage is where one saved change stands, shared by its Work row and
+// its request page so both show the same server decision.
+var ChangeStage = Type("ChangeStage", String, func() {
+	Description("Where a saved change stands. brief_saved: Highbay holds the request; it shows no Architect read, recheck or proposal for it, including when it cannot read the change's card. reading: the Architect has opened the request at its current scope; a read alone does not mean the Architect is working on it. recheck: the request moved to a commit its saved direction was not recorded on, so drafting waits until the Architect records the direction on that commit. proposal: the change has a proposed Change Card.")
+	Enum("brief_saved", "reading", "recheck", "proposal")
+})
+
 // WorkspaceChange identifies one change and its current stage of work.
 var WorkspaceChange = Type("WorkspaceChange", func() {
 	Description("One saved change as seen from the project workspace.")
 	Attribute("change_id", String, "Server-issued identifier used to open the brief or evaluated Change Card.")
 	Attribute("summary", String, "The brief's first line or the evaluated change's plain-English summary.")
-	Attribute("state", String, "Current stage of the saved change.", func() {
-		Enum("brief_saved", "reading", "proposal")
-	})
+	Attribute("state", ChangeStage, "Current stage of the saved change.")
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
 	Attribute("review_recovery", ReviewRecovery, "How to recover the incomplete review for the exact proposal at request_revision.")
 	Attribute("deferral", ProposalDeferral, "Work status for this exact proposal when the owner keeps it for later.")
@@ -369,7 +374,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")
 	Attribute("target_branch_commit", String, "Commit at the tip of the checked-out branch in this workspace read. Send it when approving or retrying a merge.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
-	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
+	Attribute("adoption", WorkspaceAdoption, "Repository setup during first use, until a change lands on the project. Absent once the project is initialized or a change has landed, and while initialization is active. A migration the first merge left pending shows its own checks in migration.recovery.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Attribute("tester_check_recovery", TesterCheckRecovery, "The acceptance-test check awaiting the owner's confirmation. It can outlive the Build that started it.")
 	Attribute("working_copy_updates", ArrayOf(WorkingCopyUpdate), "Updates holding their Builder or Tester copy. An empty list means no update holds a copy.")

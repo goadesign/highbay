@@ -281,9 +281,9 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	input := &genhighbay.SendBriefToArchitectPayload{ChangeID: brief.ChangeID}
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
 	_, err = cp.UpdateDraft(guide)
-	require.ErrorContains(t, err, "finish repository setup")
+	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit")
 	_, err = cp.RefreshStory(guide)
-	require.ErrorContains(t, err, "finish repository setup")
+	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit")
 	running, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.WorkspaceNextAction("wait_for_baseline"), running.Adoption.NextAction)
@@ -392,6 +392,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	assert.Contains(t, review.Adoption.ServiceImports.Groups[0].Detail, "example.com/backend/shared")
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
 	choice := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: brief.ChangeID, Commit: current,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
@@ -413,6 +414,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 
 	// Another tab must not replace the decision for this same checked commit.
 	another := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "ae122284-039d-4a4e-ab01-8a30d386c318", Commit: current,
 		Brief: "Add an inventory report.", Service: choice.Service,
 		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
@@ -440,13 +442,13 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	// inherit the original service design's permission after a restart.
 	locations := map[string]importguard.ServiceLocation{"shop": importguard.HighbayServiceLocation("shop")}
 	draft := map[string]string{shopFile: existing + "// Edited\n"}
-	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
 	require.NoError(t, err)
 	assert.Empty(t, diagnostic)
 	assert.Empty(t, details)
 	const added = "services/shop/design/added.go"
 	draft[added] = existing
-	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
 	require.NoError(t, err)
 	assert.Contains(t, diagnostic, added)
 	assert.NotContains(t, diagnostic, shopFile)
@@ -526,6 +528,8 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 
 // TestIntentAndDamagedCardsLeaveRepositorySetupAvailable checks that an old
 // request and an unreadable sibling neither complete nor hide first-use setup.
+// A request proposed while the folder held no project needs the person's
+// Start once the folder holds one.
 func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	t.Parallel()
 	team := testTeamBinding()
@@ -549,10 +553,10 @@ func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
 	assert.Contains(t, view.Designing, &genhighbay.WorkspaceChange{
 		ChangeID: intent.ChangeID, Summary: intent.Summary, State: "proposal",
-		RequestRevision: new(intent.RequestRevision),
-	})
+		RequestRevision: new(intent.RequestRevision), Action: new(genhighbay.BriefAction("start")),
+	}, "the proposal drafted in the empty folder needs the person's Start on the existing app's commit")
 	_, err = cp.UpdateDraft(guide)
-	require.ErrorContains(t, err, "finish repository setup")
+	assertRefusalSays(t, err, "unprocessable", "design has not started on this commit: its project checks have not passed")
 }
 
 // TestInitOnCommittedDocumentation preserves the branch, Git metadata, and

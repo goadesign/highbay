@@ -81,7 +81,7 @@ func TestFirstProposalRequiresAnOutcomesRevision(t *testing.T) {
 		saveDirection(t, changed)
 		status, body = postJSON(t, route, "guide-token", string(proposeArgs(t, payload(changed))))
 		require.Equal(t, http.StatusConflict, status, body)
-		assert.Contains(t, body, "current outcomes revision from get_brief")
+		assert.Contains(t, body, "current revision from get_brief")
 		missingCard(t, changed)
 	})
 
@@ -113,7 +113,7 @@ func TestFirstProposalRequiresAnOutcomesRevision(t *testing.T) {
 
 		const changed = "mcp-changed-brief"
 		saveDirection(t, changed)
-		call(proposeArgs(t, payload(changed)), "current outcomes revision from get_brief")
+		call(proposeArgs(t, payload(changed)), "current revision from get_brief")
 		missingCard(t, changed)
 	})
 }

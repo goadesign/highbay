@@ -130,6 +130,7 @@ interface ProjectHomeProps {
 const changeStates: Record<WorkspaceChange["state"], string> = {
   brief_saved: "Starting the Architect",
   reading: "Being drafted",
+  recheck: "Recheck plan",
   proposal: "Design",
 };
 
@@ -191,10 +192,12 @@ export function ProjectHome({
             request.value.change_id === change.change_id && request.value.request_revision === change.request_revision)?.request.type;
           const kept = change.deferral;
           const count = kept?.question_keys.length ?? 0;
+          const deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration);
           const keptLabel = kept === undefined ? undefined : [
             "Kept for later",
             ...(count === 0 ? [] : [`${count} ${count === 1 ? "question" : "questions"}`]),
             ...(reviewIncomplete ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []),
+            ...(deliveryState === undefined ? [] : [deliveryState]),
           ].join(" · ");
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
@@ -204,10 +207,13 @@ export function ProjectHome({
             ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id &&
               proposal.request_revision === change.request_revision)
             : undefined;
+          const proposalAction = reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" :
+            proposalRequest === "proposal" ? "Review design" : undefined;
           const rowState = change.state !== "proposal"
-            ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
-            : reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" :
-              proposalRequest === "proposal" ? "Review design" : "Design";
+            ? deliveryState ?? changeStates[change.state]
+            : proposalAction !== undefined
+              ? deliveryState !== undefined ? `${proposalAction} · ${deliveryState}` : proposalAction
+              : deliveryState ?? "Design";
           return (
             <ProjectChangeRow
               key={change.change_id}

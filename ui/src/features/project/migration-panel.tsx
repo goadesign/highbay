@@ -27,7 +27,9 @@ export interface MigrationServiceCheckState {
   label: string;
   variant: AdoptionBadgeVariant;
   action: NonNullable<ReturnType<typeof serviceCheckStep>>;
-  summary: string;
+  // summary says what the check means for the migration's saved work, or is
+  // absent when its badge and notice say everything.
+  summary?: string;
   failure?: string;
   notice?: string;
   running?: RunningRepositoryCheck;
@@ -62,6 +64,10 @@ export interface RepositoryMigrationPanelProps {
   // opens its affected files; no other card on its page shows them then.
   boundaryReview?: BoundaryReview;
   inFeatureBrief?: boolean;
+  // established is true once the project's first change has merged (no
+  // first-use adoption remains), so standalone migration copy never suggests
+  // starting a new migration on a moved checkout.
+  established?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
   // migrationActionPending is the migration action waiting for its reply:
@@ -109,6 +115,7 @@ export function RepositoryMigrationPanel({
   startingCommitShown = false,
   boundaryReview,
   inFeatureBrief = false,
+  established = false,
   placement = "above",
   attentionTerminal,
   migrationActionPending,
@@ -139,8 +146,9 @@ export function RepositoryMigrationPanel({
   const activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : undefined;
   const restoreOriginalFolder = migration.state === "original_folder_required";
   const showCheckoutMoved = migration.state === "checkout_changed";
+  const showModuleChanged = migration.state === "module_changed";
   const retainedCleanup = activeCleanup ??
-    ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== undefined ? cleanup : undefined);
+    ((showCheckoutMoved || restoreOriginalFolder || showModuleChanged) && cleanup?.candidate !== undefined ? cleanup : undefined);
   const startShort = shortCommit(migration.starting_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
@@ -155,13 +163,19 @@ export function RepositoryMigrationPanel({
     candidate !== undefined && diffProblem === undefined;
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup)
-    : migrationStatusSummary(migration, failedBaselineCommit);
+    : migrationStatusSummary(migration, failedBaselineCommit, established);
+  const unframedQueuedFeature = migration.feature_change_id !== undefined && migration.migration_commit === undefined;
+  const recordedCheckoutShort = migration.checkout_commit !== migration.starting_commit
+    ? shortCommit(migration.checkout_commit) : undefined;
   const showUnavailableApproval = activeCleanup !== undefined &&
     migration.state === "cleanup" &&
     activeCleanup.state === "ready_for_approval" &&
     activeCleanup.approval.type === "unavailable";
   const approvalReasonVisible = migration.state === "cleanup" &&
     activeCleanup?.state === "ready_for_approval" && (diffProblem !== undefined || showUnavailableApproval);
+  // statusCopy is the shown service check's own summary, else the migration's
+  // status, which an approval reason replaces.
+  const statusCopy = serviceCheck !== undefined ? serviceCheck.summary : approvalReasonVisible ? undefined : status.detail;
   const showCleanupResume = activeCleanup !== undefined &&
     migration.state === "cleanup" &&
     activeCleanup.worker_action !== "none";
@@ -217,6 +231,9 @@ export function RepositoryMigrationPanel({
           <div className="adoption-meta">
             <span>Branch <code>{migration.target_branch}</code></span>
             {startShort === undefined || (readyToPlan && startingCommitShown) ? null : <span>Starting <code>{startShort}</code></span>}
+            {showCheckoutMoved && unframedQueuedFeature && recordedCheckoutShort !== undefined ? (
+              <span>Last checked <code title={migration.checkout_commit}>{recordedCheckoutShort}</code></span>
+            ) : null}
             {migrationShort === undefined ? null : <span>Migration <code>{migrationShort}</code></span>}
             {featureShort === undefined ? null : <span>Ready at <code>{featureShort}</code></span>}
             {candidateShort === undefined ? null : <span>Cleanup commit <code>{candidateShort}</code></span>}
@@ -241,9 +258,7 @@ export function RepositoryMigrationPanel({
           </LinkButton>
         </p>
       )}
-      {approvalReasonVisible && serviceCheck === undefined ? null : (
-        <p className="repair-copy">{serviceCheck?.summary ?? status.detail}</p>
-      )}
+      {statusCopy === undefined ? null : <p className="repair-copy">{statusCopy}</p>}
       {cleanup?.state === "discarded" && cleanup.message !== undefined ? (
         <p className="repair-copy repair-discard-notice">{cleanup.message}</p>
       ) : null}
@@ -269,9 +284,29 @@ export function RepositoryMigrationPanel({
       {showCheckoutMoved ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
+            {unframedQueuedFeature ? (
+              <span>
+                Continue this migration from the original Go module on branch <code>{migration.target_branch}</code>{" "}
+                to run current checks.
+              </span>
+            ) : (
+              <span>
+                Continue this migration on branch <code>{migration.target_branch}</code> at commit{" "}
+                <code title={migration.checkout_commit}>{shortCommit(migration.checkout_commit)}</code>.
+              </span>
+            )}
+            <Button variant="secondary" disabled={busy} onClick={onRefresh}>
+              Check again
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+      {showModuleChanged ? (
+        <Alert variant="warning">
+          <div className="repair-alert-row">
             <span>
-              Continue this migration on branch <code>{migration.target_branch}</code> at commit{" "}
-              <code title={migration.checkout_commit}>{shortCommit(migration.checkout_commit)}</code>.
+              This migration is for <code>{migration.module_path}</code>. Restore that module in the original repository on{" "}
+              <code>{migration.target_branch}</code> to continue.
             </span>
             <Button variant="secondary" disabled={busy} onClick={onRefresh}>
               Check again

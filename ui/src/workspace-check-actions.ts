@@ -75,6 +75,10 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // restartFocus names the check the owner stopped from this page, whose
   // Restart takes the focus once when it appears; see takeRestartFocus.
   let restartFocus: string | undefined;
+  // restartedNoticeFocus names the check the owner restarted from this page,
+  // whose running notice takes focus once if moving the card drops focus to
+  // document.body; see takeRestartedNoticeFocus.
+  let restartedNoticeFocus: { check: RepositoryCheck["check"]; stoppedOpID: string } | undefined;
   // checkChange is the owner's latest action, bound to its check;
   // see checkChangeFor.
   let checkChange: TrackedCheckAction<RepositoryCheckChange> | undefined;
@@ -96,6 +100,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     actionSeq += 1;
     notice = null;
     noticeFocus = false;
+    restartedNoticeFocus = undefined;
     return actionSeq;
   }
 
@@ -199,13 +204,14 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // stop saved but not flushed, becomes the check notice. A change to another
   // check while this one is on its way replaces it, and this reply then
   // changes nothing on the page.
-  async function changeCheck(step: RepositoryCheckChange, check: RepositoryCheck) {
+  async function changeCheck(step: RepositoryCheckChange, check: RepositoryCheck, keepFocus: boolean) {
     if ((checkChangeFor(check.opID)?.pending ?? null) !== null || !host.canAct()) return;
     if (step === "retry_cleanup" && offeredCheck(step, host.getAdoption()) !== check.opID) return;
     const action: TrackedCheckAction<RepositoryCheckChange> = { opID: check.opID, step, pending: step, error: null };
     checkChange = action;
     const seq = beginAction();
     if (step === "stop") restartFocus = check.opID;
+    if (step === "restart" && keepFocus) restartedNoticeFocus = { check: check.check, stoppedOpID: check.opID };
     host.render();
     const payload = { op_id: check.opID };
     const result = step === "retry_cleanup" ? await host.request("retry_check_cleanup", payload) : step === "stop"
@@ -218,6 +224,9 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     const offered = offeredCheck(step, host.getAdoption());
     const subject = check.check === "dependencies" ? "dependency check" : "tests";
     if (step === "stop" && !result.ok && restartFocus === check.opID) restartFocus = undefined;
+    if (step === "restart" && !result.ok && restartedNoticeFocus?.stoppedOpID === check.opID) {
+      restartedNoticeFocus = undefined;
+    }
     if (result.ok) {
       const message = step === "retry_cleanup"
         ? result.result?.state === "cleanup_unverified" ? "Highbay couldn’t verify cleanup. Run a fresh check."
@@ -240,6 +249,20 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     return true;
   }
 
+  // takeRestartedNoticeFocus reports, once, whether the running check with
+  // runningOpID replaces the stopped check this page just restarted. Discover
+  // can move the running check's panel to another slot (for example, below a
+  // newly-offered Start card), unmounting the stopped notice that Restart
+  // focused, so the controller hands focus to the new running notice.
+  function takeRestartedNoticeFocus(check: RepositoryCheck["check"], runningOpID: string): boolean {
+    if (restartedNoticeFocus === undefined || restartedNoticeFocus.check !== check ||
+      restartedNoticeFocus.stoppedOpID === runningOpID) {
+      return false;
+    }
+    restartedNoticeFocus = undefined;
+    return true;
+  }
+
   // takeCheckNoticeFocus reports, once, that the notice just appeared. The
   // action that produced it may have left the page with the focus, which the
   // notice then takes, so the next Tab reaches the step Discover shows.
@@ -256,10 +279,11 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     confirmationFor,
     confirmationSubject,
     confirmCheckStopped,
-    stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
-    restartCheck: (check: RepositoryCheck) => changeCheck("restart", check),
-    retryCleanup: (opID: string) => changeCheck("retry_cleanup", { opID, check: "baseline" }),
+    stopCheck: (check: RepositoryCheck) => changeCheck("stop", check, false),
+    restartCheck: (check: RepositoryCheck, keepFocus: boolean) => changeCheck("restart", check, keepFocus),
+    retryCleanup: (opID: string) => changeCheck("retry_cleanup", { opID, check: "baseline" }, false),
     takeRestartFocus,
+    takeRestartedNoticeFocus,
     // checkNotice reads the server's answer the page shows, if any.
     checkNotice: () => notice,
     takeCheckNoticeFocus,

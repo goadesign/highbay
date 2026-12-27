@@ -15,6 +15,10 @@ import type { ServicePlacement, StudioAgreementBlocker, StudioAgreementReadiness
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { ProgramAdoptionReview } from "./program-adoption-review";
 
+// AgreementBuildEffect names what pressing Agree does beyond saving the
+// agreement: start a new build, add to the open build, or save agreement alone.
+export type AgreementBuildEffect = "start_build" | "update_build" | "agree_only";
+
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
   reviewID?: StudioAgreementReadiness["review_id"];
@@ -28,6 +32,7 @@ export interface ProposalAgreementProps {
   pending?: "saving" | "adding";
   admission?: {
     message?: string;
+    waitMessage?: string;
     externalBranchRecovery?: boolean;
     availability: WorkspaceActionAvailability;
     retrying?: boolean;
@@ -39,7 +44,7 @@ export interface ProposalAgreementProps {
   blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement> };
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
-  updating: boolean;
+  buildEffect: AgreementBuildEffect;
   includes: readonly EarlierRequestLink[];
   coverage: {
     flows: readonly StudioFlow[];
@@ -88,7 +93,7 @@ export function pendingReviewText(
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
+    state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, launchUnavailable, launchChoices, buildEffect, includes, coverage, newServiceCode, waiting,
     holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance, request,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
@@ -178,6 +183,15 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       )}
     </div>
   );
+  const agreeLabel = buildEffect === "update_build" ? "Agree and update build"
+    : buildEffect === "agree_only" ? "Agree to design"
+    : "Agree and build";
+  const earlyTitle = buildEffect === "update_build" ? "Update the build without a completed review?"
+    : buildEffect === "agree_only" ? "Agree without a completed review?"
+    : "Start the build without a completed review?";
+  const earlyConfirmLabel = buildEffect === "update_build" ? "Update build"
+    : buildEffect === "agree_only" ? "Agree without review"
+    : "Start build";
   const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
     availability={availability} aria-describedby={describesAgree} onClick={onHold}>
     Agree for after this build
@@ -185,13 +199,12 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const preferHold = holdFirst && hold !== null;
   const agree = blocker !== undefined ? (
     <Button variant={prominent ? "primary" : "secondary"} disabled aria-describedby={blockerID}>
-      {updating ? "Agree and update build" : "Agree and build"}
+      {agreeLabel}
     </Button>
   ) : ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     availability={availability} disabled={pending === undefined && launchUnavailable} busy={pending !== undefined}
     aria-describedby={describesAgree} onClick={() => onAgree()}>
-    {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…"
-      : updating ? "Agree and update build" : "Agree and build"}
+    {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…" : agreeLabel}
   </Button> : reviewing && reviewID !== undefined ? <Button variant="secondary" availability={availability} aria-describedby={describesAgree}
     onClick={() => setControls({ ...controls, early: true, expanded: false })}>
     Agree without review
@@ -202,11 +215,12 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   if (admission !== undefined) return <div className="proposal-agreement" ref={feedback} tabIndex={-1}>
     <Alert role="status">
       <p>Your agreement is saved.</p>
-      {admission.message === undefined ? null : <p>{admission.message}</p>}
+      {admission.message === undefined ? (admission.waitMessage === undefined ? null : <p>{admission.waitMessage}</p>)
+        : <p>{admission.message}</p>}
       {admission.externalBranchRecovery ? <p><ExternalBranchRecoveryLink /></p> : null}
     </Alert>
     <div className="workspace-actions">
-      {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate} variant="primary">
+      {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate} variant={prominent ? "primary" : "accent"}>
         {admission.label}
       </WorkspaceLink> : <Button variant="primary" availability={admission.availability}
         busy={admission.retrying} busyLabel="Adding to build…" onClick={admission.onRetry}>Retry build now</Button>}
@@ -264,11 +278,11 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       </Ledger>
     )}
     <ModalDialog id="workspace-agree-early" open={earlyOpen}
-      title={updating ? "Update the build without a completed review?" : "Start the build without a completed review?"}
+      title={earlyTitle}
       availability={availability}
       onClose={closeEarlyAgreement} footer={<>
         <Button variant="secondary" availability={availability} disabled={launchUnavailable} aria-describedby={describesCoverage}
-          onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID); } }}>{updating ? "Update build" : "Start build"}</Button>
+          onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID); } }}>{earlyConfirmLabel}</Button>
         <Button variant="primary" onClick={closeEarlyAgreement}>Back to proposal</Button>
       </>}>
       <p>This accepts the proposal now. If the Skeptic reports findings later, you can read them in Validate.</p>

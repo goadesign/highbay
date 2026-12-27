@@ -70,6 +70,9 @@ func init() {
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Equal(t, "passed", view.Adoption.Baseline.State)
+	// The tests authorize no dependency check, and without an inventory only
+	// the design can show the imports, so the person's Start comes first. The
+	// step names the design run that Start also authorizes.
 	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), view.Adoption.NextAction)
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
 	require.NoError(t, err)
@@ -80,8 +83,9 @@ func init() {
 	assert.NoDirExists(t, first)
 
 	// An older server assumed the linked model was absent because diagram/
-	// did not exist. Its queued request has no
-	// permission to run the design, even after Highbay checks the old commit.
+	// did not exist. Its queued request names no checkout, so it has no
+	// permission to check dependencies or run the design, even after Highbay
+	// checks the old commit.
 	stored, found, err := cp.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -119,7 +123,7 @@ func init() {
 	// A browser disconnect does not cancel the accepted check. An
 	// uncommitted fix cannot make the existing finding disappear.
 	require.NoError(t, os.Remove(filepath.Join(repo, source)))
-	request := &genhighbay.StartSavedRepositoryBriefPayload{ChangeID: brief.ChangeID, Commit: commit}
+	request := &genhighbay.StartSavedRepositoryBriefPayload{Progress: "start", ChangeID: brief.ChangeID, Commit: commit}
 	browser, cancel := context.WithCancel(user)
 	_, err = cp.StartSavedRepositoryBrief(browser, request)
 	cancel()
@@ -159,9 +163,9 @@ func init() {
 	stored.Delivery.State = "retry"
 	require.NoError(t, cp.cards.replaceBriefManifest(stored))
 	delivery := queuedRepositoryDelivery(request.Commit, request.Service)
-	_, changed, err := cp.setSavedRepositoryScope(user, request.ChangeID, delivery, nil)
+	_, started, err := cp.setSavedRepositoryScope(user, request.ChangeID, delivery, nil)
 	require.NoError(t, err)
-	require.True(t, changed)
+	require.Equal(t, startFirstUse, started)
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)
 	cp.work.wait(checkWork)
@@ -354,6 +358,14 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	require.Equal(t, "passed", accepted.Adoption.Baseline.State)
 	_, target, err := cp.inspectAdoption(user)
 	require.NoError(t, err)
+	// The person's Start passes the dependency check before the boundary
+	// check starts.
+	checks, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	checks.Dependencies = &adoptionDependencies{
+		Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed",
+	}
+	require.NoError(t, cp.cards.saveAdoption(checks))
 	dir := filepath.Join(cp.checkWorkDir, check.OpID)
 	lock, held, err := lockCheckOperation(dir)
 	require.NoError(t, err)
@@ -426,6 +438,7 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	assert.DirExists(t, scratch)
 
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "ffb57bdd-8918-4041-8e15-8831c563671f",
 		Brief:         "Add health reports.",
 		Commit:        commit,

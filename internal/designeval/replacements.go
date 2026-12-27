@@ -76,9 +76,10 @@ func AllowsSuiteReplacement(parent *modfile.File, replacement *modfile.Replace, 
 
 // StageContractPackageInputs installs the embedded files and repository
 // packages of the authored design into the stripped parent compiled beside
-// a suite. The caller owns dir and source.
+// a suite. The caller owns dir and source and supplies the pinned design
+// entry. A manifest-only input has no design entry.
 func StageContractPackageInputs(
-	ctx context.Context, dir string, files, manifests map[string]string, source ModuleSource,
+	ctx context.Context, dir string, files, manifests map[string]string, source ModuleSource, designDir string,
 ) error {
 	mod, err := modfile.Parse("go.mod", []byte(manifests["go.mod"]), nil)
 	if err != nil {
@@ -87,10 +88,10 @@ func StageContractPackageInputs(
 	if mod.Module == nil {
 		return errors.New("contract go.mod declares no module path")
 	}
-	if err := stageRootEmbeddedFiles(ctx, dir, files, source); err != nil {
+	if err := stageRootEmbeddedFiles(ctx, dir, files, source, designDir); err != nil {
 		return err
 	}
-	_, err = stagePackageInputs(ctx, dir, mod, source, files, authoredDesignPatterns(files, "."))
+	_, err = stagePackageInputs(ctx, dir, mod, source, files, authoredDesignPatterns(files, ".", designDir))
 	return err
 }
 

@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"go/format"
@@ -100,7 +101,7 @@ func TestCommittedServicePackagesKeepThePublishedBytes(t *testing.T) {
 	// The new design replaces Orders. The pinned publication still tells
 	// Highbay who owns the repository's command.
 	contracts := map[string]string{"refunds": "example.com/orders/gen/refunds"}
-	project, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit,
+	project, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit, "design",
 		&designeval.SystemEvaluation{ServicePackages: contracts})
 	require.NoError(t, err)
 	assert.True(t, project.Managed["orders"])
@@ -211,7 +212,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 		Authored: authored, Manifests: manifests,
 	})
 	require.NoError(t, err)
-	require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", commit, evaluated))
+	require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", commit, "design", evaluated))
 	want := importguard.ServiceLocation{
 		Composition: importguard.ProjectComposition, Implementation: implementation, Command: worker,
 	}
@@ -226,7 +227,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: snapshot, Source: designeval.SourceFromRoot(root),
-	})
+	}, "design")
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(generated[importguard.InventoryPath])
 	require.NoError(t, err)
@@ -240,7 +241,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", generatedOnly, &unresolved))
+		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", generatedOnly, "design", &unresolved))
 		assert.NotContains(t, unresolved.ServiceLocations, "reports")
 		assert.Contains(t, unresolved.ServiceLocations, "ledger")
 		assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(diagnostic *genhighbay.StudioDesignDiagnostic) bool {
@@ -252,7 +253,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 	t.Run("Build rejects replacing existing services with new code", func(t *testing.T) {
 		saved := maps.Clone(authored)
 		maps.Copy(saved, manifests)
-		design, err := cp.cards.prepareDesignCommit(t.Context(), saved)
+		design, err := cp.cards.prepareDesignCommit(t.Context(), saved, "design")
 		require.NoError(t, err)
 		revision := storedRevision{
 			designCommit: design.commit,
@@ -356,7 +357,7 @@ type Service = beta.Service
 	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), repo, root)
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root,
-		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)})
+		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)}, "design")
 	require.NoError(t, err)
 	_, err = genpublish.Publish(t.Context(), root, generated)
 	require.NoError(t, err)
@@ -368,8 +369,8 @@ type Service = beta.Service
 	return repo, cp, files, manifests, project
 }
 
-// TestAdoptionSeedsTestModuleBeforeFirstBuild follows the saved browser brief
-// through the Architect's draft, Agreement, the first Build and Tester delivery.
+// TestAdoptionSeedsTestModuleBeforeFirstBuild follows a browser brief for an
+// existing Goa package through the draft, Agreement, Build and Tester delivery.
 func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	t.Parallel()
 	checkGo := newFakeCheckGo(t)
@@ -377,24 +378,46 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	require.NoError(t, err)
 
 	const modulePath = "example.com/my-service"
+	type afterInspectionKey struct{}
 	repo, cp, files, _, _ := adoptedStudioBuildProject(t, modulePath, func(opts *Options) {
 		opts.CheckHelper = checkGo.checkHelper(t)
 		opts.Verification = nil
-		opts.ObserveWorkspace = ObserveLocalWorkspace
+		opts.ObserveWorkspace = func(ctx context.Context, dir string) (WorkspaceObservation, error) {
+			observation, err := ObserveLocalWorkspace(ctx, dir)
+			if edit, ok := ctx.Value(afterInspectionKey{}).(func()); err == nil && ok {
+				edit()
+			}
+			return observation, err
+		}
 		opts.HighbayVersion = runtimeVersion
 	})
+	const entryDir = "api/public"
+	const entry = entryDir + "/design.go"
+	const assetSource = entryDir + "/asset.go"
+	const assetFile = entryDir + "/limits.txt"
+	const approvedAsset = "Approved refund limits.\n"
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, entryDir), 0o700))
+	productionBuildGit(t, repo, "mv", "--", "design/design.go", entry)
 	productionBuildGit(t, repo, "rm", "-r", "--", "eval")
-	productionBuildGit(t, repo, "commit", "-m", "Adopt the system before adding a test module")
+	writeWorkspaceFiles(t, repo, map[string]string{
+		assetSource: "package design\n\nimport _ \"embed\"\n\n//go:embed limits.txt\nvar refundLimits string\n",
+		assetFile:   approvedAsset,
+	})
+	productionBuildGit(t, repo, "add", "--", assetSource, assetFile)
+	productionBuildGit(t, repo, "commit", "-m", "Keep the public API without a test module")
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	branch := productionBuildGit(t, repo, "symbolic-ref", "--short", "HEAD")
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
 	tester := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
 
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "7d6baf82-52cf-433c-afe4-3ccc7c0562e5",
 		Brief:         "Describe where the service reports accepted pings.",
 		Attachments:   []*genhighbay.TeamMessageAttachment{},
 		Commit:        genhighbay.RepositoryCommit(base),
+		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 	})
 	require.NoError(t, err)
 	require.EventuallyWithT(t, func(probe *assert.CollectT) {
@@ -406,6 +429,18 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 
+	// A different checkout cannot supply the package to the approved Start.
+	productionBuildGit(t, repo, "switch", "-c", "move-api-after-start")
+	const movedDir = "api/moved"
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, movedDir), 0o700))
+	productionBuildGit(t, repo, "mv", "--", entry, movedDir+"/design.go")
+	productionBuildGit(t, repo, "commit", "-m", "Move the API after Start")
+	_, err = cp.RefreshStory(guide)
+	assertRefusalSays(t, err, "unprocessable",
+		"its project checks have not passed. Call get_brief for the change you are designing")
+	assert.NoDirExists(t, filepath.Join(repo, draftFolderName))
+	productionBuildGit(t, repo, "switch", branch)
+
 	const occupied = "eval/README.md"
 	writeWorkspaceFiles(t, repo, map[string]string{occupied: "This package belongs to the project."})
 	_, err = cp.UpdateDraft(guide)
@@ -416,12 +451,43 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(repo, occupied)))
 	require.NoError(t, os.Remove(filepath.Join(repo, "eval")))
 
-	draft, err := cp.UpdateDraft(guide)
+	// Working-copy changes made after readiness is read cannot enter the draft.
+	approvedGo, err := os.ReadFile(filepath.Join(repo, entry))
 	require.NoError(t, err)
+	approvedMod, err := os.ReadFile(filepath.Join(repo, "go.mod"))
+	require.NoError(t, err)
+	editedAfterInspection := false
+	capture := context.WithValue(guide, afterInspectionKey{}, func() {
+		editedAfterInspection = true
+		writeWorkspaceFiles(t, repo, map[string]string{
+			entry:     string(approvedGo) + "\nconst workingCopyOnly = true\n",
+			"go.mod":  string(approvedMod) + "\n// Local dependency changes\n",
+			assetFile: "Uncommitted refund limits.\n",
+		})
+	})
+	draft, err := cp.UpdateDraft(capture)
+	require.NoError(t, err)
+	require.True(t, editedAfterInspection, "the working files changed after Discover read the checkout")
+	draftGo, err := os.ReadFile(filepath.Join(draft.DraftFolder, entry))
+	require.NoError(t, err)
+	require.NotContains(t, string(draftGo), "workingCopyOnly")
+	draftMod, err := os.ReadFile(filepath.Join(draft.DraftFolder, "go.mod"))
+	require.NoError(t, err)
+	require.Equal(t, approvedMod, draftMod)
+	draftAsset, err := os.ReadFile(filepath.Join(draft.DraftFolder, assetFile))
+	require.NoError(t, err)
+	require.Equal(t, approvedAsset, string(draftAsset))
+	writeWorkspaceFiles(t, repo, map[string]string{
+		entry: string(approvedGo), "go.mod": string(approvedMod), assetFile: approvedAsset,
+	})
+	assert.NoFileExists(t, filepath.Join(draft.DraftFolder, "services/alpha-api/service.go"))
 	seedModule, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "go.mod"))
 	require.NoError(t, err)
 	assert.Contains(t, string(seedModule), "module "+modulePath+"/eval")
 	assert.Contains(t, string(seedModule), "github.com/goadesign/highbay "+runtimeVersion)
+	seedDesign, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "design", "design.go"))
+	require.NoError(t, err)
+	assert.Contains(t, string(seedDesign), `_ "`+modulePath+"/"+entryDir+`"`)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	const spec = "docs/design/alpha.md"
@@ -491,6 +557,13 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	startup, ok := outcome.Work.AsStartup()
 	require.True(t, ok, "Tester got %s", outcome.Work.Kind())
 	assert.Equal(t, "services/alpha-api/cmd/run", startup.Commands["alpha"])
+	_, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, entry)
+	require.NoError(t, err)
+	assert.True(t, found, "the Build base includes the selected Goa entry")
+	asset, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, assetFile)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, approvedAsset, string(asset))
 	published, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, "eval/go.mod")
 	require.NoError(t, err)
 	require.True(t, found)
@@ -589,7 +662,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, &unresolved)
+		err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, "design", &unresolved)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 		diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
@@ -614,7 +687,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
-		err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, resolved)
+		err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, "design", resolved)
 		require.NoError(t, err)
 		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
 		readiness = computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(resolved),
@@ -634,7 +707,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		err := cp.resolveProposalServices(t.Context(), repo, "", indirect, &unresolved)
+		err := cp.resolveProposalServices(t.Context(), repo, "", indirect, "design", &unresolved)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 
@@ -646,13 +719,13 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
-		err = cp.resolveProposalServices(t.Context(), repo, "", indirect, resolved)
+		err = cp.resolveProposalServices(t.Context(), repo, "", indirect, "design", resolved)
 		require.NoError(t, err)
 		assert.Equal(t, importguard.ServiceLocation{
 			Composition: importguard.ProjectComposition, Implementation: implementation, Command: "services/alpha-api/cmd/run",
 		}, resolved.ServiceLocations["alpha"])
 	})
-	err = cp.resolveProposalServices(t.Context(), repo, "", project, evaluated)
+	err = cp.resolveProposalServices(t.Context(), repo, "", project, "design", evaluated)
 	require.NoError(t, err)
 	require.Contains(t, evaluated.ServiceLocations, "alpha")
 	require.Contains(t, evaluated.ServiceLocations, "beta")
@@ -928,7 +1001,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			commit := commitStudioMutation(t, repo, project, scenario.branch, mutations)
 			unresolved := *evaluated
 			unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-			err := cp.resolveProposalServices(t.Context(), repo, "", commit, &unresolved)
+			err := cp.resolveProposalServices(t.Context(), repo, "", commit, "design", &unresolved)
 			require.NoError(t, err)
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
 			diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))

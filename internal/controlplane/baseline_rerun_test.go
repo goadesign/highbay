@@ -199,6 +199,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	require.True(t, found)
 
 	queued, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "e1319d08-e98e-4476-b6b6-857c04cbfffb", Brief: "Add a status endpoint.",
 		Attachments: []*genhighbay.TeamMessageAttachment{}, Commit: commit, Service: service,
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
@@ -250,6 +251,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	assert.Equal(t, failed, checking.Adoption.PreviousBaseline)
 	assertMigrationBriefAction(t, cp, user, draft.ChangeID, "none")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: draft.ChangeID, Commit: commit, Service: service,
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 	})
@@ -333,6 +335,7 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	}
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{BaselineTarget: target, Baseline: failed}))
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "3f1c2b8a-6d4e-4f7a-9b1c-2d3e4f5a6b7c", Commit: target.Commit,
 		Brief: "Add a report.", Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
@@ -426,7 +429,9 @@ func TestRerunKeepsOlderBaselineEvidence(t *testing.T) {
 }
 
 // TestBaselineCheckAfterRemountKeepsFailureEvidence uses the ordinary owner
-// action for a changed physical target with the same committed module.
+// action for a changed physical target with the same committed module. The
+// request's Start covers only the earlier target, so passing tests on the new
+// one start no dependency check.
 func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
 	t.Parallel()
 	commands := newFakeCheckGo(t)
@@ -533,9 +538,7 @@ func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, current, updated.BaselineTarget)
 	assert.False(t, updated.Rerun)
-	require.NotNil(t, updated.Dependencies)
-	assert.Equal(t, current, updated.Dependencies.Target)
-	assert.NotEqual(t, dep.OpID, updated.Dependencies.OpID)
+	assert.Nil(t, updated.Dependencies, "the earlier target's result is dropped and no Start authorizes a new check")
 	savedBrief, found, err := settled.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)

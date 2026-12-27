@@ -15,6 +15,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 type (
@@ -114,17 +115,28 @@ func scanServiceImports(ctx context.Context, snapshot string) (serviceImportScan
 	if err != nil {
 		return serviceImportScan{}, fmt.Errorf("read %s: %w", importguard.InventoryPath, err)
 	}
-	return checkServiceSources(ctx, snapshot, raw)
+	root, err := os.OpenRoot(snapshot)
+	if err != nil {
+		return serviceImportScan{}, err
+	}
+	entryDir, err := repoclass.GoaDesignEntryFromSource(ctx, designeval.SourceFromRoot(root))
+	if errors.Is(err, repoclass.ErrNoGoaDesignEntry) {
+		entryDir, err = repoclass.StandardDesignDir, nil
+	}
+	if err := errors.Join(err, root.Close()); err != nil {
+		return serviceImportScan{}, err
+	}
+	return checkServiceSources(ctx, snapshot, entryDir, raw)
 }
 
 // checkServiceSources applies the same rules to a published inventory and
 // one generated in private for the first design request.
-func checkServiceSources(ctx context.Context, snapshot string, raw []byte) (serviceImportScan, error) {
+func checkServiceSources(ctx context.Context, snapshot, entryDir string, raw []byte) (serviceImportScan, error) {
 	inventory, err := importguard.ParseInventory(raw)
 	if err != nil {
 		return serviceImportScan{}, err
 	}
-	findings, err := importguard.ScanServiceSources(ctx, snapshot, inventory)
+	findings, err := importguard.ScanServiceSources(ctx, snapshot, entryDir, inventory)
 	if err != nil {
 		return serviceImportScan{}, fmt.Errorf("check committed service imports: %w", err)
 	}

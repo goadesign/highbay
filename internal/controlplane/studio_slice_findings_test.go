@@ -150,7 +150,7 @@ func TestStudioSliceRefusesAgreedPackageEdits(t *testing.T) {
 	productionBuildGit(t, repo, "add", "shared/limits/limits.go")
 	productionBuildGit(t, repo, "commit", "-m", "Change a shared package")
 	shared := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	_, disallowed, _, err := testwriter.CheckSliceOwnedPaths(t.Context(), repo, "", head, shared, importguard.HighbayServiceLocation("shop"))
+	_, disallowed, _, err := testwriter.CheckSliceOwnedPaths(t.Context(), repo, "", head, shared, "design", importguard.HighbayServiceLocation("shop"))
 	require.NoError(t, err)
 	assert.Equal(t, []string{"shared/limits/limits.go"}, disallowed)
 }

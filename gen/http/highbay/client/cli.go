@@ -2410,7 +2410,7 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayStartRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"b13ddd47d77f06657c33d1184eecc60c\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"b13ddd47d77f06657c33d1184eecc60c\",\n      \"progress\": \"save\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -2439,6 +2439,9 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 		if body.ImportCheckOpID != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
+		}
+		if !(body.Progress == "save" || body.Progress == "plan" || body.Progress == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.progress", body.Progress, []any{"save", "plan", "start"}))
 		}
 		if body.Strategy != nil {
 			if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
@@ -2471,6 +2474,7 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		SubmissionKey:   body.SubmissionKey,
 		Brief:           body.Brief,
 		ImportCheckOpID: body.ImportCheckOpID,
+		Progress:        highbay.BriefProgress(body.Progress),
 		Commit:          highbay.RepositoryCommit(body.Commit),
 	}
 	if body.Strategy != nil {
@@ -2532,10 +2536,13 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 		}
 		err = json.Unmarshal([]byte(*highbayStartSavedRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"89c14c1b9f09e03c4f09a131955facba\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"strategy\": \"leave_as_is\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"89c14c1b9f09e03c4f09a131955facba\",\n      \"progress\": \"start\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"strategy\": \"leave_as_is\"\n   }'")
 		}
 		if body.ImportCheckOpID != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
+		}
+		if !(body.Progress == "plan" || body.Progress == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.progress", body.Progress, []any{"plan", "start"}))
 		}
 		if body.Strategy != nil {
 			if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
@@ -2579,6 +2586,7 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 	}
 	v := &highbay.StartSavedRepositoryBriefPayload{
 		ImportCheckOpID: body.ImportCheckOpID,
+		Progress:        highbay.BriefProgress(body.Progress),
 		Commit:          highbay.RepositoryCommit(body.Commit),
 	}
 	if body.Strategy != nil {

@@ -151,7 +151,7 @@ func (c *ControlPlane) acceptStandaloneMigration(
 	if inspectErr != nil {
 		return nil, false, inspectErr
 	}
-	if _, err := c.admitRepositoryBrief(ctx, inspection, target, delivery, p.ImportCheckOpID); err != nil {
+	if _, err := c.admitRepositoryBrief(ctx, inspection, target, changeID, delivery, p.ImportCheckOpID); err != nil {
 		return nil, false, err
 	}
 	if delivery.Migration == nil {

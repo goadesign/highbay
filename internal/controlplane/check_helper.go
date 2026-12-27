@@ -95,6 +95,8 @@ type (
 		// StudioBaseGoMod carries the immutable go.mod bytes from the Studio
 		// build's active base generation commit.
 		StudioBaseGoMod []byte `json:"studio_base_go_mod,omitempty"`
+		// StudioEntryDir names the Goa package from the same base generation.
+		StudioEntryDir string `json:"studio_entry_dir,omitempty"`
 		// StudioBaseModules names nested modules already present at the base.
 		StudioBaseModules []string `json:"studio_base_modules,omitempty"`
 		// StudioReplacementPackages names changed packages tested from the root.
@@ -429,6 +431,7 @@ func openCheckHelperOperation(spec checkHelperSpec) (*checkOperation, *os.File, 
 		sliceServiceKey:           spec.SliceServiceKey,
 		studioImportInventory:     inventory,
 		studioBaseGoMod:           spec.StudioBaseGoMod,
+		studioEntryDir:            spec.StudioEntryDir,
 		studioBaseModules:         spec.StudioBaseModules,
 		studioReplacementPackages: spec.StudioReplacementPackages,
 		studioKnownImports:        spec.StudioKnownImports,
@@ -688,6 +691,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	}
 	if sliceSnap != nil {
 		spec.StudioBaseGoMod = sliceSnap.baseGoMod
+		spec.StudioEntryDir = sliceSnap.entryDir
 		spec.StudioBaseModules = sliceSnap.baseModules
 		spec.StudioReplacementPackages = sliceSnap.replacementPackages
 		spec.StudioPathRefusal = sliceSnap.pathRefusal
@@ -959,6 +963,8 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
 	case s.SliceServiceKey != "" && len(s.StudioImportInventory) == 0:
 		return errors.New("Studio slice check helper requires the base import inventory")
+	case s.Tool == checkToolProject && s.SliceServiceKey != "" && s.StudioEntryDir == "":
+		return errors.New("Studio slice check helper requires the base Goa entry")
 	case s.SliceServiceKey == "" && len(s.StudioKnownImports) > 0:
 		return errors.New("approved service imports apply only to a Studio slice check")
 	case s.Tool == checkToolProject && s.SliceServiceKey != "" && len(s.StudioBaseGoMod) == 0:

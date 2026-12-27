@@ -70,6 +70,18 @@ expect(discard() !== undefined && page.$(".repair-discard-notice") === null,
 await control(origin, "hold", { key });
 discard().click();
 await control(origin, "wait-held", { key });
+let recoveryOverlap = false;
+const observeOverlap = (tab) => {
+  const host = tab.$("#highbay-workspace-root");
+  const observer = new tab.win.MutationObserver(() => {
+    const replaced = tab.text(".recovery-banner strong") === "The project folder changed";
+    const reconnecting = tab.$$(".recovery-banner").some((banner) => !banner.hidden && banner.textContent.includes("Reconnecting"));
+    if (replaced && reconnecting) recoveryOverlap = true;
+  });
+  observer.observe(host, { childList: true, subtree: true, attributes: true });
+  return observer;
+};
+const overlapObserver = observeOverlap(page);
 await control(origin, "act", { key: "replace-checkout" });
 await control(origin, "release", { key });
 await until(() => page.sent("POST", input.discard).some((request) => request.status === 200),
@@ -83,6 +95,8 @@ const checkRecovery = async (tab) => {
     "the old server appeared to be reconnecting");
 };
 await checkRecovery(page);
+overlapObserver.disconnect();
+expect(!recoveryOverlap, "the replaced-folder notice overlapped with the reconnecting banner");
 await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
   "the old page did not show exactly one saved recovery notice after its refresh failed");
 expect(discard() === undefined, "the old page still shows a discard action for the completed repair");

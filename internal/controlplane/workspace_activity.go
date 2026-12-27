@@ -26,9 +26,10 @@ var activitySubjectOrder = map[genhighbay.WorkspaceActivitySubjectKind]int{
 
 // selectWorkspaceActivity relates live role work to its exact saved subject.
 // New reports do not move their subject or change team order within it.
-// slotCheck is the first-use check holding the slot, from adoptionVersion's
-// read (slotCheckActivity), or nil for none; the project's initialization
-// comes first.
+// slotCheck is the repository check holding the slot, from adoptionVersion's
+// read (slotCheckActivity): a first-use check, or after the first merge a
+// check of a pending migration's recovery. It is nil for none; the
+// project's initialization comes first.
 func selectWorkspaceActivity(
 	state *projectChanges, slotCheck *genhighbay.RepositoryCheckActivity,
 ) []*genhighbay.WorkspaceActivity {

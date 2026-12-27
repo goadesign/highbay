@@ -38,10 +38,25 @@ type (
 	// nil once the workspace has an established design.
 	adoptionReading struct {
 		adoption *genhighbay.WorkspaceAdoption
+		// checkout is the inspected folder, module, class and commit the
+		// reading describes, compared with a request's Start by authorizedOn.
+		// It is zero when the adoption is nil.
+		checkout adoptionTarget
+		// inspection is the repository inspection of checkout, kept so a
+		// later step can derive readiness for that same checkout again
+		// under the card lock (admitFirstUseBuild).
+		inspection repoclass.Inspection
+		// migration is the active migration, whose framed request holds the
+		// person's Start migration (authorizedOn). Zero when there is none.
+		migration migrationAuthorization
 		// stop is the owner's stop of a check on the reading's checkout, from
 		// the same saved state, or nil. Discover shows a project blocker in
 		// place of its restart, so the next action alone can hide it.
 		stop *stoppedCheck
+		// established reports that the project left first use
+		// (firstUseEnded), so adoption is nil: a request saved or planned
+		// before then starts as an established request (startsEstablished).
+		established bool
 	}
 
 	// adoptionTarget is the immutable module a baseline check applies to.
@@ -263,55 +278,6 @@ func (c *ControlPlane) requireCurrentAdoption(ctx context.Context, target adopti
 	return nil
 }
 
-// workspaceHasDesign checks for a published starter or a saved evaluated
-// design. Callers hold the workspace and card locks.
-func (c *ControlPlane) workspaceHasDesign() (bool, error) {
-	_, initialized, err := c.readWorkspaceRecord()
-	if err != nil || initialized {
-		return initialized, err
-	}
-	records, _, err := c.cards.scan()
-	return hasSavedWorkspaceDesign(records), err
-}
-
-// requirePendingAdoption keeps first-use mutations out of established projects.
-// Callers hold both the workspace and card locks.
-func (c *ControlPlane) requirePendingAdoption() error {
-	established, err := c.workspaceHasDesign()
-	if err != nil {
-		return err
-	}
-	if established {
-		return genhighbay.MakeUnprocessable(errors.New("this workspace already has a Highbay design"))
-	}
-	return nil
-}
-
-// readWorkspaceAdoption returns first-use readiness and the selected baseline outcome.
-func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	insp, target, err := c.inspectFirstUseRepository(ctx)
-	if err != nil {
-		return nil, err
-	}
-	reading, err := c.inspectedWorkspaceAdoption(insp, target)
-	return reading.adoption, err
-}
-
-// inspectFirstUseRepository reads the checkout before the caller locks the
-// saved checks and requests. An established workspace needs no inspection.
-// The caller holds the workspace read lock across inspection and use.
-func (c *ControlPlane) inspectFirstUseRepository(ctx context.Context) (repoclass.Inspection, adoptionTarget, error) {
-	c.mu.RLock()
-	established, err := c.workspaceHasDesign()
-	c.mu.RUnlock()
-	if err != nil || established {
-		return repoclass.Inspection{}, adoptionTarget{}, err
-	}
-	return c.inspectAdoption(ctx)
-}
-
 // inspectedWorkspaceAdoption returns first-use readiness for an inspection the
 // caller already holds. A new repository request's reply uses the inspection
 // that admitted it. The caller holds the workspace lock across both steps.
@@ -324,8 +290,8 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 }
 
 // currentInspectedAdoption derives readiness from the saved checks, the check
-// slot and the owner's import choice together. The Architect reads this under
-// the same card lock that records its next step and any notice it is owed.
+// slot, the owner's import choice and the active migration together, under the
+// card lock that records the Architect's next step and any notice it is owed.
 func (c *ControlPlane) currentInspectedAdoption(
 	insp repoclass.Inspection, target adoptionTarget,
 ) (adoptionReading, error) {
@@ -336,11 +302,14 @@ func (c *ControlPlane) currentInspectedAdoption(
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)}
+	reading := adoptionReading{
+		adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline), checkout: target, inspection: insp,
+	}
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped {
 		reading.stop = &entry
 	}
-	return reading, nil
+	reading.migration, err = c.loadActiveMigration()
+	return reading, err
 }
 
 // checkSlotTarget names the checkout of the first-use check whose operation
@@ -520,17 +489,20 @@ func (c *ControlPlane) designReadiness(
 		}
 		return state, nil
 	}
-	if result == nil || result.State != "passed" {
+	checked := result != nil && result.State == "passed"
+	if !checked {
 		switch {
 		case result != nil && result.State == "update":
 			state.Repository.DependencyFloorBlock = result.Block
 			state.NextAction = "prepare_dependency_update"
+			return state, nil
 		case result != nil && result.retriedByPerson():
 			message := result.failureMessage()
 			state.DependencyCheck = &genhighbay.DependencyCheck{
 				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &message,
 			}
 			state.NextAction = "retry_design_dependencies"
+			return state, nil
 		case result != nil && (result.State == "missing_manifest" || result.State == "unreadable_manifest"):
 			finding := repoclass.ReadinessFinding{
 				Code: "dependency_resolution", Severity: repoclass.SeverityBlocker,
@@ -545,23 +517,52 @@ func (c *ControlPlane) designReadiness(
 			state.Repository.Findings = append(state.Repository.Findings, repositoryFindingOverview(insp, target, finding))
 			state.NextAction = "resolve_findings"
 			return state, &finding
-		case result != nil && result.State == "checking",
-			state.NextAction == "send_request", state.NextAction == "review_service_imports":
-			state.NextAction = "check_design_dependencies"
 		}
-		return state, nil
+	}
+	if result != nil && result.State == "checking" && active != savedCheckUnread {
+		// A server stop ended the check a Start began before it saved a
+		// result. Its own operation does not hold the slot (returned above),
+		// and the server has read the saved check, so none of its commands
+		// runs. It is neither a failure nor the owner's stop: the next Start
+		// runs it again.
+		state.DependencyCheck = &genhighbay.DependencyCheck{
+			OpID: result.OpID, Commit: target.Commit, State: "interrupted",
+		}
+	}
+	if checked && state.NextAction == "review_service_imports" {
+		// Each Start from the review checks dependencies first when they
+		// have no result. Reporting the passed check lets each Start say
+		// that it runs nothing before design.
+		state.DependencyCheck = &genhighbay.DependencyCheck{
+			OpID: result.OpID, Commit: target.Commit, State: "passed",
+		}
 	}
 	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {
+		// The tests passed, but the modular services have no committed
+		// inventory, so a Start runs the design to find them, after the
+		// dependency check when that has no result yet. This one decision
+		// names the step either way, before the person consents.
 		switch {
-		case saved.Baseline.OpID == active:
+		case checked && saved.Baseline.OpID == active:
 			state.NextAction = "checking_service_imports"
 		case saved.ImportCheckFailure != nil:
+			// A Start clears the failed run and runs the design again
+			// (clearDesignCheckFailure).
 			state.NextAction = "retry_service_imports"
 			state.ImportCheckFailure = saved.ImportCheckFailure
 		default:
 			state.NextAction = "prepare_service_imports"
 		}
+		return state, nil
 	}
+	if !checked && (result != nil && result.State == "checking" || state.NextAction == "send_request") {
+		// The dependency check comes next: the tests passed, or a server stop
+		// interrupted the check a Start began before it saved a result.
+		state.NextAction = "check_design_dependencies"
+	}
+	// A review without a dependency result stays: its findings come from the
+	// passing baseline's scan of the committed service inventory, which runs
+	// no design code.
 	return state, nil
 }
 
@@ -761,22 +762,6 @@ func (c *ControlPlane) workspaceAdoption(
 		}
 	}
 	return state
-}
-
-// requireAdoptionReady holds design work until the currently bound repository
-// is ready. Saving or reading the user's words remains available during setup.
-func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
-	state, err := c.readWorkspaceAdoption(ctx)
-	if errors.Is(err, errCardsClosed) {
-		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
-	}
-	if err != nil {
-		return err
-	}
-	if adoptionReady(state) {
-		return nil
-	}
-	return adoptionNotReady()
 }
 
 // adoptionNotReady tells callers where the project owner can finish setup.

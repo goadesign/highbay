@@ -2,6 +2,7 @@
   display: grid;
   gap: var(--s4);
   min-inline-size: 0;
+  scroll-margin-top: calc(var(--topbar-h, 56px) + var(--s4));
 }
 
 .discover-repository {
@@ -113,11 +114,62 @@
   overflow-wrap: anywhere;
 }
 
+.discover-evidence {
+  display: grid;
+  gap: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--s4);
+  margin-block: var(--s3) var(--s4);
+  background: var(--surface);
+}
+
+.discover-evidence > .adoption-boundary-review {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.boundary-review-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.boundary-findings-more {
+  display: flex;
+  align-items: center;
+}
+
 .discover-preview {
+  display: grid;
+  gap: var(--s4);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   padding: var(--s4);
   margin-block-start: var(--s3);
+}
+
+.discover-preview > .adoption-boundary-review {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.discover-preview-scope {
+  display: grid;
+  gap: var(--s3);
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--border);
+}
+
+.discover-preview-scope p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
 }
 
 /* Start gives up its emphasis while the check card below offers the
@@ -158,6 +210,11 @@
 }
 
 @media (max-width: 660px) {
+  .discover-opening { gap: var(--s3); }
+  .discover-repository { padding-block-end: var(--s2); }
+  .discover-evidence { padding: var(--s3); margin-block: var(--s2) var(--s3); }
+  .discover-evidence > .adoption-boundary-review { gap: var(--s2); }
+  .discover-evidence .adoption-actions > .ui-button { padding-inline: var(--s3); }
   .discover-goals { grid-template-columns: minmax(0, 1fr); }
-  .discover-goals > .ui-button { padding: var(--s4); }
+  .discover-goals > .ui-button { padding: var(--s3) var(--s4); }
 }

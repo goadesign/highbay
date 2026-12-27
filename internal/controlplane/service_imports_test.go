@@ -98,7 +98,8 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{design: draftText})
 
 	// A remount can leave an earlier design target without a verified volume.
-	// The new baseline authorizes only the directory and commit bound by the server.
+	// The new baseline authorizes only the directory and commit bound by the
+	// server, so the renewed choice saves that folder for the request.
 	record, found, err := cp.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -119,6 +120,21 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	require.Equal(t, rerun.OpID, view.Adoption.Baseline.OpID)
 	require.Equal(t, "passed", view.Adoption.Baseline.State)
 	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), view.Adoption.NextAction)
+	// The dependencies passed on this commit, so the review's Starts run no
+	// dependency check.
+	assert.Equal(t, &genhighbay.DependencyCheck{
+		OpID: saved.Dependencies.OpID, Commit: target.Commit, State: "passed",
+	}, view.Adoption.DependencyCheck)
+	// Without a dependency result, the same review reports no check, and each
+	// of its Starts runs one.
+	unchecked, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	unchecked.Dependencies = nil
+	insp, _, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	review := cp.adoptionForDesign(insp, target, unchecked, "")
+	assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), review.NextAction)
+	assert.Nil(t, review.DependencyCheck)
 	require.NotNil(t, view.Adoption.ServiceImports)
 	require.Greater(t, view.Adoption.ServiceImports.Total, priorImports.Total)
 	assertMigrationBriefAction(t, cp, user, brief.ChangeID, "start")
@@ -126,6 +142,7 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 
 	choose := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		ChangeID: brief.ChangeID, Commit: target.Commit, Service: request.Service, Strategy: request.Strategy,
 	}
 	_, err = cp.StartSavedRepositoryBrief(user, choose)
@@ -148,7 +165,7 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, rerun.OpID, approved.Delivery.ImportCheck)
-	assert.Equal(t, &oldTarget, approved.Delivery.DesignTarget)
+	assert.Equal(t, &target, approved.Delivery.DesignTarget)
 	assert.Equal(t, genhighbay.BriefAction("none"), continued.Action)
 	_, err = cp.StartSavedRepositoryBrief(user, choose)
 	require.NoError(t, err, "replaying the same accepted decision is safe")
@@ -244,6 +261,7 @@ func TestPublishedStaticImportScanNotifiesSavedRequest(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	brief.Delivery = queuedRepositoryDelivery(pass.target.Commit, genhighbay.AdoptionService{})
+	brief.Delivery.DesignTarget = &pass.target
 	require.NoError(t, cp.cards.replaceBriefManifest(brief))
 	cp.mu.Unlock()
 	team := pass.opts.Team.Service.(*teamServiceFixture)
@@ -319,7 +337,7 @@ func TestReviewedDesignIssuesReadTheReviewedCommit(t *testing.T) {
 
 	inventory, err := importguard.ParseInventory([]byte(inventoryJSON))
 	require.NoError(t, err)
-	findings, err := importguard.ScanServiceSources(t.Context(), filepath.Join(repo, "backend"), inventory)
+	findings, err := importguard.ScanServiceSources(t.Context(), filepath.Join(repo, "backend"), "design", inventory)
 	require.NoError(t, err)
 	_, unmatched := importguard.PartitionSourceFindings(findings, issues)
 	require.Len(t, unmatched, 1)

@@ -207,8 +207,9 @@ export interface BriefCorrectionSubject {
 export interface BriefDelivery {
   commit: string;
   kept_service_imports?: number;
+  planning: boolean;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-  state: "queued" | "sending" | "sent" | "retry";
+  state: "saved" | "queued" | "sending" | "sent" | "retry";
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
 
@@ -228,6 +229,7 @@ export interface BriefOutcomeNumber {
 
 export interface BriefOutcomes {
   direction: BriefDesignDirection;
+  planned_commit?: string;
   revision: number;
 }
 
@@ -535,7 +537,7 @@ export interface DependencyCheck {
   commit: string;
   message?: string;
   op_id: string;
-  state: "running" | "stopping" | "stopped" | "failed" | "passed";
+  state: "running" | "stopping" | "stopped" | "failed" | "passed" | "interrupted";
 }
 
 export interface DependencyFloorBlock {
@@ -1201,8 +1203,10 @@ export interface RepositoryMigration {
   feature_commit?: string;
   migration_change_id: string;
   migration_commit?: string;
+  module_path: string;
+  recovery?: WorkspaceAdoption;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "module_changed" | "ready" | "stopped";
   target_branch: string;
 }
 
@@ -1324,6 +1328,13 @@ export interface SavedAgentChoice {
   thinking?: string;
 }
 
+export interface SavedScopeRecheck {
+  commit: string;
+  service: ({ "type": "keep"; "value": SavedServiceApplies } | { "type": "omit"; "value": ServingEntrypointFound } | { "type": "choose"; "value": ServiceChoiceRequired });
+}
+
+export type SavedServiceApplies = Record<string, never>;
+
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
   context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef } | { "type": "verification_failure"; "value": VerificationFailureReply });
@@ -1341,6 +1352,10 @@ export interface ServerError {
   name: string;
   temporary: boolean;
   timeout: boolean;
+}
+
+export interface ServiceChoiceRequired {
+  main_packages: string[];
 }
 
 export interface ServiceCommitFile {
@@ -1453,6 +1468,8 @@ export interface ServiceStartupStatus {
   progress: ({ "state": "preparing" } | { "proposal": ServiceStartupReview; "state": "first_review" } | { "previous": ServiceStartupReview; "previous_approved_at": string; "proposal": ServiceStartupReview; "state": "update_review" } | { "approved_at": string; "review": ServiceStartupReview; "state": "approved" });
 }
 
+export type ServingEntrypointFound = Record<string, never>;
+
 export interface SetAsideChangeRequestBody {
   agreement: BuildAgreement;
   from: ({ "kind": "waiting" } | { "kind": "current_target"; "target_id": string });
@@ -1504,6 +1521,7 @@ export interface StartRepositoryBriefRequestBody {
   brief: string;
   commit: string;
   import_check_op_id?: string;
+  progress: "save" | "plan" | "start";
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
@@ -1521,6 +1539,7 @@ export interface StartRepositoryMigrationRequestBody {
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
   import_check_op_id?: string;
+  progress: "plan" | "start";
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
@@ -1962,7 +1981,7 @@ export interface StudioSnapshot {
   proposal_view_key?: string;
   pulse_pools: StudioPulsePool[];
   pulse_streams: StudioPulseStream[];
-  refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
+  refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed" | "awaiting_start";
   repository_document_commit?: string;
   repository_documents?: RepositoryDocumentCatalog;
   request_revision?: string;
@@ -2045,7 +2064,7 @@ export interface SubmitDesignUpdateRequestBody {
 }
 
 export interface SubmittedBrief {
-  action: "start" | "continue" | "retry" | "none";
+  action: "start" | "plan" | "continue" | "retry" | "none";
   architect_read_at?: string;
   attachments: BriefAttachmentInfo[];
   brief: string;
@@ -2053,6 +2072,8 @@ export interface SubmittedBrief {
   delivery?: BriefDelivery;
   feedback?: BriefFeedback;
   outcomes?: BriefOutcomes;
+  scope_recheck?: SavedScopeRecheck;
+  state: "brief_saved" | "reading" | "recheck" | "proposal";
   submitted_at: string;
 }
 
@@ -2604,13 +2625,13 @@ export interface WorkspaceAttention {
 }
 
 export interface WorkspaceChange {
-  action?: "start" | "continue" | "retry" | "none";
+  action?: "start" | "plan" | "continue" | "retry" | "none";
   change_id: string;
   deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
   request_revision?: string;
   review_recovery?: ReviewRecovery;
-  state: "brief_saved" | "reading" | "proposal";
+  state: "brief_saved" | "reading" | "recheck" | "proposal";
   summary: string;
 }
 
@@ -5679,6 +5700,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "state",
+      "planning",
       "commit"
     ],
     "properties": {
@@ -5688,6 +5710,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kept_service_imports": {
         "type": "integer",
         "minimum": 1
+      },
+      "planning": {
+        "type": "boolean"
       },
       "service": {
         "type": "object",
@@ -5735,6 +5760,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "state": {
         "type": "string",
         "enum": [
+          "saved",
           "queued",
           "sending",
           "sent",
@@ -5814,6 +5840,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "direction": {
         "$ref": "#/$defs/BriefDesignDirection"
+      },
+      "planned_commit": {
+        "type": "string"
       },
       "revision": {
         "type": "integer",
@@ -8031,7 +8060,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "stopping",
           "stopped",
           "failed",
-          "passed"
+          "passed",
+          "interrupted"
         ]
       }
     },
@@ -12135,6 +12165,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "migration_change_id",
       "starting_commit",
       "target_branch",
+      "module_path",
       "checkout_commit",
       "state",
       "can_stop"
@@ -12161,6 +12192,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "migration_commit": {
         "type": "string"
       },
+      "module_path": {
+        "type": "string"
+      },
+      "recovery": {
+        "$ref": "#/$defs/WorkspaceAdoption"
+      },
       "starting_commit": {
         "type": "string"
       },
@@ -12178,6 +12215,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "cleanup",
           "checkout_changed",
           "original_folder_required",
+          "module_changed",
           "ready",
           "stopped"
         ]
@@ -12789,6 +12827,85 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SavedScopeRecheck": {
+    "type": "object",
+    "required": [
+      "commit",
+      "service"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "service": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "keep"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/SavedServiceApplies"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omit"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServingEntrypointFound"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "choose"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServiceChoiceRequired"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "SavedServiceApplies": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "SendTeamMessagePayload": {
     "type": "object",
     "required": [
@@ -12994,6 +13111,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "timeout": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceChoiceRequired": {
+    "type": "object",
+    "required": [
+      "main_packages"
+    ],
+    "properties": {
+      "main_packages": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "additionalProperties": false
@@ -13671,6 +13803,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ServingEntrypointFound": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "SetAsideChangeRequestBody": {
     "type": "object",
     "required": [
@@ -13877,6 +14013,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "submission_key",
       "brief",
       "attachments",
+      "progress",
       "commit"
     ],
     "properties": {
@@ -13897,6 +14034,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "import_check_op_id": {
         "type": "string"
+      },
+      "progress": {
+        "type": "string",
+        "enum": [
+          "save",
+          "plan",
+          "start"
+        ]
       },
       "service": {
         "type": "object",
@@ -14029,6 +14174,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "StartSavedRepositoryBriefRequestBody": {
     "type": "object",
     "required": [
+      "progress",
       "commit"
     ],
     "properties": {
@@ -14037,6 +14183,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "import_check_op_id": {
         "type": "string"
+      },
+      "progress": {
+        "type": "string",
+        "enum": [
+          "plan",
+          "start"
+        ]
       },
       "service": {
         "type": "object",
@@ -16076,7 +16229,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "running",
           "succeeded",
           "succeeded_with_diagnostics",
-          "failed"
+          "failed",
+          "awaiting_start"
         ]
       },
       "repository_document_commit": {
@@ -16482,6 +16636,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "brief",
       "attachments",
       "submitted_at",
+      "state",
       "action"
     ],
     "properties": {
@@ -16489,6 +16644,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "plan",
           "continue",
           "retry",
           "none"
@@ -16518,6 +16674,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "outcomes": {
         "$ref": "#/$defs/BriefOutcomes"
+      },
+      "scope_recheck": {
+        "$ref": "#/$defs/SavedScopeRecheck"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "brief_saved",
+          "reading",
+          "recheck",
+          "proposal"
+        ]
       },
       "submitted_at": {
         "type": "string",
@@ -20353,6 +20521,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "plan",
           "continue",
           "retry",
           "none"
@@ -20378,6 +20547,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "brief_saved",
           "reading",
+          "recheck",
           "proposal"
         ]
       },

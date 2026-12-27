@@ -32,8 +32,8 @@ import (
 // for the first commit, unsent. It returns to the first commit. Its Restart
 // reaches the server after another tab restarted the tests, and a stop is
 // shown while the server ends the download. A last Stop reaches the server
-// after the restarted tests passed. The saved request reaches the Architect
-// once, when those tests pass.
+// after the restarted tests passed. The saved request stays saved until the
+// person starts it, and then reaches the Architect once.
 func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -117,18 +117,15 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	}
 	// savedRequest reads the change ID and delivery of the one request the
 	// page saved.
-	savedRequest := func() (string, *briefDelivery) {
+	savedRequest := func() (briefRecord, bool) {
 		cp.mu.RLock()
 		defer cp.mu.RUnlock()
 		entries, err := os.ReadDir(filepath.Join(cp.cards.dir, briefsDirectory))
 		if !assert.NoError(t, err) || !assert.Len(t, entries, 1) {
-			return "", nil
+			return briefRecord{}, false
 		}
 		brief, found, err := cp.cards.loadBriefDirectory(entries[0].Name())
-		if !assert.NoError(t, err) || !assert.True(t, found) || !assert.NotNil(t, brief.Delivery) {
-			return "", nil
-		}
-		return brief.ChangeID, brief.Delivery
+		return brief, assert.NoError(t, err) && assert.True(t, found)
 	}
 	// wakes counts the Architect notices for change and fails on any other.
 	wakes := func(change string) int {
@@ -212,19 +209,20 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 		defer cp.mu.RUnlock()
 		assert.Empty(t, cp.activeAdoptionBaseline, "the stopped commit started no check")
 	})
-	// The one request the page saved waits on the stopped commit with the
-	// default strategy, and neither starts a check nor wakes the Architect.
+	// The one request the page saved keeps the stopped commit and the default
+	// strategy without authorizing anything: it neither starts a check nor
+	// wakes the Architect, even once the restarted tests pass.
 	ps.act("check-saved-request", func() {
-		change, delivery := savedRequest()
-		if delivery == nil {
+		brief, found := savedRequest()
+		if !found || !assert.True(t, brief.savedOnly(), "the page saved the request without starting it") {
 			return
 		}
-		assert.Equal(t, first, delivery.Commit)
-		assert.Equal(t, "queued", delivery.State)
-		if assert.NotNil(t, delivery.Strategy) {
-			assert.Equal(t, genhighbay.RepositoryStrategy("adopt_with_request"), *delivery.Strategy)
+		scope := brief.OriginalSubmission.Scope
+		assert.Equal(t, first, scope.Commit)
+		if assert.NotNil(t, scope.Strategy) {
+			assert.Equal(t, genhighbay.RepositoryStrategy("adopt_with_request"), *scope.Strategy)
 		}
-		assert.Zero(t, wakes(change), "saving wakes no Architect")
+		assert.Zero(t, wakes(brief.ChangeID), "saving wakes no Architect")
 		cp.mu.RLock()
 		defer cp.mu.RUnlock()
 		assert.Empty(t, cp.activeAdoptionBaseline, "saving starts no check")
@@ -269,8 +267,8 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	// The download ends and the restarted tests pass. The saved request has
 	// waited through every stop and restart.
 	ps.act("pass-download", func() {
-		change, _ := savedRequest()
-		assert.Zero(t, wakes(change), "the request waits until the restarted tests pass")
+		brief, _ := savedRequest()
+		assert.Zero(t, wakes(brief.ChangeID), "the saved request waited through every stop and restart")
 		hold.Store(false)
 		close(passed)
 	})
@@ -285,13 +283,15 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 		}
 	})
 	ps.act("release-stop", release)
+	// The person's Start sends the request to the Architect once. Start answers
+	// once the delivery is saved and sends the notice as background work.
 	ps.act("check-delivered", func() {
-		change, delivery := savedRequest()
-		if delivery == nil {
+		brief, found := savedRequest()
+		if !found || !assert.NotNil(t, brief.Delivery, "the person's start authorized the request") {
 			return
 		}
-		assert.NotEqual(t, "queued", delivery.State, "the request left the queue")
-		assert.Equal(t, 1, wakes(change), "the request reaches the Architect once, when the restarted tests pass")
+		assert.Equal(t, "sent", brief.Delivery.State, "the page showed the request as sent")
+		assert.Equal(t, 1, wakes(brief.ChangeID), "the request reaches the Architect once, after the person starts it")
 	})
 
 	devtools, stop := startMilestoneBrowser(t)

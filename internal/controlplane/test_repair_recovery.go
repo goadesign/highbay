@@ -8,8 +8,10 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
-// resumeFirstUseWork recovers the accepted operations that can run before a
-// workspace has its first design. It runs after check and team configuration.
+// resumeFirstUseWork recovers the accepted operations of a project's setup:
+// those of its first use, and after a landing those of a migration whose
+// checks still run (migrationRecovery). It runs after check and team
+// configuration on every start.
 // The saved dependency check comes first: while its Go commands may still
 // run, it holds the slot every other check needs. A baseline verdict waiting
 // for its files then settles before the saved requests read it. When the saved adoption

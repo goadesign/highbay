@@ -154,7 +154,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
-	Description("The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit's dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout. retry_check_cleanup: the baseline is cleanup_pending; retry_check_cleanup confirms its files were removed, and rerun_baseline_check replaces it with a fresh check. rerun_baseline: the baseline is cleanup_unverified; only rerun_baseline_check replaces it with a fresh check. A saved request on the checkout waits in both and starts no check.")
+	Description("The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit's dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout. retry_check_cleanup: the baseline is cleanup_pending; retry_check_cleanup confirms its files were removed, and rerun_baseline_check replaces it with a fresh check. rerun_baseline: the baseline is cleanup_unverified; only rerun_baseline_check replaces it with a fresh check. A saved request on the checkout waits in both and starts no check. send_request: no step of these checks remains, and the step of the request that owns this reading comes next: in Discover's reading during first use, sending a request; in a migration's recovery, the step the migration's state names.")
 	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
 		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check",
 		"retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
@@ -299,12 +299,12 @@ var ServiceImportFile = Type("ServiceImportFile", func() {
 // dependencies.
 var DependencyCheck = Type("DependencyCheck", func() {
 	Description("Highbay asks Go to select the dependencies of the committed module before design. On first use Go downloads the modules it needs, which can take a long time: the check runs until Go finishes or the owner stops it. Every saved request on this commit waits for it.")
-	Attribute("op_id", String, "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.", func() {
+	Attribute("op_id", String, "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped. An interrupted check takes neither: a Start runs it again.", func() {
 		Pattern("^[0-9a-f]{32}$")
 	})
 	Attribute("commit", RepositoryCommit, "Exact commit whose dependencies Go selects.")
-	Attribute("state", String, "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.", func() {
-		Enum("running", "stopping", "stopped", "failed", "passed")
+	Attribute("state", String, "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means Go selected this commit's dependencies, so no Start runs the check again: while the action is checking_design_dependencies, the next check is starting with them. Interrupted means a server stop ended the check a Start began before it saved a result, and none of its commands still runs: it is neither a failure nor the owner's stop, and the next Start runs it again before any check this commit still needs.", func() {
+		Enum("running", "stopping", "stopped", "failed", "passed", "interrupted")
 	})
 	Attribute("message", String, "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.", func() {
 		MinLength(1)
@@ -381,12 +381,13 @@ var RepositoryCheckWait = Type("RepositoryCheckWait", func() {
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
-	Description("The repository inspection and baseline evidence before the project's first design.")
+	Description("The repository inspection and check evidence of the current checkout: the project's setup during first use, until a change lands, " +
+		"and afterwards the checks of a migration the first merge left pending (RepositoryMigration.recovery).")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
 	Attribute("running_check", RunningRepositoryCheck, "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result, and when the owner stopped it while Highbay retries saving its result.")
 	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
-	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.")
+	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, when a stopped dependency check needs restart_check, including while its restart must wait, whenever the check is interrupted, and while the owner reviews service imports once it passed.")
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")
 	Attribute("service_imports", ServiceImportReview, "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.")
 	Attribute("unconfirmed_check", UnconfirmedCheck, "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.")
@@ -422,6 +423,26 @@ var InitializeProject = Type("InitializeProject", func() {
 	Description("The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.")
 })
 
+// StartRequest names the person's own step on a saved request no Start
+// covers yet, such as one the Architect began from a coding session.
+var StartRequest = Type("StartRequest", func() {
+	Description("The person starts this saved request in Highbay with Start designing, or with Plan change while " +
+		"its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts " +
+		"nothing for it before that.")
+})
+
+// RequestPlan is the person's plan for a saved request: the Architect records
+// the request's scope and outcomes on the planned commit, and design waits
+// for the person's Start.
+var RequestPlan = Type("RequestPlan", func() {
+	Description("The person let the Architect plan this request without starting design. Read the submitted words " +
+		"and files, then record the scope and outcomes for this commit with record_brief_outcomes. Design waits for " +
+		"the person's Start.")
+	Attribute("commit", RepositoryCommit, "The commit the person planned the request on. record_brief_outcomes "+
+		"records the scope and outcomes for it.")
+	Required("commit")
+})
+
 // BriefWorkspaceAction carries a workspace step into a brief result unchanged.
 var BriefWorkspaceAction = Type("BriefWorkspaceAction", func() {
 	Description("The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.")
@@ -429,10 +450,48 @@ var BriefWorkspaceAction = Type("BriefWorkspaceAction", func() {
 	Required("action")
 })
 
-// BriefChecksInProgress identifies the commit Highbay is checking on behalf of a submitted brief.
-var BriefChecksInProgress = Type("BriefChecksInProgress", func() {
-	Description("The submitted brief's repository checks are running against this commit.")
-	Attribute("commit", RepositoryCommit, "The exact commit Highbay is checking for this brief.")
+// BriefCommitChecks reports the first-use checks of a request's own commit,
+// which drafting waits for while the Architect records and clarifies the
+// scope and outcomes.
+var BriefCommitChecks = Type("BriefCommitChecks", func() {
+	Description("Highbay's first-use checks of the submitted request's own commit. Drafting waits until they pass; meanwhile the Architect records the scope and outcomes and answers corrections.")
+	Attribute("commit", RepositoryCommit, "The request's commit these checks test.")
+	OneOf("state", "Where the checks of this commit stand.", func() {
+		TypeName("BriefCommitCheckState")
+		Attribute("running", RunningChecks, "Highbay is running a check of this commit.")
+		Attribute("tests_failed", FailedBaseline, "The existing tests failed on this commit. The person chooses how to fix them in Discover; drafting waits until a baseline passes.")
+	})
+	Required("commit", "state")
+})
+
+// RunningChecks is the state of a request's commit while Highbay checks it.
+var RunningChecks = Type("RunningChecks", func() {
+	Description("Highbay is running a first-use check of the request's commit. It notifies the Architect when drafting can start.")
+})
+
+// FailedBaseline is the failed baseline check a request's drafting waits on.
+var FailedBaseline = Type("FailedBaseline", func() {
+	Description("The baseline check whose tests failed on the request's commit. The person decides how to fix the tests; the Architect can read the check's output meanwhile.")
+	Attribute("op_id", String, "Operation ID of the failed baseline. Pass it to read_check_output to read the test output.", func() {
+		Pattern("^[0-9a-f]{32}$")
+	})
+	Attribute("failures", ArrayOf(BaselineTestFailure), "The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.", func() {
+		MaxLength(10)
+	})
+	Attribute("failure_count", Int, "How many named failures the check recorded, including any not listed in failures.", func() {
+		Minimum(0)
+	})
+	Attribute("capture", String, "Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.", func() {
+		Enum("complete", "partial", "unavailable")
+	})
+	Required("op_id", "failures", "failure_count", "capture")
+})
+
+// OutcomesRecheck asks the Architect to record a request's scope and outcomes
+// again on the request's current commit.
+var OutcomesRecheck = Type("OutcomesRecheck", func() {
+	Description("The saved scope and outcomes were recorded on another commit, or without one. Read the request at this commit and record the scope and outcomes again with record_brief_outcomes; the same words confirm them. Design waits until then.")
+	Attribute("commit", RepositoryCommit, "The request's current commit, which the outcomes must be recorded on.")
 	Required("commit")
 })
 
@@ -454,9 +513,12 @@ var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 		Attribute("continue_design", ContinueDesign)
 		Attribute("ready_to_draft", ReadyToDraft)
 		Attribute("initialize_project", InitializeProject)
+		Attribute("start_request", StartRequest)
+		Attribute("plan_request", RequestPlan, "Record the scope and outcomes for the commit the person planned this request on. Design waits for the person's Start.")
 		Attribute("workspace", BriefWorkspaceAction)
-		Attribute("record_outcomes", BriefChecksInProgress, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
-		Attribute("wait_for_checks", BriefChecksInProgress, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
+		Attribute("record_outcomes", BriefCommitChecks, "Read the submitted words and files and record the scope and outcomes on this commit while drafting waits for its checks.")
+		Attribute("wait_for_checks", BriefCommitChecks, "The scope and outcomes are saved. Drafting waits for this commit's checks; Highbay notifies the Architect when drafting can start.")
+		Attribute("recheck_outcomes", OutcomesRecheck, "Record the scope and outcomes again on the request's current commit before design continues.")
 		Attribute("address_correction", BriefCorrection, "Address the saved correction before continuing with the proposal.")
 		Attribute("clarify_correction", BriefCorrection, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	})

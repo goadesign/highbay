@@ -477,7 +477,19 @@ func TestOpenBuildMergedInGit(t *testing.T) {
 	t.Parallel()
 	f := newUnapprovedMergeFixture(t)
 	f.writeReport(t, passingReport)
+	// firstUseEnded reads whether this project, which Highbay did not
+	// initialize, has left first use.
+	firstUseEnded := func() bool {
+		t.Helper()
+		f.cp.mu.RLock()
+		defer f.cp.mu.RUnlock()
+		ended, err := f.cp.firstUseEnded(f.ctx)
+		require.NoError(t, err)
+		return ended
+	}
+	assert.False(t, firstUseEnded(), "a passed build has not landed")
 	productionBuildGit(t, f.repo, "merge", "--ff-only", f.payload.CandidateCommit)
+	assert.True(t, firstUseEnded(), "the merge Git shows ends first use before Highbay records it")
 
 	_, err := f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
 		Agreement: &genhighbay.BuildAgreement{

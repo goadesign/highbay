@@ -101,6 +101,9 @@ func ValidateAddressBriefCorrectionResultTransport(body *AddressBriefCorrectionR
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*body.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return
 }
 
@@ -1017,6 +1020,9 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 	if body.Attachments == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
 	}
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
 	for _, e := range body.Attachments {
 		if e != nil {
 			if err2 := ValidateArchitectBriefFileTransport(e); err2 != nil {
@@ -1047,6 +1053,11 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 	if body.Outcomes != nil {
 		if err2 := ValidateBriefOutcomesTransport(body.Outcomes); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Revision != nil {
+		if *body.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *body.Revision, 0, true))
 		}
 	}
 	return
@@ -1614,8 +1625,8 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 		}
 	}
 	if body.RefreshState != nil {
-		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed" || *body.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
 		}
 	}
 	if body.SkepticStatus != nil {
@@ -2511,6 +2522,9 @@ func ValidateRecordBriefOutcomesResultTransport(body *RecordBriefOutcomesResultT
 		if err2 := ValidateBriefDesignDirectionTransport(body.Direction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*body.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -4127,6 +4141,27 @@ func ValidateBaselineFailureReasonTransport(body BaselineFailureReasonTransport)
 	return
 }
 
+// ValidateBaselineTestFailureTransport runs the validations defined on BaselineTestFailureTransport.
+func ValidateBaselineTestFailureTransport(body *BaselineTestFailureTransport) (err error) {
+	if body.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if body.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if body.Package != nil {
+		if utf8.RuneCountInString(*body.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	if body.Test != nil {
+		if utf8.RuneCountInString(*body.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *body.Test, utf8.RuneCountInString(*body.Test), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateBaselineVerdictTransport runs the validations defined on BaselineVerdictTransport.
 func ValidateBaselineVerdictTransport(body BaselineVerdictTransport) (err error) {
 	if !(string(body) == "passed" || string(body) == "tests_failed" || string(body) == "setup_failed") {
@@ -4154,13 +4189,33 @@ func ValidateBranchCommitTransport(body *BranchCommitTransport) (err error) {
 	return
 }
 
-// ValidateBriefChecksInProgressTransport runs the validations defined on BriefChecksInProgressTransport.
-func ValidateBriefChecksInProgressTransport(body *BriefChecksInProgressTransport) (err error) {
+// ValidateBriefCommitChecksTransport runs the validations defined on BriefCommitChecksTransport.
+func ValidateBriefCommitChecksTransport(body *BriefCommitChecksTransport) (err error) {
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "tests_failed":
+				actual, _ := body.State.AsTestsFailed()
+				if actual != nil {
+					if err2 := ValidateFailedBaselineTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -4302,6 +4357,9 @@ func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if body.Planning == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("planning", "body"))
+	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
@@ -4311,8 +4369,8 @@ func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
+		if !(*body.State == "saved" || *body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"saved", "queued", "sending", "sent", "retry"}))
 		}
 	}
 	if body.Strategy != nil {
@@ -4416,6 +4474,13 @@ func ValidateBriefNextActionOutcomeTransport(body *BriefNextActionOutcomeTranspo
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "plan_request":
+				actual, _ := body.Action.AsPlanRequest()
+				if actual != nil {
+					if err2 := ValidateRequestPlanTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "workspace":
 				actual, _ := body.Action.AsWorkspace()
 				if actual != nil {
@@ -4426,14 +4491,21 @@ func ValidateBriefNextActionOutcomeTransport(body *BriefNextActionOutcomeTranspo
 			case "record_outcomes":
 				actual, _ := body.Action.AsRecordOutcomes()
 				if actual != nil {
-					if err2 := ValidateBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateBriefCommitChecksTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "wait_for_checks":
 				actual, _ := body.Action.AsWaitForChecks()
 				if actual != nil {
-					if err2 := ValidateBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateBriefCommitChecksTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_outcomes":
+				actual, _ := body.Action.AsRecheckOutcomes()
+				if actual != nil {
+					if err2 := ValidateOutcomesRecheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -4488,6 +4560,9 @@ func ValidateBriefOutcomesTransport(body *BriefOutcomesTransport) (err error) {
 		if err2 := ValidateBriefDesignDirectionTransport(body.Direction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*body.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -5755,8 +5830,8 @@ func ValidateDependencyCheckTransport(body *DependencyCheckTransport) (err error
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "stopping" || *body.State == "stopped" || *body.State == "failed" || *body.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*body.State == "running" || *body.State == "stopping" || *body.State == "stopped" || *body.State == "failed" || *body.State == "passed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if body.Message != nil {
@@ -6839,6 +6914,46 @@ func ValidateExistingServiceTransport(body *ExistingServiceTransport) (err error
 	return
 }
 
+// ValidateFailedBaselineTransport runs the validations defined on FailedBaselineTransport.
+func ValidateFailedBaselineTransport(body *FailedBaselineTransport) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if body.FailureCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_count", "body"))
+	}
+	if body.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Failures) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failures", body.Failures, len(body.Failures), 10, false))
+	}
+	for _, e := range body.Failures {
+		if e != nil {
+			if err2 := ValidateBaselineTestFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.FailureCount != nil {
+		if *body.FailureCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failure_count", *body.FailureCount, 0, true))
+		}
+	}
+	if body.Capture != nil {
+		if !(*body.Capture == "complete" || *body.Capture == "partial" || *body.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *body.Capture, []any{"complete", "partial", "unavailable"}))
+		}
+	}
+	return
+}
+
 // ValidateGoTestPackagesTransport runs the validations defined on GoTestPackagesTransport.
 func ValidateGoTestPackagesTransport(body *GoTestPackagesTransport) (err error) {
 	if body.Finished == nil {
@@ -7266,6 +7381,17 @@ func ValidateOriginalBriefTransport(body *OriginalBriefTransport) (err error) {
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateOutcomesRecheckTransport runs the validations defined on OutcomesRecheckTransport.
+func ValidateOutcomesRecheckTransport(body *OutcomesRecheckTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -8548,6 +8674,17 @@ func ValidateRepositoryScopeTransport(body *RepositoryScopeTransport) (err error
 func ValidateRepositoryStrategyTransport(body RepositoryStrategyTransport) (err error) {
 	if !(string(body) == "adopt_with_request" || string(body) == "migrate_first" || string(body) == "leave_as_is") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
+	}
+	return
+}
+
+// ValidateRequestPlanTransport runs the validations defined on RequestPlanTransport.
+func ValidateRequestPlanTransport(body *RequestPlanTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

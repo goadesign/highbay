@@ -37,16 +37,16 @@ type (
 )
 
 // UnpublishedDesignOnly checks whether the commit has a service inventory or
-// application declarations in the project module. paths records which entries
-// are regular files. open reads a regular file from the same commit.
+// application declarations outside the selected Goa entry. paths records which
+// entries are regular files. open reads a regular file from the same commit.
 func UnpublishedDesignOnly(
-	paths map[string]bool, open func(string) (io.ReadCloser, error),
+	paths map[string]bool, entryDir string, open func(string) (io.ReadCloser, error),
 ) (bool, error) {
 	if _, published := paths[importguard.InventoryPath]; published {
 		return false, nil
 	}
 	for name, regular := range paths {
-		if !isApplicationGoPath(name) {
+		if path.Dir(name) == entryDir || !isApplicationGoPath(name) {
 			continue
 		}
 		dir := path.Dir(name)
@@ -68,9 +68,9 @@ func UnpublishedDesignOnly(
 }
 
 // hasWorkingApplicationGo ends discovery at the first application source in
-// the CLI's module. It skips dependency, generated, hidden, and nested module
-// directories that cannot supply that source.
-func hasWorkingApplicationGo(root *os.Root) (bool, error) {
+// the opened module. It skips the selected entry package and the dependency,
+// generated, hidden, and nested module directories.
+func hasWorkingApplicationGo(root *os.Root, designDir string) (bool, error) {
 	found := false
 	open := func(name string) (io.ReadCloser, error) { return root.Open(name) }
 	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
@@ -78,7 +78,7 @@ func hasWorkingApplicationGo(root *os.Root) (bool, error) {
 			return err
 		}
 		if !entry.IsDir() {
-			if !isApplicationGoPath(name) {
+			if path.Dir(name) == designDir || !isApplicationGoPath(name) {
 				return nil
 			}
 			if !entry.Type().IsRegular() {
@@ -117,7 +117,7 @@ func isApplicationGoPath(name string) bool {
 	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
 		!hasHiddenOrTestdataSegment(name) && !slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool {
 		return part == "vendor" || part == "node_modules"
-	}) && !IsContractClosurePath(name)
+	}) && !IsContractClosurePath(name, "")
 }
 
 // declaresApplicationCode checks whether a Go file contains anything beyond

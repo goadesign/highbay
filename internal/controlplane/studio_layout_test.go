@@ -147,7 +147,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, headSHA, madeList.Start.ProjectCommit)
 
-	committedAuthored, err := committedDesignAt(userCtx, repoDir, repoDir, "", headSHA)
+	committedAuthored, _, err := committedDesignAt(userCtx, repoDir, repoDir, "", headSHA)
 	require.NoError(t, err)
 	goModRaw, err := os.ReadFile(filepath.Join(repoDir, "go.mod"))
 	require.NoError(t, err)

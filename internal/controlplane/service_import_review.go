@@ -269,7 +269,9 @@ func currentReviewedIssues(
 	ctx context.Context, repo, prefix, reviewed string, issues []importguard.SourceIssue,
 ) ([]importguard.SourceIssue, error) {
 	source := gitread.NewModuleSource(ctx, repo, prefix, reviewed)
-	issues, err := importguard.ReviewedDesignIssues(issues, source)
+	issues, err := importguard.ReviewedDesignIssues(issues, source, func() (string, error) {
+		return draftEntryAt(ctx, repo, prefix, reviewed)
+	})
 	return issues, errors.Join(err, source.Close())
 }
 

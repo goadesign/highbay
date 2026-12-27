@@ -208,10 +208,10 @@ func (c *ControlPlane) prepareDesignUpdate(
 			})
 			return nil, &attention, nil
 		}
-		files, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
+		files, _, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
 		return files, nil, err
 	}
-	files, err := c.cards.readDesignCommit(ctx, latest.designCommit)
+	files, _, err := c.cards.readDesignCommit(ctx, latest.designCommit)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -230,11 +230,11 @@ func (c *ControlPlane) prepareDesignUpdate(
 	if undo, ok := update.Item.Input.AsUndo(); ok {
 		item := record.designUpdate(undo.TargetUpdateID)
 		applied, _ := item.Item.Status.AsApplied()
-		before, err := c.cards.readDesignCommit(ctx, record.designAtRevision(item.AppliedFrom))
+		before, _, err := c.cards.readDesignCommit(ctx, record.designAtRevision(item.AppliedFrom))
 		if err != nil {
 			return nil, nil, err
 		}
-		after, err := c.cards.readDesignCommit(ctx, record.designAtRevision(applied.RequestRevision))
+		after, _, err := c.cards.readDesignCommit(ctx, record.designAtRevision(applied.RequestRevision))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -347,19 +347,19 @@ func (s *cardStore) stageDesignUpdateInputs(
 		return "", err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	authored, manifests := splitAuthoredAndManifests(files)
-	if sourceCommit != "" && len(authored) > 0 {
-		original, err := s.readAuthoredDesign(ctx, sourceCommit)
-		if err != nil {
-			return "", err
-		}
+	original, entryDir, err := s.readAuthoredDesignInputs(ctx, sourceCommit)
+	if err != nil {
+		return "", err
+	}
+	authored, manifests := splitAuthoredAndManifests(files, entryDir)
+	if len(original) > 0 && len(authored) > 0 {
 		assets := gitread.NewModuleSource(ctx, filepath.Join(s.dir, designRepoName), "", sourceCommit)
 		defer func() { retErr = errors.Join(retErr, assets.Close()) }()
-		if err := writeDesignAssets(ctx, root, original, assets); err != nil {
+		if err := writeDesignAssets(ctx, root, original, assets, entryDir); err != nil {
 			return "", err
 		}
 	}
-	if err := writeBuildDesign(ctx, root, authored); err != nil {
+	if err := writeBuildDesign(ctx, root, authored, entryDir); err != nil {
 		return "", err
 	}
 	for path, text := range manifests {

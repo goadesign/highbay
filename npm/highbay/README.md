@@ -1,7 +1,9 @@
 # Highbay for npm
 
 Install Highbay on macOS or Linux with Node.js 20 or later. Highbay also needs
-Go 1.27.3 or later, Git 2.45 or later, and Docker.
+Go 1.27.3 or later and Git 2.45 or later. Docker is needed only for declared
+verification service dependencies backed by an approved image; local baseline
+tests and native Go checks do not need Docker.
 
 ```sh
 # Register your coding agents and start Highbay's companion services.

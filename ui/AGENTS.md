@@ -347,6 +347,12 @@ rendered outline with adjacent pixels in both themes, including when an action
 is pending. Opacity on the control or its parent can fade the outline. Then use
 the tagged browser test to check focus, navigation, and session recovery.
 
+Reuse the repository's browser harnesses instead of inventing ad-hoc page
+shells. Any browser check or capture must fail on unexpected requests or
+unexpected error notices, and verify that rendered contents fit inside their
+containers and viewport at reading size—even when the page itself does not
+scroll sideways—while allowing intended scrollable regions.
+
 For a recovery instruction, compare the requested values with the starting
 state, then follow the instruction through to the next usable action on the
 same saved work. For example, branch and commit advice must prompt a change

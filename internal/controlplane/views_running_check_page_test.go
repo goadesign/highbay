@@ -127,18 +127,27 @@ const showing = async (page, label, predicate) => {
 // its own line while Stop can be used.
 const contactAt = /^Highbay last answered at (\d{1,2}:\d{2}:\d{2}(?:\s[AP]M)?)\.$/;
 const purpose = "These tests show which failures were already present before your change.";
-const holds = "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
+const holds = "Stopping the tests puts drafting on hold for all requests saved on this commit until you restart them.";
 const one = "Running tests: 1 package checked.";
 const two = "Running tests: 2 packages checked.";
 const page = await openPage(origin, { link: input.link });
 const stale = page.holdTimeout(10000);
 
-// Quiet: the first package's count with a recent contact.
+// Quiet: wait for the first package count and live contact, then assert the
+// static purpose, contact placement, stop-hold copy, and accessible
+// description separately so a wording mismatch reports the differing text
+// instead of timing out.
 let view = await showing(page, "the running check did not show its first package", (view) =>
-  view.head.includes("Running") && view.copy[0] === one && view.copy[1] === purpose &&
-  contactAt.test(view.copy[2] ?? "") && view.copy[3] === holds && view.stop === "enabled");
+  view.head.includes("Running") && view.copy[0] === one &&
+  view.copy.some((line) => contactAt.test(line)) && view.stop === "enabled");
+expect(view.copy[1] === purpose,
+  "the running check purpose copy differed: expected " + JSON.stringify(purpose) + ", got " + JSON.stringify(view.copy[1]));
+expect(contactAt.test(view.copy[2] ?? ""),
+  "the running check contact line moved or differed: got " + JSON.stringify(view.copy));
+expect(view.copy[3] === holds,
+  "the running check stop-hold copy differed: expected " + JSON.stringify(holds) + ", got " + JSON.stringify(view.copy[3]));
 expect(JSON.stringify(view.described) === JSON.stringify([one, holds]),
-  "Stop was not described by its count and what stopping holds: " + JSON.stringify(view.described));
+  "Stop was not described by its count and what stopping holds: expected " + JSON.stringify([one, holds]) + ", got " + JSON.stringify(view.described));
 expect(page.doc.body.textContent.includes("Checking baseline tests · " + one),
   "the activity announcement did not show the card's count");
 
@@ -149,12 +158,16 @@ const [last] = shown(page).copy[2].match(contactAt);
 await stale();
 view = await showing(page, "a held wait did not read as no recent update", (view) =>
   view.head.includes("No recent update") && view.copy[0] === one + " Waiting for an update from Highbay." &&
-  view.copy[2] === last && view.copy[3] === holds && view.stop === "enabled");
+  view.stop === "enabled");
+expect(view.copy[2] === last,
+  "the stale check changed last contact: expected " + JSON.stringify(last) + ", got " + JSON.stringify(view.copy[2]));
+expect(view.copy[3] === holds,
+  "the stale check stop-hold copy differed: expected " + JSON.stringify(holds) + ", got " + JSON.stringify(view.copy[3]));
 
 // Delayed reply: the held wait's late, unchanged answer is contact again.
 await control(origin, "release", { key: wait });
 await showing(page, "the late answer did not restore contact", (view) =>
-  view.head.includes("Running") && view.copy[0] === one && contactAt.test(view.copy[2] ?? ""));
+  view.head.includes("Running") && view.copy[0] === one && view.copy.some((line) => contactAt.test(line)));
 
 // Disconnected: a failed wait freezes the last contact and disables Stop.
 const retry = page.holdTimeout(4000);
@@ -165,18 +178,24 @@ await control(origin, "reply", {
 view = await showing(page, "a failed wait did not show Reconnecting", (view) =>
   view.head.includes("Reconnecting") &&
   view.copy[0] === "Running tests: 1 package checked when last heard. Stop is available after reconnecting." &&
-  view.copy[1] === purpose && contactAt.test(view.copy[2] ?? "") && view.copy.length === 3 && view.stop === "disabled");
+  view.stop === "disabled");
+expect(view.copy[1] === purpose && contactAt.test(view.copy[2] ?? "") && view.copy.length === 3,
+  "the reconnecting check copy differed: expected [count, " + JSON.stringify(purpose) + ", contactAt] (length 3), got " + JSON.stringify(view.copy));
 expect(JSON.stringify(view.described) === JSON.stringify([view.copy[0], holds]),
-  "the disabled Stop lost part of its description: " + JSON.stringify(view.described));
+  "the disabled Stop lost part of its description: expected " + JSON.stringify([view.copy[0], holds]) + ", got " + JSON.stringify(view.described));
 const frozen = view.copy[2];
 await control(origin, "act", { key: "release first" });
 expect(shown(page).copy[2] === frozen, "the last answer changed while reconnecting");
 
 // Reconnected: the retry shows the count reported meanwhile.
 await retry();
-await showing(page, "the reconnected page did not show the second package", (view) =>
-  view.head.includes("Running") && view.copy[0] === two && contactAt.test(view.copy[2] ?? "") && view.copy[3] === holds &&
+view = await showing(page, "the reconnected page did not show the second package", (view) =>
+  view.head.includes("Running") && view.copy[0] === two && view.copy.some((line) => contactAt.test(line)) &&
   view.stop === "enabled");
+expect(contactAt.test(view.copy[2] ?? ""),
+  "the reconnected check contact line moved or differed: got " + JSON.stringify(view.copy));
+expect(view.copy[3] === holds,
+  "the reconnected check stop-hold copy differed: expected " + JSON.stringify(holds) + ", got " + JSON.stringify(view.copy[3]));
 
 // Late answer: a wait the server answered before a failed read reached the
 // page is not contact while it reconnects. Stop is refused, the read after
@@ -270,6 +289,7 @@ func TestViewsPageShowsDependencyCheckContact(t *testing.T) {
 			s.cp.changesWait = 400 * time.Millisecond
 			require.Equal(t, s.pending.OpID, s.slot())
 			brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
+				Progress:      "start",
 				SubmissionKey: "270aa14a-9cb2-47ed-9f70-e0e5e9cf5456",
 				Commit:        s.target.Commit, Strategy: &tc.strategy, Brief: "Add an order lookup.",
 				Attachments: []*genhighbay.TeamMessageAttachment{},

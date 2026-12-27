@@ -2,9 +2,10 @@
 package scaffold
 
 // AdoptedSuite renders the first test module for an existing project from
-// its module path. Story refresh resolves dependencies against its design.
-func AdoptedSuite(modulePath, highbayVersion, projectSums string) (map[string]string, error) {
-	d, err := moduleData(modulePath, highbayVersion)
+// its module path and selected Goa entry. Story refresh resolves dependencies
+// against that design.
+func AdoptedSuite(modulePath, entryDir, highbayVersion, projectSums string) (map[string]string, error) {
+	d, err := moduleData(modulePath, entryDir, highbayVersion)
 	if err != nil {
 		return nil, err
 	}

@@ -37,6 +37,8 @@ type (
 		files map[string]string
 		// prepared holds the same authored files with any captured embeds.
 		prepared preparedDesignCommit
+		// entryDir names the project Goa package used by the evaluation.
+		entryDir string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
 		// stories and architecture are the evaluation's domain and preview facts.
@@ -116,6 +118,8 @@ type (
 		files map[string]string
 		// prepared pins embedded bytes before evaluation starts.
 		prepared preparedDesignCommit
+		// entryDir is captured with the authored files.
+		entryDir string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
 		// architecture holds the successful evaluation's preview facts.
@@ -153,6 +157,10 @@ const (
 	storyRefreshStateSucceeded = "succeeded"
 	// storyRefreshStateFailed reports that Story evaluation failed or timed out.
 	storyRefreshStateFailed = "failed"
+	// designAwaitsStart reports that the repository-head design was not run:
+	// at first use no saved request's Start covers the checkout
+	// (startCoversCheckout).
+	designAwaitsStart = "awaiting_start"
 
 	// studioRefreshError identifies a design check that could not finish.
 	studioRefreshError = "refresh_error"
@@ -184,10 +192,11 @@ func (c *ControlPlane) refreshStory(
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if err := c.requireAdoptionReady(ctx); err != nil {
-		return nil, err
+	workspace, gateErr := c.currentDraftWorkspace(ctx)
+	if gateErr != nil {
+		return nil, gateErr
 	}
-	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	wsDir, wsDev, wsIno := workspace.directory, workspace.device, workspace.inode
 	key := storyRefreshKey{
 		owner:        principal.ID,
 		workspaceDir: wsDir,
@@ -210,16 +219,14 @@ func (c *ControlPlane) refreshStory(
 			c.storyRefreshMu.Unlock()
 		}
 	}()
-	var files map[string]string
-	var madeFrom madeFromRecord
-	var prepared preparedDesignCommit
+	var capture storySourceSnapshot
 	var assignedSource os.FileInfo
 	var err error
 	if update.updateID == "" {
-		files, madeFrom, prepared, err = c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
+		capture, err = c.readDraftSnapshot(ctx, workspace)
 	} else {
 		var source *os.Root
-		files, madeFrom, prepared, source, err = c.readAssignedStorySnapshot(ctx, key)
+		capture, source, err = c.readAssignedStorySnapshot(ctx, key)
 		if err == nil {
 			defer func() { retErr = errors.Join(retErr, source.Close()) }()
 			assignedSource, err = source.Stat(".")
@@ -228,6 +235,7 @@ func (c *ControlPlane) refreshStory(
 	if err != nil {
 		return nil, err
 	}
+	files, madeFrom, prepared := capture.files, capture.saved, capture.prepared
 	digest := designeval.SnapshotDigest(files)
 	if prepared.tree != "" {
 		digest = designeval.SnapshotDigest(map[string]string{"tree": prepared.tree, "authored": digest})
@@ -302,6 +310,7 @@ func (c *ControlPlane) refreshStory(
 		done:           make(chan struct{}),
 		files:          files,
 		prepared:       prepared,
+		entryDir:       capture.entryDir,
 		madeFrom:       &snapshot,
 		revisions:      order,
 		listWrite:      madeFrom.Write,
@@ -422,7 +431,7 @@ func (c *ControlPlane) runStoryRefresh(
 	defer span.End()
 
 	started := time.Now()
-	authored, manifests := splitAuthoredAndManifests(files)
+	authored, manifests := splitAuthoredAndManifests(files, op.entryDir)
 	var repo, prefix string
 	var sysEval *designeval.SystemEvaluation
 	var err error
@@ -441,21 +450,22 @@ func (c *ControlPlane) runStoryRefresh(
 				c.enterDesignCheckStep(key, op, designCheckGenerating)
 			}
 		}
-		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests,
-			progress)
+		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, designeval.SystemSnapshot{
+			Authored: authored, Manifests: manifests, EntryDir: op.entryDir, Progress: progress,
+		})
 	}
 	var importDiagnostic, importDetails string
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
 		action = "resolving service locations"
 		c.enterDesignCheckStep(key, op, designCheckFindingServiceCode)
-		err = c.resolveProposalServices(spanCtx, repo, prefix, commit, sysEval)
+		err = c.resolveProposalServices(spanCtx, repo, prefix, commit, op.entryDir, sysEval)
 		// A missing placement already blocks Agreement. Wait until all service
 		// roots are known before deciding whether a package is outside them.
 		if err == nil && commit != "" && len(sysEval.ServiceLocations) == len(sysEval.ServicePackages) {
 			action = "checking service design imports"
 			c.enterDesignCheckStep(key, op, designCheckFinishing)
-			importDiagnostic, importDetails, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit,
+			importDiagnostic, importDetails, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit, op.entryDir,
 				authored, manifests["go.mod"], sysEval.ServiceLocations)
 		}
 	}
@@ -463,7 +473,7 @@ func (c *ControlPlane) runStoryRefresh(
 	if err == nil && importDiagnostic == "" && sysEval.Outcome != designeval.OutcomeFailed {
 		action = "resolving the test module"
 		c.enterDesignCheckStep(key, op, designCheckFinishing)
-		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests)
+		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests, op.entryDir)
 	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
@@ -533,11 +543,11 @@ func (c *ControlPlane) runStoryRefresh(
 // proposal can be adopted. A reviewed occurrence keeps its Build permission.
 // Only the Architect receives the checked file and reason for a source error.
 func (c *ControlPlane) designImportDiagnostic(
-	ctx context.Context, repo, prefix, commit string, authored map[string]string,
+	ctx context.Context, repo, prefix, commit, entryDir string, authored map[string]string,
 	goMod string, locations map[string]importguard.ServiceLocation,
 ) (diagnostic, details string, err error) {
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	findings, scanErr := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
+	findings, scanErr := importguard.ScanDesignImports(ctx, authored, goMod, entryDir, locations, source)
 	if err := errors.Join(scanErr, source.Close()); err != nil {
 		var contract *importguard.SharedContractSourceError
 		var designFile *importguard.UnparsableSourceError
@@ -651,6 +661,7 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 	result := refreshedSnapshot{
 		files:        op.files,
 		prepared:     op.prepared,
+		entryDir:     op.entryDir,
 		designDeps:   maps.Clone(op.designDeps),
 		stories:      cloneStorySummaries(op.stories),
 		architecture: op.architecture,
@@ -666,14 +677,14 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 
 // splitAuthoredAndManifests separates ReadDraft's combined snapshot into
 // authored 4-layer files and root Go module manifests.
-func splitAuthoredAndManifests(files map[string]string) (authored, manifests map[string]string) {
+func splitAuthoredAndManifests(files map[string]string, entryDir string) (authored, manifests map[string]string) {
 	authored = make(map[string]string)
 	manifests = make(map[string]string, 2)
 	for rel, content := range files {
 		switch {
 		case rel == "go.mod" || rel == "go.sum":
 			manifests[rel] = content
-		case validProvenancePath(rel):
+		case validScopedProvenancePath(rel, entryDir):
 			authored[rel] = content
 		}
 	}

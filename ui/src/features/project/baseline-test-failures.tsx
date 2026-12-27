@@ -1,8 +1,117 @@
 // Named failures and their retained output in the original baseline check.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon, LinkButton, PillSwitch, type ActionAvailability } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
 import type { BaselineTestFailure } from "../../types";
+
+// FailedBaselinePreview surfaces the first named failure inline on the
+// failed-baseline card so the person can open its output and checked source
+// in one click without duplicating View test results. When the page-1 read
+// fails, it surfaces an alert with an explicit Try again control that preserves
+// focus while retrying and hands focus to the recovered failure row. While
+// Highbay reconnects, both controls keep focus and ignore presses.
+export function FailedBaselinePreview({
+  opID, preview, modulePath, availability, onEnsure, onRetry, onOpenTest,
+}: {
+  opID: string;
+  preview?: BaselineFailureList;
+  modulePath?: string;
+  availability: ActionAvailability;
+  onEnsure?: (opID: string) => void;
+  onRetry?: (opID: string) => void;
+  onOpenTest: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
+}) {
+  const [retryPhase, setRetryPhase] = useState<"idle" | "requested" | "loading">("idle");
+  const retryFocused = useRef(false);
+  const firstTestRef = useRef<HTMLButtonElement>(null);
+  const page = preview?.page;
+  const loading = preview?.loading ?? false;
+  const error = preview?.error ?? null;
+  const failures = page?.failures ?? [];
+
+  useEffect(() => {
+    setRetryPhase("idle");
+    retryFocused.current = false;
+    onEnsure?.(opID);
+  }, [opID, onEnsure]);
+
+  useLayoutEffect(() => {
+    if (retryPhase === "requested" && loading) {
+      setRetryPhase("loading");
+      return;
+    }
+    if ((retryPhase === "loading" && !loading) || (retryPhase === "requested" && page !== null && page !== undefined)) {
+      setRetryPhase("idle");
+      if (failures.length > 0 && retryFocused.current) {
+        retryFocused.current = false;
+        const active = document.activeElement;
+        if (active === document.body || active === null) firstTestRef.current?.focus();
+      } else if (error === null) {
+        retryFocused.current = false;
+      }
+    }
+  }, [retryPhase, loading, page, failures.length, error]);
+
+  if (page === null || page === undefined) {
+    if (error === null && !(retryPhase !== "idle" && loading)) return null;
+    return (
+      <div className="baseline-preview">
+        <div className="baseline-preview-error">
+          {error === null ? null : <p className="workspace-error" role="alert">Couldn’t load failed tests. {error}</p>}
+          {onRetry === undefined ? null : (
+            <LinkButton variant="text" availability={availability} aria-disabled={loading || undefined}
+              aria-busy={loading || undefined}
+              onFocus={() => { retryFocused.current = true; }}
+              onBlur={() => { retryFocused.current = false; }}
+              onClick={loading ? undefined : (event) => {
+                retryFocused.current = event.currentTarget === document.activeElement;
+                setRetryPhase("requested");
+                onRetry(opID);
+              }}>
+              {loading ? "Loading…" : "Try again"}
+            </LinkButton>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (failures.length === 0) return null;
+  const first = failures[0];
+  const shortPkg = shortBaselinePackage(first.package, modulePath);
+  const extraCount = failures.length - 1;
+  const otherPackages = new Set(failures.slice(1).map((item) => shortBaselinePackage(item.package, modulePath)));
+  const moreText = page.next_cursor !== undefined
+    ? extraCount > 0 ? `+ ${extraCount} or more failed tests` : "More failed tests recorded"
+    : page.capture === "partial"
+      ? extraCount > 0 ? `+ ${extraCount} more · other failures may not have been recorded` : "Other failures may not have been recorded"
+    : extraCount === 0 ? undefined
+      : otherPackages.size === 1 && !otherPackages.has(shortPkg)
+        ? `+ ${extraCount} more in ${[...otherPackages][0]}`
+        : `+ ${extraCount} more`;
+  return (
+    <div className="baseline-preview">
+      <div className="baseline-preview-row">
+        <LinkButton ref={firstTestRef} variant="quiet" availability={availability}
+          aria-label={`View ${first.test} in ${first.package}`}
+          onClick={(event) => onOpenTest(first, event.currentTarget)}>
+          <span className="baseline-preview-name">
+            <CodeIdentifier value={first.test} />
+            <span className="baseline-preview-pkg">{shortPkg}</span>
+          </span>
+          <Icon name="chevron" />
+        </LinkButton>
+      </div>
+      {moreText === undefined ? null : <p className="baseline-preview-more">{moreText}</p>}
+    </div>
+  );
+}
+
+// shortBaselinePackage formats a Go package path relative to the module when known.
+function shortBaselinePackage(pkg: string, modulePath?: string): string {
+  if (modulePath !== undefined && pkg.startsWith(`${modulePath}/`)) return `.${pkg.slice(modulePath.length)}`;
+  if (pkg === modulePath) return ".";
+  return pkg.slice(pkg.lastIndexOf("/") + 1);
+}
 
 // FailureActions keeps each saved result tied to the evidence and control that opened it.
 interface FailureActions {

@@ -66,21 +66,13 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	t.Helper()
 	const words = "Route support tickets to a queue and return a receipt."
 	strategy := genhighbay.RepositoryStrategy("adopt_with_request")
-	submitted, err := j.user.StartRepositoryBrief(stepContext(t, journeyQuickWait), &genhighbay.StartRepositoryBriefPayload{
+	j.changeID = j.startRepositoryRequest(t, genhighbay.StartRepositoryBriefPayload{
 		SubmissionKey: "11111111-1111-4111-8111-111111111111",
 		Brief:         words,
-		Attachments:   []*genhighbay.TeamMessageAttachment{},
-		Commit:        genhighbay.RepositoryCommit(j.projectCommit),
 		Service:       genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
 		Strategy:      &strategy,
 	})
-	require.NoError(t, err)
-	j.changeID = submitted.ChangeID
-	briefArgs, err := genhighbaytools.MarshalGetBriefPayload(&genhighbaytools.GetBriefPayload{ChangeID: j.changeID})
-	require.NoError(t, err)
-	brief, err := genhighbay.DecodeArchitectBrief(
-		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "get_brief", briefArgs))
-	require.NoError(t, err)
+	brief := j.readJourneyBrief(t, j.changeID)
 	require.NotNil(t, brief.RepositoryScope)
 	assert.Equal(t, genhighbay.RepositoryCommit(j.projectCommit), brief.RepositoryScope.Commit)
 	assert.Equal(t, genhighbay.AdoptionServiceKindNewService, brief.RepositoryScope.Service.Kind())
@@ -98,6 +90,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.Empty(t, refresh.Diagnostics, "the initial three-service design must be ready for Skeptic review")
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID:         j.changeID,
+		OutcomesRevision: brief.Revision,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Submit a support ticket, assign its queue, and record the routing outcome.",
@@ -146,7 +139,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.Equal(t, revision, work.RequestRevision)
 	input, err := os.OpenRoot(work.InputDirectory)
 	require.NoError(t, err)
-	files, readErr := designversion.ReadDraft(work.InputDirectory, input)
+	files, readErr := designversion.ReadDraft(work.InputDirectory, input, "design")
 	require.NoError(t, input.Close())
 	require.NoError(t, readErr)
 	for name, content := range files {

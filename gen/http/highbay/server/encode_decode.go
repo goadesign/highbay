@@ -21814,7 +21814,7 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 	res := &WorkspaceChangeResponseBody{
 		ChangeID:        v.ChangeID,
 		Summary:         v.Summary,
-		State:           v.State,
+		State:           string(v.State),
 		RequestRevision: v.RequestRevision,
 	}
 	if v.Action != nil {
@@ -21910,6 +21910,7 @@ func marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v *highbay.BriefDeli
 	res := &BriefDeliveryResponseBody{
 		KeptServiceImports: v.KeptServiceImports,
 		State:              v.State,
+		Planning:           v.Planning,
 		Commit:             string(v.Commit),
 	}
 	if v.Strategy != nil {
@@ -23889,6 +23890,7 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 		MigrationChangeID: v.MigrationChangeID,
 		StartingCommit:    string(v.StartingCommit),
 		TargetBranch:      v.TargetBranch,
+		ModulePath:        v.ModulePath,
 		CheckoutCommit:    string(v.CheckoutCommit),
 		CanStop:           v.CanStop,
 		State:             v.State,
@@ -23903,6 +23905,9 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 	}
 	if v.Cleanup != nil {
 		res.Cleanup = marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(v.Cleanup)
+	}
+	if v.Recovery != nil {
+		res.Recovery = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v.Recovery)
 	}
 
 	return res
@@ -24172,6 +24177,10 @@ func marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(v *highbay.BriefOutc
 	res := &BriefOutcomesResponseBody{
 		Revision: v.Revision,
 	}
+	if v.PlannedCommit != nil {
+		plannedCommit := string(*v.PlannedCommit)
+		res.PlannedCommit = &plannedCommit
+	}
 	if v.Direction != nil {
 		res.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionResponseBody(v.Direction)
 	}
@@ -24440,6 +24449,83 @@ func marshalHighbayClosedBriefCorrectionToClosedBriefCorrectionResponseBody(v *h
 	return res
 }
 
+// marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody builds a
+// value of type *SavedScopeRecheckResponseBody from a value of type
+// *highbay.SavedScopeRecheck.
+func marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(v *highbay.SavedScopeRecheck) *SavedScopeRecheckResponseBody {
+	res := &SavedScopeRecheckResponseBody{
+		Commit: string(v.Commit),
+	}
+	if v.Service.Kind() != "" {
+		switch string(v.Service.Kind()) {
+		case "keep":
+			actual, _ := v.Service.AsKeep()
+			var obj *SavedServiceAppliesResponseBody
+			if actual != nil {
+				obj = marshalHighbaySavedServiceAppliesToSavedServiceAppliesResponseBody(actual)
+			}
+			u := res.Service
+			u.SetKeep((*SavedServiceAppliesResponseBody)(obj))
+			res.Service = u
+		case "omit":
+			actual, _ := v.Service.AsOmit()
+			var obj *ServingEntrypointFoundResponseBody
+			if actual != nil {
+				obj = marshalHighbayServingEntrypointFoundToServingEntrypointFoundResponseBody(actual)
+			}
+			u := res.Service
+			u.SetOmit((*ServingEntrypointFoundResponseBody)(obj))
+			res.Service = u
+		case "choose":
+			actual, _ := v.Service.AsChoose()
+			var obj *ServiceChoiceRequiredResponseBody
+			if actual != nil {
+				obj = marshalHighbayServiceChoiceRequiredToServiceChoiceRequiredResponseBody(actual)
+			}
+			u := res.Service
+			u.SetChoose((*ServiceChoiceRequiredResponseBody)(obj))
+			res.Service = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbaySavedServiceAppliesToSavedServiceAppliesResponseBody builds a
+// value of type *SavedServiceAppliesResponseBody from a value of type
+// *highbay.SavedServiceApplies.
+func marshalHighbaySavedServiceAppliesToSavedServiceAppliesResponseBody(v *highbay.SavedServiceApplies) *SavedServiceAppliesResponseBody {
+	res := &SavedServiceAppliesResponseBody{}
+
+	return res
+}
+
+// marshalHighbayServingEntrypointFoundToServingEntrypointFoundResponseBody
+// builds a value of type *ServingEntrypointFoundResponseBody from a value of
+// type *highbay.ServingEntrypointFound.
+func marshalHighbayServingEntrypointFoundToServingEntrypointFoundResponseBody(v *highbay.ServingEntrypointFound) *ServingEntrypointFoundResponseBody {
+	res := &ServingEntrypointFoundResponseBody{}
+
+	return res
+}
+
+// marshalHighbayServiceChoiceRequiredToServiceChoiceRequiredResponseBody
+// builds a value of type *ServiceChoiceRequiredResponseBody from a value of
+// type *highbay.ServiceChoiceRequired.
+func marshalHighbayServiceChoiceRequiredToServiceChoiceRequiredResponseBody(v *highbay.ServiceChoiceRequired) *ServiceChoiceRequiredResponseBody {
+	res := &ServiceChoiceRequiredResponseBody{}
+	if v.MainPackages != nil {
+		res.MainPackages = make([]string, len(v.MainPackages))
+		for i, val := range v.MainPackages {
+			res.MainPackages[i] = val
+		}
+	} else {
+		res.MainPackages = []string{}
+	}
+
+	return res
+}
+
 // unmarshalExistingServiceRequestBodyToHighbayExistingService builds a value
 // of type *highbay.ExistingService from a value of type
 // *ExistingServiceRequestBody.
@@ -24468,6 +24554,7 @@ func marshalHighbaySubmittedBriefToSubmittedBriefResponseBody(v *highbay.Submitt
 		Brief:           v.Brief,
 		SubmittedAt:     v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
+		State:           string(v.State),
 		Action:          string(v.Action),
 	}
 	if v.Attachments != nil {
@@ -24490,6 +24577,9 @@ func marshalHighbaySubmittedBriefToSubmittedBriefResponseBody(v *highbay.Submitt
 	}
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
+	}
+	if v.ScopeRecheck != nil {
+		res.ScopeRecheck = marshalHighbaySavedScopeRecheckToSavedScopeRecheckResponseBody(v.ScopeRecheck)
 	}
 
 	return res
@@ -24558,6 +24648,24 @@ func marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(v 
 			u := res.Action
 			u.SetInitializeProject((*InitializeProjectResponseBody)(obj))
 			res.Action = u
+		case "start_request":
+			actual, _ := v.Action.AsStartRequest()
+			var obj *StartRequestResponseBody
+			if actual != nil {
+				obj = marshalHighbayStartRequestToStartRequestResponseBody(actual)
+			}
+			u := res.Action
+			u.SetStartRequest((*StartRequestResponseBody)(obj))
+			res.Action = u
+		case "plan_request":
+			actual, _ := v.Action.AsPlanRequest()
+			var obj *RequestPlanResponseBody
+			if actual != nil {
+				obj = marshalHighbayRequestPlanToRequestPlanResponseBody(actual)
+			}
+			u := res.Action
+			u.SetPlanRequest((*RequestPlanResponseBody)(obj))
+			res.Action = u
 		case "workspace":
 			actual, _ := v.Action.AsWorkspace()
 			var obj *BriefWorkspaceActionResponseBody
@@ -24569,21 +24677,30 @@ func marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(v 
 			res.Action = u
 		case "record_outcomes":
 			actual, _ := v.Action.AsRecordOutcomes()
-			var obj *BriefChecksInProgressResponseBody
+			var obj *BriefCommitChecksResponseBody
 			if actual != nil {
-				obj = marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody(actual)
+				obj = marshalHighbayBriefCommitChecksToBriefCommitChecksResponseBody(actual)
 			}
 			u := res.Action
-			u.SetRecordOutcomes((*BriefChecksInProgressResponseBody)(obj))
+			u.SetRecordOutcomes((*BriefCommitChecksResponseBody)(obj))
 			res.Action = u
 		case "wait_for_checks":
 			actual, _ := v.Action.AsWaitForChecks()
-			var obj *BriefChecksInProgressResponseBody
+			var obj *BriefCommitChecksResponseBody
 			if actual != nil {
-				obj = marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody(actual)
+				obj = marshalHighbayBriefCommitChecksToBriefCommitChecksResponseBody(actual)
 			}
 			u := res.Action
-			u.SetWaitForChecks((*BriefChecksInProgressResponseBody)(obj))
+			u.SetWaitForChecks((*BriefCommitChecksResponseBody)(obj))
+			res.Action = u
+		case "recheck_outcomes":
+			actual, _ := v.Action.AsRecheckOutcomes()
+			var obj *OutcomesRecheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayOutcomesRecheckToOutcomesRecheckResponseBody(actual)
+			}
+			u := res.Action
+			u.SetRecheckOutcomes((*OutcomesRecheckResponseBody)(obj))
 			res.Action = u
 		case "address_correction":
 			actual, _ := v.Action.AsAddressCorrection()
@@ -24659,6 +24776,24 @@ func marshalHighbayInitializeProjectToInitializeProjectResponseBody(v *highbay.I
 	return res
 }
 
+// marshalHighbayStartRequestToStartRequestResponseBody builds a value of type
+// *StartRequestResponseBody from a value of type *highbay.StartRequest.
+func marshalHighbayStartRequestToStartRequestResponseBody(v *highbay.StartRequest) *StartRequestResponseBody {
+	res := &StartRequestResponseBody{}
+
+	return res
+}
+
+// marshalHighbayRequestPlanToRequestPlanResponseBody builds a value of type
+// *RequestPlanResponseBody from a value of type *highbay.RequestPlan.
+func marshalHighbayRequestPlanToRequestPlanResponseBody(v *highbay.RequestPlan) *RequestPlanResponseBody {
+	res := &RequestPlanResponseBody{
+		Commit: string(v.Commit),
+	}
+
+	return res
+}
+
 // marshalHighbayBriefWorkspaceActionToBriefWorkspaceActionResponseBody builds
 // a value of type *BriefWorkspaceActionResponseBody from a value of type
 // *highbay.BriefWorkspaceAction.
@@ -24670,11 +24805,77 @@ func marshalHighbayBriefWorkspaceActionToBriefWorkspaceActionResponseBody(v *hig
 	return res
 }
 
-// marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody
-// builds a value of type *BriefChecksInProgressResponseBody from a value of
-// type *highbay.BriefChecksInProgress.
-func marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody(v *highbay.BriefChecksInProgress) *BriefChecksInProgressResponseBody {
-	res := &BriefChecksInProgressResponseBody{
+// marshalHighbayBriefCommitChecksToBriefCommitChecksResponseBody builds a
+// value of type *BriefCommitChecksResponseBody from a value of type
+// *highbay.BriefCommitChecks.
+func marshalHighbayBriefCommitChecksToBriefCommitChecksResponseBody(v *highbay.BriefCommitChecks) *BriefCommitChecksResponseBody {
+	res := &BriefCommitChecksResponseBody{
+		Commit: string(v.Commit),
+	}
+	if v.State.Kind() != "" {
+		switch string(v.State.Kind()) {
+		case "running":
+			actual, _ := v.State.AsRunning()
+			var obj *RunningChecksResponseBody
+			if actual != nil {
+				obj = marshalHighbayRunningChecksToRunningChecksResponseBody(actual)
+			}
+			u := res.State
+			u.SetRunning((*RunningChecksResponseBody)(obj))
+			res.State = u
+		case "tests_failed":
+			actual, _ := v.State.AsTestsFailed()
+			var obj *FailedBaselineResponseBody
+			if actual != nil {
+				obj = marshalHighbayFailedBaselineToFailedBaselineResponseBody(actual)
+			}
+			u := res.State
+			u.SetTestsFailed((*FailedBaselineResponseBody)(obj))
+			res.State = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayRunningChecksToRunningChecksResponseBody builds a value of
+// type *RunningChecksResponseBody from a value of type *highbay.RunningChecks.
+func marshalHighbayRunningChecksToRunningChecksResponseBody(v *highbay.RunningChecks) *RunningChecksResponseBody {
+	res := &RunningChecksResponseBody{}
+
+	return res
+}
+
+// marshalHighbayFailedBaselineToFailedBaselineResponseBody builds a value of
+// type *FailedBaselineResponseBody from a value of type
+// *highbay.FailedBaseline.
+func marshalHighbayFailedBaselineToFailedBaselineResponseBody(v *highbay.FailedBaseline) *FailedBaselineResponseBody {
+	res := &FailedBaselineResponseBody{
+		OpID:         v.OpID,
+		FailureCount: v.FailureCount,
+		Capture:      v.Capture,
+	}
+	if v.Failures != nil {
+		res.Failures = make([]*BaselineTestFailureResponseBody, len(v.Failures))
+		for i, val := range v.Failures {
+			if val == nil {
+				res.Failures[i] = nil
+				continue
+			}
+			res.Failures[i] = marshalHighbayBaselineTestFailureToBaselineTestFailureResponseBody(val)
+		}
+	} else {
+		res.Failures = []*BaselineTestFailureResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayOutcomesRecheckToOutcomesRecheckResponseBody builds a value of
+// type *OutcomesRecheckResponseBody from a value of type
+// *highbay.OutcomesRecheck.
+func marshalHighbayOutcomesRecheckToOutcomesRecheckResponseBody(v *highbay.OutcomesRecheck) *OutcomesRecheckResponseBody {
+	res := &OutcomesRecheckResponseBody{
 		Commit: string(v.Commit),
 	}
 

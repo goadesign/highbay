@@ -58,10 +58,16 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	}
 	overview := c.workspaceOverview(ctx, state)
 	overview.ConversationActivity = state.workspaceTeam.ConversationActivity
-	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
+	// reading is the first-use readiness each row's action uses; once first
+	// use ends it only says so. The change list already read the held
+	// build's evidence, so only an initialization can still end first use
+	// here.
+	reading := adoptionReading{established: state.landed}
+	if state.list.InitializingPhase == nil && !state.landed {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
+			reading, err = c.readUnlandedAdoption(ctx)
+			overview.Adoption = reading.adoption
 		}
 		c.initGate.RUnlock()
 	}
@@ -78,6 +84,12 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	}
 	for _, row := range overview.Designing {
 		if row.State == "proposal" {
+			if reading.adoption != nil && err == nil && c.initPhase.Load() == nil {
+				if rowErr := c.addProposalStart(row, reading); rowErr != nil {
+					span.RecordError(rowErr)
+					span.SetStatus(codes.Error, "read proposal request")
+				}
+			}
 			continue
 		}
 		action := genhighbay.BriefAction("none")
@@ -86,11 +98,26 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			if overview.Migration != nil && overview.Migration.FeatureChangeID != nil && *overview.Migration.FeatureChangeID == row.ChangeID {
 				migration = overview.Migration
 			}
-			action = c.briefNextAction(brief, overview.Adoption, migration)
+			action = c.briefNextAction(brief, reading, migration)
 		}
 		row.Action = &action
 	}
 	return overview, err
+}
+
+// addProposalStart gives a proposal's Work row in first use its request's
+// delivery and, when the proposal was drafted on an earlier commit, the
+// Start that the request's own page also offers (cardStartAction).
+func (c *ControlPlane) addProposalStart(row *genhighbay.WorkspaceChange, reading adoptionReading) error {
+	brief, found, err := c.lookupOwnedBrief(c.team.Owner, row.ChangeID)
+	if err != nil || !found {
+		return err
+	}
+	row.Delivery = brief.deliveryResult()
+	if action := c.cardStartAction(brief, reading); action == "start" {
+		row.Action = &action
+	}
+	return nil
 }
 
 // waitingAgreementDetails exposes required fixes only when their exact
@@ -136,13 +163,16 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		CheckableMerges:    nonNilSlice(state.checkableMerges),
 		AgreementSummaries: state.agreements.Summaries, WaitingAgreementDetails: state.waitingAgreementDetails(),
 	}
+	// Pending briefs have no proposed Change Card, and list.Designing holds one
+	// row per pending brief.
+	stages := make(map[string]genhighbay.ChangeStage, len(state.pendingBriefs))
+	for _, brief := range state.pendingBriefs {
+		stages[brief.ChangeID] = brief.changeStage(false)
+	}
 	for _, brief := range list.Designing {
-		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
-		row.Delivery = brief.Delivery
-		if brief.ArchitectReadAt != nil {
-			row.State = "reading"
-		}
-		overview.Designing = append(overview.Designing, row)
+		overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
+			ChangeID: brief.ChangeID, Summary: brief.Summary, State: stages[brief.ChangeID], Delivery: brief.Delivery,
+		})
 	}
 
 	for _, record := range state.records {

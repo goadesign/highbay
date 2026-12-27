@@ -68,12 +68,12 @@ func (e *proposalSourceError) recovery() string {
 // resolveProposalServices saves the locations the Architect can propose and
 // the locations that need code. Agreement uses those same placements.
 func (c *ControlPlane) resolveProposalServices(
-	ctx context.Context, repo, prefix, commit string, eval *designeval.SystemEvaluation,
+	ctx context.Context, repo, prefix, commit, entryDir string, eval *designeval.SystemEvaluation,
 ) error {
 	project := designeval.ProjectServiceLayout{UnpublishedDesignOnly: commit == ""}
 	if commit != "" {
 		var err error
-		project, err = c.readCommittedServicePackages(ctx, repo, prefix, commit, eval)
+		project, err = c.readCommittedServicePackages(ctx, repo, prefix, commit, entryDir, eval)
 		if err != nil {
 			return err
 		}
@@ -192,7 +192,7 @@ func servicePlacements(eval *designeval.SystemEvaluation, keys []string) []*genh
 // service contract. It exports their source from the pinned Git tree without
 // reading the person's working files or copying unrelated project assets.
 func (c *ControlPlane) readCommittedServicePackages(
-	ctx context.Context, repo, prefix, commit string, eval *designeval.SystemEvaluation,
+	ctx context.Context, repo, prefix, commit, entryDir string, eval *designeval.SystemEvaluation,
 ) (_ designeval.ProjectServiceLayout, retErr error) {
 	entries, err := lsCommittedTreeEntries(ctx, repo, commit, prefix)
 	if err != nil {
@@ -218,7 +218,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 		return authored, errors.Join(err, blobs.Close())
 	}
 	blobs := gitread.NewBlobReader(ctx, repo)
-	designOnly, err := designeval.UnpublishedDesignOnly(occupied, func(name string) (io.ReadCloser, error) {
+	designOnly, err := designeval.UnpublishedDesignOnly(occupied, entryDir, func(name string) (io.ReadCloser, error) {
 		return blobs.Open(entries[name].oid)
 	})
 	if err := errors.Join(err, blobs.Close()); err != nil {

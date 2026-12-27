@@ -39,7 +39,7 @@ const draftSuiteConflict = "The project already has files at eval/ that are not 
 // prepareDraftSuite selects a committed project suite or prepares the starter
 // files after the existing repository passes its adoption baseline.
 func (c *ControlPlane) prepareDraftSuite(
-	ctx context.Context, project *os.Root, manifests map[string]string, restoredCommit string,
+	ctx context.Context, project *os.Root, manifests map[string]string, restoredCommit, entryDir string,
 ) (map[string]string, error) {
 	if c.storedEvaluator() {
 		return nil, nil
@@ -106,7 +106,7 @@ func (c *ControlPlane) prepareDraftSuite(
 	if projectMod.Module == nil {
 		return nil, errors.New("the project go.mod must declare a module before Highbay can initialize eval/")
 	}
-	files, err := scaffold.AdoptedSuite(projectMod.Module.Mod.Path, c.highbayVersion, manifests["go.sum"])
+	files, err := scaffold.AdoptedSuite(projectMod.Module.Mod.Path, entryDir, c.highbayVersion, manifests["go.sum"])
 	if err != nil {
 		return nil, fmt.Errorf("prepare the adopted project's test module: %w", err)
 	}
@@ -193,7 +193,7 @@ func writeDraftSuiteToBuild(stage *os.Root, files map[string]string) error {
 // design and embedded files that the Story refresh evaluated.
 func (c *ControlPlane) resolveDraftSuiteAt(
 	ctx context.Context, repo, prefix, commit string, prepared preparedDesignCommit,
-	authored, manifests map[string]string,
+	authored, manifests map[string]string, entryDir string,
 ) (_ preparedDesignCommit, retErr error) {
 	files, err := c.cards.readDraftSuiteCommit(ctx, prepared.commit)
 	if err != nil || len(files) == 0 {
@@ -207,7 +207,7 @@ func (c *ControlPlane) resolveDraftSuiteAt(
 		suiteFiles[strings.TrimPrefix(name, scaffold.SuiteDir+"/")] = content
 	}
 	resolved, err := c.evaluator.ResolveSuiteManifests(ctx, designeval.SystemSnapshot{
-		Authored: authored, Manifests: manifests, Source: source, Embedded: embedded,
+		Authored: authored, Manifests: manifests, Source: source, Embedded: embedded, EntryDir: entryDir,
 	}, suiteFiles)
 	if err != nil {
 		return preparedDesignCommit{}, err
@@ -218,9 +218,9 @@ func (c *ControlPlane) resolveDraftSuiteAt(
 	for name, content := range resolved {
 		treeFiles[path.Join(scaffold.SuiteDir, name)] = content
 	}
-	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, embedded)
+	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, embedded, entryDir)
 	if err != nil {
 		return preparedDesignCommit{}, err
 	}
-	return c.cards.prepareDesignTree(ctx, treeFiles, embeddedDesignInputs{names: paths, source: embedded})
+	return c.cards.prepareDesignTree(ctx, treeFiles, entryDir, embeddedDesignInputs{names: paths, source: embedded})
 }

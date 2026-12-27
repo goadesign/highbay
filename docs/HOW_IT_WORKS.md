@@ -84,6 +84,10 @@ observed repository class, module path, commit, and any readiness findings:
 - **Local Go dependencies** can live in the same repository. A root `go.mod`
   directive such as `replace example.com/shared => ./shared` uses the
   committed module in `shared/`. Discover allows independent nested modules.
+- Highbay locates the Goa entry package in the commit you select using the
+  [same package selection as `highbay gen`](REFERENCE.md#highbay-gen).
+  For example, if the API lives in `api/public/`, the Architect edits it
+  there in the draft. Build keeps that path and the evaluator imports it.
 - An authored Go design can embed files from its own package. Highbay copies
   the matching files to the Architect's draft and saves the exact bytes with
   each evaluated version. Open **Before and after** to review changed files
@@ -98,10 +102,18 @@ observed repository class, module path, commit, and any readiness findings:
   the owning declaration so the agent can correct it
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
-- **Test this commit** runs `GOWORK=off go test ./...` with your installed
-  Go toolchain on a copy of the selected commit to find test failures before
-  you change the repository. You can run this check before writing a request.
-  A passing result can also advance a request already waiting on the same check.
+- **Test this commit** (or **Check commit** after you move to a newer commit,
+  and **Rerun tests** on a failed commit) runs `GOWORK=off go test ./...` with
+  your installed Go toolchain on a copy of the selected commit to find test
+  failures before you change the repository. You can run this check before
+  writing a request. It runs only that `go test` check. It does not authorize
+  Highbay to resolve the commit's Goa dependencies, evaluate the project's
+  design, or start design. A passing result advances only a request you already
+  started on that commit (never one limited to **Save request** or **Plan
+  change**). A Start on an earlier commit authorizes nothing on this one.
+  When the commit's service inventory already shows boundary findings, their
+  review opens as soon as the tests pass, and the Start you choose there runs
+  the dependency check first.
   If a required command is missing, Highbay reports which command to install.
   [Commands required by Go tests](REFERENCE.md#test-commands)
   While the tests run, Discover shows how many packages have finished their
@@ -123,9 +135,25 @@ observed repository class, module path, commit, and any readiness findings:
   page is connected and the current server runs that check. If the check
   started before Highbay restarted, Discover says Highbay can't track or stop
   it, and updates once the check ends.
-  A stopped check holds the requests saved on that commit, through server
+  A stopped check holds requests already started on that commit, through server
   restarts and checkouts of other commits, until you select **Restart
-  dependency check** or **Restart tests**. If Discover names a line in the
+  dependency check** or **Restart tests**. Stopping ends only that check:
+  drafting waits, but after your Start, opening **Current design** or an agent
+  inspecting it can still evaluate the committed design. While a check is stopped, waiting
+  for cleanup or confirmation, or blocked behind an earlier repository check,
+  the request form offers **Save request** instead of **Start designing**.
+  **Save request** keeps your words, files, and choices without running tests,
+  evaluating the project's design, or notifying an agent—even across server
+  restarts or after tests pass. From a saved request's page, **Plan change**
+  sends your words to the Architect to outline scope and outcomes only; it
+  authorizes neither baseline tests nor Highbay's separate design evaluation.
+  Only **Start designing** (or **Start migration**) authorizes Highbay's own
+  checks of the selected commit and design work. In a Goa repository Highbay
+  first resolves the committed Go module dependencies: Go reads the full
+  dependency graph, which can download modules, without loading packages or
+  running the project's code. It then runs or joins the baseline tests. After
+  they pass, it checks service boundaries, which can run the commit's design
+  code (see below). If Discover names a line in the
   committed `go.mod`, open the file from the finding. Fix the line, commit the
   change, and select **Check again** in Discover. Continue with your saved
   request on the corrected commit. For a standalone migration, see
@@ -148,11 +176,16 @@ observed repository class, module path, commit, and any readiness findings:
   select **Retry boundary check**. If you changed the design, commit the fix
   and start on the new commit.
   The Architect can read your request and report what the change should cover
-  while Highbay runs the checks. Drafting and proposing start after the checks
-  pass and you finish any required review.
-  If the checks pass while another commit is checked out, check out the
-  checked commit again and select **Ask for a design**, or **Request
-  migration plan** for a migration, to tell the Architect.
+  while Highbay runs the checks for a started request, or after you choose
+  **Plan change** while baseline tests fail. Drafting and proposing start only
+  after you authorize design, the checks pass, and you finish any required
+  review. If the checks pass while another commit is checked out for an
+  already-started request, check out the checked commit again and select
+  **Ask for a design**, or **Request migration plan** for a migration, to tell
+  the Architect. A request saved with **Save request** or limited to **Plan
+  change** never triggers Highbay's separate design evaluation or starts design
+  automatically when tests pass; open its page and select **Start designing**
+  (or **Start migration**) when you are ready to authorize that commit.
 - When you start designing in a project that has no test module or configured
   evaluator, Highbay prepares `eval/` in the Architect's draft. Highbay
   resolves the test module's dependencies when it checks the design, and the
@@ -200,8 +233,10 @@ observed repository class, module path, commit, and any readiness findings:
   Your agreement lets the Builder update that program and add the implementation.
   When a new service follows your repository's layout, the proposal shows
   where its source and command will go before you agree.
-- **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,
-  select **View test results** to see the reported tests grouped by package.
+- **Failing baseline, isolated repair, or newer commit:** If baseline tests fail
+  and Go reported named failures, the failure notice shows the first failing
+  test inline so you can open its saved output and checked source in one click.
+  Select **View test results** to see all reported tests grouped by package.
   Filter by package and choose a failed test to read its saved output and the
   reported line or test declaration from the checked commit. Select the
   file path to expand a source excerpt to the full checked file.
@@ -223,10 +258,26 @@ observed repository class, module path, commit, and any readiness findings:
   Select **Prepare a fix** to start a dedicated repair worker in an
   isolated branch and worktree. Discover opens **Agents**
   on desktop when it sees the repair worker. Closing the panel saves your
-  preference. On a phone, select **Agents** to see the worker. Select **Save
-  request** while the tests are failing or the repair is running to keep your
-  words, files, and design or migration choice. If tests also fail on a newer
-  commit, the saved request shows those results and waits for another fix.
+  preference. On a phone, select **Agents** to see the worker.
+  While the current commit's tests fail, you can also select **Plan change** on
+  the request form (or on an eligible saved request) unless you chose **Review
+  migration first**, which offers **Save request** instead. **Plan change**
+  notifies the Architect once to read your request and the failing test output
+  and report what the proposal will cover—system scope and outcomes you can
+  correct inline before drafting—without running repository checks or committed
+  design code. Passing tests alone never start design for a plan-only request:
+  open the request once tests pass and choose **Start designing** to continue
+  with the recorded plan on the same commit. If you had already started the
+  request on that commit, choosing **Plan change** on
+  its page notifies the Architect early while keeping your earlier start
+  authorization so design starts automatically once checks pass. If tests stop
+  failing or the commit changes before **Plan change** reaches Highbay, Highbay
+  refuses the request without saving or waking an agent and keeps your draft
+  and choices intact so you can review and choose again. If Highbay could not
+  confirm the Architect notice while checks run or tests fail, select **Retry
+  request delivery** on the request's page.
+  If tests also fail on a newer commit, the saved request shows those results
+  and lets you choose **Plan change** on that commit or fix the tests first.
   The repair may change only the selected module. It can use a nested module
   with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected
@@ -253,9 +304,16 @@ observed repository class, module path, commit, and any readiness findings:
   You can still review individual files while the saved diff is unavailable.
   Approve the fix to fast-forward your local branch. Confirm that you reviewed
   the changes whenever tests or fixtures changed or original tests did not pass.
-  Discover returns to your saved request and keeps the original test output
-  available if those tests did not pass against the fix. Start the saved design
-  or migration from there. Discarding the repair removes its separate working
+  Discover marks the result **Fix merged**, returns to **Ready to start design**
+  on your saved request, and keeps the original test output available if those
+  tests did not pass against the fix. Choose **Start designing** or **Start
+  migration** explicitly on the new commit. When the Architect already recorded
+  scope and outcomes on an earlier commit (or without one), starting design on
+  a new commit marks the request **Recheck plan** (**Work** and the request
+  page explain that the code changed and the Architect needs to check your plan
+  again before design starts); Highbay waits until the Architect confirms or
+  updates the scope and outcomes on the new commit before drafting continues.
+  Discarding the repair removes its separate working
   copy, including any uncommitted or ignored files in it, and keeps the
   request saved on your current branch.
   If a repair check stops during testing, Discover shows the package failures
@@ -264,21 +322,29 @@ observed repository class, module path, commit, and any readiness findings:
 - **Service boundary exceptions:** When the checked code violates a service
   boundary policy, Discover pauses drafting and shows **Service boundary exceptions**
   (**Review boundaries** on a draft, or **Review existing service boundaries** on a saved
-  request). After the choices, each rule shows an example you can open. Select **Review affected
+  request). Before the choices, each rule shows an example you can open. Select **Review affected
   files** to browse all affected files, choose a rule, or search the full
   selection with **Find a file**. Opening a file shows its findings and the
   source the check read, with each refused import highlighted. Select **Back to
   affected files** to resume the same search and page. Select **View check output** to read every
   `Service import` line and the test output the check recorded, or **See which
   policies Highbay enforces** to open
-  [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
-  **Fix imports first** to keep your feature request queued while the
-  Architect opens a separate migration change for your review. Discover offers
-  it only when every finding is in a file a designed service owns; otherwise it
-  says how many files no service owns and how to make a migration possible. Or
-  choose **Keep and start design** to keep only those exact reviewed
-  service-source occurrences (`N boundary exceptions kept at last review` on **Your request**)
-  while Highbay blocks new or moved imports, edits to files refused as a whole
+  [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). On a
+  request, choose **Fix imports first** to keep your feature request queued
+  while the Architect opens a separate migration change for your review.
+  Before you write a request, Discover offers **Fix imports first** and
+  **Request a change** below the findings. There, **Fix imports first** opens
+  a preview of the migration, and nothing starts until you choose **Start
+  planning boundary fixes**. Discover offers it only when every finding is in
+  a file a designed service owns; otherwise it names the files no service owns
+  and links to how to assign them. Or keep the exceptions: choose **Keep and
+  start design** on a request, or submit the form that **Request a change**
+  opens with **Keep exceptions and start design** (**Keep exception and start
+  design** for one). That form names the commit it keeps them on. If the
+  commit or its check changes before you submit, Discover asks you to review
+  again and keeps your words. Either way, only those exact reviewed
+  service-source occurrences stay (`N boundary exceptions kept at last review` on **Your request**),
+  and Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local
   `replace` violations. A build cannot bring back an import missing from its
   starting commit. Fresh projects and modules with neither a service
@@ -286,13 +352,27 @@ observed repository class, module path, commit, and any readiness findings:
   exceptions. If a rerun asks you to review the same commit after the Architect
   received the request, choose **Keep existing exceptions** to confirm that
   check and continue the saved request. If the repository moves to a new commit
-  before the first proposal, reopen the request in Discover to check and confirm
-  the new commit.
+  before the project's first change merges, start the request again on the new
+  commit to check and confirm it, including a request that already has a
+  proposal.
+- After the first change merges, the project no longer needs setup. A request
+  you saved earlier shows what **Start designing** sends now: the current
+  commit, and whether its saved service still applies. A migration you
+  authorized for a saved request, and that has not opened yet, runs the new
+  commit's checks on its own card and keeps their results there, including
+  any service import findings on that commit. Start the request again once
+  they pass; the migration then covers those findings. If the migration's folder no longer holds the
+  Go module you approved it for, the card names that module; restore it on the
+  migration's branch to continue.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
-saves its first proposal.
+saves its first proposal. Until the project's first change merges, the
+Architect can plan each request from the committed files but runs no design
+code for it until you choose **Start designing** on that request in Discover.
+It then designs the same request, with your words as you gave them. Another
+request's Start does not stand in for it.
 
 Before starting, open **Design agents** to choose the coding client, model, and
 effort for the Architect and Skeptic. Highbay checks which clients are installed
@@ -577,7 +657,10 @@ Path design, the project header shows **Work** and **Current design** tabs.
 **Architecture**, **Contracts**, **Goa source**, and **Design doc** views. In
 its architecture view, **Arrange layout** lets you move items, and **Save
 layout** writes the arrangement to `diagram/layout.json` when the working tree
-is clean.
+is clean. Until the project's first change merges, Highbay runs the
+committed design only after you start a request or a migration on the current
+commit. Before that, **Goa source** and **Design doc** show the committed
+files, and the other views say what starts the check.
 
 In **Design doc**, **Repository docs** lists the Markdown committed at the
 top of the project folder or under its `docs/`. Choose a file to read the committed text,

@@ -97,7 +97,7 @@ func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 		"services/beta/handler.go":  project["services/beta/handler.go"] + "import _ \"example.com/studiobuild/other\"\n",
 		"services/unknown/extra.go": "package unknown\n",
 	})
-	findings, err := importguard.CheckService(user, changed, nil, inventory, "alpha", nil, deferred)
+	findings, err := importguard.CheckService(user, changed, nil, inventory, "alpha", "design", nil, deferred)
 	require.NoError(t, err)
 	var refused []string
 	for _, finding := range findings {
@@ -132,8 +132,8 @@ func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 	known, err := cp.approvedServiceImports(user, repo, "", head)
 	require.NoError(t, err)
 	require.Empty(t, known)
-	require.ErrorContains(t, cp.checkStudioCandidateImports(user, repo, "", head, inventory, nil, known), "shared")
-	assert.NoError(t, cp.checkStudioCandidateImports(user, repo, "", *finished.TargetProgress.AssembledCommit, inventory, nil, known))
+	require.ErrorContains(t, cp.checkStudioCandidateImports(user, repo, "", head, "design", inventory, nil, known), "shared")
+	assert.NoError(t, cp.checkStudioCandidateImports(user, repo, "", *finished.TargetProgress.AssembledCommit, "design", inventory, nil, known))
 }
 
 // TestMigrationSpecificationFollowsSavedIntent keeps the same missing
@@ -179,7 +179,7 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 	skeptic := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "skeptic", Kind: CallerSkeptic})
 	seed := func(tag string, authored map[string]string) string {
 		t.Helper()
-		input, manifests := splitAuthoredAndManifests(authored)
+		input, manifests := splitAuthoredAndManifests(authored, "design")
 		eval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: input, Manifests: manifests})
 		require.NoError(t, err)
 		return seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat(tag, 32), tag, eval, authored)

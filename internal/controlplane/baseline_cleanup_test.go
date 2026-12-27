@@ -298,7 +298,8 @@ func newHeldBaseline(t *testing.T, fault string) *heldBaseline {
 // view reads the owner's Discover state.
 func (h *heldBaseline) view(t *testing.T) *genhighbay.WorkspaceAdoption {
 	t.Helper()
-	shown, err := h.cp.readWorkspaceAdoption(h.owner)
+	reading, err := h.cp.readWorkspaceAdoption(h.owner)
+	shown := reading.adoption
 	require.NoError(t, err)
 	return shown
 }
@@ -319,6 +320,7 @@ func (h *heldBaseline) saveRequest(t *testing.T) string {
 		}
 	})
 	saved, err := h.cp.StartRepositoryBrief(h.owner, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "8e2b4f6a-1c3d-4e5f-9a7b-0c1d2e3f4a5b", Commit: h.commit,
 		Brief: "Add a readiness endpoint.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		Service:     genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -402,10 +404,8 @@ func (h *heldBaseline) leftovers(t *testing.T) []string {
 }
 
 // WakeArchitect records the notice, then reports a request's first notice.
-func (f *firstNoticeSignal) WakeArchitect(
-	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
-) error {
-	err := f.teamServiceFixture.WakeArchitect(ctx, notice, adoption)
+func (f *firstNoticeSignal) WakeArchitect(ctx context.Context, notice ArchitectNotice) error {
+	err := f.teamServiceFixture.WakeArchitect(ctx, notice)
 	if notice.Task.Kind == ArchitectBrief {
 		f.once.Do(func() { close(f.first) })
 	}

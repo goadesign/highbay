@@ -75,9 +75,16 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		return ArchitectTask{}, err
 	}
 	readAdoption := sync.OnceValues(func() (*genhighbay.WorkspaceAdoption, error) {
-		return c.architectTaskAdoption(ctx, cards)
+		return c.architectTaskAdoption(ctx)
 	})
-	if task, err := architectBriefTask(briefs.pending, readAdoption); err != nil || task.Kind != "" {
+	nextAction := func(brief briefRecord) (*genhighbay.BriefNextActionOutcome, error) {
+		adoption, err := readAdoption()
+		if err != nil {
+			return nil, err
+		}
+		return brief.architectNextAction(adoption, c.briefCommitChecks(ctx, adoption, brief.Delivery), false), nil
+	}
+	if task, err := architectBriefTask(briefs.pending, nextAction); err != nil || task.Kind != "" {
 		return task, err
 	}
 	var task ArchitectTask
@@ -149,10 +156,10 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 // request first within each kind: a correction it can address, then the
 // follow-up owed to a request whose checks passed, then a delivered request
 // it does not hold yet and can act on. Each kind is a separate task, so a
-// terminal started for one cannot absorb another. The caller holds the card
-// lock.
+// terminal started for one cannot absorb another. nextAction derives a
+// pending brief's step for the Architect. The caller holds the card lock.
 func architectBriefTask(
-	pending []briefRecord, readAdoption func() (*genhighbay.WorkspaceAdoption, error),
+	pending []briefRecord, nextAction func(briefRecord) (*genhighbay.BriefNextActionOutcome, error),
 ) (ArchitectTask, error) {
 	var correction, ready, first ArchitectTask
 	var correctionAt, readyAt, firstAt time.Time
@@ -178,15 +185,16 @@ func architectBriefTask(
 			// The initial wake reads this while delivery is claimed, before it can be marked sent.
 			continue
 		}
-		adoption, err := readAdoption()
+		next, err := nextAction(brief)
 		if err != nil {
 			return ArchitectTask{}, err
 		}
-		next := brief.architectNextAction(adoption)
 		switch {
 		case owed:
-			// No setup step (an established project) also lets design continue.
-			if (next == nil || next.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign) &&
+			// No setup step (an established project) also lets design continue,
+			// and so does a recheck of the direction on the request's commit.
+			if (next == nil || next.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign ||
+				next.Action.Kind() == genhighbay.BriefNextActionKindRecheckOutcomes) &&
 				older(ready, readyAt, brief) {
 				ready, readyAt = ArchitectTask{Kind: ArchitectBriefReady, ChangeID: brief.ChangeID}, brief.SubmittedAt
 			}
@@ -214,14 +222,12 @@ func designUpdateTask(changeID string, update *savedDesignUpdate) ArchitectTask 
 }
 
 // architectTaskAdoption reads the repository requirements for opening a brief.
-// Before an established design the bound directory is the initial directory.
+// Until first use ends the bound directory is the initial directory.
 // Its immutable identity lets this read use the card lock without acquiring
 // the workspace lock that may already surround an initial delivery.
-func (c *ControlPlane) architectTaskAdoption(
-	ctx context.Context, cards []storedChangeCard,
-) (*genhighbay.WorkspaceAdoption, error) {
-	_, initialized, err := c.readWorkspaceRecord()
-	if err != nil || initialized || hasSavedWorkspaceDesign(cards) {
+func (c *ControlPlane) architectTaskAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+	established, err := c.firstUseEnded(ctx)
+	if err != nil || established {
 		return nil, err
 	}
 	inspection, target, err := c.inspectAdoptionDirectory(

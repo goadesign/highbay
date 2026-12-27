@@ -29,6 +29,7 @@ export interface WorkspaceDesignTabProps {
   documentEditing?: DocumentEditing;
   documentHistory?: React.ReactNode;
   notice?: React.ReactNode;
+  commitStart?: React.ReactNode;
   reviewRecovery?: React.ReactNode;
   historical: boolean;
   exportAgreed?: AgreedDiagramExport;
@@ -42,7 +43,7 @@ export interface WorkspaceDesignTabProps {
 // question in the record closes the review and navigates to it.
 export function WorkspaceDesignTab({
   request, onRefresh, snapshot, position, openDecisionKeys, onNavigate,
-  reviewOpen, onToggleReview, documentEditing, documentHistory, notice, reviewRecovery,
+  reviewOpen, onToggleReview, documentEditing, documentHistory, notice, commitStart, reviewRecovery,
   historical, exportAgreed, onQuestion, subject,
 }: WorkspaceDesignTabProps) {
   const activeTab = useRef<HTMLAnchorElement>(null);
@@ -67,7 +68,7 @@ export function WorkspaceDesignTab({
         documentEditing={documentEditing}
         documentHistory={documentHistory}
         notice={notice}
-        designNotices={reviewRecovery}
+        designNotices={commitStart == null && reviewRecovery == null ? undefined : <>{commitStart}{reviewRecovery}</>}
         historical={historical}
         exportAgreed={exportAgreed}
         onQuestion={onQuestion}

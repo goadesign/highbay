@@ -85,7 +85,7 @@ func main() {}
 	}
 	t.Setenv("GOCACHE", t.TempDir())
 	t.Setenv("GOFLAGS", "-invalid-caller-flag")
-	findings, err := Check(t.Context(), dir, inventory, nil, nil)
+	findings, err := Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 
@@ -132,7 +132,7 @@ type LocalState struct{ last genrpc.Reply }
 
 func Callback() func() (*embedded, error) { return nil }
 `)
-	findings, err = Check(t.Context(), dir, inventory, nil, nil)
+	findings, err = Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []Finding{
 		{Package: "services/correlator/clients/missing", Message: "declared client package is missing"},
@@ -201,14 +201,14 @@ func InRange(n Level) bool { return Low <= n && n <= High }
 	writeFixture(t, dir, "services/cart/cart.go", "package cart"+useStatus+"func Ready(c status.Code) bool { return c.Known() }")
 	writeFixture(t, dir, "services/cart/cart_test.go", "package cart_test"+useStatus+"const Expected = status.Busy")
 	writeFixture(t, dir, "services/cart/limits.go", "package cart\nimport \""+module+"/internal/size\"\nconst Max = size.Limit\n")
-	findings, err := CheckService(t.Context(), dir, os.Environ(), inventory, "cart", nil, nil)
+	findings, err := CheckService(t.Context(), dir, os.Environ(), inventory, "cart", "design", nil, nil)
 	require.NoError(t, err)
 	require.Empty(t, findings)
 
 	// Reinspect a new snapshot. One incompatible production file closes
 	// the package even on platforms where Go would skip that file.
 	writeFixture(t, dir, "status/state_plan9.go", "package status\nvar Current Code\n")
-	findings, err = Check(t.Context(), dir, inventory, nil, nil)
+	findings, err = Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	require.Len(t, findings, 3)
 	for _, f := range findings {
@@ -267,7 +267,7 @@ func TestSharedScalarExclusions(t *testing.T) {
 		want = append(want, module+"/"+tc.dir)
 	}
 	writeFixture(t, dir, "services/cart/cart.go", imports.String()+")\n")
-	findings, err := Check(t.Context(), dir, inventory, nil, nil)
+	findings, err := Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	assert.Len(t, findings, len(want))
 	for _, target := range want {
@@ -304,7 +304,7 @@ func TestSharedSourceInspectionErrors(t *testing.T) {
 	} {
 		t.Run(tc.pkg, func(t *testing.T) {
 			writeFixture(t, dir, "services/cart/cart.go", "package cart\nimport _ \"example.org/shop/"+tc.pkg+"\"")
-			_, err := Check(t.Context(), dir, inventory, nil, nil)
+			_, err := Check(t.Context(), dir, "design", inventory, nil, nil)
 			require.ErrorContains(t, err, tc.reason)
 			assert.NotContains(t, err.Error(), dir)
 		})
@@ -346,7 +346,7 @@ func TestCheckAllServiceSource(t *testing.T) {
 	writeFixture(t, dir, mock, string(mocks[mock]))
 	writeFixture(t, dir, ext+"/mocks/helper.go", "package mocks\n")
 	writeFixture(t, dir, ext+"/peer.go", "package external\nimport _ \""+module+"/gen/jsonrpc/correlator/client\"\n")
-	findings, err := Check(t.Context(), dir, inventory, nil, nil)
+	findings, err := Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	for _, part := range []string{
 		"bridge", "service_test.go", "leak_plan9.go", "production.go", "local.go", "clients/group.go",
@@ -392,13 +392,13 @@ type Client interface {
 	require.NoError(t, err)
 	mock := mocks[mockPath]
 	writeFixture(t, dir, mockPath, string(mock))
-	findings, err := Check(t.Context(), dir, inventory, nil, nil)
+	findings, err := Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 
 	edited := append(mock, []byte("\n// Local comment.\n")...)
 	writeFixture(t, dir, mockPath, string(edited))
-	findings, err = Check(t.Context(), dir, inventory, nil, nil)
+	findings, err = Check(t.Context(), dir, "design", inventory, nil, nil)
 	require.NoError(t, err)
 	require.Len(t, findings, 1)
 	assert.Equal(t, clientPath, findings[0].Package)
@@ -493,7 +493,7 @@ type Client interface {
 		"beta":  {ServiceLocation: HighbayServiceLocation("beta"), Clients: []string{"other"}, ExternalClients: []string{"other"}},
 	}
 
-	_, err := CheckService(t.Context(), dir, os.Environ(), inventory, "unknown", nil, nil)
+	_, err := CheckService(t.Context(), dir, os.Environ(), inventory, "unknown", "design", nil, nil)
 	require.ErrorContains(t, err, "unknown Studio service")
 
 	// Compiling stale mock whose Fetch returns fixed values instead of forwarding.
@@ -519,7 +519,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	mockPath := clientPath + "/mocks/mock_gen.go"
 	writeFixture(t, dir, mockPath, staleCompiling)
 
-	findings, err := CheckService(t.Context(), dir, os.Environ(), inventory, "alpha", nil, nil)
+	findings, err := CheckService(t.Context(), dir, os.Environ(), inventory, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	require.Len(t, findings, 1)
 	assert.Equal(t, clientPath, findings[0].Package)
@@ -528,7 +528,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	// Non-compiling stale mock (missing method after interface edit) still
 	// reports the clear outdated-mock finding rather than a mocks compile error.
 	writeFixture(t, dir, mockPath, "// Code generated by highbay; DO NOT EDIT.\n\npackage mocks\n\nimport owner \"example.org/incident/services/alpha/clients/ledger\"\n\ntype Client struct{}\nvar _ owner.Client = (*Client)(nil)\n")
-	findings, err = CheckService(t.Context(), dir, os.Environ(), inventory, "alpha", nil, nil)
+	findings, err = CheckService(t.Context(), dir, os.Environ(), inventory, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	require.Len(t, findings, 1)
 	assert.Contains(t, findings[0].Message, "external client mock is outdated")
@@ -537,7 +537,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	mocks, err := ExternalMocks(t.Context(), dir, os.Environ(), Inventory{"alpha": inventory["alpha"]})
 	require.NoError(t, err)
 	writeFixture(t, dir, mockPath, string(mocks[mockPath]))
-	findings, err = CheckService(t.Context(), dir, os.Environ(), inventory, "alpha", nil, nil)
+	findings, err = CheckService(t.Context(), dir, os.Environ(), inventory, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 
@@ -551,7 +551,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	testOnlyInv := Inventory{
 		"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), Clients: []string{"peer", "good"}},
 	}
-	testOnlyFindings, err := CheckService(t.Context(), testOnlyDir, os.Environ(), testOnlyInv, "alpha", nil, nil)
+	testOnlyFindings, err := CheckService(t.Context(), testOnlyDir, os.Environ(), testOnlyInv, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	assert.Contains(t, testOnlyFindings, Finding{
 		Package: "services/alpha/clients/peer",
@@ -570,20 +570,20 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 
 	symGoModDir := t.TempDir()
 	require.NoError(t, os.Symlink(outside, filepath.Join(symGoModDir, "go.mod")))
-	_, err = CheckService(t.Context(), symGoModDir, os.Environ(), Inventory{"alpha": {ServiceLocation: HighbayServiceLocation("alpha")}}, "alpha", nil, nil)
+	_, err = CheckService(t.Context(), symGoModDir, os.Environ(), Inventory{"alpha": {ServiceLocation: HighbayServiceLocation("alpha")}}, "alpha", "design", nil, nil)
 	require.ErrorContains(t, err, "symbolic link")
 
 	symServicesDir := t.TempDir()
 	writeFixture(t, symServicesDir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
 	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(symServicesDir, "services")))
-	_, err = CheckService(t.Context(), symServicesDir, os.Environ(), Inventory{"alpha": {ServiceLocation: HighbayServiceLocation("alpha")}}, "alpha", nil, nil)
+	_, err = CheckService(t.Context(), symServicesDir, os.Environ(), Inventory{"alpha": {ServiceLocation: HighbayServiceLocation("alpha")}}, "alpha", "design", nil, nil)
 	require.ErrorContains(t, err, "symbolic link")
 
 	symClientDir := t.TempDir()
 	writeFixture(t, symClientDir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
 	require.NoError(t, os.MkdirAll(filepath.Join(symClientDir, "services/alpha/clients"), 0o750))
 	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(symClientDir, "services/alpha/clients/ledger")))
-	_, err = CheckService(t.Context(), symClientDir, os.Environ(), Inventory{"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), Clients: []string{"ledger"}}}, "alpha", nil, nil)
+	_, err = CheckService(t.Context(), symClientDir, os.Environ(), Inventory{"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), Clients: []string{"ledger"}}}, "alpha", "design", nil, nil)
 	require.ErrorContains(t, err, "symbolic link")
 
 	symLateFileDir := t.TempDir()
@@ -619,7 +619,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, CheckSymlinks(t.Context(), compatRoot))
 	compatFindings, err := CheckService(t.Context(), compatDir, os.Environ(), Inventory{
 		"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), ServicePackage: "gen/alpha", Generated: []string{}, Clients: []string{"ledger"}},
-	}, "alpha", nil, nil)
+	}, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, compatFindings)
 
@@ -633,7 +633,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 		"package alpha\nimport _ \"example.org/incident/gen/alpha/.evil\"\n")
 	dotFindings, err := CheckService(t.Context(), dotDesignDir, os.Environ(), Inventory{
 		"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), ServicePackage: "gen/alpha", Generated: []string{}, Clients: []string{}},
-	}, "alpha", nil, nil)
+	}, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	require.Len(t, dotFindings, 3)
 	for _, f := range dotFindings {

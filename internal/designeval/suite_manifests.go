@@ -65,11 +65,11 @@ func (e *Evaluator) ResolveSuiteManifests(
 		if err := stageSnapshot(dir, snapshot.Authored); err != nil {
 			return err
 		}
-		if err := stageRootEmbeddedFiles(ctx, dir, snapshot.Authored, snapshot.Embedded); err != nil {
+		if err := stageRootEmbeddedFiles(ctx, dir, snapshot.Authored, snapshot.Embedded, snapshot.EntryDir); err != nil {
 			return err
 		}
 		if _, err := stagePackageInputs(ctx, dir, parent, snapshot.Source, snapshot.Authored,
-			authoredDesignPatterns(snapshot.Authored, ".")); err != nil {
+			authoredDesignPatterns(snapshot.Authored, ".", snapshot.EntryDir)); err != nil {
 			return err
 		}
 		suiteDir := filepath.Join(dir, gomod.TestModuleDir)

@@ -5,6 +5,7 @@
 package designeval
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
 	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 type (
@@ -131,6 +133,8 @@ type (
 		DesignDeps map[string]string `json:"design_deps"`
 		// Source reads repository packages from the same agreed tree as Files.
 		Source ModuleSource `json:"-"`
+		// EntryDir names the system's Goa package in that tree.
+		EntryDir string `json:"-"`
 	}
 
 	// SystemSnapshot is the authored design and module inputs evaluated for a
@@ -139,6 +143,9 @@ type (
 		Authored  map[string]string
 		Manifests map[string]string
 		Source    ModuleSource
+		// EntryDir names the selected Goa package relative to the module.
+		// A conventional system snapshot uses design/.
+		EntryDir string
 		// Embedded holds the authored assets if they come from a draft or an
 		// agreed tree instead of the commit supplying replacement packages.
 		Embedded ModuleSource
@@ -225,7 +232,7 @@ func IsAuthoredDesignPath(cleanPath string) bool {
 // services/*/design/**/*.go, diagram/**/*.go, diagram/design.json, gen/**})
 // staged beside eval/ and checked byte-for-byte across base_generation updates
 // and candidate verification.
-func IsContractClosurePath(cleanPath string) bool {
+func IsContractClosurePath(cleanPath, entryDir string) bool {
 	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenSegment(cleanPath) {
 		return false
 	}
@@ -234,6 +241,9 @@ func IsContractClosurePath(cleanPath string) bool {
 		return false
 	}
 	if cleanPath == "diagram/design.json" || strings.HasPrefix(cleanPath, "gen/") {
+		return true
+	}
+	if IsGoaEntrySourcePath(cleanPath, entryDir) {
 		return true
 	}
 	if strings.HasPrefix(cleanPath, "docs/") {
@@ -246,9 +256,12 @@ func IsContractClosurePath(cleanPath string) bool {
 // inside ContractFilesClosure (design, diagram, gen, services, services/<svc>,
 // or services/<svc>/design) so symlinked closure roots are refused uniformly
 // across verification, test-writer, and control-plane gates.
-func IsContractClosureDirPath(cleanPath string) bool {
+func IsContractClosureDirPath(cleanPath, entryDir string) bool {
 	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenSegment(cleanPath) {
 		return false
+	}
+	if cleanPath == entryDir || strings.HasPrefix(entryDir, cleanPath+"/") {
+		return true
 	}
 	parts := strings.Split(cleanPath, "/")
 	if len(parts) == 0 {
@@ -264,10 +277,12 @@ func IsContractClosureDirPath(cleanPath string) bool {
 	}
 }
 
-// ReadSystemDesignFromRoot walks an os.Root without following internal symlinks
-// and returns the authored DesignSource map ({design, services/*/design,
-// diagram, docs/design}) separately from module manifests ({go.mod, go.sum}).
-func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]string, err error) {
+// ReadSystemDesignFromRoot returns the authored files and root Go manifests
+// from an opened module. It includes the selected Goa package and the
+// conventional service designs, diagrams and design documents.
+func ReadSystemDesignFromRoot(
+	root *os.Root, entryDir string,
+) (authored, manifests map[string]string, err error) {
 	if root == nil {
 		return nil, nil, errors.New("system root is nil")
 	}
@@ -304,6 +319,13 @@ func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]str
 		if walkErr := walkNoFollow(rootDir, top, read); walkErr != nil {
 			return nil, nil, walkErr
 		}
+	}
+	if entryDir != "" && entryDir != repoclass.StandardDesignDir {
+		entry, err := ReadDesignFilesFromRoot(root.Name(), root, entryDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		maps.Copy(authored, entry)
 	}
 	return authored, manifests, nil
 }
@@ -422,7 +444,8 @@ func (e *Evaluator) EvaluateSystem(
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true, snapshot.Progress)
+		entryDir := cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir)
+		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, entryDir, true, snapshot.Progress)
 		return err
 	}); err != nil {
 		return nil, err
@@ -470,7 +493,10 @@ func (e *Evaluator) ResolveSystemDesignDependencies(
 	program := func(loaded designLoad) (map[string]string, error) {
 		return evaluateProgram(loaded, true), nil
 	}
-	execution := programExecution{requireSystemMatrix: true, progress: snapshot.Progress}
+	execution := programExecution{
+		designDir:           cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir),
+		requireSystemMatrix: true, progress: snapshot.Progress,
+	}
 	var deps map[string]string
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
 		deps, err = withPreparedHarness(
@@ -495,7 +521,7 @@ func systemEvaluationInputs(
 	combined := make(map[string]string, len(authored)+len(manifests))
 	maps.Copy(combined, manifests)
 	for _, file := range slices.Sorted(maps.Keys(authored)) {
-		if !IsAuthoredDesignPath(file) {
+		if !IsAuthoredDesignPath(file) && !IsGoaEntrySourcePath(file, snapshot.EntryDir) {
 			return ModuleSnapshot{}, nil, fmt.Errorf("file %q is outside the authored system design", file)
 		}
 		if strings.HasSuffix(file, ".go") {

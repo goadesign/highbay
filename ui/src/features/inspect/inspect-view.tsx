@@ -2,7 +2,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   architectureViews, evaluationFailureRow, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath,
-  diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent, type DesignCheckRow,
+  diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent, uncheckedDesignText,
+  type DesignCheckRow,
 } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
@@ -396,7 +397,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
       {view === undefined ? (
         <>
           <p>{architectureEmpty ? (!designChecked(snapshot)
-            ? "The architecture diagram appears once Highbay has checked this design."
+            ? uncheckedDesignText(snapshot, "The architecture diagram appears once Highbay has checked this design.")
             : "The architecture diagram appears once the Architect adds the system's services to the design.")
             : "This diagram is unavailable in the selected design."}</p>
           {snapshot.service_contracts.length === 0 ? null : (

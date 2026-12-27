@@ -664,7 +664,7 @@ var _ = Story("starter", func() {
 	require.True(t, ok)
 	inputRoot, err := os.OpenRoot(work.InputDirectory)
 	require.NoError(t, err)
-	draftFiles, err := designversion.ReadDraft(work.InputDirectory, inputRoot)
+	draftFiles, err := designversion.ReadDraft(work.InputDirectory, inputRoot, "design")
 	require.NoError(t, inputRoot.Close())
 	require.NoError(t, err)
 	draftFiles[flowsPath] = strings.Replace(
@@ -1934,7 +1934,7 @@ func applyAssignedDesignFixture(
 	readDraftForTest(t, cp)
 	input, err := os.OpenRoot(work.InputDirectory)
 	require.NoError(t, err)
-	files, err := designversion.ReadDraft(work.InputDirectory, input)
+	files, err := designversion.ReadDraft(work.InputDirectory, input, "design")
 	require.NoError(t, input.Close())
 	for _, change := range edit {
 		change(files)

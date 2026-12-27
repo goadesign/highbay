@@ -21,6 +21,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 var (
@@ -154,28 +155,45 @@ func ReadModuleSnapshotFromRoot(
 	return files, nil
 }
 
-// ReadDesignFilesFromRoot walks only the `design` subdirectory inside root and
-// reads its non-test `.go` regular files keyed by slash-separated path relative
-// to root (`design/...`). When `design` does not exist inside root, it returns
-// `(nil, nil)`. Hidden, vendor, testdata, and nested-module directories are
-// skipped, and symbolic links or non-regular files under `design` fail the read.
-func ReadDesignFilesFromRoot(cleanDir string, root *os.Root) (map[string]string, error) {
-	info, err := root.Lstat("design")
+// ReadDesignFilesFromRoot reads the non-test Go files under the conventional
+// design tree or in the selected entry package. The caller selects designDir
+// from the project source that owns the operation. File paths are relative to
+// root. A missing entry directory returns no files, and symlinks on selected
+// paths fail the read.
+func ReadDesignFilesFromRoot(cleanDir string, root *os.Root, designDir string) (map[string]string, error) {
+	if err := checkSnapshotDirs(root, path.Dir(designDir), designDir); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	entryDir := filepath.FromSlash(designDir)
+	info, err := root.Lstat(entryDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", filepath.Join(cleanDir, "design"), err)
+		return nil, fmt.Errorf("read %s: %w", filepath.Join(cleanDir, entryDir), err)
 	}
 	if info.Mode()&fs.ModeSymlink != 0 {
 		return nil, fmt.Errorf("%s is a symbolic link; a design snapshot holds only regular files",
-			filepath.Join(cleanDir, "design"))
+			filepath.Join(cleanDir, entryDir))
 	}
 	if !info.IsDir() {
-		return nil, fmt.Errorf("%s is not a directory", filepath.Join(cleanDir, "design"))
+		return nil, fmt.Errorf("%s is not a directory", filepath.Join(cleanDir, entryDir))
+	}
+	if designDir != repoclass.StandardDesignDir {
+		for dir := designDir; dir != "."; dir = path.Dir(dir) {
+			manifest := filepath.FromSlash(path.Join(dir, "go.mod"))
+			if _, err := root.Lstat(manifest); err == nil {
+				return nil, fmt.Errorf("design package %s is inside the nested module %s", designDir, dir)
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				return nil, err
+			}
+		}
 	}
 	files := map[string]string{}
-	err = fs.WalkDir(root.FS(), "design", func(rel string, d fs.DirEntry, walkErr error) error {
+	err = fs.WalkDir(root.FS(), designDir, func(rel string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -184,12 +202,16 @@ func ReadDesignFilesFromRoot(cleanDir string, root *os.Root) (map[string]string,
 				filepath.Join(cleanDir, filepath.FromSlash(rel)))
 		}
 		if d.IsDir() {
-			if shouldSkipSnapshotDir(root, "design", rel, d.Name()) {
+			if (designDir != repoclass.StandardDesignDir && rel != designDir) ||
+				shouldSkipSnapshotDir(root, designDir, rel, d.Name()) {
 				return fs.SkipDir
 			}
 			return nil
 		}
 		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") || !d.Type().IsRegular() {
+			return nil
+		}
+		if designDir != repoclass.StandardDesignDir && !IsGoaEntrySourcePath(rel, designDir) {
 			return nil
 		}
 		b, err := readSnapshotFileBytes(cleanDir, root, rel)
@@ -203,6 +225,19 @@ func ReadDesignFilesFromRoot(cleanDir string, root *os.Root) (map[string]string,
 		return nil, err
 	}
 	return files, nil
+}
+
+// IsGoaEntrySourcePath identifies authored Go source in the selected package.
+// Another package below or beside that directory keeps its own source.
+func IsGoaEntrySourcePath(name, designDir string) bool {
+	return IsGoaEntryGoFile(name, designDir) && snapshotGoFile(name) && !strings.HasSuffix(name, "_gen.go")
+}
+
+// IsGoaEntryGoFile identifies Go files directly in the selected package,
+// including generated and test files that the editable draft excludes.
+func IsGoaEntryGoFile(name, designDir string) bool {
+	return fs.ValidPath(name) && !strings.ContainsRune(name, '\\') &&
+		path.Dir(name) == designDir && strings.HasSuffix(name, ".go")
 }
 
 // ReadRegularFile reads the regular file at slash-separated path rel inside
@@ -378,12 +413,14 @@ func openSnapshotFile(root *os.Root, rel string) (*os.File, error) {
 // and relative to the module root. go.mod, go.sum and at least one
 // design/*.go file are required.
 func validateSnapshot(files map[string]string) (*modfile.File, error) {
-	return validateModuleSnapshot(files, nil)
+	return validateModuleSnapshot(files, nil, repoclass.StandardDesignDir)
 }
 
 // validateModuleSnapshot admits the main Go files. Directory replacements
 // live in the source that the evaluator streams into scratch.
-func validateModuleSnapshot(files map[string]string, parent *modfile.File) (*modfile.File, error) {
+func validateModuleSnapshot(
+	files map[string]string, parent *modfile.File, designDir string,
+) (*modfile.File, error) {
 	mod, err := parseSnapshotModule(files, parent)
 	if err != nil {
 		return nil, err
@@ -393,12 +430,12 @@ func validateModuleSnapshot(files map[string]string, parent *modfile.File) (*mod
 		if err := validatePath(name); err != nil {
 			return nil, err
 		}
-		if path.Dir(name) == "design" && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+		if path.Dir(name) == designDir && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
 			designFiles++
 		}
 	}
 	if designFiles == 0 {
-		return nil, errors.New("design snapshot has no design/*.go file")
+		return nil, fmt.Errorf("design snapshot has no %s/*.go file", designDir)
 	}
 	return mod, nil
 }

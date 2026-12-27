@@ -58,7 +58,7 @@ func roleQuestionTranscript(example roleQuestionCase) ([]*model.Message, error) 
 	if example.role == "guide" {
 		task, _ := architectLaunchTask(controlplane.ArchitectTask{
 			Kind: controlplane.ArchitectBrief, ChangeID: roleQuestionChangeID,
-		}, nil)
+		})
 		messages = append(messages, roleQuestionUserMessage(task.instruction+"\n\n"+first))
 		instruction = "Write the proposal content now, based on the saved brief and the guidance you read. " +
 			"Give the proposed behavior, open decisions, assumptions, and team work in plain English. " +

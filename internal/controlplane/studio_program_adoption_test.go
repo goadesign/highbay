@@ -213,7 +213,7 @@ func TestProposalProgramsReviewLaterCommit(t *testing.T) {
 				"alpha": {Implementation: "services/alpha", Command: command},
 			},
 		}
-		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", string(commit), eval))
+		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", string(commit), "design", eval))
 		return eval
 	}
 	original := saveProgramProposalFixture(t, cp, "chg-original-program", originalCommit, selection,
@@ -372,6 +372,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	start := func(key, directory string) *genhighbay.SubmittedBrief {
 		t.Helper()
 		brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+			Progress:      "start",
 			SubmissionKey: key, Brief: "Add a service that returns the supplied ping.",
 			Attachments: []*genhighbay.TeamMessageAttachment{}, Commit: commit,
 			Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
@@ -507,7 +508,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: snapshot, Source: designeval.SourceFromRoot(root),
-	})
+	}, "design")
 	assert.ErrorContains(t, err, "would take over "+mainFile)
 	assert.Empty(t, generated)
 	assert.NoFileExists(t, filepath.Join(standalone, importguard.InventoryPath))

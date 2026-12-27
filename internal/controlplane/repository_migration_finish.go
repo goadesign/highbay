@@ -210,7 +210,7 @@ func (c *ControlPlane) deliverMigratedFeature(ctx context.Context, brief briefRe
 	if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, brief.Delivery.Commit); err != nil {
 		return err
 	}
-	return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, nil, explicit)
+	return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, explicit)
 }
 
 // settled reports the two owner decisions that release the held feature.

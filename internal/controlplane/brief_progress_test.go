@@ -61,7 +61,7 @@ func TestCombinedBriefNoticeDeliversFollowup(t *testing.T) {
 		SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: delivery,
 	}, nil))
 
-	require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, nil, false))
+	require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, false))
 	require.Len(t, fixture.started, 1)
 	assert.Equal(t, ArchitectNotice{
 		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}, FreshDelivery: true,
@@ -71,6 +71,94 @@ func TestCombinedBriefNoticeDeliversFollowup(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, "sent", saved.Delivery.State)
 	assert.Empty(t, saved.Delivery.Resume)
+}
+
+// TestChangeStartNoticeFollowsTheCardsWork covers the step after the checks
+// that a Start of a proposal or agreement let run ("checking"). The Architect
+// already holds the change, so it hears that the checks passed only for a
+// wait it was told or for work its card has then; otherwise the follow-up
+// settles with no notice.
+func TestChangeStartNoticeFollowsTheCardsWork(t *testing.T) {
+	t.Parallel()
+	const commit genhighbay.RepositoryCommit = "2222222222222222222222222222222222222222"
+	const changeID = "order-report"
+	for _, tc := range []struct {
+		name   string
+		resume string
+		// update is the state of the card's Design update, nil for none.
+		update *genhighbay.DesignUpdateState
+		told   bool
+	}{
+		{name: "nothing waits for the Architect", resume: "checking"},
+		{
+			name: "a Design update waits", resume: "checking", told: true,
+			update: new(genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})),
+		},
+		{
+			name: "a Design update is being applied", resume: "checking", told: true,
+			update: new(genhighbay.NewDesignUpdateStateApplying(&genhighbay.DesignUpdateApplying{})),
+		},
+		{
+			name: "the Design update was cancelled before the checks passed", resume: "checking",
+			update: new(genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})),
+		},
+		{name: "the Architect was told to wait", resume: "owed", told: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			team := testTeamBinding()
+			release := make(chan struct{})
+			close(release)
+			fixture := &repositoryBriefTeam{
+				teamServiceFixture: team.Service.(*teamServiceFixture),
+				started:            make(chan ArchitectNotice, 2), release: release,
+			}
+			team.Service = fixture
+			cp := newControlPlane(t, Options{Team: team})
+			card := saveProposedCardFixture(t, cp, team.Owner, changeID, "Add an order report.", studioCP1Analysis())
+			brief, found, err := cp.cards.loadBrief(changeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			brief.Delivery = queuedRepositoryDelivery(commit,
+				genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}))
+			brief.Delivery.State, brief.Delivery.Resume = "sent", tc.resume
+			cp.mu.Lock()
+			require.NoError(t, cp.cards.replaceBriefManifest(brief))
+			if tc.update != nil {
+				record, found, err := cp.cards.load(changeID)
+				require.NoError(t, err)
+				require.True(t, found)
+				record.designUpdates = append(record.designUpdates, savedDesignUpdate{
+					Item: genhighbay.DesignUpdate{
+						UpdateID: newOperationID(), AcceptedAt: time.Now().UTC().Format(time.RFC3339Nano),
+						Source: "document", Base: designRevisionBase(card.RequestRevision), Status: *tc.update,
+						Input: genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{
+							Path: "docs/design/report.md", Markdown: "# Order report\n",
+						}),
+					},
+					RetryKey: "report-edit",
+				})
+				require.NoError(t, cp.cards.save(record))
+			}
+			cp.mu.Unlock()
+
+			require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, false))
+			var notices []ArchitectNotice
+			for len(fixture.started) > 0 {
+				notices = append(notices, <-fixture.started)
+			}
+			if tc.told {
+				assert.Equal(t, []ArchitectNotice{{Task: ArchitectTask{Kind: ArchitectBriefReady, ChangeID: changeID}}}, notices)
+			} else {
+				assert.Empty(t, notices)
+			}
+			saved, found, err := cp.cards.loadBrief(changeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Equal(t, [2]string{"sent", ""}, [2]string{saved.Delivery.State, saved.Delivery.Resume},
+				"the step after the checks settles the follow-up either way")
+		})
+	}
 }
 
 // TestStartedRequestReachesArchitectWhileChecksRun follows requests the owner
@@ -204,8 +292,11 @@ func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
 	t.Run("a request recovered at startup waits for its test", func(t *testing.T) {
 		p := newHeldBaselineProject(t)
 		const recovered = "recovered-request"
+		_, checkout, err := p.cp.inspectAdoption(p.user)
+		require.NoError(t, err)
 		delivery := queuedRepositoryDelivery(p.commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))
 		delivery.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+		delivery.DesignTarget = &checkout
 		require.NoError(t, p.cp.cards.saveBrief(briefRecord{
 			ChangeID: recovered, Owner: p.cp.team.Owner, SubmissionKey: recovered, Brief: "Add a status page.",
 			SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: delivery,
@@ -262,6 +353,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			}}
 			opID := saveServiceImportCheck(t, p.cp, target, findings)
 			original := &genhighbay.StartRepositoryBriefPayload{
+				Progress:      "start",
 				SubmissionKey: "38b5d787-5acf-43ee-b9eb-759913f93bab",
 				Brief:         "Add a health page.", Commit: p.commit,
 				Service:  genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -269,6 +361,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			}
 			id := briefIdentity(p.cp.team.Owner, "browser", original.SubmissionKey, 0)
 			delivery := queuedRepositoryDelivery(original.Commit, original.Service)
+			delivery.DesignTarget = &target
 			if tc.renewed {
 				original.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
 				priorCheck := newOperationID()
@@ -284,10 +377,11 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				require.NoError(t, p.cp.cards.saveAdoption(saved))
 			}
 			delivery.Strategy, delivery.State, delivery.Resume = original.Strategy, "sent", "checking"
+			scope := delivery.briefRepositoryScope
 			brief := briefRecord{
 				ChangeID: id, Owner: p.cp.team.Owner, SubmissionKey: original.SubmissionKey,
 				Brief: original.Brief, SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{},
-				Delivery: delivery,
+				Delivery: delivery, OriginalSubmission: &briefSubmissionScope{Scope: &scope, Progress: "start"},
 			}
 			if tc.waiting {
 				brief.ArchitectReadAt = &brief.SubmittedAt
@@ -304,6 +398,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			require.NoError(t, err)
 			require.EqualValues(t, "review_service_imports", reading.adoption.NextAction)
 			choice := &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start",
 				ChangeID: id, Commit: p.commit, Service: original.Service,
 				Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")), ImportCheckOpID: &opID,
 			}
@@ -334,10 +429,10 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				chosen := queuedRepositoryDelivery(choice.Commit, choice.Service)
 				chosen.Strategy = choice.Strategy
 				p.cp.workspaceMu.RLock()
-				_, changed, err := p.cp.setSavedRepositoryScope(p.user, id, chosen, &opID)
+				_, started, err := p.cp.setSavedRepositoryScope(p.user, id, chosen, &opID)
 				p.cp.workspaceMu.RUnlock()
 				require.NoError(t, err)
-				require.True(t, changed)
+				require.Equal(t, startFirstUse, started)
 			}
 			if tc.proposed {
 				saveProposedCardFixture(t, p.cp, brief.Owner, id, original.Brief, &genhighbay.CP1Analysis{
@@ -376,7 +471,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				// These calls already inspected the checkout before the owner's
 				// choice was saved. Both must see its current saved readiness.
 				p.cp.workspaceMu.RLock()
-				direction, directionErr := p.cp.saveBriefDirection(principal, id, insp, target, func(brief *briefRecord) (bool, error) {
+				direction, directionErr := p.cp.saveBriefDirection(p.guide, principal, id, insp, target, func(brief *briefRecord) (bool, error) {
 					return p.cp.recordBriefDirection(brief, healthOutcomes(id))
 				})
 				opened, openErr := p.cp.readBriefForRole(p.guide, principal, id, insp, target)
@@ -388,7 +483,12 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			}
 			read, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 			require.NoError(t, err)
-			assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, read.NextAction.Action.Kind())
+			wantNext := genhighbay.BriefNextActionKindContinueDesign
+			if tc.waiting && tc.newCommit {
+				// The direction was recorded on the earlier commit.
+				wantNext = genhighbay.BriefNextActionKindRecheckOutcomes
+			}
+			assert.Equal(t, wantNext, read.NextAction.Action.Kind())
 			assert.Equal(t, choice.Strategy, read.RepositoryScope.Strategy)
 			replayed, err := p.cp.StartRepositoryBrief(p.user, original)
 			require.NoError(t, err)
@@ -467,6 +567,7 @@ func healthOutcomes(changeID string) *genhighbay.RecordBriefOutcomesPayload {
 func (p *heldBaselineProject) start(t *testing.T, key string) string {
 	t.Helper()
 	accepted, err := p.cp.StartRepositoryBrief(p.user, &genhighbay.StartRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")), SubmissionKey: key,
 		Commit: p.commit, Brief: "Add a health page.", Attachments: []*genhighbay.TeamMessageAttachment{},
 		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
@@ -524,8 +625,9 @@ func (p *heldBaselineProject) setWakeErr(err error) {
 // saved record of the operation holding the check slot: a check of the
 // request's own checkout counts, including one that moved on to its next
 // check, while another module or folder on the same commit, a free slot, a
-// check that waits for the owner to confirm its commands ended, or a request
-// saved earlier with a migration strategy does not.
+// check that waits for the owner to confirm its commands ended, a request
+// saved earlier with a migration strategy, or a Start saved without a folder
+// does not.
 func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	t.Parallel()
 	const commit genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
@@ -578,10 +680,12 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 			saved: runningOn(design)},
 		{name: "a migration first", target: &design, strategy: "migrate_first", slot: baseline,
 			saved: runningOn(design)},
-		{name: "the bound folder's check for a service without a design", slot: baseline, claims: true,
+		{name: "the bound folder's check for a service without a design", target: &bound, slot: baseline, claims: true,
 			saved: runningOn(bound)},
-		{name: "another folder's check for a service without a design", slot: baseline,
+		{name: "another folder's check for a service without a design", target: &bound, slot: baseline,
 			saved: runningOn(otherFolder)},
+		{name: "a Start saved without a folder", slot: baseline,
+			saved: runningOn(bound)},
 	} {
 		changeID := "request-" + string(rune('a'+i))
 		delivery := queuedRepositoryDelivery(commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))

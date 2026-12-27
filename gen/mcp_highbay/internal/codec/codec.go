@@ -274,8 +274,8 @@ func ValidateAddressBriefCorrectionPayloadIntTransport(value AddressBriefCorrect
 type AddressBriefCorrectionPayloadTransport struct {
 	// The saved brief for which Highbay assigned the correction.
 	ChangeID *string `json:"change_id"`
-	// The current direction revision, from outcomes.revision in get_brief or
-	// revision in the last direction write result.
+	// The current direction revision: revision from get_brief, or revision from
+	// the last direction write result.
 	PreviousRevision *AddressBriefCorrectionPayloadInt64Transport `json:"previous_revision"`
 	// The Architect's answer to the selected correction.
 	Response *AddressBriefCorrectionPayloadBriefCorrectionResponseTransport `json:"response"`
@@ -349,22 +349,79 @@ func ValidateAddressBriefCorrectionPayloadTransport(value *AddressBriefCorrectio
 	return err
 }
 
-// AddressBriefCorrectionResultBriefChecksInProgressTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultBriefChecksInProgressTransport struct {
-	// The exact commit Highbay is checking for this brief.
-	Commit *AddressBriefCorrectionResultRepositoryCommitTransport `json:"commit"`
+// AddressBriefCorrectionResultBaselineTestFailureTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultBaselineTestFailureTransport struct {
+	// Go import path of the package that ran the test.
+	Package *string `json:"package"`
+	// Full Go test name, including any subtest.
+	Test *string `json:"test"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `json:"output_cursor,omitempty"`
 }
 
-// ValidateAddressBriefCorrectionResultBriefChecksInProgressTransport checks decoded JSON before it becomes a service value.
-func ValidateAddressBriefCorrectionResultBriefChecksInProgressTransport(value *AddressBriefCorrectionResultBriefChecksInProgressTransport) (err error) {
+// ValidateAddressBriefCorrectionResultBaselineTestFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultBaselineTestFailureTransport(value *AddressBriefCorrectionResultBaselineTestFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	if value.Test != nil {
+		if utf8.RuneCountInString(*value.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *value.Test, utf8.RuneCountInString(*value.Test), 1, true))
+		}
+	}
+	return err
+}
+
+// AddressBriefCorrectionResultBriefCommitChecksTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultBriefCommitChecksTransport struct {
+	// The request's commit these checks test.
+	Commit *AddressBriefCorrectionResultRepositoryCommitTransport `json:"commit"`
+	// Where the checks of this commit stand.
+	State *AddressBriefCorrectionResultBriefCommitCheckStateTransport `json:"state"`
+}
+
+// ValidateAddressBriefCorrectionResultBriefCommitChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultBriefCommitChecksTransport(value *AddressBriefCorrectionResultBriefCommitChecksTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "tests_failed":
+				actual, _ := value.State.AsTestsFailed()
+				if actual != nil {
+					if err2 := ValidateAddressBriefCorrectionResultFailedBaselineTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -649,6 +706,13 @@ func ValidateAddressBriefCorrectionResultBriefNextActionOutcomeTransport(value *
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "plan_request":
+				actual, _ := value.Action.AsPlanRequest()
+				if actual != nil {
+					if err2 := ValidateAddressBriefCorrectionResultRequestPlanTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "workspace":
 				actual, _ := value.Action.AsWorkspace()
 				if actual != nil {
@@ -659,14 +723,21 @@ func ValidateAddressBriefCorrectionResultBriefNextActionOutcomeTransport(value *
 			case "record_outcomes":
 				actual, _ := value.Action.AsRecordOutcomes()
 				if actual != nil {
-					if err2 := ValidateAddressBriefCorrectionResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateAddressBriefCorrectionResultBriefCommitChecksTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "wait_for_checks":
 				actual, _ := value.Action.AsWaitForChecks()
 				if actual != nil {
-					if err2 := ValidateAddressBriefCorrectionResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateAddressBriefCorrectionResultBriefCommitChecksTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_outcomes":
+				actual, _ := value.Action.AsRecheckOutcomes()
+				if actual != nil {
+					if err2 := ValidateAddressBriefCorrectionResultOutcomesRecheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -851,6 +922,65 @@ func ValidateAddressBriefCorrectionResultContinueDesignTransport(value *AddressB
 	return err
 }
 
+// AddressBriefCorrectionResultFailedBaselineTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultFailedBaselineTransport struct {
+	// Operation ID of the failed baseline. Pass it to read_check_output to read
+	// the test output.
+	OpID *string `json:"op_id"`
+	// The first named failures, in the order Go reported them. Empty when Go named
+	// no failed test, for example when a package did not build.
+	Failures []*AddressBriefCorrectionResultBaselineTestFailureTransport `json:"failures"`
+	// How many named failures the check recorded, including any not listed in
+	// failures.
+	FailureCount *int `json:"failure_count"`
+	// Whether the check recorded every named failure, only some, or none. A
+	// partial or unavailable record never means fewer tests failed.
+	Capture *string `json:"capture"`
+}
+
+// ValidateAddressBriefCorrectionResultFailedBaselineTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultFailedBaselineTransport(value *AddressBriefCorrectionResultFailedBaselineTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if value.FailureCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_count", "body"))
+	}
+	if value.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if len(value.Failures) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failures", value.Failures, len(value.Failures), 10, false))
+	}
+	for _, e := range value.Failures {
+		if e != nil {
+			if err2 := ValidateAddressBriefCorrectionResultBaselineTestFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.FailureCount != nil {
+		if *value.FailureCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failure_count", *value.FailureCount, 0, true))
+		}
+	}
+	if value.Capture != nil {
+		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
+		}
+	}
+	return err
+}
+
 // AddressBriefCorrectionResultInitializeProjectTransport stores JSON fields until they have been validated.
 type AddressBriefCorrectionResultInitializeProjectTransport struct {
 }
@@ -861,6 +991,26 @@ func ValidateAddressBriefCorrectionResultInitializeProjectTransport(value *Addre
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// AddressBriefCorrectionResultOutcomesRecheckTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultOutcomesRecheckTransport struct {
+	// The request's current commit, which the outcomes must be recorded on.
+	Commit *AddressBriefCorrectionResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateAddressBriefCorrectionResultOutcomesRecheckTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultOutcomesRecheckTransport(value *AddressBriefCorrectionResultOutcomesRecheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return err
 }
 
@@ -921,6 +1071,27 @@ func ValidateAddressBriefCorrectionResultRepositoryCommitTransport(value Address
 	return err
 }
 
+// AddressBriefCorrectionResultRequestPlanTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultRequestPlanTransport struct {
+	// The commit the person planned the request on. record_brief_outcomes records
+	// the scope and outcomes for it.
+	Commit *AddressBriefCorrectionResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateAddressBriefCorrectionResultRequestPlanTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultRequestPlanTransport(value *AddressBriefCorrectionResultRequestPlanTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // AddressBriefCorrectionResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
 type AddressBriefCorrectionResultRestartForCurrentCommitTransport struct {
 	// Commit stored with the saved request.
@@ -966,6 +1137,32 @@ func ValidateAddressBriefCorrectionResultRevisedBriefWordingTransport(value *Add
 	return err
 }
 
+// AddressBriefCorrectionResultRunningChecksTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultRunningChecksTransport struct {
+}
+
+// ValidateAddressBriefCorrectionResultRunningChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultRunningChecksTransport(value *AddressBriefCorrectionResultRunningChecksTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// AddressBriefCorrectionResultStartRequestTransport stores JSON fields until they have been validated.
+type AddressBriefCorrectionResultStartRequestTransport struct {
+}
+
+// ValidateAddressBriefCorrectionResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateAddressBriefCorrectionResultStartRequestTransport(value *AddressBriefCorrectionResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // AddressBriefCorrectionResultTransport stores JSON fields until they have been validated.
 type AddressBriefCorrectionResultTransport struct {
 	// Who acts next after this report and the one available step.
@@ -974,6 +1171,10 @@ type AddressBriefCorrectionResultTransport struct {
 	Revision *int64 `json:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *AddressBriefCorrectionResultBriefDesignDirectionTransport `json:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *AddressBriefCorrectionResultRepositoryCommitTransport `json:"planned_commit,omitempty"`
 }
 
 // ValidateAddressBriefCorrectionResultTransport checks decoded JSON before it becomes a service value.
@@ -1004,6 +1205,9 @@ func ValidateAddressBriefCorrectionResultTransport(value *AddressBriefCorrection
 		if err2 := ValidateAddressBriefCorrectionResultBriefDesignDirectionTransport(value.Direction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*value.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -4297,6 +4501,41 @@ func ValidateBeginChangeResultBaselineFailureReasonTransport(value BeginChangeRe
 	return err
 }
 
+// BeginChangeResultBaselineTestFailureTransport stores JSON fields until they have been validated.
+type BeginChangeResultBaselineTestFailureTransport struct {
+	// Go import path of the package that ran the test.
+	Package *string `json:"package"`
+	// Full Go test name, including any subtest.
+	Test *string `json:"test"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `json:"output_cursor,omitempty"`
+}
+
+// ValidateBeginChangeResultBaselineTestFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBaselineTestFailureTransport(value *BeginChangeResultBaselineTestFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	if value.Test != nil {
+		if utf8.RuneCountInString(*value.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *value.Test, utf8.RuneCountInString(*value.Test), 1, true))
+		}
+	}
+	return err
+}
+
 // BeginChangeResultBaselineVerdictTransport stores JSON fields until they have been validated.
 type BeginChangeResultBaselineVerdictTransport string
 
@@ -4308,22 +4547,44 @@ func ValidateBeginChangeResultBaselineVerdictTransport(value BeginChangeResultBa
 	return err
 }
 
-// BeginChangeResultBriefChecksInProgressTransport stores JSON fields until they have been validated.
-type BeginChangeResultBriefChecksInProgressTransport struct {
-	// The exact commit Highbay is checking for this brief.
+// BeginChangeResultBriefCommitChecksTransport stores JSON fields until they have been validated.
+type BeginChangeResultBriefCommitChecksTransport struct {
+	// The request's commit these checks test.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+	// Where the checks of this commit stand.
+	State *BeginChangeResultBriefCommitCheckStateTransport `json:"state"`
 }
 
-// ValidateBeginChangeResultBriefChecksInProgressTransport checks decoded JSON before it becomes a service value.
-func ValidateBeginChangeResultBriefChecksInProgressTransport(value *BeginChangeResultBriefChecksInProgressTransport) (err error) {
+// ValidateBeginChangeResultBriefCommitChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBriefCommitChecksTransport(value *BeginChangeResultBriefCommitChecksTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "tests_failed":
+				actual, _ := value.State.AsTestsFailed()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultFailedBaselineTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -4561,6 +4822,13 @@ func ValidateBeginChangeResultBriefNextActionOutcomeTransport(value *BeginChange
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "plan_request":
+				actual, _ := value.Action.AsPlanRequest()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultRequestPlanTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "workspace":
 				actual, _ := value.Action.AsWorkspace()
 				if actual != nil {
@@ -4571,14 +4839,21 @@ func ValidateBeginChangeResultBriefNextActionOutcomeTransport(value *BeginChange
 			case "record_outcomes":
 				actual, _ := value.Action.AsRecordOutcomes()
 				if actual != nil {
-					if err2 := ValidateBeginChangeResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateBeginChangeResultBriefCommitChecksTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "wait_for_checks":
 				actual, _ := value.Action.AsWaitForChecks()
 				if actual != nil {
-					if err2 := ValidateBeginChangeResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateBeginChangeResultBriefCommitChecksTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_outcomes":
+				actual, _ := value.Action.AsRecheckOutcomes()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultOutcomesRecheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -4716,7 +4991,8 @@ func ValidateBeginChangeResultContinueDesignTransport(value *BeginChangeResultCo
 // BeginChangeResultDependencyCheckTransport stores JSON fields until they have been validated.
 type BeginChangeResultDependencyCheckTransport struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
-	// is running, or to retry_repository_check once it is stopped.
+	// is running, or to retry_repository_check once it is stopped. An interrupted
+	// check takes neither: a Start runs it again.
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
@@ -4725,8 +5001,12 @@ type BeginChangeResultDependencyCheckTransport struct {
 	// running_check marks it unobserved or unsaved. Stopping means Highbay is
 	// ending the commands after the owner's stop. A stopped check restarts only
 	// with retry_repository_check. Failed means the check could not advance
-	// design. Passed means the next check is starting with the selected
-	// dependencies.
+	// design. Passed means Go selected this commit's dependencies, so no Start
+	// runs the check again: while the action is checking_design_dependencies, the
+	// next check is starting with them. Interrupted means a server stop ended the
+	// check a Start began before it saved a result, and none of its commands still
+	// runs: it is neither a failure nor the owner's stop, and the next Start runs
+	// it again before any check this commit still needs.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -4755,8 +5035,8 @@ func ValidateBeginChangeResultDependencyCheckTransport(value *BeginChangeResultD
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if value.Message != nil {
@@ -4828,6 +5108,65 @@ func ValidateBeginChangeResultEarlierRepositoryCheckTransport(value *BeginChange
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginChangeResultFailedBaselineTransport stores JSON fields until they have been validated.
+type BeginChangeResultFailedBaselineTransport struct {
+	// Operation ID of the failed baseline. Pass it to read_check_output to read
+	// the test output.
+	OpID *string `json:"op_id"`
+	// The first named failures, in the order Go reported them. Empty when Go named
+	// no failed test, for example when a package did not build.
+	Failures []*BeginChangeResultBaselineTestFailureTransport `json:"failures"`
+	// How many named failures the check recorded, including any not listed in
+	// failures.
+	FailureCount *int `json:"failure_count"`
+	// Whether the check recorded every named failure, only some, or none. A
+	// partial or unavailable record never means fewer tests failed.
+	Capture *string `json:"capture"`
+}
+
+// ValidateBeginChangeResultFailedBaselineTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultFailedBaselineTransport(value *BeginChangeResultFailedBaselineTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if value.FailureCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_count", "body"))
+	}
+	if value.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if len(value.Failures) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failures", value.Failures, len(value.Failures), 10, false))
+	}
+	for _, e := range value.Failures {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultBaselineTestFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.FailureCount != nil {
+		if *value.FailureCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failure_count", *value.FailureCount, 0, true))
+		}
+	}
+	if value.Capture != nil {
+		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
+		}
 	}
 	return err
 }
@@ -4943,6 +5282,26 @@ func ValidateBeginChangeResultNoRepositoryFindingFilesTransport(value *BeginChan
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginChangeResultOutcomesRecheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultOutcomesRecheckTransport struct {
+	// The request's current commit, which the outcomes must be recorded on.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginChangeResultOutcomesRecheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultOutcomesRecheckTransport(value *BeginChangeResultOutcomesRecheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return err
 }
 
@@ -5402,6 +5761,27 @@ func ValidateBeginChangeResultRepositoryInspectionTransport(value *BeginChangeRe
 	return err
 }
 
+// BeginChangeResultRequestPlanTransport stores JSON fields until they have been validated.
+type BeginChangeResultRequestPlanTransport struct {
+	// The commit the person planned the request on. record_brief_outcomes records
+	// the scope and outcomes for it.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginChangeResultRequestPlanTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRequestPlanTransport(value *BeginChangeResultRequestPlanTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // BeginChangeResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
 type BeginChangeResultRestartForCurrentCommitTransport struct {
 	// Commit stored with the saved request.
@@ -5444,6 +5824,19 @@ func ValidateBeginChangeResultRevisedBriefWordingTransport(value *BeginChangeRes
 	if value.Wording == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
 	}
+	return err
+}
+
+// BeginChangeResultRunningChecksTransport stores JSON fields until they have been validated.
+type BeginChangeResultRunningChecksTransport struct {
+}
+
+// ValidateBeginChangeResultRunningChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRunningChecksTransport(value *BeginChangeResultRunningChecksTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -5650,14 +6043,28 @@ func ValidateBeginChangeResultServiceImportReviewTransport(value *BeginChangeRes
 	return err
 }
 
+// BeginChangeResultStartRequestTransport stores JSON fields until they have been validated.
+type BeginChangeResultStartRequestTransport struct {
+}
+
+// ValidateBeginChangeResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultStartRequestTransport(value *BeginChangeResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginChangeResultTransport stores JSON fields until they have been validated.
 type BeginChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID *string `json:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *BeginChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BeginChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 }
 
@@ -5840,9 +6247,10 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// The design dependency check of the inspected commit. Present when its action
-	// is checking_design_dependencies or retry_design_dependencies, or when a
-	// stopped dependency check needs restart_check, including while its restart
-	// must wait.
+	// is checking_design_dependencies or retry_design_dependencies, when a stopped
+	// dependency check needs restart_check, including while its restart must wait,
+	// whenever the check is interrupted, and while the owner reviews service
+	// imports once it passed.
 	DependencyCheck *BeginChangeResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -6069,6 +6477,41 @@ func ValidateBeginMigrationChangeResultBaselineFailureReasonTransport(value Begi
 	return err
 }
 
+// BeginMigrationChangeResultBaselineTestFailureTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBaselineTestFailureTransport struct {
+	// Go import path of the package that ran the test.
+	Package *string `json:"package"`
+	// Full Go test name, including any subtest.
+	Test *string `json:"test"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `json:"output_cursor,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultBaselineTestFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBaselineTestFailureTransport(value *BeginMigrationChangeResultBaselineTestFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	if value.Test != nil {
+		if utf8.RuneCountInString(*value.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *value.Test, utf8.RuneCountInString(*value.Test), 1, true))
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultBaselineVerdictTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultBaselineVerdictTransport string
 
@@ -6080,22 +6523,44 @@ func ValidateBeginMigrationChangeResultBaselineVerdictTransport(value BeginMigra
 	return err
 }
 
-// BeginMigrationChangeResultBriefChecksInProgressTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultBriefChecksInProgressTransport struct {
-	// The exact commit Highbay is checking for this brief.
+// BeginMigrationChangeResultBriefCommitChecksTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBriefCommitChecksTransport struct {
+	// The request's commit these checks test.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+	// Where the checks of this commit stand.
+	State *BeginMigrationChangeResultBriefCommitCheckStateTransport `json:"state"`
 }
 
-// ValidateBeginMigrationChangeResultBriefChecksInProgressTransport checks decoded JSON before it becomes a service value.
-func ValidateBeginMigrationChangeResultBriefChecksInProgressTransport(value *BeginMigrationChangeResultBriefChecksInProgressTransport) (err error) {
+// ValidateBeginMigrationChangeResultBriefCommitChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBriefCommitChecksTransport(value *BeginMigrationChangeResultBriefCommitChecksTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "tests_failed":
+				actual, _ := value.State.AsTestsFailed()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultFailedBaselineTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -6333,6 +6798,13 @@ func ValidateBeginMigrationChangeResultBriefNextActionOutcomeTransport(value *Be
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "plan_request":
+				actual, _ := value.Action.AsPlanRequest()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultRequestPlanTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "workspace":
 				actual, _ := value.Action.AsWorkspace()
 				if actual != nil {
@@ -6343,14 +6815,21 @@ func ValidateBeginMigrationChangeResultBriefNextActionOutcomeTransport(value *Be
 			case "record_outcomes":
 				actual, _ := value.Action.AsRecordOutcomes()
 				if actual != nil {
-					if err2 := ValidateBeginMigrationChangeResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateBeginMigrationChangeResultBriefCommitChecksTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "wait_for_checks":
 				actual, _ := value.Action.AsWaitForChecks()
 				if actual != nil {
-					if err2 := ValidateBeginMigrationChangeResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateBeginMigrationChangeResultBriefCommitChecksTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_outcomes":
+				actual, _ := value.Action.AsRecheckOutcomes()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultOutcomesRecheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -6488,7 +6967,8 @@ func ValidateBeginMigrationChangeResultContinueDesignTransport(value *BeginMigra
 // BeginMigrationChangeResultDependencyCheckTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultDependencyCheckTransport struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
-	// is running, or to retry_repository_check once it is stopped.
+	// is running, or to retry_repository_check once it is stopped. An interrupted
+	// check takes neither: a Start runs it again.
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
@@ -6497,8 +6977,12 @@ type BeginMigrationChangeResultDependencyCheckTransport struct {
 	// running_check marks it unobserved or unsaved. Stopping means Highbay is
 	// ending the commands after the owner's stop. A stopped check restarts only
 	// with retry_repository_check. Failed means the check could not advance
-	// design. Passed means the next check is starting with the selected
-	// dependencies.
+	// design. Passed means Go selected this commit's dependencies, so no Start
+	// runs the check again: while the action is checking_design_dependencies, the
+	// next check is starting with them. Interrupted means a server stop ended the
+	// check a Start began before it saved a result, and none of its commands still
+	// runs: it is neither a failure nor the owner's stop, and the next Start runs
+	// it again before any check this commit still needs.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -6527,8 +7011,8 @@ func ValidateBeginMigrationChangeResultDependencyCheckTransport(value *BeginMigr
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if value.Message != nil {
@@ -6600,6 +7084,65 @@ func ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport(value *Be
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultFailedBaselineTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultFailedBaselineTransport struct {
+	// Operation ID of the failed baseline. Pass it to read_check_output to read
+	// the test output.
+	OpID *string `json:"op_id"`
+	// The first named failures, in the order Go reported them. Empty when Go named
+	// no failed test, for example when a package did not build.
+	Failures []*BeginMigrationChangeResultBaselineTestFailureTransport `json:"failures"`
+	// How many named failures the check recorded, including any not listed in
+	// failures.
+	FailureCount *int `json:"failure_count"`
+	// Whether the check recorded every named failure, only some, or none. A
+	// partial or unavailable record never means fewer tests failed.
+	Capture *string `json:"capture"`
+}
+
+// ValidateBeginMigrationChangeResultFailedBaselineTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultFailedBaselineTransport(value *BeginMigrationChangeResultFailedBaselineTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if value.FailureCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_count", "body"))
+	}
+	if value.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if len(value.Failures) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failures", value.Failures, len(value.Failures), 10, false))
+	}
+	for _, e := range value.Failures {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultBaselineTestFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.FailureCount != nil {
+		if *value.FailureCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failure_count", *value.FailureCount, 0, true))
+		}
+	}
+	if value.Capture != nil {
+		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
+		}
 	}
 	return err
 }
@@ -6715,6 +7258,26 @@ func ValidateBeginMigrationChangeResultNoRepositoryFindingFilesTransport(value *
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginMigrationChangeResultOutcomesRecheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultOutcomesRecheckTransport struct {
+	// The request's current commit, which the outcomes must be recorded on.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginMigrationChangeResultOutcomesRecheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultOutcomesRecheckTransport(value *BeginMigrationChangeResultOutcomesRecheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return err
 }
 
@@ -7174,6 +7737,27 @@ func ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value *Begi
 	return err
 }
 
+// BeginMigrationChangeResultRequestPlanTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRequestPlanTransport struct {
+	// The commit the person planned the request on. record_brief_outcomes records
+	// the scope and outcomes for it.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginMigrationChangeResultRequestPlanTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRequestPlanTransport(value *BeginMigrationChangeResultRequestPlanTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // BeginMigrationChangeResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultRestartForCurrentCommitTransport struct {
 	// Commit stored with the saved request.
@@ -7216,6 +7800,19 @@ func ValidateBeginMigrationChangeResultRevisedBriefWordingTransport(value *Begin
 	if value.Wording == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
 	}
+	return err
+}
+
+// BeginMigrationChangeResultRunningChecksTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRunningChecksTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultRunningChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRunningChecksTransport(value *BeginMigrationChangeResultRunningChecksTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -7422,14 +8019,28 @@ func ValidateBeginMigrationChangeResultServiceImportReviewTransport(value *Begin
 	return err
 }
 
+// BeginMigrationChangeResultStartRequestTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultStartRequestTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultStartRequestTransport(value *BeginMigrationChangeResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginMigrationChangeResultTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID *string `json:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *BeginMigrationChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BeginMigrationChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 }
 
@@ -7612,9 +8223,10 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginMigrationChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// The design dependency check of the inspected commit. Present when its action
-	// is checking_design_dependencies or retry_design_dependencies, or when a
-	// stopped dependency check needs restart_check, including while its restart
-	// must wait.
+	// is checking_design_dependencies or retry_design_dependencies, when a stopped
+	// dependency check needs restart_check, including while its restart must wait,
+	// whenever the check is interrupted, and while the owner reviews service
+	// imports once it passed.
 	DependencyCheck *BeginMigrationChangeResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -14468,6 +15080,41 @@ func ValidateGetBriefResultBaselineFailureReasonTransport(value GetBriefResultBa
 	return err
 }
 
+// GetBriefResultBaselineTestFailureTransport stores JSON fields until they have been validated.
+type GetBriefResultBaselineTestFailureTransport struct {
+	// Go import path of the package that ran the test.
+	Package *string `json:"package"`
+	// Full Go test name, including any subtest.
+	Test *string `json:"test"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `json:"output_cursor,omitempty"`
+}
+
+// ValidateGetBriefResultBaselineTestFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBaselineTestFailureTransport(value *GetBriefResultBaselineTestFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	if value.Test != nil {
+		if utf8.RuneCountInString(*value.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *value.Test, utf8.RuneCountInString(*value.Test), 1, true))
+		}
+	}
+	return err
+}
+
 // GetBriefResultBaselineVerdictTransport stores JSON fields until they have been validated.
 type GetBriefResultBaselineVerdictTransport string
 
@@ -14479,22 +15126,44 @@ func ValidateGetBriefResultBaselineVerdictTransport(value GetBriefResultBaseline
 	return err
 }
 
-// GetBriefResultBriefChecksInProgressTransport stores JSON fields until they have been validated.
-type GetBriefResultBriefChecksInProgressTransport struct {
-	// The exact commit Highbay is checking for this brief.
+// GetBriefResultBriefCommitChecksTransport stores JSON fields until they have been validated.
+type GetBriefResultBriefCommitChecksTransport struct {
+	// The request's commit these checks test.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+	// Where the checks of this commit stand.
+	State *GetBriefResultBriefCommitCheckStateTransport `json:"state"`
 }
 
-// ValidateGetBriefResultBriefChecksInProgressTransport checks decoded JSON before it becomes a service value.
-func ValidateGetBriefResultBriefChecksInProgressTransport(value *GetBriefResultBriefChecksInProgressTransport) (err error) {
+// ValidateGetBriefResultBriefCommitChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBriefCommitChecksTransport(value *GetBriefResultBriefCommitChecksTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "tests_failed":
+				actual, _ := value.State.AsTestsFailed()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultFailedBaselineTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -14779,6 +15448,13 @@ func ValidateGetBriefResultBriefNextActionOutcomeTransport(value *GetBriefResult
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "plan_request":
+				actual, _ := value.Action.AsPlanRequest()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultRequestPlanTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "workspace":
 				actual, _ := value.Action.AsWorkspace()
 				if actual != nil {
@@ -14789,14 +15465,21 @@ func ValidateGetBriefResultBriefNextActionOutcomeTransport(value *GetBriefResult
 			case "record_outcomes":
 				actual, _ := value.Action.AsRecordOutcomes()
 				if actual != nil {
-					if err2 := ValidateGetBriefResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateGetBriefResultBriefCommitChecksTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "wait_for_checks":
 				actual, _ := value.Action.AsWaitForChecks()
 				if actual != nil {
-					if err2 := ValidateGetBriefResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateGetBriefResultBriefCommitChecksTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_outcomes":
+				actual, _ := value.Action.AsRecheckOutcomes()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultOutcomesRecheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -14849,6 +15532,10 @@ type GetBriefResultBriefOutcomesTransport struct {
 	Revision *int64 `json:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *GetBriefResultBriefDesignDirectionTransport `json:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *GetBriefResultRepositoryCommitTransport `json:"planned_commit,omitempty"`
 }
 
 // ValidateGetBriefResultBriefOutcomesTransport checks decoded JSON before it becomes a service value.
@@ -14871,6 +15558,9 @@ func ValidateGetBriefResultBriefOutcomesTransport(value *GetBriefResultBriefOutc
 		if err2 := ValidateGetBriefResultBriefDesignDirectionTransport(value.Direction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*value.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -15016,7 +15706,8 @@ func ValidateGetBriefResultContinueDesignTransport(value *GetBriefResultContinue
 // GetBriefResultDependencyCheckTransport stores JSON fields until they have been validated.
 type GetBriefResultDependencyCheckTransport struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
-	// is running, or to retry_repository_check once it is stopped.
+	// is running, or to retry_repository_check once it is stopped. An interrupted
+	// check takes neither: a Start runs it again.
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
@@ -15025,8 +15716,12 @@ type GetBriefResultDependencyCheckTransport struct {
 	// running_check marks it unobserved or unsaved. Stopping means Highbay is
 	// ending the commands after the owner's stop. A stopped check restarts only
 	// with retry_repository_check. Failed means the check could not advance
-	// design. Passed means the next check is starting with the selected
-	// dependencies.
+	// design. Passed means Go selected this commit's dependencies, so no Start
+	// runs the check again: while the action is checking_design_dependencies, the
+	// next check is starting with them. Interrupted means a server stop ended the
+	// check a Start began before it saved a result, and none of its commands still
+	// runs: it is neither a failure nor the owner's stop, and the next Start runs
+	// it again before any check this commit still needs.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -15055,8 +15750,8 @@ func ValidateGetBriefResultDependencyCheckTransport(value *GetBriefResultDepende
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "stopped" || *value.State == "failed" || *value.State == "passed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "stopped", "failed", "passed", "interrupted"}))
 		}
 	}
 	if value.Message != nil {
@@ -15152,6 +15847,65 @@ func ValidateGetBriefResultExistingServiceTransport(value *GetBriefResultExistin
 		}
 		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
+		}
+	}
+	return err
+}
+
+// GetBriefResultFailedBaselineTransport stores JSON fields until they have been validated.
+type GetBriefResultFailedBaselineTransport struct {
+	// Operation ID of the failed baseline. Pass it to read_check_output to read
+	// the test output.
+	OpID *string `json:"op_id"`
+	// The first named failures, in the order Go reported them. Empty when Go named
+	// no failed test, for example when a package did not build.
+	Failures []*GetBriefResultBaselineTestFailureTransport `json:"failures"`
+	// How many named failures the check recorded, including any not listed in
+	// failures.
+	FailureCount *int `json:"failure_count"`
+	// Whether the check recorded every named failure, only some, or none. A
+	// partial or unavailable record never means fewer tests failed.
+	Capture *string `json:"capture"`
+}
+
+// ValidateGetBriefResultFailedBaselineTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultFailedBaselineTransport(value *GetBriefResultFailedBaselineTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if value.FailureCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_count", "body"))
+	}
+	if value.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if len(value.Failures) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failures", value.Failures, len(value.Failures), 10, false))
+	}
+	for _, e := range value.Failures {
+		if e != nil {
+			if err2 := ValidateGetBriefResultBaselineTestFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.FailureCount != nil {
+		if *value.FailureCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failure_count", *value.FailureCount, 0, true))
+		}
+	}
+	if value.Capture != nil {
+		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
 		}
 	}
 	return err
@@ -15281,6 +16035,26 @@ func ValidateGetBriefResultNoRepositoryFindingFilesTransport(value *GetBriefResu
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBriefResultOutcomesRecheckTransport stores JSON fields until they have been validated.
+type GetBriefResultOutcomesRecheckTransport struct {
+	// The request's current commit, which the outcomes must be recorded on.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateGetBriefResultOutcomesRecheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultOutcomesRecheckTransport(value *GetBriefResultOutcomesRecheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return err
 }
 
@@ -15915,6 +16689,27 @@ func ValidateGetBriefResultRepositoryStrategyTransport(value GetBriefResultRepos
 	return err
 }
 
+// GetBriefResultRequestPlanTransport stores JSON fields until they have been validated.
+type GetBriefResultRequestPlanTransport struct {
+	// The commit the person planned the request on. record_brief_outcomes records
+	// the scope and outcomes for it.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateGetBriefResultRequestPlanTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRequestPlanTransport(value *GetBriefResultRequestPlanTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // GetBriefResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
 type GetBriefResultRestartForCurrentCommitTransport struct {
 	// Commit stored with the saved request.
@@ -15957,6 +16752,19 @@ func ValidateGetBriefResultRevisedBriefWordingTransport(value *GetBriefResultRev
 	if value.Wording == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
 	}
+	return err
+}
+
+// GetBriefResultRunningChecksTransport stores JSON fields until they have been validated.
+type GetBriefResultRunningChecksTransport struct {
+}
+
+// ValidateGetBriefResultRunningChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRunningChecksTransport(value *GetBriefResultRunningChecksTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -16163,6 +16971,19 @@ func ValidateGetBriefResultServiceImportReviewTransport(value *GetBriefResultSer
 	return err
 }
 
+// GetBriefResultStartRequestTransport stores JSON fields until they have been validated.
+type GetBriefResultStartRequestTransport struct {
+}
+
+// ValidateGetBriefResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultStartRequestTransport(value *GetBriefResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetBriefResultTransport stores JSON fields until they have been validated.
 type GetBriefResultTransport struct {
 	// Server-issued identity of the change the person described.
@@ -16188,6 +17009,11 @@ type GetBriefResultTransport struct {
 	RepositoryDocuments *GetBriefResultRepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *GetBriefResultBriefOutcomesTransport `json:"outcomes,omitempty"`
+	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+	// to propose_change. It changes whenever the direction or its corrections
+	// change, and whenever the request's repository scope changes, such as a start
+	// on another commit.
+	Revision *int64 `json:"revision"`
 }
 
 // ValidateGetBriefResultTransport checks decoded JSON before it becomes a service value.
@@ -16203,6 +17029,9 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 	}
 	if value.Attachments == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
 	}
 	for _, e := range value.Attachments {
 		if e != nil {
@@ -16234,6 +17063,11 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 	if value.Outcomes != nil {
 		if err2 := ValidateGetBriefResultBriefOutcomesTransport(value.Outcomes); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Revision != nil {
+		if *value.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 0, true))
 		}
 	}
 	return err
@@ -16397,9 +17231,10 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *GetBriefResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// The design dependency check of the inspected commit. Present when its action
-	// is checking_design_dependencies or retry_design_dependencies, or when a
-	// stopped dependency check needs restart_check, including while its restart
-	// must wait.
+	// is checking_design_dependencies or retry_design_dependencies, when a stopped
+	// dependency check needs restart_check, including while its restart must wait,
+	// whenever the check is interrupted, and while the owner reviews service
+	// imports once it passed.
 	DependencyCheck *GetBriefResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -23393,7 +24228,11 @@ type GetDesignOverviewResultTransport struct {
 	HeadCommit *GetDesignOverviewResultRepositoryCommitTransport `json:"head_commit,omitempty"`
 	// Whether this is the repository design, a proposal, or an agreed design.
 	SubjectKind *string `json:"subject_kind"`
-	// Latest system design evaluation state.
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
 	RefreshState *string `json:"refresh_state"`
 	// Saved Skeptic review state for this revision. Running records that the
 	// Skeptic started for this review. Team availability can change before the
@@ -23461,8 +24300,8 @@ func ValidateGetDesignOverviewResultTransport(value *GetDesignOverviewResultTran
 		}
 	}
 	if value.RefreshState != nil {
-		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed" || *value.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
 		}
 	}
 	if value.SkepticStatus != nil {
@@ -27639,8 +28478,17 @@ type ListChangesResultBriefDeliveryTransport struct {
 	// Number of existing service boundary exceptions the owner chose to keep at
 	// the starting commit. Present only for leave_as_is.
 	KeptServiceImports *int `json:"kept_service_imports,omitempty"`
-	// Notification progress. Retry means the server could not confirm delivery.
+	// Notification progress. Saved means the person saved the request with these
+	// choices without planning or starting it: nothing runs and the Architect is
+	// not told. Queued waits for the request's checks. Retry means the server
+	// could not confirm delivery.
 	State *string `json:"state"`
+	// True when the person allowed only the Architect's planning on this commit
+	// while its tests fail: Highbay runs no check or design for the request, and
+	// design waits for the person's start. False for a saved or started request,
+	// including a started request whose Architect was told to plan while its tests
+	// fail.
+	Planning *bool `json:"planning"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
@@ -27660,6 +28508,9 @@ func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBri
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
+	if value.Planning == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("planning", "body"))
+	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
@@ -27669,8 +28520,8 @@ func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBri
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "queued" || *value.State == "sending" || *value.State == "sent" || *value.State == "retry") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"queued", "sending", "sent", "retry"}))
+		if !(*value.State == "saved" || *value.State == "queued" || *value.State == "sending" || *value.State == "sent" || *value.State == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"saved", "queued", "sending", "sent", "retry"}))
 		}
 	}
 	if value.Strategy != nil {
@@ -29382,9 +30233,8 @@ func ValidateProposeChangePayloadInt64Transport(value ProposeChangePayloadInt64T
 type ProposeChangePayloadTransport struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `json:"change_id"`
-	// Revision of the scope, outcomes and corrections the Architect used in the
-	// analysis. Use the saved direction revision from the brief or the result that
-	// saved it. Send zero for a brief without saved direction.
+	// The brief revision the Architect used in the analysis: revision from
+	// get_brief, or revision from the result that last saved the direction.
 	OutcomesRevision *ProposeChangePayloadInt64Transport `json:"outcomes_revision"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -33356,8 +34206,7 @@ func ValidateRecordBriefOutcomesPayloadInt64Transport(value RecordBriefOutcomesP
 type RecordBriefOutcomesPayloadTransport struct {
 	// The brief from get_brief.
 	ChangeID *string `json:"change_id"`
-	// The revision of the direction and corrections from get_brief, or zero before
-	// the first report.
+	// The revision from get_brief, or from the last direction write result.
 	PreviousRevision *RecordBriefOutcomesPayloadInt64Transport `json:"previous_revision"`
 	// The complete replacement scope and outcomes.
 	Direction *RecordBriefOutcomesPayloadBriefDesignDirectionTransport `json:"direction"`
@@ -33395,22 +34244,79 @@ func ValidateRecordBriefOutcomesPayloadTransport(value *RecordBriefOutcomesPaylo
 	return err
 }
 
-// RecordBriefOutcomesResultBriefChecksInProgressTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultBriefChecksInProgressTransport struct {
-	// The exact commit Highbay is checking for this brief.
-	Commit *RecordBriefOutcomesResultRepositoryCommitTransport `json:"commit"`
+// RecordBriefOutcomesResultBaselineTestFailureTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultBaselineTestFailureTransport struct {
+	// Go import path of the package that ran the test.
+	Package *string `json:"package"`
+	// Full Go test name, including any subtest.
+	Test *string `json:"test"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `json:"output_cursor,omitempty"`
 }
 
-// ValidateRecordBriefOutcomesResultBriefChecksInProgressTransport checks decoded JSON before it becomes a service value.
-func ValidateRecordBriefOutcomesResultBriefChecksInProgressTransport(value *RecordBriefOutcomesResultBriefChecksInProgressTransport) (err error) {
+// ValidateRecordBriefOutcomesResultBaselineTestFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultBaselineTestFailureTransport(value *RecordBriefOutcomesResultBaselineTestFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	if value.Test != nil {
+		if utf8.RuneCountInString(*value.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *value.Test, utf8.RuneCountInString(*value.Test), 1, true))
+		}
+	}
+	return err
+}
+
+// RecordBriefOutcomesResultBriefCommitChecksTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultBriefCommitChecksTransport struct {
+	// The request's commit these checks test.
+	Commit *RecordBriefOutcomesResultRepositoryCommitTransport `json:"commit"`
+	// Where the checks of this commit stand.
+	State *RecordBriefOutcomesResultBriefCommitCheckStateTransport `json:"state"`
+}
+
+// ValidateRecordBriefOutcomesResultBriefCommitChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultBriefCommitChecksTransport(value *RecordBriefOutcomesResultBriefCommitChecksTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "tests_failed":
+				actual, _ := value.State.AsTestsFailed()
+				if actual != nil {
+					if err2 := ValidateRecordBriefOutcomesResultFailedBaselineTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -33695,6 +34601,13 @@ func ValidateRecordBriefOutcomesResultBriefNextActionOutcomeTransport(value *Rec
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "plan_request":
+				actual, _ := value.Action.AsPlanRequest()
+				if actual != nil {
+					if err2 := ValidateRecordBriefOutcomesResultRequestPlanTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "workspace":
 				actual, _ := value.Action.AsWorkspace()
 				if actual != nil {
@@ -33705,14 +34618,21 @@ func ValidateRecordBriefOutcomesResultBriefNextActionOutcomeTransport(value *Rec
 			case "record_outcomes":
 				actual, _ := value.Action.AsRecordOutcomes()
 				if actual != nil {
-					if err2 := ValidateRecordBriefOutcomesResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateRecordBriefOutcomesResultBriefCommitChecksTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "wait_for_checks":
 				actual, _ := value.Action.AsWaitForChecks()
 				if actual != nil {
-					if err2 := ValidateRecordBriefOutcomesResultBriefChecksInProgressTransport(actual); err2 != nil {
+					if err2 := ValidateRecordBriefOutcomesResultBriefCommitChecksTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_outcomes":
+				actual, _ := value.Action.AsRecheckOutcomes()
+				if actual != nil {
+					if err2 := ValidateRecordBriefOutcomesResultOutcomesRecheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -33897,6 +34817,65 @@ func ValidateRecordBriefOutcomesResultContinueDesignTransport(value *RecordBrief
 	return err
 }
 
+// RecordBriefOutcomesResultFailedBaselineTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultFailedBaselineTransport struct {
+	// Operation ID of the failed baseline. Pass it to read_check_output to read
+	// the test output.
+	OpID *string `json:"op_id"`
+	// The first named failures, in the order Go reported them. Empty when Go named
+	// no failed test, for example when a package did not build.
+	Failures []*RecordBriefOutcomesResultBaselineTestFailureTransport `json:"failures"`
+	// How many named failures the check recorded, including any not listed in
+	// failures.
+	FailureCount *int `json:"failure_count"`
+	// Whether the check recorded every named failure, only some, or none. A
+	// partial or unavailable record never means fewer tests failed.
+	Capture *string `json:"capture"`
+}
+
+// ValidateRecordBriefOutcomesResultFailedBaselineTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultFailedBaselineTransport(value *RecordBriefOutcomesResultFailedBaselineTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if value.FailureCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_count", "body"))
+	}
+	if value.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if len(value.Failures) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failures", value.Failures, len(value.Failures), 10, false))
+	}
+	for _, e := range value.Failures {
+		if e != nil {
+			if err2 := ValidateRecordBriefOutcomesResultBaselineTestFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.FailureCount != nil {
+		if *value.FailureCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failure_count", *value.FailureCount, 0, true))
+		}
+	}
+	if value.Capture != nil {
+		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
+		}
+	}
+	return err
+}
+
 // RecordBriefOutcomesResultInitializeProjectTransport stores JSON fields until they have been validated.
 type RecordBriefOutcomesResultInitializeProjectTransport struct {
 }
@@ -33907,6 +34886,26 @@ func ValidateRecordBriefOutcomesResultInitializeProjectTransport(value *RecordBr
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// RecordBriefOutcomesResultOutcomesRecheckTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultOutcomesRecheckTransport struct {
+	// The request's current commit, which the outcomes must be recorded on.
+	Commit *RecordBriefOutcomesResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateRecordBriefOutcomesResultOutcomesRecheckTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultOutcomesRecheckTransport(value *RecordBriefOutcomesResultOutcomesRecheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return err
 }
 
@@ -33967,6 +34966,27 @@ func ValidateRecordBriefOutcomesResultRepositoryCommitTransport(value RecordBrie
 	return err
 }
 
+// RecordBriefOutcomesResultRequestPlanTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultRequestPlanTransport struct {
+	// The commit the person planned the request on. record_brief_outcomes records
+	// the scope and outcomes for it.
+	Commit *RecordBriefOutcomesResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateRecordBriefOutcomesResultRequestPlanTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultRequestPlanTransport(value *RecordBriefOutcomesResultRequestPlanTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // RecordBriefOutcomesResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
 type RecordBriefOutcomesResultRestartForCurrentCommitTransport struct {
 	// Commit stored with the saved request.
@@ -34012,6 +35032,32 @@ func ValidateRecordBriefOutcomesResultRevisedBriefWordingTransport(value *Record
 	return err
 }
 
+// RecordBriefOutcomesResultRunningChecksTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultRunningChecksTransport struct {
+}
+
+// ValidateRecordBriefOutcomesResultRunningChecksTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultRunningChecksTransport(value *RecordBriefOutcomesResultRunningChecksTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// RecordBriefOutcomesResultStartRequestTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultStartRequestTransport struct {
+}
+
+// ValidateRecordBriefOutcomesResultStartRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultStartRequestTransport(value *RecordBriefOutcomesResultStartRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // RecordBriefOutcomesResultTransport stores JSON fields until they have been validated.
 type RecordBriefOutcomesResultTransport struct {
 	// Who acts next after this report and the one available step.
@@ -34020,6 +35066,10 @@ type RecordBriefOutcomesResultTransport struct {
 	Revision *int64 `json:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *RecordBriefOutcomesResultBriefDesignDirectionTransport `json:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *RecordBriefOutcomesResultRepositoryCommitTransport `json:"planned_commit,omitempty"`
 }
 
 // ValidateRecordBriefOutcomesResultTransport checks decoded JSON before it becomes a service value.
@@ -34050,6 +35100,9 @@ func ValidateRecordBriefOutcomesResultTransport(value *RecordBriefOutcomesResult
 		if err2 := ValidateRecordBriefOutcomesResultBriefDesignDirectionTransport(value.Direction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*value.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -45013,6 +46066,104 @@ func (u *AddressBriefCorrectionPayloadBriefCorrectionTargetTransport) UnmarshalJ
 	return u.Validate()
 }
 
+// AddressBriefCorrectionResultBriefCommitCheckStateTransport stores exactly one selected Goa OneOf branch.
+type AddressBriefCorrectionResultBriefCommitCheckStateTransport struct {
+	kind        AddressBriefCorrectionResultBriefCommitCheckStateTransportKind
+	Running     *AddressBriefCorrectionResultRunningChecksTransport
+	TestsFailed *AddressBriefCorrectionResultFailedBaselineTransport
+}
+
+// AddressBriefCorrectionResultBriefCommitCheckStateTransportKind identifies the selected branch of AddressBriefCorrectionResultBriefCommitCheckStateTransport.
+type AddressBriefCorrectionResultBriefCommitCheckStateTransportKind string
+
+const (
+	AddressBriefCorrectionResultBriefCommitCheckStateTransportKindRunning     AddressBriefCorrectionResultBriefCommitCheckStateTransportKind = "running"
+	AddressBriefCorrectionResultBriefCommitCheckStateTransportKindTestsFailed AddressBriefCorrectionResultBriefCommitCheckStateTransportKind = "tests_failed"
+)
+
+// Kind returns the selected branch.
+func (u AddressBriefCorrectionResultBriefCommitCheckStateTransport) Kind() AddressBriefCorrectionResultBriefCommitCheckStateTransportKind {
+	return u.kind
+}
+
+// NewAddressBriefCorrectionResultBriefCommitCheckStateTransportRunning creates AddressBriefCorrectionResultBriefCommitCheckStateTransport with its running branch selected.
+func NewAddressBriefCorrectionResultBriefCommitCheckStateTransportRunning(value *AddressBriefCorrectionResultRunningChecksTransport) AddressBriefCorrectionResultBriefCommitCheckStateTransport {
+	return AddressBriefCorrectionResultBriefCommitCheckStateTransport{kind: AddressBriefCorrectionResultBriefCommitCheckStateTransportKindRunning, Running: value}
+}
+
+// AsRunning returns the running branch when it is selected.
+func (u AddressBriefCorrectionResultBriefCommitCheckStateTransport) AsRunning() (_ *AddressBriefCorrectionResultRunningChecksTransport, ok bool) {
+	if u.kind != AddressBriefCorrectionResultBriefCommitCheckStateTransportKindRunning {
+		return
+	}
+	return u.Running, true
+}
+
+// SetRunning selects the running branch.
+func (u *AddressBriefCorrectionResultBriefCommitCheckStateTransport) SetRunning(value *AddressBriefCorrectionResultRunningChecksTransport) {
+	u.kind = AddressBriefCorrectionResultBriefCommitCheckStateTransportKindRunning
+	u.Running = value
+}
+
+// NewAddressBriefCorrectionResultBriefCommitCheckStateTransportTestsFailed creates AddressBriefCorrectionResultBriefCommitCheckStateTransport with its tests_failed branch selected.
+func NewAddressBriefCorrectionResultBriefCommitCheckStateTransportTestsFailed(value *AddressBriefCorrectionResultFailedBaselineTransport) AddressBriefCorrectionResultBriefCommitCheckStateTransport {
+	return AddressBriefCorrectionResultBriefCommitCheckStateTransport{kind: AddressBriefCorrectionResultBriefCommitCheckStateTransportKindTestsFailed, TestsFailed: value}
+}
+
+// AsTestsFailed returns the tests_failed branch when it is selected.
+func (u AddressBriefCorrectionResultBriefCommitCheckStateTransport) AsTestsFailed() (_ *AddressBriefCorrectionResultFailedBaselineTransport, ok bool) {
+	if u.kind != AddressBriefCorrectionResultBriefCommitCheckStateTransportKindTestsFailed {
+		return
+	}
+	return u.TestsFailed, true
+}
+
+// SetTestsFailed selects the tests_failed branch.
+func (u *AddressBriefCorrectionResultBriefCommitCheckStateTransport) SetTestsFailed(value *AddressBriefCorrectionResultFailedBaselineTransport) {
+	u.kind = AddressBriefCorrectionResultBriefCommitCheckStateTransportKindTestsFailed
+	u.TestsFailed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u AddressBriefCorrectionResultBriefCommitCheckStateTransport) Validate() error {
+	switch u.kind {
+	case AddressBriefCorrectionResultBriefCommitCheckStateTransportKindRunning:
+		if u.Running == nil {
+			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case AddressBriefCorrectionResultBriefCommitCheckStateTransportKindTestsFailed:
+		if u.TestsFailed == nil {
+			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "AddressBriefCorrectionResultBriefCommitCheckStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(AddressBriefCorrectionResultBriefCommitCheckStateTransportKindRunning), string(AddressBriefCorrectionResultBriefCommitCheckStateTransportKindTestsFailed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u AddressBriefCorrectionResultBriefCommitCheckStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case AddressBriefCorrectionResultBriefCommitCheckStateTransportKindRunning:
+		value = u.Running
+	case AddressBriefCorrectionResultBriefCommitCheckStateTransportKindTestsFailed:
+		value = u.TestsFailed
+	default:
+		return nil, fmt.Errorf("unexpected AddressBriefCorrectionResultBriefCommitCheckStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // AddressBriefCorrectionResultBriefCorrectionDispositionTransport stores exactly one selected Goa OneOf branch.
 type AddressBriefCorrectionResultBriefCorrectionDispositionTransport struct {
 	kind                   AddressBriefCorrectionResultBriefCorrectionDispositionTransportKind
@@ -45357,9 +46508,12 @@ type AddressBriefCorrectionResultBriefNextActionTransport struct {
 	ContinueDesign          *AddressBriefCorrectionResultContinueDesignTransport
 	ReadyToDraft            *AddressBriefCorrectionResultReadyToDraftTransport
 	InitializeProject       *AddressBriefCorrectionResultInitializeProjectTransport
+	StartRequest            *AddressBriefCorrectionResultStartRequestTransport
+	PlanRequest             *AddressBriefCorrectionResultRequestPlanTransport
 	Workspace               *AddressBriefCorrectionResultBriefWorkspaceActionTransport
-	RecordOutcomes          *AddressBriefCorrectionResultBriefChecksInProgressTransport
-	WaitForChecks           *AddressBriefCorrectionResultBriefChecksInProgressTransport
+	RecordOutcomes          *AddressBriefCorrectionResultBriefCommitChecksTransport
+	WaitForChecks           *AddressBriefCorrectionResultBriefCommitChecksTransport
+	RecheckOutcomes         *AddressBriefCorrectionResultOutcomesRecheckTransport
 	AddressCorrection       *AddressBriefCorrectionResultBriefCorrectionTransport
 	ClarifyCorrection       *AddressBriefCorrectionResultBriefCorrectionTransport
 }
@@ -45373,9 +46527,12 @@ const (
 	AddressBriefCorrectionResultBriefNextActionTransportKindContinueDesign          AddressBriefCorrectionResultBriefNextActionTransportKind = "continue_design"
 	AddressBriefCorrectionResultBriefNextActionTransportKindReadyToDraft            AddressBriefCorrectionResultBriefNextActionTransportKind = "ready_to_draft"
 	AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject       AddressBriefCorrectionResultBriefNextActionTransportKind = "initialize_project"
+	AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest            AddressBriefCorrectionResultBriefNextActionTransportKind = "start_request"
+	AddressBriefCorrectionResultBriefNextActionTransportKindPlanRequest             AddressBriefCorrectionResultBriefNextActionTransportKind = "plan_request"
 	AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace               AddressBriefCorrectionResultBriefNextActionTransportKind = "workspace"
 	AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes          AddressBriefCorrectionResultBriefNextActionTransportKind = "record_outcomes"
 	AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks           AddressBriefCorrectionResultBriefNextActionTransportKind = "wait_for_checks"
+	AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes         AddressBriefCorrectionResultBriefNextActionTransportKind = "recheck_outcomes"
 	AddressBriefCorrectionResultBriefNextActionTransportKindAddressCorrection       AddressBriefCorrectionResultBriefNextActionTransportKind = "address_correction"
 	AddressBriefCorrectionResultBriefNextActionTransportKindClarifyCorrection       AddressBriefCorrectionResultBriefNextActionTransportKind = "clarify_correction"
 )
@@ -45480,6 +46637,44 @@ func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetInitializeProj
 	u.InitializeProject = value
 }
 
+// NewAddressBriefCorrectionResultBriefNextActionTransportStartRequest creates AddressBriefCorrectionResultBriefNextActionTransport with its start_request branch selected.
+func NewAddressBriefCorrectionResultBriefNextActionTransportStartRequest(value *AddressBriefCorrectionResultStartRequestTransport) AddressBriefCorrectionResultBriefNextActionTransport {
+	return AddressBriefCorrectionResultBriefNextActionTransport{kind: AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u AddressBriefCorrectionResultBriefNextActionTransport) AsStartRequest() (_ *AddressBriefCorrectionResultStartRequestTransport, ok bool) {
+	if u.kind != AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetStartRequest(value *AddressBriefCorrectionResultStartRequestTransport) {
+	u.kind = AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
+}
+
+// NewAddressBriefCorrectionResultBriefNextActionTransportPlanRequest creates AddressBriefCorrectionResultBriefNextActionTransport with its plan_request branch selected.
+func NewAddressBriefCorrectionResultBriefNextActionTransportPlanRequest(value *AddressBriefCorrectionResultRequestPlanTransport) AddressBriefCorrectionResultBriefNextActionTransport {
+	return AddressBriefCorrectionResultBriefNextActionTransport{kind: AddressBriefCorrectionResultBriefNextActionTransportKindPlanRequest, PlanRequest: value}
+}
+
+// AsPlanRequest returns the plan_request branch when it is selected.
+func (u AddressBriefCorrectionResultBriefNextActionTransport) AsPlanRequest() (_ *AddressBriefCorrectionResultRequestPlanTransport, ok bool) {
+	if u.kind != AddressBriefCorrectionResultBriefNextActionTransportKindPlanRequest {
+		return
+	}
+	return u.PlanRequest, true
+}
+
+// SetPlanRequest selects the plan_request branch.
+func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetPlanRequest(value *AddressBriefCorrectionResultRequestPlanTransport) {
+	u.kind = AddressBriefCorrectionResultBriefNextActionTransportKindPlanRequest
+	u.PlanRequest = value
+}
+
 // NewAddressBriefCorrectionResultBriefNextActionTransportWorkspace creates AddressBriefCorrectionResultBriefNextActionTransport with its workspace branch selected.
 func NewAddressBriefCorrectionResultBriefNextActionTransportWorkspace(value *AddressBriefCorrectionResultBriefWorkspaceActionTransport) AddressBriefCorrectionResultBriefNextActionTransport {
 	return AddressBriefCorrectionResultBriefNextActionTransport{kind: AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace, Workspace: value}
@@ -45500,12 +46695,12 @@ func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetWorkspace(valu
 }
 
 // NewAddressBriefCorrectionResultBriefNextActionTransportRecordOutcomes creates AddressBriefCorrectionResultBriefNextActionTransport with its record_outcomes branch selected.
-func NewAddressBriefCorrectionResultBriefNextActionTransportRecordOutcomes(value *AddressBriefCorrectionResultBriefChecksInProgressTransport) AddressBriefCorrectionResultBriefNextActionTransport {
+func NewAddressBriefCorrectionResultBriefNextActionTransportRecordOutcomes(value *AddressBriefCorrectionResultBriefCommitChecksTransport) AddressBriefCorrectionResultBriefNextActionTransport {
 	return AddressBriefCorrectionResultBriefNextActionTransport{kind: AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes, RecordOutcomes: value}
 }
 
 // AsRecordOutcomes returns the record_outcomes branch when it is selected.
-func (u AddressBriefCorrectionResultBriefNextActionTransport) AsRecordOutcomes() (_ *AddressBriefCorrectionResultBriefChecksInProgressTransport, ok bool) {
+func (u AddressBriefCorrectionResultBriefNextActionTransport) AsRecordOutcomes() (_ *AddressBriefCorrectionResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes {
 		return
 	}
@@ -45513,18 +46708,18 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) AsRecordOutcomes()
 }
 
 // SetRecordOutcomes selects the record_outcomes branch.
-func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetRecordOutcomes(value *AddressBriefCorrectionResultBriefChecksInProgressTransport) {
+func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetRecordOutcomes(value *AddressBriefCorrectionResultBriefCommitChecksTransport) {
 	u.kind = AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes
 	u.RecordOutcomes = value
 }
 
 // NewAddressBriefCorrectionResultBriefNextActionTransportWaitForChecks creates AddressBriefCorrectionResultBriefNextActionTransport with its wait_for_checks branch selected.
-func NewAddressBriefCorrectionResultBriefNextActionTransportWaitForChecks(value *AddressBriefCorrectionResultBriefChecksInProgressTransport) AddressBriefCorrectionResultBriefNextActionTransport {
+func NewAddressBriefCorrectionResultBriefNextActionTransportWaitForChecks(value *AddressBriefCorrectionResultBriefCommitChecksTransport) AddressBriefCorrectionResultBriefNextActionTransport {
 	return AddressBriefCorrectionResultBriefNextActionTransport{kind: AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks, WaitForChecks: value}
 }
 
 // AsWaitForChecks returns the wait_for_checks branch when it is selected.
-func (u AddressBriefCorrectionResultBriefNextActionTransport) AsWaitForChecks() (_ *AddressBriefCorrectionResultBriefChecksInProgressTransport, ok bool) {
+func (u AddressBriefCorrectionResultBriefNextActionTransport) AsWaitForChecks() (_ *AddressBriefCorrectionResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks {
 		return
 	}
@@ -45532,9 +46727,28 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) AsWaitForChecks() 
 }
 
 // SetWaitForChecks selects the wait_for_checks branch.
-func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetWaitForChecks(value *AddressBriefCorrectionResultBriefChecksInProgressTransport) {
+func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetWaitForChecks(value *AddressBriefCorrectionResultBriefCommitChecksTransport) {
 	u.kind = AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks
 	u.WaitForChecks = value
+}
+
+// NewAddressBriefCorrectionResultBriefNextActionTransportRecheckOutcomes creates AddressBriefCorrectionResultBriefNextActionTransport with its recheck_outcomes branch selected.
+func NewAddressBriefCorrectionResultBriefNextActionTransportRecheckOutcomes(value *AddressBriefCorrectionResultOutcomesRecheckTransport) AddressBriefCorrectionResultBriefNextActionTransport {
+	return AddressBriefCorrectionResultBriefNextActionTransport{kind: AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes, RecheckOutcomes: value}
+}
+
+// AsRecheckOutcomes returns the recheck_outcomes branch when it is selected.
+func (u AddressBriefCorrectionResultBriefNextActionTransport) AsRecheckOutcomes() (_ *AddressBriefCorrectionResultOutcomesRecheckTransport, ok bool) {
+	if u.kind != AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes {
+		return
+	}
+	return u.RecheckOutcomes, true
+}
+
+// SetRecheckOutcomes selects the recheck_outcomes branch.
+func (u *AddressBriefCorrectionResultBriefNextActionTransport) SetRecheckOutcomes(value *AddressBriefCorrectionResultOutcomesRecheckTransport) {
+	u.kind = AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes
+	u.RecheckOutcomes = value
 }
 
 // NewAddressBriefCorrectionResultBriefNextActionTransportAddressCorrection creates AddressBriefCorrectionResultBriefNextActionTransport with its address_correction branch selected.
@@ -45603,6 +46817,16 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
 		}
 		return nil
+	case AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
+		}
+		return nil
+	case AddressBriefCorrectionResultBriefNextActionTransportKindPlanRequest:
+		if u.PlanRequest == nil {
+			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
+		}
+		return nil
 	case AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
@@ -45615,6 +46839,11 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) Validate() error {
 		return nil
 	case AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks:
 		if u.WaitForChecks == nil {
+			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
+		}
+		return nil
+	case AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes:
+		if u.RecheckOutcomes == nil {
 			return goa.MissingFieldError("value", "AddressBriefCorrectionResultBriefNextActionTransport")
 		}
 		return nil
@@ -45631,7 +46860,7 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "AddressBriefCorrectionResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(AddressBriefCorrectionResultBriefNextActionTransportKindRestartForCurrentCommit), string(AddressBriefCorrectionResultBriefNextActionTransportKindChooseService), string(AddressBriefCorrectionResultBriefNextActionTransportKindContinueDesign), string(AddressBriefCorrectionResultBriefNextActionTransportKindReadyToDraft), string(AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject), string(AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace), string(AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes), string(AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks), string(AddressBriefCorrectionResultBriefNextActionTransportKindAddressCorrection), string(AddressBriefCorrectionResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(AddressBriefCorrectionResultBriefNextActionTransportKindRestartForCurrentCommit), string(AddressBriefCorrectionResultBriefNextActionTransportKindChooseService), string(AddressBriefCorrectionResultBriefNextActionTransportKindContinueDesign), string(AddressBriefCorrectionResultBriefNextActionTransportKindReadyToDraft), string(AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject), string(AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest), string(AddressBriefCorrectionResultBriefNextActionTransportKindPlanRequest), string(AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace), string(AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes), string(AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks), string(AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes), string(AddressBriefCorrectionResultBriefNextActionTransportKindAddressCorrection), string(AddressBriefCorrectionResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -45652,12 +46881,18 @@ func (u AddressBriefCorrectionResultBriefNextActionTransport) MarshalJSON() ([]b
 		value = u.ReadyToDraft
 	case AddressBriefCorrectionResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case AddressBriefCorrectionResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
+	case AddressBriefCorrectionResultBriefNextActionTransportKindPlanRequest:
+		value = u.PlanRequest
 	case AddressBriefCorrectionResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case AddressBriefCorrectionResultBriefNextActionTransportKindRecordOutcomes:
 		value = u.RecordOutcomes
 	case AddressBriefCorrectionResultBriefNextActionTransportKindWaitForChecks:
 		value = u.WaitForChecks
+	case AddressBriefCorrectionResultBriefNextActionTransportKindRecheckOutcomes:
+		value = u.RecheckOutcomes
 	case AddressBriefCorrectionResultBriefNextActionTransportKindAddressCorrection:
 		value = u.AddressCorrection
 	case AddressBriefCorrectionResultBriefNextActionTransportKindClarifyCorrection:
@@ -47436,6 +48671,104 @@ func (u BeginChangeResultBoundaryMigrationTransport) MarshalJSON() ([]byte, erro
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginChangeResultBriefCommitCheckStateTransport stores exactly one selected Goa OneOf branch.
+type BeginChangeResultBriefCommitCheckStateTransport struct {
+	kind        BeginChangeResultBriefCommitCheckStateTransportKind
+	Running     *BeginChangeResultRunningChecksTransport
+	TestsFailed *BeginChangeResultFailedBaselineTransport
+}
+
+// BeginChangeResultBriefCommitCheckStateTransportKind identifies the selected branch of BeginChangeResultBriefCommitCheckStateTransport.
+type BeginChangeResultBriefCommitCheckStateTransportKind string
+
+const (
+	BeginChangeResultBriefCommitCheckStateTransportKindRunning     BeginChangeResultBriefCommitCheckStateTransportKind = "running"
+	BeginChangeResultBriefCommitCheckStateTransportKindTestsFailed BeginChangeResultBriefCommitCheckStateTransportKind = "tests_failed"
+)
+
+// Kind returns the selected branch.
+func (u BeginChangeResultBriefCommitCheckStateTransport) Kind() BeginChangeResultBriefCommitCheckStateTransportKind {
+	return u.kind
+}
+
+// NewBeginChangeResultBriefCommitCheckStateTransportRunning creates BeginChangeResultBriefCommitCheckStateTransport with its running branch selected.
+func NewBeginChangeResultBriefCommitCheckStateTransportRunning(value *BeginChangeResultRunningChecksTransport) BeginChangeResultBriefCommitCheckStateTransport {
+	return BeginChangeResultBriefCommitCheckStateTransport{kind: BeginChangeResultBriefCommitCheckStateTransportKindRunning, Running: value}
+}
+
+// AsRunning returns the running branch when it is selected.
+func (u BeginChangeResultBriefCommitCheckStateTransport) AsRunning() (_ *BeginChangeResultRunningChecksTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefCommitCheckStateTransportKindRunning {
+		return
+	}
+	return u.Running, true
+}
+
+// SetRunning selects the running branch.
+func (u *BeginChangeResultBriefCommitCheckStateTransport) SetRunning(value *BeginChangeResultRunningChecksTransport) {
+	u.kind = BeginChangeResultBriefCommitCheckStateTransportKindRunning
+	u.Running = value
+}
+
+// NewBeginChangeResultBriefCommitCheckStateTransportTestsFailed creates BeginChangeResultBriefCommitCheckStateTransport with its tests_failed branch selected.
+func NewBeginChangeResultBriefCommitCheckStateTransportTestsFailed(value *BeginChangeResultFailedBaselineTransport) BeginChangeResultBriefCommitCheckStateTransport {
+	return BeginChangeResultBriefCommitCheckStateTransport{kind: BeginChangeResultBriefCommitCheckStateTransportKindTestsFailed, TestsFailed: value}
+}
+
+// AsTestsFailed returns the tests_failed branch when it is selected.
+func (u BeginChangeResultBriefCommitCheckStateTransport) AsTestsFailed() (_ *BeginChangeResultFailedBaselineTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefCommitCheckStateTransportKindTestsFailed {
+		return
+	}
+	return u.TestsFailed, true
+}
+
+// SetTestsFailed selects the tests_failed branch.
+func (u *BeginChangeResultBriefCommitCheckStateTransport) SetTestsFailed(value *BeginChangeResultFailedBaselineTransport) {
+	u.kind = BeginChangeResultBriefCommitCheckStateTransportKindTestsFailed
+	u.TestsFailed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginChangeResultBriefCommitCheckStateTransport) Validate() error {
+	switch u.kind {
+	case BeginChangeResultBriefCommitCheckStateTransportKindRunning:
+		if u.Running == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case BeginChangeResultBriefCommitCheckStateTransportKindTestsFailed:
+		if u.TestsFailed == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginChangeResultBriefCommitCheckStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultBriefCommitCheckStateTransportKindRunning), string(BeginChangeResultBriefCommitCheckStateTransportKindTestsFailed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginChangeResultBriefCommitCheckStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginChangeResultBriefCommitCheckStateTransportKindRunning:
+		value = u.Running
+	case BeginChangeResultBriefCommitCheckStateTransportKindTestsFailed:
+		value = u.TestsFailed
+	default:
+		return nil, fmt.Errorf("unexpected BeginChangeResultBriefCommitCheckStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginChangeResultBriefCorrectionDispositionTransport stores exactly one selected Goa OneOf branch.
 type BeginChangeResultBriefCorrectionDispositionTransport struct {
 	kind                   BeginChangeResultBriefCorrectionDispositionTransportKind
@@ -47780,9 +49113,12 @@ type BeginChangeResultBriefNextActionTransport struct {
 	ContinueDesign          *BeginChangeResultContinueDesignTransport
 	ReadyToDraft            *BeginChangeResultReadyToDraftTransport
 	InitializeProject       *BeginChangeResultInitializeProjectTransport
+	StartRequest            *BeginChangeResultStartRequestTransport
+	PlanRequest             *BeginChangeResultRequestPlanTransport
 	Workspace               *BeginChangeResultBriefWorkspaceActionTransport
-	RecordOutcomes          *BeginChangeResultBriefChecksInProgressTransport
-	WaitForChecks           *BeginChangeResultBriefChecksInProgressTransport
+	RecordOutcomes          *BeginChangeResultBriefCommitChecksTransport
+	WaitForChecks           *BeginChangeResultBriefCommitChecksTransport
+	RecheckOutcomes         *BeginChangeResultOutcomesRecheckTransport
 	AddressCorrection       *BeginChangeResultBriefCorrectionTransport
 	ClarifyCorrection       *BeginChangeResultBriefCorrectionTransport
 }
@@ -47796,9 +49132,12 @@ const (
 	BeginChangeResultBriefNextActionTransportKindContinueDesign          BeginChangeResultBriefNextActionTransportKind = "continue_design"
 	BeginChangeResultBriefNextActionTransportKindReadyToDraft            BeginChangeResultBriefNextActionTransportKind = "ready_to_draft"
 	BeginChangeResultBriefNextActionTransportKindInitializeProject       BeginChangeResultBriefNextActionTransportKind = "initialize_project"
+	BeginChangeResultBriefNextActionTransportKindStartRequest            BeginChangeResultBriefNextActionTransportKind = "start_request"
+	BeginChangeResultBriefNextActionTransportKindPlanRequest             BeginChangeResultBriefNextActionTransportKind = "plan_request"
 	BeginChangeResultBriefNextActionTransportKindWorkspace               BeginChangeResultBriefNextActionTransportKind = "workspace"
 	BeginChangeResultBriefNextActionTransportKindRecordOutcomes          BeginChangeResultBriefNextActionTransportKind = "record_outcomes"
 	BeginChangeResultBriefNextActionTransportKindWaitForChecks           BeginChangeResultBriefNextActionTransportKind = "wait_for_checks"
+	BeginChangeResultBriefNextActionTransportKindRecheckOutcomes         BeginChangeResultBriefNextActionTransportKind = "recheck_outcomes"
 	BeginChangeResultBriefNextActionTransportKindAddressCorrection       BeginChangeResultBriefNextActionTransportKind = "address_correction"
 	BeginChangeResultBriefNextActionTransportKindClarifyCorrection       BeginChangeResultBriefNextActionTransportKind = "clarify_correction"
 )
@@ -47903,6 +49242,44 @@ func (u *BeginChangeResultBriefNextActionTransport) SetInitializeProject(value *
 	u.InitializeProject = value
 }
 
+// NewBeginChangeResultBriefNextActionTransportStartRequest creates BeginChangeResultBriefNextActionTransport with its start_request branch selected.
+func NewBeginChangeResultBriefNextActionTransportStartRequest(value *BeginChangeResultStartRequestTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsStartRequest() (_ *BeginChangeResultStartRequestTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetStartRequest(value *BeginChangeResultStartRequestTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
+}
+
+// NewBeginChangeResultBriefNextActionTransportPlanRequest creates BeginChangeResultBriefNextActionTransport with its plan_request branch selected.
+func NewBeginChangeResultBriefNextActionTransportPlanRequest(value *BeginChangeResultRequestPlanTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindPlanRequest, PlanRequest: value}
+}
+
+// AsPlanRequest returns the plan_request branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsPlanRequest() (_ *BeginChangeResultRequestPlanTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindPlanRequest {
+		return
+	}
+	return u.PlanRequest, true
+}
+
+// SetPlanRequest selects the plan_request branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetPlanRequest(value *BeginChangeResultRequestPlanTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindPlanRequest
+	u.PlanRequest = value
+}
+
 // NewBeginChangeResultBriefNextActionTransportWorkspace creates BeginChangeResultBriefNextActionTransport with its workspace branch selected.
 func NewBeginChangeResultBriefNextActionTransportWorkspace(value *BeginChangeResultBriefWorkspaceActionTransport) BeginChangeResultBriefNextActionTransport {
 	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindWorkspace, Workspace: value}
@@ -47923,12 +49300,12 @@ func (u *BeginChangeResultBriefNextActionTransport) SetWorkspace(value *BeginCha
 }
 
 // NewBeginChangeResultBriefNextActionTransportRecordOutcomes creates BeginChangeResultBriefNextActionTransport with its record_outcomes branch selected.
-func NewBeginChangeResultBriefNextActionTransportRecordOutcomes(value *BeginChangeResultBriefChecksInProgressTransport) BeginChangeResultBriefNextActionTransport {
+func NewBeginChangeResultBriefNextActionTransportRecordOutcomes(value *BeginChangeResultBriefCommitChecksTransport) BeginChangeResultBriefNextActionTransport {
 	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindRecordOutcomes, RecordOutcomes: value}
 }
 
 // AsRecordOutcomes returns the record_outcomes branch when it is selected.
-func (u BeginChangeResultBriefNextActionTransport) AsRecordOutcomes() (_ *BeginChangeResultBriefChecksInProgressTransport, ok bool) {
+func (u BeginChangeResultBriefNextActionTransport) AsRecordOutcomes() (_ *BeginChangeResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != BeginChangeResultBriefNextActionTransportKindRecordOutcomes {
 		return
 	}
@@ -47936,18 +49313,18 @@ func (u BeginChangeResultBriefNextActionTransport) AsRecordOutcomes() (_ *BeginC
 }
 
 // SetRecordOutcomes selects the record_outcomes branch.
-func (u *BeginChangeResultBriefNextActionTransport) SetRecordOutcomes(value *BeginChangeResultBriefChecksInProgressTransport) {
+func (u *BeginChangeResultBriefNextActionTransport) SetRecordOutcomes(value *BeginChangeResultBriefCommitChecksTransport) {
 	u.kind = BeginChangeResultBriefNextActionTransportKindRecordOutcomes
 	u.RecordOutcomes = value
 }
 
 // NewBeginChangeResultBriefNextActionTransportWaitForChecks creates BeginChangeResultBriefNextActionTransport with its wait_for_checks branch selected.
-func NewBeginChangeResultBriefNextActionTransportWaitForChecks(value *BeginChangeResultBriefChecksInProgressTransport) BeginChangeResultBriefNextActionTransport {
+func NewBeginChangeResultBriefNextActionTransportWaitForChecks(value *BeginChangeResultBriefCommitChecksTransport) BeginChangeResultBriefNextActionTransport {
 	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindWaitForChecks, WaitForChecks: value}
 }
 
 // AsWaitForChecks returns the wait_for_checks branch when it is selected.
-func (u BeginChangeResultBriefNextActionTransport) AsWaitForChecks() (_ *BeginChangeResultBriefChecksInProgressTransport, ok bool) {
+func (u BeginChangeResultBriefNextActionTransport) AsWaitForChecks() (_ *BeginChangeResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != BeginChangeResultBriefNextActionTransportKindWaitForChecks {
 		return
 	}
@@ -47955,9 +49332,28 @@ func (u BeginChangeResultBriefNextActionTransport) AsWaitForChecks() (_ *BeginCh
 }
 
 // SetWaitForChecks selects the wait_for_checks branch.
-func (u *BeginChangeResultBriefNextActionTransport) SetWaitForChecks(value *BeginChangeResultBriefChecksInProgressTransport) {
+func (u *BeginChangeResultBriefNextActionTransport) SetWaitForChecks(value *BeginChangeResultBriefCommitChecksTransport) {
 	u.kind = BeginChangeResultBriefNextActionTransportKindWaitForChecks
 	u.WaitForChecks = value
+}
+
+// NewBeginChangeResultBriefNextActionTransportRecheckOutcomes creates BeginChangeResultBriefNextActionTransport with its recheck_outcomes branch selected.
+func NewBeginChangeResultBriefNextActionTransportRecheckOutcomes(value *BeginChangeResultOutcomesRecheckTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindRecheckOutcomes, RecheckOutcomes: value}
+}
+
+// AsRecheckOutcomes returns the recheck_outcomes branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsRecheckOutcomes() (_ *BeginChangeResultOutcomesRecheckTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindRecheckOutcomes {
+		return
+	}
+	return u.RecheckOutcomes, true
+}
+
+// SetRecheckOutcomes selects the recheck_outcomes branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetRecheckOutcomes(value *BeginChangeResultOutcomesRecheckTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindRecheckOutcomes
+	u.RecheckOutcomes = value
 }
 
 // NewBeginChangeResultBriefNextActionTransportAddressCorrection creates BeginChangeResultBriefNextActionTransport with its address_correction branch selected.
@@ -48026,6 +49422,16 @@ func (u BeginChangeResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
 		}
 		return nil
+	case BeginChangeResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginChangeResultBriefNextActionTransportKindPlanRequest:
+		if u.PlanRequest == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
 	case BeginChangeResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
@@ -48038,6 +49444,11 @@ func (u BeginChangeResultBriefNextActionTransport) Validate() error {
 		return nil
 	case BeginChangeResultBriefNextActionTransportKindWaitForChecks:
 		if u.WaitForChecks == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginChangeResultBriefNextActionTransportKindRecheckOutcomes:
+		if u.RecheckOutcomes == nil {
 			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
 		}
 		return nil
@@ -48054,7 +49465,7 @@ func (u BeginChangeResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "BeginChangeResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginChangeResultBriefNextActionTransportKindChooseService), string(BeginChangeResultBriefNextActionTransportKindContinueDesign), string(BeginChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginChangeResultBriefNextActionTransportKindInitializeProject), string(BeginChangeResultBriefNextActionTransportKindWorkspace), string(BeginChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginChangeResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginChangeResultBriefNextActionTransportKindChooseService), string(BeginChangeResultBriefNextActionTransportKindContinueDesign), string(BeginChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginChangeResultBriefNextActionTransportKindInitializeProject), string(BeginChangeResultBriefNextActionTransportKindStartRequest), string(BeginChangeResultBriefNextActionTransportKindPlanRequest), string(BeginChangeResultBriefNextActionTransportKindWorkspace), string(BeginChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginChangeResultBriefNextActionTransportKindRecheckOutcomes), string(BeginChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginChangeResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -48075,12 +49486,18 @@ func (u BeginChangeResultBriefNextActionTransport) MarshalJSON() ([]byte, error)
 		value = u.ReadyToDraft
 	case BeginChangeResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case BeginChangeResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
+	case BeginChangeResultBriefNextActionTransportKindPlanRequest:
+		value = u.PlanRequest
 	case BeginChangeResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case BeginChangeResultBriefNextActionTransportKindRecordOutcomes:
 		value = u.RecordOutcomes
 	case BeginChangeResultBriefNextActionTransportKindWaitForChecks:
 		value = u.WaitForChecks
+	case BeginChangeResultBriefNextActionTransportKindRecheckOutcomes:
+		value = u.RecheckOutcomes
 	case BeginChangeResultBriefNextActionTransportKindAddressCorrection:
 		value = u.AddressCorrection
 	case BeginChangeResultBriefNextActionTransportKindClarifyCorrection:
@@ -48570,6 +49987,104 @@ func (u BeginMigrationChangeResultBoundaryMigrationTransport) MarshalJSON() ([]b
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginMigrationChangeResultBriefCommitCheckStateTransport stores exactly one selected Goa OneOf branch.
+type BeginMigrationChangeResultBriefCommitCheckStateTransport struct {
+	kind        BeginMigrationChangeResultBriefCommitCheckStateTransportKind
+	Running     *BeginMigrationChangeResultRunningChecksTransport
+	TestsFailed *BeginMigrationChangeResultFailedBaselineTransport
+}
+
+// BeginMigrationChangeResultBriefCommitCheckStateTransportKind identifies the selected branch of BeginMigrationChangeResultBriefCommitCheckStateTransport.
+type BeginMigrationChangeResultBriefCommitCheckStateTransportKind string
+
+const (
+	BeginMigrationChangeResultBriefCommitCheckStateTransportKindRunning     BeginMigrationChangeResultBriefCommitCheckStateTransportKind = "running"
+	BeginMigrationChangeResultBriefCommitCheckStateTransportKindTestsFailed BeginMigrationChangeResultBriefCommitCheckStateTransportKind = "tests_failed"
+)
+
+// Kind returns the selected branch.
+func (u BeginMigrationChangeResultBriefCommitCheckStateTransport) Kind() BeginMigrationChangeResultBriefCommitCheckStateTransportKind {
+	return u.kind
+}
+
+// NewBeginMigrationChangeResultBriefCommitCheckStateTransportRunning creates BeginMigrationChangeResultBriefCommitCheckStateTransport with its running branch selected.
+func NewBeginMigrationChangeResultBriefCommitCheckStateTransportRunning(value *BeginMigrationChangeResultRunningChecksTransport) BeginMigrationChangeResultBriefCommitCheckStateTransport {
+	return BeginMigrationChangeResultBriefCommitCheckStateTransport{kind: BeginMigrationChangeResultBriefCommitCheckStateTransportKindRunning, Running: value}
+}
+
+// AsRunning returns the running branch when it is selected.
+func (u BeginMigrationChangeResultBriefCommitCheckStateTransport) AsRunning() (_ *BeginMigrationChangeResultRunningChecksTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefCommitCheckStateTransportKindRunning {
+		return
+	}
+	return u.Running, true
+}
+
+// SetRunning selects the running branch.
+func (u *BeginMigrationChangeResultBriefCommitCheckStateTransport) SetRunning(value *BeginMigrationChangeResultRunningChecksTransport) {
+	u.kind = BeginMigrationChangeResultBriefCommitCheckStateTransportKindRunning
+	u.Running = value
+}
+
+// NewBeginMigrationChangeResultBriefCommitCheckStateTransportTestsFailed creates BeginMigrationChangeResultBriefCommitCheckStateTransport with its tests_failed branch selected.
+func NewBeginMigrationChangeResultBriefCommitCheckStateTransportTestsFailed(value *BeginMigrationChangeResultFailedBaselineTransport) BeginMigrationChangeResultBriefCommitCheckStateTransport {
+	return BeginMigrationChangeResultBriefCommitCheckStateTransport{kind: BeginMigrationChangeResultBriefCommitCheckStateTransportKindTestsFailed, TestsFailed: value}
+}
+
+// AsTestsFailed returns the tests_failed branch when it is selected.
+func (u BeginMigrationChangeResultBriefCommitCheckStateTransport) AsTestsFailed() (_ *BeginMigrationChangeResultFailedBaselineTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefCommitCheckStateTransportKindTestsFailed {
+		return
+	}
+	return u.TestsFailed, true
+}
+
+// SetTestsFailed selects the tests_failed branch.
+func (u *BeginMigrationChangeResultBriefCommitCheckStateTransport) SetTestsFailed(value *BeginMigrationChangeResultFailedBaselineTransport) {
+	u.kind = BeginMigrationChangeResultBriefCommitCheckStateTransportKindTestsFailed
+	u.TestsFailed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginMigrationChangeResultBriefCommitCheckStateTransport) Validate() error {
+	switch u.kind {
+	case BeginMigrationChangeResultBriefCommitCheckStateTransportKindRunning:
+		if u.Running == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultBriefCommitCheckStateTransportKindTestsFailed:
+		if u.TestsFailed == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginMigrationChangeResultBriefCommitCheckStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultBriefCommitCheckStateTransportKindRunning), string(BeginMigrationChangeResultBriefCommitCheckStateTransportKindTestsFailed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginMigrationChangeResultBriefCommitCheckStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginMigrationChangeResultBriefCommitCheckStateTransportKindRunning:
+		value = u.Running
+	case BeginMigrationChangeResultBriefCommitCheckStateTransportKindTestsFailed:
+		value = u.TestsFailed
+	default:
+		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultBriefCommitCheckStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginMigrationChangeResultBriefCorrectionDispositionTransport stores exactly one selected Goa OneOf branch.
 type BeginMigrationChangeResultBriefCorrectionDispositionTransport struct {
 	kind                   BeginMigrationChangeResultBriefCorrectionDispositionTransportKind
@@ -48914,9 +50429,12 @@ type BeginMigrationChangeResultBriefNextActionTransport struct {
 	ContinueDesign          *BeginMigrationChangeResultContinueDesignTransport
 	ReadyToDraft            *BeginMigrationChangeResultReadyToDraftTransport
 	InitializeProject       *BeginMigrationChangeResultInitializeProjectTransport
+	StartRequest            *BeginMigrationChangeResultStartRequestTransport
+	PlanRequest             *BeginMigrationChangeResultRequestPlanTransport
 	Workspace               *BeginMigrationChangeResultBriefWorkspaceActionTransport
-	RecordOutcomes          *BeginMigrationChangeResultBriefChecksInProgressTransport
-	WaitForChecks           *BeginMigrationChangeResultBriefChecksInProgressTransport
+	RecordOutcomes          *BeginMigrationChangeResultBriefCommitChecksTransport
+	WaitForChecks           *BeginMigrationChangeResultBriefCommitChecksTransport
+	RecheckOutcomes         *BeginMigrationChangeResultOutcomesRecheckTransport
 	AddressCorrection       *BeginMigrationChangeResultBriefCorrectionTransport
 	ClarifyCorrection       *BeginMigrationChangeResultBriefCorrectionTransport
 }
@@ -48930,9 +50448,12 @@ const (
 	BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign          BeginMigrationChangeResultBriefNextActionTransportKind = "continue_design"
 	BeginMigrationChangeResultBriefNextActionTransportKindReadyToDraft            BeginMigrationChangeResultBriefNextActionTransportKind = "ready_to_draft"
 	BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject       BeginMigrationChangeResultBriefNextActionTransportKind = "initialize_project"
+	BeginMigrationChangeResultBriefNextActionTransportKindStartRequest            BeginMigrationChangeResultBriefNextActionTransportKind = "start_request"
+	BeginMigrationChangeResultBriefNextActionTransportKindPlanRequest             BeginMigrationChangeResultBriefNextActionTransportKind = "plan_request"
 	BeginMigrationChangeResultBriefNextActionTransportKindWorkspace               BeginMigrationChangeResultBriefNextActionTransportKind = "workspace"
 	BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes          BeginMigrationChangeResultBriefNextActionTransportKind = "record_outcomes"
 	BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks           BeginMigrationChangeResultBriefNextActionTransportKind = "wait_for_checks"
+	BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes         BeginMigrationChangeResultBriefNextActionTransportKind = "recheck_outcomes"
 	BeginMigrationChangeResultBriefNextActionTransportKindAddressCorrection       BeginMigrationChangeResultBriefNextActionTransportKind = "address_correction"
 	BeginMigrationChangeResultBriefNextActionTransportKindClarifyCorrection       BeginMigrationChangeResultBriefNextActionTransportKind = "clarify_correction"
 )
@@ -49037,6 +50558,44 @@ func (u *BeginMigrationChangeResultBriefNextActionTransport) SetInitializeProjec
 	u.InitializeProject = value
 }
 
+// NewBeginMigrationChangeResultBriefNextActionTransportStartRequest creates BeginMigrationChangeResultBriefNextActionTransport with its start_request branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportStartRequest(value *BeginMigrationChangeResultStartRequestTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsStartRequest() (_ *BeginMigrationChangeResultStartRequestTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetStartRequest(value *BeginMigrationChangeResultStartRequestTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportPlanRequest creates BeginMigrationChangeResultBriefNextActionTransport with its plan_request branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportPlanRequest(value *BeginMigrationChangeResultRequestPlanTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindPlanRequest, PlanRequest: value}
+}
+
+// AsPlanRequest returns the plan_request branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsPlanRequest() (_ *BeginMigrationChangeResultRequestPlanTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindPlanRequest {
+		return
+	}
+	return u.PlanRequest, true
+}
+
+// SetPlanRequest selects the plan_request branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetPlanRequest(value *BeginMigrationChangeResultRequestPlanTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindPlanRequest
+	u.PlanRequest = value
+}
+
 // NewBeginMigrationChangeResultBriefNextActionTransportWorkspace creates BeginMigrationChangeResultBriefNextActionTransport with its workspace branch selected.
 func NewBeginMigrationChangeResultBriefNextActionTransportWorkspace(value *BeginMigrationChangeResultBriefWorkspaceActionTransport) BeginMigrationChangeResultBriefNextActionTransport {
 	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindWorkspace, Workspace: value}
@@ -49057,12 +50616,12 @@ func (u *BeginMigrationChangeResultBriefNextActionTransport) SetWorkspace(value 
 }
 
 // NewBeginMigrationChangeResultBriefNextActionTransportRecordOutcomes creates BeginMigrationChangeResultBriefNextActionTransport with its record_outcomes branch selected.
-func NewBeginMigrationChangeResultBriefNextActionTransportRecordOutcomes(value *BeginMigrationChangeResultBriefChecksInProgressTransport) BeginMigrationChangeResultBriefNextActionTransport {
+func NewBeginMigrationChangeResultBriefNextActionTransportRecordOutcomes(value *BeginMigrationChangeResultBriefCommitChecksTransport) BeginMigrationChangeResultBriefNextActionTransport {
 	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes, RecordOutcomes: value}
 }
 
 // AsRecordOutcomes returns the record_outcomes branch when it is selected.
-func (u BeginMigrationChangeResultBriefNextActionTransport) AsRecordOutcomes() (_ *BeginMigrationChangeResultBriefChecksInProgressTransport, ok bool) {
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsRecordOutcomes() (_ *BeginMigrationChangeResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes {
 		return
 	}
@@ -49070,18 +50629,18 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) AsRecordOutcomes() (
 }
 
 // SetRecordOutcomes selects the record_outcomes branch.
-func (u *BeginMigrationChangeResultBriefNextActionTransport) SetRecordOutcomes(value *BeginMigrationChangeResultBriefChecksInProgressTransport) {
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetRecordOutcomes(value *BeginMigrationChangeResultBriefCommitChecksTransport) {
 	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes
 	u.RecordOutcomes = value
 }
 
 // NewBeginMigrationChangeResultBriefNextActionTransportWaitForChecks creates BeginMigrationChangeResultBriefNextActionTransport with its wait_for_checks branch selected.
-func NewBeginMigrationChangeResultBriefNextActionTransportWaitForChecks(value *BeginMigrationChangeResultBriefChecksInProgressTransport) BeginMigrationChangeResultBriefNextActionTransport {
+func NewBeginMigrationChangeResultBriefNextActionTransportWaitForChecks(value *BeginMigrationChangeResultBriefCommitChecksTransport) BeginMigrationChangeResultBriefNextActionTransport {
 	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks, WaitForChecks: value}
 }
 
 // AsWaitForChecks returns the wait_for_checks branch when it is selected.
-func (u BeginMigrationChangeResultBriefNextActionTransport) AsWaitForChecks() (_ *BeginMigrationChangeResultBriefChecksInProgressTransport, ok bool) {
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsWaitForChecks() (_ *BeginMigrationChangeResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks {
 		return
 	}
@@ -49089,9 +50648,28 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) AsWaitForChecks() (_
 }
 
 // SetWaitForChecks selects the wait_for_checks branch.
-func (u *BeginMigrationChangeResultBriefNextActionTransport) SetWaitForChecks(value *BeginMigrationChangeResultBriefChecksInProgressTransport) {
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetWaitForChecks(value *BeginMigrationChangeResultBriefCommitChecksTransport) {
 	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks
 	u.WaitForChecks = value
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportRecheckOutcomes creates BeginMigrationChangeResultBriefNextActionTransport with its recheck_outcomes branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportRecheckOutcomes(value *BeginMigrationChangeResultOutcomesRecheckTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes, RecheckOutcomes: value}
+}
+
+// AsRecheckOutcomes returns the recheck_outcomes branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsRecheckOutcomes() (_ *BeginMigrationChangeResultOutcomesRecheckTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes {
+		return
+	}
+	return u.RecheckOutcomes, true
+}
+
+// SetRecheckOutcomes selects the recheck_outcomes branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetRecheckOutcomes(value *BeginMigrationChangeResultOutcomesRecheckTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes
+	u.RecheckOutcomes = value
 }
 
 // NewBeginMigrationChangeResultBriefNextActionTransportAddressCorrection creates BeginMigrationChangeResultBriefNextActionTransport with its address_correction branch selected.
@@ -49160,6 +50738,16 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
 		}
 		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindPlanRequest:
+		if u.PlanRequest == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
 	case BeginMigrationChangeResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
@@ -49172,6 +50760,11 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) Validate() error {
 		return nil
 	case BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks:
 		if u.WaitForChecks == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes:
+		if u.RecheckOutcomes == nil {
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
 		}
 		return nil
@@ -49188,7 +50781,7 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "BeginMigrationChangeResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginMigrationChangeResultBriefNextActionTransportKindChooseService), string(BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign), string(BeginMigrationChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject), string(BeginMigrationChangeResultBriefNextActionTransportKindWorkspace), string(BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginMigrationChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginMigrationChangeResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginMigrationChangeResultBriefNextActionTransportKindChooseService), string(BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign), string(BeginMigrationChangeResultBriefNextActionTransportKindReadyToDraft), string(BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject), string(BeginMigrationChangeResultBriefNextActionTransportKindStartRequest), string(BeginMigrationChangeResultBriefNextActionTransportKindPlanRequest), string(BeginMigrationChangeResultBriefNextActionTransportKindWorkspace), string(BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes), string(BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks), string(BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes), string(BeginMigrationChangeResultBriefNextActionTransportKindAddressCorrection), string(BeginMigrationChangeResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -49209,12 +50802,18 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) MarshalJSON() ([]byt
 		value = u.ReadyToDraft
 	case BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case BeginMigrationChangeResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
+	case BeginMigrationChangeResultBriefNextActionTransportKindPlanRequest:
+		value = u.PlanRequest
 	case BeginMigrationChangeResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case BeginMigrationChangeResultBriefNextActionTransportKindRecordOutcomes:
 		value = u.RecordOutcomes
 	case BeginMigrationChangeResultBriefNextActionTransportKindWaitForChecks:
 		value = u.WaitForChecks
+	case BeginMigrationChangeResultBriefNextActionTransportKindRecheckOutcomes:
+		value = u.RecheckOutcomes
 	case BeginMigrationChangeResultBriefNextActionTransportKindAddressCorrection:
 		value = u.AddressCorrection
 	case BeginMigrationChangeResultBriefNextActionTransportKindClarifyCorrection:
@@ -52808,6 +54407,104 @@ func (u GetBriefResultBoundaryMigrationTransport) MarshalJSON() ([]byte, error) 
 	}{Type: string(u.kind), Value: value})
 }
 
+// GetBriefResultBriefCommitCheckStateTransport stores exactly one selected Goa OneOf branch.
+type GetBriefResultBriefCommitCheckStateTransport struct {
+	kind        GetBriefResultBriefCommitCheckStateTransportKind
+	Running     *GetBriefResultRunningChecksTransport
+	TestsFailed *GetBriefResultFailedBaselineTransport
+}
+
+// GetBriefResultBriefCommitCheckStateTransportKind identifies the selected branch of GetBriefResultBriefCommitCheckStateTransport.
+type GetBriefResultBriefCommitCheckStateTransportKind string
+
+const (
+	GetBriefResultBriefCommitCheckStateTransportKindRunning     GetBriefResultBriefCommitCheckStateTransportKind = "running"
+	GetBriefResultBriefCommitCheckStateTransportKindTestsFailed GetBriefResultBriefCommitCheckStateTransportKind = "tests_failed"
+)
+
+// Kind returns the selected branch.
+func (u GetBriefResultBriefCommitCheckStateTransport) Kind() GetBriefResultBriefCommitCheckStateTransportKind {
+	return u.kind
+}
+
+// NewGetBriefResultBriefCommitCheckStateTransportRunning creates GetBriefResultBriefCommitCheckStateTransport with its running branch selected.
+func NewGetBriefResultBriefCommitCheckStateTransportRunning(value *GetBriefResultRunningChecksTransport) GetBriefResultBriefCommitCheckStateTransport {
+	return GetBriefResultBriefCommitCheckStateTransport{kind: GetBriefResultBriefCommitCheckStateTransportKindRunning, Running: value}
+}
+
+// AsRunning returns the running branch when it is selected.
+func (u GetBriefResultBriefCommitCheckStateTransport) AsRunning() (_ *GetBriefResultRunningChecksTransport, ok bool) {
+	if u.kind != GetBriefResultBriefCommitCheckStateTransportKindRunning {
+		return
+	}
+	return u.Running, true
+}
+
+// SetRunning selects the running branch.
+func (u *GetBriefResultBriefCommitCheckStateTransport) SetRunning(value *GetBriefResultRunningChecksTransport) {
+	u.kind = GetBriefResultBriefCommitCheckStateTransportKindRunning
+	u.Running = value
+}
+
+// NewGetBriefResultBriefCommitCheckStateTransportTestsFailed creates GetBriefResultBriefCommitCheckStateTransport with its tests_failed branch selected.
+func NewGetBriefResultBriefCommitCheckStateTransportTestsFailed(value *GetBriefResultFailedBaselineTransport) GetBriefResultBriefCommitCheckStateTransport {
+	return GetBriefResultBriefCommitCheckStateTransport{kind: GetBriefResultBriefCommitCheckStateTransportKindTestsFailed, TestsFailed: value}
+}
+
+// AsTestsFailed returns the tests_failed branch when it is selected.
+func (u GetBriefResultBriefCommitCheckStateTransport) AsTestsFailed() (_ *GetBriefResultFailedBaselineTransport, ok bool) {
+	if u.kind != GetBriefResultBriefCommitCheckStateTransportKindTestsFailed {
+		return
+	}
+	return u.TestsFailed, true
+}
+
+// SetTestsFailed selects the tests_failed branch.
+func (u *GetBriefResultBriefCommitCheckStateTransport) SetTestsFailed(value *GetBriefResultFailedBaselineTransport) {
+	u.kind = GetBriefResultBriefCommitCheckStateTransportKindTestsFailed
+	u.TestsFailed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBriefResultBriefCommitCheckStateTransport) Validate() error {
+	switch u.kind {
+	case GetBriefResultBriefCommitCheckStateTransportKindRunning:
+		if u.Running == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case GetBriefResultBriefCommitCheckStateTransportKindTestsFailed:
+		if u.TestsFailed == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetBriefResultBriefCommitCheckStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultBriefCommitCheckStateTransportKindRunning), string(GetBriefResultBriefCommitCheckStateTransportKindTestsFailed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBriefResultBriefCommitCheckStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBriefResultBriefCommitCheckStateTransportKindRunning:
+		value = u.Running
+	case GetBriefResultBriefCommitCheckStateTransportKindTestsFailed:
+		value = u.TestsFailed
+	default:
+		return nil, fmt.Errorf("unexpected GetBriefResultBriefCommitCheckStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetBriefResultBriefCorrectionDispositionTransport stores exactly one selected Goa OneOf branch.
 type GetBriefResultBriefCorrectionDispositionTransport struct {
 	kind                   GetBriefResultBriefCorrectionDispositionTransportKind
@@ -53152,9 +54849,12 @@ type GetBriefResultBriefNextActionTransport struct {
 	ContinueDesign          *GetBriefResultContinueDesignTransport
 	ReadyToDraft            *GetBriefResultReadyToDraftTransport
 	InitializeProject       *GetBriefResultInitializeProjectTransport
+	StartRequest            *GetBriefResultStartRequestTransport
+	PlanRequest             *GetBriefResultRequestPlanTransport
 	Workspace               *GetBriefResultBriefWorkspaceActionTransport
-	RecordOutcomes          *GetBriefResultBriefChecksInProgressTransport
-	WaitForChecks           *GetBriefResultBriefChecksInProgressTransport
+	RecordOutcomes          *GetBriefResultBriefCommitChecksTransport
+	WaitForChecks           *GetBriefResultBriefCommitChecksTransport
+	RecheckOutcomes         *GetBriefResultOutcomesRecheckTransport
 	AddressCorrection       *GetBriefResultBriefCorrectionTransport
 	ClarifyCorrection       *GetBriefResultBriefCorrectionTransport
 }
@@ -53168,9 +54868,12 @@ const (
 	GetBriefResultBriefNextActionTransportKindContinueDesign          GetBriefResultBriefNextActionTransportKind = "continue_design"
 	GetBriefResultBriefNextActionTransportKindReadyToDraft            GetBriefResultBriefNextActionTransportKind = "ready_to_draft"
 	GetBriefResultBriefNextActionTransportKindInitializeProject       GetBriefResultBriefNextActionTransportKind = "initialize_project"
+	GetBriefResultBriefNextActionTransportKindStartRequest            GetBriefResultBriefNextActionTransportKind = "start_request"
+	GetBriefResultBriefNextActionTransportKindPlanRequest             GetBriefResultBriefNextActionTransportKind = "plan_request"
 	GetBriefResultBriefNextActionTransportKindWorkspace               GetBriefResultBriefNextActionTransportKind = "workspace"
 	GetBriefResultBriefNextActionTransportKindRecordOutcomes          GetBriefResultBriefNextActionTransportKind = "record_outcomes"
 	GetBriefResultBriefNextActionTransportKindWaitForChecks           GetBriefResultBriefNextActionTransportKind = "wait_for_checks"
+	GetBriefResultBriefNextActionTransportKindRecheckOutcomes         GetBriefResultBriefNextActionTransportKind = "recheck_outcomes"
 	GetBriefResultBriefNextActionTransportKindAddressCorrection       GetBriefResultBriefNextActionTransportKind = "address_correction"
 	GetBriefResultBriefNextActionTransportKindClarifyCorrection       GetBriefResultBriefNextActionTransportKind = "clarify_correction"
 )
@@ -53275,6 +54978,44 @@ func (u *GetBriefResultBriefNextActionTransport) SetInitializeProject(value *Get
 	u.InitializeProject = value
 }
 
+// NewGetBriefResultBriefNextActionTransportStartRequest creates GetBriefResultBriefNextActionTransport with its start_request branch selected.
+func NewGetBriefResultBriefNextActionTransportStartRequest(value *GetBriefResultStartRequestTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsStartRequest() (_ *GetBriefResultStartRequestTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *GetBriefResultBriefNextActionTransport) SetStartRequest(value *GetBriefResultStartRequestTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
+}
+
+// NewGetBriefResultBriefNextActionTransportPlanRequest creates GetBriefResultBriefNextActionTransport with its plan_request branch selected.
+func NewGetBriefResultBriefNextActionTransportPlanRequest(value *GetBriefResultRequestPlanTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindPlanRequest, PlanRequest: value}
+}
+
+// AsPlanRequest returns the plan_request branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsPlanRequest() (_ *GetBriefResultRequestPlanTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindPlanRequest {
+		return
+	}
+	return u.PlanRequest, true
+}
+
+// SetPlanRequest selects the plan_request branch.
+func (u *GetBriefResultBriefNextActionTransport) SetPlanRequest(value *GetBriefResultRequestPlanTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindPlanRequest
+	u.PlanRequest = value
+}
+
 // NewGetBriefResultBriefNextActionTransportWorkspace creates GetBriefResultBriefNextActionTransport with its workspace branch selected.
 func NewGetBriefResultBriefNextActionTransportWorkspace(value *GetBriefResultBriefWorkspaceActionTransport) GetBriefResultBriefNextActionTransport {
 	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindWorkspace, Workspace: value}
@@ -53295,12 +55036,12 @@ func (u *GetBriefResultBriefNextActionTransport) SetWorkspace(value *GetBriefRes
 }
 
 // NewGetBriefResultBriefNextActionTransportRecordOutcomes creates GetBriefResultBriefNextActionTransport with its record_outcomes branch selected.
-func NewGetBriefResultBriefNextActionTransportRecordOutcomes(value *GetBriefResultBriefChecksInProgressTransport) GetBriefResultBriefNextActionTransport {
+func NewGetBriefResultBriefNextActionTransportRecordOutcomes(value *GetBriefResultBriefCommitChecksTransport) GetBriefResultBriefNextActionTransport {
 	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindRecordOutcomes, RecordOutcomes: value}
 }
 
 // AsRecordOutcomes returns the record_outcomes branch when it is selected.
-func (u GetBriefResultBriefNextActionTransport) AsRecordOutcomes() (_ *GetBriefResultBriefChecksInProgressTransport, ok bool) {
+func (u GetBriefResultBriefNextActionTransport) AsRecordOutcomes() (_ *GetBriefResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != GetBriefResultBriefNextActionTransportKindRecordOutcomes {
 		return
 	}
@@ -53308,18 +55049,18 @@ func (u GetBriefResultBriefNextActionTransport) AsRecordOutcomes() (_ *GetBriefR
 }
 
 // SetRecordOutcomes selects the record_outcomes branch.
-func (u *GetBriefResultBriefNextActionTransport) SetRecordOutcomes(value *GetBriefResultBriefChecksInProgressTransport) {
+func (u *GetBriefResultBriefNextActionTransport) SetRecordOutcomes(value *GetBriefResultBriefCommitChecksTransport) {
 	u.kind = GetBriefResultBriefNextActionTransportKindRecordOutcomes
 	u.RecordOutcomes = value
 }
 
 // NewGetBriefResultBriefNextActionTransportWaitForChecks creates GetBriefResultBriefNextActionTransport with its wait_for_checks branch selected.
-func NewGetBriefResultBriefNextActionTransportWaitForChecks(value *GetBriefResultBriefChecksInProgressTransport) GetBriefResultBriefNextActionTransport {
+func NewGetBriefResultBriefNextActionTransportWaitForChecks(value *GetBriefResultBriefCommitChecksTransport) GetBriefResultBriefNextActionTransport {
 	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindWaitForChecks, WaitForChecks: value}
 }
 
 // AsWaitForChecks returns the wait_for_checks branch when it is selected.
-func (u GetBriefResultBriefNextActionTransport) AsWaitForChecks() (_ *GetBriefResultBriefChecksInProgressTransport, ok bool) {
+func (u GetBriefResultBriefNextActionTransport) AsWaitForChecks() (_ *GetBriefResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != GetBriefResultBriefNextActionTransportKindWaitForChecks {
 		return
 	}
@@ -53327,9 +55068,28 @@ func (u GetBriefResultBriefNextActionTransport) AsWaitForChecks() (_ *GetBriefRe
 }
 
 // SetWaitForChecks selects the wait_for_checks branch.
-func (u *GetBriefResultBriefNextActionTransport) SetWaitForChecks(value *GetBriefResultBriefChecksInProgressTransport) {
+func (u *GetBriefResultBriefNextActionTransport) SetWaitForChecks(value *GetBriefResultBriefCommitChecksTransport) {
 	u.kind = GetBriefResultBriefNextActionTransportKindWaitForChecks
 	u.WaitForChecks = value
+}
+
+// NewGetBriefResultBriefNextActionTransportRecheckOutcomes creates GetBriefResultBriefNextActionTransport with its recheck_outcomes branch selected.
+func NewGetBriefResultBriefNextActionTransportRecheckOutcomes(value *GetBriefResultOutcomesRecheckTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindRecheckOutcomes, RecheckOutcomes: value}
+}
+
+// AsRecheckOutcomes returns the recheck_outcomes branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsRecheckOutcomes() (_ *GetBriefResultOutcomesRecheckTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindRecheckOutcomes {
+		return
+	}
+	return u.RecheckOutcomes, true
+}
+
+// SetRecheckOutcomes selects the recheck_outcomes branch.
+func (u *GetBriefResultBriefNextActionTransport) SetRecheckOutcomes(value *GetBriefResultOutcomesRecheckTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindRecheckOutcomes
+	u.RecheckOutcomes = value
 }
 
 // NewGetBriefResultBriefNextActionTransportAddressCorrection creates GetBriefResultBriefNextActionTransport with its address_correction branch selected.
@@ -53398,6 +55158,16 @@ func (u GetBriefResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
 		}
 		return nil
+	case GetBriefResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
+	case GetBriefResultBriefNextActionTransportKindPlanRequest:
+		if u.PlanRequest == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
 	case GetBriefResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
@@ -53410,6 +55180,11 @@ func (u GetBriefResultBriefNextActionTransport) Validate() error {
 		return nil
 	case GetBriefResultBriefNextActionTransportKindWaitForChecks:
 		if u.WaitForChecks == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
+	case GetBriefResultBriefNextActionTransportKindRecheckOutcomes:
+		if u.RecheckOutcomes == nil {
 			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
 		}
 		return nil
@@ -53426,7 +55201,7 @@ func (u GetBriefResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "GetBriefResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit), string(GetBriefResultBriefNextActionTransportKindChooseService), string(GetBriefResultBriefNextActionTransportKindContinueDesign), string(GetBriefResultBriefNextActionTransportKindReadyToDraft), string(GetBriefResultBriefNextActionTransportKindInitializeProject), string(GetBriefResultBriefNextActionTransportKindWorkspace), string(GetBriefResultBriefNextActionTransportKindRecordOutcomes), string(GetBriefResultBriefNextActionTransportKindWaitForChecks), string(GetBriefResultBriefNextActionTransportKindAddressCorrection), string(GetBriefResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit), string(GetBriefResultBriefNextActionTransportKindChooseService), string(GetBriefResultBriefNextActionTransportKindContinueDesign), string(GetBriefResultBriefNextActionTransportKindReadyToDraft), string(GetBriefResultBriefNextActionTransportKindInitializeProject), string(GetBriefResultBriefNextActionTransportKindStartRequest), string(GetBriefResultBriefNextActionTransportKindPlanRequest), string(GetBriefResultBriefNextActionTransportKindWorkspace), string(GetBriefResultBriefNextActionTransportKindRecordOutcomes), string(GetBriefResultBriefNextActionTransportKindWaitForChecks), string(GetBriefResultBriefNextActionTransportKindRecheckOutcomes), string(GetBriefResultBriefNextActionTransportKindAddressCorrection), string(GetBriefResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -53447,12 +55222,18 @@ func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 		value = u.ReadyToDraft
 	case GetBriefResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case GetBriefResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
+	case GetBriefResultBriefNextActionTransportKindPlanRequest:
+		value = u.PlanRequest
 	case GetBriefResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case GetBriefResultBriefNextActionTransportKindRecordOutcomes:
 		value = u.RecordOutcomes
 	case GetBriefResultBriefNextActionTransportKindWaitForChecks:
 		value = u.WaitForChecks
+	case GetBriefResultBriefNextActionTransportKindRecheckOutcomes:
+		value = u.RecheckOutcomes
 	case GetBriefResultBriefNextActionTransportKindAddressCorrection:
 		value = u.AddressCorrection
 	case GetBriefResultBriefNextActionTransportKindClarifyCorrection:
@@ -61818,6 +63599,104 @@ func (u ReadDesignDetailResultDesignEvidenceDetailTransport) MarshalJSON() ([]by
 	}{Type: string(u.kind), Value: value})
 }
 
+// RecordBriefOutcomesResultBriefCommitCheckStateTransport stores exactly one selected Goa OneOf branch.
+type RecordBriefOutcomesResultBriefCommitCheckStateTransport struct {
+	kind        RecordBriefOutcomesResultBriefCommitCheckStateTransportKind
+	Running     *RecordBriefOutcomesResultRunningChecksTransport
+	TestsFailed *RecordBriefOutcomesResultFailedBaselineTransport
+}
+
+// RecordBriefOutcomesResultBriefCommitCheckStateTransportKind identifies the selected branch of RecordBriefOutcomesResultBriefCommitCheckStateTransport.
+type RecordBriefOutcomesResultBriefCommitCheckStateTransportKind string
+
+const (
+	RecordBriefOutcomesResultBriefCommitCheckStateTransportKindRunning     RecordBriefOutcomesResultBriefCommitCheckStateTransportKind = "running"
+	RecordBriefOutcomesResultBriefCommitCheckStateTransportKindTestsFailed RecordBriefOutcomesResultBriefCommitCheckStateTransportKind = "tests_failed"
+)
+
+// Kind returns the selected branch.
+func (u RecordBriefOutcomesResultBriefCommitCheckStateTransport) Kind() RecordBriefOutcomesResultBriefCommitCheckStateTransportKind {
+	return u.kind
+}
+
+// NewRecordBriefOutcomesResultBriefCommitCheckStateTransportRunning creates RecordBriefOutcomesResultBriefCommitCheckStateTransport with its running branch selected.
+func NewRecordBriefOutcomesResultBriefCommitCheckStateTransportRunning(value *RecordBriefOutcomesResultRunningChecksTransport) RecordBriefOutcomesResultBriefCommitCheckStateTransport {
+	return RecordBriefOutcomesResultBriefCommitCheckStateTransport{kind: RecordBriefOutcomesResultBriefCommitCheckStateTransportKindRunning, Running: value}
+}
+
+// AsRunning returns the running branch when it is selected.
+func (u RecordBriefOutcomesResultBriefCommitCheckStateTransport) AsRunning() (_ *RecordBriefOutcomesResultRunningChecksTransport, ok bool) {
+	if u.kind != RecordBriefOutcomesResultBriefCommitCheckStateTransportKindRunning {
+		return
+	}
+	return u.Running, true
+}
+
+// SetRunning selects the running branch.
+func (u *RecordBriefOutcomesResultBriefCommitCheckStateTransport) SetRunning(value *RecordBriefOutcomesResultRunningChecksTransport) {
+	u.kind = RecordBriefOutcomesResultBriefCommitCheckStateTransportKindRunning
+	u.Running = value
+}
+
+// NewRecordBriefOutcomesResultBriefCommitCheckStateTransportTestsFailed creates RecordBriefOutcomesResultBriefCommitCheckStateTransport with its tests_failed branch selected.
+func NewRecordBriefOutcomesResultBriefCommitCheckStateTransportTestsFailed(value *RecordBriefOutcomesResultFailedBaselineTransport) RecordBriefOutcomesResultBriefCommitCheckStateTransport {
+	return RecordBriefOutcomesResultBriefCommitCheckStateTransport{kind: RecordBriefOutcomesResultBriefCommitCheckStateTransportKindTestsFailed, TestsFailed: value}
+}
+
+// AsTestsFailed returns the tests_failed branch when it is selected.
+func (u RecordBriefOutcomesResultBriefCommitCheckStateTransport) AsTestsFailed() (_ *RecordBriefOutcomesResultFailedBaselineTransport, ok bool) {
+	if u.kind != RecordBriefOutcomesResultBriefCommitCheckStateTransportKindTestsFailed {
+		return
+	}
+	return u.TestsFailed, true
+}
+
+// SetTestsFailed selects the tests_failed branch.
+func (u *RecordBriefOutcomesResultBriefCommitCheckStateTransport) SetTestsFailed(value *RecordBriefOutcomesResultFailedBaselineTransport) {
+	u.kind = RecordBriefOutcomesResultBriefCommitCheckStateTransportKindTestsFailed
+	u.TestsFailed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u RecordBriefOutcomesResultBriefCommitCheckStateTransport) Validate() error {
+	switch u.kind {
+	case RecordBriefOutcomesResultBriefCommitCheckStateTransportKindRunning:
+		if u.Running == nil {
+			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case RecordBriefOutcomesResultBriefCommitCheckStateTransportKindTestsFailed:
+		if u.TestsFailed == nil {
+			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefCommitCheckStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "RecordBriefOutcomesResultBriefCommitCheckStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(RecordBriefOutcomesResultBriefCommitCheckStateTransportKindRunning), string(RecordBriefOutcomesResultBriefCommitCheckStateTransportKindTestsFailed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u RecordBriefOutcomesResultBriefCommitCheckStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case RecordBriefOutcomesResultBriefCommitCheckStateTransportKindRunning:
+		value = u.Running
+	case RecordBriefOutcomesResultBriefCommitCheckStateTransportKindTestsFailed:
+		value = u.TestsFailed
+	default:
+		return nil, fmt.Errorf("unexpected RecordBriefOutcomesResultBriefCommitCheckStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // RecordBriefOutcomesResultBriefCorrectionDispositionTransport stores exactly one selected Goa OneOf branch.
 type RecordBriefOutcomesResultBriefCorrectionDispositionTransport struct {
 	kind                   RecordBriefOutcomesResultBriefCorrectionDispositionTransportKind
@@ -62162,9 +64041,12 @@ type RecordBriefOutcomesResultBriefNextActionTransport struct {
 	ContinueDesign          *RecordBriefOutcomesResultContinueDesignTransport
 	ReadyToDraft            *RecordBriefOutcomesResultReadyToDraftTransport
 	InitializeProject       *RecordBriefOutcomesResultInitializeProjectTransport
+	StartRequest            *RecordBriefOutcomesResultStartRequestTransport
+	PlanRequest             *RecordBriefOutcomesResultRequestPlanTransport
 	Workspace               *RecordBriefOutcomesResultBriefWorkspaceActionTransport
-	RecordOutcomes          *RecordBriefOutcomesResultBriefChecksInProgressTransport
-	WaitForChecks           *RecordBriefOutcomesResultBriefChecksInProgressTransport
+	RecordOutcomes          *RecordBriefOutcomesResultBriefCommitChecksTransport
+	WaitForChecks           *RecordBriefOutcomesResultBriefCommitChecksTransport
+	RecheckOutcomes         *RecordBriefOutcomesResultOutcomesRecheckTransport
 	AddressCorrection       *RecordBriefOutcomesResultBriefCorrectionTransport
 	ClarifyCorrection       *RecordBriefOutcomesResultBriefCorrectionTransport
 }
@@ -62178,9 +64060,12 @@ const (
 	RecordBriefOutcomesResultBriefNextActionTransportKindContinueDesign          RecordBriefOutcomesResultBriefNextActionTransportKind = "continue_design"
 	RecordBriefOutcomesResultBriefNextActionTransportKindReadyToDraft            RecordBriefOutcomesResultBriefNextActionTransportKind = "ready_to_draft"
 	RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject       RecordBriefOutcomesResultBriefNextActionTransportKind = "initialize_project"
+	RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest            RecordBriefOutcomesResultBriefNextActionTransportKind = "start_request"
+	RecordBriefOutcomesResultBriefNextActionTransportKindPlanRequest             RecordBriefOutcomesResultBriefNextActionTransportKind = "plan_request"
 	RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace               RecordBriefOutcomesResultBriefNextActionTransportKind = "workspace"
 	RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes          RecordBriefOutcomesResultBriefNextActionTransportKind = "record_outcomes"
 	RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks           RecordBriefOutcomesResultBriefNextActionTransportKind = "wait_for_checks"
+	RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes         RecordBriefOutcomesResultBriefNextActionTransportKind = "recheck_outcomes"
 	RecordBriefOutcomesResultBriefNextActionTransportKindAddressCorrection       RecordBriefOutcomesResultBriefNextActionTransportKind = "address_correction"
 	RecordBriefOutcomesResultBriefNextActionTransportKindClarifyCorrection       RecordBriefOutcomesResultBriefNextActionTransportKind = "clarify_correction"
 )
@@ -62285,6 +64170,44 @@ func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetInitializeProject
 	u.InitializeProject = value
 }
 
+// NewRecordBriefOutcomesResultBriefNextActionTransportStartRequest creates RecordBriefOutcomesResultBriefNextActionTransport with its start_request branch selected.
+func NewRecordBriefOutcomesResultBriefNextActionTransportStartRequest(value *RecordBriefOutcomesResultStartRequestTransport) RecordBriefOutcomesResultBriefNextActionTransport {
+	return RecordBriefOutcomesResultBriefNextActionTransport{kind: RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest, StartRequest: value}
+}
+
+// AsStartRequest returns the start_request branch when it is selected.
+func (u RecordBriefOutcomesResultBriefNextActionTransport) AsStartRequest() (_ *RecordBriefOutcomesResultStartRequestTransport, ok bool) {
+	if u.kind != RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest {
+		return
+	}
+	return u.StartRequest, true
+}
+
+// SetStartRequest selects the start_request branch.
+func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetStartRequest(value *RecordBriefOutcomesResultStartRequestTransport) {
+	u.kind = RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest
+	u.StartRequest = value
+}
+
+// NewRecordBriefOutcomesResultBriefNextActionTransportPlanRequest creates RecordBriefOutcomesResultBriefNextActionTransport with its plan_request branch selected.
+func NewRecordBriefOutcomesResultBriefNextActionTransportPlanRequest(value *RecordBriefOutcomesResultRequestPlanTransport) RecordBriefOutcomesResultBriefNextActionTransport {
+	return RecordBriefOutcomesResultBriefNextActionTransport{kind: RecordBriefOutcomesResultBriefNextActionTransportKindPlanRequest, PlanRequest: value}
+}
+
+// AsPlanRequest returns the plan_request branch when it is selected.
+func (u RecordBriefOutcomesResultBriefNextActionTransport) AsPlanRequest() (_ *RecordBriefOutcomesResultRequestPlanTransport, ok bool) {
+	if u.kind != RecordBriefOutcomesResultBriefNextActionTransportKindPlanRequest {
+		return
+	}
+	return u.PlanRequest, true
+}
+
+// SetPlanRequest selects the plan_request branch.
+func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetPlanRequest(value *RecordBriefOutcomesResultRequestPlanTransport) {
+	u.kind = RecordBriefOutcomesResultBriefNextActionTransportKindPlanRequest
+	u.PlanRequest = value
+}
+
 // NewRecordBriefOutcomesResultBriefNextActionTransportWorkspace creates RecordBriefOutcomesResultBriefNextActionTransport with its workspace branch selected.
 func NewRecordBriefOutcomesResultBriefNextActionTransportWorkspace(value *RecordBriefOutcomesResultBriefWorkspaceActionTransport) RecordBriefOutcomesResultBriefNextActionTransport {
 	return RecordBriefOutcomesResultBriefNextActionTransport{kind: RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace, Workspace: value}
@@ -62305,12 +64228,12 @@ func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetWorkspace(value *
 }
 
 // NewRecordBriefOutcomesResultBriefNextActionTransportRecordOutcomes creates RecordBriefOutcomesResultBriefNextActionTransport with its record_outcomes branch selected.
-func NewRecordBriefOutcomesResultBriefNextActionTransportRecordOutcomes(value *RecordBriefOutcomesResultBriefChecksInProgressTransport) RecordBriefOutcomesResultBriefNextActionTransport {
+func NewRecordBriefOutcomesResultBriefNextActionTransportRecordOutcomes(value *RecordBriefOutcomesResultBriefCommitChecksTransport) RecordBriefOutcomesResultBriefNextActionTransport {
 	return RecordBriefOutcomesResultBriefNextActionTransport{kind: RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes, RecordOutcomes: value}
 }
 
 // AsRecordOutcomes returns the record_outcomes branch when it is selected.
-func (u RecordBriefOutcomesResultBriefNextActionTransport) AsRecordOutcomes() (_ *RecordBriefOutcomesResultBriefChecksInProgressTransport, ok bool) {
+func (u RecordBriefOutcomesResultBriefNextActionTransport) AsRecordOutcomes() (_ *RecordBriefOutcomesResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes {
 		return
 	}
@@ -62318,18 +64241,18 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) AsRecordOutcomes() (_
 }
 
 // SetRecordOutcomes selects the record_outcomes branch.
-func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetRecordOutcomes(value *RecordBriefOutcomesResultBriefChecksInProgressTransport) {
+func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetRecordOutcomes(value *RecordBriefOutcomesResultBriefCommitChecksTransport) {
 	u.kind = RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes
 	u.RecordOutcomes = value
 }
 
 // NewRecordBriefOutcomesResultBriefNextActionTransportWaitForChecks creates RecordBriefOutcomesResultBriefNextActionTransport with its wait_for_checks branch selected.
-func NewRecordBriefOutcomesResultBriefNextActionTransportWaitForChecks(value *RecordBriefOutcomesResultBriefChecksInProgressTransport) RecordBriefOutcomesResultBriefNextActionTransport {
+func NewRecordBriefOutcomesResultBriefNextActionTransportWaitForChecks(value *RecordBriefOutcomesResultBriefCommitChecksTransport) RecordBriefOutcomesResultBriefNextActionTransport {
 	return RecordBriefOutcomesResultBriefNextActionTransport{kind: RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks, WaitForChecks: value}
 }
 
 // AsWaitForChecks returns the wait_for_checks branch when it is selected.
-func (u RecordBriefOutcomesResultBriefNextActionTransport) AsWaitForChecks() (_ *RecordBriefOutcomesResultBriefChecksInProgressTransport, ok bool) {
+func (u RecordBriefOutcomesResultBriefNextActionTransport) AsWaitForChecks() (_ *RecordBriefOutcomesResultBriefCommitChecksTransport, ok bool) {
 	if u.kind != RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks {
 		return
 	}
@@ -62337,9 +64260,28 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) AsWaitForChecks() (_ 
 }
 
 // SetWaitForChecks selects the wait_for_checks branch.
-func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetWaitForChecks(value *RecordBriefOutcomesResultBriefChecksInProgressTransport) {
+func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetWaitForChecks(value *RecordBriefOutcomesResultBriefCommitChecksTransport) {
 	u.kind = RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks
 	u.WaitForChecks = value
+}
+
+// NewRecordBriefOutcomesResultBriefNextActionTransportRecheckOutcomes creates RecordBriefOutcomesResultBriefNextActionTransport with its recheck_outcomes branch selected.
+func NewRecordBriefOutcomesResultBriefNextActionTransportRecheckOutcomes(value *RecordBriefOutcomesResultOutcomesRecheckTransport) RecordBriefOutcomesResultBriefNextActionTransport {
+	return RecordBriefOutcomesResultBriefNextActionTransport{kind: RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes, RecheckOutcomes: value}
+}
+
+// AsRecheckOutcomes returns the recheck_outcomes branch when it is selected.
+func (u RecordBriefOutcomesResultBriefNextActionTransport) AsRecheckOutcomes() (_ *RecordBriefOutcomesResultOutcomesRecheckTransport, ok bool) {
+	if u.kind != RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes {
+		return
+	}
+	return u.RecheckOutcomes, true
+}
+
+// SetRecheckOutcomes selects the recheck_outcomes branch.
+func (u *RecordBriefOutcomesResultBriefNextActionTransport) SetRecheckOutcomes(value *RecordBriefOutcomesResultOutcomesRecheckTransport) {
+	u.kind = RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes
+	u.RecheckOutcomes = value
 }
 
 // NewRecordBriefOutcomesResultBriefNextActionTransportAddressCorrection creates RecordBriefOutcomesResultBriefNextActionTransport with its address_correction branch selected.
@@ -62408,6 +64350,16 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
 		}
 		return nil
+	case RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest:
+		if u.StartRequest == nil {
+			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
+		}
+		return nil
+	case RecordBriefOutcomesResultBriefNextActionTransportKindPlanRequest:
+		if u.PlanRequest == nil {
+			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
+		}
+		return nil
 	case RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace:
 		if u.Workspace == nil {
 			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
@@ -62420,6 +64372,11 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) Validate() error {
 		return nil
 	case RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks:
 		if u.WaitForChecks == nil {
+			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
+		}
+		return nil
+	case RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes:
+		if u.RecheckOutcomes == nil {
 			return goa.MissingFieldError("value", "RecordBriefOutcomesResultBriefNextActionTransport")
 		}
 		return nil
@@ -62436,7 +64393,7 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "RecordBriefOutcomesResultBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(RecordBriefOutcomesResultBriefNextActionTransportKindRestartForCurrentCommit), string(RecordBriefOutcomesResultBriefNextActionTransportKindChooseService), string(RecordBriefOutcomesResultBriefNextActionTransportKindContinueDesign), string(RecordBriefOutcomesResultBriefNextActionTransportKindReadyToDraft), string(RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject), string(RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace), string(RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes), string(RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks), string(RecordBriefOutcomesResultBriefNextActionTransportKindAddressCorrection), string(RecordBriefOutcomesResultBriefNextActionTransportKindClarifyCorrection)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(RecordBriefOutcomesResultBriefNextActionTransportKindRestartForCurrentCommit), string(RecordBriefOutcomesResultBriefNextActionTransportKindChooseService), string(RecordBriefOutcomesResultBriefNextActionTransportKindContinueDesign), string(RecordBriefOutcomesResultBriefNextActionTransportKindReadyToDraft), string(RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject), string(RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest), string(RecordBriefOutcomesResultBriefNextActionTransportKindPlanRequest), string(RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace), string(RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes), string(RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks), string(RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes), string(RecordBriefOutcomesResultBriefNextActionTransportKindAddressCorrection), string(RecordBriefOutcomesResultBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -62457,12 +64414,18 @@ func (u RecordBriefOutcomesResultBriefNextActionTransport) MarshalJSON() ([]byte
 		value = u.ReadyToDraft
 	case RecordBriefOutcomesResultBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
+	case RecordBriefOutcomesResultBriefNextActionTransportKindStartRequest:
+		value = u.StartRequest
+	case RecordBriefOutcomesResultBriefNextActionTransportKindPlanRequest:
+		value = u.PlanRequest
 	case RecordBriefOutcomesResultBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
 	case RecordBriefOutcomesResultBriefNextActionTransportKindRecordOutcomes:
 		value = u.RecordOutcomes
 	case RecordBriefOutcomesResultBriefNextActionTransportKindWaitForChecks:
 		value = u.WaitForChecks
+	case RecordBriefOutcomesResultBriefNextActionTransportKindRecheckOutcomes:
+		value = u.RecheckOutcomes
 	case RecordBriefOutcomesResultBriefNextActionTransportKindAddressCorrection:
 		value = u.AddressCorrection
 	case RecordBriefOutcomesResultBriefNextActionTransportKindClarifyCorrection:
@@ -66945,6 +68908,10 @@ func EncodeAddressBriefCorrectionResult(in *highbay.BriefDirectionStatus) ([]byt
 		body = &AddressBriefCorrectionResultTransport{
 			Revision: &in.Revision,
 		}
+		if in.PlannedCommit != nil {
+			plannedCommit := AddressBriefCorrectionResultRepositoryCommitTransport(*in.PlannedCommit)
+			body.PlannedCommit = &plannedCommit
+		}
 		body.NextAction = encodeBriefNextActionOutcomeToAddressBriefCorrectionResultBriefNextActionOutcomeTransport(in.NextAction)
 		body.Direction = encodeBriefDesignDirectionToAddressBriefCorrectionResultBriefDesignDirectionTransport(in.Direction)
 	}
@@ -68067,6 +70034,7 @@ func EncodeGetBriefResult(in *highbay.ArchitectBrief) ([]byte, error) {
 		body = &GetBriefResultTransport{
 			ChangeID: &in.ChangeID,
 			Brief:    &in.Brief,
+			Revision: &in.Revision,
 		}
 		body.Attachments = make([]*GetBriefResultArchitectBriefFileTransport, len(in.Attachments))
 		for i, val := range in.Attachments {
@@ -69688,6 +71656,10 @@ func EncodeRecordBriefOutcomesResult(in *highbay.BriefDirectionStatus) ([]byte, 
 	{
 		body = &RecordBriefOutcomesResultTransport{
 			Revision: &in.Revision,
+		}
+		if in.PlannedCommit != nil {
+			plannedCommit := RecordBriefOutcomesResultRepositoryCommitTransport(*in.PlannedCommit)
+			body.PlannedCommit = &plannedCommit
 		}
 		body.NextAction = encodeBriefNextActionOutcomeToRecordBriefOutcomesResultBriefNextActionOutcomeTransport(in.NextAction)
 		body.Direction = encodeBriefDesignDirectionToRecordBriefOutcomesResultBriefDesignDirectionTransport(in.Direction)
@@ -73371,6 +75343,106 @@ func encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(v 
 	return res
 }
 
+func encodeBaselineTestFailureToAddressBriefCorrectionResultBaselineTestFailureTransport(v *highbay.BaselineTestFailure) *AddressBriefCorrectionResultBaselineTestFailureTransport {
+	res := &AddressBriefCorrectionResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToAddressBriefCorrectionResultBaselineTestFailureTransport2(v *highbay.BaselineTestFailure) *AddressBriefCorrectionResultBaselineTestFailureTransport {
+	res := &AddressBriefCorrectionResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToBeginChangeResultBaselineTestFailureTransport(v *highbay.BaselineTestFailure) *BeginChangeResultBaselineTestFailureTransport {
+	res := &BeginChangeResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToBeginChangeResultBaselineTestFailureTransport2(v *highbay.BaselineTestFailure) *BeginChangeResultBaselineTestFailureTransport {
+	res := &BeginChangeResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToBeginMigrationChangeResultBaselineTestFailureTransport(v *highbay.BaselineTestFailure) *BeginMigrationChangeResultBaselineTestFailureTransport {
+	res := &BeginMigrationChangeResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToBeginMigrationChangeResultBaselineTestFailureTransport2(v *highbay.BaselineTestFailure) *BeginMigrationChangeResultBaselineTestFailureTransport {
+	res := &BeginMigrationChangeResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToGetBriefResultBaselineTestFailureTransport(v *highbay.BaselineTestFailure) *GetBriefResultBaselineTestFailureTransport {
+	res := &GetBriefResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToGetBriefResultBaselineTestFailureTransport2(v *highbay.BaselineTestFailure) *GetBriefResultBaselineTestFailureTransport {
+	res := &GetBriefResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToRecordBriefOutcomesResultBaselineTestFailureTransport(v *highbay.BaselineTestFailure) *RecordBriefOutcomesResultBaselineTestFailureTransport {
+	res := &RecordBriefOutcomesResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestFailureToRecordBriefOutcomesResultBaselineTestFailureTransport2(v *highbay.BaselineTestFailure) *RecordBriefOutcomesResultBaselineTestFailureTransport {
+	res := &RecordBriefOutcomesResultBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
 func encodeBranchCommitToApproveMergeResultBranchCommitTransport(v *highbay.BranchCommit) *ApproveMergeResultBranchCommitTransport {
 	res := &ApproveMergeResultBranchCommitTransport{
 		Branch:     &v.Branch,
@@ -73443,82 +75515,302 @@ func encodeBranchCommitToReviseChangeResultBranchCommitTransport(v *highbay.Bran
 	return res
 }
 
-func encodeBriefChecksInProgressToAddressBriefCorrectionResultBriefChecksInProgressTransport(v *highbay.BriefChecksInProgress) *AddressBriefCorrectionResultBriefChecksInProgressTransport {
-	res := &AddressBriefCorrectionResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToAddressBriefCorrectionResultBriefCommitChecksTransport(v *highbay.BriefCommitChecks) *AddressBriefCorrectionResultBriefCommitChecksTransport {
+	res := &AddressBriefCorrectionResultBriefCommitChecksTransport{}
 	commit := AddressBriefCorrectionResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue AddressBriefCorrectionResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *AddressBriefCorrectionResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToAddressBriefCorrectionResultRunningChecksTransport(actual)
+		}
+		u := stateValue
+		u.SetRunning((*AddressBriefCorrectionResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *AddressBriefCorrectionResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToAddressBriefCorrectionResultFailedBaselineTransport(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*AddressBriefCorrectionResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToAddressBriefCorrectionResultBriefChecksInProgressTransport2(v *highbay.BriefChecksInProgress) *AddressBriefCorrectionResultBriefChecksInProgressTransport {
-	res := &AddressBriefCorrectionResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToAddressBriefCorrectionResultBriefCommitChecksTransport2(v *highbay.BriefCommitChecks) *AddressBriefCorrectionResultBriefCommitChecksTransport {
+	res := &AddressBriefCorrectionResultBriefCommitChecksTransport{}
 	commit := AddressBriefCorrectionResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue AddressBriefCorrectionResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *AddressBriefCorrectionResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToAddressBriefCorrectionResultRunningChecksTransport2(actual)
+		}
+		u := stateValue
+		u.SetRunning((*AddressBriefCorrectionResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *AddressBriefCorrectionResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToAddressBriefCorrectionResultFailedBaselineTransport2(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*AddressBriefCorrectionResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToBeginChangeResultBriefChecksInProgressTransport(v *highbay.BriefChecksInProgress) *BeginChangeResultBriefChecksInProgressTransport {
-	res := &BeginChangeResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToBeginChangeResultBriefCommitChecksTransport(v *highbay.BriefCommitChecks) *BeginChangeResultBriefCommitChecksTransport {
+	res := &BeginChangeResultBriefCommitChecksTransport{}
 	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue BeginChangeResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *BeginChangeResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToBeginChangeResultRunningChecksTransport(actual)
+		}
+		u := stateValue
+		u.SetRunning((*BeginChangeResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *BeginChangeResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToBeginChangeResultFailedBaselineTransport(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*BeginChangeResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToBeginChangeResultBriefChecksInProgressTransport2(v *highbay.BriefChecksInProgress) *BeginChangeResultBriefChecksInProgressTransport {
-	res := &BeginChangeResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToBeginChangeResultBriefCommitChecksTransport2(v *highbay.BriefCommitChecks) *BeginChangeResultBriefCommitChecksTransport {
+	res := &BeginChangeResultBriefCommitChecksTransport{}
 	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue BeginChangeResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *BeginChangeResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToBeginChangeResultRunningChecksTransport2(actual)
+		}
+		u := stateValue
+		u.SetRunning((*BeginChangeResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *BeginChangeResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToBeginChangeResultFailedBaselineTransport2(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*BeginChangeResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToBeginMigrationChangeResultBriefChecksInProgressTransport(v *highbay.BriefChecksInProgress) *BeginMigrationChangeResultBriefChecksInProgressTransport {
-	res := &BeginMigrationChangeResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToBeginMigrationChangeResultBriefCommitChecksTransport(v *highbay.BriefCommitChecks) *BeginMigrationChangeResultBriefCommitChecksTransport {
+	res := &BeginMigrationChangeResultBriefCommitChecksTransport{}
 	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue BeginMigrationChangeResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *BeginMigrationChangeResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToBeginMigrationChangeResultRunningChecksTransport(actual)
+		}
+		u := stateValue
+		u.SetRunning((*BeginMigrationChangeResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *BeginMigrationChangeResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToBeginMigrationChangeResultFailedBaselineTransport(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*BeginMigrationChangeResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToBeginMigrationChangeResultBriefChecksInProgressTransport2(v *highbay.BriefChecksInProgress) *BeginMigrationChangeResultBriefChecksInProgressTransport {
-	res := &BeginMigrationChangeResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToBeginMigrationChangeResultBriefCommitChecksTransport2(v *highbay.BriefCommitChecks) *BeginMigrationChangeResultBriefCommitChecksTransport {
+	res := &BeginMigrationChangeResultBriefCommitChecksTransport{}
 	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue BeginMigrationChangeResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *BeginMigrationChangeResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToBeginMigrationChangeResultRunningChecksTransport2(actual)
+		}
+		u := stateValue
+		u.SetRunning((*BeginMigrationChangeResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *BeginMigrationChangeResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToBeginMigrationChangeResultFailedBaselineTransport2(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*BeginMigrationChangeResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToGetBriefResultBriefChecksInProgressTransport(v *highbay.BriefChecksInProgress) *GetBriefResultBriefChecksInProgressTransport {
-	res := &GetBriefResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToGetBriefResultBriefCommitChecksTransport(v *highbay.BriefCommitChecks) *GetBriefResultBriefCommitChecksTransport {
+	res := &GetBriefResultBriefCommitChecksTransport{}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue GetBriefResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *GetBriefResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToGetBriefResultRunningChecksTransport(actual)
+		}
+		u := stateValue
+		u.SetRunning((*GetBriefResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *GetBriefResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToGetBriefResultFailedBaselineTransport(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*GetBriefResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToGetBriefResultBriefChecksInProgressTransport2(v *highbay.BriefChecksInProgress) *GetBriefResultBriefChecksInProgressTransport {
-	res := &GetBriefResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToGetBriefResultBriefCommitChecksTransport2(v *highbay.BriefCommitChecks) *GetBriefResultBriefCommitChecksTransport {
+	res := &GetBriefResultBriefCommitChecksTransport{}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue GetBriefResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *GetBriefResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToGetBriefResultRunningChecksTransport2(actual)
+		}
+		u := stateValue
+		u.SetRunning((*GetBriefResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *GetBriefResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToGetBriefResultFailedBaselineTransport2(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*GetBriefResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToRecordBriefOutcomesResultBriefChecksInProgressTransport(v *highbay.BriefChecksInProgress) *RecordBriefOutcomesResultBriefChecksInProgressTransport {
-	res := &RecordBriefOutcomesResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToRecordBriefOutcomesResultBriefCommitChecksTransport(v *highbay.BriefCommitChecks) *RecordBriefOutcomesResultBriefCommitChecksTransport {
+	res := &RecordBriefOutcomesResultBriefCommitChecksTransport{}
 	commit := RecordBriefOutcomesResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue RecordBriefOutcomesResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *RecordBriefOutcomesResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToRecordBriefOutcomesResultRunningChecksTransport(actual)
+		}
+		u := stateValue
+		u.SetRunning((*RecordBriefOutcomesResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *RecordBriefOutcomesResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToRecordBriefOutcomesResultFailedBaselineTransport(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*RecordBriefOutcomesResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
 
-func encodeBriefChecksInProgressToRecordBriefOutcomesResultBriefChecksInProgressTransport2(v *highbay.BriefChecksInProgress) *RecordBriefOutcomesResultBriefChecksInProgressTransport {
-	res := &RecordBriefOutcomesResultBriefChecksInProgressTransport{}
+func encodeBriefCommitChecksToRecordBriefOutcomesResultBriefCommitChecksTransport2(v *highbay.BriefCommitChecks) *RecordBriefOutcomesResultBriefCommitChecksTransport {
+	res := &RecordBriefOutcomesResultBriefCommitChecksTransport{}
 	commit := RecordBriefOutcomesResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	var stateValue RecordBriefOutcomesResultBriefCommitCheckStateTransport
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *RecordBriefOutcomesResultRunningChecksTransport
+		if actual != nil {
+			obj = encodeRunningChecksToRecordBriefOutcomesResultRunningChecksTransport2(actual)
+		}
+		u := stateValue
+		u.SetRunning((*RecordBriefOutcomesResultRunningChecksTransport)(obj))
+		stateValue = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *RecordBriefOutcomesResultFailedBaselineTransport
+		if actual != nil {
+			obj = encodeFailedBaselineToRecordBriefOutcomesResultFailedBaselineTransport2(actual)
+		}
+		u := stateValue
+		u.SetTestsFailed((*RecordBriefOutcomesResultFailedBaselineTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
 
 	return res
 }
@@ -75047,6 +77339,7 @@ func encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v *highbay.Bri
 	res := &ListChangesResultBriefDeliveryTransport{
 		KeptServiceImports: v.KeptServiceImports,
 		State:              &v.State,
+		Planning:           &v.Planning,
 	}
 	if v.Strategy != nil {
 		strategy := ListChangesResultRepositoryStrategyTransport(*v.Strategy)
@@ -75199,6 +77492,24 @@ func encodeBriefNextActionOutcomeToAddressBriefCorrectionResultBriefNextActionOu
 		u := actionValue
 		u.SetInitializeProject((*AddressBriefCorrectionResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *AddressBriefCorrectionResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToAddressBriefCorrectionResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*AddressBriefCorrectionResultStartRequestTransport)(obj))
+		actionValue = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *AddressBriefCorrectionResultRequestPlanTransport
+		if actual != nil {
+			obj = encodeRequestPlanToAddressBriefCorrectionResultRequestPlanTransport(actual)
+		}
+		u := actionValue
+		u.SetPlanRequest((*AddressBriefCorrectionResultRequestPlanTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *AddressBriefCorrectionResultBriefWorkspaceActionTransport
@@ -75210,21 +77521,30 @@ func encodeBriefNextActionOutcomeToAddressBriefCorrectionResultBriefNextActionOu
 		actionValue = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *AddressBriefCorrectionResultBriefChecksInProgressTransport
+		var obj *AddressBriefCorrectionResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToAddressBriefCorrectionResultBriefChecksInProgressTransport(actual)
+			obj = encodeBriefCommitChecksToAddressBriefCorrectionResultBriefCommitChecksTransport(actual)
 		}
 		u := actionValue
-		u.SetRecordOutcomes((*AddressBriefCorrectionResultBriefChecksInProgressTransport)(obj))
+		u.SetRecordOutcomes((*AddressBriefCorrectionResultBriefCommitChecksTransport)(obj))
 		actionValue = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *AddressBriefCorrectionResultBriefChecksInProgressTransport
+		var obj *AddressBriefCorrectionResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToAddressBriefCorrectionResultBriefChecksInProgressTransport2(actual)
+			obj = encodeBriefCommitChecksToAddressBriefCorrectionResultBriefCommitChecksTransport2(actual)
 		}
 		u := actionValue
-		u.SetWaitForChecks((*AddressBriefCorrectionResultBriefChecksInProgressTransport)(obj))
+		u.SetWaitForChecks((*AddressBriefCorrectionResultBriefCommitChecksTransport)(obj))
+		actionValue = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *AddressBriefCorrectionResultOutcomesRecheckTransport
+		if actual != nil {
+			obj = encodeOutcomesRecheckToAddressBriefCorrectionResultOutcomesRecheckTransport(actual)
+		}
+		u := actionValue
+		u.SetRecheckOutcomes((*AddressBriefCorrectionResultOutcomesRecheckTransport)(obj))
 		actionValue = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -75301,6 +77621,24 @@ func encodeBriefNextActionOutcomeToBeginChangeResultBriefNextActionOutcomeTransp
 		u := actionValue
 		u.SetInitializeProject((*BeginChangeResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *BeginChangeResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToBeginChangeResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*BeginChangeResultStartRequestTransport)(obj))
+		actionValue = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *BeginChangeResultRequestPlanTransport
+		if actual != nil {
+			obj = encodeRequestPlanToBeginChangeResultRequestPlanTransport(actual)
+		}
+		u := actionValue
+		u.SetPlanRequest((*BeginChangeResultRequestPlanTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *BeginChangeResultBriefWorkspaceActionTransport
@@ -75312,21 +77650,30 @@ func encodeBriefNextActionOutcomeToBeginChangeResultBriefNextActionOutcomeTransp
 		actionValue = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *BeginChangeResultBriefChecksInProgressTransport
+		var obj *BeginChangeResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToBeginChangeResultBriefChecksInProgressTransport(actual)
+			obj = encodeBriefCommitChecksToBeginChangeResultBriefCommitChecksTransport(actual)
 		}
 		u := actionValue
-		u.SetRecordOutcomes((*BeginChangeResultBriefChecksInProgressTransport)(obj))
+		u.SetRecordOutcomes((*BeginChangeResultBriefCommitChecksTransport)(obj))
 		actionValue = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *BeginChangeResultBriefChecksInProgressTransport
+		var obj *BeginChangeResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToBeginChangeResultBriefChecksInProgressTransport2(actual)
+			obj = encodeBriefCommitChecksToBeginChangeResultBriefCommitChecksTransport2(actual)
 		}
 		u := actionValue
-		u.SetWaitForChecks((*BeginChangeResultBriefChecksInProgressTransport)(obj))
+		u.SetWaitForChecks((*BeginChangeResultBriefCommitChecksTransport)(obj))
+		actionValue = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *BeginChangeResultOutcomesRecheckTransport
+		if actual != nil {
+			obj = encodeOutcomesRecheckToBeginChangeResultOutcomesRecheckTransport(actual)
+		}
+		u := actionValue
+		u.SetRecheckOutcomes((*BeginChangeResultOutcomesRecheckTransport)(obj))
 		actionValue = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -75403,6 +77750,24 @@ func encodeBriefNextActionOutcomeToBeginMigrationChangeResultBriefNextActionOutc
 		u := actionValue
 		u.SetInitializeProject((*BeginMigrationChangeResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *BeginMigrationChangeResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToBeginMigrationChangeResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*BeginMigrationChangeResultStartRequestTransport)(obj))
+		actionValue = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *BeginMigrationChangeResultRequestPlanTransport
+		if actual != nil {
+			obj = encodeRequestPlanToBeginMigrationChangeResultRequestPlanTransport(actual)
+		}
+		u := actionValue
+		u.SetPlanRequest((*BeginMigrationChangeResultRequestPlanTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *BeginMigrationChangeResultBriefWorkspaceActionTransport
@@ -75414,21 +77779,30 @@ func encodeBriefNextActionOutcomeToBeginMigrationChangeResultBriefNextActionOutc
 		actionValue = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *BeginMigrationChangeResultBriefChecksInProgressTransport
+		var obj *BeginMigrationChangeResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToBeginMigrationChangeResultBriefChecksInProgressTransport(actual)
+			obj = encodeBriefCommitChecksToBeginMigrationChangeResultBriefCommitChecksTransport(actual)
 		}
 		u := actionValue
-		u.SetRecordOutcomes((*BeginMigrationChangeResultBriefChecksInProgressTransport)(obj))
+		u.SetRecordOutcomes((*BeginMigrationChangeResultBriefCommitChecksTransport)(obj))
 		actionValue = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *BeginMigrationChangeResultBriefChecksInProgressTransport
+		var obj *BeginMigrationChangeResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToBeginMigrationChangeResultBriefChecksInProgressTransport2(actual)
+			obj = encodeBriefCommitChecksToBeginMigrationChangeResultBriefCommitChecksTransport2(actual)
 		}
 		u := actionValue
-		u.SetWaitForChecks((*BeginMigrationChangeResultBriefChecksInProgressTransport)(obj))
+		u.SetWaitForChecks((*BeginMigrationChangeResultBriefCommitChecksTransport)(obj))
+		actionValue = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *BeginMigrationChangeResultOutcomesRecheckTransport
+		if actual != nil {
+			obj = encodeOutcomesRecheckToBeginMigrationChangeResultOutcomesRecheckTransport(actual)
+		}
+		u := actionValue
+		u.SetRecheckOutcomes((*BeginMigrationChangeResultOutcomesRecheckTransport)(obj))
 		actionValue = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -75505,6 +77879,24 @@ func encodeBriefNextActionOutcomeToGetBriefResultBriefNextActionOutcomeTransport
 		u := actionValue
 		u.SetInitializeProject((*GetBriefResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *GetBriefResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToGetBriefResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*GetBriefResultStartRequestTransport)(obj))
+		actionValue = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *GetBriefResultRequestPlanTransport
+		if actual != nil {
+			obj = encodeRequestPlanToGetBriefResultRequestPlanTransport(actual)
+		}
+		u := actionValue
+		u.SetPlanRequest((*GetBriefResultRequestPlanTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *GetBriefResultBriefWorkspaceActionTransport
@@ -75516,21 +77908,30 @@ func encodeBriefNextActionOutcomeToGetBriefResultBriefNextActionOutcomeTransport
 		actionValue = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *GetBriefResultBriefChecksInProgressTransport
+		var obj *GetBriefResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToGetBriefResultBriefChecksInProgressTransport(actual)
+			obj = encodeBriefCommitChecksToGetBriefResultBriefCommitChecksTransport(actual)
 		}
 		u := actionValue
-		u.SetRecordOutcomes((*GetBriefResultBriefChecksInProgressTransport)(obj))
+		u.SetRecordOutcomes((*GetBriefResultBriefCommitChecksTransport)(obj))
 		actionValue = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *GetBriefResultBriefChecksInProgressTransport
+		var obj *GetBriefResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToGetBriefResultBriefChecksInProgressTransport2(actual)
+			obj = encodeBriefCommitChecksToGetBriefResultBriefCommitChecksTransport2(actual)
 		}
 		u := actionValue
-		u.SetWaitForChecks((*GetBriefResultBriefChecksInProgressTransport)(obj))
+		u.SetWaitForChecks((*GetBriefResultBriefCommitChecksTransport)(obj))
+		actionValue = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *GetBriefResultOutcomesRecheckTransport
+		if actual != nil {
+			obj = encodeOutcomesRecheckToGetBriefResultOutcomesRecheckTransport(actual)
+		}
+		u := actionValue
+		u.SetRecheckOutcomes((*GetBriefResultOutcomesRecheckTransport)(obj))
 		actionValue = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -75607,6 +78008,24 @@ func encodeBriefNextActionOutcomeToRecordBriefOutcomesResultBriefNextActionOutco
 		u := actionValue
 		u.SetInitializeProject((*RecordBriefOutcomesResultInitializeProjectTransport)(obj))
 		actionValue = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *RecordBriefOutcomesResultStartRequestTransport
+		if actual != nil {
+			obj = encodeStartRequestToRecordBriefOutcomesResultStartRequestTransport(actual)
+		}
+		u := actionValue
+		u.SetStartRequest((*RecordBriefOutcomesResultStartRequestTransport)(obj))
+		actionValue = u
+	case "plan_request":
+		actual, _ := v.Action.AsPlanRequest()
+		var obj *RecordBriefOutcomesResultRequestPlanTransport
+		if actual != nil {
+			obj = encodeRequestPlanToRecordBriefOutcomesResultRequestPlanTransport(actual)
+		}
+		u := actionValue
+		u.SetPlanRequest((*RecordBriefOutcomesResultRequestPlanTransport)(obj))
+		actionValue = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *RecordBriefOutcomesResultBriefWorkspaceActionTransport
@@ -75618,21 +78037,30 @@ func encodeBriefNextActionOutcomeToRecordBriefOutcomesResultBriefNextActionOutco
 		actionValue = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *RecordBriefOutcomesResultBriefChecksInProgressTransport
+		var obj *RecordBriefOutcomesResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToRecordBriefOutcomesResultBriefChecksInProgressTransport(actual)
+			obj = encodeBriefCommitChecksToRecordBriefOutcomesResultBriefCommitChecksTransport(actual)
 		}
 		u := actionValue
-		u.SetRecordOutcomes((*RecordBriefOutcomesResultBriefChecksInProgressTransport)(obj))
+		u.SetRecordOutcomes((*RecordBriefOutcomesResultBriefCommitChecksTransport)(obj))
 		actionValue = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *RecordBriefOutcomesResultBriefChecksInProgressTransport
+		var obj *RecordBriefOutcomesResultBriefCommitChecksTransport
 		if actual != nil {
-			obj = encodeBriefChecksInProgressToRecordBriefOutcomesResultBriefChecksInProgressTransport2(actual)
+			obj = encodeBriefCommitChecksToRecordBriefOutcomesResultBriefCommitChecksTransport2(actual)
 		}
 		u := actionValue
-		u.SetWaitForChecks((*RecordBriefOutcomesResultBriefChecksInProgressTransport)(obj))
+		u.SetWaitForChecks((*RecordBriefOutcomesResultBriefCommitChecksTransport)(obj))
+		actionValue = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *RecordBriefOutcomesResultOutcomesRecheckTransport
+		if actual != nil {
+			obj = encodeOutcomesRecheckToRecordBriefOutcomesResultOutcomesRecheckTransport(actual)
+		}
+		u := actionValue
+		u.SetRecheckOutcomes((*RecordBriefOutcomesResultOutcomesRecheckTransport)(obj))
 		actionValue = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -75821,6 +78249,10 @@ func encodeBriefOutcomeNumberToRecordBriefOutcomesResultBriefOutcomeNumberTransp
 func encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(v *highbay.BriefOutcomes) *GetBriefResultBriefOutcomesTransport {
 	res := &GetBriefResultBriefOutcomesTransport{
 		Revision: &v.Revision,
+	}
+	if v.PlannedCommit != nil {
+		plannedCommit := GetBriefResultRepositoryCommitTransport(*v.PlannedCommit)
+		res.PlannedCommit = &plannedCommit
 	}
 	res.Direction = encodeBriefDesignDirectionToGetBriefResultBriefDesignDirectionTransport(v.Direction)
 
@@ -83010,6 +85442,186 @@ func encodeExistingServiceToListChangesResultExistingServiceTransport(v *highbay
 	return res
 }
 
+func encodeFailedBaselineToAddressBriefCorrectionResultFailedBaselineTransport(v *highbay.FailedBaseline) *AddressBriefCorrectionResultFailedBaselineTransport {
+	res := &AddressBriefCorrectionResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*AddressBriefCorrectionResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToAddressBriefCorrectionResultBaselineTestFailureTransport(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToAddressBriefCorrectionResultFailedBaselineTransport2(v *highbay.FailedBaseline) *AddressBriefCorrectionResultFailedBaselineTransport {
+	res := &AddressBriefCorrectionResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*AddressBriefCorrectionResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToAddressBriefCorrectionResultBaselineTestFailureTransport2(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToBeginChangeResultFailedBaselineTransport(v *highbay.FailedBaseline) *BeginChangeResultFailedBaselineTransport {
+	res := &BeginChangeResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*BeginChangeResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToBeginChangeResultBaselineTestFailureTransport(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToBeginChangeResultFailedBaselineTransport2(v *highbay.FailedBaseline) *BeginChangeResultFailedBaselineTransport {
+	res := &BeginChangeResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*BeginChangeResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToBeginChangeResultBaselineTestFailureTransport2(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToBeginMigrationChangeResultFailedBaselineTransport(v *highbay.FailedBaseline) *BeginMigrationChangeResultFailedBaselineTransport {
+	res := &BeginMigrationChangeResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*BeginMigrationChangeResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToBeginMigrationChangeResultBaselineTestFailureTransport(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToBeginMigrationChangeResultFailedBaselineTransport2(v *highbay.FailedBaseline) *BeginMigrationChangeResultFailedBaselineTransport {
+	res := &BeginMigrationChangeResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*BeginMigrationChangeResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToBeginMigrationChangeResultBaselineTestFailureTransport2(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToGetBriefResultFailedBaselineTransport(v *highbay.FailedBaseline) *GetBriefResultFailedBaselineTransport {
+	res := &GetBriefResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*GetBriefResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToGetBriefResultBaselineTestFailureTransport(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToGetBriefResultFailedBaselineTransport2(v *highbay.FailedBaseline) *GetBriefResultFailedBaselineTransport {
+	res := &GetBriefResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*GetBriefResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToGetBriefResultBaselineTestFailureTransport2(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToRecordBriefOutcomesResultFailedBaselineTransport(v *highbay.FailedBaseline) *RecordBriefOutcomesResultFailedBaselineTransport {
+	res := &RecordBriefOutcomesResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*RecordBriefOutcomesResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToRecordBriefOutcomesResultBaselineTestFailureTransport(val)
+	}
+
+	return res
+}
+
+func encodeFailedBaselineToRecordBriefOutcomesResultFailedBaselineTransport2(v *highbay.FailedBaseline) *RecordBriefOutcomesResultFailedBaselineTransport {
+	res := &RecordBriefOutcomesResultFailedBaselineTransport{
+		OpID:         &v.OpID,
+		FailureCount: &v.FailureCount,
+		Capture:      &v.Capture,
+	}
+	res.Failures = make([]*RecordBriefOutcomesResultBaselineTestFailureTransport, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = encodeBaselineTestFailureToRecordBriefOutcomesResultBaselineTestFailureTransport2(val)
+	}
+
+	return res
+}
+
 func encodeGoTestPackagesToBeginChangeResultGoTestPackagesTransport(v *highbay.GoTestPackages) *BeginChangeResultGoTestPackagesTransport {
 	res := &BeginChangeResultGoTestPackagesTransport{
 		Finished: &v.Finished,
@@ -84004,6 +86616,46 @@ func encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport3(v *hig
 		}
 		res.Origin = &originValue
 	}
+
+	return res
+}
+
+func encodeOutcomesRecheckToAddressBriefCorrectionResultOutcomesRecheckTransport(v *highbay.OutcomesRecheck) *AddressBriefCorrectionResultOutcomesRecheckTransport {
+	res := &AddressBriefCorrectionResultOutcomesRecheckTransport{}
+	commit := AddressBriefCorrectionResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeOutcomesRecheckToBeginChangeResultOutcomesRecheckTransport(v *highbay.OutcomesRecheck) *BeginChangeResultOutcomesRecheckTransport {
+	res := &BeginChangeResultOutcomesRecheckTransport{}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeOutcomesRecheckToBeginMigrationChangeResultOutcomesRecheckTransport(v *highbay.OutcomesRecheck) *BeginMigrationChangeResultOutcomesRecheckTransport {
+	res := &BeginMigrationChangeResultOutcomesRecheckTransport{}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeOutcomesRecheckToGetBriefResultOutcomesRecheckTransport(v *highbay.OutcomesRecheck) *GetBriefResultOutcomesRecheckTransport {
+	res := &GetBriefResultOutcomesRecheckTransport{}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeOutcomesRecheckToRecordBriefOutcomesResultOutcomesRecheckTransport(v *highbay.OutcomesRecheck) *RecordBriefOutcomesResultOutcomesRecheckTransport {
+	res := &RecordBriefOutcomesResultOutcomesRecheckTransport{}
+	commit := RecordBriefOutcomesResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -88113,6 +90765,46 @@ func encodeRepositoryScopeToGetBriefResultRepositoryScopeTransport(v *highbay.Re
 	return res
 }
 
+func encodeRequestPlanToAddressBriefCorrectionResultRequestPlanTransport(v *highbay.RequestPlan) *AddressBriefCorrectionResultRequestPlanTransport {
+	res := &AddressBriefCorrectionResultRequestPlanTransport{}
+	commit := AddressBriefCorrectionResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeRequestPlanToBeginChangeResultRequestPlanTransport(v *highbay.RequestPlan) *BeginChangeResultRequestPlanTransport {
+	res := &BeginChangeResultRequestPlanTransport{}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeRequestPlanToBeginMigrationChangeResultRequestPlanTransport(v *highbay.RequestPlan) *BeginMigrationChangeResultRequestPlanTransport {
+	res := &BeginMigrationChangeResultRequestPlanTransport{}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeRequestPlanToGetBriefResultRequestPlanTransport(v *highbay.RequestPlan) *GetBriefResultRequestPlanTransport {
+	res := &GetBriefResultRequestPlanTransport{}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeRequestPlanToRecordBriefOutcomesResultRequestPlanTransport(v *highbay.RequestPlan) *RecordBriefOutcomesResultRequestPlanTransport {
+	res := &RecordBriefOutcomesResultRequestPlanTransport{}
+	commit := RecordBriefOutcomesResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
 func encodeRequiredTestToGetBuildResultRequiredTestTransport(v *highbay.RequiredTest) *GetBuildResultRequiredTestTransport {
 	res := &GetBuildResultRequiredTestTransport{
 		Story:    &v.Story,
@@ -88597,6 +91289,66 @@ func encodeRunStoryMappingToReviewVerificationResultRunStoryMappingTransport(v *
 
 func encodeRunStoryNotRecordedToReviewVerificationResultRunStoryNotRecordedTransport(v *highbay.RunStoryNotRecorded) *ReviewVerificationResultRunStoryNotRecordedTransport {
 	res := &ReviewVerificationResultRunStoryNotRecordedTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToAddressBriefCorrectionResultRunningChecksTransport(v *highbay.RunningChecks) *AddressBriefCorrectionResultRunningChecksTransport {
+	res := &AddressBriefCorrectionResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToAddressBriefCorrectionResultRunningChecksTransport2(v *highbay.RunningChecks) *AddressBriefCorrectionResultRunningChecksTransport {
+	res := &AddressBriefCorrectionResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToBeginChangeResultRunningChecksTransport(v *highbay.RunningChecks) *BeginChangeResultRunningChecksTransport {
+	res := &BeginChangeResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToBeginChangeResultRunningChecksTransport2(v *highbay.RunningChecks) *BeginChangeResultRunningChecksTransport {
+	res := &BeginChangeResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToBeginMigrationChangeResultRunningChecksTransport(v *highbay.RunningChecks) *BeginMigrationChangeResultRunningChecksTransport {
+	res := &BeginMigrationChangeResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToBeginMigrationChangeResultRunningChecksTransport2(v *highbay.RunningChecks) *BeginMigrationChangeResultRunningChecksTransport {
+	res := &BeginMigrationChangeResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToGetBriefResultRunningChecksTransport(v *highbay.RunningChecks) *GetBriefResultRunningChecksTransport {
+	res := &GetBriefResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToGetBriefResultRunningChecksTransport2(v *highbay.RunningChecks) *GetBriefResultRunningChecksTransport {
+	res := &GetBriefResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToRecordBriefOutcomesResultRunningChecksTransport(v *highbay.RunningChecks) *RecordBriefOutcomesResultRunningChecksTransport {
+	res := &RecordBriefOutcomesResultRunningChecksTransport{}
+
+	return res
+}
+
+func encodeRunningChecksToRecordBriefOutcomesResultRunningChecksTransport2(v *highbay.RunningChecks) *RecordBriefOutcomesResultRunningChecksTransport {
+	res := &RecordBriefOutcomesResultRunningChecksTransport{}
 
 	return res
 }
@@ -90778,6 +93530,36 @@ func encodeSkepticReviewOwedToSubmitDesignReviewResultSkepticReviewOwedTransport
 	reviewID := SubmitDesignReviewResultReviewIDTransport(v.ReviewID)
 	res.ReviewID = &reviewID
 	res.OriginalBrief = encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport(v.OriginalBrief)
+
+	return res
+}
+
+func encodeStartRequestToAddressBriefCorrectionResultStartRequestTransport(v *highbay.StartRequest) *AddressBriefCorrectionResultStartRequestTransport {
+	res := &AddressBriefCorrectionResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToBeginChangeResultStartRequestTransport(v *highbay.StartRequest) *BeginChangeResultStartRequestTransport {
+	res := &BeginChangeResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToBeginMigrationChangeResultStartRequestTransport(v *highbay.StartRequest) *BeginMigrationChangeResultStartRequestTransport {
+	res := &BeginMigrationChangeResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToGetBriefResultStartRequestTransport(v *highbay.StartRequest) *GetBriefResultStartRequestTransport {
+	res := &GetBriefResultStartRequestTransport{}
+
+	return res
+}
+
+func encodeStartRequestToRecordBriefOutcomesResultStartRequestTransport(v *highbay.StartRequest) *RecordBriefOutcomesResultStartRequestTransport {
+	res := &RecordBriefOutcomesResultStartRequestTransport{}
 
 	return res
 }

@@ -18,6 +18,20 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// The refusals of a new build in first use from a commit whose first-use
+// checks have not passed name where the person takes the next step. Discover
+// takes the repository checks' own steps. Only a request's Start runs the
+// committed design or keeps the imports its check found, so for those steps
+// a change agreed on an earlier commit sends the person to its own page.
+const (
+	firstUseBuildInDiscover = "This commit hasn't passed the project checks. " +
+		"Open Discover for the next step, then try the build again."
+	firstUseBuildChecksOnTheChange = "This commit hasn't passed the project checks. " +
+		"Open the change to finish them, then try the build again."
+	firstUseBuildImportsOnTheChange = "This commit hasn't passed the project checks. " +
+		"Open the change to review the existing imports, then try the build again."
+)
+
 // defaultBuildStartTimeout bounds opening and refreshing one copy and one
 // generation while the start holds the copy turn. The team owner's
 // window phase has its own 45-second bound after that turn is released.
@@ -25,7 +39,8 @@ const defaultBuildStartTimeout = 5 * time.Minute
 
 // startNumberedBuild validates the selected agreements and prepares their first
 // target. Server-owned work survives a client disconnect. It releases the copy
-// turns before starting worker terminals.
+// turns before starting worker terminals. In first use, the new build starts
+// only from a checkout whose first-use checks passed (admitFirstUseBuild).
 func (c *ControlPlane) startNumberedBuild(
 	ctx context.Context, team Team, principal Principal, agreements []buildAgreement,
 	choices map[string]*genhighbay.RoleAgentModel,
@@ -50,6 +65,18 @@ func (c *ControlPlane) startNumberedBuild(
 		attribute.String("highbay.request_revision", lastAgreement.RequestRevision),
 	))
 	defer span.End()
+	// Read the first-use checks in lock order, before the copy turns; the
+	// save admits the build on this reading.
+	firstUse, err := c.readWorkspaceAdoption(accepted)
+	var historyErr *buildHistoryReadError
+	if errors.As(err, &historyErr) {
+		// The unreadable file cannot prove a landing or waive the checks.
+		// The fresh build sets it aside under the card lock below.
+		firstUse, err = c.readUnlandedAdoption(accepted)
+	}
+	if err != nil {
+		return nil, recordBuildError(span, err, "read the first-use checks")
+	}
 	releaseBuilderTurns, gotBuilderTurns := c.acquireAllBuilderSlotTurns()
 	if !gotBuilderTurns {
 		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("Another build is starting or the builder is reading its assignment. Start the build again when that has ended."))
@@ -91,34 +118,28 @@ func (c *ControlPlane) startNumberedBuild(
 	if _, _, err := designeval.StoryScenarios(record.stories); err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("the agreed Story cannot name its required tests: %w", err))
 	}
-	// The user decides against the exact open start before any copy effect.
-	c.mu.RLock()
+	// Read and preserve an unreadable history under the same lock so a
+	// concurrent save cannot replace the file between those steps.
+	c.mu.Lock()
 	open, openFound, loadErr := c.cards.loadOpenBuild()
-	var openCard storedChangeCard
-	if loadErr == nil && openFound {
-		openCard, err = c.ownedCard(principal, open.ChangeID)
-	}
-	c.mu.RUnlock()
 	if loadErr != nil {
 		// Starting a build is the person's action: set the unreadable
 		// history aside (reads never rename) and start empty rather than
 		// leaving the project unable to start any build again.
 		span.RecordError(loadErr)
-		c.mu.Lock()
-		asideErr := c.cards.setAsideUnreadableBuildFile()
-		if asideErr == nil {
-			open, openFound, loadErr = c.cards.loadOpenBuild()
-			if loadErr == nil && openFound {
-				openCard, err = c.ownedCard(principal, open.ChangeID)
-			}
-		}
-		c.mu.Unlock()
-		if asideErr != nil {
+		if asideErr := c.cards.setAsideUnreadableBuildFile(); asideErr != nil {
+			c.mu.Unlock()
 			return nil, recordBuildError(span, asideErr, "set aside the unreadable build history")
 		}
-		if loadErr != nil {
-			return nil, recordBuildError(span, loadErr, "read the open build")
-		}
+		open, openFound, loadErr = c.cards.loadOpenBuild()
+	}
+	var openCard storedChangeCard
+	if loadErr == nil && openFound {
+		openCard, err = c.ownedCard(principal, open.ChangeID)
+	}
+	c.mu.Unlock()
+	if loadErr != nil {
+		return nil, recordBuildError(span, loadErr, "read the open build")
 	}
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the open build")
@@ -208,7 +229,7 @@ func (c *ControlPlane) startNumberedBuild(
 		cancel()
 	}
 	return c.startStudioBuild(
-		work, accepted, span, team, principal, agreements, choices, record, checkedHistory,
+		work, accepted, span, team, principal, agreements, choices, record, checkedHistory, firstUse,
 		open, openFound, openProgress, openMerge, source, workspace, repo, prefix, base, number, finishPreparation, takeFinish,
 	)
 }
@@ -377,6 +398,53 @@ func (c *ControlPlane) admitBuildStart(ctx context.Context) (context.Context, fu
 		stop()
 		c.work.finish(buildStartWork)
 	}, nil
+}
+
+// admitFirstUseBuild admits a new build of changeID in first use only from the
+// checkout whose first-use checks passed. reading, taken before the copy
+// turns, must describe base, the commit the build saves; the module folder it
+// inspected must still be the one at its path, by device and inode; and the
+// checks derived again from the saved state must still be ready, so a new
+// run, a failure or an import decision since the reading refuses the build.
+// Every writer of those checks holds the card lock, which the caller holds
+// through the build's save, so this is the build's admission instant. A
+// reading with no first-use checks, because first use ended or the workspace
+// is established, admits the build.
+func (c *ControlPlane) admitFirstUseBuild(reading adoptionReading, base, changeID string) error {
+	if reading.adoption == nil {
+		return nil
+	}
+	checkout := reading.checkout
+	if string(checkout.Commit) != base {
+		return genhighbay.MakeConflict(errors.New("The project checkout changed. Review its current branch and commit before trying again."))
+	}
+	_, root, err := openModuleRootWithIdentity(checkout.Directory, checkout.Device, checkout.Inode)
+	if err != nil {
+		return err
+	}
+	if err := root.Close(); err != nil {
+		return err
+	}
+	current, err := c.currentInspectedAdoption(reading.inspection, checkout)
+	if err != nil || adoptionReady(current.adoption) {
+		return err
+	}
+	switch step := checkoutSetupStep(current.adoption); step {
+	case "check_design_dependencies", "retry_design_dependencies",
+		"prepare_service_imports", "retry_service_imports", "review_service_imports":
+		brief, found, err := c.cards.loadBrief(changeID)
+		if err != nil {
+			return err
+		}
+		if !found || c.cardStartAction(brief, current) != "start" {
+			break
+		}
+		if step == "review_service_imports" {
+			return genhighbay.MakeUnprocessable(errors.New(firstUseBuildImportsOnTheChange))
+		}
+		return genhighbay.MakeUnprocessable(errors.New(firstUseBuildChecksOnTheChange))
+	}
+	return genhighbay.MakeUnprocessable(errors.New(firstUseBuildInDiscover))
 }
 
 // buildStartDeadline bounds only the work under the copy turn. Team start uses

@@ -118,7 +118,7 @@ func TestOpenSnapshotFileAndReadDesignFilesFromRootConfineToOpenedRoot(t *testin
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
-	designOnly, err := ReadDesignFilesFromRoot(cleanDir, root)
+	designOnly, err := ReadDesignFilesFromRoot(cleanDir, root, "design")
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
 		"design/design.go": "package design\n",
@@ -129,7 +129,7 @@ func TestOpenSnapshotFileAndReadDesignFilesFromRootConfineToOpenedRoot(t *testin
 	f, err := openSnapshotFile(root, "design/linked.go")
 	require.Nil(t, f)
 	require.Error(t, err)
-	_, err = ReadDesignFilesFromRoot(cleanDir, root)
+	_, err = ReadDesignFilesFromRoot(cleanDir, root, "design")
 	require.ErrorContains(t, err, "symbolic link")
 	require.NoError(t, os.Remove(linkPath))
 

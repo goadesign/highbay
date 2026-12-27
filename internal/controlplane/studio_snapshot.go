@@ -259,6 +259,9 @@ func derefStr(p *string) string {
 
 // studioRepositoryHeadSnapshot reads and evaluates committed repository HEAD
 // (when present) and overlays any unwritten baseline_layout.json entries.
+// At first use the design runs only on a checkout a saved request's Start
+// covers (headDesignRuns); before that the snapshot keeps the committed source
+// and documents and reports awaiting_start.
 func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	ctx context.Context,
 	principal Principal,
@@ -320,7 +323,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		repositoryDocs = c.studioRepositoryDocuments(ctx, repo, prefix, commit)
 	}
 
-	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
+	authored, entryDir, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
 	if err != nil {
 		res := buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateFailed, false,
@@ -355,10 +358,23 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		if err != nil {
 			return nil, err
 		}
+		runs := false
 		if hasMod && hasSum {
+			runs, err = c.headDesignRuns(ctx, commit)
+			if err != nil {
+				return nil, err
+			}
+			if !runs {
+				// The source files and documents below stay readable.
+				refreshState = designAwaitsStart
+			}
+		}
+		if runs {
 			manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
 			evaluation, cancel := context.WithTimeout(ctx, defaultStoryRefreshTimeout)
-			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", authored, manifests, nil)
+			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", designeval.SystemSnapshot{
+				Authored: authored, Manifests: manifests, EntryDir: entryDir,
+			})
 			timedOut := errors.Is(evaluation.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 			cancel()
 			if err == nil && !timedOut {
@@ -527,7 +543,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		return nil, err
 	}
 	var baselineAuthored map[string]string
-	if baseline.evaluation != nil {
+	if baseline.designCommit != "" {
 		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, baseline.designCommit)
 		if err != nil {
 			return nil, err
@@ -642,7 +658,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)
 	if targetRev.designCommit != "" && (res.ComparedWith != "none" || baseline.comparedWith == "none") {
-		res.EmbeddedDesignChanges, err = c.cards.embeddedChanges(ctx, baseline.designCommit, targetRev.designCommit)
+		res.EmbeddedDesignChanges, err = c.cards.embeddedChanges(
+			ctx, baseline.designCommit, targetRev.designCommit, baselineAuthored, authoredFiles,
+		)
 		if err != nil {
 			return nil, err
 		}

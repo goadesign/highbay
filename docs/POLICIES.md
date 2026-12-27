@@ -56,8 +56,7 @@ open the module root and commit the code you want to check.
 
 - **Discover** stops on an incomplete scan, committed `go.work` or
   `go.work.sum`, invalid local replacements or a custom `protoc:cmd`. Keep
-  local replacement modules inside the selected module. Third-party Goa
-  plugins trigger a compatibility warning.
+  local replacement modules inside the selected module.
 - **Before design**, the selected commit must pass `GOWORK=off go test ./...`.
   Fix failing tests and check the new commit. Commit pending changes to the
   design, diagram layout and Go manifests the draft reads. Discover also
@@ -67,18 +66,24 @@ open the module root and commit the code you want to check.
   inventory (`gen/highbay_imports.json`) when available. For a Goa system
   design without one, [starting design](HOW_IT_WORKS.md#existing-go-and-goa-repositories)
   lets Highbay run committed design code with your file and network access to
-  generate the inventory. Checking baseline tests alone never authorizes that
-  step. Discover groups findings by policy and links to the full output.
-  **Fix imports first** keeps your request queued
-  and opens a separate migration change for your review. Discover offers this
-  when each affected file has a service owner. Otherwise it shows the first
-  unowned file in the findings. To give it a service owner, declare the
+  generate the inventory. Checking baseline tests, choosing **Save request**,
+  or choosing **Plan change** while tests fail never authorizes that step; only
+  **Start designing** or **Start migration** authorizes Highbay to evaluate the
+  committed Goa design separately. Discover groups findings by policy, with
+  the affected files and the full output, before the choices.
+  **Fix imports first** plans a separate migration change for your review.
+  Before you write a request, it opens a preview, and nothing starts until
+  you choose **Start planning boundary fixes**. On a request, it keeps the
+  request queued until the migration merges. Discover offers this
+  when each affected file has a service owner. Otherwise it names the files
+  no service owns. To give a file a service owner, declare the
   service and its location in the design and [regenerate the service
   inventory](REFERENCE.md#highbay-gen). Commit the design and generated files,
   then choose **Check commit** in Discover. If the file is unrelated, move it
   out of `services/`, commit the move, and choose **Check commit**.
-  **Keep and start
-  design** admits only those exact reviewed service-source findings
+  Keeping the exceptions (**Keep exceptions and start design** in the form
+  that **Request a change** opens, or **Keep and start design** on a request)
+  admits only those exact reviewed service-source findings
   that are still present at the start of the build in the same checkout.
   It never admits client signatures that expose
   `gen/` types, missing or stale external client mocks, missing declared

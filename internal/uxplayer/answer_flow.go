@@ -21,13 +21,24 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 	if err := ws.passBaseline(ctx); err != nil {
 		return err
 	}
+	nextAction, err := ws.requireAwaitingStart(ctx)
+	if err != nil {
+		return err
+	}
 	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
 		&genhighbay.BeginChangePayload{Brief: "Help members understand when an unclaimed reservation expires."})
 	if err != nil {
 		return err
 	}
+	if err := requirePersonStartAction(begun.NextAction, nextAction, "saveAnswerBrief begin_change"); err != nil {
+		return err
+	}
 	ws.run.changeID = begun.ChangeID
-	if _, err := ws.guide.GetBrief()(ctx, &genhighbay.GetBriefPayload{ChangeID: begun.ChangeID}); err != nil {
+	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(), &genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
+	if err != nil {
+		return err
+	}
+	if err := requirePersonStartAction(brief.NextAction, nextAction, "saveAnswerBrief get_brief"); err != nil {
 		return err
 	}
 	if err := ws.setTerminalStatus(ws.guideHandle, "working"); err != nil {
@@ -66,19 +77,18 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	// Wait for the owner to accept the boundary check for the design-only
-	// commit before the Architect asks Highbay to refresh Story.
+	// Wait for the person's Start in the browser and the checks it
+	// authorizes before the Architect asks Highbay to refresh Story. A check
+	// that fails ends the scenario with its own message.
 	if view.Adoption == nil {
 		return errors.New("answer scenario is missing repository readiness")
 	}
-	switch view.Adoption.NextAction {
-	case "prepare_service_imports", "checking_service_imports":
+	switch next := view.Adoption.NextAction; {
+	case next == "send_request":
+	case slices.Contains(startCheckSteps, next):
 		return errAwaitInput
-	case "retry_service_imports":
-		return errors.New(view.Adoption.ImportCheckFailure.Message)
-	case "send_request":
 	default:
-		return fmt.Errorf("answer scenario cannot start design while %s", view.Adoption.NextAction)
+		return startCheckFailure(view.Adoption)
 	}
 	// Like a real Architect, open the started request before asking Highbay
 	// to check the draft, so while the check runs the reader sees the
@@ -90,16 +100,16 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	var outcomesRevision int64
-	if brief.Outcomes != nil {
-		outcomesRevision = brief.Outcomes.Revision
+	// Wait for the browser's Start designing click to authorize design on this commit.
+	if brief.NextAction != nil && brief.NextAction.Action.Kind() == genhighbay.BriefNextActionKindStartRequest {
+		return errAwaitInput
 	}
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err
 	}
 	_, err = invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
-		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: outcomesRevision,
+		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: brief.Revision,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Explain how reservation holds expire",
 			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
