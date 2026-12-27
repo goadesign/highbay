@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +34,12 @@ func TestRepositoryBriefChecksUnindexedDesign(t *testing.T) {
 	completed := filepath.Join(evaluations, "completed")
 	const sensitive = "fixture-sensitive-inventory-output"
 	files := studioTwoServiceModule(t)
+	const originalModel = "diagram/model/model.go"
+	files["design/architecture/model.go"] = files[originalModel]
+	delete(files, originalModel)
+	files["design/design.go"] = strings.ReplaceAll(
+		files["design/design.go"], "example.com/studiobuild/diagram/model", "example.com/studiobuild/design/architecture",
+	)
 	files["design/probe.go"] = fmt.Sprintf(`package design
 import "os"
 func init() {
@@ -72,8 +79,8 @@ func init() {
 	}), "finish repository setup")
 	assert.NoDirExists(t, first)
 
-	// An older server stored a pass without distinguishing an unindexed
-	// design from a project with no design. Its queued request has no
+	// An older server assumed the linked model was absent because diagram/
+	// did not exist. Its queued request has no
 	// permission to run the design, even after Highbay checks the old commit.
 	stored, found, err := cp.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
@@ -82,7 +89,7 @@ func init() {
 	require.NoError(t, cp.cards.replaceBriefManifest(stored))
 	saved, err := cp.cards.loadAdoption()
 	require.NoError(t, err)
-	saved.ImportScan = "no_inventory"
+	saved.ImportScan = legacyNoServiceDesign
 	operationDir := filepath.Join(cp.checkWorkDir, check.OpID)
 	require.NoError(t, (serviceImportScan{Outcome: saved.ImportScan}).save(openTestEvidenceRoot(t, operationDir)))
 	require.NoError(t, cp.cards.saveAdoption(saved))
@@ -202,6 +209,75 @@ func init() {
 	require.Len(t, approved, 1)
 	assert.Equal(t, source, approved[0].File)
 	assert.Equal(t, importguard.RuleUnknownService, approved[0].Rule)
+}
+
+// TestRepositoryBriefReusesConfirmedAbsenceOfBoundaries checks the result
+// of evaluating a modular design whose linked Model binds no services. If
+// Highbay reopens after saving the operation but before the workspace summary,
+// it finishes the request using that result without running the design again.
+func TestRepositoryBriefReusesConfirmedAbsenceOfBoundaries(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the staged Go generator")
+	}
+	daemon := newFakeCheckGo(t)
+	repo := realTempDir(t)
+	evaluated := filepath.Join(t.TempDir(), "evaluated")
+	files := studioTwoServiceModule(t)
+	files["diagram/model/model.go"] = "package model\nimport _ \"goa.design/model/dsl\"\n"
+	files["design/probe.go"] = fmt.Sprintf(`package design
+import "os"
+func init() {
+	if err := os.Mkdir(%q, 0700); err != nil { panic("the design ran again") }
+}
+`, evaluated)
+	writeWorkspaceFiles(t, repo, files)
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: 2 * time.Minute,
+	}
+	cp := newControlPlane(t, opts)
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+	check, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
+	require.NoError(t, err)
+	assert.NoDirExists(t, evaluated)
+
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: brief.ChangeID, Commit: commit,
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.DirExists(t, evaluated)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.EqualValues(t, "send_request", view.Adoption.NextAction)
+	assert.Nil(t, view.Adoption.ServiceImports)
+	saved, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	require.Equal(t, noServiceBoundaries, saved.ImportScan)
+	operationDir := filepath.Join(cp.checkWorkDir, check.OpID)
+	completed, err := readServiceImports(operationDir)
+	require.NoError(t, err)
+	require.Equal(t, noServiceBoundaries, completed.Outcome)
+
+	saved.ImportScan = needsDesignInventory
+	require.NoError(t, cp.cards.saveAdoption(saved))
+	require.NoError(t, cp.Close())
+	reopened := newControlPlane(t, opts)
+	reopened.work.wait(checkWork)
+	view, err = reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.EqualValues(t, "send_request", view.Adoption.NextAction)
+	assert.Nil(t, view.Adoption.ServiceImports)
+	settled, err := reopened.cards.loadAdoption()
+	require.NoError(t, err)
+	assert.Equal(t, noServiceBoundaries, settled.ImportScan)
 }
 
 // TestServiceCheckFailureKeepsTheStep explains an ordinary service check failure.

@@ -377,7 +377,7 @@ var _ = Story("Order Lookup", func() {
 		gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
 		input := harnessTarget{module: target, moduleDir: "target"}
 		prepared, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, input, evalMod,
-			func(loaded designLoad) map[string]string { return evaluateProgram(loaded, false) }, false)
+			func(loaded designLoad) (map[string]string, error) { return evaluateProgram(loaded, false), nil }, false)
 		require.NoError(t, err)
 		assert.Equal(t, preCompleteSourcesGoa, prepared.goa.Version)
 		_, storyErr := os.Stat(filepath.Join(buildDir, "story.go"))

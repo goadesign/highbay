@@ -602,7 +602,8 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	locations := revision.systemEval.ServiceLocations
 	projectMoved := revision.madeFrom != nil && revision.madeFrom.projectCommit() != projectCommit
 	checkLocations := c.studioGenerate == nil && (locations == nil || projectMoved) &&
-		(designeval.ModuleSnapshot{Files: authored}).HasC4ServiceDesign()
+		len(revision.systemEval.Bindings.ServiceContainers) > 0 &&
+		(designeval.ModuleSnapshot{Files: authored}).HasModularServiceDesign()
 	if runtimeChanged || localDesign || checkLocations {
 		snapshot := designeval.SystemSnapshot{
 			Authored: authored, Manifests: manifests, Source: previousAssets, Embedded: agreedAssets,

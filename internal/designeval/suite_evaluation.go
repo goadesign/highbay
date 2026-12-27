@@ -228,8 +228,8 @@ func (e *Evaluator) EvaluateSuite(
 	var result SuiteEvaluation
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		deps, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
-			func(designLoad) map[string]string {
-				return map[string]string{"main.go": suiteEvaluationSource}
+			func(designLoad) (map[string]string, error) {
+				return map[string]string{"main.go": suiteEvaluationSource}, nil
 			},
 			programExecution{
 				requireSystemMatrix: true,
@@ -266,9 +266,9 @@ func (e *Evaluator) GenerateSuite(
 	var result map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		_, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
-			func(loaded designLoad) map[string]string {
+			func(loaded designLoad) (map[string]string, error) {
 				return suiteGenerationProgram(isC4Base && loaded.modules[harnessModelModule],
-					loaded.modules[harnessStoryModule], loaded)
+					loaded.modules[harnessStoryModule], loaded), nil
 			},
 			programExecution{
 				isGeneration:        true,
