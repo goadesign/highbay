@@ -24,7 +24,7 @@ import (
 // stopDecision stands in for the control plane's work in tests of the stop
 // decisions: StopWhileIdle runs the case's decision, and a replacement finds
 // no work to interrupt.
-type stopDecision func(ctx context.Context, stop func() bool) (bool, controlplane.ProjectWork, error)
+type stopDecision func(context.Context, func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error)
 
 // TestIdleStopWaitsForAuthenticatedRequests admits an actual HTTP request
 // during the first idle check and keeps the server until the handler has
@@ -55,7 +55,7 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		}))
 		probing, releaseProbe := make(chan struct{}), make(chan struct{})
-		server.BindShutdownWork(stopDecision(func(ctx context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+		server.BindShutdownWork(stopDecision(func(ctx context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
 			select {
 			case <-probing:
 			default:
@@ -66,7 +66,7 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 					return false, controlplane.NoProjectWork, ctx.Err()
 				}
 			}
-			return decide(), controlplane.NoProjectWork, nil
+			return decide(0), controlplane.NoProjectWork, nil
 		}))
 		go server.followAssignments(ctx, emptyIdleAssignments, nil)
 
@@ -117,8 +117,8 @@ func TestVisibleWorkspaceWaitDefersIdleStop(t *testing.T) {
 		require.NoError(t, err)
 		server.team.observed.applyTerminals(hc.Snapshot{}, state.Record.ID)
 		server.sessions["workspace-session"] = "user-test"
-		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
-			return decide(), controlplane.NoProjectWork, nil
+		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
+			return decide(0), controlplane.NoProjectWork, nil
 		}))
 		go server.followAssignments(ctx, emptyIdleAssignments, nil)
 
@@ -172,8 +172,8 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 		team.IdleWindow = window
 		server, err := NewServer(state, stop, team)
 		require.NoError(t, err)
-		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
-			return decide(), controlplane.NoProjectWork, nil
+		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
+			return decide(0), controlplane.NoProjectWork, nil
 		}))
 		go server.followAssignments(ctx, emptyIdleAssignments, nil)
 		time.Sleep(window + idleWorkRecheck)
@@ -210,8 +210,8 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 }
 
 // TestIdleStopRequiresCurrentAssignmentPass proves that a busy or unreadable
-// owner keeps the project running. A request exactly at the probe time also
-// requires another pass, even if its own quiet window ends before commit.
+// owner keeps the project running. Work that starts between the probe and
+// commit requires another pass, even if it ends before the final check.
 func TestIdleStopRequiresCurrentAssignmentPass(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -219,6 +219,7 @@ func TestIdleStopRequiresCurrentAssignmentPass(t *testing.T) {
 		busy       bool
 		readErr    error
 		request    bool
+		newWork    bool
 		cancelRead bool
 		wantRead   bool
 		wantStop   bool
@@ -227,6 +228,7 @@ func TestIdleStopRequiresCurrentAssignmentPass(t *testing.T) {
 		{name: "verification still owns run", busy: true},
 		{name: "assignments unavailable", readErr: errors.New("assignment read failed"), wantRead: true},
 		{name: "request at probe time", request: true, wantRead: true},
+		{name: "automatic verification starts and finishes during the pass", newWork: true, wantRead: true},
 		{name: "shutdown during assignment read", cancelRead: true, wantRead: true},
 		{name: "nothing owed", wantRead: true, wantStop: true},
 	} {
@@ -242,12 +244,13 @@ func TestIdleStopRequiresCurrentAssignmentPass(t *testing.T) {
 			server.idle.lastRequest = now.Add(-window)
 			server.team.observed.applyTerminals(hc.Snapshot{}, server.state.Record.ID)
 			probed := false
+			var generation controlplane.WorkGeneration
 			if !tc.unbound {
-				server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+				server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
 					if tc.busy {
 						return false, controlplane.RunningVerification, nil
 					}
-					stopped := decide()
+					stopped := decide(generation)
 					probed = true
 					return stopped, controlplane.NoProjectWork, nil
 				}))
@@ -269,18 +272,28 @@ func TestIdleStopRequiresCurrentAssignmentPass(t *testing.T) {
 				if tc.cancelRead {
 					cancel()
 				}
+				if tc.newWork {
+					// The report checker admits work after the probe and its
+					// automatic verification releases the run lock before commit.
+					generation++
+				}
 				return controlplane.TeamAssignments{}, tc.readErr
 			}, window)
 			assert.Equal(t, tc.wantRead, read)
 			assert.Equal(t, tc.wantStop, stopped)
 			assert.Equal(t, tc.wantStop, stopCalled)
+			if tc.newWork {
+				stopped, _ = server.stopIfIdle(ctx, emptyIdleAssignments, window)
+				assert.True(t, stopped, "a fresh pass after the completed work allows idle stop")
+				assert.True(t, stopCalled)
+			}
 		})
 	}
 }
 
-// TestIdleStopWaitsForAnOwedRepairStart uses the assignment loop's final pass
-// to start the ended Builder after verification completes. Shutdown must wait
-// for the new terminal even while the event stream still shows the old one.
+// TestIdleStopWaitsForAnOwedRepairStart checks that a run that finishes after
+// the assignment read forces another pass. That pass can start the Builder,
+// and shutdown waits for the terminal stream to show the new session.
 func TestIdleStopWaitsForAnOwedRepairStart(t *testing.T) {
 	server, fakes := teamServer(t)
 	record, _ := server.currentTeam()
@@ -299,14 +312,18 @@ func TestIdleStopWaitsForAnOwedRepairStart(t *testing.T) {
 	stopCalled := false
 	server.stop = func() { stopCalled = true }
 	verificationDone := false
-	server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
-		verificationDone = true
-		return decide(), controlplane.NoProjectWork, nil
+	var generation controlplane.WorkGeneration
+	server.BindShutdownWork(stopDecision(func(_ context.Context, decide func(controlplane.WorkGeneration) bool) (bool, controlplane.ProjectWork, error) {
+		return decide(generation), controlplane.NoProjectWork, nil
 	}))
 	reads := 0
 	read := func(context.Context) (controlplane.TeamAssignments, error) {
 		if !verificationDone {
-			return controlplane.TeamAssignments{VerificationInFlight: true}, nil
+			// The first read saw no run. A saved report then started
+			// verification, which failed before the idle decision.
+			verificationDone = true
+			generation++
+			return controlplane.TeamAssignments{}, nil
 		}
 		reads++
 		if reads == 2 {
@@ -322,6 +339,10 @@ func TestIdleStopWaitsForAnOwedRepairStart(t *testing.T) {
 		}, nil
 	}
 	stopped, _ := server.stopIfIdle(t.Context(), read, window)
+	assert.False(t, stopped, "work admitted after the read requires another pass")
+	assert.Empty(t, fakes.core.runs)
+
+	stopped, _ = server.stopIfIdle(t.Context(), read, window)
 	assert.False(t, stopped, "a failed recheck leaves the repair start owed")
 	assert.Empty(t, fakes.core.runs)
 
@@ -367,7 +388,7 @@ func emptyIdleAssignments(context.Context) (controlplane.TeamAssignments, error)
 
 // StopWhileIdle runs the case's decision.
 func (decide stopDecision) StopWhileIdle(
-	ctx context.Context, stop func() bool,
+	ctx context.Context, stop func(controlplane.WorkGeneration) bool,
 ) (bool, controlplane.ProjectWork, error) {
 	return decide(ctx, stop)
 }

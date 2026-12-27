@@ -81,8 +81,11 @@ type (
 	// for an upgrade, and before and while an update replaces it.
 	// *controlplane.ControlPlane implements it.
 	ShutdownWork interface {
-		// StopWhileIdle calls stop while no work or verification run needs the server.
-		StopWhileIdle(ctx context.Context, stop func() bool) (bool, controlplane.ProjectWork, error)
+		// StopWhileIdle calls stop with the current admission generation while
+		// no work or verification run needs the server.
+		StopWhileIdle(
+			ctx context.Context, stop func(controlplane.WorkGeneration) bool,
+		) (bool, controlplane.ProjectWork, error)
 		// InterruptedWork names the work that replacing this process now would interrupt.
 		InterruptedWork() controlplane.ProjectWork
 		// ReplaceWhileIdle calls replace, with the model state the next

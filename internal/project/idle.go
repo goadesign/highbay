@@ -50,9 +50,9 @@ const idleWorkRecheck = 15 * time.Second
 //     reads no assignments.
 //  3. Only then does the supervisor's assignment pass run, starting any
 //     worker the assignments owe. The stop commits when the pass resolved
-//     every restart, the probe's checks still hold, and no request was
-//     admitted since the probe. A worker the pass just started keeps the
-//     server running: its terminal is bound before the stream lists it.
+//     every restart, the probe's checks still hold, and no request or owned
+//     work was admitted since the probe. A worker the pass just started keeps
+//     the server running: its terminal is bound before the stream lists it.
 //
 // A work owner not yet bound (the supervisor starts with the control plane,
 // before the composition root binds it) counts as busy.
@@ -70,17 +70,18 @@ func (s *Server) stopIfIdle(
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.check_idle")
 	defer span.End()
 	var (
-		idle     bool
-		probedAt time.Time
+		idle             bool
+		probedAt         time.Time
+		probedGeneration controlplane.WorkGeneration
 	)
-	_, err := s.checkIdle(ctx, work, window, func(now time.Time) bool {
-		idle, probedAt = true, now
+	_, err := s.checkIdle(ctx, work, window, func(now time.Time, generation controlplane.WorkGeneration) bool {
+		idle, probedAt, probedGeneration = true, now, generation
 		return false
 	})
 	stopped := false
 	if err == nil && idle && s.runAssignmentPass(ctx, read) {
-		stopped, err = s.checkIdle(ctx, work, window, func(time.Time) bool {
-			return s.commitIdleStopLocked(probedAt)
+		stopped, err = s.checkIdle(ctx, work, window, func(_ time.Time, generation controlplane.WorkGeneration) bool {
+			return generation == probedGeneration && s.commitIdleStopLocked(probedAt)
 		})
 	}
 	if err != nil && ctx.Err() == nil {
@@ -112,10 +113,11 @@ func (s *Server) idleDue(window time.Duration) (ShutdownWork, time.Duration) {
 // decide runs only when no managed program may be running, the terminal
 // stream lists every managed terminal Highbay bound, and no request is in
 // progress or inside the window. It runs with Server.mu held, which admits
-// requests, and receives the time of the check. A busy team lock reports
-// false.
+// requests, and receives the time and work generation of the check. A busy
+// team lock reports false.
 func (s *Server) checkIdle(
-	ctx context.Context, work ShutdownWork, window time.Duration, decide func(now time.Time) bool,
+	ctx context.Context, work ShutdownWork, window time.Duration,
+	decide func(time.Time, controlplane.WorkGeneration) bool,
 ) (bool, error) {
 	if !s.team.TryLock() {
 		return false, nil
@@ -125,7 +127,7 @@ func (s *Server) checkIdle(
 	// read before the work and observation locks, which never hold the
 	// project state lock inside them.
 	bindings := s.state.trackedTerminalBindings()
-	decided, _, err := work.StopWhileIdle(ctx, func() bool {
+	decided, _, err := work.StopWhileIdle(ctx, func(generation controlplane.WorkGeneration) bool {
 		o := &s.team.observed
 		o.mu.RLock()
 		defer o.mu.RUnlock()
@@ -138,7 +140,7 @@ func (s *Server) checkIdle(
 		if s.idle.active+s.idle.following > 0 || now.Sub(s.idle.lastRequest) < window || ctx.Err() != nil {
 			return false
 		}
-		return decide(now)
+		return decide(now, generation)
 	})
 	return decided, err
 }
