@@ -129,7 +129,10 @@ const form = await until(() => page.$("[data-brief-form]"), "choosing Request a 
 expect(Boolean(form.compareDocumentPosition(baseline) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
   "optional repository readiness appeared ahead of the selected request form");
 page.type(form.querySelector("textarea[name=brief]"), "Track parcels.");
-await until(() => !form.querySelector("button[type=submit]").disabled,
+const startDesigning = () => Array.from(form.querySelectorAll(".brief-submit-actions button"))
+  .find((button) => button.textContent.trim() === "Start designing");
+await until(startDesigning, "the reopened request form did not offer Start designing");
+await until(() => startDesigning()?.disabled === false,
   "the previous discard still prevented starting a new request");
 page.close();
 `)
