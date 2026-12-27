@@ -2914,11 +2914,15 @@ type StartRepositoryMigrationResponseBody struct {
 	// the operation IDs that open their output. Present only once a change has
 	// landed, while this migration, held for a saved feature, has not begun and
 	// the checkout is its original folder, module and branch. next_action is the
-	// next step of these checks. Once they pass it is send_request, and the
-	// passing tests, their output and the reviewed service imports stay here while
-	// state (restart or ready) with checkout_commit or feature_commit names the
-	// only step: the person's Start of the feature. Highbay starts no test repair
-	// or new request from these checks.
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -2977,11 +2981,15 @@ type StopRepositoryMigrationResponseBody struct {
 	// the operation IDs that open their output. Present only once a change has
 	// landed, while this migration, held for a saved feature, has not begun and
 	// the checkout is its original folder, module and branch. next_action is the
-	// next step of these checks. Once they pass it is send_request, and the
-	// passing tests, their output and the reviewed service imports stay here while
-	// state (restart or ready) with checkout_commit or feature_commit names the
-	// only step: the person's Start of the feature. Highbay starts no test repair
-	// or new request from these checks.
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -3053,11 +3061,15 @@ type SkipLegacyCleanupResponseBody struct {
 	// the operation IDs that open their output. Present only once a change has
 	// landed, while this migration, held for a saved feature, has not begun and
 	// the checkout is its original folder, module and branch. next_action is the
-	// next step of these checks. Once they pass it is send_request, and the
-	// passing tests, their output and the reviewed service imports stay here while
-	// state (restart or ready) with checkout_commit or feature_commit names the
-	// only step: the person's Start of the feature. Highbay starts no test repair
-	// or new request from these checks.
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not
@@ -20150,11 +20162,15 @@ type RepositoryMigrationResponseBody struct {
 	// the operation IDs that open their output. Present only once a change has
 	// landed, while this migration, held for a saved feature, has not begun and
 	// the checkout is its original folder, module and branch. next_action is the
-	// next step of these checks. Once they pass it is send_request, and the
-	// passing tests, their output and the reviewed service imports stay here while
-	// state (restart or ready) with checkout_commit or feature_commit names the
-	// only step: the person's Start of the feature. Highbay starts no test repair
-	// or new request from these checks.
+	// next step of these checks, review_service_imports included when a rerun
+	// needs a fresh choice. Once they pass with no step left it is send_request:
+	// the passing tests, their output and the service import findings of that
+	// check, which the person has not reviewed, stay here while state (restart or
+	// ready) with checkout_commit or feature_commit names the only step, the
+	// person's Start of the feature. A restart keeps the migrate-first choice, so
+	// the separate migration covers these findings on that commit; it records no
+	// import review and accepts no exception. Highbay starts no test repair or new
+	// request from these checks.
 	Recovery *WorkspaceAdoptionResponseBody `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Outstanding migration work before the saved feature can start. ready_to_plan
 	// means the checks passed on the starting commit and the Architect has not

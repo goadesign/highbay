@@ -337,8 +337,9 @@ observed repository class, module path, commit, and any readiness findings:
   you saved earlier shows what **Start designing** sends now: the current
   commit, and whether its saved service still applies. A migration you
   authorized for a saved request, and that has not opened yet, runs the new
-  commit's checks on its own card and keeps their results there. Start the
-  request again once they pass. If the migration's folder no longer holds the
+  commit's checks on its own card and keeps their results there, including
+  any service import findings on that commit. Start the request again once
+  they pass; the migration then covers those findings. If the migration's folder no longer holds the
   Go module you approved it for, the card names that module; restore it on the
   migration's branch to continue.
 

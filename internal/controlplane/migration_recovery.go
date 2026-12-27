@@ -91,7 +91,9 @@ func (c *ControlPlane) recoversOn(
 // with their running, stopped and failed states and the operations that open
 // their output. The reading is added only on the migration's own checkout.
 // Once the checks pass it stays, with send_request, as the evidence beside
-// the card's restart or ready state, whose Start is the only step. On
+// the card's restart or ready state, whose Start is the only step: the
+// passing tests and the service import findings the person has not reviewed,
+// which a restart's separate migration covers. On
 // another folder or branch the card names the one to return to; the caller
 // has already given another module its own state (migrationModuleChanged).
 // The caller holds the workspace and card locks.
@@ -107,8 +109,9 @@ func (c *ControlPlane) addMigrationRecovery(
 	case recoveryCheckout:
 		recovery := c.adoptionForDesign(insp, observed, saved, c.activeAdoptionBaseline)
 		if result.State == "restart" || result.State == "ready" {
-			// The migration's saved choice settles the import review of the
-			// passing checks (migrationRestartPoint): none of their steps
+			// migrationRestartPoint admitted these checks for the saved
+			// migrate-first choice, with every finding owned by a service, and
+			// rerunMigrationStep asked no fresh choice: none of their steps
 			// remains, and the card's Start comes next.
 			recovery.NextAction = "send_request"
 		}

@@ -2952,12 +2952,18 @@ project. It shows its ordinary reconnect state for a lost connection.
   stopped check. The owner runs, reruns, stops and restarts them with the
   same operations as in first use, and only for this migration. Failed tests
   read `fix_tests`: rerun them after a fix on the same commit, or check the
-  new commit after committing one. Highbay offers no test repair here. Once
-  the checks pass, `recovery` keeps the passing baseline, its output and the
-  reviewed service imports with `next_action` `send_request`, and `state` is
-  `restart` or `ready` with the passing commit. The feature then restarts
-  only through the owner's `start_saved_repository_brief` with no
-  `strategy`. On another branch `state` is `checkout_changed`;
+  new commit after committing one. Highbay offers no test repair here. A
+  rerun that needs a fresh choice reads `review_service_imports`, as in first
+  use. Once the checks pass with no step left, `recovery` keeps the passing
+  baseline, its output and the service import findings of that check with
+  `next_action` `send_request`, and `state` is `restart` or `ready` with the
+  passing commit. The person has not reviewed those findings: a restart keeps
+  the `migrate_first` choice, so the separate migration covers them on that
+  commit, and it records no import review and accepts no exception. The
+  feature then restarts only through the owner's
+  `start_saved_repository_brief` with no `strategy`, for the commit of the
+  check the card showed: after a check of a newer commit replaced it, that
+  Start returns `conflict` (409). On another branch `state` is `checkout_changed`;
   `target_branch` names the branch to check out, and `checkout_commit` keeps
   the commit recorded earlier. When the original folder no longer holds
   `module_path` in its original repository (`go.mod` names another module,

@@ -571,9 +571,10 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 // TestHeldMigrationRestartAfterALandingKeepsItsChecks lands a change while a
 // migration holds a saved feature, then checks a newer commit of the
 // migration's branch. The card's restart keeps the passing check beside it,
-// with the operation that opens its output and the import review, and its
-// Start is the feature's only action. That Start moves the migration to the
-// checked commit.
+// with the operation that opens its output and the service import findings
+// with their files, and its Start is the feature's only action. A Start of a
+// commit whose check a newer one replaced is refused. The Start of the
+// current check moves the migration to it and records no import review.
 func TestHeldMigrationRestartAfterALandingKeepsItsChecks(t *testing.T) {
 	t.Parallel()
 	cp, repo, fixture := newHeldMigrationProject(t)
@@ -605,17 +606,37 @@ func TestHeldMigrationRestartAfterALandingKeepsItsChecks(t *testing.T) {
 	require.NotNil(t, recovery.Baseline)
 	assert.Equal(t, [3]any{check.OpID, advanced, "passed"},
 		[3]any{recovery.Baseline.OpID, recovery.Baseline.Commit, recovery.Baseline.State})
-	require.NotNil(t, recovery.ServiceImports, "the reviewed imports stay")
+	require.NotNil(t, recovery.ServiceImports, "the findings the migration covers stay")
 	assert.Positive(t, recovery.ServiceImports.Total)
+	require.NotEmpty(t, recovery.ServiceImports.Groups)
+	assert.NotEmpty(t, recovery.ServiceImports.Groups[0].File)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 
-	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
-		Progress: "start", ChangeID: feature.ChangeID, Commit: advanced, Service: request.Service,
-	})
+	// A check of a newer commit replaces the one the card showed.
+	before, _, err := cp.cards.loadBrief(feature.ChangeID)
+	require.NoError(t, err)
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance again")
+	newest := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: newest})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
+	restart := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start", ChangeID: feature.ChangeID, Commit: advanced, Service: request.Service,
+	}
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	assertRefusalSays(t, err, "conflict", "use the current commit that passed its baseline")
+	restart.Commit = newest
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	after, _, err := cp.cards.loadBrief(feature.ChangeID)
+	require.NoError(t, err)
+	require.NotNil(t, after.Delivery.Migration)
+	assert.Equal(t, newest, after.Delivery.Migration.Target.Commit)
+	assert.Equal(t, [2]any{before.Delivery.ImportCheck, before.Delivery.KeptServiceImports},
+		[2]any{after.Delivery.ImportCheck, after.Delivery.KeptServiceImports}, "a restart records no import review")
 	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
-		ChangeID: view.Migration.MigrationChangeID, StartingCommit: advanced,
+		ChangeID: view.Migration.MigrationChangeID, StartingCommit: newest,
 		Brief: "Move existing behavior onto designed services.",
 	})
 	require.NoError(t, err, "the restarted migration starts on the checked commit")
