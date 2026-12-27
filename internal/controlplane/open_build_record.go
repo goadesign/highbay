@@ -767,7 +767,11 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 
 // commitProjectBuilds stages a complete record and atomically publishes it
 // while ctx is live. On a directory-sync error the new record is visible,
-// but its survival across a crash is uncertain. Callers hold the card lock.
+// but its survival across a crash is uncertain (unflushedSaveError). Once the
+// record is durable, it removes the private merge comparison of a build the
+// record closed; a failed removal returns leftoverFilesError, and the next
+// server start removes it (recoverClosedMergeReviews). Callers hold the card
+// lock.
 func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds) error {
 	if s.lock == nil {
 		return errCardsClosed
@@ -817,7 +821,7 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 	if state.retiredMergeReview != "" {
 		dir := filepath.Join(s.dir, mergeReviewDirectory, state.retiredMergeReview)
 		if err := os.RemoveAll(dir); err != nil {
-			return fmt.Errorf("the build closed but its private merge comparison could not be removed: %w", err)
+			return &leftoverFilesError{err: fmt.Errorf("remove the closed build's private merge comparison: %w", err)}
 		}
 	}
 	return nil

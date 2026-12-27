@@ -331,6 +331,16 @@ var BuildTargetChanged = Type("BuildTargetChanged", func() {
 	Required("name", "message")
 })
 
+// SetAsideChangeResult is what one Set aside did to the build, decided with
+// the save itself, so a later change by someone else cannot alter it.
+var SetAsideChangeResult = Type("SetAsideChangeResult", func() {
+	Description("What setting the agreement aside did to the open build, decided when Highbay saved it. The page reads the workspace separately for the requests and builds shown now.")
+	Attribute("build", String, "ended: no earlier agreement stayed in the build, so the build ended and kept its working copies and commits. stays_open: the build stays open with its earlier agreements; this does not say whether its agents are working. unchanged: the agreement was waiting or already set aside, so this request changed no build.", func() {
+		Enum("ended", "stays_open", "unchanged")
+	})
+	Required("build")
+})
+
 // buildTargetMethods declares the owner's entry point into a continuous build.
 func buildTargetMethods() {
 	Method("defer_proposal", func() {
@@ -673,7 +683,7 @@ func buildTargetMethods() {
 			})
 			Required("agreement", "from")
 		})
-		Result(WorkspaceOverview)
+		Result(SetAsideChangeResult)
 		Error("not_found", ErrorResult, "The agreement could not be found.")
 		Error("target_changed", BuildTargetChanged, "The agreement entered another target after the owner opened the confirmation.")
 		Error("conflict", ErrorResult, "The agreement changed after the owner opened the confirmation.")
