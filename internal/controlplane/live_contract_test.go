@@ -277,7 +277,7 @@ func TestGatewayAddressValidationPreservesThePreviousChoice(t *testing.T) {
 	handler := NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"tok": {ID: "alice@example.com"}}))
 	body := `{"gateway_addr":"https://secret-address.invalid:9090"}`
 	req := httptest.NewRequest(http.MethodPost, "/cp1/model", strings.NewReader(body))
-	req.Header.Set("Authorization", "Bearer tok")
+	workflowAuthorization(req, "tok")
 	req.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, req)

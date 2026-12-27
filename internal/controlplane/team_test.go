@@ -1068,7 +1068,9 @@ func TestTeamUserResourceOwner(t *testing.T) {
 		{"GET", "/team", ""}, {"POST", "/team/agents", `{}`},
 	} {
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(request.method, request.path, strings.NewReader(request.body)))
+		req := httptest.NewRequest(request.method, request.path, strings.NewReader(request.body))
+		req.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+		handler.ServeHTTP(response, req)
 		assert.Equal(t, http.StatusForbidden, response.Code)
 		assert.NotContains(t, response.Body.String(), "alice")
 		assert.NotContains(t, response.Body.String(), "bob")
