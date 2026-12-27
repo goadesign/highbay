@@ -223,7 +223,11 @@ func (c *ControlPlane) resumeSavedBuildSetup() error {
 		return err
 	}
 	if saved.TargetSetup.State != "preparing" {
-		c.scheduleAutoVerification()
+		if saved.existingSuiteCommit() == "" || c.runsDir == "" {
+			c.scheduleAutoVerification()
+		} else {
+			c.work.start(checkWork, func() { c.reconcileResumedStoryVerification(c.serverCtx, saved) })
+		}
 		return nil
 	}
 	ctx := WithPrincipal(c.serverCtx, Principal{ID: c.team.Owner, CallerID: "highbay", Kind: CallerUser})
@@ -296,6 +300,19 @@ func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Te
 			resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
 		}
 	}()
+	if target.Cause == buildTargetStoryTests {
+		copy, err := c.makeTesterCopy(ctx, workspace, saved.Number, saved.CurrentBaseCommit())
+		if err != nil {
+			return err
+		}
+		folders := TestWriterForTarget{
+			TargetID: genhighbay.BuildTargetID(target.ID), TestWriterFolder: copy.Project(),
+		}
+		if err := team.RegisterBuildRoles(ctx, folders); err != nil {
+			return fmt.Errorf("register the Tester: %w", err)
+		}
+		return c.advancePublishedTargetSetup(target.ID)
+	}
 	folders, err := c.preparePublishedTargetFolders(ctx, saved, nil, workspace, "", saved.CurrentBaseCommit())
 	if err != nil {
 		return err

@@ -501,7 +501,8 @@ func (c *ControlPlane) selectUnrepairedStudioFailedRun(
 		case verifyrun.StateRunning:
 			return nil
 		case verifyrun.StateCompleted:
-			if run.State.Report.Passed {
+			missing, err := run.MissingStoryTests()
+			if run.State.Report.Passed || err != nil || len(missing) > 0 {
 				return nil
 			}
 			if newestFailed == nil {

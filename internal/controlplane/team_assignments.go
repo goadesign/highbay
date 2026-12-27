@@ -209,7 +209,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			case verifyrun.StateRunning:
 				result.VerificationInFlight = true
 			case verifyrun.StateCompleted, verifyrun.StateNotCompleted:
-				passed := run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
+				passed := run.Passed()
 				if passed {
 					anyPassed = true
 				}

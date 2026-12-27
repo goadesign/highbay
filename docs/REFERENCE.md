@@ -5221,6 +5221,14 @@ An authorized historical get with no current owned card still returns the
 report with `inputs_current: false`. Unreadable current records fail the read
 instead of returning a false match.
 
+For a completed project-suite run with a recorded Story, `missing_required_tests`
+lists any required public scenarios the suite omitted. Each item identifies
+the Story and flow. An empty list records no known omission. The saved
+`report` describes the cases the suite declared. Highbay refuses approval for
+the incomplete verification even when the suite's reported cases passed.
+When verification passes, the required scenarios identify which flows the
+suite exercised. The Tester describes how the checks cover individual examples.
+
 #### `review_verification`
 
 `GET /verifications/{run_id}/review`. **Output:** `VerificationReviewResult`.
@@ -5234,7 +5242,7 @@ Returns the same run status and builder-safe report fields as
 | `story_context.state` | `recorded`, with the accepted build's number, start time and agreed `stories`; or `not_recorded` when the run has no saved Story context. A recorded empty Story remains `recorded`. Later revisions never replace this snapshot. |
 | Recorded context's `mapping.state` | `mapped`, with `required_tests` naming each finished flow's exact generated scenario and hook; or `not_recorded_for_evaluator`, because an operator evaluator records no relation between its tests and Story flows. Unknown mapping does not prove an untested flow. Draft flows remain in the Story and require no test. |
 | `independent_reviews` | Each Agreement the selected run checked that has a waived review receipt or applicable open defects. The entries name the Agreement, its `review_after_agreement` when waived, and any `followup_defects` outside that receipt. Each finding names the original reviewed proposal. The list is empty when there is no such evidence. |
-| `approval.state` | `available`, `blocked` with the owner's `reason`, `recorded` with the current saved approval, or `unverified` with the saved approval and the reason its release artifacts could not be checked. |
+| `approval.state` | `available`, `blocked` with the owner's `reason`, `recorded` with the current saved approval, or `unverified` with the saved approval and the evidence that prevents Highbay from treating it as current. |
 
 `available` observes the same approval requirements the write checks, including
 the current build, selected tests, report, candidate membership and configured

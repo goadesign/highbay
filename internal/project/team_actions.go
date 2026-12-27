@@ -327,10 +327,9 @@ func (s *Server) EnsureTeam(ctx context.Context) (*genproject.ProjectTeam, error
 	return &genproject.ProjectTeam{Team: team.Team, Roles: roles, Step: workersStep}, nil
 }
 
-// RegisterBuildRoles durably records the accepted build's exact worker roles and folders.
-// Registration completes even when the post-save phase context has ended: the next
-// StartAgents must recover the saved build without starting it again. The context
-// carries tracing only; this method starts no terminal and runs no external command.
+// RegisterBuildRoles saves the accepted build's worker roles and folders.
+// A replacement suite names the current target to add a Tester while keeping
+// its Builders. Registration starts no terminal, so worker launch can retry.
 func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.BuildFolders) error {
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.register_build_roles")
 	defer span.End()
@@ -341,6 +340,7 @@ func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.Bu
 	var (
 		builders   []plannedBuilder
 		testWriter *agentRecord
+		testTarget *genhighbay.BuildTargetID
 	)
 	switch value := folders.(type) {
 	case controlplane.SliceBuilders:
@@ -373,6 +373,9 @@ func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.Bu
 		}
 	case controlplane.TestWriterOnly:
 		testWriter = &agentRecord{Role: "test_writer", Folder: value.TestWriterFolder}
+	case controlplane.TestWriterForTarget:
+		testTarget = &value.TargetID
+		testWriter = &agentRecord{Role: "test_writer", Folder: value.TestWriterFolder}
 	default:
 		err := errors.New("build registration requires worker working folders")
 		span.RecordError(err)
@@ -401,6 +404,20 @@ func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.Bu
 	}
 	s.team.Lock()
 	defer s.team.Unlock()
+	if testTarget != nil {
+		assignments, err := s.readAssignments(ctx)
+		if err != nil {
+			return stateUnavailable(ctx, "assignments", err)
+		}
+		if assignments.Target == nil || assignments.Target.ID != *testTarget ||
+			assignments.Merged || assignments.Dropped {
+			return &genhighbay.BuildTargetChanged{
+				Name: "target_changed", Message: "The build changed before the Tester was registered.",
+				Target: assignments.Target,
+			}
+		}
+		return s.setBuildTestWriter(ctx, testWriter)
+	}
 	existingBuilders := s.countSavedRole("builder")
 	keptBuilders := make(map[string]bool, len(builders))
 	if len(builders) > 1 || len(builders) == 1 && builders[0].slot > 0 || existingBuilders > 1 {
@@ -427,6 +444,12 @@ func (s *Server) RegisterBuildRoles(ctx context.Context, folders controlplane.Bu
 	if err := s.removeBuildersExcept(keptBuilders); err != nil {
 		return teamUnavailable(ctx, "remove_builders", "project_state")
 	}
+	return s.setBuildTestWriter(ctx, testWriter)
+}
+
+// setBuildTestWriter updates the Tester credential under the team operation
+// lock. The caller has validated the folder and selected its build target.
+func (s *Server) setBuildTestWriter(ctx context.Context, testWriter *agentRecord) error {
 	if testWriter != nil {
 		if _, err := s.registerAgent(teamName("test_writer", s.state.Record.ID), *testWriter); err != nil {
 			return teamUnavailable(ctx, "register_role", "project_state")

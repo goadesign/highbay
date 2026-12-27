@@ -766,7 +766,8 @@ export function BuildDetailPane({
         (latest.state === "failed" || latest.state === "not_completed") ? (
       <VerificationAttemptSummary
         attempt={latest}
-        label={latest.state === "not_completed"
+        label={latest.missing_required_test_count !== undefined
+          ? "Required tests are missing" : latest.state === "not_completed"
           ? `Verification did not finish · Run #${latest.number}`
           : `Run #${latest.number} failed`}
         tone="failed"
@@ -779,7 +780,10 @@ export function BuildDetailPane({
     ) : null}
     {!paused && phase === "verification_failed" ? (
       <p className="build-detail-note">
-        Highbay sends these failures to the Builders for repair.{waitingNote === undefined ? null : ` ${waitingNote}`}
+        {latest?.missing_required_test_count !== undefined
+          ? "Highbay keeps the checked service work. Verification needs tests for the missing agreed flows."
+          : "Highbay sends these failures to the Builders for repair."}
+        {waitingNote === undefined ? null : ` ${waitingNote}`}
         {waitingActions}
       </p>
     ) : null}

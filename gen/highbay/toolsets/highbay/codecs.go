@@ -23103,6 +23103,17 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("missing_required_test_count")},
+		JSONType:    "integer",
+		Description: "Number of required public Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure")},
 		JSONType:    "object",
 		Description: "The approved service or local dependency the person needs to address before retrying startup.",
@@ -23459,6 +23470,17 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder"), tools.FixedField("generation")},
 		JSONType:    "string",
 		Description: "Identity derived from the saved repair assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("missing_required_test_count")},
+		JSONType:    "integer",
+		Description: "Number of required public Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -42057,7 +42079,7 @@ var getVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run produced a verification report. Its verdict is report.passed.",
+		Description: "The run produced a verification report. An omitted Story test prevents approval even when the suite passed.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -42300,6 +42322,50 @@ var getVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("report"), tools.FixedField("scenarios"), tools.DynamicField{}, tools.FixedField("error")},
 		JSONType:    "string",
 		Description: "The repair scenario's environment error; empty for holdouts.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests")},
+		JSONType:    "array",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("story")},
+		JSONType:    "string",
+		Description: "Story that contains the finished flow.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Key of the finished flow in that Story.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -43238,7 +43304,7 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run produced a verification report. Its verdict is report.passed.",
+		Description: "The run produced a verification report. An omitted Story test prevents approval even when the suite passed.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -43481,6 +43547,50 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("report"), tools.FixedField("scenarios"), tools.DynamicField{}, tools.FixedField("error")},
 		JSONType:    "string",
 		Description: "The repair scenario's environment error; empty for holdouts.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests")},
+		JSONType:    "array",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("story")},
+		JSONType:    "string",
+		Description: "Story that contains the finished flow.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Key of the finished flow in that Story.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -57085,7 +57195,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run produced a verification report. Its verdict is report.passed.",
+		Description: "The run produced a verification report. An omitted Story test prevents approval even when the suite passed.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -57328,6 +57438,50 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("report"), tools.FixedField("scenarios"), tools.DynamicField{}, tools.FixedField("error")},
 		JSONType:    "string",
 		Description: "The repair scenario's environment error; empty for holdouts.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests")},
+		JSONType:    "array",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("story")},
+		JSONType:    "string",
+		Description: "Story that contains the finished flow.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Key of the finished flow in that Story.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -62459,7 +62613,7 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run produced a verification report. Its verdict is report.passed.",
+		Description: "The run produced a verification report. An omitted Story test prevents approval even when the suite passed.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -62702,6 +62856,50 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("report"), tools.FixedField("scenarios"), tools.DynamicField{}, tools.FixedField("error")},
 		JSONType:    "string",
 		Description: "The repair scenario's environment error; empty for holdouts.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests")},
+		JSONType:    "array",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("story")},
+		JSONType:    "string",
+		Description: "Story that contains the finished flow.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("missing_required_tests"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Key of the finished flow in that Story.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -83721,6 +83919,13 @@ func validateVerifyChangeResultVerificationCompletedTransportJSONValue(path stri
 			); err != nil {
 				return err
 			}
+		case "missing_required_tests":
+			if err := validateVerifyChangeResultVerificationCompletedTransportMissingRequiredTestsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.",
+			); err != nil {
+				return err
+			}
 		case "report":
 			if err := validateVerifyChangeResultBuilderVerificationReportTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -83738,8 +83943,77 @@ func validateVerifyChangeResultVerificationCompletedTransportJSONValue(path stri
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"environment",
+				"missing_required_tests",
 				"report",
 				"suite_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateVerifyChangeResultVerificationCompletedTransportMissingRequiredTestsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultVerificationCompletedTransportMissingRequiredTestsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateVerifyChangeResultMissingStoryTestTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateVerifyChangeResultMissingStoryTestTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultMissingStoryTestTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the finished flow in that Story.",
+			); err != nil {
+				return err
+			}
+		case "story":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Story that contains the finished flow.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flow_key",
+				"story",
 			})
 		}
 	}
@@ -94231,6 +94505,13 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "missing_required_test_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of required public Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.",
+			); err != nil {
+				return err
+			}
 		case "number":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -94278,6 +94559,7 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 				"accepted_at",
 				"failure_reasons",
 				"inputs_current",
+				"missing_required_test_count",
 				"number",
 				"progress",
 				"run_id",
@@ -104088,12 +104370,13 @@ func decodeBuildVerificationProgressTransportToBuildVerificationProgress(v *tool
 }
 func decodeVerificationAttemptTransportToVerificationAttempt(v *toolhttp.VerificationAttemptTransport) *VerificationAttempt {
 	res := &VerificationAttempt{
-		Number:        *v.Number,
-		TargetID:      BuildTargetID(*v.TargetID),
-		RunID:         *v.RunID,
-		State:         *v.State,
-		InputsCurrent: *v.InputsCurrent,
-		AcceptedAt:    *v.AcceptedAt,
+		Number:                   *v.Number,
+		TargetID:                 BuildTargetID(*v.TargetID),
+		MissingRequiredTestCount: v.MissingRequiredTestCount,
+		RunID:                    *v.RunID,
+		State:                    *v.State,
+		InputsCurrent:            *v.InputsCurrent,
+		AcceptedAt:               *v.AcceptedAt,
 	}
 	res.FailureReasons = make([]*VerificationFailure, len(v.FailureReasons))
 	for i, val := range v.FailureReasons {
@@ -105146,11 +105429,12 @@ func encodeBuildVerificationProgressToBuildVerificationProgressTransport(v *Buil
 }
 func encodeVerificationAttemptToVerificationAttemptTransport(v *VerificationAttempt) *toolhttp.VerificationAttemptTransport {
 	res := &toolhttp.VerificationAttemptTransport{
-		Number:        &v.Number,
-		RunID:         &v.RunID,
-		State:         &v.State,
-		InputsCurrent: &v.InputsCurrent,
-		AcceptedAt:    &v.AcceptedAt,
+		Number:                   &v.Number,
+		MissingRequiredTestCount: v.MissingRequiredTestCount,
+		RunID:                    &v.RunID,
+		State:                    &v.State,
+		InputsCurrent:            &v.InputsCurrent,
+		AcceptedAt:               &v.AcceptedAt,
 	}
 	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
@@ -107343,6 +107627,14 @@ func decodeVerificationCompletedTransportToVerificationCompleted(v *toolhttp.Ver
 		Environment: *v.Environment,
 	}
 	res.Report = decodeBuilderVerificationReportTransportToBuilderVerificationReport(v.Report)
+	res.MissingRequiredTests = make([]*MissingStoryTest, len(v.MissingRequiredTests))
+	for i, val := range v.MissingRequiredTests {
+		if val == nil {
+			res.MissingRequiredTests[i] = nil
+			continue
+		}
+		res.MissingRequiredTests[i] = decodeMissingStoryTestTransportToMissingStoryTest(val)
+	}
 
 	return res
 }
@@ -107403,6 +107695,14 @@ func decodeVerificationCheckTransportToVerificationCheck(v *toolhttp.Verificatio
 
 	return res
 }
+func decodeMissingStoryTestTransportToMissingStoryTest(v *toolhttp.MissingStoryTestTransport) *MissingStoryTest {
+	res := &MissingStoryTest{
+		Story:   *v.Story,
+		FlowKey: *v.FlowKey,
+	}
+
+	return res
+}
 func decodeVerificationNotCompletedTransportToVerificationNotCompleted(v *toolhttp.VerificationNotCompletedTransport) *VerificationNotCompleted {
 	res := &VerificationNotCompleted{
 		Kind:    *v.Kind,
@@ -107450,6 +107750,14 @@ func encodeVerificationCompletedToVerificationCompletedTransport(v *Verification
 		Environment: &v.Environment,
 	}
 	res.Report = encodeBuilderVerificationReportToBuilderVerificationReportTransport(v.Report)
+	res.MissingRequiredTests = make([]*toolhttp.MissingStoryTestTransport, len(v.MissingRequiredTests))
+	for i, val := range v.MissingRequiredTests {
+		if val == nil {
+			res.MissingRequiredTests[i] = nil
+			continue
+		}
+		res.MissingRequiredTests[i] = encodeMissingStoryTestToMissingStoryTestTransport(val)
+	}
 
 	return res
 }
@@ -107506,6 +107814,14 @@ func encodeVerificationCheckToVerificationCheckTransport(v *VerificationCheck) *
 		Name:       &v.Name,
 		Passed:     &v.Passed,
 		Diagnostic: v.Diagnostic,
+	}
+
+	return res
+}
+func encodeMissingStoryTestToMissingStoryTestTransport(v *MissingStoryTest) *toolhttp.MissingStoryTestTransport {
+	res := &toolhttp.MissingStoryTestTransport{
+		Story:   &v.Story,
+		FlowKey: &v.FlowKey,
 	}
 
 	return res
