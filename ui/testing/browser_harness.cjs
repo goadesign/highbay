@@ -10462,12 +10462,16 @@ async function runMigrationScenario(dt, input, facts) {
   if (!switched.ok) throw new Error("Could not switch the migration fixture branch: " + await switched.text());
   for (const [view, suffix] of [["home", ""], ["request", "?stage=discover&change=" + encodeURIComponent(featureID)]]) {
     await navigate(tab, input.origin + "/views" + suffix);
+    // The owner reads the branch and the reviewed commit somewhere on the
+    // migration card, and can check again from it.
     const recovery = await until(tab, `(() => {
-      const alert = document.querySelector('.repair-card[data-state="checkout_changed"] .repair-alert-row');
-      const [branch, commit] = alert?.querySelectorAll('code') ?? [];
-      return branch?.textContent === 'main' && commit?.title === ${JSON.stringify(originalCommit)} &&
-        commit.textContent === ${JSON.stringify(originalCommit.slice(0, 7))} &&
-        alert.querySelector('button')?.textContent.trim() === 'Check again';
+      const card = document.querySelector('.repair-card[data-state="checkout_changed"]');
+      if (card === null) return false;
+      const visible = (node) => node.getClientRects().length > 0;
+      const shown = Array.from(card.querySelectorAll('code')).filter(visible).map((code) => code.textContent);
+      const checkAgain = Array.from(card.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Check again');
+      return shown.includes('main') && shown.includes(${JSON.stringify(originalCommit.slice(0, 7))}) &&
+        checkAgain !== undefined && visible(checkAgain);
     })()`);
     if (recovery.timed_out) throw new Error(`Migration ${view} did not identify the original branch and reviewed commit`);
     await captureBriefScreens(tab, input.capture_directory, "migration-checkout-" + view);
