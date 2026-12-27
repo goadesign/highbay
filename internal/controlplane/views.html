@@ -2138,8 +2138,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: 0 1 auto;
     display: flex;
     flex-direction: column;
-    --dock-default-height: min(300px, 60cqb);
-    --dock-maximum: min(75cqb, calc(100cqb - 48px) );
+    --dock-maximum: min(75dvh, calc(100cqb - 48px) );
     --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
     block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
     min-block-size: 0;
@@ -2500,10 +2499,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       max-block-size: 100cqb;
     }
     .ui-dock[data-tab=channel] {
-      --dock-default-height: round(down, 72cqb, 1px);
+      --dock-default-height: round(down, 72dvh, 1px);
     }
     .ui-dock[data-state=open][data-tab=activity]:not([data-terminal], [data-dragging]) {
-      block-size: var(--dock-opening-height, var(--dock-preferred-height, 72cqb));
+      block-size: var(--dock-opening-height, var(--dock-preferred-height, round(down, 72dvh, 1px)));
       border-start-start-radius: var(--r-lg);
       border-start-end-radius: var(--r-lg);
     }

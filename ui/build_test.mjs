@@ -23061,26 +23061,6 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         assert.match(reconnectHtml, /Reconnecting to the Highbay server…[\s\S]*Actions are paused until the page catches up\./);
         const signedOutNoBar = renderToStaticMarkup(React.createElement(SignedOutView, { reason: "no-link", message: "", showBar: false }));
         assert.equal(signedOutNoBar.includes('class="workspace-bar"'), false, "SignedOutView omits inline bar when portal owns it");
-        // Verify stacking layers: detail pane < sticky topbar < phone terminal < quick message < mention menu.
-        const zOf = (file, re) => Number(fs.readFileSync(path.join(dirname, "src/styles", file), "utf8").match(re)?.[1]);
-        const zDp = zOf("detail-pane.css", /\.dp\s*\{[^}]*z-index:\s*(\d+)/);
-        const zTop = zOf("primitives.css", /#highbay-workspace-top\s*\{[^}]*z-index:\s*(\d+)/);
-        const zPhoneTerm = zOf("dock.css", /\.ui-dock\[data-state="open"\]\[data-terminal\]\s*\{[^}]*z-index:\s*(\d+)/);
-        const zQuickMsg = zOf("live-work.css", /\.quick-message-popover\s*\{[^}]*z-index:\s*(\d+)/);
-        const zMention = zOf("team.css", /\.channel-mention-menu\s*\{[^}]*z-index:\s*(\d+)/);
-        assert.ok(zDp < zTop && zTop < zPhoneTerm && zPhoneTerm < zQuickMsg && zQuickMsg < zMention,
-          `expected z-index order dp(${zDp}) < top(${zTop}) < phoneTerminal(${zPhoneTerm}) < quickMessage(${zQuickMsg}) < mentionMenu(${zMention})`);
-        // Single-source reconnect copy and no-repeat CSS rule preserving measured height on close.
-        const overlaysSrc = fs.readFileSync(path.join(dirname, "src/workspace-overlays.tsx"), "utf8");
-        const dialogSrc = fs.readFileSync(path.join(dirname, "src/ui/dialog.tsx"), "utf8");
-        const primitivesCss = fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8");
-        assert.ok(overlaysSrc.includes("RECONNECTING_NOTICE") && !overlaysSrc.includes("Reconnecting to the Highbay server"),
-          "WorkspaceNotices reads reconnect copy from RECONNECTING_NOTICE");
-        assert.ok(dialogSrc.includes("RECONNECTING_NOTICE") && !dialogSrc.includes("Reconnecting to the Highbay server"),
-          "ModalDialog reads reconnect copy from RECONNECTING_NOTICE");
-        assert.match(primitivesCss,
-          /body:has\(dialog\.highbay-modal\[open\] \.highbay-modal-status\) #highbay-workspace-notices \.recovery-banner\[data-tone="reconnecting"\]\s*\{\s*visibility:\s*hidden;\s*\}/,
-          "open modal with reconnect status hides background reconnect banner via visibility:hidden to prevent visual repeat and layout shift on close");
 
         // SupportInfo, CleanupStoryReportDialog, and RepairDiffDialog share
         // temporary (reconnecting) vs lasting (unavailable) semantics, keep

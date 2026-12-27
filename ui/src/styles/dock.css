@@ -15,10 +15,10 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  /* Size the dock's limits from the workspace container below the sticky top
-     region, preserving the 48px stage floor. */
-  --dock-default-height: min(300px, 60cqb);
-  --dock-maximum: min(75cqb, calc(100cqb - 48px));
+  /* Keep the screen-based preferred sizes from tokens.css (60dvh / 75dvh)
+     while bounding the maximum against the workspace container below the
+     sticky top region, preserving the 48px stage floor. */
+  --dock-maximum: min(75dvh, calc(100cqb - 48px));
   /* Every tab and a terminal share one normal height: the default, or the
      height Project channel needs below the stage (dock.tsx) when that is
      taller, so switching tabs never moves the panel. */
@@ -456,10 +456,10 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
     max-block-size: 100cqb;
   }
 
-  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72cqb, 1px); }
+  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
-    block-size: var(--dock-opening-height, var(--dock-preferred-height, 72cqb));
+    block-size: var(--dock-opening-height, var(--dock-preferred-height, round(down, 72dvh, 1px)));
     border-start-start-radius: var(--r-lg);
     border-start-end-radius: var(--r-lg);
   }
