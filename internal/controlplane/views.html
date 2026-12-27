@@ -122526,8 +122526,8 @@ onFocusEscape
 }) {
 let hostRef = (0, import_react33.useRef)(null), termRef = (0, import_react33.useRef)(null), copyField = (0, import_react33.useRef)(null), copyHelpId = (0, import_react33.useId)(), escapeHelpId = (0, import_react33.useId)(), followLiveRef = (0, import_react33.useRef)(!0), autoFocusRef = (0, import_react33.useRef)(autoFocus), onConsumeAutoFocusRef = (0, import_react33.useRef)(onConsumeAutoFocus), onCreateTicketRef = (0, import_react33.useRef)(onCreateTicket), onFocusEscapeRef = (0, import_react33.useRef)(onFocusEscape);
 autoFocusRef.current = autoFocus, onConsumeAutoFocusRef.current = onConsumeAutoFocus, onCreateTicketRef.current = onCreateTicket, onFocusEscapeRef.current = onFocusEscape;
-let reload = (0, import_react33.useContext)(WorkspaceReloadContext), requiresReloadRef = (0, import_react33.useRef)(reload !== void 0);
-requiresReloadRef.current = reload !== void 0;
+let requiresReload = (0, import_react33.useContext)(WorkspaceReloadContext) !== void 0, requiresReloadRef = (0, import_react33.useRef)(requiresReload);
+requiresReloadRef.current = requiresReload;
 let [status, setStatus] = (0, import_react33.useState)("connecting"), [connectError, setConnectError] = (0, import_react33.useState)(null), [closedDetails, setClosedDetails] = (0, import_react33.useState)(null), [scrolledUp, setScrolledUp] = (0, import_react33.useState)(!1), [reconnectNonce, setReconnectNonce] = (0, import_react33.useState)(0), [copyRecovery, setCopyRecovery] = (0, import_react33.useState)(), hasTerminal = roleState?.has_terminal ?? !1, hadTerminalRef = (0, import_react33.useRef)(hasTerminal), isManaged = roleState?.terminal_managed ?? !1, isReadOnly = hasTerminal && !isManaged, needsInput = hasTerminal && isManaged && roleState !== void 0 && roleNeedsUserInput(roleState, roleAttention), chip = describeRoleChip(roleState, role, changes, roleAttention), pulseWorking = !disabled && isManaged && working;
 (0, import_react33.useEffect)(() => {
 copyRecovery !== void 0 && copyField.current?.focus({ preventScroll: !0 });
@@ -122798,10 +122798,11 @@ children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { children: [
 ] })
 }
 ) : null,
-reload !== void 0 && status !== "connected" && status !== "connecting" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "highbay-terminal-notice", "data-tone": "warning", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: status === "reload" ? "Reload this page to connect to this terminal." : "".concat(disconnectedMessage ?? "Terminal connection lost.", " Reload this page to reconnect.") }),
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { id: "highbay-terminal-reload-" + role, variant: "secondary", onClick: reload.run, children: "Reload" })
-] }) : disconnectedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
+requiresReload && status !== "connected" && status !== "connecting" ? (
+// The page's own Reload stays reachable beside this pane, so the pane
+// only says what Reload does for this connection.
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "highbay-terminal-notice", "data-tone": "warning", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: status === "reload" ? "Not connected yet. Reload connects this terminal." : "".concat(disconnectedMessage ?? "Terminal connection lost.", " Reload reconnects this terminal.") }) })
+) : disconnectedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 "div",
 {
 className: "highbay-terminal-notice",

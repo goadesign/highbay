@@ -188,9 +188,9 @@ export function TerminalPane({
   onFocusEscapeRef.current = onFocusEscape;
   // A connection reads the reload need when it starts, so a build change never
   // closes a socket that is already open.
-  const reload = useContext(WorkspaceReloadContext);
-  const requiresReloadRef = useRef(reload !== undefined);
-  requiresReloadRef.current = reload !== undefined;
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const requiresReloadRef = useRef(requiresReload);
+  requiresReloadRef.current = requiresReload;
 
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [connectError, setConnectError] = useState<string | null>(null);
@@ -705,11 +705,12 @@ export function TerminalPane({
         </div>
       ) : null}
 
-      {reload !== undefined && status !== "connected" && status !== "connecting" ? (
+      {requiresReload && status !== "connected" && status !== "connecting" ? (
+        // The page's own Reload stays reachable beside this pane, so the pane
+        // only says what Reload does for this connection.
         <div className="highbay-terminal-notice" data-tone="warning" role="status">
-          <span>{status === "reload" ? "Reload this page to connect to this terminal."
-            : `${disconnectedMessage ?? "Terminal connection lost."} Reload this page to reconnect.`}</span>
-          <Button id={"highbay-terminal-reload-" + role} variant="secondary" onClick={reload.run}>Reload</Button>
+          <span>{status === "reload" ? "Not connected yet. Reload connects this terminal."
+            : `${disconnectedMessage ?? "Terminal connection lost."} Reload reconnects this terminal.`}</span>
         </div>
       ) : disconnectedMessage !== null ? (
         <div
