@@ -1462,8 +1462,11 @@ sibling.win.location.hash = "link=" + input.link + "-upload";
 await until(() => sibling.sent("GET", "/workspace/overview").slice(reads).some((read) => read.status === 200) &&
   sibling.sent("GET", pending).every((read) => read.status === 200), "the replacement session did not refresh");
 await control(origin, "release", { key: upload });
-await until(() => sibling.text("main h1") === "Your request" || sibling.$("[data-brief-form] button[type=submit]")?.disabled === false,
-  "the upload never settled");
+// The accepted upload opens the saved request. An upload the server refused
+// has its answer recorded, so the checks below name that answer at once.
+await until(() => sibling.text("main h1") === "Your request" ||
+  sibling.sent("POST", "/changes/briefs").some((write) => write.status !== undefined && write.status !== 201),
+  "the accepted upload did not open the saved request");
 expect(sibling.sent("POST", "/changes/briefs").length === 1 && sibling.sent("POST", "/changes/briefs")[0].status === 201,
   "the server did not accept exactly one upload");
 expect(sibling.text("main h1") === "Your request" && sibling.text(".brief-original").includes("arrival.txt") && !sibling.beforeUnload(),
