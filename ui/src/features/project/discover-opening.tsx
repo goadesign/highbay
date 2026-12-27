@@ -32,7 +32,7 @@ export function ExistingRepositoryOpening({
   discoverIntent?: DiscoverIntent;
   onClearDiscoverIntent?: () => void;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
-  renderReadiness?: (importEvidence?: React.ReactNode) => React.ReactNode;
+  renderReadiness?: (importEvidence?: React.ReactNode, omitBaseline?: boolean) => React.ReactNode;
   recoveryOffered: boolean;
 }) {
   const viewKey = draftKey(scope, "discover-goal");
@@ -137,11 +137,11 @@ export function ExistingRepositoryOpening({
   const compare = <LinkButton variant="text" onClick={(event) => setComparison(event.currentTarget)}>Compare layouts</LinkButton>;
   const featureLabel = review === undefined ? "Request a change" : "Keep and describe a change";
   const migrationLabel = review !== undefined ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path";
-  const startLabel = review !== undefined ? "Start planning import fixes" : plain ? "Start planning the Goa design" : "Start migration";
-  const featureDetail = review !== undefined ? "Keep the reviewed imports in place and start a feature or fix."
+  const startLabel = review !== undefined ? "Start planning boundary fixes" : plain ? "Start planning the Goa design" : "Start migration";
+  const featureDetail = review !== undefined ? "Keep the reviewed exceptions in place and start a feature or fix."
     : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first."
       : "Describe a feature or fix. Include the layout move with it, or migrate first.";
-  const migrationDetail = review !== undefined ? "Review a separate plan to fix the existing imports."
+  const migrationDetail = review !== undefined ? "Review scope for a separate migration to resolve the boundary exceptions. Nothing starts yet."
     : plain ? "Review a Goa design for an existing Go program or a new service. Nothing changes yet."
       : "Review file moves on their own, without a feature request. Nothing changes yet.";
 
@@ -160,13 +160,13 @@ export function ExistingRepositoryOpening({
       ) : null}
       {staleImportIntent && review === undefined ? (
         <p className="discover-goals-note" role="status">
-          There is no pending service import review on{" "}
+          There is no pending service boundary review on{" "}
           {commit === undefined ? "this checkout" : <>commit <code title={commit}>{shortCommit(commit)}</code></>}.
         </p>
       ) : null}
       {view === "start" ? (
         <section className="discover-choices" aria-label="Choose how to start">
-          <h1 tabIndex={-1} data-check-destination={review !== undefined ? "" : undefined}>{review === undefined ? layoutHeading : "Review existing imports"}</h1>
+          <h1 tabIndex={-1} data-check-destination={review !== undefined ? "" : undefined}>{review === undefined ? layoutHeading : "Review service boundary exceptions"}</h1>
           {review === undefined ? (
             <p className="discover-finding">
               {plain ? "Highbay uses a Goa design to generate API code."
@@ -175,7 +175,9 @@ export function ExistingRepositoryOpening({
               {" "}{compare}
             </p>
           ) : (
-            <p className="discover-finding">Highbay found {review.findings.total} {review.findings.total === 1 ? "import" : "imports"} across service boundaries.</p>
+            <p className="discover-finding">
+              Highbay found {review.findings.total} {review.findings.total === 1 ? "service boundary exception" : "service boundary exceptions"}.
+            </p>
           )}
           <div className="discover-goals">
             {canOfferMigration ? <Button ref={migrationButton} variant="secondary" onClick={() => show("migration")}>
@@ -191,27 +193,45 @@ export function ExistingRepositoryOpening({
         </section>
       ) : view === "feature" ? renderComposer(review?.baseline.op_id) : (
         <section>
-          <h1 tabIndex={-1}>{review === undefined ? migrationLabel : "Plan service import fixes"}</h1>
+          <h1 tabIndex={-1}>{review === undefined ? migrationLabel : "Plan service boundary fixes"}</h1>
           <div className="discover-preview">
-            {serviceChoice ? <ServiceChoiceSection mainPackages={repository.main_packages} value={service}
-              disabled={disabled || action.pending !== null} requireSelection={serviceRequired} onChange={setService} /> : null}
-            <dl>
-              <div>
-                <dt>{review !== undefined ? "Review boundary fixes on their own"
-                  : plain ? "Review the Goa design on its own" : "Review layout changes on their own"}</dt>
-                <dd>{review !== undefined ? "Highbay plans how each affected service can replace imports that cross service boundaries while preserving existing behavior."
-                  : plain ? "Highbay drafts a Goa design for the program you adopt or the new service you choose."
-                    : <>Highbay plans how to move each service’s Goa design beside its code in <code>services/&lt;service&gt;/design/</code>.</>}</dd>
-              </div>
-              <div>
-                <dt>What starts</dt>
-                <dd>{ownerStep !== undefined
-                  ? `Highbay saves the migration. Planning waits until you ${ownerStep}.`
-                  : baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
-                  : <>Highbay waits for passing repository checks on commit <code>{shortCommit(commit)}</code>.</>}
-                  {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.</dd>
-              </div>
-            </dl>
+            {review === undefined ? (
+              <>
+                {serviceChoice ? <ServiceChoiceSection mainPackages={repository.main_packages} value={service}
+                  disabled={disabled || action.pending !== null} requireSelection={serviceRequired} onChange={setService} /> : null}
+                <dl>
+                  <div>
+                    <dt>{plain ? "Review the Goa design on its own" : "Review layout changes on their own"}</dt>
+                    <dd>{plain ? "Highbay drafts a Goa design for the program you adopt or the new service you choose."
+                      : <>Highbay plans how to move each service’s Goa design beside its code in <code>services/&lt;service&gt;/design/</code>.</>}</dd>
+                  </div>
+                  <div>
+                    <dt>What starts</dt>
+                    <dd>{ownerStep !== undefined
+                      ? `Highbay saves the migration. Planning waits until you ${ownerStep}.`
+                      : baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
+                      : <>Highbay waits for passing repository checks on commit <code>{shortCommit(commit)}</code>.</>}
+                      {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.</dd>
+                  </div>
+                </dl>
+              </>
+            ) : (
+              <>
+                <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading omitCommit
+                  disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
+                  onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
+                <div className="discover-preview-scope">
+                  {serviceChoice ? <ServiceChoiceSection mainPackages={repository.main_packages} value={service}
+                    disabled={disabled || action.pending !== null} requireSelection={serviceRequired} onChange={setService} /> : null}
+                  <p>
+                    {ownerStep !== undefined
+                      ? `Highbay saves the migration and waits to plan until you ${ownerStep}.`
+                      : `Highbay plans how each affected service can resolve ${review.findings.total === 1 ? "this boundary exception" : "these boundary exceptions"} while preserving existing behavior.`}
+                    {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.
+                  </p>
+                </div>
+              </>
+            )}
             {action.error === null ? null : <p className="workspace-error" role="alert">{action.error}</p>}
             {branch === undefined ? <p>Switch to a local Git branch to start migration.</p> : null}
             <div className="discover-preview-start">
@@ -222,11 +242,14 @@ export function ExistingRepositoryOpening({
           </div>
         </section>
       )}
-      {renderReadiness?.((view === "start" || view === "migration") && review !== undefined ? (
-        <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading
-          disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
-          onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
-      ) : undefined)}
+      {renderReadiness?.(
+        view === "start" && review !== undefined ? (
+          <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading omitCommit
+            disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
+            onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
+        ) : undefined,
+        view === "migration" && review !== undefined,
+      )}
       {comparison === undefined ? null : (
         <DetailPane place="side" title="Compare layouts" returnTo="Discover" returnFocusTo={comparison} onClose={() => setComparison(undefined)}>
           <div className="discover-comparison">

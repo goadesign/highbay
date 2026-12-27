@@ -10,7 +10,8 @@ import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
   adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
-  currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
+  currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository,
+  firstUseBuildAdmitted, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers,
   repositorySetupHeading, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
@@ -43,6 +44,7 @@ import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/correctio
 export interface AdoptionCardsOptions {
   discoverOpening?: boolean;
   importReviewEvidence?: React.ReactNode;
+  omitBaseline?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
@@ -107,8 +109,8 @@ export function projectDiscoverEntry({
       discoverIntent={discoverIntent} onClearDiscoverIntent={onClearDiscoverIntent}
       renderComposer={composer}
       recoveryOffered={checkRecoveryOffered(workspace)}
-      renderReadiness={review === undefined ? undefined : (importReviewEvidence) =>
-        renderAdoptionPanel({ ...options, importReviewEvidence })} />
+      renderReadiness={review === undefined ? undefined : (importReviewEvidence, omitBaseline) =>
+        renderAdoptionPanel({ ...options, importReviewEvidence, omitBaseline })} />
   ) : showComposer ? composer() : migration !== undefined && featureID === undefined && hasUnsavedRequest
     ? <UnsentFeatureDraft>{composer()}</UnsentFeatureDraft> : null;
   return { entry, adoptionFirst, adoptionPanel: review === undefined ? renderAdoptionPanel(options) : null };
@@ -436,6 +438,7 @@ export function WorkspaceAdoptionCards({
             adoption.state.baselinePreview?.opID === checkAdoption.baseline.op_id
             ? adoption.state.baselinePreview.list : undefined}
           importReviewEvidence={importReviewEvidence}
+          omitBaseline={options?.omitBaseline}
           showBoundaryReviewBadge={migration === undefined}
           hideServiceNotice={recoveryOnly || options?.hideServiceNotice}
           strategyChoiceShown={!recoveryOnly && options?.strategyChoiceShown}
@@ -687,7 +690,7 @@ export function WorkspaceBriefStage({
       ) : undefined}
       importReview={review === undefined ? undefined : (
         <ServiceBoundaryReview review={review} disabled={disabled || start === "held" || needNewService}
-          starting={start === "starting"} continuingRequest={continuingReview} omitHeading
+          starting={start === "starting"} continuingRequest={continuingReview} omitHeading leadInspect
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)} onOpenFiles={adoption.openAffectedFiles}
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(
@@ -790,7 +793,8 @@ export interface WorkspaceProposalCommitStartProps {
 }
 
 // WorkspaceProposalCommitStart orients the owner when a proposal or agreed
-// design is based on a different commit than the current checkout, keeping
+// design is based on a different commit than the current checkout, or when
+// first-use project checks on the current checkout still hold building, keeping
 // which commit is in view visible across Start and refresh, and offering Start
 // or Work's actual next setup step without replacing the shown revision or
 // stacking a second warning Alert.
@@ -805,7 +809,10 @@ export function WorkspaceProposalCommitStart({
   const canStart = brief.action === "start";
   const designCommit = snapshot.repository_document_commit;
   const differentCommit = designCommit !== undefined && designCommit !== currentCommit;
-  if (!canStart && !differentCommit) return null;
+  const setupStep = canStart || designCommit === undefined || firstUseBuildAdmitted(workspaceAdoption)
+    ? undefined
+    : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
+  if (!canStart && !differentCommit && setupStep === undefined) return null;
 
   const subjectKind: "proposal" | "confirmed" = isConfirmed ? "confirmed" : "proposal";
   const preservedSubject = isConfirmed ? "agreed design" : "proposal";
@@ -814,31 +821,25 @@ export function WorkspaceProposalCommitStart({
   const review = canStart && workspaceAdoption.next_action === "review_service_imports"
     ? currentServiceImports(workspaceAdoption) : undefined;
   const heading = differentCommit
-    ? isConfirmed
-      ? "This agreed design is based on a different commit."
-      : "This proposal is based on a different commit."
+    ? <>This {preservedSubject} is based on commit <code title={designCommit}>{designShort}</code></>
     : review !== undefined
-      ? "Service boundary exceptions"
+      ? "Review service boundary exceptions"
       : workspaceAdoption.next_action === "retry_design_dependencies"
         ? "Dependency check failed"
         : workspaceAdoption.next_action === "retry_service_imports"
           ? "Service boundary check failed"
           : workspaceAdoption.next_action === "send_request"
             ? "Current checkout"
-            : "Project checks for this checkout";
-  const setupStep = canStart ||
-    workspaceAdoption.next_action === "send_request" ||
-    workspaceAdoption.next_action === "write_request"
-    ? undefined
-    : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
+            : <>Project checks for commit <code title={currentCommit}>{currentShort}</code></>;
 
   if (!canStart && setupStep !== undefined) {
     return (
       <div className="brief-delivery">
         <strong>{heading}</strong>
         <p>
-          Highbay keeps this {preservedSubject} from commit{" "}
-          <code title={designCommit}>{designShort}</code>. Next in Work: {setupStep}.
+          {differentCommit
+            ? <>Current checkout <code title={currentCommit}>{currentShort}</code>: Next in Work: {setupStep}. This {preservedSubject} stays unchanged.</>
+            : <>Next in Work: {setupStep}.</>}
         </p>
         <div className="workspace-actions">
           <WorkspaceLink variant={leadAction ? "primary" : "accent"} address={{ kind: "project" }} onNavigate={onNavigate}>
@@ -862,7 +863,7 @@ export function WorkspaceProposalCommitStart({
               : brief.delivery?.state === "retry"
                 ? <>Highbay could not confirm permission for commit <code title={currentCommit}>{currentShort}</code>. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code>.</>
                 : <>The Architect can use commit <code title={currentCommit}>{currentShort}</code> for pending work. This view still shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code>.</>
-            : <>This view shows the {preservedSubject} from commit <code title={designCommit}>{designShort}</code> while the repository is on another checkout.</>}
+            : <>The repository is currently on commit <code title={currentCommit}>{currentShort}</code>.</>}
         </p>
       </div>
     );
@@ -899,32 +900,32 @@ export function WorkspaceProposalCommitStart({
   const missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" &&
     !packages.includes(brief.delivery.service.value.package_dir)
     ? brief.delivery.service.value.package_dir : undefined;
+  const reviewStatusLine = review === undefined ? undefined : (
+    <>
+      {differentCommit ? "Current checkout " : "Commit "}
+      <code title={currentCommit}>{currentShort}</code>: tests passed.{" "}
+      {review.findings.migration.type === "available"
+        ? `Either choice below leaves this ${preservedSubject} unchanged.`
+        : `Keeping ${review.findings.total === 1 ? "this exception" : "these exceptions"} leaves this ${preservedSubject} unchanged.`}
+    </>
+  );
 
   return (
     <div className="brief-delivery">
       <strong>{heading}</strong>
-      <p>
-        {differentCommit ? (
-          <>
-            This view shows the {preservedSubject} from commit{" "}
-            <code title={designCommit}>{designShort}</code>.{" "}
-          </>
-        ) : null}
-        {review !== undefined ? (
-          <>
-            Confirming exceptions keeps this {preservedSubject} unchanged and lets the Architect use commit{" "}
-            <code title={currentCommit}>{currentShort}</code> for pending work.
-          </>
-        ) : checksAlreadyPassed ? (
-          <>
-            Checks on commit <code title={currentCommit}>{currentShort}</code> passed. Allowing it lets the Architect use this commit for pending work while keeping this {preservedSubject} unchanged.
-          </>
-        ) : (
-          <>
-            This runs project code locally on commit <code title={currentCommit}>{currentShort}</code> and lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
-          </>
-        )}
-      </p>
+      {review !== undefined ? null : (
+        <p>
+          {checksAlreadyPassed ? (
+            <>
+              Checks on commit <code title={currentCommit}>{currentShort}</code> passed. Allowing it lets the Architect use this commit for pending work while keeping this {preservedSubject} unchanged.
+            </>
+          ) : (
+            <>
+              This runs project code locally on commit <code title={currentCommit}>{currentShort}</code> and lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
+            </>
+          )}
+        </p>
+      )}
       {!showServiceChoice && brief.delivery?.service !== undefined ? (
         <p>The current checkout has a serving entry point, so the earlier service choice no longer applies.</p>
       ) : null}
@@ -948,7 +949,8 @@ export function WorkspaceProposalCommitStart({
           continuingRequest
           subjectKind={subjectKind}
           omitHeading
-          secondary={!leadAction}
+          statusLine={reviewStatusLine}
+          leadInspect={leadAction}
           disabled={disabled || start === "held" || needServiceChoice}
           starting={start === "starting"}
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)}

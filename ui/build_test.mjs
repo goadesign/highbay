@@ -466,6 +466,11 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
   assert.equal(calls.at(-1).payload.progress, "save");
   assert.equal(calls.at(-1).payload.strategy, "migrate_first");
+  // Rebuilding the controller from storage after a lost 503 reply (as across a
+  // reload or upgrade) restores attempted=true and checks the saved submission
+  // via recover_brief_submission instead of resending start_repository_brief.
+  controller = module.exports.createBriefController(host);
+  assert.equal(controller.state.draft.attempted, true, "reload restores attempted flag from storage after 503");
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, false);
   assert.equal(composer().disabled, false, "a submission whose answer was lost can still be checked");
   assert.equal(composer().submitHint, undefined);
@@ -6735,19 +6740,19 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /Keep and start design/);
   assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Design my change/);
   // The saved request moves beside the review, so the page leads with why
-  // design waits, then the affected files and each choice with its effect, and
-  // only then the check output and example files. The page heading names the
-  // review, so the card doesn't.
+  // design waits, then the example files and inspection actions, and then each
+  // choice with its effect. The page heading names the review, so the card
+  // doesn't.
   const reviewLead = reviewHtml.slice(0, reviewHtml.indexOf("<aside"));
   assert.match(reviewHtml, /^<main class="workspace-main" data-layout="split"/);
-  assert.match(reviewLead, /<h1 tabindex="-1" data-check-destination="">Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/span><\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first<\/span><\/button><p>Review a separate migration first\. Your request waits until it merges\.<\/p>[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
+  assert.match(reviewLead, /<h1 tabindex="-1" data-check-destination="">Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*services\/orders\/service\.go[\s\S]*Review affected files[\s\S]*View check output[\s\S]*Keep and start design<\/span><\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first<\/span><\/button><p>Review a separate migration first\. Your request waits until it merges\.<\/p>/);
   assert.doesNotMatch(reviewLead, /Add refund alerts|<strong>Service boundary exceptions<\/strong>/);
-  // The count names the same items the choices keep: exceptions.
-  assert.match(reviewLead, />2 exceptions in commit /);
+  // The badge names the same items the choices keep: exceptions.
+  assert.match(reviewLead, />2 service boundary exceptions</);
   const oneException = renderToStaticMarkup(WorkspaceBriefStage({ ...pending, workspaceAdoption: {
     ...reviewAdoption, service_imports: { ...reviewAdoption.service_imports, total: 1 },
   } }));
-  assert.match(oneException, />1 exception in commit /);
+  assert.match(oneException, />1 service boundary exception</);
   assert.match(reviewHtml.slice(reviewLead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
@@ -7746,9 +7751,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(incompleteCleanupHtml.includes("Story verification did not pass") && incompleteCleanupHtml.includes(">Did not pass<"),
     "incomplete report uses honest Did not pass summary rather than red Failed");
 
-  // First-use proposal rows, Proposal Overview commit-change Start, post-merge
-  // scope recheck, scoped migration recovery, established standalone migration
-  // copy/Stop, and established Current design dependency repair.
+  // Shared immutable fixtures for first-use proposal rows, Proposal Overview
+  // commit-change Start, post-merge scope recheck, scoped migration recovery,
+  // established standalone migration Stop, and established dependency repair.
   const firstUseOnMigration = {
     repository: {
       class: "goa_golden_path", source: "committed_tree", dirty: false,
@@ -7960,8 +7965,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       });
       const html = renderToStaticMarkup(el);
       assert.match(html, expectedCopy, label);
-      assert.match(html, /This proposal is based on a different commit\./,
-        `${label}: different-commit heading`);
+      assert.match(html, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`),
+        `${label}: neutral commit-basis heading and shown commit`);
       assert.doesNotMatch(html, /Start update for current code|authorized for checks|changed since|was reviewed|role="alert"|ui-alert|Agreeing builds|before design|Design waits/,
         `${label}: no draft promise, authorized-for-checks phrasing, duplicate alert, or build promise`);
       const btn = findButton(el, expectedButton);
@@ -7987,13 +7992,13 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         "proposal after Start on current checkout (sent)",
         draftedSnapshot,
         startedOnCurrentBrief,
-        new RegExp(`This proposal is based on a different commit\\.[\\s\\S]*The Architect can use commit <code title="${migrationCommit}">${migrationShort}<\\/code> for pending work\\. This view still shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code>\\.`),
+        new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>[\\s\\S]*The Architect can use commit <code title="${migrationCommit}">${migrationShort}<\\/code> for pending work\\. This view still shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code>\\.`),
       ],
       [
         "agreed design after Start on current checkout (sent)",
         agreedSnapshot,
         startedOnCurrentBrief,
-        new RegExp(`This agreed design is based on a different commit\\.[\\s\\S]*The Architect can use commit <code title="${migrationCommit}">${migrationShort}<\\/code> for pending work\\. This view still shows the agreed design from commit <code title="${startCommit}">${startShort}<\\/code>\\.`),
+        new RegExp(`This agreed design is based on commit <code title="${startCommit}">${startShort}<\\/code>[\\s\\S]*The Architect can use commit <code title="${migrationCommit}">${migrationShort}<\\/code> for pending work\\. This view still shows the agreed design from commit <code title="${startCommit}">${startShort}<\\/code>\\.`),
       ],
       [
         "proposal while Start notice is sending",
@@ -8011,7 +8016,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         "proposal on different commit without active Start",
         draftedSnapshot,
         { ...movedProposalBrief, action: "none" },
-        new RegExp(`This proposal is based on a different commit\\.[\\s\\S]*This view shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code> while the repository is on another checkout\\.`),
+        new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>[\\s\\S]*The repository is currently on commit <code title="${migrationCommit}">${migrationShort}<\\/code>\\.`),
       ],
     ]) {
       const html = renderToStaticMarkup(commitStartElement({ brief: briefState, snapshot: snap }));
@@ -8022,8 +8027,20 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.equal(commitStartElement({
       brief: startedOnCurrentBrief,
       snapshot: { ...draftedSnapshot, repository_document_commit: migrationCommit },
-      workspaceAdoption: { ...firstUseOnMigration, next_action: "fix_tests" },
-    }), null, "matching repository_document_commit emits no notice when action=none");
+      workspaceAdoption: { ...firstUseOnMigration, next_action: "send_request" },
+    }), null, "matching repository_document_commit emits no notice when first-use checks admit building and action=none");
+    const sameCommitBlockedHtml = renderToStaticMarkup(commitStartElement({
+      brief: startedOnCurrentBrief,
+      snapshot: { ...draftedSnapshot, repository_document_commit: migrationCommit },
+      workspaceAdoption: {
+        ...firstUseOnMigration, next_action: "fix_tests",
+        baseline: { op_id: "op-fail", commit: migrationCommit, state: "tests_failed", failed_count: 1 },
+      },
+      leadAction: true,
+    }));
+    assert.match(sameCommitBlockedHtml,
+      new RegExp(`Project checks for commit <code title="${migrationCommit}">${migrationShort}<\\/code>[\\s\\S]*Next in Work: Existing tests failed\\.[\\s\\S]*Open in Work`),
+      "matching repository_document_commit links to Work when first-use checks still hold building");
   });
 
   await t.test("different-commit orientation reuses Work setup labels and links through to Work's real action", () => {
@@ -8084,7 +8101,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       });
       const html = renderToStaticMarkup(el);
       assert.match(html, expectedStep, `${label}: reuses Work's exact step label`);
-      assert.match(html, /is based on a different commit\./,
+      assert.match(html, new RegExp(`is based on commit <code title="${startCommit}">${startShort}<\\/code>`),
         `${label}: identifies which commit is in view`);
       assert.doesNotMatch(html, /Allow current commit|Check current commit|Start update for current code|once the check finishes|changed since/,
         `${label}: never offers Start, promises check success, or infers changes`);
@@ -8104,19 +8121,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.equal(workspaceURL({ kind: "project", discover: "import-fixes" }), "/views?discover=import-fixes");
     assert.deepEqual({ ...addressFromURL("?discover=import-fixes") }, { kind: "project", discover: "import-fixes" });
     assert.deepEqual({ ...addressFromURL("?discover=other") }, { kind: "project" });
-    for (const [leadAction, expectedVariant] of [[false, "secondary"], [true, "primary"]]) {
+    for (const [leadAction, expectedInspectVariant] of [[false, "secondary"], [true, "primary"]]) {
       const boundaryHtml = renderToStaticMarkup(commitStartElement({ leadAction, workspaceAdoption: boundaryCommitAdoption }));
-      assert.match(boundaryHtml, new RegExp(`data-variant="${expectedVariant}"[^>]*>(?:<[^>]+>)*Keep existing exceptions`),
-        `boundary review Keep button variant leadAction=${leadAction}`);
-      assert.match(boundaryHtml, /Only this exception may stay on this commit\. Highbay blocks new violations\./);
+      assert.match(boundaryHtml, new RegExp(`data-variant="${expectedInspectVariant}"[^>]*>Review affected files`),
+        `boundary review inspect button variant leadAction=${leadAction}`);
+      assert.match(boundaryHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Keep existing exception/,
+        `boundary review keeps Keep neutral secondary leadAction=${leadAction}`);
+      assert.match(boundaryHtml, /Allows only this exception, blocks new violations, and lets Highbay use this commit for builds and pending work\./);
       assert.doesNotMatch(boundaryHtml, /Design continues/);
       assert.match(boundaryHtml, /href="\/views\?discover=import-fixes"[^>]*>Review a separate migration<\/a>/);
-      assert.match(boundaryHtml, /Confirming exceptions keeps this proposal unchanged and lets the Architect use commit/);
+      assert.match(boundaryHtml, /Either choice below leaves this proposal unchanged\./);
+      assert.match(boundaryHtml, /internal\/orders\/a\.go[\s\S]*Review affected files[\s\S]*View check output/, `boundary review leads with evidence (${leadAction})`);
     }
     const agreedBoundaryHtml = renderToStaticMarkup(commitStartElement({
       snapshot: agreedSnapshot, leadAction: true, workspaceAdoption: boundaryCommitAdoption,
     }));
-    assert.match(agreedBoundaryHtml, /Confirming exceptions keeps this agreed design unchanged and lets the Architect use commit/);
+    assert.match(agreedBoundaryHtml, /Either choice below leaves this agreed design unchanged\./);
     assert.doesNotMatch(agreedBoundaryHtml, /Design continues/);
     const unownedCardHtml = renderToStaticMarkup(commitStartElement({
       snapshot: agreedSnapshot, leadAction: true, workspaceAdoption: unownedBoundaryAdoption,
@@ -8128,14 +8148,16 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       address: { kind: "project", discover: "import-fixes" },
       workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: boundaryCommitAdoption },
     }));
-    assert.match(discoverImportHtml, /Plan service import fixes/);
-    assert.match(discoverImportHtml, /1 exception in commit bbbbbbb/);
+    assert.match(discoverImportHtml, /Plan service boundary fixes/);
+    assert.match(discoverImportHtml, /1 service boundary exception[\s\S]*internal\/orders\/a\.go[\s\S]*Review affected files/);
+    assert.equal([...discoverImportHtml.matchAll(/1 service boundary exception/g)].length, 1,
+      "Discover migration preview renders one single ServiceBoundaryReview card without duplicate baseline panel");
     const discoverUnownedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
       ...projectMigrationProps,
       address: { kind: "project", discover: "import-fixes" },
       workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: unownedBoundaryAdoption },
     }));
-    assert.match(discoverUnownedHtml, /Service boundary exceptions/);
+    assert.match(discoverUnownedHtml, /Review service boundary exceptions/);
     assert.match(discoverUnownedHtml, /2 Go files are outside every service in your design/);
     assert.doesNotMatch(discoverUnownedHtml, /Plan service boundary fixes|Start planning boundary fixes/);
     const discoverStaleLayoutHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -8143,7 +8165,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       address: { kind: "project", discover: "import-fixes" },
       workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption: staleOffPathAdoption },
     }));
-    assert.match(discoverStaleLayoutHtml, new RegExp(`There is no pending service import review on commit <code title="${migrationCommit}">${migrationShort}<\\/code>`));
+    assert.match(discoverStaleLayoutHtml, new RegExp(`There is no pending service boundary review on commit <code title="${migrationCommit}">${migrationShort}<\\/code>`));
     assert.match(discoverStaleLayoutHtml, /Plan a move to the Golden Path/);
     assert.doesNotMatch(discoverStaleLayoutHtml, /Start migration/);
 
@@ -8202,7 +8224,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       });
       await renderOpening("import-fixes");
       assert.equal(startedMigrations, 0, "opening /views?discover=import-fixes never starts migration silently");
-      assert.match(dom.window.document.body.textContent, /Plan service import fixes/);
+      assert.match(dom.window.document.body.textContent, /Plan service boundary fixes/);
       assert.match(dom.window.document.body.textContent, /internal\/orders\/a\.go/);
       assert.equal(stored.get("highbay.proposal-discover.discover-goal"), "feature", "other tab discover-goal untouched on open");
       assert.equal(stored.get("highbay.proposal-discover.request"), "Keep this unsent draft", "unsaved request draft untouched");
@@ -8210,13 +8232,13 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.ok(backBtn, "in-page Back control is rendered");
       await React.act(() => backBtn.click());
       assert.equal(cleared, 1, "in-page Back clears URL intent");
-      assert.match(dom.window.document.body.textContent, /Review existing imports/, "in-page Back lands on Review existing imports even when another tab saved feature");
+      assert.match(dom.window.document.body.textContent, /Review service boundary exceptions/, "in-page Back lands on Review service boundary exceptions even when another tab saved feature");
       assert.equal(dom.window.document.querySelector("[data-composer]"), null, "in-page Back does not jump to another tab's feature composer");
       assert.equal(stored.get("highbay.proposal-discover.discover-goal"), "feature", "in-page Back does not overwrite another tab's discover-goal");
       stored.set("highbay.proposal-discover.discover-goal", "migration");
       await React.act(() => root.render(null));
       await renderOpening("import-fixes", staleOffPathAdoption, null);
-      assert.match(dom.window.document.body.textContent, /There is no pending service import review/);
+      assert.match(dom.window.document.body.textContent, /There is no pending service boundary review/);
       assert.doesNotMatch(dom.window.document.body.textContent, /Start migration/);
       assert.equal(stored.get("highbay.proposal-discover.discover-goal"), "migration", "stale link does not overwrite stored discover-goal");
       await React.act(() => root.render(null));
@@ -8289,18 +8311,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       }));
     const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } });
     const visibleReadyHtml = readyProposalHtml.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
-    assert.match(visibleReadyHtml, /This proposal is based on a different commit\./);
+    assert.match(visibleReadyHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(visibleReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Allow current commit/);
     assert.match(visibleReadyHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Agree and build/);
     assert.equal([...visibleReadyHtml.matchAll(/data-primary-action="true"/g)].length, 1,
       "ready proposal with commit action renders exactly one visible primary button");
+    // First-use checkout whose checks have not passed offers Agree to design
+    // (never Agree and build) and explains why building waits.
+    const gatedFirstUseHtml = renderMovedStage(
+      { revision: "rev-1" },
+      { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+      { adoption: { ...firstUseOnMigration, next_action: "fix_tests" } },
+    ).replace(/<dialog[\s\S]*?<\/dialog>/g, "");
+    assert.match(gatedFirstUseHtml, /Agree to design/);
+    assert.doesNotMatch(gatedFirstUseHtml, /Agree and build/);
+    assert.match(gatedFirstUseHtml, new RegExp(`Saves your agreement\\. Starting a build waits until the project checks pass on commit ${migrationShort}\\.`));
     const startedStageHtml = renderMovedStage(
       { revision: "rev-1" },
       { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
       {},
       { brief: startedOnCurrentBrief },
     );
-    assert.equal([...startedStageHtml.matchAll(/This proposal is based on a different commit\./g)].length, 1,
+    assert.equal([...startedStageHtml.matchAll(new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`, "g"))].length, 1,
       "post-Start proposal stage renders commit context exactly once");
     assert.match(startedStageHtml, new RegExp(`The Architect can use commit <code title="${migrationCommit}">${migrationShort}<\\/code> for pending work\\. This view still shows the proposal from commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.doesNotMatch(startedStageHtml, /Allow current commit|Check current commit|Start update for current code/);
@@ -8310,12 +8342,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       {},
       { brief: startedOnCurrentBrief, newerProposal: "rev-2" },
     );
-    assert.doesNotMatch(supersededStageHtml, /This proposal is based on a different commit\./,
+    assert.doesNotMatch(supersededStageHtml, /This proposal is based on commit/,
       "newerProposal hides commit-basis card so ProposalVersionNotice is not duplicated");
     const blockedProposalHtml = renderMovedStage({ revision: "rev-1" }, {
       agreement: { state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
     });
-    assert.match(blockedProposalHtml, /This proposal is based on a different commit\./);
+    assert.match(blockedProposalHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(blockedProposalHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Allow current commit/);
     assert.equal(renderMovedStage({ revision: "rev-1", saved: true }).includes("Allow current commit"), false,
       "historical saved proposal omits commit-change Start");
@@ -8324,7 +8356,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       { subject_kind: "confirmed" },
       { ready_agreements: [{ change_id: "chg-prop", request_revision: "rev-1" }] },
     );
-    assert.match(confirmedReadyHtml, /This agreed design is based on a different commit\./);
+    assert.match(confirmedReadyHtml, new RegExp(`This agreed design is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(confirmedReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Allow current commit/);
     const confirmedBlockedHtml = renderMovedStage(
       { revision: "rev-1", saved: true, design: { kind: "overview" } },
@@ -8338,11 +8370,54 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       { ready_agreements: [] },
       { brief: startedOnCurrentBrief },
     );
-    assert.equal([...confirmedStartedHtml.matchAll(/This agreed design is based on a different commit\./g)].length, 1,
+    assert.equal([...confirmedStartedHtml.matchAll(new RegExp(`This agreed design is based on commit <code title="${startCommit}">${startShort}<\\/code>`, "g"))].length, 1,
       "post-Start confirmed stage renders commit context exactly once");
     assert.match(confirmedStartedHtml, new RegExp(`The Architect can use commit <code title="${migrationCommit}">${migrationShort}<\\/code> for pending work\\. This view still shows the agreed design from commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.doesNotMatch(confirmedStartedHtml, /Allow current commit|Check current commit|Start update for current code/);
 
+    // Shared build-admission predicate: an open target updates that target
+    // even if adoption is unready; otherwise first-use checks gate start_new.
+    const { workspaceBuildAction } = bundleModule("src/workspace-build-agreements.ts");
+    const { designBuildRecovery, admissionNotice } = bundleModule("src/workspace-build-admission.ts");
+    const { firstUseBuildAdmitted } = bundleModule("src/domain/adoption.ts");
+    assert.equal(firstUseBuildAdmitted(undefined), true, "established workspace admits new build");
+    assert.equal(firstUseBuildAdmitted({ ...firstUseOnMigration, next_action: "write_request" }), true);
+    assert.equal(firstUseBuildAdmitted({ ...firstUseOnMigration, next_action: "send_request" }), true);
+    assert.equal(firstUseBuildAdmitted({ ...firstUseOnMigration, next_action: "fix_tests" }), false);
+    assert.equal(firstUseBuildAdmitted(boundaryCommitAdoption), false);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(workspaceBuildAction({
+        adoption: { ...firstUseOnMigration, next_action: "fix_tests" },
+        open_build: { change_id: "chg-1", request_revision: "rev-1", target_progress: { target: { id: "tgt-1", agreements: [] }, phase: "implementing" } },
+      }))),
+      { kind: "update_current", targetID: "tgt-1", phase: "implementing" },
+      "open target always updates current build without re-gating on first-use adoption",
+    );
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(workspaceBuildAction({ adoption: undefined, open_build: undefined }))),
+      { kind: "start_new" },
+      "established workspace starts a new build even without adoption",
+    );
+    const waitAction = workspaceBuildAction({ adoption: boundaryCommitAdoption, open_build: undefined });
+    assert.equal(waitAction.kind, "wait_for_first_use");
+    assert.match(waitAction.reason, new RegExp(`review the service boundary exceptions on commit ${migrationShort}`));
+    const agreementRef = { change_id: "chg-prop", request_revision: "rev-1" };
+    const gatedRecovery = designBuildRecovery(
+      { adoption: boundaryCommitAdoption, open_build: undefined, ready_agreements: [agreementRef] },
+      agreementRef, undefined,
+    );
+    assert.equal(gatedRecovery?.retry, undefined);
+    assert.match(gatedRecovery?.waitMessage ?? "", /Starting a build waits until you review the service boundary exceptions/);
+    const lateRefusal = admissionNotice(
+      { agreements: [agreementRef], base: { kind: "no_open_build" } },
+      { ok: false, kind: "client", status: 422, message: "Repository checks have not passed on this commit.", body: { name: "invalid" } },
+    );
+    const refusedRecovery = designBuildRecovery(
+      { adoption: { ...firstUseOnMigration, next_action: "fix_tests" }, open_build: undefined, ready_agreements: [agreementRef] },
+      agreementRef, lateRefusal,
+    );
+    assert.equal(refusedRecovery?.message, "Repository checks have not passed on this commit.");
+    assert.equal(refusedRecovery?.retry, undefined, "retry stays hidden while workspaceBuildAction is wait_for_first_use");
   });
 
   await t.test("post-merge saved brief scope_recheck starts without setup checks or stale strategy preferences", () => {
@@ -8484,8 +8559,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ...homeHeldProps, workspaceAdoption: undefined, migration: postMergeRestart, adoption: recoveryCtrl,
     }));
     assert.match(recoveryRestartHomeHtml, /Ready to restart[\s\S]*Open saved request/);
-    assert.match(recoveryRestartHomeHtml, /Migration checks[\s\S]*Service boundary exceptions[\s\S]*2 exceptions in commit ccccccc/);
-    assert.match(recoveryRestartHomeHtml, /Review affected files[\s\S]*View check output[\s\S]*internal\/orders\/client\.go/);
+    assert.match(recoveryRestartHomeHtml, /Migration checks[\s\S]*Service boundary exceptions[\s\S]*2 service boundary exceptions/);
+    assert.match(recoveryRestartHomeHtml, /internal\/orders\/client\.go[\s\S]*Review affected files[\s\S]*View check output/);
     assert.doesNotMatch(recoveryRestartHomeHtml, />Ready<|Send to Architect|Prepare a fix|Keep and start design|Fix imports first|reviewed/i);
     const recoveryReadyHomeHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
       ...homeHeldProps, workspaceAdoption: undefined, migration: postMergeReady, adoption: recoveryCtrl,
@@ -8513,7 +8588,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.ok(html.includes(cleanupCommitA.slice(0, 7)), `${label}: names passing commit`);
       assert.ok(html.includes("View check output"), `${label}: keeps passing baseline output action`);
       if (findingsBeforeButton) {
-        assert.match(html, /Service boundary exceptions[\s\S]*Review affected files[\s\S]*internal\/orders\/client\.go/, label);
+        assert.match(html, /Service boundary exceptions[\s\S]*internal\/orders\/client\.go[\s\S]*Review affected files/, label);
         assert.match(html, /separate migration to cover these findings on this commit without accepting any exceptions/, label);
         const findingsPos = html.indexOf("Service boundary exceptions");
         const restartPos = html.indexOf("Restart migration</span></button>");
@@ -12459,7 +12534,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, availability: "unavailable", launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
+      buildEffect: "start_build", includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -14681,7 +14756,7 @@ test("the proposal editor settles only the observed draft when a write is refuse
             snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
               decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [] },
             designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
-            agreement: { state: "blocked", prominent: false, availability: "unavailable", updating: false,
+            agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
               includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
               coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
             walkFlows: [], overviewAddress: route,
@@ -15463,7 +15538,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
     };
     const noop = () => {};
     const agreement = {
-      state: "ready", prominent: false, availability: "available", launchUnavailable: false, launchChoices: null, updating: false,
+      state: "ready", prominent: false, availability: "available", launchUnavailable: false, launchChoices: null, buildEffect: "start_build",
       includes: [], holdFirst: false, onNavigate: noop, onAgree: noop, request,
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-ping", revision: "rev-2" },
       waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
@@ -16412,7 +16487,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, availability: "unavailable", launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
+      buildEffect: "start_build", includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -18828,8 +18903,8 @@ test("early agreement closes when the review finishes or its assignment changes"
     { key: "notify", title: "Notify the responder", complete: false, examples: [] },
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
-  const render = ({ state, revision, reviewID, reviewStatus, reviewDelivery, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, reviewID, reviewStatus, reviewDelivery, prominent: true, availability: "available", launchUnavailable: false, updating,
+  const render = ({ state, revision, reviewID, reviewStatus, reviewDelivery, buildEffect = "start_build" }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state, reviewID, reviewStatus, reviewDelivery, prominent: true, availability: "available", launchUnavailable: false, buildEffect,
     includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
@@ -18868,19 +18943,32 @@ test("early agreement closes when the review finishes or its assignment changes"
     assertClosed();
     assert.match(host.textContent, /Review complete/);
 
-    render({ state: "skeptic_running", revision: "revision-two", reviewID: "second-review", reviewStatus: "running", updating: true });
+    render({ state: "skeptic_running", revision: "revision-two", reviewID: "second-review", reviewStatus: "running", buildEffect: "update_build" });
     assertClosed();
     openEarly("Update");
     render({ state: "skeptic_running", revision: "revision-two", reviewID: "third-review",
-      reviewStatus: "did_not_run", updating: true });
+      reviewStatus: "did_not_run", buildEffect: "update_build" });
     assertClosed();
     assert.doesNotMatch(host.textContent, /Review complete|Retry review/);
+
+    // agree_only (when first-use checks gate starting a build) offers Agree
+    // without review / Agree to design and never promises starting a build.
+    render({ state: "skeptic_running", revision: "revision-three", reviewID: "fourth-review",
+      reviewStatus: "running", buildEffect: "agree_only" });
+    React.act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review").click());
+    assert.match(dialog().textContent, /Agree without a completed review\?/);
+    assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === "Agree without review"));
+    assert.doesNotMatch(dialog().textContent, /Start build|Update build/);
+    render({ state: "ready", revision: "revision-three", reviewStatus: "reviewed", buildEffect: "agree_only" });
+    assertClosed();
+    assert.ok([...host.querySelectorAll("button")].some((button) => button.textContent === "Agree to design"));
+    assert.doesNotMatch(host.textContent, /Agree and build|Agree and update build/);
 
     // Agree keeps the person's place through a reconnect and while their own
     // agreement saves, which also makes build actions unavailable.
     const agreed = [];
     const agreeing = (overrides = {}) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-      state: "ready", prominent: true, availability: "available", launchUnavailable: false, updating: false, includes: [],
+      state: "ready", prominent: true, availability: "available", launchUnavailable: false, buildEffect: "start_build", includes: [],
       newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
       holdFirst: false, coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "alerts", revision: "revision-four" },
       onNavigate: () => {}, onAgree: () => agreed.push("agree"), ...overrides,
@@ -19069,7 +19157,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
   const { included, ...blocked } = states;
   const none = { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] };
   const render = (waiting, editable = true) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state: "ready", prominent: true, availability: "unavailable", launchUnavailable: false, updating: false,
+    state: "ready", prominent: true, availability: "unavailable", launchUnavailable: false, buildEffect: "start_build",
     includes: included, newServiceCode: [], waiting, holdFirst: false,
     coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "returns", revision: "returns-1" },
     onNavigate: (address) => opened.push(address), onAgree: () => assert.fail("Agree waits for the earlier requests"),
@@ -19760,7 +19848,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       disabled: true,
       pending: false,
       launchUnavailable: false,
-      updating: false,
+      buildEffect: "start_build",
       includes: [],
       newServiceCode: [],
       waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
@@ -20297,7 +20385,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       disabled: false,
       pending: false,
       launchUnavailable: false,
-      updating: false,
+      buildEffect: "start_build",
       includes: [],
       request: async () => ({ ok: false, status: 500 }),
       newServiceCode: [{

@@ -111,6 +111,16 @@
   overflow-wrap: anywhere;
 }
 
+.adoption-finding-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+  min-inline-size: 0;
+}
+.adoption-finding-example { color: var(--muted); font-size: 12.5px; }
+.adoption-finding-file .ui-link-button { padding-block: 2px; }
+
 .adoption-finding[data-severity="blocker"] .adoption-finding-detail {
   color: var(--text);
 }
@@ -676,6 +686,27 @@ body:has(#workspace-repair-diff[open]) [data-hide-behind-diff] {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
+}
+
+/* Keep the navigation decision visually neutral beside the secondary button. */
+.adoption-boundary-outcome > .workspace-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  min-block-size: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: 550 14px/1.25 var(--font);
+  box-shadow: var(--shadow-card);
+}
+
+.adoption-boundary-outcome > .workspace-link:hover {
+  background: var(--surface-2);
+  text-decoration: none;
 }
 
 /* Repository blockers take the place of the request form: what to change, the

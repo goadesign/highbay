@@ -53,6 +53,9 @@ interface AdoptionPanelProps {
   failedPreview?: BaselineFailureList;
   // importReviewEvidence replaces the separate baseline summary for the result the owner is reviewing.
   importReviewEvidence?: React.ReactNode;
+  // omitBaseline suppresses the separate baseline section when an enclosing
+  // Discover screen already renders the passing boundary evidence inline.
+  omitBaseline?: boolean;
   showBoundaryReviewBadge?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
@@ -141,6 +144,7 @@ export function AdoptionPanel({
   planActionShown = false,
   failedPreview,
   importReviewEvidence,
+  omitBaseline = false,
   showBoundaryReviewBadge = true,
   hideServiceNotice = false,
   strategyChoiceShown = false,
@@ -325,6 +329,14 @@ export function AdoptionPanel({
     if (document.activeElement === event.currentTarget) document.getElementById(baselineNoticeID)?.focus();
   }
 
+  const showBaselineSection = importReviewEvidence !== undefined || (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null));
+  const showDependencyCheck = checkControls !== undefined &&
+    (adoption.next_action === "checking_design_dependencies" || dependencyRestart);
+  if (discoverOpening && !compactRecovery && repositoryFindings === null && !showHomeServiceFailure &&
+      !showDependencyCheck && !showBaselineSection && next !== "resolve_findings") {
+    return null;
+  }
+
   return (
     <section className="adoption-card" data-placement={placement === "below" ? "below" : undefined}
       data-optional-tests={optionalOpeningTest || undefined}
@@ -396,7 +408,7 @@ export function AdoptionPanel({
         />
       )}
 
-      {importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? (
+      {importReviewEvidence ?? (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p ref={setHeading} id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>

@@ -12610,6 +12610,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13.5px;
     overflow-wrap: anywhere;
   }
+  .adoption-finding-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s2);
+    min-inline-size: 0;
+  }
+  .adoption-finding-example {
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .adoption-finding-file .ui-link-button {
+    padding-block: 2px;
+  }
   .adoption-finding[data-severity=blocker] .adoption-finding-detail {
     color: var(--text);
   }
@@ -13085,6 +13099,24 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font-size: 14px;
   }
+  .adoption-boundary-outcome > .workspace-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .38rem;
+    min-block-size: 38px;
+    padding: 0 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    font: 550 14px/1.25 var(--font);
+    box-shadow: var(--shadow-card);
+  }
+  .adoption-boundary-outcome > .workspace-link:hover {
+    background: var(--surface-2);
+    text-decoration: none;
+  }
   .adoption-blockers {
     display: grid;
     gap: var(--s3);
@@ -13212,10 +13244,28 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-wrap: anywhere;
   }
   .discover-preview {
+    display: grid;
+    gap: var(--s4);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     padding: var(--s4);
     margin-block-start: var(--s3);
+  }
+  .discover-preview > .adoption-boundary-review {
+    margin-block-start: 0;
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+  .discover-preview-scope {
+    display: grid;
+    gap: var(--s3);
+    padding-block-start: var(--s3);
+    border-block-start: 1px solid var(--border);
+  }
+  .discover-preview-scope p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.5;
   }
   .discover-preview-start {
     display: flex;
@@ -124091,6 +124141,23 @@ return adoption?.repository.findings.filter((finding) => finding.severity === "b
 function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" || adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== !0 || adoption?.next_action === "wait_for_repository_check" && adoption.repository_check_wait?.accepts_requests !== !0;
 }
+function firstUseBuildAdmitted(adoption) {
+return adoption === void 0 || adoption.next_action === "write_request" || adoption.next_action === "send_request";
+}
+function firstUseBuildWaitReason(adoption) {
+if (firstUseBuildAdmitted(adoption)) return;
+let commit = shortCommit(adoption?.repository.commit), onCommit = commit === void 0 ? "this commit" : "commit ".concat(commit);
+switch (adoption?.next_action) {
+case "review_service_imports":
+return "you review the service boundary exceptions on ".concat(onCommit);
+case "resolve_findings":
+return "you resolve the repository blockers";
+case "prepare_dependency_update":
+return "you update the design dependencies";
+default:
+return "the project checks pass on ".concat(onCommit);
+}
+}
 function baselineAwaitsCleanup(adoption) {
 let step = checkoutSetupStep(adoption);
 return step === "retry_check_cleanup" || step === "rerun_baseline";
@@ -127298,6 +127365,13 @@ let current = document.activeElement;
 return current === previous || current === document.body && previous !== null && (!previous.isConnected || previous.closest("[hidden], [inert]") !== null);
 }
 
+function workspaceBuildAction(workspace) {
+let progress = workspace.open_build?.target_progress;
+if (progress !== void 0)
+return { kind: "update_current", targetID: progress.target.id, phase: progress.phase };
+let reason = firstUseBuildWaitReason(workspace.adoption);
+return reason !== void 0 ? { kind: "wait_for_first_use", reason } : { kind: "start_new" };
+}
 function agreementRowFor(agreement, titles) {
 let id = changeRevisionKey(agreement), address = {
 kind: "change",
@@ -127319,17 +127393,24 @@ return [
 function waitingBuildActions(workspace, missingAgreementTitle, update) {
 let agreements = workspace.ready_agreements;
 if (agreements.length === 0) return {};
-let target = workspace.open_build?.target_progress;
-return target === void 0 ? { start: () => update({ operation: "add_to_build", payload: { agreements, base: { kind: "no_open_build" } } }) } : missingAgreementTitle || target.phase === "verification_unreadable" ? {} : {
+let action = workspaceBuildAction(workspace);
+switch (action.kind) {
+case "start_new":
+return { start: () => update({ operation: "add_to_build", payload: { agreements, base: { kind: "no_open_build" } } }) };
+case "update_current":
+return missingAgreementTitle || action.phase === "verification_unreadable" ? {} : {
 addWaiting: {
 count: agreements.length,
-key: JSON.stringify([target.target.id, ...agreements.map(changeRevisionKey)]),
+key: JSON.stringify([action.targetID, ...agreements.map(changeRevisionKey)]),
 run: () => update({
 operation: "add_to_build",
-payload: { agreements, base: { kind: "current_target", target_id: target.target.id } }
+payload: { agreements, base: { kind: "current_target", target_id: action.targetID } }
 })
 }
 };
+case "wait_for_first_use":
+return {};
+}
 }
 function settleSetAside(reply, reread) {
 return reply.ok ? { kind: "set_aside", build: reply.result.build === "unchanged" ? void 0 : reply.result.build } : replyUnconfirmed(reply) ? { kind: "unconfirmed" } : { kind: "refused", message: reply.message, reread };
@@ -127364,9 +127445,9 @@ blocksOrder: row.id === blockerKey,
 confirm: (press) => onSetAside({ agreement, from: { kind: "waiting" } }, press)
 }
 };
-}, waitingAgreements = workspace.waiting_agreements.map((agreement) => {
+}, buildAction = workspaceBuildAction(workspace), readyDetail = buildAction.kind === "wait_for_first_use" ? "Waiting until ".concat(buildAction.reason, ".") : "Ready to add.", waitingAgreements = workspace.waiting_agreements.map((agreement) => {
 let key = changeRevisionKey(agreement);
-return key === blockerKey ? waitingRow(agreement, "This design doesn\u2019t include ".concat(earlierRequests, ". ").concat(orderNext)) : readyKeys.has(key) ? waitingRow(agreement, "Ready to add.") : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D."));
+return key === blockerKey ? waitingRow(agreement, "This design doesn\u2019t include ".concat(earlierRequests, ". ").concat(orderNext)) : readyKeys.has(key) ? waitingRow(agreement, readyDetail) : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D."));
 }), preparingAgreements = workspace.preparing_agreements.map((agreement) => {
 let key = changeRevisionKey(agreement);
 return key === blockerKey ? waitingRow(agreement, "Review this design with the earlier changes. ".concat(orderNext)) : approvalBlockers.has(key) ? waitingRow(agreement, "This design still needs review with the earlier changes.") : agreementRow(agreement);
@@ -128405,12 +128486,20 @@ missingServiceDesign ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx
 
 var import_react44 = __toESM(require_react());
 var import_jsx_runtime66 = __toESM(require_jsx_runtime());
+function conciseFindingReason(detail) {
+let normalized = detail.replace(/\s+/g, " ").trim();
+if (normalized === "") return;
+let end = normalized.indexOf(". "), sentence = end === -1 ? normalized : normalized.slice(0, end + 1), capped = sentence.length <= 160 ? sentence : "".concat(sentence.slice(0, 157).replace(/\s+\S*$/, ""), "\u2026"), punctuated = /[.!?…]$/.test(capped) ? capped : "".concat(capped, ".");
+return /^[a-z]+ /.test(punctuated) ? punctuated.charAt(0).toUpperCase() + punctuated.slice(1) : punctuated;
+}
 function ServiceBoundaryReview({
 review,
 continuingRequest,
 subjectKind,
 omitHeading = !1,
-secondary = !1,
+omitCommit = !1,
+statusLine,
+leadInspect = !1,
 disabled,
 starting = !1,
 outputOpen,
@@ -128419,7 +128508,7 @@ onNavigate,
 onOpenOutput,
 onOpenFiles
 }) {
-let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions", carded = subjectKind !== void 0, [pressed, setPressed] = (0, import_react44.useState)(null), choice = (option, busyLabel) => ({
+let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions", keepLabel = total === 1 ? "Keep existing exception" : "Keep existing exceptions", keepBusyLabel = total === 1 ? "Confirming exception\u2026" : "Confirming exceptions\u2026", carded = subjectKind !== void 0, [pressed, setPressed] = (0, import_react44.useState)(null), choice = (option, busyLabel) => ({
 disabled: disabled || starting && pressed !== option,
 busy: starting && pressed === option,
 busyLabel,
@@ -128433,16 +128522,49 @@ omitHeading ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { c
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(Badge, { variant: "warning", children: [
 total,
 " ",
-total === 1 ? "exception" : "exceptions",
-" in commit ",
-shortCommit(baseline.commit)
+total === 1 ? "service boundary exception" : "service boundary exceptions"
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "adoption-baseline-copy", children: "Tests passed." }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "adoption-baseline-copy", children: statusLine ?? (omitCommit ? "Tests passed." : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
+"Commit ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { title: baseline.commit, children: shortCommit(baseline.commit) }),
+": tests passed."
+] })) }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("ul", { className: "adoption-findings", "aria-label": "Service boundary findings", children: groups.map(({ policy, file: file2, count: count3, detail }) => {
+let reason = conciseFindingReason(detail);
+return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("li", { className: "adoption-finding", "data-severity": "warning", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-finding-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: policy }),
+count3 > 1 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(Badge, { variant: "outline", children: [
+count3,
+" findings"
+] }) : null
+] }),
+reason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "adoption-finding-detail", children: reason }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-finding-file", children: [
+count3 > 1 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("span", { className: "adoption-finding-example", children: "Example:" }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+LinkButton,
+{
+variant: "text",
+onClick: (event) => onOpenFiles({
+kind: "imports",
+opID: baseline.op_id,
+commit: baseline.commit,
+opening: { kind: "file", path: file2 },
+opener: event.currentTarget
+}),
+children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(file2) })
+}
+)
+] })
+] }, policy);
+}) }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 Button,
 {
-variant: "secondary",
+variant: leadInspect ? "primary" : "secondary",
 onClick: (event) => onOpenFiles({
 kind: "imports",
 opID: baseline.op_id,
@@ -128452,43 +128574,7 @@ opener: event.currentTarget
 }),
 children: "Review affected files"
 }
-) }),
-onChoose === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcomes", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
-Button,
-{
-variant: secondary ? "secondary" : "primary",
-...choice("leave_as_is", continuingRequest || carded ? "Confirming exceptions\u2026" : "Starting design\u2026"),
-children: continuingRequest || carded ? "Keep existing exceptions" : "Keep and start design"
-}
 ),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { children: [
-carded ? "Only ".concat(exceptions, " may stay on this commit.") : continuingRequest ? "Design continues with only ".concat(exceptions, ".") : "Only ".concat(exceptions, " may stay."),
-" ",
-"Highbay blocks new violations."
-] })
-] }),
-unowned === void 0 && !continuingRequest && !carded ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "secondary", ...choice("migrate_first", "Starting migration\u2026"), children: "Fix imports first" }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "Review a separate migration first. Your request waits until it merges." })
-] }) : null,
-unowned === void 0 && carded && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(WorkspaceLink, { variant: "accent", address: { kind: "project", discover: "import-fixes" }, onNavigate, children: "Review a separate migration" }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: subjectKind === "confirmed" ? "This leaves your agreed design unchanged." : "This leaves your proposal unchanged." })
-] }) : null
-] }),
-unowned === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { className: "adoption-baseline-copy", children: [
-unowned.count === 1 ? "One Go file is" : "".concat(unowned.count, " Go files are"),
-" outside every service in your design, so a migration can't fix ",
-unowned.count === 1 ? "it" : "them",
-". To migrate instead,",
-unowned.count === 1 ? " move it" : " move each one",
-" into a service or delete it, commit your changes, and choose ",
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Check commit" }),
-" in Discover."
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 Button,
 {
@@ -128509,24 +128595,37 @@ children: "See which policies Highbay enforces"
 }
 )
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Examples by policy" }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("ul", { className: "adoption-findings", "aria-label": "Policy examples", children: groups.map(({ policy, file: file2 }) => /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("div", { className: "adoption-finding-head", children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: policy }) }),
+onChoose === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcomes", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
-LinkButton,
+Button,
 {
-variant: "text",
-onClick: (event) => onOpenFiles({
-kind: "imports",
-opID: baseline.op_id,
-commit: baseline.commit,
-opening: { kind: "file", path: file2 },
-opener: event.currentTarget
-}),
-children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(file2) })
+variant: "secondary",
+...choice("leave_as_is", continuingRequest || carded ? keepBusyLabel : "Starting design\u2026"),
+children: continuingRequest || carded ? keepLabel : "Keep and start design"
 }
-)
-] }, policy)) })
+),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: carded ? "Allows only ".concat(exceptions, ", blocks new violations, and lets Highbay use this commit for builds and pending work.") : continuingRequest ? "Design continues with only ".concat(exceptions, ". Highbay blocks new violations.") : "Only ".concat(exceptions, " may stay. Highbay blocks new violations.") })
+] }),
+unowned === void 0 && !continuingRequest && !carded ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "secondary", ...choice("migrate_first", "Starting migration\u2026"), children: "Fix imports first" }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "Review a separate migration first. Your request waits until it merges." })
+] }) : null,
+unowned === void 0 && carded && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-boundary-outcome", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(WorkspaceLink, { address: { kind: "project", discover: "import-fixes" }, onNavigate, children: "Review a separate migration" }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "Opens migration scope in Discover before planning starts. Nothing starts yet." })
+] }) : null
+] }),
+unowned === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { className: "adoption-baseline-copy", children: [
+unowned.count === 1 ? "One Go file is" : "".concat(unowned.count, " Go files are"),
+" outside every service in your design, so a migration can't fix ",
+unowned.count === 1 ? "it" : "them",
+". To migrate instead,",
+unowned.count === 1 ? " move it" : " move each one",
+" into a service or delete it, commit your changes, and choose ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: "Check commit" }),
+" in Discover."
+] })
 ] });
 }
 
@@ -128571,6 +128670,7 @@ migrationHeld = !1,
 planActionShown = !1,
 failedPreview,
 importReviewEvidence,
+omitBaseline = !1,
 showBoundaryReviewBadge = !0,
 hideServiceNotice = !1,
 strategyChoiceShown = !1,
@@ -128669,7 +128769,8 @@ children: outputButtonLabel
 function focusBaselineNotice(event) {
 document.activeElement === event.currentTarget && document.getElementById(baselineNoticeID)?.focus();
 }
-return /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(
+let showBaselineSection = importReviewEvidence !== void 0 || !omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null), showDependencyCheck = checkControls !== void 0 && (adoption.next_action === "checking_design_dependencies" || dependencyRestart);
+return discoverOpening && !compactRecovery && repositoryFindings === null && !showHomeServiceFailure && !showDependencyCheck && !showBaselineSection && next !== "resolve_findings" ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(
 "section",
 {
 className: "adoption-card",
@@ -128753,7 +128854,7 @@ disabled,
 recoverFocus: discoverOpening ? void 0 : recoverFocus
 }
 ),
-importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
+importReviewEvidence ?? (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
 compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("p", { ref: setHeading, id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
 openRequest === "other_commit" && baseline !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
 "Checked commit ",
@@ -129561,9 +129662,10 @@ let key = changeRevisionKey(agreement), last = outcome?.request.agreements.at(-1
 if (notice === void 0 && !ready.some((item) => changeRevisionKey(item) === key)) return;
 let retrying = notice !== void 0 && notice.request === pending;
 if (notice !== void 0 && !retrying && visibleAddition(notice.request, workspace.open_build, void 0) !== void 0) return;
-let base = notice?.request.base, matchesBase = base?.kind === "no_open_build" ? workspace.open_build === void 0 : base?.kind === "current_target" && base.target_id === open2?.id, retry = notice?.retry === !0 && (retrying || matchesBase && notice.request.agreements.every((item, index2) => ready[index2] !== void 0 && changeRevisionKey(item) === changeRevisionKey(ready[index2]))) ? notice.request : void 0, build = notice?.acceptedBuild ?? (open2 === void 0 ? void 0 : addressForBuildTarget(open2.agreements));
+let buildAction = workspaceBuildAction(workspace), base = notice?.request.base, matchesBase = base?.kind === "no_open_build" ? buildAction.kind === "start_new" : base?.kind === "current_target" && buildAction.kind === "update_current" && base.target_id === buildAction.targetID, retry = notice?.retry === !0 && (retrying || matchesBase && notice.request.agreements.every((item, index2) => ready[index2] !== void 0 && changeRevisionKey(item) === changeRevisionKey(ready[index2]))) ? notice.request : void 0, build = notice?.acceptedBuild ?? (open2 === void 0 ? void 0 : addressForBuildTarget(open2.agreements)), waitMessage = notice?.message !== void 0 ? void 0 : buildAction.kind === "wait_for_first_use" ? "Starting a build waits until ".concat(buildAction.reason, ".") : void 0;
 return {
 message: notice?.message,
+waitMessage,
 externalBranchRecovery: notice?.externalBranchRecovery,
 retry,
 retrying,
@@ -138026,7 +138128,7 @@ import_check_op_id: check2
 let example = outside === void 0 ? void 0 : outside.example_dir === "." ? "the module root" : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("code", { children: [
 outside.example_dir,
 "/"
-] }), layoutHeading = plain ? "This Go module has no Goa design" : outside === void 0 ? "This Goa project is missing part of Highbay\u2019s Golden Path layout" : "".concat(outside.count === 1 ? "One Goa design folder is" : "".concat(outside.count, " Goa design folders are"), " outside Highbay\u2019s Golden Path"), compare = /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", onClick: (event) => setComparison(event.currentTarget), children: "Compare layouts" }), featureLabel = review === void 0 ? "Request a change" : "Keep and describe a change", migrationLabel = review !== void 0 ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path", startLabel = review !== void 0 ? "Start planning import fixes" : plain ? "Start planning the Goa design" : "Start migration", featureDetail = review !== void 0 ? "Keep the reviewed imports in place and start a feature or fix." : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first." : "Describe a feature or fix. Include the layout move with it, or migrate first.", migrationDetail = review !== void 0 ? "Review a separate plan to fix the existing imports." : plain ? "Review a Goa design for an existing Go program or a new service. Nothing changes yet." : "Review file moves on their own, without a feature request. Nothing changes yet.";
+] }), layoutHeading = plain ? "This Go module has no Goa design" : outside === void 0 ? "This Goa project is missing part of Highbay\u2019s Golden Path layout" : "".concat(outside.count === 1 ? "One Goa design folder is" : "".concat(outside.count, " Goa design folders are"), " outside Highbay\u2019s Golden Path"), compare = /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", onClick: (event) => setComparison(event.currentTarget), children: "Compare layouts" }), featureLabel = review === void 0 ? "Request a change" : "Keep and describe a change", migrationLabel = review !== void 0 ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path", startLabel = review !== void 0 ? "Start planning boundary fixes" : plain ? "Start planning the Goa design" : "Start migration", featureDetail = review !== void 0 ? "Keep the reviewed exceptions in place and start a feature or fix." : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first." : "Describe a feature or fix. Include the layout move with it, or migrate first.", migrationDetail = review !== void 0 ? "Review scope for a separate migration to resolve the boundary exceptions. Nothing starts yet." : plain ? "Review a Goa design for an existing Go program or a new service. Nothing changes yet." : "Review file moves on their own, without a feature request. Nothing changes yet.";
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-opening", "data-repository-discover": !direct || void 0, ref: container, children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("header", { className: "discover-repository", children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: projectName }),
@@ -138039,7 +138141,7 @@ view !== "start" && !direct ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("d
 layoutChoice && review === void 0 ? compare : null
 ] }) : null,
 staleImportIntent && review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { className: "discover-goals-note", role: "status", children: [
-"There is no pending service import review on",
+"There is no pending service boundary review on",
 " ",
 commit === void 0 ? "this checkout" : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
 "commit ",
@@ -138048,7 +138150,7 @@ commit === void 0 ? "this checkout" : /* @__PURE__ */ (0, import_jsx_runtime101.
 "."
 ] }) : null,
 view === "start" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "discover-choices", "aria-label": "Choose how to start", children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h1", { tabIndex: -1, "data-check-destination": review !== void 0 ? "" : void 0, children: review === void 0 ? layoutHeading : "Review existing imports" }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h1", { tabIndex: -1, "data-check-destination": review !== void 0 ? "" : void 0, children: review === void 0 ? layoutHeading : "Review service boundary exceptions" }),
 review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { className: "discover-finding", children: [
 plain ? "Highbay uses a Goa design to generate API code." : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
 "Highbay groups each service\u2019s Goa design with its code.",
@@ -138066,8 +138168,8 @@ compare
 "Highbay found ",
 review.findings.total,
 " ",
-review.findings.total === 1 ? "import" : "imports",
-" across service boundaries."
+review.findings.total === 1 ? "service boundary exception" : "service boundary exceptions",
+"."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-goals", children: [
 canOfferMigration ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(Button, { ref: migrationButton, variant: "secondary", onClick: () => show("migration"), children: [
@@ -138093,8 +138195,9 @@ stopped,
 "."
 ] })
 ] }) : view === "feature" ? renderComposer(review?.baseline.op_id) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h1", { tabIndex: -1, children: review === void 0 ? migrationLabel : "Plan service import fixes" }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h1", { tabIndex: -1, children: review === void 0 ? migrationLabel : "Plan service boundary fixes" }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-preview", children: [
+review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
 serviceChoice ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 ServiceChoiceSection,
 {
@@ -138107,8 +138210,8 @@ onChange: setService
 ) : null,
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("dl", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("dt", { children: review !== void 0 ? "Review boundary fixes on their own" : plain ? "Review the Goa design on its own" : "Review layout changes on their own" }),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("dd", { children: review !== void 0 ? "Highbay plans how each affected service can replace imports that cross service boundaries while preserving existing behavior." : plain ? "Highbay drafts a Goa design for the program you adopt or the new service you choose." : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("dt", { children: plain ? "Review the Goa design on its own" : "Review layout changes on their own" }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("dd", { children: plain ? "Highbay drafts a Goa design for the program you adopt or the new service you choose." : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
 "Highbay plans how to move each service\u2019s Goa design beside its code in ",
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { children: "services/<service>/design/" }),
 "."
@@ -138135,6 +138238,43 @@ branch === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(impor
 "."
 ] })
 ] })
+] })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
+ServiceBoundaryReview,
+{
+review,
+continuingRequest: !1,
+omitHeading: !0,
+omitCommit: !0,
+disabled,
+outputOpen: controller.isOutputOpen(review.baseline.op_id),
+onOpenFiles: controller.openAffectedFiles,
+onOpenOutput: controller.openOutput
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-preview-scope", children: [
+serviceChoice ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
+ServiceChoiceSection,
+{
+mainPackages: repository.main_packages,
+value: service,
+disabled: disabled || action.pending !== null,
+requireSelection: serviceRequired,
+onChange: setService
+}
+) : null,
+/* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { children: [
+ownerStep !== void 0 ? "Highbay saves the migration and waits to plan until you ".concat(ownerStep, ".") : "Highbay plans how each affected service can resolve ".concat(review.findings.total === 1 ? "this boundary exception" : "these boundary exceptions", " while preserving existing behavior."),
+" ",
+"You review the plan and approve the files before Highbay applies changes",
+branch === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+" on ",
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { children: branch })
+] }),
+"."
+] })
+] })
 ] }),
 action.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "workspace-error", role: "alert", children: action.error }),
 branch === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "Switch to a local Git branch to start migration." }) : null,
@@ -138150,18 +138290,22 @@ children: action.pending === "start" ? "Starting\u2026" : startLabel
 ) })
 ] })
 ] }),
-renderReadiness?.((view === "start" || view === "migration") && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
+renderReadiness?.(
+view === "start" && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 ServiceBoundaryReview,
 {
 review,
 continuingRequest: !1,
 omitHeading: !0,
+omitCommit: !0,
 disabled,
 outputOpen: controller.isOutputOpen(review.baseline.op_id),
 onOpenFiles: controller.openAffectedFiles,
 onOpenOutput: controller.openOutput
 }
-) : void 0),
+) : void 0,
+view === "migration" && review !== void 0
+),
 comparison === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(DetailPane, { place: "side", title: "Compare layouts", returnTo: "Discover", returnFocusTo: comparison, onClose: () => setComparison(void 0), children: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "discover-comparison", children: [
 plain ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h3", { children: "Custom Goa layout \xB7 this project" }),
@@ -138403,7 +138547,7 @@ discoverIntent,
 onClearDiscoverIntent,
 renderComposer: composer,
 recoveryOffered: checkRecoveryOffered(workspace),
-renderReadiness: review === void 0 ? void 0 : (importReviewEvidence) => renderAdoptionPanel({ ...options, importReviewEvidence })
+renderReadiness: review === void 0 ? void 0 : (importReviewEvidence, omitBaseline) => renderAdoptionPanel({ ...options, importReviewEvidence, omitBaseline })
 },
 scope
 ) : showComposer ? composer() : migration !== void 0 && featureID === void 0 && hasUnsavedRequest ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(UnsentFeatureDraft, { children: composer() }) : null, adoptionFirst, adoptionPanel: review === void 0 ? renderAdoptionPanel(options) : null };
@@ -138602,6 +138746,7 @@ migrationHeld: options?.migrationHeld === !0 || migration !== void 0,
 planActionShown: options?.planActionShown,
 failedPreview: checkAdoption.baseline !== void 0 && adoption.state.baselinePreview?.opID === checkAdoption.baseline.op_id ? adoption.state.baselinePreview.list : void 0,
 importReviewEvidence,
+omitBaseline: options?.omitBaseline,
 showBoundaryReviewBadge: migration === void 0,
 hideServiceNotice: recoveryOnly || options?.hideServiceNotice,
 strategyChoiceShown: !recoveryOnly && options?.strategyChoiceShown,
@@ -138754,6 +138899,7 @@ disabled: disabled || start === "held" || needNewService,
 starting: start === "starting",
 continuingRequest: continuingReview,
 omitHeading: !0,
+leadInspect: !0,
 outputOpen: adoption.isOutputOpen(review.baseline.op_id),
 onOpenFiles: adoption.openAffectedFiles,
 onOpenOutput: adoption.openOutput,
@@ -138846,22 +138992,33 @@ let currentCommit = workspaceAdoption.repository.commit;
 if (currentCommit === void 0) return null;
 let isConfirmed = snapshot.subject_kind === "confirmed";
 if (!isConfirmed && snapshot.subject_kind !== "proposal") return null;
-let canStart = brief.action === "start", designCommit = snapshot.repository_document_commit, differentCommit = designCommit !== void 0 && designCommit !== currentCommit;
-if (!canStart && !differentCommit) return null;
-let subjectKind = isConfirmed ? "confirmed" : "proposal", preservedSubject = isConfirmed ? "agreed design" : "proposal", designShort = shortCommit(designCommit), currentShort = shortCommit(currentCommit) ?? currentCommit, review = canStart && workspaceAdoption.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, heading = differentCommit ? isConfirmed ? "This agreed design is based on a different commit." : "This proposal is based on a different commit." : review !== void 0 ? "Service boundary exceptions" : workspaceAdoption.next_action === "retry_design_dependencies" ? "Dependency check failed" : workspaceAdoption.next_action === "retry_service_imports" ? "Service boundary check failed" : workspaceAdoption.next_action === "send_request" ? "Current checkout" : "Project checks for this checkout", setupStep = canStart || workspaceAdoption.next_action === "send_request" || workspaceAdoption.next_action === "write_request" ? void 0 : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
+let canStart = brief.action === "start", designCommit = snapshot.repository_document_commit, differentCommit = designCommit !== void 0 && designCommit !== currentCommit, setupStep = canStart || designCommit === void 0 || firstUseBuildAdmitted(workspaceAdoption) ? void 0 : repositorySetupHeading(workspaceAdoption) ?? adoptionReadinessBadge(workspaceAdoption).label;
+if (!canStart && !differentCommit && setupStep === void 0) return null;
+let subjectKind = isConfirmed ? "confirmed" : "proposal", preservedSubject = isConfirmed ? "agreed design" : "proposal", designShort = shortCommit(designCommit), currentShort = shortCommit(currentCommit) ?? currentCommit, review = canStart && workspaceAdoption.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, heading = differentCommit ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+"This ",
+preservedSubject,
+" is based on commit ",
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: designCommit, children: designShort })
+] }) : review !== void 0 ? "Review service boundary exceptions" : workspaceAdoption.next_action === "retry_design_dependencies" ? "Dependency check failed" : workspaceAdoption.next_action === "retry_service_imports" ? "Service boundary check failed" : workspaceAdoption.next_action === "send_request" ? "Current checkout" : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+"Project checks for commit ",
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort })
+] });
 if (!canStart && setupStep !== void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("div", { className: "brief-delivery", children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("strong", { children: heading }),
-/* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("p", { children: [
-"Highbay keeps this ",
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: differentCommit ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+"Current checkout ",
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort }),
+": Next in Work: ",
+setupStep,
+". This ",
 preservedSubject,
-" from commit",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: designCommit, children: designShort }),
-". Next in Work: ",
+" stays unchanged."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+"Next in Work: ",
 setupStep,
 "."
-] }),
+] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(WorkspaceLink, { variant: leadAction ? "primary" : "accent", address: { kind: "project" }, onNavigate, children: "Open in Work" }) })
 ] });
 if (!canStart) {
@@ -138893,35 +139050,22 @@ preservedSubject,
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: designCommit, children: designShort }),
 "."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
-"This view shows the ",
-preservedSubject,
-" from commit ",
-/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: designCommit, children: designShort }),
-" while the repository is on another checkout."
+"The repository is currently on commit ",
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort }),
+"."
 ] }) })
 ] });
 }
-let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { commit: currentShort, carded: !0 }) : void 0, checksAlreadyPassed = review === void 0 && workspaceAdoption.next_action === "send_request", actionLabel = workspaceAdoption.next_action === "retry_design_dependencies" ? "Retry dependency check" : workspaceAdoption.next_action === "retry_service_imports" ? "Retry boundary check" : checksAlreadyPassed ? "Allow current commit" : "Check current commit", actionBusyLabel = workspaceAdoption.next_action === "retry_design_dependencies" || workspaceAdoption.next_action === "retry_service_imports" ? "Retrying check\u2026" : checksAlreadyPassed ? "Saving\u2026" : "Starting check\u2026", missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0;
+let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, notice = review === void 0 ? designStartNotice(workspaceAdoption, { commit: currentShort, carded: !0 }) : void 0, checksAlreadyPassed = review === void 0 && workspaceAdoption.next_action === "send_request", actionLabel = workspaceAdoption.next_action === "retry_design_dependencies" ? "Retry dependency check" : workspaceAdoption.next_action === "retry_service_imports" ? "Retry boundary check" : checksAlreadyPassed ? "Allow current commit" : "Check current commit", actionBusyLabel = workspaceAdoption.next_action === "retry_design_dependencies" || workspaceAdoption.next_action === "retry_service_imports" ? "Retrying check\u2026" : checksAlreadyPassed ? "Saving\u2026" : "Starting check\u2026", missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0, reviewStatusLine = review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+differentCommit ? "Current checkout " : "Commit ",
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort }),
+": tests passed.",
+" ",
+review.findings.migration.type === "available" ? "Either choice below leaves this ".concat(preservedSubject, " unchanged.") : "Keeping ".concat(review.findings.total === 1 ? "this exception" : "these exceptions", " leaves this ").concat(preservedSubject, " unchanged.")
+] });
 return /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("div", { className: "brief-delivery", children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("strong", { children: heading }),
-/* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("p", { children: [
-differentCommit ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
-"This view shows the ",
-preservedSubject,
-" from commit",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: designCommit, children: designShort }),
-".",
-" "
-] }) : null,
-review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
-"Confirming exceptions keeps this ",
-preservedSubject,
-" unchanged and lets the Architect use commit",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort }),
-" for pending work."
-] }) : checksAlreadyPassed ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+review !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: checksAlreadyPassed ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 "Checks on commit ",
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { title: currentCommit, children: currentShort }),
 " passed. Allowing it lets the Architect use this commit for pending work while keeping this ",
@@ -138933,8 +139077,7 @@ preservedSubject,
 " and lets the Architect use it for pending work while keeping this ",
 preservedSubject,
 " unchanged."
-] })
-] }),
+] }) }),
 !showServiceChoice && brief.delivery?.service !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "The current checkout has a serving entry point, so the earlier service choice no longer applies." }) : null,
 missingSavedPackage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("p", { children: [
 "The earlier package ",
@@ -138960,7 +139103,8 @@ review,
 continuingRequest: !0,
 subjectKind,
 omitHeading: !0,
-secondary: !leadAction,
+statusLine: reviewStatusLine,
+leadInspect: leadAction,
 disabled: disabled || start === "held" || needServiceChoice,
 starting: start === "starting",
 outputOpen: adoption.isOutputOpen(review.baseline.op_id),
@@ -144932,7 +145076,7 @@ admission,
 blocker,
 launchUnavailable,
 launchChoices,
-updating,
+buildEffect,
 includes,
 coverage,
 newServiceCode,
@@ -145007,7 +145151,7 @@ children: listLabel
 "."
 ] }) }),
 unfinishedFlows.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("div", { id: flowListID, className: "proposal-agreement-flow-list", hidden: !controls.expanded, children: /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(Ledger, { label: "Unfinished flows", children: otherFlows.map((flow) => /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(LedgerRow, { children: flowLink(flow) }, flow.key)) }) })
-] }), hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+] }), agreeLabel = buildEffect === "update_build" ? "Agree and update build" : buildEffect === "agree_only" ? "Agree to design" : "Agree and build", earlyTitle = buildEffect === "update_build" ? "Update the build without a completed review?" : buildEffect === "agree_only" ? "Agree without a completed review?" : "Start the build without a completed review?", earlyConfirmLabel = buildEffect === "update_build" ? "Update build" : buildEffect === "agree_only" ? "Agree without review" : "Start build", hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
 Button,
 {
 variant: holdFirst ? prominent ? "primary" : "secondary" : "ghost",
@@ -145016,7 +145160,7 @@ availability,
 onClick: onHold,
 children: "Agree for after this build"
 }
-), preferHold = holdFirst && hold !== null, agree = blocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(Button, { variant: prominent ? "primary" : "secondary", disabled: !0, "aria-describedby": blockerID, children: updating ? "Agree and update build" : "Agree and build" }) : ready ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+), preferHold = holdFirst && hold !== null, agree = blocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(Button, { variant: prominent ? "primary" : "secondary", disabled: !0, "aria-describedby": blockerID, children: agreeLabel }) : ready ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
 Button,
 {
 variant: preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary",
@@ -145025,7 +145169,7 @@ disabled: pending === void 0 && launchUnavailable,
 busy: pending !== void 0,
 "aria-describedby": describesAgree,
 onClick: () => onAgree(),
-children: pending === "saving" ? "Saving agreement\u2026" : pending === "adding" ? "Adding to build\u2026" : updating ? "Agree and update build" : "Agree and build"
+children: pending === "saving" ? "Saving agreement\u2026" : pending === "adding" ? "Adding to build\u2026" : agreeLabel
 }
 ) : reviewing && reviewID !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
 Button,
@@ -145040,11 +145184,11 @@ children: "Agree without review"
 if (admission !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [
 /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)(Alert, { role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { children: "Your agreement is saved." }),
-admission.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { children: admission.message }),
+admission.message === void 0 ? admission.waitMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { children: admission.waitMessage }) : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { children: admission.message }),
 admission.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(ExternalBranchRecoveryLink, {}) }) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("div", { className: "workspace-actions", children: [
-admission.onRetry === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(WorkspaceLink, { address: admission.link, onNavigate, variant: "primary", children: admission.label }) : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+admission.onRetry === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(WorkspaceLink, { address: admission.link, onNavigate, variant: prominent ? "primary" : "accent", children: admission.label }) : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
 Button,
 {
 variant: "primary",
@@ -145114,7 +145258,7 @@ ModalDialog,
 {
 id: "workspace-agree-early",
 open: earlyOpen,
-title: updating ? "Update the build without a completed review?" : "Start the build without a completed review?",
+title: earlyTitle,
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)(import_jsx_runtime124.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
@@ -145127,7 +145271,7 @@ disabled: launchUnavailable,
 onClick: () => {
 earlyOpen && (closeEarlyAgreement(), onAgree(reviewID));
 },
-children: updating ? "Update build" : "Start build"
+children: earlyConfirmLabel
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Back to proposal" })
@@ -146120,6 +146264,7 @@ onSendUnsentAnswer,
 openCurrent,
 onOpenAgreed,
 agreement,
+prominentAgreement = !0,
 reviewRecovery,
 walkFlows,
 walkAddress,
@@ -146652,11 +146797,11 @@ original
 declineDialog
 ] });
 }
-let agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
+let agreementReassurance = agreement.reassurance ?? (canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0), agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
 ProposalAgreement,
 {
 ...agreement,
-prominent: !0,
+prominent: prominentAgreement,
 blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) },
 reassurance: agreementReassurance,
 walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
@@ -147791,7 +147936,7 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], buildAction = workspaceBuildAction(workspace), addTo = buildAction.kind === "start_new" ? { kind: "no_open_build", choices: buildOverrides } : buildAction.kind === "update_current" ? { kind: "current_target", target_id: buildAction.targetID } : void 0, buildEffect = buildAction.kind === "update_current" ? "update_build" : buildAction.kind === "start_new" ? "start_build" : "agree_only", agreeWaitReassurance = buildAction.kind === "wait_for_first_use" ? "Saves your agreement. Starting a build waits until ".concat(buildAction.reason, ".") : void 0, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
@@ -147809,9 +147954,10 @@ availability: buildAvailability,
 onAskArchitect: buildRecovery.message === void 0 ? void 0 : () => agents.askArchitect()
 },
 blocker: currentDesign && updateBlocker !== void 0 ? { message: blockingRequest !== void 0 ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History." : "Available when the Architect finishes your design update." } : void 0,
-launchUnavailable: target === void 0 && launchUnavailable,
-launchChoices: target === void 0 ? launchChoices : void 0,
-updating: target !== void 0,
+launchUnavailable: buildAction.kind === "start_new" && launchUnavailable,
+launchChoices: buildAction.kind === "start_new" ? launchChoices : void 0,
+buildEffect,
+reassurance: agreeWaitReassurance,
 includes,
 coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
 waiting: waiting2,
@@ -147828,8 +147974,8 @@ request,
 onNavigate,
 holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
 onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === void 0 ? confirmation : { ...confirmation, waive_skeptic: !0, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
-onHold: target === void 0 ? void 0 : () => onAgreeProposal(confirmation, void 0, readyPredecessors, pendingPredecessors)
-}, isConfirmed = design.snapshot.subject_kind === "confirmed", showsCommitStart = currentDesign && selected.newerProposal === void 0 && workspaceAdoption !== void 0 && !workspace.merged.some((item) => item.change_id === changeID) && (isConfirmed || !shownVersion.saved && design.snapshot.subject_kind === "proposal"), hasProposalAction = showsCommitStart && (isConfirmed ? readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === void 0 : recovery !== void 0 || questionsToAnswer.size > 0 || readiness?.state === "ready" || readiness?.state === "skeptic_running"), commitStart = showsCommitStart ? /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
+onHold: buildAction.kind === "update_current" ? () => onAgreeProposal(confirmation, void 0, readyPredecessors, pendingPredecessors) : void 0
+}, isConfirmed = design.snapshot.subject_kind === "confirmed", showsCommitStart = currentDesign && selected.newerProposal === void 0 && workspaceAdoption !== void 0 && !workspace.merged.some((item) => item.change_id === changeID) && (isConfirmed || !shownVersion.saved && design.snapshot.subject_kind === "proposal"), firstUseLeads = showsCommitStart && buildAction.kind === "wait_for_first_use" && workspaceAdoption.repository.commit !== void 0, hasProposalAction = showsCommitStart && (isConfirmed ? !firstUseLeads && readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === void 0 : recovery !== void 0 || questionsToAnswer.size > 0 || !firstUseLeads && (readiness?.state === "ready" || readiness?.state === "skeptic_running")), prominentAgreement = !firstUseLeads, commitStart = showsCommitStart ? /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
 WorkspaceProposalCommitStart,
 {
 brief,
@@ -147893,7 +148039,7 @@ position: walk,
 exportAgreed,
 flows: proposalWalkFlows(design.snapshot, walk),
 snapshot: design.snapshot,
-agreement: !currentDesign || shownVersion.saved ? void 0 : (closing) => /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(ProposalAgreement, { ...agreement, prominent: closing }),
+agreement: !currentDesign || shownVersion.saved ? void 0 : (closing) => /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(ProposalAgreement, { ...agreement, prominent: closing && prominentAgreement }),
 agreementDescribesFlow: walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey),
 reviewRecovery,
 disabled: proposalDisabled,
@@ -147953,6 +148099,7 @@ surface: "card"
 ),
 privateSources: /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(BriefSources, { sources: brief.outcomes?.direction.source_reads }),
 agreement,
+prominentAgreement,
 reviewRecovery: recovery === void 0 ? void 0 : {
 action: recovery,
 request,

@@ -206,6 +206,33 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
     (adoption?.next_action === "wait_for_repository_check" && adoption.repository_check_wait?.accepts_requests !== true);
 }
 
+// firstUseBuildAdmitted reports whether the workspace's first-use checks allow
+// starting a new build (no open build). Matches controlplane.adoptionReady:
+// established workspaces omit workspace.adoption (even when a post-landing
+// migration holds migration.recovery), and first-use checkouts admit a new
+// build only at write_request or send_request.
+export function firstUseBuildAdmitted(adoption: WorkspaceAdoption | undefined): boolean {
+  return adoption === undefined || adoption.next_action === "write_request" || adoption.next_action === "send_request";
+}
+
+// firstUseBuildWaitReason states in plain English what starting a new build
+// waits for while firstUseBuildAdmitted(adoption) is false.
+export function firstUseBuildWaitReason(adoption: WorkspaceAdoption | undefined): string | undefined {
+  if (firstUseBuildAdmitted(adoption)) return undefined;
+  const commit = shortCommit(adoption?.repository.commit);
+  const onCommit = commit === undefined ? "this commit" : `commit ${commit}`;
+  switch (adoption?.next_action) {
+    case "review_service_imports":
+      return `you review the service boundary exceptions on ${onCommit}`;
+    case "resolve_findings":
+      return "you resolve the repository blockers";
+    case "prepare_dependency_update":
+      return "you update the design dependencies";
+    default:
+      return `the project checks pass on ${onCommit}`;
+  }
+}
+
 // baselineAwaitsCleanup identifies a saved verdict that cannot advance this checkout.
 export function baselineAwaitsCleanup(adoption: WorkspaceAdoption | undefined): boolean {
   const step = checkoutSetupStep(adoption);

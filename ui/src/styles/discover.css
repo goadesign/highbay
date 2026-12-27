@@ -114,10 +114,31 @@
 }
 
 .discover-preview {
+  display: grid;
+  gap: var(--s4);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   padding: var(--s4);
   margin-block-start: var(--s3);
+}
+
+.discover-preview > .adoption-boundary-review {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.discover-preview-scope {
+  display: grid;
+  gap: var(--s3);
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--border);
+}
+
+.discover-preview-scope p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
 }
 
 /* Start gives up its emphasis while the check card below offers the
