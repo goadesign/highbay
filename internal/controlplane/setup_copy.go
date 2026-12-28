@@ -122,7 +122,7 @@ func stoppedBuildReason(failure error) string {
 	if errors.Is(failure, testwriter.ErrBranchInUse) {
 		reason += " See “Freeing a reserved branch held by an external working copy” in Reference."
 	}
-	return boundedBuildReason(reason)
+	return boundReason(reason)
 }
 
 // stoppedBuildSetup records the failed preparation step. Only a missing copy
