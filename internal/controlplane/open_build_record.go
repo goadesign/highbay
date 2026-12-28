@@ -444,18 +444,6 @@ func (tw testWriterAssignment) verdictState() string {
 	}
 }
 
-// recoveryStep gives the next step for a stopped check at its saved stage.
-func (tw testWriterAssignment) recoveryStep() string {
-	switch tw.State {
-	case testsAwaitingCheckCleanup:
-		return stepFinishTesterCheckCleanup
-	case testsReadyToResubmit:
-		return stepTesterReportAgain
-	default:
-		return tw.Step
-	}
-}
-
 // validateStudioOpenBuild checks Studio slice and base_generation invariants.
 func validateStudioOpenBuild(saved buildFile) error {
 	if saved.Answers == nil || saved.Examples == nil || saved.PreservedBehaviors == nil {
@@ -732,7 +720,7 @@ func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 			TestWriterRead:   current.TestWriter.Read, TestWriterOutcomeRead: current.TestWriter.OutcomeRead,
 			TestWriterCheckedAt: current.TestWriter.CheckedAt,
 			TestWriterCommit:    current.TestWriter.Commit, TestWriterReason: current.TestWriter.Reason,
-			TestWriterStep: current.TestWriter.recoveryStep(),
+			TestWriterStep: testerCheckReading{}.next(*current).step,
 		}
 		if handles := builderHandles(*current); len(handles) > 0 {
 			build.Builders = &closedBuilderWork{

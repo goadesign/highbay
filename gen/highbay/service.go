@@ -9438,9 +9438,9 @@ type TestWriterAssignmentOutcome struct {
 }
 
 // Highbay's check of the reported tests could not run, for a cause the test
-// writer cannot fix; the user's step makes it possible. Once this verdict has
-// been read, further reads wait server-side for the next news (a new build)
-// and repeat this outcome, and next_actions is empty.
+// writer cannot fix. step says what happens next. Once this verdict has been
+// read, further reads wait server-side for the next news (a new build) and
+// repeat this outcome, and next_actions is empty.
 type TestWriterCouldNotRun struct {
 	// Change Card the tests are for.
 	ChangeID string
@@ -9450,7 +9450,8 @@ type TestWriterCouldNotRun struct {
 	Report int
 	// Why the check could not run.
 	Reason string
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step string
 	// When Highbay's check stopped.
 	CheckedAt string
@@ -9580,12 +9581,19 @@ type TestsAssigned struct {
 }
 
 // Highbay's check of the reported tests could not run, for a cause the test
-// writer cannot fix; the user's step makes it possible.
+// writer cannot fix. step says what happens next.
 type TestsCouldNotRun struct {
 	// Why the check could not run.
 	Reason string
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step string
+	// Who takes step, derived from the check's current state on every read. user:
+	// the user acts, for example confirming in the paused check notice, fixing the
+	// project or building again. highbay: Highbay still holds the earlier check's
+	// files and finishes it. test_writer: Highbay gave the test writer its
+	// assignment again, and its next report is checked.
+	NextActor string
 	// When Highbay's check stopped.
 	CheckedAt string
 }
@@ -34362,7 +34370,8 @@ type jsonTestWriterCouldNotRunTransport struct {
 	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
 	// Why the check could not run.
 	Reason *string `json:"reason"`
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step *string `json:"step"`
 	// When Highbay's check stopped.
 	CheckedAt *string `json:"checked_at"`
@@ -34792,8 +34801,15 @@ func validatejsonTestsAssignedTransport(value *jsonTestsAssignedTransport) (err 
 type jsonTestsCouldNotRunTransport struct {
 	// Why the check could not run.
 	Reason *string `json:"reason"`
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step *string `json:"step"`
+	// Who takes step, derived from the check's current state on every read. user:
+	// the user acts, for example confirming in the paused check notice, fixing the
+	// project or building again. highbay: Highbay still holds the earlier check's
+	// files and finishes it. test_writer: Highbay gave the test writer its
+	// assignment again, and its next report is checked.
+	NextActor *string `json:"next_actor"`
 	// When Highbay's check stopped.
 	CheckedAt *string `json:"checked_at"`
 }
@@ -34808,6 +34824,9 @@ func validatejsonTestsCouldNotRunTransport(value *jsonTestsCouldNotRunTransport)
 	}
 	if value.Step == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.NextActor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actor", "body"))
 	}
 	if value.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
@@ -34826,6 +34845,11 @@ func validatejsonTestsCouldNotRunTransport(value *jsonTestsCouldNotRunTransport)
 		}
 		if utf8.RuneCountInString(*value.Step) > 512 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 512, false))
+		}
+	}
+	if value.NextActor != nil {
+		if !(*value.NextActor == "user" || *value.NextActor == "highbay" || *value.NextActor == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actor", *value.NextActor, []any{"user", "highbay", "test_writer"}))
 		}
 	}
 	if value.CheckedAt != nil {
@@ -43222,6 +43246,9 @@ func validateTestsCouldNotRunOriginal(value *TestsCouldNotRun) (err error) {
 	}
 	if utf8.RuneCountInString(value.Step) > 512 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 512, false))
+	}
+	if !(value.NextActor == "user" || value.NextActor == "highbay" || value.NextActor == "test_writer") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actor", value.NextActor, []any{"user", "highbay", "test_writer"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.checked_at", value.CheckedAt, goa.FormatDateTime))
 	return err
@@ -128203,6 +128230,7 @@ func EncodeTestsCouldNotRun(in *TestsCouldNotRun) ([]byte, error) {
 		body = &jsonTestsCouldNotRunTransport{
 			Reason:    &in.Reason,
 			Step:      &in.Step,
+			NextActor: &in.NextActor,
 			CheckedAt: &in.CheckedAt,
 		}
 	}
@@ -128236,6 +128264,7 @@ func ValidateTestsCouldNotRunValue(in *TestsCouldNotRun) error {
 		body = &jsonTestsCouldNotRunTransport{
 			Reason:    &in.Reason,
 			Step:      &in.Step,
+			NextActor: &in.NextActor,
 			CheckedAt: &in.CheckedAt,
 		}
 	}
@@ -128273,6 +128302,7 @@ func DecodeTestsCouldNotRun(data []byte) (out *TestsCouldNotRun, err error) {
 		out = &TestsCouldNotRun{
 			Reason:    *body.Reason,
 			Step:      *body.Step,
+			NextActor: *body.NextActor,
 			CheckedAt: *body.CheckedAt,
 		}
 	}
@@ -145810,6 +145840,7 @@ func decodeTestsCouldNotRunTransportToTestsCouldNotRun(v *jsonTestsCouldNotRunTr
 	res := &TestsCouldNotRun{
 		Reason:    *v.Reason,
 		Step:      *v.Step,
+		NextActor: *v.NextActor,
 		CheckedAt: *v.CheckedAt,
 	}
 
@@ -157716,6 +157747,7 @@ func encodeTestsCouldNotRunToTestsCouldNotRunTransport(v *TestsCouldNotRun) *jso
 	res := &jsonTestsCouldNotRunTransport{
 		Reason:    &v.Reason,
 		Step:      &v.Step,
+		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
 	}
 
@@ -173885,6 +173917,13 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "next_actor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
+			); err != nil {
+				return err
+			}
 		case "reason":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -173895,13 +173934,14 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 		case "step":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the user does so the check can run.",
+				typed[key], "The next step so the check can run. It names who takes it, or addresses the user directly.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"checked_at",
+				"next_actor",
 				"reason",
 				"step",
 			})
@@ -200097,7 +200137,7 @@ func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, descr
 		case "step":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the user does so the check can run.",
+				typed[key], "The next step so the check can run. It names who takes it, or addresses the user directly.",
 			); err != nil {
 				return err
 			}
@@ -211742,6 +211782,9 @@ func checkChangeBuildTestsCouldNotRunValue(in *TestsCouldNotRun, active map[any]
 		}
 		if !utf8.ValidString(string(in.Step)) {
 			return generatedJSONChildPath("", "step", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.NextActor)) {
+			return generatedJSONChildPath("", "next_actor", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.CheckedAt)) {
 			return generatedJSONChildPath("", "checked_at", false), fmt.Errorf("invalid UTF-8")

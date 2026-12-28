@@ -2238,7 +2238,7 @@ export interface TestRepair {
 export interface TestWriterProgress {
   read: boolean;
   report: number;
-  tests: ({ "state": "not_used" } | { "state": "assigned" } | { "state": "reported" } | { "checked_at": string; "finding_count": number; "state": "needs_changes" } | { "checked_at": string; "commit": string; "not_judged": "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."; "state": "accepted" } | { "checked_at": string; "reason": string; "state": "could_not_run"; "step": string });
+  tests: ({ "state": "not_used" } | { "state": "assigned" } | { "state": "reported" } | { "checked_at": string; "finding_count": number; "state": "needs_changes" } | { "checked_at": string; "commit": string; "not_judged": "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."; "state": "accepted" } | { "checked_at": string; "next_actor": "user" | "highbay" | "test_writer"; "reason": string; "state": "could_not_run"; "step": string });
 }
 
 export interface TesterCheckRecovery {
@@ -17918,6 +17918,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "required": [
               "reason",
               "step",
+              "next_actor",
               "checked_at",
               "state"
             ],
@@ -17925,6 +17926,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "checked_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "next_actor": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "highbay",
+                  "test_writer"
+                ]
               },
               "reason": {
                 "type": "string"

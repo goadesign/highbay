@@ -9,7 +9,6 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
-import { agentIsRunning } from "../../domain/launch-choices";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import { attemptMissingTestsOnly, missingTestsNoun } from "../../domain/verification";
 import type {
@@ -17,7 +16,8 @@ import type {
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure, WorkspaceActivity, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, serviceFilesSource, workerWait,
+  describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, serviceFilesSource, testerTakesMessage,
+  workerWait,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus, type WorkerWait,
 } from "./build-model";
 import type { WorkspaceRequest } from "../../workspace-route";
@@ -482,6 +482,14 @@ export function BuildDetailPane({
     (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed"
       ? verification.latest_attempt
       : undefined);
+  // A checked service and accepted tests both say what verification does next.
+  const checkedStatusNote = phase === "review_ready"
+    ? undefined
+    : phase === "verifying"
+      ? "Verification is running."
+      : phase === "verification_failed"
+        ? "Verification failed."
+        : "Ready for verification.";
 
   if (selectedRow.kind === "prepare") {
     return <>
@@ -521,13 +529,6 @@ export function BuildDetailPane({
     const blockerText = service.blocker !== undefined && !(hasRecovery && isStartableBlocker(service.blocker))
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
-    const checkedStatusNote = phase === "review_ready"
-      ? undefined
-      : phase === "verifying"
-        ? "Verification is running."
-        : phase === "verification_failed"
-          ? "Verification failed."
-          : "Ready for verification.";
     const serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== undefined
       ? {
           ...activeFailureAttempt,
@@ -641,13 +642,7 @@ export function BuildDetailPane({
       {testerRecovery}
       {testerStatus.ready ? (
         <p className="build-detail-note">
-          Acceptance tests are accepted. {phase === "review_ready"
-            ? null
-            : phase === "verifying"
-              ? "Verification is running."
-              : phase === "verification_failed"
-                ? "Verification failed."
-                : "Ready for verification."}
+          Acceptance tests are accepted.{checkedStatusNote === undefined ? null : ` ${checkedStatusNote}`}
         </p>
       ) : <>
         {testerStatus.detail === undefined ? null : (
@@ -656,12 +651,24 @@ export function BuildDetailPane({
             {testerStatus.detail}
           </p>
         )}
+        {/* A notice in this row already holds the next step and its controls. */}
+        {testerStatus.step === undefined || testerRecovery !== undefined ? null : (
+          <p className="build-detail-note">{testerStatus.step}</p>
+        )}
         {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
         {testFeedback}
       </>}
-      {testerActivity === undefined ? (
-        wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
-      ) : (
+      {testerActivity === undefined ? <>
+        {/* A Tester with no activity listed for this build keeps the row's Message
+            while a message reaches it: a live session, or a stopped Tester that
+            owes work and starts to read it. A paused build's route is Resume. */}
+        {workerActions === undefined || testerStatus.ready || !testerTakesMessage(role, testerStatus, paused) ? null : (
+          <div className="workspace-actions">
+            <Button variant="secondary" disabled={offline || busy} onClick={() => workerActions.message(role)}>Message</Button>
+          </div>
+        )}
+        {wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>}
+      </> : (
         <BuildWorkerControls role={role} activity={testerActivity} actions={workerActions} wait={wait}
           offline={offline} busy={busy} serviceTitles={serviceTitles}>
           {testerReport === undefined ? null : (
@@ -711,7 +718,7 @@ export function BuildDetailPane({
   const missingNoun = missingCount === undefined ? undefined : missingTestsNoun(missingCount);
   const missingAfterRepair = missingNoun === undefined || missingOnly ? "" : ` After these repairs, the ${missingNoun} must pass too.`;
   const acceptedTests = testerStatus?.state === "accepted";
-  const askTester = acceptedTests && agentIsRunning(testerRole) && onMessageTester !== undefined;
+  const askTester = acceptedTests && testerTakesMessage(testerRole, testerStatus, paused) && onMessageTester !== undefined;
   const missingOnlyNext = missingNoun === undefined ? "" : `Every check that ran passed. ${askTester
     ? `Ask the Tester to add the ${missingNoun} and submit again.`
     : acceptedTests && testerRole?.state === "ended"

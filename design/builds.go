@@ -57,17 +57,20 @@ var TestsAccepted = Type("TestsAccepted", func() {
 
 // TestsCouldNotRun is the test writer's state when Highbay's check could not run.
 var TestsCouldNotRun = Type("TestsCouldNotRun", func() {
-	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.")
+	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next.")
 	Attribute("reason", String, "Why the check could not run.", func() {
 		MinLength(1)
 		MaxLength(1024)
 	})
-	Attribute("step", String, "What the user does so the check can run.", func() {
+	Attribute("step", String, "The next step so the check can run. It names who takes it, or addresses the user directly.", func() {
 		MinLength(1)
 		MaxLength(512)
 	})
+	Attribute("next_actor", String, "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.", func() {
+		Enum("user", "highbay", "test_writer")
+	})
 	Attribute("checked_at", String, "When Highbay's check stopped.", func() { Format(FormatDateTime) })
-	Required("reason", "step", "checked_at")
+	Required("reason", "step", "next_actor", "checked_at")
 })
 
 // TestsNotYetAccepted is the builder's view of a build with no accepted tests.
@@ -401,7 +404,7 @@ var TestWriterAccepted = Type("TestWriterAccepted", func() {
 
 // TestWriterCouldNotRun is a verdict the test writer cannot act on.
 var TestWriterCouldNotRun = Type("TestWriterCouldNotRun", func() {
-	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.")
+	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.")
 	Attribute("change_id", String, "Change Card the tests are for.")
 	Attribute("request_revision", String, "Change Card revision the tests are for.")
 	Attribute("report", Int, "Number of the report whose check could not run.", func() { Minimum(1) })
@@ -409,7 +412,7 @@ var TestWriterCouldNotRun = Type("TestWriterCouldNotRun", func() {
 		MinLength(1)
 		MaxLength(1024)
 	})
-	Attribute("step", String, "What the user does so the check can run.", func() {
+	Attribute("step", String, "The next step so the check can run. It names who takes it, or addresses the user directly.", func() {
 		MinLength(1)
 		MaxLength(512)
 	})

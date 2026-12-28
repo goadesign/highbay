@@ -5590,8 +5590,9 @@ The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
 the exact `review_version` from `get_working_copy_update`. Send
 `release_deleted` only after the review returns `ready_to_release_deleted` and
 the owner confirms proceeding without the missing copy. A
-`ready_to_release_report_again` review accepts `release` and marks only that
-exact pending Tester report `Could not run`. Highbay rechecks the exact review
+`ready_to_release_report_again` review accepts `release`, marks only that
+exact pending Tester report `Could not run`, and gives the Tester its
+assignment again so it makes a new report. Highbay rechecks the exact review
 state, build dependency, and `review_version` before applying the action; any
 change returns `conflict` (`409`).
 
@@ -6251,8 +6252,11 @@ against the build's saved Story:
      finding says `The test program did not finish building within 10 minutes. Report again: the retained build cache can reuse compilation that completed. If it still does not finish, make the test module build faster, for example with fewer or smaller dependencies.`);
    - `accepted`: Highbay commits the tests on `highbay/tests-<n>` and starts
      verification once the candidate is assembled;
-   - `could_not_run`: a cause the Tester cannot fix, with the user's
-     step.
+   - `could_not_run`: a cause the Tester cannot fix, with the step and
+     `next_actor`, who takes it: `user` (confirm in the paused check notice,
+     fix the project or build again), `highbay` (Highbay still holds the
+     earlier check's files), or `test_writer` (Highbay gave the Tester its
+     assignment again and checks its next report).
 
 <a id="branch-switches-during-a-check"></a>
 

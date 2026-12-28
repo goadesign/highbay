@@ -10599,6 +10599,9 @@ func ValidateTestsCouldNotRunTransport(body *TestsCouldNotRunTransport) (err err
 	if body.Step == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
+	if body.NextActor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actor", "body"))
+	}
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
@@ -10616,6 +10619,11 @@ func ValidateTestsCouldNotRunTransport(body *TestsCouldNotRunTransport) (err err
 		}
 		if utf8.RuneCountInString(*body.Step) > 512 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
+		}
+	}
+	if body.NextActor != nil {
+		if !(*body.NextActor == "user" || *body.NextActor == "highbay" || *body.NextActor == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actor", *body.NextActor, []any{"user", "highbay", "test_writer"}))
 		}
 	}
 	if body.CheckedAt != nil {

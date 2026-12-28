@@ -39873,6 +39873,73 @@ return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
 return row.type === "design_check" || row.type === "repository_check" || row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
 }
 
+function matchesStart(action, role, serviceKey, deliveryMessageKey) {
+return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey && action.deliveryMessageKey === deliveryMessageKey;
+}
+var CLIENT_NAMES = {
+claude: "Claude Code",
+codex: "Codex",
+antigravity: "Antigravity",
+cursor: "Cursor",
+opencode: "OpenCode"
+}, KNOWN_CLIENTS = [
+"claude",
+"codex",
+"antigravity",
+"cursor",
+"opencode"
+], ROLE_DUTIES = {
+guide: "Designs flows and architecture",
+skeptic: "Reviews proposals for gaps",
+builder: "Implement services",
+test_writer: "Writes verification tests from flows"
+};
+function installedClient(agents, choice) {
+return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
+}
+function shownAgentModel(saved, suggested) {
+let choice = saved ?? suggested;
+if (choice === void 0) return;
+let { client, program, model, thinking } = choice;
+return { client, program, model, thinking };
+}
+function skipsPermissionPrompts(saved, suggested, shown2) {
+let permission = saved?.permission;
+return permission?.type === "checks_on" ? !1 : permission?.type === "unattended" ? sameExecutable(permission.value, shown2) : suggested !== void 0 && sameExecutable(suggested, shown2) && suggested.yolo;
+}
+function keepsPromptsAnyway(agent) {
+return agent?.launch_options_status === "reported" && !agent.yolo_supported;
+}
+function sameExecutable(left, right) {
+return left.client === right.client && left.program === right.program;
+}
+function describeClientAndModel(choice, agents) {
+let client = agents.find((agent) => agent.client === choice.client), model = client?.models.find((entry) => entry.id === choice.model);
+return "".concat(client?.title ?? CLIENT_NAMES[choice.client], " \xB7 ").concat(model?.display_name ?? choice.model ?? "Default model");
+}
+function describeChoice(choice, agents) {
+return [
+describeClientAndModel(choice, agents),
+choice.thinking === void 0 ? null : effortLabel(choice.thinking)
+].filter(Boolean).join(" \xB7 ");
+}
+function effortLabel(effort) {
+return effort === "xhigh" ? "Extra high" : effort.charAt(0).toUpperCase() + effort.slice(1);
+}
+function choicesEqual(left, right) {
+return left === void 0 || right === void 0 ? left === right : left.client === right.client && (left.program === void 0 || right.program === void 0 || left.program === right.program) && (left.model ?? void 0) === (right.model ?? void 0) && (left.thinking ?? void 0) === (right.thinking ?? void 0);
+}
+function uninstalledClientTitles(agents) {
+let installed = new Set(agents.map((agent) => agent.client));
+return KNOWN_CLIENTS.filter((client) => !installed.has(client)).map((client) => CLIENT_NAMES[client]);
+}
+function agentIsRunning(role) {
+return role?.availability === "running" || role?.availability === "connected";
+}
+function agentStartResolved(role) {
+return agentIsRunning(role) || role?.state === "starting";
+}
+
 function startupAttention(phase, paused, startup, latest) {
 let progress = startup?.progress;
 if (!paused && (progress?.state === "first_review" || progress?.state === "update_review"))
@@ -40108,29 +40175,67 @@ let tests = saved.test_writer.tests;
 if (tests.state !== "not_used")
 switch (tests.state) {
 case "accepted":
-return { state: "accepted", label: "Tests accepted", ready: !0, active: !1, attention: !1 };
+return { state: "accepted", label: "Tests accepted", ready: !0, active: !1, attention: !1, owesWork: !1 };
 case "reported":
-return { state: "reported", label: "Checking submitted tests", ready: !1, active: !0, attention: !1 };
+return {
+state: "reported",
+label: "Checking submitted tests",
+ready: !1,
+active: !0,
+attention: !1,
+owesWork: !1
+};
 case "needs_changes":
 return {
 state: "needs_changes",
 label: tests.finding_count === 1 ? "1 finding to fix" : "".concat(tests.finding_count, " findings to fix"),
 ready: !1,
 active: !1,
-attention: !0
+attention: !0,
+owesWork: !0
 };
 case "could_not_run":
+switch (tests.next_actor) {
+case "user":
 return {
 state: "could_not_run",
-label: "Last test check could not run",
+label: "Needs you",
 detail: tests.reason,
+step: tests.step,
 ready: !1,
 active: !1,
-attention: !0
+attention: !0,
+owesWork: !1
 };
-case "assigned":
-return { state: "assigned", label: "Writing tests", ready: !1, active: !0, attention: !1 };
+case "highbay":
+return {
+state: "could_not_run",
+label: "Finishing the last check",
+detail: tests.reason,
+step: tests.step,
+ready: !1,
+active: !0,
+attention: !1,
+owesWork: !1
+};
+case "test_writer":
+return {
+state: "could_not_run",
+label: "Waiting for the Tester",
+detail: tests.reason,
+step: tests.step,
+ready: !1,
+active: !1,
+attention: !1,
+owesWork: !0
+};
 }
+case "assigned":
+return { state: "assigned", label: "Writing tests", ready: !1, active: !0, attention: !1, owesWork: !0 };
+}
+}
+function testerTakesMessage(role, status, paused) {
+return role !== void 0 && !paused && (agentIsRunning(role) || status?.owesWork === !0 && canStartRoleSession(role));
 }
 function settledBuildWorkerHandles(target, saved, roles) {
 let settled = /* @__PURE__ */ new Set();
@@ -48062,73 +48167,6 @@ for (let input2 of readingScrollInputs) pane.removeEventListener(input2, userScr
 }
 
 var import_react15 = __toESM(require_react(), 1);
-
-function matchesStart(action, role, serviceKey, deliveryMessageKey) {
-return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey && action.deliveryMessageKey === deliveryMessageKey;
-}
-var CLIENT_NAMES = {
-claude: "Claude Code",
-codex: "Codex",
-antigravity: "Antigravity",
-cursor: "Cursor",
-opencode: "OpenCode"
-}, KNOWN_CLIENTS = [
-"claude",
-"codex",
-"antigravity",
-"cursor",
-"opencode"
-], ROLE_DUTIES = {
-guide: "Designs flows and architecture",
-skeptic: "Reviews proposals for gaps",
-builder: "Implement services",
-test_writer: "Writes verification tests from flows"
-};
-function installedClient(agents, choice) {
-return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
-}
-function shownAgentModel(saved, suggested) {
-let choice = saved ?? suggested;
-if (choice === void 0) return;
-let { client, program, model, thinking } = choice;
-return { client, program, model, thinking };
-}
-function skipsPermissionPrompts(saved, suggested, shown2) {
-let permission = saved?.permission;
-return permission?.type === "checks_on" ? !1 : permission?.type === "unattended" ? sameExecutable(permission.value, shown2) : suggested !== void 0 && sameExecutable(suggested, shown2) && suggested.yolo;
-}
-function keepsPromptsAnyway(agent) {
-return agent?.launch_options_status === "reported" && !agent.yolo_supported;
-}
-function sameExecutable(left, right) {
-return left.client === right.client && left.program === right.program;
-}
-function describeClientAndModel(choice, agents) {
-let client = agents.find((agent) => agent.client === choice.client), model = client?.models.find((entry) => entry.id === choice.model);
-return "".concat(client?.title ?? CLIENT_NAMES[choice.client], " \xB7 ").concat(model?.display_name ?? choice.model ?? "Default model");
-}
-function describeChoice(choice, agents) {
-return [
-describeClientAndModel(choice, agents),
-choice.thinking === void 0 ? null : effortLabel(choice.thinking)
-].filter(Boolean).join(" \xB7 ");
-}
-function effortLabel(effort) {
-return effort === "xhigh" ? "Extra high" : effort.charAt(0).toUpperCase() + effort.slice(1);
-}
-function choicesEqual(left, right) {
-return left === void 0 || right === void 0 ? left === right : left.client === right.client && (left.program === void 0 || right.program === void 0 || left.program === right.program) && (left.model ?? void 0) === (right.model ?? void 0) && (left.thinking ?? void 0) === (right.thinking ?? void 0);
-}
-function uninstalledClientTitles(agents) {
-let installed = new Set(agents.map((agent) => agent.client));
-return KNOWN_CLIENTS.filter((client) => !installed.has(client)).map((client) => CLIENT_NAMES[client]);
-}
-function agentIsRunning(role) {
-return role?.availability === "running" || role?.availability === "connected";
-}
-function agentStartResolved(role) {
-return agentIsRunning(role) || role?.state === "starting";
-}
 
 var import_react14 = __toESM(require_react(), 1);
 
@@ -119264,6 +119302,7 @@ type: "object",
 required: [
 "reason",
 "step",
+"next_actor",
 "checked_at",
 "state"
 ],
@@ -119271,6 +119310,14 @@ properties: {
 checked_at: {
 type: "string",
 format: "date-time"
+},
+next_actor: {
+type: "string",
+enum: [
+"user",
+"highbay",
+"test_writer"
+]
 },
 reason: {
 type: "string"
@@ -132059,7 +132106,7 @@ startupChanges
 }) {
 if (selectedRow === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: loadingSlices ? "Loading build progress\u2026" : "Preparing build workspace\u2026" });
-let rowDescription = "build-tab-description-".concat(selectedRow.key), setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0);
+let rowDescription = "build-tab-description-".concat(selectedRow.key), setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0), checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.";
 if (selectedRow.kind === "prepare")
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "build-detail-title", children: [
@@ -132081,7 +132128,7 @@ animate: !offline && !paused && !setupStopped
 if (selectedRow.kind === "service") {
 let service = services.find((item) => "service:".concat(item.id) === selectedRow.key);
 if (service === void 0) return null;
-let role = service.builder, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), reviewFiles = onReviewFiles === void 0 || serviceFilesSource(service) === void 0 ? void 0 : () => onReviewFiles(service.id), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
+let role = service.builder, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), reviewFiles = onReviewFiles === void 0 || serviceFilesSource(service) === void 0 ? void 0 : () => onReviewFiles(service.id), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
 ...activeFailureAttempt,
 failure_reasons: filterServiceFailureReasons(activeFailureAttempt.failure_reasons, service.id, flowServices)
 } : void 0;
@@ -132175,8 +132222,8 @@ onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", 
 ] }),
 testerRecovery,
 testerStatus.ready ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("p", { className: "build-detail-note", children: [
-"Acceptance tests are accepted. ",
-phase === "review_ready" ? null : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification."
+"Acceptance tests are accepted.",
+checkedStatusNote === void 0 ? null : " ".concat(checkedStatusNote)
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
 testerStatus.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("p", { className: "build-detail-note", children: [
 testerStatus.state === "could_not_run" ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
@@ -132185,10 +132232,14 @@ testerStatus.state === "could_not_run" ? /* @__PURE__ */ (0, import_jsx_runtime7
 ] }) : null,
 testerStatus.detail
 ] }),
+testerStatus.step === void 0 || testerRecovery !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: testerStatus.step }),
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: blockerText }),
 testFeedback
 ] }),
-testerActivity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
+testerActivity === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
+workerActions === void 0 || testerStatus.ready || !testerTakesMessage(role, testerStatus, paused) ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled: offline || busy, onClick: () => workerActions.message(role), children: "Message" }) }),
+wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 BuildWorkerControls,
 {
 role,
@@ -132216,7 +132267,7 @@ serviceTitles
 let latest = verification?.latest_attempt, repair = verification?.repair_attempt, startup = paused ? void 0 : serviceStartup?.progress, attention = startupAttention(phase, paused, serviceStartup, latest), startupReview = attention?.kind === "review" ? attention.review : void 0, blocked = attention?.kind === "blocked" ? attention : void 0, startupNeedsYou = startupReview !== void 0 || blocked?.canRetry === !0, waits = [
 ...services.flatMap(({ id, title, blocker }) => blocker?.blocker.kind === "needs_attention" ? [{ worker: blocker.worker, key: "service:".concat(id), title }] : []),
 ...testerBlocker?.blocker.kind === "needs_attention" ? [{ worker: testerBlocker.worker, key: "tests", title: "Acceptance tests" }] : []
-], waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles), failedAttempt = phase === "review_ready" ? void 0 : repair ?? (blocked === void 0 && latest?.state === "failed" ? latest : void 0), missingCount = failedAttempt?.missing_required_test_count, missingOnly = failedAttempt !== void 0 && attemptMissingTestsOnly(failedAttempt), missingLabel = missingCount === 1 ? "1 required test is missing" : "".concat(missingCount, " required tests are missing"), missingFact = missingCount === void 0 || missingOnly ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: missingCount === 1 ? "1 required test is also missing." : "".concat(missingCount, " required tests are also missing.") }), missingNoun = missingCount === void 0 ? void 0 : missingTestsNoun(missingCount), missingAfterRepair = missingNoun === void 0 || missingOnly ? "" : " After these repairs, the ".concat(missingNoun, " must pass too."), acceptedTests = testerStatus?.state === "accepted", askTester = acceptedTests && agentIsRunning(testerRole) && onMessageTester !== void 0, missingOnlyNext = missingNoun === void 0 ? "" : "Every check that ran passed. ".concat(askTester ? "Ask the Tester to add the ".concat(missingNoun, " and submit again.") : acceptedTests && testerRole?.state === "ended" ? "The Tester\u2019s session has ended. The ".concat(missingNoun, " must pass before approval.") : "The ".concat(missingNoun, " must pass before approval.")), waitingActions = onOpenRow === void 0 ? null : waits.map(({ key, title }) => /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_react50.default.Fragment, { children: [
+], waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles), failedAttempt = phase === "review_ready" ? void 0 : repair ?? (blocked === void 0 && latest?.state === "failed" ? latest : void 0), missingCount = failedAttempt?.missing_required_test_count, missingOnly = failedAttempt !== void 0 && attemptMissingTestsOnly(failedAttempt), missingLabel = missingCount === 1 ? "1 required test is missing" : "".concat(missingCount, " required tests are missing"), missingFact = missingCount === void 0 || missingOnly ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: missingCount === 1 ? "1 required test is also missing." : "".concat(missingCount, " required tests are also missing.") }), missingNoun = missingCount === void 0 ? void 0 : missingTestsNoun(missingCount), missingAfterRepair = missingNoun === void 0 || missingOnly ? "" : " After these repairs, the ".concat(missingNoun, " must pass too."), acceptedTests = testerStatus?.state === "accepted", askTester = acceptedTests && testerTakesMessage(testerRole, testerStatus, paused) && onMessageTester !== void 0, missingOnlyNext = missingNoun === void 0 ? "" : "Every check that ran passed. ".concat(askTester ? "Ask the Tester to add the ".concat(missingNoun, " and submit again.") : acceptedTests && testerRole?.state === "ended" ? "The Tester\u2019s session has ended. The ".concat(missingNoun, " must pass before approval.") : "The ".concat(missingNoun, " must pass before approval.")), waitingActions = onOpenRow === void 0 ? null : waits.map(({ key, title }) => /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_react50.default.Fragment, { children: [
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(LinkButton, { variant: "text", onClick: () => onOpenRow(key), children: [
 "Open ",
@@ -139933,7 +139984,7 @@ tester.report_number
 ] })
 ] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "adoption-baseline-copy", children: "Highbay couldn\u2019t verify that all commands ended." }),
-/* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "adoption-baseline-copy", id: effectID, children: tester !== void 0 ? "Confirm only when the commands have ended. That lets the Tester use its working copy again. To check the tests again, ask the Tester in the Project channel for a new report. If there is no open Build, start a Build with a Tester first." : serviceBoundary ? "Confirm only when the commands have ended. Highbay removes the temporary files. Open the saved request and select Retry boundary check to run it again." : "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won\u2019t stop programs or restart checks you stopped." }),
+/* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "adoption-baseline-copy", id: effectID, children: tester !== void 0 ? "Confirm only when the commands have ended. That lets the Tester use its working copy again." : serviceBoundary ? "Confirm only when the commands have ended. Highbay removes the temporary files. Open the saved request and select Retry boundary check to run it again." : "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won\u2019t stop programs or restart checks you stopped." }),
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(LinkButton, { variant: "text", "aria-pressed": guideOpen || void 0, onClick: onOpenGuide, children: "How to check" }),
@@ -141142,7 +141193,7 @@ children: confirmResolution?.label ?? "Release working copy"
 )
 ] }),
 children: /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)("div", { className: "file-review-list", children: [
-/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { children: confirmResolution === void 0 ? null : confirmResolution.resolution === "finish" ? "Finish update moves the branch to the commit the updated files came from and clears this review." : confirmResolution.resolution === "restore" ? "Restore previous files reverts the affected files and staged changes to the checked-out commit and clears this review." : confirmResolution.reportAgain ? "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked \u2018Could not run\u2019." : "Your files and commits stay in place. Continuing clears this review without moving or deleting files." }),
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { children: confirmResolution === void 0 ? null : confirmResolution.resolution === "finish" ? "Finish update moves the branch to the commit the updated files came from and clears this review." : confirmResolution.resolution === "restore" ? "Restore previous files reverts the affected files and staged changes to the checked-out commit and clears this review." : confirmResolution.reportAgain ? "Your files and commits stay in place. Highbay marks the pending report \u2018Could not run\u2019 and reopens the Tester\u2019s work for a new report." : "Your files and commits stay in place. Continuing clears this review without moving or deleting files." }),
 confirmResolution?.previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(PreviousPreparationWarning, { previous: confirmResolution.previous })
 ] })
 }
@@ -141254,7 +141305,7 @@ return "The updated files and staged changes are in place. Finish update moves t
 case "ready_to_release":
 return update.subject.kind === "missing_setup_copy" ? "This working copy is clean on its branch. Release working copy clears this review so you can retry build setup." : "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
 case "ready_to_release_report_again":
-return "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked \u2018Could not run\u2019.";
+return "Your files and commits stay in place. Highbay marks the pending report \u2018Could not run\u2019 and reopens the Tester\u2019s work for a new report.";
 case "ready_to_release_deleted":
 return branch !== void 0 ? "This path is empty and Git has no working copy registered for it or its branch. Stop waiting so a future build can prepare a fresh copy. Commits on ".concat(branch, " stay in Git.") : "This path is empty and Git has no working copy registered for it. Stop waiting so you can retry build setup with a fresh copy. Commits on your branches stay in Git.";
 case "ready_to_release_moved":

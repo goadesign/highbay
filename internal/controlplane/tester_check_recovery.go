@@ -34,6 +34,38 @@ type testerCheckOperation struct {
 	Confirmed bool `json:"confirmed,omitempty"`
 }
 
+// testerCheckReading is what one request learned about the saved Tester
+// check operation. Every view the request renders (the paused check notice,
+// the build's tests and the Tester's result) uses the same reading, so they
+// agree on who acts next.
+type testerCheckReading struct {
+	// op is the saved operation, nil when none is saved.
+	op *testerCheckOperation
+	// status is op's folder as testerCheckState read it. It is read only
+	// when op is set and a view needs it (readTesterCheck).
+	status checkOperationState
+}
+
+// testerNext is who takes the next step on a stopped test check and the
+// step itself, as GetBuild and the Tester's result report them.
+type testerNext struct {
+	// actor is the TestsCouldNotRun next_actor value: user, highbay or
+	// test_writer.
+	actor string
+	// step is the sentence the views page and the Tester read.
+	step string
+}
+
+// The TestsCouldNotRun next_actor values testerCheckReading.next returns.
+const (
+	// nextActorUser: the user takes the step.
+	nextActorUser = "user"
+	// nextActorHighbay: Highbay still holds the earlier check's files.
+	nextActorHighbay = "highbay"
+	// nextActorTestWriter: Highbay gave the Tester its assignment again.
+	nextActorTestWriter = "test_writer"
+)
+
 // errTesterCheckHeld tells a caller recovery owns the Tester copy.
 var errTesterCheckHeld = errors.New("the project owner must confirm the earlier test check stopped")
 
@@ -132,25 +164,63 @@ func (c *ControlPlane) startTesterCheck(
 	return op, lock, nil
 }
 
-// testerCheckRecovery reports the operation awaiting confirmation or durable
-// cleanup. A failed verdict write cannot hide the recovery action.
-func (c *ControlPlane) testerCheckRecovery(
-	ctx context.Context, op *testerCheckOperation,
-) *genhighbay.TesterCheckRecovery {
-	if op == nil {
-		return nil
-	}
+// readTesterCheck reads op's lock and marker once for a request. A read
+// error leaves the operation unconfirmed, as testerCheckState reports it, so
+// recovery stays available; the error goes on the request's span.
+func (c *ControlPlane) readTesterCheck(ctx context.Context, op *testerCheckOperation) testerCheckReading {
 	status, err := c.testerCheckState(op)
 	if err != nil {
 		trace.SpanFromContext(ctx).RecordError(err)
 	}
-	if status != checkOperationUnconfirmed && !op.Confirmed {
+	return testerCheckReading{op: op, status: status}
+}
+
+// readTesterStep reads op only for a could_not_run verdict under an
+// unconfirmed operation, the one case where next depends on op's folder.
+// A request that shows no paused check notice calls it instead of
+// readTesterCheck.
+func (c *ControlPlane) readTesterStep(ctx context.Context, build buildFile, op *testerCheckOperation) testerCheckReading {
+	if op == nil || op.Confirmed || build.TestWriter.State != testsCouldNotRun {
+		return testerCheckReading{op: op}
+	}
+	return c.readTesterCheck(ctx, op)
+}
+
+// recovery reports the operation awaiting confirmation or durable cleanup.
+// A failed verdict write cannot hide the recovery action.
+func (r testerCheckReading) recovery() *genhighbay.TesterCheckRecovery {
+	op := r.op
+	if op == nil || r.status != checkOperationUnconfirmed && !op.Confirmed {
 		return nil
 	}
 	return &genhighbay.TesterCheckRecovery{
 		OpID: op.ID, BuildNumber: op.BuildNumber, ReportNumber: op.Report.Report,
 		StartedAt: op.StartedAt.Format(time.RFC3339Nano),
 	}
+}
+
+// next is the one owner of who acts next on build's test check while
+// verdictState is could_not_run. While a saved operation holds the Tester's
+// working copy, its state decides, as admission does: a confirmed or an
+// unconfirmed operation refuses every report, whichever report it checked
+// (checkTesterReportAdmission, ReportTestsFinished), and a held one refuses
+// confirmation (confirmTesterCheckStopped). A reissued assignment is the
+// Tester's to act on. Otherwise the step the verdict saved applies, and it
+// is always the user's: confirming, fixing the project or building again,
+// with or without asking the Tester to report again.
+func (r testerCheckReading) next(build buildFile) testerNext {
+	tw := build.TestWriter
+	switch {
+	case tw.State == testsReadyToResubmit:
+		return testerNext{actor: nextActorTestWriter, step: stepTesterAskedForReport}
+	case tw.State == testsAwaitingCheckCleanup, r.op != nil && r.op.Confirmed:
+		return testerNext{actor: nextActorUser, step: stepConfirmTesterCheckAgain}
+	case r.op != nil && r.status == checkOperationHeld:
+		return testerNext{actor: nextActorHighbay, step: stepTesterCheckFinishing}
+	case r.op != nil && r.status == checkOperationUnconfirmed:
+		return testerNext{actor: nextActorUser, step: stepConfirmTesterCheckStop}
+	}
+	return testerNext{actor: nextActorUser, step: tw.Step}
 }
 
 // checkTesterCopyAvailable reports whether a saved Tester check still owns or
@@ -330,12 +400,14 @@ func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state proje
 }
 
 // deriveTesterCleanupAssignment recognizes a stopped report the owner already
-// settled while the confirmed operation still holds cleanup. The installed
-// server recorded the report-again step before removing evidence, for either
-// the checked report or a later report queued against the same target.
+// settled while the confirmed operation still holds cleanup: an earlier
+// server saved could_not_run before removing the evidence, for either the
+// checked report or a later report queued against the same target. No
+// current writer saves could_not_run under a confirmed operation: report
+// admission and startTesterCheck refuse while it is confirmed, and the
+// confirmation itself moves this report's could_not_run to cleanup.
 func (build *buildFile) deriveTesterCleanupAssignment(op *testerCheckOperation) {
-	if op == nil || !op.Confirmed || op.BuildNumber != build.Number ||
-		build.TestWriter.State != testsCouldNotRun || build.TestWriter.Step != stepTesterReportAgain {
+	if op == nil || !op.Confirmed || op.BuildNumber != build.Number || build.TestWriter.State != testsCouldNotRun {
 		return
 	}
 	report := op.Report

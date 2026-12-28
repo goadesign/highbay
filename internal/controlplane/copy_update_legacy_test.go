@@ -158,7 +158,8 @@ func TestLegacyCopyUpdateLeavesStagingWithGit(t *testing.T) {
 				require.NoError(t, resolve("release", unlocatedReview.ReviewVersion))
 				assertFileContent(t, filepath.Join(folder, unverifiedTestCopyFile), unverifiedTestCopyContents)
 				outcome := mustOpenBuildFile(t, cp).TestWriter
-				assert.Equal(t, testsCouldNotRun, outcome.State)
+				assert.Equal(t, testsReadyToResubmit, outcome.State)
+				assert.False(t, outcome.Read, "the Tester is woken for the reissued assignment")
 				assert.Equal(t, payload.CoverageStatements, outcome.CoverageStatements)
 				overview, err := cp.GetWorkspace(owner)
 				require.NoError(t, err)
@@ -372,14 +373,26 @@ func TestLegacyCopyUpdateLeavesStagingWithGit(t *testing.T) {
 			require.NoError(t, err)
 			assert.Empty(t, overview.WorkingCopyUpdates)
 			outcome := mustOpenBuildFile(t, cp).TestWriter
-			assert.Equal(t, testsCouldNotRun, outcome.State)
+			assert.Equal(t, testsReadyToResubmit, outcome.State)
 			assert.Equal(t, payload.CoverageStatements, outcome.CoverageStatements)
+			released, ok := mustStartedBuild(t, cp, owner, saved.ChangeID).TestWriter.Tests.AsCouldNotRun()
+			require.True(t, ok)
+			assert.Contains(t, released.Reason, "without proof that it was the original working copy")
+			assert.Equal(t, nextActorTestWriter, released.NextActor)
 			assert.Zero(t, tests.checked())
 			assert.Equal(t, next, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 			assert.Empty(t, productionBuildGit(t, copy.Dir(), "status", "--porcelain"))
 			assertFileContent(t, preserved, draft)
 			assert.NoFileExists(t, filepath.Join(registration, "highbay-registration-id"))
 
+			// The old report is refused until the Tester reads the
+			// assignment the release gave it again.
+			_, err = cp.ReportTestsFinished(tester, payload)
+			assertRefused(t, err, "assignment_unread")
+			reissued, err := cp.GetTestWriterAssignment(tester)
+			require.NoError(t, err)
+			_, ok = reissued.Work.AsAssigned()
+			require.True(t, ok, "the release gives the Tester its assignment again")
 			cp.workingCopyTurn <- struct{}{}
 			defer func() { <-cp.workingCopyTurn }()
 			_, err = cp.ReportTestsFinished(tester, payload)

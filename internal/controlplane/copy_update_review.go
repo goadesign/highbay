@@ -226,8 +226,8 @@ func (c *ControlPlane) resolveBranchCopyUpdate(
 // resolveLegacyBranchUpdate clears a legacy hold (saved without a
 // RegistrationID) using metadata only, leaving Git and all earlier files
 // untouched. When status is ready_to_release_report_again, the same atomic
-// save marks only that exact pending Tester report Could not run while
-// retaining its saved coverage statements.
+// save marks only that exact pending Tester report Could not run, retaining
+// its saved coverage statements, and gives the Tester its assignment again.
 func (c *ControlPlane) resolveLegacyBranchUpdate(
 	ctx context.Context, update workingCopyUpdate, inspected workingCopyInspection, resolution string,
 ) error {
@@ -286,12 +286,15 @@ func (c *ControlPlane) resolveLegacyBranchUpdate(
 		if !same || state.Current == nil || state.Current.TestWriter.State != testsReported {
 			return copyReviewChanged()
 		}
+		// The report is settled as could not run and the Tester gets its
+		// assignment again, unread, so Highbay wakes it for a new report.
+		// Admission refuses the old report until the Tester reads the
+		// reissue (ReportTestsFinished).
 		state.Current.TestWriter = testWriterAssignment{
-			State:              testsCouldNotRun,
+			State:              testsReadyToResubmit,
 			CheckedAt:          time.Now().UTC(),
 			CoverageStatements: state.Current.TestWriter.CoverageStatements,
 			Reason:             "Highbay released the folder without proof that it was the original working copy for this report.",
-			Step:               "Review the test files in your current working copy, then report again.",
 		}
 	}
 	return c.clearCopyUpdate(ctx, state, update)

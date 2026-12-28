@@ -502,7 +502,7 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 				State: testsCouldNotRun, Findings: []string{}, Reason: "git could not write the tests branch",
 				Step: "Free disk space, then report again.", CheckedAt: time.Now(),
 			},
-			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
+			want: "could not run: Highbay's check could not run (git could not write the tests branch); Build shows who acts next; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
 		},
 	}
 	for _, tc := range cases {
@@ -535,8 +535,8 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 // TestTestsNotAcceptedIsWordedForEachReader verifies that verify_change and
 // approve_merge, refused for the same build in the same state, each give the
 // text written for its reader: the builder's ends with the builder's own step,
-// and the user's names Highbay's automatic verification (or the user's step)
-// and instructs no agent.
+// and the user's names Highbay's automatic verification (or where Build shows
+// who acts next on a stopped check) and instructs no agent.
 func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 	t.Parallel()
 	repo := newLayoutStoryRepo(t, filepath.Join(realTempDir(t), "repo"), refundStory("Refund over the limit waits"))

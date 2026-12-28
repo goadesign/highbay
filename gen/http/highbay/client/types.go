@@ -20862,8 +20862,15 @@ type TestsAcceptedResponseBody struct {
 type TestsCouldNotRunResponseBody struct {
 	// Why the check could not run.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
+	// Who takes step, derived from the check's current state on every read. user:
+	// the user acts, for example confirming in the paused check notice, fixing the
+	// project or building again. highbay: Highbay still holds the earlier check's
+	// files and finishes it. test_writer: Highbay gave the test writer its
+	// assignment again, and its next report is checked.
+	NextActor *string `form:"next_actor,omitempty" json:"next_actor,omitempty" xml:"next_actor,omitempty"`
 	// When Highbay's check stopped.
 	CheckedAt *string `form:"checked_at,omitempty" json:"checked_at,omitempty" xml:"checked_at,omitempty"`
 }
@@ -21245,7 +21252,8 @@ type TestWriterCouldNotRunResponseBody struct {
 	Report *int `form:"report,omitempty" json:"report,omitempty" xml:"report,omitempty"`
 	// Why the check could not run.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
 	// When Highbay's check stopped.
 	CheckedAt *string `form:"checked_at,omitempty" json:"checked_at,omitempty" xml:"checked_at,omitempty"`
@@ -103563,6 +103571,9 @@ func ValidateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody) (e
 	if body.Step == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
+	if body.NextActor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actor", "body"))
+	}
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
@@ -103582,6 +103593,11 @@ func ValidateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody) (e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
 		}
 	}
+	if body.NextActor != nil {
+		if !(*body.NextActor == "user" || *body.NextActor == "highbay" || *body.NextActor == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actor", *body.NextActor, []any{"user", "highbay", "test_writer"}))
+		}
+	}
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
 	}
@@ -103596,6 +103612,9 @@ func validateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody, pa
 	}
 	if body.Step == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
+	}
+	if body.NextActor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actor", path))
 	}
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", path))
@@ -103614,6 +103633,11 @@ func validateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody, pa
 		}
 		if utf8.RuneCountInString(*body.Step) > 512 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
+		}
+	}
+	if body.NextActor != nil {
+		if !(*body.NextActor == "user" || *body.NextActor == "highbay" || *body.NextActor == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_actor", *body.NextActor, []any{"user", "highbay", "test_writer"}))
 		}
 	}
 	if body.CheckedAt != nil {

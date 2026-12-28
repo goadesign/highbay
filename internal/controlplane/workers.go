@@ -119,7 +119,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 	defer cancel()
 
 	c.mu.RLock()
-	owned, err = c.workerOwnedBuild(principal, changeID)
+	var ownedState projectBuilds
+	owned, ownedState, err = c.loadWorkerBuild(principal, changeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
@@ -141,7 +142,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 		), "read assignment")
 	}
 	span.SetAttributes(attribute.String("highbay.request_revision", owned.file.RequestRevision))
-	outcome := cycleFromBuild(owned.file).work(owned.file.workerWaitReason())
+	tester := c.readTesterStep(accepted, owned.file, ownedState.TesterCheck)
+	outcome := cycleFromBuild(owned.file, tester).work(owned.file.workerWaitReason())
 	if !outcome.carriesAssignment() {
 		if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
 			return nil, err
@@ -246,7 +248,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 	}
 
 	c.mu.Lock()
-	held, err := c.workerOwnedBuild(principal, changeID)
+	held, heldState, err := c.loadWorkerBuild(principal, changeID)
 	if err != nil {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "load build")
@@ -279,7 +281,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 				"the user builds this change again on the views page", held.file.ChangeID,
 		), "read assignment")
 	}
-	outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
+	outcome = cycleFromBuild(held.file, c.readTesterStep(accepted, held.file, heldState.TesterCheck)).
+		work(held.file.workerWaitReason())
 	c.mu.Unlock()
 	if !outcome.carriesAssignment() {
 		if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
@@ -480,7 +483,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	// returns no assignment: the report is admitted, and its check states the
 	// same finding, whose read returns the assignment. The locked admission
 	// below refuses the report if this target or state no longer holds.
-	if cycleFromBuild(saved).work("").carriesAssignment() {
+	// Only whether the outcome carries an assignment is read, never a step.
+	if cycleFromBuild(saved, testerCheckReading{}).work("").carriesAssignment() {
 		testsBase := saved.testsBaseCommit()
 		included, err := buildCommitInHistory(work, repo, testsBase, "refs/heads/"+ownBranch)
 		if err != nil {
@@ -565,7 +569,8 @@ func (c *ControlPlane) ReportTestsFinished(
 		span.SetStatus(codes.Error, "make reported tests durable")
 		return nil, goa.Fault("Highbay accepted report %d. A disk error means the report may be lost after a restart. Read the current Tester work before reporting again.", held.file.ReportNumber)
 	}
-	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file)}
+	// A reported outcome carries no step, so it reads no operation.
+	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file, testerCheckReading{})}
 	return snap.outcome(nil), nil
 }
 

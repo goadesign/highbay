@@ -89,7 +89,7 @@ export function UnconfirmedCheckNotice({
       <p className="adoption-baseline-copy">Highbay couldn’t verify that all commands ended.</p>
       <p className="adoption-baseline-copy" id={effectID}>
         {tester !== undefined
-          ? "Confirm only when the commands have ended. That lets the Tester use its working copy again. To check the tests again, ask the Tester in the Project channel for a new report. If there is no open Build, start a Build with a Tester first."
+          ? "Confirm only when the commands have ended. That lets the Tester use its working copy again."
           : serviceBoundary
             ? "Confirm only when the commands have ended. Highbay removes the temporary files. Open the saved request and select Retry boundary check to run it again."
             : "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop programs or restart checks you stopped."}

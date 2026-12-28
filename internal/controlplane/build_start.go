@@ -296,7 +296,7 @@ func (c *ControlPlane) saveBuildPreparation(
 		}
 	}
 	held := heldBuild{file: *current, inForce: buildInForce(*current, record), storedEvaluator: c.storedEvaluator()}
-	return held, c.testWriterWork(state, provenance, hasProvenance), nil
+	return held, c.testWriterWork(ctx, state, provenance, hasProvenance), nil
 }
 
 // confirmedAnswers pairs each question of the confirmed card with the answer

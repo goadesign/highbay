@@ -30855,7 +30855,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -30885,7 +30885,22 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -39794,7 +39809,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39824,7 +39839,22 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40847,7 +40877,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40877,7 +40907,22 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41677,7 +41722,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41732,7 +41777,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53092,7 +53137,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53122,7 +53167,22 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54145,7 +54205,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54175,7 +54235,22 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54975,7 +55050,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -55030,7 +55105,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -95458,6 +95533,13 @@ func validateGetBuildResultTestsCouldNotRunTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "next_actor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
+			); err != nil {
+				return err
+			}
 		case "reason":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -95468,13 +95550,14 @@ func validateGetBuildResultTestsCouldNotRunTransportJSONValue(path string, value
 		case "step":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the user does so the check can run.",
+				typed[key], "The next step so the check can run. It names who takes it, or addresses the user directly.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"checked_at",
+				"next_actor",
 				"reason",
 				"step",
 			})
@@ -96741,7 +96824,7 @@ func validateGetTestWriterAssignmentResultTestWriterCouldNotRunTransportJSONValu
 		case "step":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the user does so the check can run.",
+				typed[key], "The next step so the check can run. It names who takes it, or addresses the user directly.",
 			); err != nil {
 				return err
 			}
@@ -105102,6 +105185,7 @@ func decodeTestsCouldNotRunTransportToTestsCouldNotRun(v *toolhttp.TestsCouldNot
 	res := &TestsCouldNotRun{
 		Reason:    *v.Reason,
 		Step:      *v.Step,
+		NextActor: *v.NextActor,
 		CheckedAt: *v.CheckedAt,
 	}
 
@@ -106182,6 +106266,7 @@ func encodeTestsCouldNotRunToTestsCouldNotRunTransport(v *TestsCouldNotRun) *too
 	res := &toolhttp.TestsCouldNotRunTransport{
 		Reason:    &v.Reason,
 		Step:      &v.Step,
+		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
 	}
 

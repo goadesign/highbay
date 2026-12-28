@@ -83506,7 +83506,7 @@ definitions:
                                 - could_not_run
                         step:
                             type: string
-                            description: What the user does so the check can run.
+                            description: The next step so the check can run. It names who takes it, or addresses the user directly.
                             example: 0sr
                             minLength: 1
                             maxLength: 512
@@ -83744,6 +83744,14 @@ definitions:
                             description: When Highbay's check stopped.
                             example: "1971-07-26T05:34:49Z"
                             format: date-time
+                        next_actor:
+                            type: string
+                            description: 'Who takes step, derived from the check''s current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check''s files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.'
+                            example: test_writer
+                            enum:
+                                - user
+                                - highbay
+                                - test_writer
                         reason:
                             type: string
                             description: Why the check could not run.
@@ -83756,13 +83764,14 @@ definitions:
                                 - could_not_run
                         step:
                             type: string
-                            description: What the user does so the check can run.
+                            description: The next step so the check can run. It names who takes it, or addresses the user directly.
                             example: i
                             minLength: 1
                             maxLength: 512
                       required:
                         - reason
                         - step
+                        - next_actor
                         - checked_at
                         - state
         description: Where the test writer's assignment for one build stands.

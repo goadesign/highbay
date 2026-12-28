@@ -667,7 +667,7 @@ The verdict replaces `reported`:
 | --- | --- | --- |
 | `accepted` | Every step passed. | The commit of the accepted tests and the time of the check. |
 | `needs_changes` | A step failed for a cause the Tester can fix. | The findings, one problem per item, with no absolute path. |
-| `could_not_run` | The check failed for a cause the Tester cannot fix. | The reason and the user's step. |
+| `could_not_run` | The check failed for a cause the Tester cannot fix. | The reason and the next step. When Highbay stopped the check itself, Build and the Tester's result show who acts next from the check's saved state. |
 
 Findings name the first step that failed. The Tester's assignment and
 `get_test_findings` show each finding's message; the names below only sort

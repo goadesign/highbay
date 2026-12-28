@@ -39,6 +39,11 @@ type (
 		// project verifies with its stored evaluator (storedEvaluator): then
 		// no test writer is used, whatever file records.
 		storedEvaluator bool
+		// tester is the request's reading of the saved Tester check
+		// operation. testWriterProgress names the next step of a stopped
+		// check from it. A read that serves no tests to a reader leaves it
+		// empty, and the step then follows the saved stage alone.
+		tester testerCheckReading
 	}
 
 	// buildVerificationEvidence carries the attempts and the exact proved take
@@ -87,7 +92,8 @@ const (
 	// confirmed that the earlier commands ended, while cleanup is in progress.
 	testsAwaitingCheckCleanup = "awaiting_check_cleanup"
 	// testsReadyToResubmit keeps the stopped verdict and gives the Tester the
-	// assignment again once the operation no longer owns its working copy.
+	// assignment again: once the operation no longer owns its working copy,
+	// or once the owner released a copy whose report must be made again.
 	testsReadyToResubmit = "ready_to_resubmit"
 	// maxCheckReason and maxCheckStep bound, in characters, the reason and
 	// the user's step of testsCouldNotRun, as the design's TestsCouldNotRun
@@ -128,7 +134,8 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	if found {
 		saved = *state.Current
 	}
-	result, evidence, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+	tester := c.readTesterStep(ctx, saved, state.TesterCheck)
+	result, evidence, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance), tester)
 	if err != nil {
 		return nil, err
 	}
@@ -205,6 +212,7 @@ func (c *ControlPlane) GetTestFindings(ctx context.Context, p *genhighbay.GetTes
 // happen after the card lock is released.
 func (c *ControlPlane) changeBuild(
 	ctx context.Context, record storedChangeCard, saved buildFile, found, draftPredatesDrop bool,
+	tester testerCheckReading,
 ) (*genhighbay.ChangeBuild, buildVerificationEvidence, error) {
 	changeID := record.card.ChangeID
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
@@ -213,7 +221,10 @@ func (c *ControlPlane) changeBuild(
 			Build: genhighbay.NewChangeBuildStateNotStarted(&genhighbay.BuildNotStarted{}),
 		}, buildVerificationEvidence{}, nil
 	}
-	held := heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}
+	held := heldBuild{
+		file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator(),
+		tester: tester,
+	}
 	build, evidence, err := c.readStartedBuildAt(ctx, record.owner, held, "")
 	if err != nil {
 		return nil, buildVerificationEvidence{}, err
@@ -380,9 +391,11 @@ func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 	case saved.State == testsAccepted:
 		tests = genhighbay.NewWrittenTestProgressAccepted(acceptedTests(saved))
 	case saved.verdictState() == testsCouldNotRun:
+		next := held.tester.next(held.file)
 		tests = genhighbay.NewWrittenTestProgressCouldNotRun(&genhighbay.TestsCouldNotRun{
 			Reason:    saved.Reason,
-			Step:      saved.recoveryStep(),
+			Step:      next.step,
+			NextActor: next.actor,
 			CheckedAt: verdictTime(saved.CheckedAt),
 		})
 	}

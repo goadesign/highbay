@@ -7809,7 +7809,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   const pausedTestCheckHome = testerHome();
   assert.match(pausedTestCheckHome, /Acceptance tests<\/span><span>Build 4, report 2/);
-  assert.match(pausedTestCheckHome, /If there is no open Build, start a Build with a Tester first\./);
+  // The effect line says what confirming does. Build's tests row owns the
+  // Tester's next step, so the notice promises no reissue and asks for no report.
+  assert.match(pausedTestCheckHome, /That lets the Tester use its working copy again\.<\/p>/);
+  assert.doesNotMatch(pausedTestCheckHome, /new report|assignment again|start a Build/);
   assertAppearsBefore(pausedTestCheckHome, ">How to check<", ">Confirm commands stopped<", "Project without an open Build");
   testerAdoption.openCheckGuide(testerCheck.op_id);
   assert.match(testerHome(), /generated suite command running with <code>--describe<\/code>/);
@@ -19424,6 +19427,21 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   assert.equal(buildTesterStatus(null, true), undefined,
     "unresolved GetBuild never invents an assigned or active Tester phase");
+  const stoppedCheck = (next_actor) => buildTesterStatus({ state: "started", test_writer: { tests: {
+    state: "could_not_run", reason: "Highbay stopped this check.", step: "The next step.", next_actor,
+    checked_at: "2026-12-27T12:00:00Z",
+  } } }, true);
+  assert.deepEqual(["user", "highbay", "test_writer"].map((actor) => {
+    const { label, detail, step, attention, active, owesWork } = stoppedCheck(actor);
+    return { label, detail, step, attention, active, owesWork };
+  }), [
+    { label: "Needs you", detail: "Highbay stopped this check.", step: "The next step.", attention: true, active: false,
+      owesWork: false },
+    { label: "Finishing the last check", detail: "Highbay stopped this check.", step: "The next step.",
+      attention: false, active: true, owesWork: false },
+    { label: "Waiting for the Tester", detail: "Highbay stopped this check.", step: "The next step.",
+      attention: false, active: false, owesWork: true },
+  ], "a stopped check's label says who acts next, keeps why the check stopped, and owes work only to the Tester");
   assert.deepEqual(
     JSON.parse(JSON.stringify(buildVerifySummary("implementing", undefined, undefined))),
     { status: "pending", summary: "Waiting", pulse: false, settled: false },
@@ -19971,6 +19989,82 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   }));
   assert.match(earlier, /Last report [^<·]+ for an earlier build assignment · Checking/,
     "only an assignment Highbay has read as ended is earlier");
+});
+
+test("the Build tests row names who acts next on a stopped check once", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createElement } = React;
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const testerStatus = {
+    state: "could_not_run", label: "Last test check could not run", ready: false, active: false, attention: true,
+    detail: "Highbay stopped this check before it finished.",
+    step: "Ask the Tester to report again.",
+  };
+  const row = (testerRecovery) => renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus, testerRecovery,
+  }));
+  const reopened = row(undefined);
+  assert.match(reopened, /<strong>Last test check\.<\/strong> Highbay stopped this check before it finished\./);
+  assert.match(reopened, /class="build-detail-note">Ask the Tester to report again\.</,
+    "after reopening, the row says who acts next");
+  const withNotice = row(createElement("p", null, "Confirm commands stopped"));
+  assert.doesNotMatch(withNotice, /Ask the Tester to report again/, "the notice in the row holds the next step");
+  assert.equal(withNotice.split("Last test check.").length, 2, "the last check stays beside the notice");
+
+  // A running Tester with no activity listed for this build, such as one that
+  // has not reported progress, keeps the row's one Message while it owes work.
+  const tester = { role: "test_writer", handle: "tester-1", availability: "running", has_terminal: true };
+  const messaged = [];
+  const workerActions = {
+    visibleTerminal: null, restarting: undefined, message: (role) => messaged.push(role.handle),
+    terminal() {}, restart() {},
+  };
+  const pane = (overrides) => createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus, testerRole: tester, workerActions, paused: false, offline: false, busy: false, ...overrides,
+  });
+  const messages = (overrides) => renderToStaticMarkup(pane(overrides)).split(">Message</button>").length - 1;
+  assert.deepEqual(
+    [messages({}), messages({ paused: true }), messages({ testerStatus: { ...testerStatus, ready: true } })],
+    [1, 0, 0],
+    "a paused build keeps Resume as its route, and accepted tests owe no work",
+  );
+  // A message reaches a live session, or a stopped Tester that owes work and
+  // can start to read it, where the message's receipt offers Start. Otherwise
+  // the row shows the step and no Message.
+  const stopped = { ...tester, availability: "stopped", assignment: "unread", has_terminal: false };
+  const owed = { ...testerStatus, owesWork: true };
+  assert.deepEqual([
+    messages({ testerRole: stopped, testerStatus: owed }),
+    messages({ testerRole: stopped, testerStatus: { ...testerStatus, owesWork: false } }),
+    messages({ testerRole: { ...stopped, assignment: "no_work" }, testerStatus: owed }),
+    messages({ testerRole: { ...tester, availability: "connected" } }),
+    messages({ testerRole: { ...tester, availability: "unknown" }, testerStatus: owed }),
+    messages({ testerRole: stopped, testerStatus: owed, paused: true }),
+  ], [1, 0, 0, 1, 0, 0], "Message shows only where a message reaches a Tester that acts on it");
+  assert.match(renderToStaticMarkup(pane({ testerStatus: { ...testerStatus, ready: true } })),
+    /class="build-detail-note">Acceptance tests are accepted\.(<!-- -->)? Ready for verification\.</,
+    "accepted tests say what verification does next, as a checked service does");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const mounted = bundleChannelModule("src/features/build/build-detail.tsx", new Map(), runtime);
+    await React.act(() => root.render(createElement(mounted.BuildDetailPane, pane({}).props)));
+    const message = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent === "Message");
+    await React.act(() => message.click());
+    assert.deepEqual(messaged, ["tester-1"], "Message opens the same message to the Tester as a row with activity");
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+  }
 });
 
 test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
@@ -32721,7 +32815,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
     const releaseAndReport = findBtn("Release working copy", document.querySelector(".dp"));
     assert.equal(
       document.getElementById(releaseAndReport.getAttribute("aria-describedby"))?.textContent,
-      "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’.",
+      "Your files and commits stay in place. Highbay marks the pending report ‘Could not run’ and reopens the Tester’s work for a new report.",
     );
     await React.act(async () => releaseAndReport.click());
     assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),

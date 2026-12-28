@@ -32017,6 +32017,7 @@ func unmarshalTestsCouldNotRunResponseBodyToHighbayTestsCouldNotRun(v *TestsCoul
 	res := &highbay.TestsCouldNotRun{
 		Reason:    *v.Reason,
 		Step:      *v.Step,
+		NextActor: *v.NextActor,
 		CheckedAt: *v.CheckedAt,
 	}
 

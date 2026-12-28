@@ -22,7 +22,7 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 		cards := t.TempDir()
 		cp := newBuildControlPlane(t, Options{CardsDir: cards})
 		saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
-		cycle := cycleFromBuild(mustOpenBuildFile(t, cp))
+		cycle := cycleFromBuild(mustOpenBuildFile(t, cp), testerCheckReading{})
 		writer := asCaller("alice@example.com", CallerTestWriter)
 		principal, ok := PrincipalFromContext(writer)
 		require.True(t, ok)

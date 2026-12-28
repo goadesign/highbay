@@ -20862,8 +20862,15 @@ type TestsAcceptedResponseBody struct {
 type TestsCouldNotRunResponseBody struct {
 	// Why the check could not run.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step string `form:"step" json:"step" xml:"step"`
+	// Who takes step, derived from the check's current state on every read. user:
+	// the user acts, for example confirming in the paused check notice, fixing the
+	// project or building again. highbay: Highbay still holds the earlier check's
+	// files and finishes it. test_writer: Highbay gave the test writer its
+	// assignment again, and its next report is checked.
+	NextActor string `form:"next_actor" json:"next_actor" xml:"next_actor"`
 	// When Highbay's check stopped.
 	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`
 }
@@ -21245,7 +21252,8 @@ type TestWriterCouldNotRunResponseBody struct {
 	Report int `form:"report" json:"report" xml:"report"`
 	// Why the check could not run.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step string `form:"step" json:"step" xml:"step"`
 	// When Highbay's check stopped.
 	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`

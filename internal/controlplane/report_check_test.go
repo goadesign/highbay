@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -1064,7 +1065,7 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, 1, build.TestWriter.Report)
 	assert.Contains(t, failure.Reason, "could not confirm that the test check's Go commands stopped")
-	assert.Contains(t, failure.Step, "Ask the project owner to open How to check")
+	assert.Equal(t, stepConfirmTesterCheckStop, failure.Step, "the marker is still active after reopening")
 	assert.NotContains(t, failure.Reason, "4242")
 	assert.NotContains(t, failure.Step, "4242")
 	assert.Empty(t, reopened.reports.reported(t.Context()))
@@ -1139,7 +1140,7 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 	recovery, ok := assigned.Assignment.Progress.Tests.AsCouldNotRun()
 	require.True(t, ok)
 	assert.Equal(t, failure.CheckedAt, recovery.CheckedAt)
-	assert.Contains(t, recovery.Step, "Report the tests again")
+	assert.Equal(t, stepTesterAskedForReport, recovery.Step, "the confirmation gave the Tester its assignment")
 	assertRefused(t, reopened.ConfirmCheckStopped(user, confirm), "conflict")
 	opened, err := reopened.deriveTestWriterWork(writer, principal)
 	require.NoError(t, err)
@@ -1382,7 +1383,8 @@ func TestTheWholeCheckLimit(t *testing.T) {
 // for a cause the test writer cannot fix. Each saves could_not_run with a
 // reason holding no absolute path and at most the contract's length, the
 // step for its cause, and an error on the judgment's span; the test writer's
-// assignment becomes unread and the builder's stays read.
+// assignment becomes unread and the builder's stays read. Once the copy that
+// could not be opened opens, the next report is accepted, as its step says.
 func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -1395,17 +1397,17 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 	}{
 		{name: "the working copy cannot be opened", copyErr: errors.New("open /Users/someone/shop/.highbay-tests: permission denied"),
 			tests: &standInCopy{check: accepting}, wantKind: genhighbay.WrittenTestProgressKindCouldNotRun,
-			wantReason: []string{"could not open the test writer's working copy", "open <absolute path>: permission denied"}, wantStep: stepOpenCopy},
+			wantReason: []string{"could not open the Tester's working copy", "open <absolute path>: permission denied"}, wantStep: stepOpenCopy},
 		{name: "the required tests cannot be written", tests: &standInCopy{check: failing(fmt.Errorf(
 			"%w: create staging directory: mkdirat /Users/someone/shop/.highbay-tests/eval/.highbay-gen-abc: permission denied", testwriter.ErrWriteGenerated))},
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not write the required tests", "permission denied"},
-			wantStep: stepWriteCopy + ", then ask the test writer to report again."},
+			wantStep: stepWriteCopy + ", then ask the Tester to report again."},
 		{name: "the dependencies cannot be downloaded where Highbay runs", tests: &standInCopy{check: failing(fmt.Errorf(
 			"%w, and its go.mod and go.sum are those of the project's commit %s, so the cause is not in the test writer's changes",
 			testwriter.ErrDependencies, standInCommit))},
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{
 				"check could not run", "dependencies could not be downloaded where Highbay runs", "commit " + standInCommit},
-			wantStep: stepDependencies + ", then ask the test writer to report again."},
+			wantStep: stepDependencies + ", then ask the Tester to report again."},
 		{name: "the copy's folder was briefly away while it was opened", tests: &standInCopy{check: failing(fmt.Errorf(
 			"%w: openat /Users/someone/shop/.highbay-tests: no such file or directory", testwriter.ErrCopyInterrupted))},
 			wantKind: genhighbay.WrittenTestProgressKindCouldNotRun, wantReason: []string{"could not be opened at its path", "no such file"},
@@ -1425,8 +1427,10 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 			cp, revision := newReportFixture(t, Options{TracerProvider: provider}, &standInCopy{})
 			readBothAssignments(t, cp)
+			// Only the first check meets tc.copyErr: the person then fixed its cause.
+			var opens atomic.Int32
 			cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
-				if tc.copyErr != nil {
+				if tc.copyErr != nil && opens.Add(1) == 1 {
 					return nil, tc.copyErr
 				}
 				return tc.tests, nil
@@ -1446,12 +1450,20 @@ func TestACheckThatCannotRunNamesTheUsersStep(t *testing.T) {
 			assert.NotRegexp(t, `(^|[\s"'(=:])/[A-Za-z]`, failed.Reason, "no absolute path")
 			assert.LessOrEqual(t, utf8.RuneCountInString(failed.Reason), maxCheckReason)
 			assert.Equal(t, tc.wantStep, failed.Step)
+			if tc.copyErr == nil {
+				return
+			}
+			_, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
+			require.NoError(t, err)
+			reportTests(t, cp, revision)
+			accepted := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
+			assert.Equal(t, 2, accepted.TestWriter.Report, "the report after the fix opened the copy again")
 		})
 	}
 	for _, step := range []string{
 		stepOpenCopy, stepLimit, stepFailure, stepReportOnMovedBranch, stepReportAfterInterruptedCopy,
-		stepWriteCopy + ", then ask the test writer to report again.",
-		stepDependencies + ", then ask the test writer to report again.",
+		stepWriteCopy + ", then ask the Tester to report again.",
+		stepDependencies + ", then ask the Tester to report again.",
 	} {
 		assert.True(t, boundedText(step, maxCheckStep), "each step fits the contract: %s", step)
 	}
@@ -1784,8 +1796,8 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, "Highbay could not record the accepted tests: Git's index is locked.", failed.Reason)
 		assert.Equal(t,
-			fmt.Sprintf("A Git command, another tool or Highbay may be changing the test writer's working copy. "+
-				"Wait for it to finish, then ask the test writer to report again. If %s stays, find which "+
+			fmt.Sprintf("A Git command, another tool or Highbay may be changing the Tester's working copy. "+
+				"Wait for it to finish, then ask the Tester to report again. If %s stays, find which "+
 				"program created it and confirm that its work has ended before you remove the file.", lockFile),
 			failed.Step,
 		)
@@ -1865,7 +1877,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 			state, err = cp.testerCheckState(stopped.TesterCheck)
 			require.NoError(t, err)
 			assert.Equal(t, checkOperationIdle, state)
-			assert.Nil(t, cp.testerCheckRecovery(t.Context(), stopped.TesterCheck))
+			assert.Nil(t, cp.readTesterCheck(t.Context(), stopped.TesterCheck).recovery())
 			assert.Equal(t, tip, productionBuildGit(t, workspace, "rev-parse", branch))
 			assert.Equal(t, 1, tests.checked(), "closing does not run the check again")
 			assert.Equal(t, 1, tests.recordCalls(), "closing during the retry wait stops before a second Record")

@@ -25572,6 +25572,7 @@ func marshalHighbayTestsCouldNotRunToTestsCouldNotRunResponseBody(v *highbay.Tes
 	res := &TestsCouldNotRunResponseBody{
 		Reason:    v.Reason,
 		Step:      v.Step,
+		NextActor: v.NextActor,
 		CheckedAt: v.CheckedAt,
 	}
 
