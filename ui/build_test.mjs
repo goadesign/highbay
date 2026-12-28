@@ -9015,6 +9015,46 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       } finally {
         dom.window.HTMLElement.prototype.scrollIntoView = origScrollIntoView;
       }
+
+      // 10. A send from the request form keeps the form open until its reply,
+      //     even when a check result arriving meanwhile would show the review.
+      //     The reply then shows the current review with its note. Back and
+      //     an addressed import-fixes link still leave while the send waits.
+      currentIntent = undefined;
+      stored.set("highbay.discover-hold.discover-goal", "feature");
+      const mountSending = (adoption, requestSending, key, discoverIntent) => {
+        liveAdoption = adoption;
+        const review = adoption.next_action === "review_service_imports"
+          ? { baseline: adoption.baseline, findings: adoption.service_imports } : undefined;
+        const workspace = { adoption, designing: [] };
+        React.act(() => root.render(React.createElement(ExistingRepositoryOpening, {
+          key, scope: "discover-hold", projectName: "Shop", adoption, controller: adoptionController,
+          disabled: false, review, requestSending, discoverIntent,
+          renderComposer: (keepImportsAt) => briefController.renderComposer(workspace, false, keepImportsAt),
+          renderReadiness: () => null, recoveryOffered: false,
+        })));
+      };
+      const formShown = () => doc.querySelector("[data-brief-form]") !== null;
+      mountSending(plainRunBaseline, false, "held-send");
+      assert.equal(formShown(), true, "the stored feature goal opens the request form");
+      mountSending(plainRunBaseline, true, "held-send");
+      mountSending(availableMany, true, "held-send");
+      assert.equal(formShown() && !/Check results changed/.test(doc.body.textContent), true,
+        "a check result arriving while the form's send waits leaves the form open");
+      mountSending(availableMany, false, "held-send");
+      assert.equal(!formShown() && /Review service boundary exceptions[\s\S]*Check results changed\. Review them again\./.test(doc.body.textContent),
+        true, "after the reply the page shows the current review with its note");
+      mountSending(plainRunBaseline, false, "held-back");
+      mountSending(plainRunBaseline, true, "held-back");
+      React.act(() => [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("Back")).click());
+      assert.equal(formShown(), false, "Back leaves the form while its send waits");
+      stored.set("highbay.discover-hold.discover-goal", "feature");
+      mountSending(plainRunBaseline, false, "held-intent");
+      mountSending(plainRunBaseline, true, "held-intent");
+      assert.equal(formShown(), true, "the request form is open while its send waits");
+      mountSending(plainRunBaseline, true, "held-intent", "import-fixes");
+      assert.equal(!formShown() && /no pending service boundary review/.test(doc.body.textContent), true,
+        "an addressed import-fixes link opens what it addresses while the send waits");
     } finally {
       await React.act(() => root.unmount());
       if (prevStorage) Object.defineProperty(dom.window, "localStorage", prevStorage);
@@ -32738,7 +32778,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     assert.doesNotMatch(renderToStaticMarkup(migrateChosenEl), />Plan change</, "selecting migrate_first hides Plan change");
   });
 
-  await t.test("Plan change keeps its button and focus when Start designing appears beside it", async () => {
+  await t.test("Plan change keeps its button and focus when Start designing appears beside it", async (st) => {
     typeDraft("Add instant refund caps.");
     await mountComposer({ repository: goaGolden, next_action: "fix_tests", baseline: { ...baseline, state: "tests_failed" } });
     const planBtnBefore = buttonNamed("Plan change");
@@ -32802,6 +32842,41 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       assert.equal(buttonNamed(waiting)?.disabled, true, `${label}: ${waiting} waits while the send is in flight`);
       await settle(release);
       assert.equal(ctrl.state.draft.attempted, false, `${label}: the accepted send clears the draft`);
+    }
+
+    // The pressed choice is the busy one wherever it renders, Plan change
+    // alone on failed tests included. Until its reply the form keeps the
+    // choices it was pressed with while the checks change, pressing again
+    // sends nothing, and the reply leaves the form on the current checks.
+    const fixTests = { repository: goaGolden, next_action: "fix_tests", baseline: { ...baseline, state: "tests_failed" } };
+    const testsRunning = { repository: goaGolden, next_action: "wait_for_baseline", baseline: { ...baseline, state: "running" } };
+    const choices = () => [...doc.querySelectorAll(".brief-submit-actions button")].map((button) => button.textContent.trim());
+    for (const [adoption, label, variant, during, arrives, offeredAfter, goneAfter] of [
+      [fixTests, "Plan change", "primary", ["Planning…"], sendRequest, ["Start designing", "Plan change"], []],
+      [testsRunning, "Start designing", "primary", ["Starting…", "Plan change"], fixTests, ["Plan change"], ["Start designing"]],
+      [testsRunning, "Plan change", "secondary", ["Start designing", "Planning…"], fixTests, ["Plan change"], ["Start designing"]],
+      [fixTests, "Plan change", "primary", ["Planning…"], importReview, ["Keep and start design", "Plan change"], []],
+    ]) {
+      await st.test(`${label} pressed on ${adoption.next_action}, then ${arrives.next_action}`, async () => {
+        const { pressed, release } = await pressHeld(adoption, label);
+        try {
+          const sends = calls.length;
+          await mountComposer(arrives);
+          assert.equal(pressed.isConnected && doc.activeElement === pressed && pressed.getAttribute("aria-busy") === "true", true,
+            `${label}: keeps its node, focus and busy state while the checks change`);
+          assert.deepEqual([choices(), pressed.dataset.variant], [during, variant],
+            `${label}: the form keeps the choices it was pressed with and their emphasis`);
+          assert.equal(doc.querySelectorAll('[aria-busy="true"]').length, 1, `${label}: no other choice reads as busy`);
+          await React.act(async () => pressed.click());
+          await pressShortcut();
+          assert.equal(calls.length, sends, `${label}: pressing again while its send waits sends nothing`);
+        } finally {
+          await settle(release);
+        }
+        await mountComposer(arrives);
+        assert.deepEqual([offeredAfter, goneAfter].map((names) => names.map((name) => buttonNamed(name) !== undefined)),
+          [offeredAfter.map(() => true), goneAfter.map(() => false)], `${label}: after the reply the form offers the current choices`);
+      });
     }
 
     // A lost reply keeps the words and offers Check saved request, here and

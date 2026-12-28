@@ -908,7 +908,7 @@ function openWorkspace(
           onSendBrief={(changeID) => void brief.sendBrief(changeID)}
           onContinueDesign={(changeID, commit) => void brief.continueDesign(changeID, commit)}
           composer={composer}
-          hasUnsavedRequest={brief.hasUnsavedDraft()} planningDraftReady={brief.planningDraftReady(shown)}
+          hasUnsavedRequest={brief.hasUnsavedDraft()} planningDraftReady={brief.planningDraftReady(shown)} requestSending={brief.pendingChoices() !== undefined}
           adoption={adoption}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}

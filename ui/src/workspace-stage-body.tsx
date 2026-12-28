@@ -149,6 +149,8 @@ export interface WorkspaceStageBodyProps {
   onContinueDesign: WorkspaceBriefStageProps["onContinueDesign"];
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean; planningDraftReady?: boolean;
+  // requestSending says the request form's own send waits for its reply.
+  requestSending: boolean;
   adoption: AdoptionController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
@@ -176,7 +178,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
-    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, adoption,
+    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, requestSending, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
     openCopyReview,
@@ -271,6 +273,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }));
     const discover = projectDiscoverEntry({
       scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest, planningDraftReady,
+      requestSending,
       discoverIntent: address.discover,
       onClearDiscoverIntent: address.discover === undefined ? undefined : () => onNavigate({ kind: "project" }),
       renderAdoptionPanel,

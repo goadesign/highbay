@@ -32,10 +32,11 @@ interface BriefComposerProps {
   serviceSelector?: React.ReactNode;
   savingForRepair?: boolean;
   existingRepository?: boolean;
-  // primaryActionKey keys the primary button by its semantic action ("start",
-  // "plan", or "save") so React never reuses a focused Plan change DOM node
-  // when Start designing mounts beside it on a live transition.
-  primaryActionKey?: BriefProgress;
+  // primaryProgress is the primary button's action ("start", "plan" or
+  // "save"). It keys the button, so React never reuses a focused Plan change
+  // node when Start designing mounts beside it, and the button is busy while
+  // a send of that action waits for its reply.
+  primaryProgress?: BriefProgress;
   submitLabel: string;
   // submitVariant gives Save or Start less emphasis while the page offers
   // the step that unblocks the commit, such as a check's Restart.
@@ -64,7 +65,7 @@ const disjunctionList = new Intl.ListFormat("en", { style: "long", type: "disjun
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   draft, files, saving, submittingProgress = null, uncertainSend, disabled, message, architect, strategySelector, serviceSelector,
-  reviewChoiceLabels, reviewActions, savingForRepair = false, existingRepository = false, primaryActionKey = "start",
+  reviewChoiceLabels, reviewActions, savingForRepair = false, existingRepository = false, primaryProgress = "start",
   submitLabel, submitVariant, submittingLabel, secondaryPlan, startNotice, startNoticeAction, submitHint, launchOptions,
   onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
@@ -99,7 +100,8 @@ export function BriefComposer({
     shortcutCue !== null && shortcutCue.scope === choiceScope && shortcutCue.words === draft.words
     ? `Choose ${disjunctionList.format(visibleChoices)}.`
     : null;
-  const primaryBusy = saving && (uncertainSend ? submittingProgress === "check" || submittingProgress === null : submittingProgress !== "plan");
+  // Each choice is busy while its own action's send waits for the reply.
+  const primaryBusy = saving && submittingProgress === (uncertainSend ? "check" : primaryProgress);
   const planBusy = saving && submittingProgress === "plan";
   const reviewStarting = saving && submittingProgress === "start";
 
@@ -198,7 +200,7 @@ export function BriefComposer({
               </Button>
             ) : hasSecondary ? (
               <>
-                <Button key={primaryActionKey} ref={recoverFocus} type="button" variant={submitVariant}
+                <Button key={primaryProgress} ref={recoverFocus} type="button" variant={submitVariant}
                   disabled={!canInteract || (saving && !primaryBusy)} busy={primaryBusy} busyLabel={submittingLabel}
                   aria-describedby={noticeID}
                   onClick={() => { setShortcutCue(null); onSubmit(); }}>
@@ -212,7 +214,7 @@ export function BriefComposer({
                 </Button>
               </>
             ) : (
-              <Button key={primaryActionKey} ref={recoverFocus} type="submit" variant={submitVariant}
+              <Button key={primaryProgress} ref={recoverFocus} type="submit" variant={submitVariant}
                 disabled={!canInteract || (saving && !primaryBusy)} busy={primaryBusy} busyLabel={submittingLabel}
                 aria-describedby={noticeID}>
                 {submitLabel}

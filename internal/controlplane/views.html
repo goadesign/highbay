@@ -128199,7 +128199,7 @@ reviewChoiceLabels,
 reviewActions,
 savingForRepair = !1,
 existingRepository = !1,
-primaryActionKey = "start",
+primaryProgress = "start",
 submitLabel,
 submitVariant,
 submittingLabel,
@@ -128212,7 +128212,7 @@ onWords,
 onFiles,
 onSubmit
 }) {
-let field = (0, import_react38.useId)(), noticeID = startNotice === void 0 ? void 0 : field + "-start", planNoteID = secondaryPlan?.note === void 0 ? void 0 : field + "-plan-note", cueID = field + "-shortcut-cue", input2 = (0, import_react38.useRef)(null), fieldRef = (0, import_react38.useRef)(null), recoverFocus = useFocusOnRemoval(fieldRef), [fileError, setFileError] = (0, import_react38.useState)(null), [shortcutCue, setShortcutCue] = (0, import_react38.useState)(null), disallowEditing = saving || uncertainSend, missingNames = namesNotAttached(draft.fileNames, files), canInteract = !disabled && (uncertainSend || draft.words.trim() !== "" && missingNames.length === 0), canSubmit = canInteract && !saving, hasSecondary = !uncertainSend && secondaryPlan !== void 0, visibleChoices = uncertainSend ? [] : reviewActions !== void 0 ? [...reviewChoiceLabels ?? [], ...secondaryPlan !== void 0 ? [secondaryPlan.label] : []] : secondaryPlan !== void 0 ? [submitLabel, secondaryPlan.label] : [], hasMultipleChoices = visibleChoices.length > 1, canSubmitDirectly = canSubmit && reviewActions === void 0 && !hasMultipleChoices, choiceScope = visibleChoices.join("\n"), activeCue = !saving && canSubmit && hasMultipleChoices && shortcutCue !== null && shortcutCue.scope === choiceScope && shortcutCue.words === draft.words ? "Choose ".concat(disjunctionList.format(visibleChoices), ".") : null, primaryBusy = saving && (uncertainSend ? submittingProgress === "check" || submittingProgress === null : submittingProgress !== "plan"), planBusy = saving && submittingProgress === "plan", reviewStarting = saving && submittingProgress === "start";
+let field = (0, import_react38.useId)(), noticeID = startNotice === void 0 ? void 0 : field + "-start", planNoteID = secondaryPlan?.note === void 0 ? void 0 : field + "-plan-note", cueID = field + "-shortcut-cue", input2 = (0, import_react38.useRef)(null), fieldRef = (0, import_react38.useRef)(null), recoverFocus = useFocusOnRemoval(fieldRef), [fileError, setFileError] = (0, import_react38.useState)(null), [shortcutCue, setShortcutCue] = (0, import_react38.useState)(null), disallowEditing = saving || uncertainSend, missingNames = namesNotAttached(draft.fileNames, files), canInteract = !disabled && (uncertainSend || draft.words.trim() !== "" && missingNames.length === 0), canSubmit = canInteract && !saving, hasSecondary = !uncertainSend && secondaryPlan !== void 0, visibleChoices = uncertainSend ? [] : reviewActions !== void 0 ? [...reviewChoiceLabels ?? [], ...secondaryPlan !== void 0 ? [secondaryPlan.label] : []] : secondaryPlan !== void 0 ? [submitLabel, secondaryPlan.label] : [], hasMultipleChoices = visibleChoices.length > 1, canSubmitDirectly = canSubmit && reviewActions === void 0 && !hasMultipleChoices, choiceScope = visibleChoices.join("\n"), activeCue = !saving && canSubmit && hasMultipleChoices && shortcutCue !== null && shortcutCue.scope === choiceScope && shortcutCue.words === draft.words ? "Choose ".concat(disjunctionList.format(visibleChoices), ".") : null, primaryBusy = saving && submittingProgress === (uncertainSend ? "check" : primaryProgress), planBusy = saving && submittingProgress === "plan", reviewStarting = saving && submittingProgress === "start";
 function addFiles(picked) {
 if (disallowEditing) return;
 let error62 = attachmentError(files, picked);
@@ -128325,7 +128325,7 @@ setShortcutCue(null), onSubmit();
 },
 children: submitLabel
 },
-primaryActionKey
+primaryProgress
 ),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
@@ -128356,7 +128356,7 @@ busyLabel: submittingLabel,
 "aria-describedby": noticeID,
 children: submitLabel
 },
-primaryActionKey
+primaryProgress
 ) }) : null
 ] }),
 activeCue === null ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { id: cueID, className: "brief-submit-note brief-shortcut-cue", role: "status", children: activeCue }),
@@ -130238,20 +130238,20 @@ override !== void 0 && (overrides[role] = override), choices[role] = override ??
 let unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== void 0) && installedClient(agents, choices[role]) === void 0);
 return { guide, roles, choices, overrides, agents, unavailableRole };
 }
-let action = null, submittingProgress = null, recovery = 0;
+let action = null, recovery = 0;
 async function recoverDraft() {
 let draft = state.draft;
-if (action === "submit" || !draft.attempted) return;
+if (action?.kind === "submit" || !draft.attempted) return;
 let read = ++recovery, result = await host.request("recover_brief_submission", { submission_key: draft.key });
 read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = null, markAttempted(!1)) : state.draftMessage = result.message);
 }
-async function submitDraft(shown2, decision, chosenProgress) {
+async function submitDraft(shown2, choices, progress, decision) {
 if (action !== null || !host.canAct() || !state.draft.attempted && host.needsReload()) return;
-let adoption = host.getAdoption(), progress = decision !== void 0 ? "start" : chosenProgress ?? composerSubmissionDecision(adoption, state.draft.strategy, !1).progress, reviewStep = adoption?.next_action === "review_service_imports";
+let adoption = host.getAdoption(), reviewStep = adoption?.next_action === "review_service_imports";
 if (!(!state.draft.attempted && (adoptionBlocksStart(adoption) || shown2?.repository.commit !== adoption?.repository.commit || shown2?.next_action !== adoption?.next_action || reviewStep && progress !== "plan" && decision === void 0 || (!reviewStep || progress === "plan") && decision !== void 0 || decision !== void 0 && decision.importCheckOpID !== adoption?.baseline?.op_id))) {
-action = state.draft.attempted ? "check" : "submit", submittingProgress = action === "check" ? "check" : progress, state.draftMessage = null, host.render();
+action = state.draft.attempted ? { kind: "check" } : { kind: "submit", progress, choices }, state.draftMessage = null, host.render();
 try {
-if (action === "check") {
+if (action.kind === "check") {
 await recoverDraft();
 return;
 }
@@ -130283,9 +130283,12 @@ result.ok ? acceptBrief(result.result, useAdoptionStart ? progress : void 0) : (
 } catch {
 state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
 } finally {
-action = null, submittingProgress = null, host.render();
+action = null, host.render();
 }
 }
+}
+function pendingChoices() {
+return action?.kind === "submit" ? action.choices : void 0;
 }
 async function startSavedBrief(changeID, commit, service, strategy, progress, importCheckOpID) {
 if (startPending(state.requestActions) || !host.canAct() || host.needsReload()) return;
@@ -130334,7 +130337,7 @@ let result = await send2();
 result.ok && host.visit() === visit2 && host.announceStatus("The Architect was notified."), await settleAfterReread(changeID, action2, result, settle2);
 }
 function renderComposer(workspace, pageDisabled, keepImportsAt) {
-let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, uncertainSend = state.draft.attempted && action !== "submit", launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !uncertainSend && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
+let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, pressed = pendingChoices(), uncertainSend = state.draft.attempted && action?.kind !== "submit", launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !uncertainSend && (pressed?.reviewShown ?? adoption?.next_action === "review_service_imports") ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = pressed?.submission ?? composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 "Starting design keeps ",
 keepCount === 1 ? "this boundary exception" : "these ".concat(keepCount, " boundary exceptions"),
 " on commit ",
@@ -130354,21 +130357,21 @@ opener: event.currentTarget
 label: "Plan change",
 submittingLabel: "Planning\u2026",
 note: review !== void 0 ? review.findings.total === 1 ? "Planning leaves this exception undecided." : "Planning leaves these exceptions undecided." : startNotice !== void 0 ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design.",
-onSubmit: () => void submitDraft(adoption, void 0, "plan")
-}, reviewChoiceLabels = review === void 0 || keepReviewedImports ? void 0 : review.findings.migration.type === "available" ? ["Keep and start design", "Fix imports first"] : ["Keep and start design"], unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, migrationHint = !migrationHolds || workspace.migration === void 0 ? void 0 : workspace.migration.can_stop ? "You can send this draft once you stop the migration or it finishes." : "You can send this draft once the migration finishes.", checkBlocked = ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_check", submitHint = migrationHint ?? (state.draft.attempted ? void 0 : blocked ? checkBlocked ? "You can send this draft once the project checks allow it." : void 0 : unavailableChoice ?? submission.hint), submitVariant = submission.planningOnFailed ? planningDraftReady(workspace) ? "primary" : "secondary" : checkRecoveryOffered(workspace) ? "secondary" : "primary";
+onSubmit: () => void submitDraft(adoption, choices, "plan")
+}, reviewChoiceLabels = review === void 0 || keepReviewedImports ? void 0 : review.findings.migration.type === "available" ? ["Keep and start design", "Fix imports first"] : ["Keep and start design"], unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, migrationHint = !migrationHolds || workspace.migration === void 0 ? void 0 : workspace.migration.can_stop ? "You can send this draft once you stop the migration or it finishes." : "You can send this draft once the migration finishes.", checkBlocked = ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_check", submitHint = migrationHint ?? (state.draft.attempted ? void 0 : blocked ? checkBlocked ? "You can send this draft once the project checks allow it." : void 0 : unavailableChoice ?? submission.hint), submitVariant = pressed?.variant ?? (submission.planningOnFailed ? planningDraftReady(workspace) ? "primary" : "secondary" : checkRecoveryOffered(workspace) ? "secondary" : "primary"), choices = { submission, variant: submitVariant, reviewShown: review !== void 0 };
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 BriefComposer,
 {
 draft: state.draft,
 files: state.files,
 saving,
-submittingProgress,
+submittingProgress: action === null ? null : action.kind === "check" ? "check" : action.progress,
 uncertainSend,
 disabled: disabled || !state.draft.attempted && (host.needsReload() || launch.unavailableRole !== void 0 || blocked),
 architect,
 savingForRepair,
 existingRepository: adoption?.repository.commit !== void 0,
-primaryActionKey: submission.progress,
+primaryProgress: submission.progress,
 submitLabel,
 submitVariant,
 submittingLabel: submission.submittingLabel,
@@ -130388,7 +130391,7 @@ starting,
 outputOpen: host.adoption.isOutputOpen(review.baseline.op_id),
 onOpenOutput: host.adoption.openOutput,
 onOpenFiles: host.adoption.openAffectedFiles,
-onChoose: (strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id }, "start")
+onChoose: (strategy) => void submitDraft(adoption, choices, "start", { strategy, importCheckOpID: review.baseline.op_id })
 }
 ),
 strategySelector: strategyRepository === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "discover-migration-timing", children: [
@@ -130446,8 +130449,9 @@ state.files = next, editDraft({ ...state.draft, fileNames: [...next.map((file2) 
 },
 onSubmit: () => void submitDraft(
 adoption,
-keepReviewedImports ? { strategy: "leave_as_is", importCheckOpID: keepImportsAt } : void 0,
-submission.progress
+choices,
+submission.progress,
+keepReviewedImports ? { strategy: "leave_as_is", importCheckOpID: keepImportsAt } : void 0
 )
 }
 );
@@ -130461,6 +130465,7 @@ clearRequestErrors,
 setSavedServiceChoice,
 setSavedStrategyChoice,
 recoverDraft,
+pendingChoices,
 startSavedBrief,
 sendBrief,
 continueDesign,
@@ -139222,6 +139227,7 @@ review,
 discoverIntent,
 onClearDiscoverIntent,
 renderComposer,
+requestSending,
 renderReadiness,
 recoveryOffered
 }) {
@@ -139229,7 +139235,7 @@ let viewKey = draftKey(scope, "discover-goal"), { repository } = adoption, outsi
 () => discoverIntent === "import-fixes" ? importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" } : parseStoredGoal(storedValue(viewKey))
 ), [syncedIntent, setSyncedIntent] = (0, import_react78.useState)(discoverIntent), [displacedReviewKey, setDisplacedReviewKey] = (0, import_react78.useState)(), [service, setService] = (0, import_react78.useState)(), [comparison, setComparison] = (0, import_react78.useState)(), container = (0, import_react78.useRef)(null), featureButton = (0, import_react78.useRef)(null), migrationButton = (0, import_react78.useRef)(null), focus2 = (0, import_react78.useRef)(void 0), tabLocal = (0, import_react78.useRef)(discoverIntent !== void 0);
 discoverIntent !== void 0 && (tabLocal.current = !0), syncedIntent !== discoverIntent && (setSyncedIntent(discoverIntent), discoverIntent === "import-fixes" && (setGoal(importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" }), setDisplacedReviewKey(void 0)));
-let staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, goalMatchesReview = currentReviewKey !== void 0 && goal.reviewKey === currentReviewKey, view = direct ? "feature" : staleImportIntent ? "start" : review !== void 0 ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration" : goal.kind === "feature" && goalMatchesReview ? "feature" : "start" : goal.reviewKey !== void 0 || goal.kind === "migration" && !canOfferMigration ? "start" : goal.kind, previousView = (0, import_react78.useRef)(view), serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, stopped = stoppedCheckName(adoption), startNotice = designStartNotice(adoption, { standalone: !0 }), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
+let staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, goalMatchesReview = currentReviewKey !== void 0 && goal.reviewKey === currentReviewKey, currentView = direct ? "feature" : staleImportIntent ? "start" : review !== void 0 ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration" : goal.kind === "feature" && goalMatchesReview ? "feature" : "start" : goal.reviewKey !== void 0 || goal.kind === "migration" && !canOfferMigration ? "start" : goal.kind, previousView = (0, import_react78.useRef)(currentView), view = currentView === "start" && requestSending && discoverIntent === void 0 && previousView.current === "feature" && focus2.current === void 0 ? "feature" : currentView, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, stopped = stoppedCheckName(adoption), startNotice = designStartNotice(adoption, { standalone: !0 }), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
 (0, import_react78.useLayoutEffect)(() => {
 let movedFrom = previousView.current;
 if (previousView.current = view, focus2.current !== void 0) {
@@ -139806,6 +139812,7 @@ disabled,
 composer,
 hasUnsavedRequest,
 planningDraftReady,
+requestSending,
 discoverIntent,
 onClearDiscoverIntent,
 renderAdoptionPanel
@@ -139831,6 +139838,7 @@ review,
 discoverIntent,
 onClearDiscoverIntent,
 renderComposer: composer,
+requestSending,
 recoveryOffered: checkRecoveryOffered(workspace),
 renderReadiness: review === void 0 ? void 0 : (omitBaseline) => renderAdoptionPanel({ ...options, omitBaseline })
 },
@@ -148746,6 +148754,7 @@ onContinueDesign,
 composer,
 hasUnsavedRequest,
 planningDraftReady,
+requestSending,
 adoption,
 reviewOpen,
 onToggleReview,
@@ -148855,6 +148864,7 @@ disabled,
 composer,
 hasUnsavedRequest,
 planningDraftReady,
+requestSending,
 discoverIntent: address.discover,
 onClearDiscoverIntent: address.discover === void 0 ? void 0 : () => onNavigate({ kind: "project" }),
 renderAdoptionPanel
@@ -150141,6 +150151,7 @@ onContinueDesign: (changeID, commit) => void brief.continueDesign(changeID, comm
 composer,
 hasUnsavedRequest: brief.hasUnsavedDraft(),
 planningDraftReady: brief.planningDraftReady(shown2),
+requestSending: brief.pendingChoices() !== void 0,
 adoption,
 serviceTitles,
 singleServiceKey,

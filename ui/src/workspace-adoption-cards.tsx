@@ -67,7 +67,7 @@ export interface AdoptionCardsOptions {
 // places its check evidence. The composer retains its browser-owned draft.
 export function projectDiscoverEntry({
   scope, projectName, workspace, activeRepair, controller, disabled, composer, hasUnsavedRequest, planningDraftReady,
-  discoverIntent, onClearDiscoverIntent, renderAdoptionPanel,
+  requestSending, discoverIntent, onClearDiscoverIntent, renderAdoptionPanel,
 }: {
   scope: string;
   projectName: string;
@@ -78,6 +78,7 @@ export function projectDiscoverEntry({
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean;
   planningDraftReady?: boolean;
+  requestSending: boolean;
   discoverIntent?: DiscoverIntent;
   onClearDiscoverIntent?: () => void;
   renderAdoptionPanel: (options: AdoptionCardsOptions) => React.ReactNode;
@@ -107,7 +108,7 @@ export function projectDiscoverEntry({
     <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
       adoption={adoption} controller={controller} disabled={disabled} review={review}
       discoverIntent={discoverIntent} onClearDiscoverIntent={onClearDiscoverIntent}
-      renderComposer={composer}
+      renderComposer={composer} requestSending={requestSending}
       recoveryOffered={checkRecoveryOffered(workspace)}
       renderReadiness={review === undefined ? undefined : (omitBaseline) =>
         renderAdoptionPanel({ ...options, omitBaseline })} />

@@ -47,10 +47,11 @@ function encodeStoredGoal(goal: StoredDiscoverGoal): string {
 // feature entry and standalone migration without changing a feature draft.
 // recoveryOffered says the check card below offers the step that unblocks
 // this commit, which is then the page's main action: the migration's start
-// stays available with less emphasis.
+// stays available with less emphasis. requestSending says the request form's
+// own send waits for its reply: the form then stays open in this view.
 export function ExistingRepositoryOpening({
   scope, projectName, adoption, controller, disabled, review, discoverIntent, onClearDiscoverIntent,
-  renderComposer, renderReadiness, recoveryOffered,
+  renderComposer, requestSending, renderReadiness, recoveryOffered,
 }: {
   scope: string;
   projectName: string;
@@ -61,6 +62,7 @@ export function ExistingRepositoryOpening({
   discoverIntent?: DiscoverIntent;
   onClearDiscoverIntent?: () => void;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
+  requestSending: boolean;
   renderReadiness?: (omitBaseline: boolean) => React.ReactNode;
   recoveryOffered: boolean;
 }) {
@@ -99,7 +101,7 @@ export function ExistingRepositoryOpening({
   const staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable;
   const direct = !layoutChoice && review === undefined;
   const goalMatchesReview = currentReviewKey !== undefined && goal.reviewKey === currentReviewKey;
-  const view: DiscoverGoal = direct ? "feature"
+  const currentView: DiscoverGoal = direct ? "feature"
     : staleImportIntent ? "start"
     : review !== undefined
       ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration"
@@ -108,7 +110,14 @@ export function ExistingRepositoryOpening({
     : goal.reviewKey !== undefined ? "start"
     : goal.kind === "migration" && !canOfferMigration ? "start"
     : goal.kind;
-  const previousView = useRef<DiscoverGoal>(view);
+  const previousView = useRef<DiscoverGoal>(currentView);
+  // The request form on screen stays open while its send waits for the reply,
+  // even when a check result arriving meanwhile would show the review: the
+  // check card below stays current. Back (show sets focus) or an addressed
+  // Discover intent still decides. After the reply the page shows what the
+  // current checks call for.
+  const view: DiscoverGoal = currentView === "start" && requestSending && discoverIntent === undefined &&
+    previousView.current === "feature" && focus.current === undefined ? "feature" : currentView;
   const serviceChoice = needsServiceChoice(adoption);
   const commit = repository.commit;
   const branch = repository.branch;
