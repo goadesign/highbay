@@ -9901,6 +9901,14 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
     await renderWorkspaceActions(false);
     await React.act(() => start.click());
     assert.deepEqual(events, ["read", "start"], "the current page can start work");
+
+    // Waiting and disabled LinkButton rules must appear after the text variant
+    // so text LinkButtons (file rows, disclosures, Refresh) do not stay accent blue.
+    const primitivesCSS = fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8");
+    const textVariantAt = primitivesCSS.indexOf('.ui-link-button[data-variant="text"] {');
+    const waitingRuleAt = primitivesCSS.indexOf(".ui-link-button:is(:disabled, :where([data-waiting], [aria-disabled=\"true\"])) {");
+    assert.equal(textVariantAt >= 0 && waitingRuleAt > textVariantAt, true,
+      "primitives.css applies waiting/disabled LinkButton styles after data-variant=text");
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -10134,10 +10142,12 @@ test("Run checks again, Retry build setup and Check again stay focusable and bus
     id, folder, checkout: { kind: "on_branch", name: `highbay/build-1/${folder}` }, commit: "f".repeat(40),
     expected_branch: `highbay/build-1/${folder}`, expected_base: "d".repeat(40), path_count: 0, paths: [], observed_at: "2026-12-22T10:00:00Z",
   });
-  const render = ({ availability, retrying, checking }) => renderToStaticMarkup(React.createElement(BuildView, {
+  const render = ({
+    availability, actionAvailability = availability === "reconnecting" ? "reconnecting" : "available", retrying, checking,
+  }) => renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Build setup stopped", phase: "setup_blocked", preparationSteps: [],
     services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
-    included: [], waiting: [], proposals: [], availability, onNavigate: () => {},
+    included: [], waiting: [], proposals: [], availability, actionAvailability, onNavigate: () => {},
     recovery: { reason: "Registration stopped.", action: "Retry build setup", recover: () => {}, busy: retrying },
     copyReviews: {
       requests: [
@@ -20001,7 +20011,7 @@ test("a failed check with a missing test goes to Builders first, and the next st
     const open = { change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-27T11:00:00Z", target_progress: target };
     const summary = buildVerifySummary(phase, verification, undefined, false, paused);
     const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
-      selectedRow: { kind: "verify", ...summary }, phase, paused, verification, services: [],
+      selectedRow: { kind: "verify", ...summary }, phase, paused, availability: "available", verification, services: [],
       onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {}, ...tester,
     }));
     return { bar: buildBarStatus(open, target, null, [], new Set())?.label, row: summary.summary, detail };
@@ -20111,7 +20121,7 @@ test("Verify and Needs you offer the same current service startup action", () =>
       build: { target_progress: { phase, paused, service_startup: serviceStartup, verification } },
     }));
     const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
-      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification, services: [],
+      selectedRow: { kind: "verify", ...summary }, phase, paused, availability: "available", serviceStartup, verification, services: [],
       onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
     }));
     assert.equal(tray.includes('id="highbay-needs-you-toggle"'), action !== undefined, progress.state);
@@ -20151,7 +20161,7 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   } } } };
   const html = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
+    availability: "available", testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(html, /class="build-detail-note">Last report [^<·]+</, "the checklist's line names only its time");
   assert.doesNotMatch(html, /earlier/, "an assignment Highbay has not read yet is still this build's");
@@ -20160,14 +20170,14 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   testerActivity.state.value.last_report.steps = [];
   const headline = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
+    availability: "available", testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(headline, /class="build-detail-note">Last report [^<·]+ · Checking what library members see</,
     "a report without steps names its headline");
   testerActivity.state.value.last_report.subject.value.assignment = "earlier";
   const earlier = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
+    availability: "available", testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(earlier, /Last report [^<·]+ for an earlier build assignment · Checking/,
     "only an assignment Highbay has read as ended is earlier");
@@ -20188,7 +20198,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   };
   const row = (testerRecovery) => renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus, testerRecovery,
+    availability: "available", testerStatus, testerRecovery,
   }));
   const reopened = row(undefined);
   assert.match(reopened, /<strong>Last test check\.<\/strong> Highbay stopped this check before it finished\./);
@@ -20207,9 +20217,10 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     visibleTerminal: null, restarting: undefined, message: (role) => messaged.push(role.handle),
     terminal() {}, restart() {},
   };
-  const pane = (overrides) => createElement(BuildDetailPane, {
+  const pane = (overrides = {}) => createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus, testerRole: tester, workerActions, paused: false, offline: false, busy: false, ...overrides,
+    testerStatus, testerRole: tester, workerActions, paused: false, offline: false, busy: false,
+    availability: overrides.offline || overrides.busy ? "unavailable" : "available", ...overrides,
   });
   const messages = (overrides) => renderToStaticMarkup(pane(overrides)).split(">Message</button>").length - 1;
   assert.deepEqual(
@@ -20272,7 +20283,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   const depMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
     projectName: "Shop",
     selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: depStatus, paused: false, offline: false, busy: false, hasRecovery: false,
+    testerStatus: depStatus, paused: false, offline: false, busy: false, availability: "available", hasRecovery: false,
     prepareTests: { busy: false, run: () => {} },
   }));
   assert.doesNotMatch(depMarkup, /Last test check\./, "preparation failure never shows Last test check.");
@@ -20307,7 +20318,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
         next: { action: "prepare_again", target_id: "target", attempt: 2 },
       },
     },
-    paused: false, offline: false, busy: false, hasRecovery: false,
+    paused: false, offline: false, busy: false, availability: "available", hasRecovery: false,
     prepareTests: { busy: false, run: () => {} },
   }));
   const wcBeforeDetails = wcMarkup.slice(0, wcMarkup.indexOf("Technical details"));
@@ -20323,7 +20334,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       ...depStatus,
       preparation: { ...depStatus.preparation, next: { action: "resume_first" } },
     },
-    paused: true, offline: false, busy: false, hasRecovery: false,
+    paused: true, offline: false, busy: false, availability: "available", hasRecovery: false,
   }));
   assert.doesNotMatch(pausedMarkup, />Prepare tests again</, "paused build renders no inert Prepare tests again button");
   assert.match(pausedMarkup, /Check the network and Go settings on the machine running Highbay\./);
@@ -20338,7 +20349,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       preparation: { repair: { kind: "none" }, next: { action: "confirm_stopped", op_id: "a".repeat(32) } },
     },
     testerRecovery: createElement("p", null, "Confirm notice"),
-    paused: false, offline: false, busy: false, hasRecovery: false,
+    paused: false, offline: false, busy: false, availability: "available", hasRecovery: false,
   }));
   assert.doesNotMatch(confirmMarkup, />Prepare tests again</);
 
@@ -20351,7 +20362,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   const legacyMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
     selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
     testerStatus: legacyStatus, testerRole: stopped, workerActions,
-    paused: false, offline: false, busy: false, hasRecovery: false,
+    paused: false, offline: false, busy: false, availability: "available", hasRecovery: false,
   }));
   assert.match(legacyMarkup, /The server stopped before the required tests could be prepared\./);
   assert.doesNotMatch(legacyMarkup, /Last test check\./, "report-0 failure without recovery never shows Last test check.");
@@ -20369,10 +20380,32 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   const root = createRoot(window.document.getElementById("root"));
   try {
     const mounted = bundleChannelModule("src/features/build/build-detail.tsx", new Map(), { ...runtime, navigator });
+    const findMessage = () => Array.from(window.document.querySelectorAll("button"))
+      .find((item) => item.textContent === "Message");
     await React.act(() => root.render(createElement(mounted.BuildDetailPane, pane({}).props)));
-    const message = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent === "Message");
+    const message = findMessage();
     await React.act(() => message.click());
     assert.deepEqual(messaged, ["tester-1"], "Message opens the same message to the Tester as a row with activity");
+
+    // A Tester row with no activity keeps Message focusable, waiting, and inert
+    // through a transient reconnect, including a stopped Tester asked for a new report.
+    messaged.length = 0;
+    await React.act(() => root.render(createElement(mounted.BuildDetailPane,
+      pane({ testerRole: idle, testerStatus: askAgain, availability: "reconnecting", offline: true }).props)));
+    const askAgainMsg = findMessage();
+    askAgainMsg.focus();
+    assert.equal(!askAgainMsg.disabled && askAgainMsg.getAttribute("aria-disabled") === "true" &&
+      askAgainMsg.getAttribute("data-waiting") === "true", true,
+    "stopped ask-for-report Tester Message stays focusable and waiting during reconnect");
+    await React.act(() => askAgainMsg.click());
+    assert.deepEqual(messaged, [], "reconnecting stopped ask-for-report Tester Message triggers no action");
+    await React.act(() => root.render(createElement(mounted.BuildDetailPane,
+      pane({ testerRole: idle, testerStatus: askAgain, availability: "available", offline: false }).props)));
+    assert.equal(!askAgainMsg.disabled && askAgainMsg.getAttribute("data-waiting") === null &&
+      window.document.activeElement === askAgainMsg, true,
+    "stopped ask-for-report Tester Message returns to active with focus preserved after reconnect");
+    await React.act(() => askAgainMsg.click());
+    assert.deepEqual(messaged, ["tester-1"], "recovered stopped ask-for-report Tester Message opens QuickMessage");
 
     // Interactive disclosure toggle + Copy command clipboard write -> inline
     // Copied status, plus focus recovery when Prepare tests again unmounts after 204.
@@ -20380,7 +20413,8 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     const prepProps = (overrides = {}) => ({
       projectName: "Shop",
       selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
-      testerStatus: depStatus, paused: false, offline: false, busy: false, hasRecovery: false,
+      testerStatus: depStatus, paused: false, offline: false, busy: false,
+      availability: overrides.offline || overrides.busy ? "unavailable" : "available", hasRecovery: false,
       prepareTests: { busy: false, run: () => { prepareClicks++; } },
       ...overrides,
     });
@@ -20518,6 +20552,29 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     assert.ok(stagePrepBtn);
     await React.act(() => stagePrepBtn.click());
     assert.deepEqual(structuredClone(stageActions), [{ operation: "prepare_tests_again", payload: { target_id: "tgt-orders", attempt: 3 } }]);
+
+    // Same-build target transition into setup preparing unmounts BuildTestsDetail
+    // while BuildView stays mounted: focus falls back to #build-stage-detail h2,
+    // never to document.body or .build-stage-header h1.
+    stagePrepBtn.focus();
+    assert.equal(window.document.activeElement, stagePrepBtn);
+    const preparingTarget = {
+      ...targetProgress,
+      target: { ...targetProgress.target, id: "tgt-orders-2" },
+      setup: { progress: { state: "preparing", step: "prepare_workers" } },
+      phase: "preparing",
+    };
+    await React.act(() => root.render(createElement(WorkspaceBuildStage, {
+      ...stageBaseProps,
+      workspace: {
+        ...stageWorkspace(undefined),
+        open_build: { ...stageWorkspace(undefined).open_build, target_progress: preparingTarget },
+      },
+      work: buildStageWork(preparingTarget, null, [], []),
+    })));
+    assert.equal(window.document.activeElement?.tagName, "H2",
+      "unmounting BuildTestsDetail on the same build lands focus on #build-stage-detail h2, not body or h1");
+    assert.equal(window.document.activeElement?.textContent, "Build setup");
 
     // Assigned Tester states share one status owner, buildStageWorkers, for
     // the row and the detail panel; its test pins the labels and notes. Each
@@ -22456,6 +22513,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     testFindingsError: undefined,
     buildError: undefined,
     subjectError: null,
+    actionAvailability: "available",
     buildAvailability: "available",
     disconnected: false,
     workspace: {
@@ -23159,6 +23217,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
     buildError: { message: "Docker daemon is still starting" },
     subjectError: null,
+    actionAvailability: "available",
     buildAvailability: "available",
     disconnected: false,
     agents: {
@@ -23229,7 +23288,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // BuildTestFindings stays channel-first without duplicating raw terminal buttons.
   const findingsHtml = renderToStaticMarkup(React.createElement(buildView.BuildTestFindings, {
     findings: ["Missing negative price case"],
-    busy: false,
+    availability: "available",
     onRetry: () => {},
     onMessageTester: () => {},
   }));
@@ -29192,6 +29251,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       test_writer: { tests: { state: "accepted" } },
     },
     subjectError: null,
+    actionAvailability: "available",
     buildAvailability: "available",
     disconnected: false,
     agents: { state: { open: false, tab: "channel" }, openTerminal: () => {}, focusAgentInChannel: () => {} },
@@ -31919,7 +31979,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     heading: "Building", phase: "implementing", preparationSteps: [],
     services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
     included: [], waiting: [],
-    proposals: [], availability: busy ? "unavailable" : "available", onNavigate: () => {},
+    proposals: [], availability: busy ? "unavailable" : "available", actionAvailability: "available", onNavigate: () => {},
     copyReviews: {
       requests: [{ review: saved, worker: { role: "builder", handle: "orders", service_key: "orders" } }, ...additional],
       recheck: () => {},
@@ -31964,6 +32024,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   }
   const conflicts = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildDetailPane, {
     selectedRow: { kind: "service", key: "service:orders", status: "active", pulse: false }, phase: "implementing",
+    availability: "available",
     services: [{
       id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [plain, trailing],
     }],
@@ -32020,7 +32081,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
         } } } };
     const copyPane = (lastCheckPath) => React.createElement(labels.ServiceFilesPane, {
       selection: { target_id: "target", service_key: "orders", source: { type: "working_copy", lastCheckPath } },
-      builder: "Orders Builder", available: true,
+      builder: "Orders Builder", available: true, availability: "available",
       request: copyRequest, onClose: () => {},
     });
     await React.act(async () => root.render(copyPane(trailing)));
@@ -32124,10 +32185,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
 
 test("a Builder's files pane pages and keeps the live file until the owner opens checked files", async () => {
   const built = buildSync({
-    stdin: {
-      contents: `export { ServiceFilesPane } from "./src/features/build/service-files.tsx";`,
-      resolveDir: dirname, loader: "tsx", sourcefile: "builder-files-pane-test.tsx",
-    },
+    entryPoints: [path.join(dirname, "src/features/build/service-files.tsx")],
     bundle: true, format: "cjs", platform: "node", write: false,
     external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
   });
@@ -32195,6 +32253,9 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
         index: { type: "resolved", value: { staged: unchanged, unstaged: unchanged } },
       } };
     }
+    if (operation === "list_build_ignored_collision_paths") {
+      return { ok: true, result: { paths: ["a.log", "b.log"], total: 2 } };
+    }
     assert.equal(operation, "list_build_working_copy_files");
     const listing = listings[Math.min(workingLists++, listings.length - 1)];
     const first = workingLists === 1;
@@ -32214,8 +32275,8 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   dom.window.document.body.prepend(buildOpener);
   buildOpener.focus();
   let openedSource;
-  const props = (available) => ({
-    selection, builder: "Orders Builder", available, request, onClose: () => {}, serviceLeft: false,
+  const props = (available, availability = "available") => ({
+    selection, builder: "Orders Builder", available, availability, request, onClose: () => {}, serviceLeft: false,
     nextSource: available ? undefined : checked, returnFocusTo: buildOpener,
     onOpenSource: (source) => { openedSource = source; },
   });
@@ -32231,8 +32292,11 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   const document = dom.window.document;
   const texts = (selector) => Array.from(document.querySelectorAll(selector), (node) => node.textContent);
   const button = (label) => Array.from(document.querySelectorAll(".dp button")).find((item) => item.textContent === label);
+  const renderPane = (paneProps) => React.act(async () => root.render(
+    React.createElement(view.exports.ServiceFilesPane, paneProps),
+  ));
   try {
-    await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, props(true))));
+    await renderPane(props(true));
     assert.deepEqual(requests.map(({ operation, payload }) => [operation, payload.service_key]),
       [["list_build_working_copy_files", "orders"]]);
     assert.deepEqual(texts(".file-review-kind"), [
@@ -32260,15 +32324,48 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     await React.act(async () => button("Previous files").click());
     assert.deepEqual(texts(".file-review-name"), ["c.go"]);
     const fileRow = document.querySelector('[aria-label="Open c.go"]');
+    // Reconnecting pauses list actions without flipping the source to earlier files,
+    // keeps focusable nodes out of native disabled, and blocks server reads.
+    const refreshBtn = button("Refresh");
+    const searchBtn = button("Search");
+    const searchInput = document.querySelector('input[aria-label="Search files"]');
+    const pagerNext = button("Next files");
+    fileRow.focus();
+    const callsBeforeReconnect = requests.length;
+    await renderPane(props(true, "reconnecting"));
+    assert.equal(document.querySelector(".dp h2").textContent, "Orders Builder’s files",
+      "reconnecting does not falsely relabel a live source as earlier files");
+    assert.equal(
+      !fileRow.disabled && fileRow.getAttribute("aria-disabled") === "true" && fileRow.getAttribute("data-waiting") === "true" &&
+      !refreshBtn.disabled && refreshBtn.getAttribute("aria-disabled") === "true" && refreshBtn.getAttribute("data-waiting") === "true" &&
+      !searchBtn.disabled && searchBtn.getAttribute("aria-disabled") === "true" && searchBtn.getAttribute("data-waiting") === "true" &&
+      !pagerNext.disabled && pagerNext.getAttribute("aria-disabled") === "true" && pagerNext.getAttribute("data-waiting") === "true" &&
+      !searchInput.disabled && document.activeElement === fileRow,
+      true, "reconnecting keeps ServiceFilesPane controls focusable and waiting without native disabled",
+    );
+    await React.act(async () => {
+      refreshBtn.click();
+      pagerNext.click();
+      fileRow.click();
+      searchBtn.closest("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    });
+    assert.equal(requests.length, callsBeforeReconnect, "reconnecting ServiceFilesPane starts no server reads");
+    // Lasting unavailability disables search input natively.
+    await renderPane(props(true, "unavailable"));
+    assert.equal(searchInput.disabled, true, "lasting unavailability disables ServiceFilesPane search input natively");
+    await renderPane(props(true, "available"));
     await React.act(async () => fileRow.click());
     assert.match(document.querySelector(".source-code").textContent, /package live/);
+    // Back to files during a transient reconnect still returns focus to the focused file row.
+    await renderPane(props(true, "reconnecting"));
     await React.act(async () => document.querySelector('[aria-label="Back to files"]').click());
-    assert.equal(document.activeElement, fileRow);
+    assert.equal(document.activeElement === fileRow, true, "Back to files during reconnect restores focus to the row");
+    await renderPane(props(true, "available"));
     await React.act(async () => fileRow.click());
     const currentTab = button("Current");
     await React.act(async () => currentTab.focus());
     const beforeFinished = requests.length;
-    await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, props(false))));
+    await renderPane(props(false));
     assert.match(texts(".build-copy-note").join("\n"), /^Highbay checked this service\. You’re viewing the earlier working files\./m);
     assert.match(document.querySelector(".source-code").textContent, /package live/);
     assert.equal(document.activeElement, currentTab);
@@ -32332,7 +32429,8 @@ test("Build keeps the owner's files, selected row and keyboard focus through a s
   const built = buildSync({
     stdin: {
       contents: `export { WorkspaceBuildStage } from "./src/workspace-build-stage.tsx";
-export { buildStageWork } from "./src/features/build/build-model.ts";`,
+export { buildStageWork } from "./src/features/build/build-model.ts";
+export { WorkspaceReloadContext } from "./src/ui";`,
       resolveDir: dirname, loader: "tsx", sourcefile: "build-stage-files-test.tsx",
     },
     bundle: true, format: "cjs", platform: "node", write: false,
@@ -32363,7 +32461,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     requestAnimationFrame: (callback) => setTimeout(callback, 0), cancelAnimationFrame: clearTimeout,
   });
-  const { WorkspaceBuildStage, buildStageWork } = view.exports;
+  const { WorkspaceBuildStage, buildStageWork, WorkspaceReloadContext } = view.exports;
 
   // A successor target keeps the numbered Build's start time. Adding a change
   // also makes it the Build's design source: the workspace names the last
@@ -32435,6 +32533,9 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
         index: { type: "resolved", value: { staged: unchanged, unstaged: unchanged } },
       } };
     }
+    if (operation === "list_build_ignored_collision_paths") {
+      return { ok: true, result: { paths: ["a.log", "b.log"], total: 2 } };
+    }
     assert.equal(operation, "list_build_working_copy_files");
     return { ok: true, result: {
       builder: "builder-shipments", committed: { state: { type: "compared", value: {} } }, files: [row],
@@ -32455,21 +32556,48 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     closeEvidence: () => { evidence = null; },
     checkNotice: () => null,
   };
+  const stageCalls = [];
   const agents = {
-    state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
-    openChannel() {}, focusAgentInChannel() {}, toggleTerminal() {}, openTerminal() {}, replyToMessage() {},
+    state: { open: false, tab: "channel", visibleTerminalHandle: undefined, restartRole: false },
+    openChannel() { stageCalls.push(["channel"]); },
+    focusAgentInChannel(r) { stageCalls.push(["channel_focus", r.handle]); },
+    openQuickMessage(target) { stageCalls.push(["message", target.serviceKey ?? target.to]); },
+    toggleTerminal(r) { stageCalls.push(["terminal", r.handle]); },
+    restartTerminal(r) { stageCalls.push(["restart", r.handle]); },
+    openTerminal() {}, replyToMessage() {}, consumeActivityFocus() {}, openAgentActivity() {},
   };
-  const stage = (targetID, saved, startedAt = firstStart) => React.createElement(WorkspaceBuildStage, {
-    adoption: { ...adoption, state: { evidence } }, request,
-    draftScope: "build-files", heading: "Building the services",
-    buildAddress: { kind: "change", id: "chg-orders" }, missingAgreementTitle: false,
-    agreementRow: () => ({ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }),
-    included: [{ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }],
-    waitingAgreements: [], work: buildStageWork(progress(targetID), saved, roles, []),
-    buildDesign: null, testFindings: null, subjectError: null, buildAvailability: "available", disconnected: false,
-    workspace: workspace(targetID, startedAt), serviceTitles: new Map([["orders", "Orders"], ["shipments", "Shipments"]]),
-    agents, onNavigate() {}, onRefresh() {}, onUpdateBuild() {},
-  });
+  const stage = (targetID, saved, startedAt = firstStart, opts = {}) => {
+    const activeRoles = opts.roles ?? roles;
+    const targetProgress = opts.blockers === undefined ? progress(targetID)
+      : { ...progress(targetID), worker_blockers: opts.blockers };
+    const activeSaved = saved === null || (opts.blockers === undefined && opts.testState === undefined) ? saved : {
+      ...saved,
+      target_progress: targetProgress,
+      ...(opts.testState === undefined ? {} : { test_writer: { report: 1, read: true, tests: { state: opts.testState, checked_at: "2026-12-27T10:00:00Z" } } }),
+    };
+    const activeWorkspace = {
+      ...workspace(targetID, startedAt),
+      open_build: { ...workspace(targetID, startedAt).open_build, target_progress: targetProgress },
+      team: { ...workspace(targetID, startedAt).team, roles: activeRoles },
+      ...(opts.activity === undefined ? {} : { activity: opts.activity }),
+    };
+    const element = React.createElement(WorkspaceBuildStage, {
+      adoption: { ...adoption, state: { evidence } }, request,
+      draftScope: "build-files", heading: "Building the services",
+      buildAddress: { kind: "change", id: "chg-orders" }, missingAgreementTitle: false,
+      agreementRow: () => ({ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }),
+      included: [{ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }],
+      waitingAgreements: [], work: buildStageWork(targetProgress, activeSaved, activeRoles, opts.activity ?? []),
+      buildDesign: null, testFindings: null, testFindingsError: opts.testFindingsError, subjectError: null,
+      actionAvailability: opts.actionAvailability ?? "available", buildAvailability: opts.buildAvailability ?? "available",
+      buildRunAction: { state: "available" }, disconnected: opts.disconnected ?? false,
+      workspace: activeWorkspace, serviceTitles: new Map([["orders", "Orders"], ["shipments", "Shipments"]]),
+      agents, onNavigate() {}, onSetAside() {},
+      onRefresh() { stageCalls.push(["refresh"]); },
+      onUpdateBuild(op) { stageCalls.push(["update_build", op.operation, op.payload?.review_id]); },
+    });
+    return React.createElement(WorkspaceReloadContext.Provider, { value: opts.reload }, element);
+  };
 
   const globals = {
     window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
@@ -32676,6 +32804,12 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     assert.equal(document.activeElement?.closest(".dp") === null, false, "the open pane holds focus");
     const nextStart = "2026-12-23T21:00:00Z";
     serverTarget = "tgt-9";
+    // Even before controller reconciliation clears evidence, WorkspaceBuildStage
+    // hides a ServiceFilesPane whose build timestamp belongs to an earlier Build.
+    const readsBeforeNewBuild = requests.length;
+    await React.act(async () => root.render(stage("tgt-9", details("tgt-9"), nextStart)));
+    assert.equal(paneTitle(), undefined, "WorkspaceBuildStage hides ServiceFilesPane evidence from an earlier numbered Build");
+    assert.equal(requests.length, readsBeforeNewBuild, "stale-build ServiceFilesPane starts no file reads");
     evidence = null;
     await React.act(async () => root.render(stage("tgt-9", details("tgt-9"), nextStart)));
     assert.equal(paneTitle(), undefined);
@@ -32694,6 +32828,105 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     outside.focus();
     await React.act(async () => root.render(stage("tgt-11", details("tgt-10"), "2026-12-23T23:00:00Z")));
     assert.equal(document.activeElement === outside, true, "a new Build leaves focus the owner moved elsewhere");
+    outside.remove();
+
+    // WorkspaceBuildStage differentiates reads and writes across reconnects,
+    // pending Build mutations, target switches, and older UI tabs.
+    const review = {
+      kind: "working_copy_review", id: "rev-1", folder: ".highbay/build/orders",
+      checkout: { kind: "on_branch", name: "topic" },
+      commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
+      path_count: 7, paths: ["internal/a.go"], ignored_path_count: 2, observed_at: "2026-12-27T10:00:00Z",
+    };
+    const stageRoles = [
+      { ...role("orders"), availability: "connected" },
+      { ...role("shipments"), state: "error" },
+      { role: "test_writer", handle: "tester", availability: "running", has_terminal: true, terminal_managed: true },
+    ];
+    const renderControls = (targetID, overrides = {}) => {
+      serverTarget = targetID;
+      return React.act(async () => root.render(stage(targetID, details(targetID), "2026-12-23T23:00:00Z", {
+        roles: stageRoles,
+        blockers: [{ worker: { role: "builder", handle: "builder-orders", service_key: "orders" }, blocker: review }],
+        activity: [{ subject: { type: "build", value: targetID }, work: [
+          { actor: { type: "agent", value: { handle: "builder-shipments", state: { type: "idle", value: {} } } } },
+        ] }],
+        testState: "needs_changes", testFindingsError: "Could not read findings.",
+        ...overrides,
+      })));
+    };
+    const card = () => document.querySelector('[data-copy-review="rev-1"]');
+    const btnIn = (scope, label) => Array.from(scope.querySelectorAll("button")).find((el) => el.textContent.trim() === label);
+    const detail = () => document.getElementById("build-stage-detail");
+    const isWaiting = (el) => !el.disabled && el.getAttribute("aria-disabled") === "true" && el.getAttribute("data-waiting") === "true";
+    const copyControls = () => ({
+      check: card().querySelector("[data-copy-review-check]"),
+      browse: btnIn(card(), "Browse changed files"),
+      row: card().querySelector('button[aria-label="Open internal/a.go"]'),
+      copyMsg: btnIn(card(), "Message Builder"),
+      copyTerm: btnIn(card(), "Open terminal"),
+      ignoredToggle: btnIn(card(), "Show current ignored paths"),
+      workerMsg: btnIn(detail(), "Message"),
+      workerRestart: btnIn(detail(), "Restart"),
+      workerFiles: btnIn(detail(), "Review files"),
+      workerTerm: Array.from(detail().querySelectorAll("button")).find((el) => el.textContent.trim() === "Open terminal" && !card().contains(el)),
+    });
+
+    stageCalls.length = 0;
+    await renderControls("tgt-12");
+    await React.act(async () => tab("service:shipments").click());
+    const c1 = copyControls();
+    await React.act(async () => c1.row.focus());
+    await renderControls("tgt-12", { buildAvailability: "reconnecting", actionAvailability: "reconnecting", disconnected: true });
+    for (const [name, el] of Object.entries(c1)) {
+      assert.equal(isWaiting(el), true, `${name} waits without native disabled on reconnect`);
+      await React.act(async () => el.click());
+    }
+    assert.equal(document.activeElement === c1.row, true, "focused last-check file row survives reconnect");
+    assert.deepEqual(stageCalls, [], "reconnecting Build copy review and worker controls trigger no actions");
+
+    const staleReload = { message: "A newer Highbay build is running.", run: () => {} };
+    await renderControls("tgt-12", { reload: staleReload });
+    assert.equal(c1.check.disabled && c1.workerRestart.disabled, true,
+      "outdated tabs natively disable BuildCopyReview Check again and BuildWorkerControls Restart");
+    assert.equal([c1.browse, c1.row, c1.ignoredToggle, c1.workerMsg, c1.workerFiles, c1.workerTerm].every((el) => !el.disabled), true,
+      "outdated tabs keep read-only file and worker controls enabled");
+    await React.act(async () => { c1.check.click(); c1.workerRestart.click(); });
+    assert.deepEqual(stageCalls, [], "disabled write controls on outdated tabs run no writes");
+
+    await renderControls("tgt-12");
+    await React.act(async () => c1.ignoredToggle.click());
+    assert.ok(btnIn(card(), "Hide current ignored paths"), "ignored paths disclosure opens on tgt-12");
+    await renderControls("tgt-13");
+    assert.ok(btnIn(card(), "Show current ignored paths"), "targetID:review.id key resets disclosure on target change");
+    await renderControls("tgt-12");
+
+    const c2 = copyControls();
+    await renderControls("tgt-12", { buildAvailability: "unavailable", actionAvailability: "reconnecting", disconnected: true });
+    assert.equal(isWaiting(c2.browse) && isWaiting(c2.row) && isWaiting(c2.ignoredToggle) && isWaiting(c2.check) &&
+      c2.copyMsg.disabled && c2.workerMsg.disabled && c2.workerRestart.disabled && c2.workerFiles.disabled, true,
+    "read-only copy review actions and Check again stay waiting while reconnecting during a pending Build write");
+
+    await renderControls("tgt-12", { buildAvailability: "unavailable", actionAvailability: "unavailable", disconnected: true });
+    assert.equal([c2.check, c2.browse, c2.row, c2.copyMsg, c2.ignoredToggle, c2.workerMsg, c2.workerRestart, c2.workerFiles]
+      .every((el) => el.disabled), true, "lasting unavailability disables Build copy review and worker controls natively");
+
+    await renderControls("tgt-12");
+    await React.act(async () => tab("tests").click());
+    const retryFindings = btnIn(detail(), "Retry reading test findings");
+    const msgFindings = btnIn(detail(), "Message Tester");
+    await React.act(async () => retryFindings.focus());
+    await renderControls("tgt-12", { buildAvailability: "unavailable", actionAvailability: "reconnecting", disconnected: true });
+    assert.equal(isWaiting(retryFindings) && isWaiting(msgFindings) && document.activeElement === retryFindings, true,
+      "BuildTestFindings stays focusable and waiting through WorkspaceBuildStage during pending+reconnect");
+    await React.act(async () => { retryFindings.click(); msgFindings.click(); });
+    assert.deepEqual(stageCalls, [], "waiting BuildTestFindings triggers no actions");
+    await renderControls("tgt-12", { reload: staleReload });
+    assert.equal(!retryFindings.disabled && !msgFindings.disabled, true,
+      "outdated tabs keep BuildTestFindings read/compose controls enabled through WorkspaceBuildStage");
+    await renderControls("tgt-12", { buildAvailability: "unavailable", actionAvailability: "unavailable", disconnected: true });
+    assert.equal(retryFindings.disabled && msgFindings.disabled, true,
+      "lasting unavailability disables BuildTestFindings natively");
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();
@@ -32750,16 +32983,24 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     const p2 = ["services/billing/config.json", "services/billing/schema.json",
       "services/orders/config.json", "services/orders/schema.json", "services/shipments/config.json"];
     let mode = "multi";
-    const request = async (_op, { cursor }) => {
+    let requestCount = 0;
+    let holdNextResolve;
+    const request = async (_op, { target_id: reqTarget, review_id: reqReview, cursor }) => {
+      requestCount += 1;
+      if (mode === "hold") {
+        return new Promise((resolve) => {
+          holdNextResolve = () => resolve({ ok: true, result: { paths: [`${reqTarget}/${reqReview}/fresh.log`], total: 1 } });
+        });
+      }
       if (mode === "single") return { ok: true, result: { paths: p2, total: 5 } };
       if (mode === "conflict" && cursor !== undefined) return { ok: false, status: 409, message: "The list changed." };
       return cursor === "p2" ? { ok: true, result: { paths: p2, total: 7 } }
         : { ok: true, result: { paths: p1, total: 7, next_cursor: "p2" } };
     };
-    const render = (obs = "obs-1", savedCount = 7) => React.act(async () => root.render(
+    const render = (obs = "obs-1", savedCount = 7, { targetID = "t", reviewID = "r", availability = "available", checking = false } = {}) => React.act(async () => root.render(
       React.createElement(view.exports.IgnoredCollisionPaths, {
-        targetID: "t", reviewID: "r", savedCount, observation: obs, operation: "branch switch",
-        request, busy: false, paused: false, checking: false, returnFocusTo: { current: document.createElement("h3") },
+        targetID, reviewID, savedCount, observation: obs, operation: "branch switch",
+        request, availability, paused: false, checking, returnFocusTo: { current: document.createElement("h3") },
       }),
     ));
     await render();
@@ -32767,6 +33008,17 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     const pager = () => document.querySelector(".file-review-pager");
     const list = () => document.querySelector('[aria-label="Ignored paths"]');
     const tail = () => document.querySelector(".build-copy-paths-tail");
+
+    // Reconnecting before opening keeps Show focusable and ignores presses with zero fetches.
+    toggle().focus();
+    await render("obs-1", 7, { availability: "reconnecting" });
+    assert.equal(!toggle().disabled && toggle().getAttribute("aria-disabled") === "true" &&
+      toggle().getAttribute("data-waiting") === "true" && document.activeElement === toggle(), true,
+    "reconnecting keeps Show current ignored paths focusable and waiting");
+    await React.act(async () => toggle().click());
+    assert.equal(requestCount === 0 && toggle().getAttribute("aria-expanded") === "false", true,
+      "reconnecting Show current ignored paths stays collapsed and starts no fetch");
+    await render();
 
     // Multi-page matching count: pager precedes list, no extra status line, siblings grouped, single trailing Next.
     await React.act(async () => toggle().click());
@@ -32776,6 +33028,34 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     assert.deepEqual(Array.from(list().querySelectorAll(".file-review-folder"), (el) => el.textContent), ["a/b/"]);
     assert.deepEqual(Array.from(list().querySelectorAll(".file-review-name"), (el) => el.textContent), p1);
     assert.deepEqual(Array.from(tail().querySelectorAll("button"), (el) => el.textContent), ["Next paths"]);
+
+    // Reconnecting while open keeps Hide, pager Next (in Tab order), and trailing Next waiting without refetching;
+    // a real observation change reloads when available.
+    const topNext = Array.from(pager().querySelectorAll("button")).find((el) => el.textContent === "Next paths");
+    const tailNext = tail().querySelector("button");
+    topNext.focus();
+    const readsBeforeReconnect = requestCount;
+    await render("obs-1", 7, { availability: "reconnecting" });
+    assert.equal(!toggle().disabled && toggle().getAttribute("data-waiting") === "true" &&
+      !topNext.disabled && topNext.getAttribute("aria-disabled") === "true" && topNext.getAttribute("data-waiting") === "true" &&
+      topNext.getAttribute("tabindex") === null && document.activeElement === topNext &&
+      !tailNext.disabled && tailNext.getAttribute("aria-disabled") === "true" && tailNext.getAttribute("data-waiting") === "true",
+    true, "reconnecting keeps open ignored-path controls focusable, tabbed, and waiting");
+    await React.act(async () => { topNext.click(); tailNext.click(); toggle().click(); });
+    assert.equal(requestCount, readsBeforeReconnect, "reconnecting ignored-path controls send no requests");
+    await render("obs-1", 7, { availability: "available" });
+    assert.equal(requestCount, readsBeforeReconnect, "recovering the same observation does not refetch");
+
+    // Switching to another build target immediately clears the earlier target's cached ignored paths
+    // even when the observation string matches, so files from the wrong target never stay visible.
+    mode = "hold";
+    await render("obs-1", 1, { targetID: "t-next", reviewID: "r" });
+    assert.equal(list() === null, true, "switching target clears cached ignored paths from the prior target");
+    assert.match(document.querySelector('[data-copy-review-disclosure] > div > [role="status"]').textContent, /Loading current ignored paths/);
+    await React.act(async () => holdNextResolve());
+    assert.deepEqual(Array.from(list().querySelectorAll(".file-review-name"), (el) => el.textContent), ["t-next/r/fresh.log"]);
+    mode = "multi";
+    await render("obs-1", 7, { targetID: "t", reviewID: "r" });
 
     // Trailing Next lands focus + viewport at top range (even on pointer/touch clicks that leave body focused),
     // keeps duplicate basenames under distinct folders, and omits the tail on the last page.
@@ -32797,14 +33077,22 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     await render("obs-2", 5);
     assert.equal(document.querySelector('[data-copy-review-disclosure] > div > [role="status"]').className, "highbay-visually-hidden");
 
-    // 409 from trailing Next focuses and scrolls Reopen current paths, then recovers.
+    // 409 from trailing Next focuses and scrolls Reopen current paths, then waits cleanly through reconnect.
     mode = "multi";
     await render("obs-3", 7);
     mode = "conflict";
     tail().querySelector("button").focus();
     await React.act(async () => tail().querySelector("button").click());
-    assert.equal(document.activeElement.textContent, "Reopen current paths");
+    const reopen = document.activeElement;
+    assert.equal(reopen.textContent, "Reopen current paths");
     assert.equal(scrolled.at(-1), "Reopen current paths");
+    const readsBeforeRetryReconnect = requestCount;
+    await render("obs-3", 7, { availability: "reconnecting" });
+    assert.equal(!reopen.disabled && reopen.getAttribute("aria-disabled") === "true" &&
+      reopen.getAttribute("data-waiting") === "true" && document.activeElement === reopen, true,
+    "reconnecting keeps Reopen current paths focusable and waiting");
+    await React.act(async () => reopen.click());
+    assert.equal(requestCount, readsBeforeRetryReconnect, "reconnecting Reopen current paths sends no fetch");
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();
@@ -32993,8 +33281,43 @@ test("working copy recovery uses tagged roles, names the first exit request when
     assert.equal(reconnectingBtn.getAttribute("aria-disabled"), "true", "reconnecting marks Set aside… aria-disabled");
     await React.act(async () => reconnectingBtn.click());
     assert.equal(stageSetAsideCalls, 0, "reconnecting Set aside… does not open Set aside dialog");
-    // The review's other actions wait the same way: Check again keeps its node
-    // and focus and reads nothing until the workspace is current again.
+    // The review's other actions wait the same way: Check again, file rows, and
+    // pagers keep their nodes and focus and read nothing while reconnecting.
+    nextReview = {
+      status: "ready_to_recreate", review_version: rev1,
+      setup_source: {
+        commit: "2".repeat(40), branch: "highbay/tests-1", staged_edits: true,
+        offset: 0, total_paths: 2, next_page: "staged-p2", files: [stagedFile],
+      },
+      comparison_available: true, offset: 0, total_paths: 2, next_page: "aff-p2", files: [file],
+    };
+    await renderStageBody({ workspace: stageWorkspace });
+    await React.act(async () => findBtn("Check again", document.querySelector(".dp")).click());
+    const stagedRow = document.querySelector(`.dp button[aria-label="Open ${stagedFile.name}"]`);
+    const affectedRow = document.querySelector(`.dp button[aria-label="Open ${file.name}"]`);
+    const [stagedPagerNext, affectedPagerNext] = Array.from(document.querySelectorAll(".dp .file-review-pager button"))
+      .filter((node) => node.textContent.trim() === "Next files");
+    stagedRow.focus();
+    const fileCallsBeforeReconnect = calls.length;
+    await renderStageBody({
+      workspace: stageWorkspace, actionAvailability: "reconnecting", buildAvailability: "reconnecting", disconnected: true,
+    });
+    for (const [name, control] of [
+      ["Staged file row", stagedRow], ["Affected file row", affectedRow],
+      ["Staged pager Next", stagedPagerNext], ["Affected pager Next", affectedPagerNext],
+    ]) {
+      assert.equal(!control.disabled && control.getAttribute("aria-disabled") === "true" &&
+        control.getAttribute("data-waiting") === "true", true, `${name} waits without native disabled on reconnect`);
+      await React.act(async () => control.click());
+    }
+    assert.equal(document.activeElement === stagedRow, true, "reconnecting keeps focused staged file row in place");
+    assert.equal(calls.length, fileCallsBeforeReconnect, "reconnecting CopyUpdateReview file rows and pagers send no reads");
+    nextReview = { status: "registration_gone", review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
+    await renderStageBody({ workspace: stageWorkspace });
+    await React.act(async () => findBtn("Check again", document.querySelector(".dp")).click());
+    await renderStageBody({
+      workspace: stageWorkspace, actionAvailability: "reconnecting", buildAvailability: "reconnecting", disconnected: true,
+    });
     const reviewReads = () => calls.filter(({ op }) => op === "get_working_copy_update").length;
     const stageCheckAgain = findBtn("Check again", document.querySelector(".dp"));
     stageCheckAgain.focus();
@@ -33003,7 +33326,8 @@ test("working copy recovery uses tagged roles, names the first exit request when
     assert.equal(stageCheckAgain.isConnected && !stageCheckAgain.disabled && document.activeElement === stageCheckAgain &&
       stageCheckAgain.getAttribute("aria-disabled") === "true", true, "reconnecting keeps Check again focused and announced unavailable");
     assert.equal(reviewReads(), readsWhileReconnecting, "reconnecting Check again reads nothing");
-    assert.deepEqual(withdrawals, [], "a review that keeps the read it offered keeps its Set aside");
+    assert.deepEqual(withdrawals, ["upd-tests"], "Check again reading a non-exit review withdraws the prior Set aside offer; reconnecting does not");
+    withdrawals.length = 0;
 
     // A pending Build request disables this action while the Work page stays connected.
     await renderStageBody({

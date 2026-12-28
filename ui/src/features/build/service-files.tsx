@@ -8,7 +8,7 @@ import type {
 } from "../../types";
 import {
   Button, DetailPane, FileComparison, FileReviewPager, FileReviewRows, FileReviewTabs,
-  FileReviewVersions, FileVersion, LinkButton, TextInput, type FileReviewTab,
+  FileReviewVersions, FileVersion, LinkButton, TextInput, type ActionAvailability, type FileReviewTab,
 } from "../../ui";
 import type { ServiceFilesSelection } from "../../workspace-adoption-controller";
 import type { WorkspaceRequest } from "../../workspace-route";
@@ -20,6 +20,9 @@ interface ServiceFilesPaneProps {
   // its files earlier while available is false.
   builder: string;
   available: boolean;
+  // availability reflects workspace connection state, separate from whether
+  // the opened source itself is still current (available).
+  availability: ActionAvailability;
   nextSource?: ServiceFilesSource;
   // serviceLeft says the current build no longer has this service, which
   // Build states only after reading the current target's services.
@@ -75,7 +78,7 @@ const notCompared: Record<Exclude<CommittedChanges["state"]["type"], "compared" 
 // ServiceFilesPane replaces one page at a time and keeps a file bound to its
 // original listing. When that source becomes unavailable, only new reads stop.
 export function ServiceFilesPane({
-  selection, builder, available, nextSource, serviceLeft, returnFocusTo, onOpenSource, request, onClose,
+  selection, builder, available, availability, nextSource, serviceLeft, returnFocusTo, onOpenSource, request, onClose,
 }: ServiceFilesPaneProps) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<ListedPage>();
@@ -191,11 +194,13 @@ export function ServiceFilesPane({
       // heading once a refusal ended every read of this selection.
       const rowAvailable = opener.current.isConnected && !opener.current.disabled;
       if (body.current !== null) body.current.scrollTop = listScrollTop.current;
-      const fallback = failure?.refusal === "ended" ? heading.current : searchInput.current;
+      const searchAvailable = searchInput.current !== null && !searchInput.current.disabled;
+      const fallback = failure?.refusal === "ended" || !searchAvailable ? heading.current : searchInput.current;
       (rowAvailable ? opener.current : fallback)?.focus({ preventScroll: true });
     } else {
       if (body.current !== null) body.current.scrollTop = 0;
-      (nextSourceButton.current ?? heading.current)?.focus({ preventScroll: true });
+      const nextAvailable = nextSourceButton.current !== null && !nextSourceButton.current.disabled;
+      (nextAvailable ? nextSourceButton.current : heading.current)?.focus({ preventScroll: true });
     }
     opener.current = null;
     // A changed source updates the content in place. Only navigation moves focus.
@@ -209,7 +214,7 @@ export function ServiceFilesPane({
     setSelected(undefined);
     setFile(undefined);
     setBusy(false);
-    if (failure?.refusal === "changed" && available && selection.source.type === "working_copy") {
+    if (failure?.refusal === "changed" && available && availability === "available" && selection.source.type === "working_copy") {
       void loadPage(page?.query ?? "");
       return;
     }
@@ -236,7 +241,8 @@ export function ServiceFilesPane({
           ? "Highbay checked this service. You’re viewing the earlier working files."
           : "These files are from an earlier state of this service."}
       {nextSource === undefined || onOpenSource === undefined ? null : <>
-        {" "}<LinkButton ref={nextSourceButton} variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
+        {" "}<LinkButton ref={nextSourceButton} variant="text" availability={availability}
+          onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
       </>}
     </div>
   );
@@ -248,7 +254,7 @@ export function ServiceFilesPane({
           : <time dateTime={live.read_at}>Read at {readAt}</time>}
         {refresh === undefined ? null : <>
           {" · "}
-          <LinkButton variant="text" disabled={busy} onClick={refresh}>Refresh</LinkButton>
+          <LinkButton variant="text" availability={availability} disabled={busy} onClick={refresh}>Refresh</LinkButton>
         </>}
       </>}
       headingRef={heading} bodyRef={body} sourcePositionKey={selected}
@@ -273,17 +279,18 @@ export function ServiceFilesPane({
         {sourceReadable ? (
           <form className="build-copy-search" onSubmit={(event) => {
             event.preventDefault();
-            if (canRead) void loadPage(search);
+            if (canRead && availability === "available") void loadPage(search);
           }}>
             <TextInput ref={searchInput} aria-label="Search files" placeholder="Find a file" maxLength={512}
-              value={search} onChange={(event) => setSearch(event.target.value)} />
-            <Button type="submit" variant="secondary" disabled={!canRead}>Search</Button>
+              value={search} disabled={availability === "unavailable"}
+              onChange={(event) => setSearch(event.target.value)} />
+            <Button type="submit" variant="secondary" availability={availability} disabled={!canRead}>Search</Button>
           </form>
         ) : page === undefined || page.query === "" ? null : (
           <p className="build-copy-note">Earlier search for <code>{page.query}</code></p>
         )}
-        {page === undefined ? null : <FilesPage page={page} available={sourceReadable} canRead={canReadListing}
-          loadPage={loadPage} openFile={openFile} clearSearch={() => {
+        {page === undefined ? null : <FilesPage page={page} available={sourceReadable} availability={availability}
+          canRead={canReadListing} loadPage={loadPage} openFile={openFile} clearSearch={() => {
             setSearch("");
             void loadPage("");
           }} />}
@@ -304,9 +311,10 @@ export function ServiceFilesPane({
 
 // FilesPage presents one bounded page. Its previous positions belong to the
 // same search and source as the page that established them.
-function FilesPage({ page, available, canRead, loadPage, openFile, clearSearch }: {
+function FilesPage({ page, available, availability, canRead, loadPage, openFile, clearSearch }: {
   page: ListedPage;
   available: boolean;
+  availability: ActionAvailability;
   canRead: boolean;
   loadPage: (query: string, position: PagePosition, previous: readonly PagePosition[]) => Promise<void>;
   openFile: (name: string, key: string, listing: FileListing, opener: HTMLButtonElement) => Promise<void>;
@@ -318,7 +326,7 @@ function FilesPage({ page, available, canRead, loadPage, openFile, clearSearch }
   if (files.length === 0) {
     return query === "" ? <p>No changed files.</p> : (
       <p>No files match this search.
-        {available ? <>{" "}<LinkButton variant="text" disabled={!canRead} onClick={clearSearch}>Clear search</LinkButton></> : null}
+        {available ? <>{" "}<LinkButton variant="text" availability={availability} disabled={!canRead} onClick={clearSearch}>Clear search</LinkButton></> : null}
       </p>
     );
   }
@@ -330,11 +338,12 @@ function FilesPage({ page, available, canRead, loadPage, openFile, clearSearch }
     <FileReviewPager offset={position.offset} shown={files.length} total={total} matching={query !== ""}
       navigation={!available || previous.length === 0 && nextCursor === undefined ? undefined : {
         busy: !canRead,
+        availability,
         onPrevious: lastPosition === undefined ? undefined : () => void loadPage(query, lastPosition, previous.slice(0, -1)),
         onNext: nextCursor === undefined ? undefined
           : () => void loadPage(query, { offset: end, cursor: nextCursor }, [...previous, position]),
       }} />
-    <FileReviewRows label="Changed files" files={entries} disabled={!canRead}
+    <FileReviewRows label="Changed files" files={entries} disabled={!canRead} availability={availability}
       onOpen={!available ? undefined : (key, trigger) => {
         const chosen = entries.find((entry) => entry.key === key);
         if (chosen !== undefined) void openFile(chosen.name, key, listing, trigger);

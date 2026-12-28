@@ -80,7 +80,7 @@ export interface BuildDetailPaneProps {
   paused: boolean;
   offline: boolean;
   busy: boolean;
-  availability?: WorkspaceActionAvailability;
+  availability: WorkspaceActionAvailability;
   nowMs: number;
   allReady?: boolean;
   loadingSlices?: boolean;
@@ -310,7 +310,7 @@ const unshownBranch = "a name that is not shown";
 // BuildCopyReview puts the recheck with its instructions so a changed list
 // of saved paths cannot move the action. Only ordinary paths open current files.
 export function BuildCopyReview({
-  review, targetID, request, workerName, workerRole, checkFor, paused, busy, offline, checking, unconfirmed,
+  review, targetID, request, workerName, workerRole, checkFor, paused, availability, readAvailability, checking, unconfirmed,
   onCheck, onOpenPath, onBrowse, onMessage, terminal,
 }: {
   review: WorkingCopyReview;
@@ -320,8 +320,8 @@ export function BuildCopyReview({
   workerRole: "Builder" | "Tester";
   checkFor?: string;
   paused: boolean;
-  busy: boolean;
-  offline: boolean;
+  availability: WorkspaceActionAvailability;
+  readAvailability: WorkspaceActionAvailability;
   checking: boolean;
   // unconfirmed says that Highbay couldn't confirm whether the last Check
   // again ran. It sits with the action it is about.
@@ -332,6 +332,7 @@ export function BuildCopyReview({
   onMessage?: () => void;
   terminal?: { open: boolean; toggle: (opener: HTMLButtonElement) => void };
 }) {
+  const busy = availability !== "available";
   const disclosureID = useId();
   const [expanded, setExpanded] = useState(false);
   const [copy, setCopy] = useState<CopyFeedback>();
@@ -393,7 +394,7 @@ export function BuildCopyReview({
       {paused ? <p id={resumeHintID}>Resume the build before checking again.</p> : null}
       <div className="workspace-actions">
         <WorkspaceWriteButton variant={paused ? "secondary" : "primary"} busy={checking} busyLabel="Checking…"
-          aria-disabled={paused || busy || undefined}
+          availability={readAvailability} aria-disabled={paused || busy || undefined}
           aria-describedby={paused ? resumeHintID : undefined} aria-label={checkLabel} data-copy-review-check=""
           onClick={() => {
             setCheckAttempt((attempt) => attempt + 1);
@@ -401,13 +402,13 @@ export function BuildCopyReview({
           }}>
           Check again
         </WorkspaceWriteButton>
-        {onBrowse === undefined ? null : <Button variant="secondary" disabled={offline}
+        {onBrowse === undefined ? null : <Button variant="secondary" availability={readAvailability}
           onClick={(event) => onBrowse(event.currentTarget)}>
           {pathCount > paths.length ? "Browse changed files" : "Browse current files"}
         </Button>}
-        {onMessage === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" disabled={busy}
+        {onMessage === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" availability={availability}
           onClick={onMessage}>Message {workerRole}</Button>}
-        {terminal === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" disabled={busy}
+        {terminal === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" availability={availability}
           onClick={(event) => terminal.toggle(event.currentTarget)}>
           {terminal.open ? "Close terminal" : "Open terminal"}
         </Button>}
@@ -421,7 +422,7 @@ export function BuildCopyReview({
           : `${pathCount} ${pathCount === 1 ? "path" : "paths"} from the last check`}
       </p> : null}
       {paths.length === 0 ? null : <FileReviewRows label="Files from the last check"
-        files={paths.map((path, index) => ({ key: String(index), name: displayFilePath(path) }))} disabled={offline}
+        files={paths.map((path, index) => ({ key: String(index), name: displayFilePath(path) }))} availability={readAvailability}
         onOpen={onOpenPath === undefined ? undefined : (key, opener) => onOpenPath(paths[Number(key)], opener)} />}
       {ignoredCount === undefined ? null : <section className="build-copy-evidence-group">
         {pathCount > 0 ? <h4>Ignored files</h4> : null}
@@ -433,10 +434,10 @@ export function BuildCopyReview({
           </div>
         </dl>
         <p>{ignoredCount} ignored {ignoredCount === 1 ? "file" : "files"} from the last check. Other ignored files can stay.</p>
-        <IgnoredCollisionPaths key={review.id} targetID={targetID} reviewID={review.id}
+        <IgnoredCollisionPaths key={`${targetID}:${review.id}`} targetID={targetID} reviewID={review.id}
           savedCount={ignoredCount} observation={review.observed_at + "/" + checkAttempt} request={request}
           operation={advancesBranch ? "update" : "branch switch"}
-          busy={offline || checking} paused={paused} checking={checking} returnFocusTo={reviewHeading} />
+          availability={readAvailability} paused={paused} checking={checking} returnFocusTo={reviewHeading} />
         {copy?.label === "Working copy folder" && copy.kind !== "manual" ?
           <p role="status">{copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again."}</p> : null}
       </section>}
@@ -477,8 +478,6 @@ export function BuildDetailPane({
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
   }
-
-  const prepareAvailability: WorkspaceActionAvailability = availability ?? (offline || busy ? "unavailable" : "available");
 
   const rowDescription = `build-tab-description-${selectedRow.key}`;
   const setupStopped = phase === "setup_blocked";
@@ -605,13 +604,13 @@ export function BuildDetailPane({
       {service.activity === undefined ? <>
         {reviewFiles === undefined ? null : (
           <div className="workspace-actions">
-            <Button variant="secondary" disabled={offline || busy} onClick={reviewFiles}>Review files</Button>
+            <Button variant="secondary" availability={availability} onClick={reviewFiles}>Review files</Button>
           </div>
         )}
         {wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>}
       </> : (
         <BuildWorkerControls role={role} activity={service.activity} actions={workerActions} wait={wait}
-          offline={offline} busy={busy} serviceTitles={serviceTitles} onReviewFiles={reviewFiles}>
+          availability={availability} serviceTitles={serviceTitles} onReviewFiles={reviewFiles}>
           {service.report === undefined ? null : (
             <BuildWorkerReport report={describeWorkerReport(role, service.report, targetID, serviceTitles)}
               label="Builder checklist" offline={offline} />
@@ -639,9 +638,7 @@ export function BuildDetailPane({
         hasWorkerReport={testerReportView?.hasContent === true}
         hasRecovery={hasRecovery}
         paused={paused}
-        offline={offline}
-        busy={busy}
-        availability={prepareAvailability}
+        availability={availability}
         checkedStatusNote={checkedStatusNote}
         serviceTitles={serviceTitles}
         testFeedback={testFeedback}
@@ -649,7 +646,7 @@ export function BuildDetailPane({
         onMessageTester={workerActions === undefined ? undefined : (role) => workerActions.message(role)}
         workerControls={testerActivity === undefined ? undefined : (
           <BuildWorkerControls role={testerRole} activity={testerActivity} actions={workerActions} wait={wait}
-            offline={offline} busy={busy} serviceTitles={serviceTitles}>
+            availability={availability} serviceTitles={serviceTitles}>
             {testerReportView === undefined ? null : (
               <BuildWorkerReport report={testerReportView} label="Tester checklist" offline={offline} />
             )}
@@ -899,13 +896,12 @@ function startupFailureText(
 // Open terminal in the last row. While the agent waits for the person, the
 // reason sits beside Open terminal, or is the last line without one. A
 // working Builder's row also offers Review files.
-function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, onReviewFiles, children }: {
+function BuildWorkerControls({ role, activity, actions, wait, availability, serviceTitles, onReviewFiles, children }: {
   role?: TeamRoleState;
   activity: WorkspaceAgentActivity;
   actions?: BuildWorkerActions;
   wait?: WorkerWait;
-  offline: boolean;
-  busy: boolean;
+  availability: WorkspaceActionAvailability;
   serviceTitles?: ReadonlyMap<string, string>;
   onReviewFiles?: () => void;
   children?: React.ReactNode;
@@ -915,20 +911,19 @@ function BuildWorkerControls({ role, activity, actions, wait, offline, busy, ser
     role, state, formatSenderName(role.role, role.service_key, serviceTitles),
   );
   const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
-  const disabled = offline || busy;
   const messageable = role !== undefined && actions !== undefined;
   return <>
     {!messageable && onReviewFiles === undefined ? null : (
       <div className="workspace-actions">
         {role === undefined || actions === undefined ? null : <>
-          <Button variant="secondary" disabled={disabled} onClick={() => actions.message(role)}>Message</Button>
+          <Button variant="secondary" availability={availability} onClick={() => actions.message(role)}>Message</Button>
           {restart !== undefined ? (
-            <WorkspaceWriteButton variant="secondary" disabled={disabled || actions.restarting}
+            <WorkspaceWriteButton variant="secondary" availability={availability} disabled={actions.restarting}
               data-activity-recovery="" onClick={() => actions.restart(role)}>{restart}</WorkspaceWriteButton>
           ) : null}
         </>}
         {onReviewFiles === undefined ? null : (
-          <Button variant="secondary" disabled={disabled} onClick={onReviewFiles}>Review files</Button>
+          <Button variant="secondary" availability={availability} onClick={onReviewFiles}>Review files</Button>
         )}
       </div>
     )}
@@ -937,7 +932,7 @@ function BuildWorkerControls({ role, activity, actions, wait, offline, busy, ser
       wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
     ) : (
       <div className="workspace-actions">
-        <Button variant="secondary" disabled={disabled} data-activity-recovery={needsTerminal ? "" : undefined}
+        <Button variant="secondary" availability={availability} data-activity-recovery={needsTerminal ? "" : undefined}
           onClick={(event) => actions.terminal(role, event.currentTarget)}>
           {actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
         </Button>
