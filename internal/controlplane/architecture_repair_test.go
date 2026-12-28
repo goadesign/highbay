@@ -767,6 +767,14 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		Agreements:   []buildAgreement{{ChangeID: second.ChangeID, RequestRevision: strings.Repeat("a", 64)}},
 		DesignCommit: record.designCommit, ProjectCommit: string(target.Commit), ProjectBranch: "main",
 	}
+	cp.mu.RLock()
+	err = cp.cards.checkArchitectureRepairMerge(finishedTarget, "main", string(landed))
+	cp.mu.RUnlock()
+	assertRefusalSays(t, err, "unprocessable",
+		"Highbay can merge this drawing review only from its starting branch and commit. "+
+			"If you merge outside Highbay, include both the checked drawings and tests. "+
+			"To abandon the review, use Set aside in Build, then Abandon drawing review on the original proposal.",
+	)
 	cp.mu.Lock()
 	err = cp.cards.saveProjectBuilds(projectBuilds{Finished: []finishedBuild{{
 		Number: 1, ChangeID: second.ChangeID, StartedAt: time.Now().UTC(),

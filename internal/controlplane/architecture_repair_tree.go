@@ -35,7 +35,7 @@ const (
 // missing connections and leaves Story, Decisions, and service behavior intact.
 func checkArchitectureRepairDesign(before, after *designeval.SystemEvaluation, affected int) error {
 	if before == nil || after == nil {
-		return genhighbay.MakeUnprocessable(errors.New("Check both the starting and repaired Model before building the separate repair."))
+		return genhighbay.MakeUnprocessable(errors.New("Check the starting and proposed Models before building this drawing review."))
 	}
 	repaired, unexpected, err := designeval.RepairsAuthoredDrawings(before, after, evaluatedServiceKeys(before))
 	if err != nil {
@@ -48,12 +48,12 @@ func checkArchitectureRepairDesign(before, after *designeval.SystemEvaluation, a
 		))
 	}
 	if !repaired {
-		return genhighbay.MakeUnprocessable(errors.New("Show the missing views or connections from the starting Model and preserve the existing interactions before building this repair."))
+		return genhighbay.MakeUnprocessable(errors.New("Show the missing views or connections from the starting Model and preserve the existing interactions before building this drawing review."))
 	}
 	if affected != 0 || !reflect.DeepEqual(before.Areas, after.Areas) ||
 		!reflect.DeepEqual(before.Flows, after.Flows) || !reflect.DeepEqual(before.Decisions, after.Decisions) ||
 		!reflect.DeepEqual(before.PulseStreams, after.PulseStreams) || !reflect.DeepEqual(before.PulsePools, after.PulsePools) {
-		return genhighbay.MakeUnprocessable(errors.New("The separate repair changes service behavior or the Story. Ask the Architect to keep only the drawing review in this proposal."))
+		return genhighbay.MakeUnprocessable(errors.New("This drawing review changes service behavior or the Story. Ask the Architect to limit the proposal to drawings."))
 	}
 	return nil
 }
@@ -110,7 +110,7 @@ func (c *ControlPlane) assessArchitectureRepair(
 	}
 	before, after := workflowOf(revision.baselineEval), workflowOf(revision.systemEval)
 	if before == nil || after == nil {
-		return block("Check both the starting and repaired Model before agreeing to the separate repair.")
+		return block("Check the starting and proposed Models before agreeing to this drawing review.")
 	}
 	changes := designeval.CompareServiceInputs(before.Services, after.Services, paths)
 	if err := checkArchitectureRepairDesign(revision.baselineEval, revision.systemEval, len(changes)); err != nil {
@@ -205,7 +205,7 @@ func checkArchitectureRepairTree(
 		sourceChanged = true
 	}
 	if !sourceChanged {
-		return genhighbay.MakeUnprocessable(errors.New("The repair does not change an authored Model declaration. Open the proposal and check its starting and proposed drawings."))
+		return genhighbay.MakeUnprocessable(errors.New("This drawing review does not change an authored Model declaration. Open the proposal and check its starting and proposed drawings."))
 	}
 	if added != len(additions) {
 		return errors.New("the drawing review candidate is missing an announced verification prerequisite")
@@ -346,7 +346,7 @@ func isModelDeclaration(group *ast.GenDecl, alias string) bool {
 // generated base so the owner can ask the Architect for a narrower repair.
 func architectureRepairFileChanged(name string) error {
 	return genhighbay.MakeUnprocessable(fmt.Errorf(
-		"The drawing review changes %q outside its Model drawings. Ask the Architect to revise the repair before building it.",
+		"The drawing review changes %q outside its Model drawings. Ask the Architect to revise the proposal before building it.",
 		name,
 	))
 }

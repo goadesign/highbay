@@ -72,7 +72,7 @@ func (c *ControlPlane) savedArchitectureRepairEvidence(
 	principal Principal, revision *genhighbay.StudioSourceRevision,
 ) (designEvidenceSection, error) {
 	if principal.Kind != CallerGuide && principal.Kind != CallerSkeptic {
-		return designEvidenceSection{}, genhighbay.MakeForbidden(errors.New("Only the project's Architect and Skeptic can read the repair's drawing scope."))
+		return designEvidenceSection{}, genhighbay.MakeForbidden(errors.New("Only the project's Architect and Skeptic can read the scope of this drawing review."))
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()

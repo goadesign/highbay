@@ -93,7 +93,7 @@ func (c *ControlPlane) AbandonArchitectureRepair(
 		return err
 	}
 	if !record.holdsFeatureFor(repair) {
-		return genhighbay.MakeConflict(errors.New("This proposal no longer waits for that repair. Reopen the current feature."))
+		return genhighbay.MakeConflict(errors.New("This proposal no longer waits for that drawing review. Reopen the current feature."))
 	}
 	progress, err := c.drawingReviewStatus(ctx, record, *repair)
 	if err != nil {
@@ -178,7 +178,7 @@ func (c *ControlPlane) acceptArchitectureRepair(
 	}
 	if prior := record.architectureRepair(p.RepairChangeID); prior != nil {
 		if prior.ProposalRevision != p.RequestRevision || prior.StartingCommit != p.ExpectedCommit {
-			return briefRecord{}, genhighbay.MakeConflict(errors.New("This repair belongs to different architecture evidence. Reopen the current feature proposal."))
+			return briefRecord{}, genhighbay.MakeConflict(errors.New("This drawing review belongs to different architecture evidence. Reopen the current feature proposal."))
 		}
 		if !record.holdsFeatureFor(prior) {
 			return briefRecord{}, genhighbay.MakeConflict(errors.New("This drawing review is closed. Reopen the current feature proposal."))
@@ -365,7 +365,7 @@ func (c *ControlPlane) ownedArchitectureRepair(
 		return storedChangeCard{}, nil, genhighbay.MakeNotFound(errors.New("This feature has no separate drawing review with that identity."))
 	}
 	if repair.ProposalRevision != ref.RequestRevision {
-		return storedChangeCard{}, nil, genhighbay.MakeConflict(errors.New("Reopen the proposal that authorized this repair."))
+		return storedChangeCard{}, nil, genhighbay.MakeConflict(errors.New("Reopen the proposal that authorized this drawing review."))
 	}
 	return record, repair, nil
 }
@@ -601,7 +601,11 @@ func (s *cardStore) checkArchitectureRepairMerge(target buildTarget, branch, com
 		return err
 	}
 	if branch != repair.Branch || commit != string(repair.StartingCommit) {
-		return genhighbay.MakeUnprocessable(errors.New("The repair can merge only into its starting branch and commit. Take it out of the build and abandon it if you want to keep working on the current checkout."))
+		return genhighbay.MakeUnprocessable(errors.New(
+			"Highbay can merge this drawing review only from its starting branch and commit. " +
+				"If you merge outside Highbay, include both the checked drawings and tests. " +
+				"To abandon the review, use Set aside in Build, then Abandon drawing review on the original proposal.",
+		))
 	}
 	return nil
 }
