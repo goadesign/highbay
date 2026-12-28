@@ -1,13 +1,16 @@
-// Source and findings from the exact commit the service boundary check tested.
+// Source and findings from one committed file checked against service import rules.
 import React from "react";
-import { SourceCode } from "../../ui";
-import { shortCommit } from "../../domain/adoption";
-import { displayFilePath } from "../../domain/file-paths";
-import type { ServiceImportFile } from "../../types";
+import { shortCommit } from "../domain/adoption";
+import { displayFilePath } from "../domain/file-paths";
+import type { ServiceImportFile } from "../types";
+import { SourceCode } from "./source-code";
 
 // ServiceImportSource marks refused import lines and lists every finding in
-// the selected file, even when Highbay could not display its text.
-export function ServiceImportSource({ file }: { file: ServiceImportFile }) {
+// the selected file, even when Highbay could not display its text. Shared by
+// Discover's boundary review and Proposal's inherited import review.
+export function ServiceImportSource({ file }: {
+  file: Pick<ServiceImportFile, "commit" | "path" | "findings" | "content">;
+}) {
   return (
     <div className="service-import-detail">
       <p className="adoption-baseline-copy">Checked commit {shortCommit(file.commit)}</p>

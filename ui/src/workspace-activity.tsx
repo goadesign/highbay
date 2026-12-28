@@ -1,7 +1,7 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
+  agentActivityRestartAction, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
 import { checkObservation, observedCheckOperationIDs, slotCheckOperation, type CheckContactState } from "./domain/check-progress";
@@ -742,7 +742,7 @@ function describeAgent(
     }
   }
   const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
-  const restartLabel = agentActivityRestartLabel(role, state, name);
+  const restartLabel = agentActivityRestartAction(role, state, name);
   const restart = restartLabel !== undefined ? {
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
     disabled: disabled || requiresReload || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
@@ -768,8 +768,7 @@ function describeAgent(
   }[state.value.status];
   const tone = agentActivityTone(state);
   const action = tone === "you" ? terminal : undefined;
-  const recovery = state.type === "stopped" ? restart ?? start
-    : firstTurnRecovery || (state.type === "current" && state.value.status === "error") ? restart : undefined;
+  const recovery = restart ?? (state.type === "stopped" ? start : undefined);
   const shelfAction = firstTurnRecovery && recovery !== undefined && agents.state.restartingHandle !== role.handle
     ? { ...recovery, compact: { verb: "Restart", subject: name } }
     : recovery ?? action;

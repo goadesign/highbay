@@ -1050,6 +1050,11 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RepairDrawings != nil {
+		if err2 := ValidateRepairDrawingEvidenceTransport(body.RepairDrawings); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Outcomes != nil {
 		if err2 := ValidateBriefOutcomesTransport(body.Outcomes); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -2706,6 +2711,93 @@ func ValidateRefreshDesignUpdatePayloadTransport(body *RefreshDesignUpdatePayloa
 
 // ValidateRefreshDesignUpdateResultTransport runs the validations defined on RefreshDesignUpdateResultTransport.
 func ValidateRefreshDesignUpdateResultTransport(body *RefreshDesignUpdateResultTransport) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
+	if body.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if body.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.DraftFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft_folder", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "none" || *body.State == "running" || *body.State == "succeeded" || *body.State == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"none", "running", "succeeded", "failed"}))
+		}
+	}
+	if body.EvalOutcome != nil {
+		if !(*body.EvalOutcome == "succeeded" || *body.EvalOutcome == "succeeded_with_diagnostics" || *body.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *body.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
+	for _, e := range body.Stories {
+		if e != nil {
+			if err2 := ValidateStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := ValidateStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateServicePlacementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Decisions {
+		if e != nil {
+			if err2 := ValidateDraftDecisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.DecisionRemovals {
+		if e != nil {
+			if err2 := ValidateDecisionRemovalTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateRefreshDrawingReviewPayloadTransport runs the validations defined on RefreshDrawingReviewPayloadTransport.
+func ValidateRefreshDrawingReviewPayloadTransport(body *RefreshDrawingReviewPayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRefreshDrawingReviewResultTransport runs the validations defined on RefreshDrawingReviewResultTransport.
+func ValidateRefreshDrawingReviewResultTransport(body *RefreshDrawingReviewResultTransport) (err error) {
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
@@ -5665,6 +5757,11 @@ func ValidateChangeSummaryTransport(body *ChangeSummaryTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DrawingRefresh != nil {
+		if err2 := ValidatePendingDrawingRefreshTransport(body.DrawingRefresh); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *body.SavedAt, goa.FormatDateTime))
 	}
@@ -6014,8 +6111,8 @@ func ValidateDesignEvidenceCatalogTransport(body *DesignEvidenceCatalogTransport
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if body.Kind != nil {
-		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "architecture_repair_gaps" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if body.Cursor != nil {
@@ -6064,8 +6161,8 @@ func ValidateDesignEvidenceCountTransport(body *DesignEvidenceCountTransport) (e
 		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
 	}
 	if body.Kind != nil {
-		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "architecture_repair_gaps" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if body.Count != nil {
@@ -6085,8 +6182,8 @@ func ValidateDesignEvidenceItemTransport(body *DesignEvidenceItemTransport) (err
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if body.Kind != nil {
-		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "architecture_repair_gaps" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if body.Reference != nil {
@@ -6104,8 +6201,8 @@ func ValidateDesignEvidenceItemTransport(body *DesignEvidenceItemTransport) (err
 
 // ValidateDesignEvidenceKindTransport runs the validations defined on DesignEvidenceKindTransport.
 func ValidateDesignEvidenceKindTransport(body DesignEvidenceKindTransport) (err error) {
-	if !(string(body) == "agreement_blockers" || string(body) == "diagnostics" || string(body) == "flows" || string(body) == "changes" || string(body) == "decisions" || string(body) == "decision_removals" || string(body) == "decision_answers" || string(body) == "findings" || string(body) == "areas" || string(body) == "services" || string(body) == "operations" || string(body) == "types" || string(body) == "containers" || string(body) == "relationships" || string(body) == "agent_policies" || string(body) == "agent_tools" || string(body) == "service_policies" || string(body) == "service_tools" || string(body) == "streams" || string(body) == "pools" || string(body) == "documents" || string(body) == "dependency_floor" || string(body) == "verification_plan" || string(body) == "trace_ticks" || string(body) == "embedded_files" || string(body) == "model" || string(body) == "design_predecessors" || string(body) == "architecture_summary" || string(body) == "source_files" || string(body) == "agreed_predecessors" || string(body) == "clients" || string(body) == "published_events" || string(body) == "subscribed_events" || string(body) == "dispatched_jobs" || string(body) == "processed_jobs" || string(body) == "service_placements" || string(body) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(body) == "agreement_blockers" || string(body) == "diagnostics" || string(body) == "flows" || string(body) == "changes" || string(body) == "decisions" || string(body) == "decision_removals" || string(body) == "decision_answers" || string(body) == "findings" || string(body) == "areas" || string(body) == "services" || string(body) == "operations" || string(body) == "types" || string(body) == "containers" || string(body) == "relationships" || string(body) == "agent_policies" || string(body) == "agent_tools" || string(body) == "service_policies" || string(body) == "service_tools" || string(body) == "streams" || string(body) == "pools" || string(body) == "documents" || string(body) == "dependency_floor" || string(body) == "verification_plan" || string(body) == "trace_ticks" || string(body) == "embedded_files" || string(body) == "model" || string(body) == "design_predecessors" || string(body) == "architecture_summary" || string(body) == "architecture_repair_gaps" || string(body) == "source_files" || string(body) == "agreed_predecessors" || string(body) == "clients" || string(body) == "published_events" || string(body) == "subscribed_events" || string(body) == "dispatched_jobs" || string(body) == "processed_jobs" || string(body) == "service_placements" || string(body) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 	}
 	return
 }
@@ -6134,8 +6231,8 @@ func ValidateDesignEvidenceReferenceTransport(body *DesignEvidenceReferenceTrans
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if body.Kind != nil {
-		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*body.Kind) == "agreement_blockers" || string(*body.Kind) == "diagnostics" || string(*body.Kind) == "flows" || string(*body.Kind) == "changes" || string(*body.Kind) == "decisions" || string(*body.Kind) == "decision_removals" || string(*body.Kind) == "decision_answers" || string(*body.Kind) == "findings" || string(*body.Kind) == "areas" || string(*body.Kind) == "services" || string(*body.Kind) == "operations" || string(*body.Kind) == "types" || string(*body.Kind) == "containers" || string(*body.Kind) == "relationships" || string(*body.Kind) == "agent_policies" || string(*body.Kind) == "agent_tools" || string(*body.Kind) == "service_policies" || string(*body.Kind) == "service_tools" || string(*body.Kind) == "streams" || string(*body.Kind) == "pools" || string(*body.Kind) == "documents" || string(*body.Kind) == "dependency_floor" || string(*body.Kind) == "verification_plan" || string(*body.Kind) == "trace_ticks" || string(*body.Kind) == "embedded_files" || string(*body.Kind) == "model" || string(*body.Kind) == "design_predecessors" || string(*body.Kind) == "architecture_summary" || string(*body.Kind) == "architecture_repair_gaps" || string(*body.Kind) == "source_files" || string(*body.Kind) == "agreed_predecessors" || string(*body.Kind) == "clients" || string(*body.Kind) == "published_events" || string(*body.Kind) == "subscribed_events" || string(*body.Kind) == "dispatched_jobs" || string(*body.Kind) == "processed_jobs" || string(*body.Kind) == "service_placements" || string(*body.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if body.Reference != nil {
@@ -7462,6 +7559,17 @@ func ValidatePendingBriefCorrectionTransport(body *PendingBriefCorrectionTranspo
 	return
 }
 
+// ValidatePendingDrawingRefreshTransport runs the validations defined on PendingDrawingRefreshTransport.
+func ValidatePendingDrawingRefreshTransport(body *PendingDrawingRefreshTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
 // ValidatePersonQuestionAnswerTransport runs the validations defined on PersonQuestionAnswerTransport.
 func ValidatePersonQuestionAnswerTransport(body *PersonQuestionAnswerTransport) (err error) {
 	if body.QuestionID == nil {
@@ -8254,6 +8362,32 @@ func ValidateRepairCheckTransport(body *RepairCheckTransport) (err error) {
 	if body.Message != nil {
 		if utf8.RuneCountInString(*body.Message) > 2000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 2000, false))
+		}
+	}
+	return
+}
+
+// ValidateRepairDrawingEvidenceTransport runs the validations defined on RepairDrawingEvidenceTransport.
+func ValidateRepairDrawingEvidenceTransport(body *RepairDrawingEvidenceTransport) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if body.Gaps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gaps", "body"))
+	}
+	if body.Proposal != nil {
+		if err2 := ValidateStudioSourceRevisionTransport(body.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Gaps != nil {
+		if err2 := ValidateDesignEvidencePageTransport(body.Gaps); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DraftFolder != nil {
+		if utf8.RuneCountInString(*body.DraftFolder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.draft_folder", *body.DraftFolder, utf8.RuneCountInString(*body.DraftFolder), 1, true))
 		}
 	}
 	return

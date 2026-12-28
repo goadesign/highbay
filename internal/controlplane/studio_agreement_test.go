@@ -72,7 +72,7 @@ func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {
 	}}
 	changes := designeval.ChangedServices(baseline, baseline, []string{"docs/design/commander.md"})
 	require.Equal(t, []designeval.ServiceChange{{ServiceKey: "commander", CanReuseFlow: true}}, changes)
-	require.ErrorContains(t, checkStudioFlowEvidence(workflowOf(baseline), flowWorkflowOf(baseline), changes), `Day-2 change modifies service "commander"`)
+	require.ErrorContains(t, checkStudioFlowEvidence(workflowOf(baseline), flowWorkflowOf(baseline), changes, false), `Day-2 change modifies service "commander"`)
 }
 
 // TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate verifies that:
@@ -753,23 +753,23 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 // words for it, while every server message stays the Architect's actionable
 // text.
 func TestComputeStudioAgreementReadinessEvaluationKinds(t *testing.T) {
-	running := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateRunning, nil, nil)
+	running := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, studioBaseline{}, nil, storyRefreshStateRunning, nil, nil)
 	require.Len(t, running.Blockers, 1)
 	assert.Equal(t, "evaluation_running", running.Blockers[0].Kind)
 	assert.Equal(t, "system design evaluation is currently running; wait for it to finish before confirming Agreement", running.Blockers[0].Message)
 
-	notRun := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateNone, nil, nil)
+	notRun := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, studioBaseline{}, nil, storyRefreshStateNone, nil, nil)
 	require.Len(t, notRun.Blockers, 1)
 	assert.Equal(t, "evaluation_not_run", notRun.Blockers[0].Kind)
 	assert.Equal(t, "system design has not been evaluated yet; run refresh_story before confirming Agreement", notRun.Blockers[0].Message)
 
-	failed := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateFailed,
+	failed := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, studioBaseline{}, nil, storyRefreshStateFailed,
 		[]*genhighbay.StudioDesignDiagnostic{{Code: "compile_error", Message: "undefined: MissingStatusType"}}, nil)
 	require.Len(t, failed.Blockers, 1)
 	assert.Equal(t, "evaluation_failed", failed.Blockers[0].Kind)
 	assert.Contains(t, failed.Blockers[0].Message, "undefined: MissingStatusType")
 
-	succeeded := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, nil, nil)
+	succeeded := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, studioBaseline{}, nil, storyRefreshStateSucceeded, nil, nil)
 	for _, blocker := range succeeded.Blockers {
 		assert.NotContains(t, blocker.Kind, "evaluation_")
 	}

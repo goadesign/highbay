@@ -28,6 +28,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/verify/candidate"
@@ -133,6 +134,10 @@ type (
 		StoryLayer evaluatedStoryLayer `json:"story_layer"`
 		// Services contains the declared transports and their mounted operations.
 		Services []evaluatedService `json:"services"`
+		// PackageOwnership is the plan observed by an authorized proposal evaluation.
+		PackageOwnership map[string]importguard.ServicePackageOwnership `json:"package_ownership,omitempty"`
+		// PackageOwnershipError identifies a failed proposal package plan.
+		PackageOwnershipError string `json:"package_ownership_error,omitempty"`
 	}
 
 	// evaluatedService holds the Goa and MCP declaration data used to bind a
@@ -499,30 +504,24 @@ func readSources(stateDir string) (_ map[string][]byte, err error) {
 func evaluate(
 	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 ) (Result, error) {
-	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, repoclass.StandardDesignDir, false, nil)
+	execution := programExecution{designDir: repoclass.StandardDesignDir}
+	res, _, err := evaluateSnapshot(ctx, snapshot, workDir, buildCacheDir, execution,
+		func(loaded designLoad) (map[string]string, error) { return evaluateProgram(loaded, false), nil },
+	)
 	return res.Result, err
 }
 
-// evaluateWithMatrix runs evaluate and optionally enforces the 4-layer System
-// Studio minimum module matrix and generator API probe before compilation.
-// progress, when set, receives each SystemStep the program enters.
-func evaluateWithMatrix(
-	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir, entryDir string,
-	requireSystemMatrix bool, progress func(SystemStep),
+// evaluateSnapshot runs the selected evaluator and returns the design and its
+// pinned dependencies. The program execution owns matrix checks and progress.
+func evaluateSnapshot(
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
+	execution programExecution, program harnessProgram,
 ) (evaluatedDesign, map[string]string, error) {
 	var res evaluatedDesign
-	deps, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
-		func(loaded designLoad) (map[string]string, error) {
-			return evaluateProgram(loaded, requireSystemMatrix), nil
-		},
-		programExecution{
-			designDir:           entryDir,
-			requireSystemMatrix: requireSystemMatrix,
-			args: func(stateDir string) []string {
-				return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
-			},
-			progress: progress,
-		},
+	execution.args = func(stateDir string) []string {
+		return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
+	}
+	deps, err := runProgram(ctx, snapshot, workDir, buildCacheDir, program, execution,
 		func(output programOutput) error {
 			rawJSON, err := os.ReadFile(filepath.Join(output.stateDir, "evaluated.json"))
 			if err != nil {

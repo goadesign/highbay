@@ -103,6 +103,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "record_dissent_response", genhighbay.SpecRecordDissentResponse())
 		case genhighbay.RefreshDesignUpdate:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "refresh_design_update", genhighbay.SpecRefreshDesignUpdate())
+		case genhighbay.RefreshDrawingReview:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "refresh_drawing_review", genhighbay.SpecRefreshDrawingReview())
 		case genhighbay.RefreshStory:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "refresh_story", genhighbay.SpecRefreshStory())
 		case genhighbay.ReportDesignUpdateAttention:

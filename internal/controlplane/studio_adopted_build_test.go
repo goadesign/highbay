@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/format"
 	"maps"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -491,8 +492,10 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	const spec = "docs/design/alpha.md"
+	const model = "diagram/model/model.go"
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{
-		spec: files[spec] + "\nThe dashboard reports accepted pings.\n",
+		spec:  files[spec] + "\nThe dashboard reports accepted pings.\n",
+		model: studioModelWithContext(t, files[model]),
 	})
 
 	refresh, err := cp.RefreshStory(guide)
@@ -517,17 +520,60 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
+	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &proposed.ChangeID, RequestRevision: &proposed.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, studio.ProposalArchitecture)
+	assert.EqualValues(t, "missing", studio.ProposalArchitecture.Original.SystemContext)
+	assert.EqualValues(t, "present", studio.ProposalArchitecture.Original.Services)
+	assert.EqualValues(t, "present", studio.ProposalArchitecture.Proposed.SystemContext)
+	assert.Equal(t, []string{"context"}, studio.ProposalArchitecture.SystemContextViewKeys)
+	assert.Equal(t, []string{"containers"}, studio.ProposalArchitecture.ServicesViewKeys)
+	checked, known := studio.ProposalArchitecture.InheritedImports.AsChecked()
+	require.True(t, known)
+	assert.Zero(t, checked.Occurrences)
+	assert.Contains(t, studio.Agreement.Blockers, &genhighbay.StudioAgreementBlocker{
+		Kind: "architecture_choice", Message: "Choose whether to include the architecture with this request.",
+	})
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, slices.ContainsFunc(workspace.ReadyProposals, func(item *genhighbay.WorkspaceProposal) bool {
+		return item.ChangeID == proposed.ChangeID
+	}), "Work does not mark a proposal ready before the architecture choice")
+	assert.True(t, slices.ContainsFunc(workspace.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+		waiting, ok := item.Request.AsProposal()
+		return ok && waiting.ChangeID == proposed.ChangeID && waiting.RequestRevision == proposed.RequestRevision
+	}), "Work opens the exact proposal for the architecture decision")
 	_, err = submitDesignReviewFixture(t, cp, asCaller(studioOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: proposed.ChangeID, ReviewedRevision: proposed.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	})
 	require.NoError(t, err)
-	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
-		Answers: map[string]string{}, Examples: proposed.Examples,
-	})
+	require.Empty(t, proposed.Examples, "this proposal's examples are on its Story flows")
+	handler := NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{
+		"user": {ID: studioOwner, CallerID: "browser", Kind: CallerUser},
+	}))
+	agree := func(explicitChoice string) *httptest.ResponseRecorder {
+		body := fmt.Sprintf(`{"change_id":%q,"request_revision":%q,"answers":{},"examples":[]%s}`,
+			proposed.ChangeID, proposed.RequestRevision, explicitChoice)
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/changes/confirm", strings.NewReader(body))
+		request.Header.Set("Authorization", "Bearer user")
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		return response
+	}
+	withoutChoice := agree("")
+	require.Equal(t, http.StatusUnprocessableEntity, withoutChoice.Code, withoutChoice.Body.String())
+	assert.Contains(t, withoutChoice.Body.String(), "include the architecture with this request")
+	withChoice := agree(`,"keep_architecture":{}`)
+	require.Equal(t, http.StatusOK, withChoice.Code, withChoice.Body.String())
+	agreed, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: proposed.ChangeID})
 	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, agreed.Status)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	// The first Build uses the saved seed even after the draft is edited again.
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{"eval/go.mod": "not the agreed module"})
@@ -667,7 +713,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 		diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 		readiness := computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(&unresolved),
-			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, nil)
+			revisionDecisionAssessment{}, studioBaseline{}, nil, storyRefreshStateSucceeded, diagnostics, nil)
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
@@ -691,7 +737,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
 		readiness = computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(resolved),
-			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, resolved.Diagnostics, nil)
+			revisionDecisionAssessment{}, studioBaseline{}, nil, storyRefreshStateSucceeded, resolved.Diagnostics, nil)
 		assert.Equal(t, "ready", readiness.State)
 	})
 	t.Run("Architect names an implementation imported alongside the contract", func(t *testing.T) {
@@ -1006,7 +1052,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
 			diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 			readiness := computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(&unresolved),
-				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, nil)
+				revisionDecisionAssessment{}, studioBaseline{}, nil, storyRefreshStateSucceeded, diagnostics, nil)
 			assert.Equal(t, "blocked", readiness.State)
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)

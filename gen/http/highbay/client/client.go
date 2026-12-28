@@ -128,6 +128,10 @@ type Client struct {
 	// refresh_design_update endpoint.
 	RefreshDesignUpdateDoer goahttp.Doer
 
+	// RefreshDrawingReview Doer is the HTTP client used to make requests to the
+	// refresh_drawing_review endpoint.
+	RefreshDrawingReviewDoer goahttp.Doer
+
 	// GetStoryRefresh Doer is the HTTP client used to make requests to the
 	// get_story_refresh endpoint.
 	GetStoryRefreshDoer goahttp.Doer
@@ -568,6 +572,26 @@ type Client struct {
 	// get_proposal_command_file endpoint.
 	GetProposalCommandFileDoer goahttp.Doer
 
+	// StartArchitectureRepair Doer is the HTTP client used to make requests to the
+	// start_architecture_repair endpoint.
+	StartArchitectureRepairDoer goahttp.Doer
+
+	// AbandonArchitectureRepair Doer is the HTTP client used to make requests to
+	// the abandon_architecture_repair endpoint.
+	AbandonArchitectureRepairDoer goahttp.Doer
+
+	// ContinueAfterArchitectureRepair Doer is the HTTP client used to make
+	// requests to the continue_after_architecture_repair endpoint.
+	ContinueAfterArchitectureRepairDoer goahttp.Doer
+
+	// ListProposalImportFiles Doer is the HTTP client used to make requests to the
+	// list_proposal_import_files endpoint.
+	ListProposalImportFilesDoer goahttp.Doer
+
+	// GetProposalImportFile Doer is the HTTP client used to make requests to the
+	// get_proposal_import_file endpoint.
+	GetProposalImportFileDoer goahttp.Doer
+
 	// GetStudioSnapshot Doer is the HTTP client used to make requests to the
 	// get_studio_snapshot endpoint.
 	GetStudioSnapshotDoer goahttp.Doer
@@ -682,171 +706,177 @@ func NewClient(
 		cfn = &ConnConfigurer{}
 	}
 	return &Client{
-		GoldenPathDoer:                     doer,
-		ModelDiagramWritingDoer:            doer,
-		ProposeChangeDoer:                  doer,
-		ReviseChangeDoer:                   doer,
-		ConfirmIntentDoer:                  doer,
-		GetChangeDoer:                      doer,
-		DeclineRevisionDoer:                doer,
-		PreviewArchitectureDoer:            doer,
-		DraftOverrideDoer:                  doer,
-		StartLiveTargetDoer:                doer,
-		StopLiveTargetDoer:                 doer,
-		GetLiveTargetDoer:                  doer,
-		VerifyChangeDoer:                   doer,
-		GetVerificationDoer:                doer,
-		ListVerificationsDoer:              doer,
-		ApproveMergeDoer:                   doer,
-		DiffDoer:                           doer,
-		ConfigureModelDoer:                 doer,
-		GetModelConnectionDoer:             doer,
-		HandOverModelSettingsDoer:          doer,
-		InitProjectDoer:                    doer,
-		GenerateCodeDoer:                   doer,
-		CheckProjectDoer:                   doer,
-		UpdateDependenciesDoer:             doer,
-		ReadCheckOutputDoer:                doer,
-		ListTracesDoer:                     doer,
-		RefreshStoryDoer:                   doer,
-		RefreshDesignUpdateDoer:            doer,
-		GetStoryRefreshDoer:                doer,
-		UpdateDraftDoer:                    doer,
-		GetTeamDoer:                        doer,
-		GetTeamConversationDoer:            doer,
-		SendTeamMessageDoer:                doer,
-		DismissPersonQuestionDoer:          doer,
-		StartTeamAgentsDoer:                doer,
-		StartTeamRoleDoer:                  doer,
-		SetParallelBuilderLimitDoer:        doer,
-		SetTeamAgentChoiceDoer:             doer,
-		RestartTeamRoleDoer:                doer,
-		CreateTerminalTicketDoer:           doer,
-		AttachRoleTerminalDoer:             doer,
-		ListTeamInstalledAgentsDoer:        doer,
-		ListTeamAgentOptionsDoer:           doer,
-		DismissTeamNoticeDoer:              doer,
-		ReportProgressDoer:                 doer,
-		AskPersonDoer:                      doer,
-		WithdrawQuestionDoer:               doer,
-		OpenViewsDoer:                      doer,
-		MergeChangeDoer:                    doer,
-		ApproveAndMergeDoer:                doer,
-		PrepareMergeReviewDoer:             doer,
-		ListMergeReviewFilesDoer:           doer,
-		GetMergeReviewFileDoer:             doer,
-		RunBaselineCheckDoer:               doer,
-		RerunBaselineCheckDoer:             doer,
-		RetryCheckCleanupDoer:              doer,
-		ConfirmCheckStoppedDoer:            doer,
-		StopRepositoryCheckDoer:            doer,
-		RetryRepositoryCheckDoer:           doer,
-		GetBaselineTestFailuresDoer:        doer,
-		GetBaselineTestSourceDoer:          doer,
-		ListRepositoryFindingFilesDoer:     doer,
-		GetRepositoryFindingFileDoer:       doer,
-		ListServiceImportFilesDoer:         doer,
-		GetServiceImportFileDoer:           doer,
-		GetWorkspaceDoer:                   doer,
-		GetWorkingCopyUpdateDoer:           doer,
-		GetWorkingCopyUpdateFileDoer:       doer,
-		RestoreMissingWorkingCopyDoer:      doer,
-		ResolveWorkingCopyUpdateDoer:       doer,
-		ListChangesDoer:                    doer,
-		WaitForChangesDoer:                 doer,
-		SubmitBriefDoer:                    doer,
-		StartRepositoryBriefDoer:           doer,
-		StartSavedRepositoryBriefDoer:      doer,
-		ContinueRepositoryDesignDoer:       doer,
-		RecoverBriefSubmissionDoer:         doer,
-		ReadSubmittedBriefDoer:             doer,
-		SendBriefToArchitectDoer:           doer,
-		BeginChangeDoer:                    doer,
-		GetBriefDoer:                       doer,
-		RecordBriefOutcomesDoer:            doer,
-		RecordBriefSourceReadsDoer:         doer,
-		AddressBriefCorrectionDoer:         doer,
-		SubmitBriefCorrectionDoer:          doer,
-		WithdrawBriefCorrectionDoer:        doer,
-		StartRepositoryMigrationDoer:       doer,
-		StopRepositoryMigrationDoer:        doer,
-		ResumeRepositoryMigrationDoer:      doer,
-		BeginMigrationChangeDoer:           doer,
-		SkipLegacyCleanupDoer:              doer,
-		StartLegacyCleanupDoer:             doer,
-		ApproveLegacyCleanupDoer:           doer,
-		DiscardLegacyCleanupDoer:           doer,
-		GetLegacyCleanupDiffDoer:           doer,
-		GetLegacyCleanupFileSourceDoer:     doer,
-		GetLegacyCleanupAssignmentDoer:     doer,
-		CheckLegacyCleanupDoer:             doer,
-		StartTestRepairDoer:                doer,
-		ApproveTestRepairDoer:              doer,
-		RecoverRepositoryDiffDoer:          doer,
-		DiscardTestRepairDoer:              doer,
-		GetTestRepairDiffDoer:              doer,
-		GetTestRepairFileDoer:              doer,
-		GetTestRepairFileSourceDoer:        doer,
-		GetTestRepairAssignmentDoer:        doer,
-		CheckTestRepairDoer:                doer,
-		DropBuildDoer:                      doer,
-		GetBuildDoer:                       doer,
-		GetTestFindingsDoer:                doer,
-		GetBuilderAssignmentDoer:           doer,
-		GetTestWriterAssignmentDoer:        doer,
-		ReportTestsFinishedDoer:            doer,
-		DeferProposalDoer:                  doer,
-		AddToBuildDoer:                     doer,
-		PauseBuildDoer:                     doer,
-		ResumeBuildDoer:                    doer,
-		FinishBuildSetupDoer:               doer,
-		StartBuildWorkersDoer:              doer,
-		CheckBuildWorkingCopyDoer:          doer,
-		ListBuildIgnoredCollisionPathsDoer: doer,
-		ListBuildWorkingCopyFilesDoer:      doer,
-		GetBuildWorkingCopyFileDoer:        doer,
-		ListServiceCommitFilesDoer:         doer,
-		GetServiceCommitFileDoer:           doer,
-		SetAsideChangeDoer:                 doer,
-		RestoreSetAsideChangeDoer:          doer,
-		VerifyBuildTargetDoer:              doer,
-		ListTargetVerificationsDoer:        doer,
-		RunChecksAgainDoer:                 doer,
-		PrepareTestsAgainDoer:              doer,
-		ProposeServiceStartupDoer:          doer,
-		ApproveServiceStartupDoer:          doer,
-		ReviewVerificationDoer:             doer,
-		GetRepositoryDocumentDoer:          doer,
-		GetRevisionRepositoryDocumentDoer:  doer,
-		ListProposalCommandFilesDoer:       doer,
-		GetProposalCommandFileDoer:         doer,
-		GetStudioSnapshotDoer:              doer,
-		GetStudioSourceIndexDoer:           doer,
-		AnswerDecisionsDoer:                doer,
-		ChangeDesignAnswerDoer:             doer,
-		ExportAgreedDesignViewDoer:         doer,
-		GetSkepticAssignmentDoer:           doer,
-		RetryDesignReviewDoer:              doer,
-		SubmitDesignReviewDoer:             doer,
-		RecordDissentResponseDoer:          doer,
-		SaveDiagramLayoutDoer:              doer,
-		WriteBaselineLayoutDoer:            doer,
-		SubmitDesignChangeRequestDoer:      doer,
-		SubmitDesignUpdateDoer:             doer,
-		OpenDesignDocumentDoer:             doer,
-		CancelDesignUpdateDoer:             doer,
-		ResolveDesignUpdateDoer:            doer,
-		UndoDesignUpdateDoer:               doer,
-		RestoreDesignRevisionDoer:          doer,
-		TakeDesignUpdateDoer:               doer,
-		ReportDesignUpdateAttentionDoer:    doer,
-		RestoreResponseBody:                restoreBody,
-		scheme:                             scheme,
-		host:                               host,
-		decoder:                            dec,
-		encoder:                            enc,
-		dialer:                             dialer,
-		configurer:                         cfn,
+		GoldenPathDoer:                      doer,
+		ModelDiagramWritingDoer:             doer,
+		ProposeChangeDoer:                   doer,
+		ReviseChangeDoer:                    doer,
+		ConfirmIntentDoer:                   doer,
+		GetChangeDoer:                       doer,
+		DeclineRevisionDoer:                 doer,
+		PreviewArchitectureDoer:             doer,
+		DraftOverrideDoer:                   doer,
+		StartLiveTargetDoer:                 doer,
+		StopLiveTargetDoer:                  doer,
+		GetLiveTargetDoer:                   doer,
+		VerifyChangeDoer:                    doer,
+		GetVerificationDoer:                 doer,
+		ListVerificationsDoer:               doer,
+		ApproveMergeDoer:                    doer,
+		DiffDoer:                            doer,
+		ConfigureModelDoer:                  doer,
+		GetModelConnectionDoer:              doer,
+		HandOverModelSettingsDoer:           doer,
+		InitProjectDoer:                     doer,
+		GenerateCodeDoer:                    doer,
+		CheckProjectDoer:                    doer,
+		UpdateDependenciesDoer:              doer,
+		ReadCheckOutputDoer:                 doer,
+		ListTracesDoer:                      doer,
+		RefreshStoryDoer:                    doer,
+		RefreshDesignUpdateDoer:             doer,
+		RefreshDrawingReviewDoer:            doer,
+		GetStoryRefreshDoer:                 doer,
+		UpdateDraftDoer:                     doer,
+		GetTeamDoer:                         doer,
+		GetTeamConversationDoer:             doer,
+		SendTeamMessageDoer:                 doer,
+		DismissPersonQuestionDoer:           doer,
+		StartTeamAgentsDoer:                 doer,
+		StartTeamRoleDoer:                   doer,
+		SetParallelBuilderLimitDoer:         doer,
+		SetTeamAgentChoiceDoer:              doer,
+		RestartTeamRoleDoer:                 doer,
+		CreateTerminalTicketDoer:            doer,
+		AttachRoleTerminalDoer:              doer,
+		ListTeamInstalledAgentsDoer:         doer,
+		ListTeamAgentOptionsDoer:            doer,
+		DismissTeamNoticeDoer:               doer,
+		ReportProgressDoer:                  doer,
+		AskPersonDoer:                       doer,
+		WithdrawQuestionDoer:                doer,
+		OpenViewsDoer:                       doer,
+		MergeChangeDoer:                     doer,
+		ApproveAndMergeDoer:                 doer,
+		PrepareMergeReviewDoer:              doer,
+		ListMergeReviewFilesDoer:            doer,
+		GetMergeReviewFileDoer:              doer,
+		RunBaselineCheckDoer:                doer,
+		RerunBaselineCheckDoer:              doer,
+		RetryCheckCleanupDoer:               doer,
+		ConfirmCheckStoppedDoer:             doer,
+		StopRepositoryCheckDoer:             doer,
+		RetryRepositoryCheckDoer:            doer,
+		GetBaselineTestFailuresDoer:         doer,
+		GetBaselineTestSourceDoer:           doer,
+		ListRepositoryFindingFilesDoer:      doer,
+		GetRepositoryFindingFileDoer:        doer,
+		ListServiceImportFilesDoer:          doer,
+		GetServiceImportFileDoer:            doer,
+		GetWorkspaceDoer:                    doer,
+		GetWorkingCopyUpdateDoer:            doer,
+		GetWorkingCopyUpdateFileDoer:        doer,
+		RestoreMissingWorkingCopyDoer:       doer,
+		ResolveWorkingCopyUpdateDoer:        doer,
+		ListChangesDoer:                     doer,
+		WaitForChangesDoer:                  doer,
+		SubmitBriefDoer:                     doer,
+		StartRepositoryBriefDoer:            doer,
+		StartSavedRepositoryBriefDoer:       doer,
+		ContinueRepositoryDesignDoer:        doer,
+		RecoverBriefSubmissionDoer:          doer,
+		ReadSubmittedBriefDoer:              doer,
+		SendBriefToArchitectDoer:            doer,
+		BeginChangeDoer:                     doer,
+		GetBriefDoer:                        doer,
+		RecordBriefOutcomesDoer:             doer,
+		RecordBriefSourceReadsDoer:          doer,
+		AddressBriefCorrectionDoer:          doer,
+		SubmitBriefCorrectionDoer:           doer,
+		WithdrawBriefCorrectionDoer:         doer,
+		StartRepositoryMigrationDoer:        doer,
+		StopRepositoryMigrationDoer:         doer,
+		ResumeRepositoryMigrationDoer:       doer,
+		BeginMigrationChangeDoer:            doer,
+		SkipLegacyCleanupDoer:               doer,
+		StartLegacyCleanupDoer:              doer,
+		ApproveLegacyCleanupDoer:            doer,
+		DiscardLegacyCleanupDoer:            doer,
+		GetLegacyCleanupDiffDoer:            doer,
+		GetLegacyCleanupFileSourceDoer:      doer,
+		GetLegacyCleanupAssignmentDoer:      doer,
+		CheckLegacyCleanupDoer:              doer,
+		StartTestRepairDoer:                 doer,
+		ApproveTestRepairDoer:               doer,
+		RecoverRepositoryDiffDoer:           doer,
+		DiscardTestRepairDoer:               doer,
+		GetTestRepairDiffDoer:               doer,
+		GetTestRepairFileDoer:               doer,
+		GetTestRepairFileSourceDoer:         doer,
+		GetTestRepairAssignmentDoer:         doer,
+		CheckTestRepairDoer:                 doer,
+		DropBuildDoer:                       doer,
+		GetBuildDoer:                        doer,
+		GetTestFindingsDoer:                 doer,
+		GetBuilderAssignmentDoer:            doer,
+		GetTestWriterAssignmentDoer:         doer,
+		ReportTestsFinishedDoer:             doer,
+		DeferProposalDoer:                   doer,
+		AddToBuildDoer:                      doer,
+		PauseBuildDoer:                      doer,
+		ResumeBuildDoer:                     doer,
+		FinishBuildSetupDoer:                doer,
+		StartBuildWorkersDoer:               doer,
+		CheckBuildWorkingCopyDoer:           doer,
+		ListBuildIgnoredCollisionPathsDoer:  doer,
+		ListBuildWorkingCopyFilesDoer:       doer,
+		GetBuildWorkingCopyFileDoer:         doer,
+		ListServiceCommitFilesDoer:          doer,
+		GetServiceCommitFileDoer:            doer,
+		SetAsideChangeDoer:                  doer,
+		RestoreSetAsideChangeDoer:           doer,
+		VerifyBuildTargetDoer:               doer,
+		ListTargetVerificationsDoer:         doer,
+		RunChecksAgainDoer:                  doer,
+		PrepareTestsAgainDoer:               doer,
+		ProposeServiceStartupDoer:           doer,
+		ApproveServiceStartupDoer:           doer,
+		ReviewVerificationDoer:              doer,
+		GetRepositoryDocumentDoer:           doer,
+		GetRevisionRepositoryDocumentDoer:   doer,
+		ListProposalCommandFilesDoer:        doer,
+		GetProposalCommandFileDoer:          doer,
+		StartArchitectureRepairDoer:         doer,
+		AbandonArchitectureRepairDoer:       doer,
+		ContinueAfterArchitectureRepairDoer: doer,
+		ListProposalImportFilesDoer:         doer,
+		GetProposalImportFileDoer:           doer,
+		GetStudioSnapshotDoer:               doer,
+		GetStudioSourceIndexDoer:            doer,
+		AnswerDecisionsDoer:                 doer,
+		ChangeDesignAnswerDoer:              doer,
+		ExportAgreedDesignViewDoer:          doer,
+		GetSkepticAssignmentDoer:            doer,
+		RetryDesignReviewDoer:               doer,
+		SubmitDesignReviewDoer:              doer,
+		RecordDissentResponseDoer:           doer,
+		SaveDiagramLayoutDoer:               doer,
+		WriteBaselineLayoutDoer:             doer,
+		SubmitDesignChangeRequestDoer:       doer,
+		SubmitDesignUpdateDoer:              doer,
+		OpenDesignDocumentDoer:              doer,
+		CancelDesignUpdateDoer:              doer,
+		ResolveDesignUpdateDoer:             doer,
+		UndoDesignUpdateDoer:                doer,
+		RestoreDesignRevisionDoer:           doer,
+		TakeDesignUpdateDoer:                doer,
+		ReportDesignUpdateAttentionDoer:     doer,
+		RestoreResponseBody:                 restoreBody,
+		scheme:                              scheme,
+		host:                                host,
+		decoder:                             dec,
+		encoder:                             enc,
+		dialer:                              dialer,
+		configurer:                          cfn,
 	}
 }
 
@@ -1467,6 +1497,25 @@ func (c *Client) RefreshDesignUpdate() goa.Endpoint {
 		resp, err := c.RefreshDesignUpdateDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "refresh_design_update", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RefreshDrawingReview returns an endpoint that makes HTTP requests to the
+// highbay service refresh_drawing_review server.
+func (c *Client) RefreshDrawingReview() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRefreshDrawingReviewResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRefreshDrawingReviewRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RefreshDrawingReviewDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "refresh_drawing_review", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -3904,6 +3953,126 @@ func (c *Client) GetProposalCommandFile() goa.Endpoint {
 		resp, err := c.GetProposalCommandFileDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_proposal_command_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartArchitectureRepair returns an endpoint that makes HTTP requests to the
+// highbay service start_architecture_repair server.
+func (c *Client) StartArchitectureRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartArchitectureRepairRequest(c.encoder)
+		decodeResponse = DecodeStartArchitectureRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartArchitectureRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartArchitectureRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_architecture_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AbandonArchitectureRepair returns an endpoint that makes HTTP requests to
+// the highbay service abandon_architecture_repair server.
+func (c *Client) AbandonArchitectureRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAbandonArchitectureRepairRequest(c.encoder)
+		decodeResponse = DecodeAbandonArchitectureRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAbandonArchitectureRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AbandonArchitectureRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "abandon_architecture_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ContinueAfterArchitectureRepair returns an endpoint that makes HTTP requests
+// to the highbay service continue_after_architecture_repair server.
+func (c *Client) ContinueAfterArchitectureRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeContinueAfterArchitectureRepairRequest(c.encoder)
+		decodeResponse = DecodeContinueAfterArchitectureRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildContinueAfterArchitectureRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ContinueAfterArchitectureRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "continue_after_architecture_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListProposalImportFiles returns an endpoint that makes HTTP requests to the
+// highbay service list_proposal_import_files server.
+func (c *Client) ListProposalImportFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListProposalImportFilesRequest(c.encoder)
+		decodeResponse = DecodeListProposalImportFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListProposalImportFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListProposalImportFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_proposal_import_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetProposalImportFile returns an endpoint that makes HTTP requests to the
+// highbay service get_proposal_import_file server.
+func (c *Client) GetProposalImportFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetProposalImportFileRequest(c.encoder)
+		decodeResponse = DecodeGetProposalImportFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetProposalImportFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetProposalImportFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_proposal_import_file", err)
 		}
 		return decodeResponse(resp)
 	}

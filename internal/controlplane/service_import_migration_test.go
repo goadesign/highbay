@@ -758,8 +758,12 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	inventory := importguard.Inventory{}
 	for _, key := range []string{"alpha", "beta"} {
 		inventory[key] = importguard.Service{
-			ServiceLocation: importguard.HighbayServiceLocation(key), ServicePackage: "gen/" + key,
-			Generated: []string{}, Clients: []string{},
+			ServiceLocation: importguard.HighbayServiceLocation(key),
+			ServicePackageOwnership: importguard.ServicePackageOwnership{
+				ServicePackage: "gen/" + key,
+				Generated:      []string{},
+				Clients:        []string{},
+			},
 		}
 	}
 	raw, err := json.Marshal(inventory)

@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -63,6 +64,25 @@ func ReadOutputs(source outputSource) (Outputs, error) {
 	}
 	files, err := decodeOutputs(file)
 	return Outputs{source: source, files: files}, errors.Join(err, file.Close())
+}
+
+// ChangedPaths lists every output whose recorded digest differs between two
+// committed publications, including new and retired paths. Use Owns to check
+// the bytes of an output before relying on its recorded digest.
+func (o Outputs) ChangedPaths(previous Outputs) []string {
+	var changed []string
+	for name, digest := range o.files {
+		if previous.files[name] != digest {
+			changed = append(changed, name)
+		}
+	}
+	for name := range previous.files {
+		if _, kept := o.files[name]; !kept {
+			changed = append(changed, name)
+		}
+	}
+	slices.Sort(changed)
+	return changed
 }
 
 // Owns reports whether the module-relative file still has the bytes Highbay

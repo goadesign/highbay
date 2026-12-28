@@ -302,8 +302,8 @@ func TestPublishExternalMocks(t *testing.T) {
 	dir, root := moduleRoot(t)
 	const mock = "apps/orders/clients/payments/mocks/mock_gen.go"
 	service := importguard.Service{
-		ServiceLocation: importguard.ServiceLocation{Implementation: "apps/orders"},
-		ExternalClients: []string{"payments"},
+		ServiceLocation:         importguard.ServiceLocation{Implementation: "apps/orders"},
+		ServicePackageOwnership: importguard.ServicePackageOwnership{ExternalClients: []string{"payments"}},
 	}
 	publishMocks := func(ctx context.Context, mocks map[string][]byte) (Result, error) {
 		return PublishExternalMocks(ctx, root, service, mocks)

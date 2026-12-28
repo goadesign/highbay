@@ -13,6 +13,15 @@
                 "tags": "Element,Person",
                 "relationships": [
                     {
+                        "id": "1dwmk46",
+                        "description": "Streams live timeline and receives alerts",
+                        "tags": "Relationship",
+                        "sourceId": "62s1k8",
+                        "destinationId": "1rmz35e",
+                        "technology": "HTTPS / SSE",
+                        "interactionStyle": "Undefined"
+                    },
+                    {
                         "id": "kblsb",
                         "description": "Streams live timeline and receives alerts",
                         "tags": "Relationship",
@@ -37,6 +46,17 @@
                 "name": "Incident Platform",
                 "description": "Correlates alerts and coordinates confirmed mitigations.",
                 "tags": "Element,Software System",
+                "relationships": [
+                    {
+                        "id": "sdmoh4",
+                        "description": "Executes confirmed canary rollbacks and feature-flag kill switches",
+                        "tags": "Relationship",
+                        "sourceId": "1rmz35e",
+                        "destinationId": "1421poi",
+                        "technology": "HTTPS",
+                        "interactionStyle": "Undefined"
+                    }
+                ],
                 "containers": [
                     {
                         "id": "1m3fd6a",
@@ -147,6 +167,15 @@
                         "destinationId": "13v5xzw",
                         "technology": "HTTPS",
                         "interactionStyle": "Undefined"
+                    },
+                    {
+                        "id": "144ihyr",
+                        "description": "Posts an alert webhook",
+                        "tags": "Relationship",
+                        "sourceId": "1qarcye",
+                        "destinationId": "1rmz35e",
+                        "technology": "HTTPS",
+                        "interactionStyle": "Undefined"
                     }
                 ],
                 "location": "External"
@@ -171,6 +200,20 @@
                     },
                     {
                         "id": "62s1k8"
+                    }
+                ],
+                "relationships": [
+                    {
+                        "id": "144ihyr",
+                        "description": "Posts an alert webhook"
+                    },
+                    {
+                        "id": "1dwmk46",
+                        "description": "Streams live timeline and receives alerts"
+                    },
+                    {
+                        "id": "sdmoh4",
+                        "description": "Executes confirmed canary rollbacks and feature-flag kill switches"
                     }
                 ]
             }

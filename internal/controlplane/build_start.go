@@ -201,7 +201,7 @@ func (c *ControlPlane) startNumberedBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "number the build")
 	}
-	source, err := c.buildTestSource(work, repo, prefix, base, record.designCommit)
+	source, err := c.buildTestSource(work, repo, prefix, base, record.designCommit, record.card.ChangeID)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the agreed test source")
 	}

@@ -2435,10 +2435,551 @@ async function main() {
     else if (input.repository_check_stop) await runRepositoryCheckStopScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else if (input.obligations) await runObligationsScenario(dt, input, facts);
+    else if (input.architecture_repair) await runArchitectureRepairScenario(dt, input);
     else await runSessionAndSecurityScenario(dt, input, facts);
     process.stdout.write(JSON.stringify(facts));
   } finally {
     dt.close();
+  }
+}
+
+// runArchitectureRepairScenario verifies proposal architecture evidence,
+// inherited import file highlights, delayed Start settlement across two real
+// windows, competing-tab stale-Start 409 refusal without stalling either tab,
+// keyboard focus recovery, in-memory offer-scoped consent reset, and deliberate
+// Agreement on unchanged evidence.
+async function runArchitectureRepairScenario(dt, input) {
+  const changeID = input.change;
+  const revision = input.revision;
+  if (!input.origin || !changeID || !revision) {
+    throw new Error("architecture_repair input requires origin, change, and revision");
+  }
+  const control = async (action, body) => {
+    const res = await fetch(input.origin + "/__test/" + action, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`/__test/${action} failed (${res.status}): ${await res.text()}`);
+  };
+  const pressEnter = async (tab) => {
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Enter", code: "Enter", text: "\r", unmodifiedText: "\r",
+      windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13,
+    }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13,
+    }, tab.sessionId);
+  };
+  const waitBriefSent = async (tab, repairID) => {
+    const deadline = Date.now() + STEP_TIMEOUT_MS;
+    let last = "";
+    while (Date.now() < deadline) {
+      if (tab.session) {
+        const res = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(repairID), {
+          headers: { Authorization: tab.session, Accept: "application/json", "Sec-Fetch-Site": "same-origin" },
+        });
+        if (res.ok) {
+          const brief = await res.json();
+          last = JSON.stringify(brief.delivery ?? null);
+          if (brief.delivery?.state === "sent") return;
+        } else {
+          last = `HTTP ${res.status}`;
+        }
+      }
+      await sleep(POLL_MS);
+    }
+    throw new Error(`Repair brief ${repairID} did not reach delivery.state=sent (last=${last})`);
+  };
+  const proposalURL = input.origin + "/views?change=" + encodeURIComponent(changeID);
+  const startPath = "/changes/" + encodeURIComponent(changeID) + "/architecture-repair";
+  const startKey = "POST " + startPath;
+  const workCaptureViewports = BRIEF_VIEWPORTS.filter(([width]) => [1920, 1440, 1280, 390].includes(width));
+  const openWorkViaBar = async (tab) => {
+    if ((await until(tab, `Boolean(Array.from(document.querySelectorAll("header a")).find((a) => a.querySelector(".workspace-project-name")))`)).timed_out) {
+      throw new Error("Top bar Work link was not rendered");
+    }
+    await evaluate(tab, `(() => {
+      const link = Array.from(document.querySelectorAll("header a")).find((a) => a.querySelector(".workspace-project-name"));
+      if (!link) throw new Error("Missing top bar Work link");
+      link.click();
+      return true;
+    })()`);
+    if ((await until(tab, `Boolean(document.querySelector('section[aria-label="Requests and designs"]'))`)).timed_out) {
+      throw new Error("Work Requests and designs band did not render after clicking top-bar project link");
+    }
+  };
+  const hasButton = (label) => `Array.from(document.querySelectorAll("section.proposal-architecture button"))
+    .some((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled)`;
+  const clickArchButton = (label) => `(() => {
+    const b = Array.from(document.querySelectorAll("section.proposal-architecture button"))
+      .find((el) => el.textContent.trim() === ${JSON.stringify(label)});
+    if (!b) throw new Error("Missing button: " + ${JSON.stringify(label)});
+    b.focus();
+    b.click();
+    return true;
+  })()`;
+
+  const tabA = await openWindow(dt);
+  const tabB = await openWindow(dt);
+  try {
+    await setViewport(tabA, 1440, 900);
+    await setViewport(tabB, 1440, 900);
+    await navigate(tabA, proposalURL + "#link=" + input.link);
+    if ((await until(tabA, hasButton("Review drawings separately"))).timed_out) {
+      throw new Error("Tab A did not render proposal architecture choice: " +
+        await evaluate(tabA, "document.querySelector('main')?.innerText.slice(0, 800)"));
+    }
+    // Tab B reuses the browser's existing signed-in session (stored by Tab A),
+    // matching how a user opens a second tab on the same project.
+    await navigate(tabB, proposalURL);
+    if ((await until(tabB, hasButton("Review drawings separately"))).timed_out) {
+      throw new Error("Tab B did not render proposal architecture choice: " +
+        await evaluate(tabB, "document.querySelector('main')?.innerText.slice(0, 800)"));
+    }
+    if (input.capture_directory) {
+      await captureBriefScreens(tabA, input.capture_directory, "architecture-repair-choice");
+      await setViewport(tabA, 1440, 900);
+    }
+
+    // Step 1: Delayed accepted Start reply on Tab A, Tab B observes saved drawing
+    // review, wait for Architect delivery, release Tab A's 202, then Abandon target 1.
+    await control("answer-later", { key: startKey });
+    await evaluate(tabA, `(() => {
+      const b = Array.from(document.querySelectorAll("section.proposal-architecture button"))
+        .find((el) => el.textContent.trim() === "Review drawings separately");
+      b.scrollIntoView({ block: "center" });
+      b.focus();
+      return true;
+    })()`);
+    await pressEnter(tabA);
+    await control("wait-held", { key: startKey });
+    const busyState = await evaluate(tabA, `(() => {
+      const b = Array.from(document.querySelectorAll("section.proposal-architecture button"))
+        .find((el) => el.textContent.includes("Starting drawing review"));
+      return {
+        busy: b?.getAttribute("aria-busy"),
+        keptFocus: document.activeElement === b,
+      };
+    })()`);
+    if (busyState.busy !== "true" || !busyState.keptFocus) {
+      throw new Error("Tab A did not stay busy and focused while Start reply was delayed: " + JSON.stringify(busyState));
+    }
+
+    // Tab B observes real saved drawing review while Tab A's 202 response is still held.
+    await reload(tabB);
+    if ((await until(tabB, `document.querySelector("section.proposal-architecture")?.innerText.includes("Waiting on drawing review")`)).timed_out) {
+      throw new Error("Tab B did not observe saved Waiting on drawing review while Tab A's reply waited");
+    }
+    const repair1ID = await evaluate(tabB, `(() => {
+      const link = Array.from(document.querySelectorAll("section.proposal-architecture a"))
+        .find((a) => a.textContent.trim() === "Open drawing review");
+      return link ? new URL(link.href).searchParams.get("change") : null;
+    })()`);
+    if (!repair1ID) throw new Error("Tab B did not link to the saved drawing review");
+    await waitBriefSent(tabB, repair1ID);
+
+    // Release Tab A's real 202 response before any subsequent Start.
+    await control("release", { key: startKey });
+    if ((await until(tabA, `new URL(location.href).searchParams.get("change") === ${JSON.stringify(repair1ID)}`)).timed_out) {
+      throw new Error("Tab A did not open the confirmed waiting drawing review after its delayed 202 arrived");
+    }
+
+    // Verify Work (reached via the real top-bar project link) shows both the
+    // queued feature ("Waiting on drawing review") and the drawing review while
+    // Needs you stays free of a feature continuation entry, and that opening
+    // the queued feature opens its exact proposal revision.
+    await openWorkViaBar(tabA);
+    if ((await until(tabA, `(() => {
+      const links = Array.from(document.querySelectorAll('section[aria-label="Requests and designs"] a'));
+      const feature = links.find((a) => new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+      const review = links.find((a) => new URL(a.href).searchParams.get("change") === ${JSON.stringify(repair1ID)});
+      return Boolean(feature && review &&
+        feature.textContent.includes("Waiting on drawing review") &&
+        review.textContent.includes("Drawing review for Keep refunds bounded"));
+    })()`)).timed_out) {
+      throw new Error("Work did not show queued feature Waiting on drawing review alongside drawing review: " +
+        await evaluate(tabA, "document.querySelector('main')?.innerText.slice(0, 800)"));
+    }
+    if (input.capture_directory) {
+      await captureBriefScreens(tabA, input.capture_directory, "architecture-repair-work-waiting", undefined, workCaptureViewports);
+      await setViewport(tabA, 1440, 900);
+      await tabA.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tabA.sessionId);
+    }
+    const passiveNeedsYou = await evaluate(tabA, `(() => {
+      const toggle = document.getElementById("highbay-needs-you-toggle");
+      if (!toggle) return { hasToggle: false };
+      toggle.click();
+      return { hasToggle: true };
+    })()`);
+    if (passiveNeedsYou.hasToggle) {
+      if ((await until(tabA, `Boolean(document.getElementById("highbay-needs-you-tray"))`)).timed_out) {
+        throw new Error("Needs you tray failed to open during passive-wait check");
+      }
+      const featureInTray = await evaluate(tabA, `(() => {
+        const tray = document.getElementById("highbay-needs-you-tray");
+        const found = Array.from(tray?.querySelectorAll("a") ?? []).some((a) =>
+          new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+        document.getElementById("highbay-needs-you-toggle")?.click();
+        return found;
+      })()`);
+      if (featureInTray) {
+        throw new Error("Needs you unexpectedly listed the passively waiting feature");
+      }
+      await until(tabA, `!document.getElementById("highbay-needs-you-tray")`);
+    }
+    await evaluate(tabA, `(() => {
+      const a = Array.from(document.querySelectorAll('section[aria-label="Requests and designs"] a'))
+        .find((el) => new URL(el.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+      if (!a) throw new Error("Missing queued feature Work link");
+      a.click();
+      return true;
+    })()`);
+    if ((await until(tabA, `new URL(location.href).searchParams.get("change") === ${JSON.stringify(changeID)} && new URL(location.href).searchParams.get("revision") === ${JSON.stringify(revision)} && document.querySelector("section.proposal-architecture")?.innerText.includes("Waiting on drawing review")`)).timed_out) {
+      throw new Error("Opening queued feature from Work did not show Waiting on drawing review on its exact proposal");
+    }
+
+    // Switch isolated repo branch at identical commit -> verify Work and Needs
+    // you (reached via real links) both surface "Checkout changed" and open the
+    // exact feature proposal without a shortcut Continue button, then restore.
+    await control("act", { key: "drawing-review-compare-branch" });
+    try {
+      await openWorkViaBar(tabA);
+      if ((await until(tabA, `(() => {
+        const links = Array.from(document.querySelectorAll('section[aria-label="Requests and designs"] a'));
+        const feature = links.find((a) => new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+        return Boolean(feature && feature.textContent.includes("Checkout changed"));
+      })()`)).timed_out) {
+        throw new Error("Work did not show Checkout changed after switching branch: " +
+          await evaluate(tabA, "document.querySelector('main')?.innerText.slice(0, 800)"));
+      }
+      if ((await until(tabA, `Boolean(document.getElementById("highbay-needs-you-toggle"))`)).timed_out) {
+        throw new Error("Needs you trigger did not appear for Checkout changed");
+      }
+      await evaluate(tabA, `document.getElementById("highbay-needs-you-toggle").click(), true`);
+      if ((await until(tabA, `(() => {
+        const tray = document.getElementById("highbay-needs-you-tray");
+        const link = Array.from(tray?.querySelectorAll("a") ?? []).find((a) =>
+          new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+        return Boolean(link && link.textContent.includes("Checkout changed"));
+      })()`)).timed_out) {
+        throw new Error("Needs you tray did not show Checkout changed for the queued feature");
+      }
+      const trayShortcut = await evaluate(tabA, `(() => {
+        const tray = document.getElementById("highbay-needs-you-tray");
+        return Array.from(tray?.querySelectorAll("button") ?? []).some((b) =>
+          /continue this feature/i.test(b.textContent || ""));
+      })()`);
+      if (trayShortcut) {
+        throw new Error("Needs you tray must not add a shortcut Continue button without reviewing");
+      }
+      if (input.capture_directory) {
+        const keepTrayOpen = async () => {
+          const open = await evaluate(tabA, `Boolean(document.getElementById("highbay-needs-you-tray"))`);
+          if (!open) {
+            await evaluate(tabA, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
+            await until(tabA, `Boolean(document.getElementById("highbay-needs-you-tray"))`);
+          }
+        };
+        await captureBriefScreens(tabA, input.capture_directory, "architecture-repair-work-checkout-changed", keepTrayOpen, workCaptureViewports);
+        await setViewport(tabA, 1440, 900);
+        await tabA.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tabA.sessionId);
+        await keepTrayOpen();
+      }
+      await evaluate(tabA, `(() => {
+        const tray = document.getElementById("highbay-needs-you-tray");
+        const link = Array.from(tray?.querySelectorAll("a") ?? []).find((a) =>
+          new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+        if (!link) throw new Error("Missing Checkout changed link in Needs you tray");
+        link.click();
+        return true;
+      })()`);
+      if ((await until(tabA, `new URL(location.href).searchParams.get("change") === ${JSON.stringify(changeID)} && new URL(location.href).searchParams.get("revision") === ${JSON.stringify(revision)} && document.querySelector("section.proposal-architecture")?.innerText.includes("Checkout changed")`)).timed_out) {
+        throw new Error("Needs you Checkout changed link did not open the exact feature proposal");
+      }
+      await openWorkViaBar(tabA);
+      if ((await until(tabA, `(() => {
+        const links = Array.from(document.querySelectorAll('section[aria-label="Requests and designs"] a'));
+        const feature = links.find((a) => new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+        return Boolean(feature && feature.textContent.includes("Checkout changed"));
+      })()`)).timed_out) {
+        throw new Error("Work did not show Checkout changed before clicking the Work row");
+      }
+      await evaluate(tabA, `(() => {
+        const link = Array.from(document.querySelectorAll('section[aria-label="Requests and designs"] a'))
+          .find((a) => new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
+        if (!link) throw new Error("Missing Checkout changed link in Work");
+        link.click();
+        return true;
+      })()`);
+      if ((await until(tabA, `new URL(location.href).searchParams.get("change") === ${JSON.stringify(changeID)} && new URL(location.href).searchParams.get("revision") === ${JSON.stringify(revision)} && document.querySelector("section.proposal-architecture")?.innerText.includes("Checkout changed")`)).timed_out) {
+        throw new Error("Work Checkout changed link did not open the exact feature proposal");
+      }
+    } finally {
+      await control("act", { key: "drawing-review-restore-branch" });
+    }
+    await reload(tabA);
+    if ((await until(tabA, `document.querySelector("section.proposal-architecture")?.innerText.includes("Waiting on drawing review")`)).timed_out) {
+      throw new Error("Tab A did not restore Waiting on drawing review after returning to original branch");
+    }
+
+    // Abandon target 1 from Tab B: verify Escape and Cancel return focus to the
+    // surviving opener, then confirm Abandon and verify focus lands visibly on
+    // the Architecture review heading above the renewed choice.
+    await evaluate(tabB, clickArchButton("Abandon drawing review"));
+    if ((await until(tabB, `Boolean(document.querySelector('#workspace-abandon-architecture-repair')?.open)`)).timed_out) {
+      throw new Error("Abandon confirmation modal did not open on Tab B");
+    }
+    await tabB.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27,
+    }, tabB.sessionId);
+    await tabB.dt.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27,
+    }, tabB.sessionId);
+    if ((await until(tabB, `!document.querySelector('#workspace-abandon-architecture-repair')?.open && document.activeElement?.textContent?.trim() === "Abandon drawing review"`)).timed_out) {
+      throw new Error("Escape on Abandon dialog did not return focus to the surviving Abandon drawing review button");
+    }
+    await evaluate(tabB, clickArchButton("Abandon drawing review"));
+    if ((await until(tabB, `Boolean(document.querySelector('#workspace-abandon-architecture-repair')?.open)`)).timed_out) {
+      throw new Error("Abandon confirmation modal did not reopen for Cancel check on Tab B");
+    }
+    await evaluate(tabB, `(() => {
+      const keep = Array.from(document.querySelectorAll('#workspace-abandon-architecture-repair button'))
+        .find((el) => el.textContent.trim() === "Keep waiting");
+      if (!keep) throw new Error("Missing Keep waiting cancel button");
+      keep.click();
+      return true;
+    })()`);
+    if ((await until(tabB, `!document.querySelector('#workspace-abandon-architecture-repair')?.open && document.activeElement?.textContent?.trim() === "Abandon drawing review"`)).timed_out) {
+      throw new Error("Canceling Abandon did not return focus to the surviving Abandon drawing review button");
+    }
+    await evaluate(tabB, clickArchButton("Abandon drawing review"));
+    if ((await until(tabB, `Boolean(document.querySelector('#workspace-abandon-architecture-repair')?.open)`)).timed_out) {
+      throw new Error("Abandon confirmation modal did not reopen on Tab B");
+    }
+    await evaluate(tabB, `(() => {
+      const b = Array.from(document.querySelectorAll('#workspace-abandon-architecture-repair button'))
+        .find((el) => el.textContent.trim() === "Abandon drawing review");
+      if (!b) throw new Error("Missing Abandon drawing review confirm button");
+      b.click();
+      return true;
+    })()`);
+    if ((await until(tabB, hasButton("Review drawings separately"))).timed_out) {
+      throw new Error("Tab B did not return to available architecture choice after Abandon");
+    }
+    const afterAbandonFocus = await evaluate(tabB, `(() => {
+      const active = document.activeElement;
+      const rect = active?.getBoundingClientRect?.();
+      return {
+        tag: active?.tagName ?? null,
+        cls: active?.className || "",
+        text: active?.textContent?.trim() ?? null,
+        visible: Boolean(rect && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight),
+      };
+    })()`);
+    if (afterAbandonFocus.tag !== "H3" || !afterAbandonFocus.cls.includes("proposal-architecture-title") || !afterAbandonFocus.visible) {
+      throw new Error("Abandon did not move focus visibly to the Architecture review heading: " + JSON.stringify(afterAbandonFocus));
+    }
+    await reload(tabA);
+    if ((await until(tabA, hasButton("Review drawings separately"))).timed_out) {
+      throw new Error("Tab A did not refresh to target 2 after Abandon");
+    }
+
+    // Step 2: Hold Tab A's real Start gesture for target 2 locally in Tab A's
+    // fetch wrapper (zero shared server gate), while Tab B starts and abandons
+    // target 2. Then release Tab A and verify real 409, calm status, valid focus, and target 3.
+    await evaluate(tabA, `(() => {
+      const origFetch = window.fetch.bind(window);
+      const targetPath = ${JSON.stringify(startPath)};
+      window.__heldArchStart = null;
+      window.fetch = function(resource, init) {
+        const rawURL = typeof resource === "string" ? resource : resource?.url || "";
+        const method = (init?.method || (typeof resource === "object" ? resource?.method : "GET") || "GET").toUpperCase();
+        if (method === "POST" && new URL(rawURL, location.origin).pathname === targetPath && window.__heldArchStart === null) {
+          let release;
+          const gate = new Promise((resolve) => { release = resolve; });
+          window.__heldArchStart = {
+            body: typeof init?.body === "string" ? init.body : "",
+            sendNow: () => {
+              window.fetch = origFetch;
+              release();
+            },
+          };
+          return gate.then(() => origFetch(resource, init));
+        }
+        return origFetch(resource, init);
+      };
+      return true;
+    })()`);
+    await evaluate(tabA, `(() => {
+      const b = Array.from(document.querySelectorAll("section.proposal-architecture button"))
+        .find((el) => el.textContent.trim() === "Review drawings separately");
+      b.scrollIntoView({ block: "center" });
+      b.focus();
+      return true;
+    })()`);
+    await pressEnter(tabA);
+    if ((await until(tabA, `window.__heldArchStart !== null`)).timed_out) {
+      throw new Error("Tab A did not hold target 2 Start request locally before send");
+    }
+    const offer2ID = await evaluate(tabA, `JSON.parse(window.__heldArchStart.body).repair_change_id`);
+    if (!offer2ID || offer2ID === repair1ID) {
+      throw new Error(`Expected distinct target 2 ID after Abandon (repair1=${repair1ID}, offer2=${offer2ID})`);
+    }
+
+    // Tab B cleanly starts and abandons target 2 while Tab A holds its stale gesture.
+    await evaluate(tabB, clickArchButton("Review drawings separately"));
+    if ((await until(tabB, `new URL(location.href).searchParams.get("change") === ${JSON.stringify(offer2ID)}`)).timed_out) {
+      throw new Error("Tab B did not start and open target 2 (" + offer2ID + ")");
+    }
+    await waitBriefSent(tabB, offer2ID);
+    await navigate(tabB, proposalURL);
+    if ((await until(tabB, `document.querySelector("section.proposal-architecture")?.innerText.includes("Waiting on drawing review")`)).timed_out) {
+      throw new Error("Tab B did not show Waiting on drawing review for target 2");
+    }
+    await evaluate(tabB, clickArchButton("Abandon drawing review"));
+    if ((await until(tabB, `Boolean(document.querySelector('#workspace-abandon-architecture-repair'))`)).timed_out) {
+      throw new Error("Abandon modal did not open for target 2 on Tab B");
+    }
+    await evaluate(tabB, `(() => {
+      const b = Array.from(document.querySelectorAll('#workspace-abandon-architecture-repair button'))
+        .find((el) => el.textContent.trim() === "Abandon drawing review");
+      b.click();
+      return true;
+    })()`);
+    if ((await until(tabB, hasButton("Review drawings separately"))).timed_out) {
+      throw new Error("Tab B did not return to target 3 after abandoning target 2");
+    }
+
+    // Release Tab A's held stale Start request (target 2) and prove real 409 + calm status + recovery.
+    const priorStarts = tabA.requests.filter((r) => r.method === "POST" && new URL(r.url).pathname === startPath).length;
+    await evaluate(tabA, `window.__heldArchStart.sendNow(), true`);
+    const staleStart = (r) => r.method === "POST" && new URL(r.url).pathname === startPath;
+    if (!await settle(tabA, staleStart, priorStarts + 1)) {
+      throw new Error("Tab A's released stale Start request did not complete");
+    }
+    const staleStatus = tabA.requests.filter(staleStart).at(-1)?.status;
+    if (staleStatus !== 409) {
+      throw new Error(`Expected 409 for stale Start on target 2, got ${staleStatus}`);
+    }
+    if ((await until(tabA, `Boolean(document.querySelector('section.proposal-architecture [role="status"]')) && ${hasButton("Review drawings separately")}`)).timed_out) {
+      throw new Error("Tab A did not show calm superseded status and refreshed target 3");
+    }
+    const afterStale = await evaluate(tabA, `({
+      waitingShown: document.querySelector("section.proposal-architecture")?.innerText.includes("Waiting on drawing review") || false,
+      alertText: document.querySelector('section.proposal-architecture [role="alert"]')?.textContent?.trim() ?? null,
+      statusText: document.querySelector('section.proposal-architecture [role="status"]')?.textContent?.trim() ?? null,
+      reopenText: document.querySelector("section.proposal-architecture")?.innerText.includes("Reopen the current feature proposal") || false,
+      consentChecked: document.querySelector('section.proposal-architecture input[type="checkbox"]')?.checked ?? null,
+      activeTag: document.activeElement?.tagName ?? null,
+      inBody: document.activeElement === document.body,
+      localStorageKeys: Object.keys(window.localStorage),
+      sessionStorageKeys: Object.keys(window.sessionStorage),
+      overflowX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+    })`);
+    const leakedConsentKey = [...afterStale.localStorageKeys, ...afterStale.sessionStorageKeys]
+      .find((k) => /arch|repair|consent/i.test(k));
+    if (afterStale.waitingShown || afterStale.alertText !== null || afterStale.reopenText ||
+        afterStale.statusText !== "The drawing review changed. Highbay couldn’t start that review." ||
+        afterStale.consentChecked !== false || afterStale.inBody ||
+        afterStale.overflowX > 0 || leakedConsentKey !== undefined) {
+      throw new Error("Unexpected state after stale Start 409: " + JSON.stringify({ ...afterStale, leakedConsentKey }));
+    }
+    if (input.capture_directory) {
+      await captureBriefScreens(tabA, input.capture_directory, "architecture-repair-stale-refusal");
+      await setViewport(tabA, 1440, 900);
+    }
+
+    // Step 3: Inspect exact affected file & highlighted line, verify focus return,
+    // toggle explicit consent, and deliberately Agree to unchanged evidence.
+    await evaluate(tabA, `(() => {
+      const b = Array.from(document.querySelectorAll("section.proposal-architecture button"))
+        .find((el) => el.textContent.trim() === "Review affected files");
+      if (!b) throw new Error("Missing Review affected files button");
+      b.focus();
+      return true;
+    })()`);
+    await pressEnter(tabA);
+    if ((await until(tabA, `Array.from(document.querySelectorAll("aside button, [role='dialog'] button, .detail-pane button")).some((b) => b.textContent.includes("services/orders/worker.go"))`)).timed_out) {
+      throw new Error("Affected files pane did not list services/orders/worker.go");
+    }
+    await evaluate(tabA, `(() => {
+      const b = Array.from(document.querySelectorAll("button")).find((el) => el.textContent.includes("services/orders/worker.go"));
+      b.click();
+      return true;
+    })()`);
+    if ((await until(tabA, `Boolean(document.querySelector(".service-import-detail")?.innerText.includes("example.org/shop/gen/other"))`)).timed_out) {
+      throw new Error("Affected file detail did not display example.org/shop/gen/other");
+    }
+    if (input.capture_directory) {
+      await captureBriefScreens(tabA, input.capture_directory, "architecture-repair-affected-file");
+      await setViewport(tabA, 1440, 900);
+    }
+    await evaluate(tabA, `(() => {
+      const closeBtn = Array.from(document.querySelectorAll("button")).find((b) => b.getAttribute("aria-label")?.startsWith("Close ") || b.textContent.trim() === "Close");
+      if (!closeBtn) throw new Error("Missing DetailPane close button");
+      closeBtn.click();
+      return true;
+    })()`);
+    if ((await until(tabA, `document.activeElement?.textContent?.trim() === "Review affected files"`)).timed_out) {
+      throw new Error("Closing affected files pane did not return focus to Review affected files");
+    }
+
+    // Explicit consent unlocks Agreement; submit deliberate Agree on unchanged evidence.
+    const agreeBeforeConsent = await evaluate(tabA, `(() => {
+      const b = Array.from(document.querySelectorAll(".proposal-agreement button")).find((el) =>
+        ["Agree and build", "Agree to design", "Agree and update build", "Agree without review"].includes(el.textContent.trim()));
+      return b ? { label: b.textContent.trim(), disabled: b.disabled } : null;
+    })()`);
+    if (!agreeBeforeConsent || !agreeBeforeConsent.disabled) {
+      throw new Error("Agree was not disabled before explicit architecture consent: " + JSON.stringify(agreeBeforeConsent));
+    }
+    await evaluate(tabA, `(() => {
+      const box = document.querySelector('section.proposal-architecture input[type="checkbox"]');
+      box.focus();
+      box.click();
+      return box.checked;
+    })()`);
+    if ((await until(tabA, `Array.from(document.querySelectorAll(".proposal-agreement button")).some((el) =>
+      ["Agree and build", "Agree to design", "Agree and update build", "Agree without review"].includes(el.textContent.trim()) && !el.disabled)`)).timed_out) {
+      throw new Error("Checking explicit architecture consent did not unlock Agreement");
+    }
+    const agreeLabel = await evaluate(tabA, `(() => {
+      const b = Array.from(document.querySelectorAll(".proposal-agreement button")).find((el) =>
+        ["Agree and build", "Agree to design", "Agree and update build", "Agree without review"].includes(el.textContent.trim()) && !el.disabled);
+      b.click();
+      return b.textContent.trim();
+    })()`);
+    if (agreeLabel === "Agree without review") {
+      if ((await until(tabA, `Boolean(document.querySelector('#workspace-agree-early'))`)).timed_out) {
+        throw new Error("Early agreement confirmation modal did not open");
+      }
+      await evaluate(tabA, `(() => {
+        const b = Array.from(document.querySelectorAll('#workspace-agree-early button')).find((el) =>
+          ["Start build", "Update build", "Agree without review"].includes(el.textContent.trim()));
+        if (!b) throw new Error("Missing early agreement confirm button");
+        b.click();
+        return true;
+      })()`);
+    }
+    const confirms = (r) => r.method === "POST" && new URL(r.url).pathname === "/changes/confirm";
+    if (!await settle(tabA, confirms, 1)) {
+      throw new Error("Deliberate Agreement POST /changes/confirm did not complete");
+    }
+    const confirmStatus = tabA.requests.filter(confirms).at(-1)?.status;
+    if (confirmStatus < 200 || confirmStatus >= 300) {
+      throw new Error(`Expected 2xx from POST /changes/confirm, got ${confirmStatus}`);
+    }
+    if ((await until(tabA, `document.body.innerText.includes("Your agreement is saved.") || document.body.innerText.includes("Agreed")`)).timed_out) {
+      throw new Error("Page did not confirm saved Agreement after POST /changes/confirm");
+    }
+    const violations = await evaluate(tabA, `window.__highbayViolations || []`);
+    if (violations.length > 0) {
+      throw new Error("CSP violations during architecture repair scenario: " + JSON.stringify(violations));
+    }
+  } finally {
+    await dt.send("Target.closeTarget", { targetId: tabB.targetId }).catch(() => {});
+    await dt.send("Target.closeTarget", { targetId: tabA.targetId }).catch(() => {});
   }
 }
 

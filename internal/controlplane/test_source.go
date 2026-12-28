@@ -25,8 +25,14 @@ const (
 // buildTestSource checks the pinned project and agreed design before accepting
 // Build work. An existing project suite takes precedence over the draft seed.
 func (c *ControlPlane) buildTestSource(
-	ctx context.Context, repo, prefix, projectCommit, designCommit string,
+	ctx context.Context, repo, prefix, projectCommit, designCommit, changeID string,
 ) (testSource, error) {
+	if _, drawing, err := c.drawingReviewBuildRequirements(ctx, repo, prefix, projectCommit, changeID); drawing || err != nil {
+		if err != nil {
+			return "", err
+		}
+		return testSourceWrittenSuite, nil
+	}
 	if c.storedEvaluator() {
 		return testSourceStoredEvaluator, nil
 	}

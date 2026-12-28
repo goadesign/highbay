@@ -94,6 +94,29 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	if !found || brief.Owner != c.team.Owner {
 		return briefRecord{}, startNothing, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
+	record, carded, err := c.cards.loadWorkflow(changeID)
+	if err != nil {
+		return briefRecord{}, startNothing, err
+	}
+	work, err := c.cards.classifyArchitectureBrief(brief, record)
+	if err != nil {
+		return briefRecord{}, startNothing, err
+	}
+	if err := work.requireOpen(); err != nil {
+		return briefRecord{}, startNothing, err
+	}
+	if work.state == architectureBriefRefresh {
+		return briefRecord{}, startNothing, genhighbay.MakeConflict(errors.New("The Architect is refreshing this feature on the authorized commit. Open its proposal to see the current step."))
+	}
+	if work.state == architectureBriefRepair {
+		if err := work.checkCheckout(ctx, brief); err != nil {
+			return briefRecord{}, startNothing, err
+		}
+		if !c.matchesBoundAdoption(*brief.Delivery.DesignTarget) ||
+			!reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
+			return briefRecord{}, startNothing, architectureRepairCheckoutChanged()
+		}
+	}
 	if brief.startsEstablished() {
 		established, err := c.firstUseEnded(ctx)
 		if err != nil {
@@ -103,7 +126,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			return c.startEstablishedRequest(ctx, brief, delivery)
 		}
 	}
-	brief, changed, err := c.setFirstUseScope(ctx, brief, delivery, importCheck)
+	brief, changed, err := c.setFirstUseScope(ctx, brief, delivery, importCheck, carded)
 	if !changed {
 		return brief, startNothing, err
 	}

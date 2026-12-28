@@ -1371,7 +1371,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: inFlight}, work,
 		"a cold launch reads the older of two requests in their initial delivery")
-	claimed, err := cp.claimRepositoryBrief(inFlight, commit, false)
+	claimed, err := cp.claimRepositoryBrief(t.Context(), inFlight, commit, false)
 	require.NoError(t, err)
 	require.Zero(t, claimed, "an observer of a queued request cannot post after another sender claims it")
 	require.NoError(t, client.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: inFlight}))
@@ -1387,7 +1387,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		}, got.Delivery)
 		assert.Equal(t, accepted.Attachments, got.Attachments)
 		assert.Nil(t, got.ArchitectReadAt)
-		claimed, err := cp.claimRepositoryBrief(id, commit, true)
+		claimed, err := cp.claimRepositoryBrief(t.Context(), id, commit, true)
 		require.NoError(t, err)
 		require.Zero(t, claimed, "a caller cannot claim a request already sent")
 		require.NoError(t, client.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
@@ -1519,8 +1519,8 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.True(t, found)
 	cp.mu.Lock()
 	// The current revision passes, so each refusal comes from the scope check.
-	assert.ErrorContains(t, cp.checkProposalBrief(before, refreshedSnapshot{}, nil, after.revision()), "repository scope")
-	assert.ErrorContains(t, cp.checkProposalBrief(after, refreshedSnapshot{madeFrom: &madeFromSnapshot{
+	assert.ErrorContains(t, cp.checkProposalBrief(t.Context(), before, refreshedSnapshot{}, nil, after.revision()), "repository scope")
+	assert.ErrorContains(t, cp.checkProposalBrief(t.Context(), after, refreshedSnapshot{madeFrom: &madeFromSnapshot{
 		ProjectCommit: string(newCommit),
 	}}, nil, after.revision()), "older repository commit")
 	cp.mu.Unlock()

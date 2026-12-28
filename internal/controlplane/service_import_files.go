@@ -204,6 +204,14 @@ func checkedServiceImportSource(
 	if err != nil {
 		return genhighbay.CheckedSourceContent{}, err
 	}
+	return committedServiceImportSource(ctx, repo, prefix, commit, file, imported)
+}
+
+// committedServiceImportSource reads one file after the caller has verified
+// the repository and selected the authorized committed findings.
+func committedServiceImportSource(
+	ctx context.Context, repo, prefix, commit, file string, imported []string,
+) (genhighbay.CheckedSourceContent, error) {
 	name := path.Join(prefix, file)
 	leaf, found, err := readCommittedLeaf(ctx, repo, commit, name)
 	if err != nil {

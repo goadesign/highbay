@@ -383,29 +383,35 @@ func checkRoleAvailabilityOwner(rel string, fset *token.FileSet, file *ast.File,
 	})
 }
 
-// checkLandedChangeReaders keeps browser, CLI, and agent reads on the same
-// landed-target selection while allowing other features to inspect build history.
+// checkLandedChangeReaders keeps change summaries and drawing repair verification
+// on the shared selection of recorded Build targets.
 func checkLandedChangeReaders(fset *token.FileSet, file *ast.File, findings *[]error) {
 	for _, declaration := range file.Decls {
 		function, ok := declaration.(*ast.FuncDecl)
 		if !ok || function.Body == nil {
 			continue
 		}
+		var owner string
 		switch function.Name.Name {
 		case "GetWorkspace", "GetBuild", "GetChange", "ListChanges", "ProjectStatus",
 			"workspaceOverview", "readProjectChanges", "projectStatusCard":
-			ast.Inspect(function.Body, func(node ast.Node) bool {
-				if selector, ok := node.(*ast.SelectorExpr); ok &&
-					(selector.Sel.Name == "Finished" || selector.Sel.Name == "mergedTarget") {
-					location := fset.Position(selector.Pos())
-					*findings = append(*findings, fmt.Errorf(
-						"%s:%d: read landed changes through projectBuilds.mergedAgreements",
-						location.Filename, location.Line,
-					))
-				}
-				return true
-			})
+			owner = "projectBuilds.mergedAgreements"
+		case "architectureRepairLanding":
+			owner = "projectBuilds.landedTargets"
+		default:
+			continue
 		}
+		ast.Inspect(function.Body, func(node ast.Node) bool {
+			if selector, ok := node.(*ast.SelectorExpr); ok &&
+				(selector.Sel.Name == "Finished" || selector.Sel.Name == "mergedTarget") {
+				location := fset.Position(selector.Pos())
+				*findings = append(*findings, fmt.Errorf(
+					"%s:%d: read landed changes through %s",
+					location.Filename, location.Line, owner,
+				))
+			}
+			return true
+		})
 	}
 }
 

@@ -473,7 +473,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 
 	// 6. Check package boundaries, leaving out the issues the owner approved
 	// for the build's starting commit. The candidate never supplies them.
-	known, err := c.approvedServiceImports(compileCtx, repo, prefix, saved.Base)
+	known, _, err := c.buildServiceImportDecisions(compileCtx, repo, prefix, saved.Base, saved.sliceCheckTarget().buildTarget)
 	if err != nil {
 		return err
 	}

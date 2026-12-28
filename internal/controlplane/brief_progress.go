@@ -28,6 +28,9 @@ type (
 	briefNotice struct {
 		first    bool
 		followup bool
+		// refreshRevision identifies the authorized feature scope a drawing
+		// review notice refers to, including when its branch returns to a commit.
+		refreshRevision int64
 	}
 )
 
@@ -189,6 +192,7 @@ func (c *ControlPlane) canPlan(
 	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration migrationAuthorization,
 ) bool {
 	if adoption == nil || adoption.Repository.Commit == nil || briefNeedsMigration(brief) ||
+		brief.ArchitectureRepairFor != "" ||
 		!c.adoptionAllowsBriefStart(adoption) || stoppedCheckSubject(adoption) != "" {
 		return false
 	}
@@ -426,7 +430,7 @@ func (c *ControlPlane) releaseForNotices(
 func (c *ControlPlane) deliverRepositoryBrief(
 	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit, explicit bool,
 ) error {
-	claim, err := c.claimRepositoryBrief(changeID, commit, explicit)
+	claim, err := c.claimRepositoryBrief(ctx, changeID, commit, explicit)
 	if err != nil || claim == (briefNotice{}) {
 		return err
 	}
@@ -446,6 +450,9 @@ func (c *ControlPlane) postBriefNotice(
 	if !claim.first {
 		task.Kind = ArchitectBriefReady
 	}
+	if claim.refreshRevision != 0 {
+		task.Kind, task.StartingCommit = ArchitectDrawingRefresh, commit
+	}
 	// A running first-brief prompt cannot also deliver a newly owed follow-up.
 	wakeErr := c.notifyArchitect(ctx, ArchitectNotice{
 		Task: task, FreshDelivery: explicit || claim.first && claim.followup,
@@ -456,7 +463,7 @@ func (c *ControlPlane) postBriefNotice(
 // claimRepositoryBrief admits one sender for the notices a request is owed on
 // this commit, or for an explicit retry; see claimBriefNotice.
 func (c *ControlPlane) claimRepositoryBrief(
-	changeID string, commit genhighbay.RepositoryCommit, explicit bool,
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit, explicit bool,
 ) (briefNotice, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -470,10 +477,35 @@ func (c *ControlPlane) claimRepositoryBrief(
 	if briefNeedsMigration(brief) {
 		return briefNotice{}, migrationHoldsFeature()
 	}
+	record, _, err := c.cards.loadWorkflow(changeID)
+	if err != nil {
+		return briefNotice{}, err
+	}
+	work, err := c.cards.classifyArchitectureBrief(brief, record)
+	if err != nil {
+		return briefNotice{}, err
+	}
+	if err := work.requireOpen(); err != nil {
+		if explicit {
+			return briefNotice{}, err
+		}
+		return briefNotice{}, nil
+	}
 	if brief.Delivery.Commit != commit {
 		return briefNotice{}, nil
 	}
-	if !explicit && brief.Delivery.Resume == "checking" {
+	if err := work.checkCheckout(ctx, brief); err != nil {
+		return briefNotice{}, err
+	}
+	claimRetry := explicit
+	if explicit && work.state != architectureBriefOrdinary {
+		notice := work.notice(brief)
+		if notice != "retry" && !(notice == "continue" && work.state == architectureBriefRefresh) {
+			return briefNotice{}, nil
+		}
+		claimRetry = notice == "retry"
+	}
+	if !explicit && work.state != architectureBriefRefresh && brief.Delivery.Resume == "checking" {
 		// A Start of a proposal or agreement owes the Architect a notice
 		// when its checks pass only for the work its card has then: a
 		// Design update or Skeptic follow-up those checks held back.
@@ -485,12 +517,15 @@ func (c *ControlPlane) claimRepositoryBrief(
 			brief.Delivery.Resume = "owed"
 		}
 	}
-	claim, changed := brief.claimBriefNotice(explicit)
+	claim, changed := brief.claimBriefNotice(claimRetry)
 	if !changed {
 		return claim, nil
 	}
 	if err := c.cards.replaceBriefManifest(brief); err != nil {
 		return briefNotice{}, err
+	}
+	if work.state == architectureBriefRefresh {
+		claim.refreshRevision = brief.ScopeRevision
 	}
 	return claim, nil
 }
@@ -513,8 +548,8 @@ func personStartsRequest() *genhighbay.BriefNextActionOutcome {
 // owes a follow-up only if the Architect is told to wait. It reads no
 // readiness, and the first-notice wording is the same for every running check.
 func (c *ControlPlane) deliverEarly(ctx context.Context, changeID string) {
-	commit, claimed, err := c.claimEarlyNotice(changeID)
-	if err != nil {
+	commit, claimed, err := c.claimEarlyNotice(ctx, changeID)
+	if err != nil && !expectedRequestRefusal(err) {
 		otel.Handle(err)
 		return
 	}
@@ -542,7 +577,7 @@ func (c *ControlPlane) postFirstNotice(ctx context.Context, changeID string, com
 // and checkout; see checkSlotTarget and startedOn. A free slot,
 // another checkout or module on the same commit, a migration or any other
 // state leaves the request to the step that follows its checks.
-func (c *ControlPlane) claimEarlyNotice(changeID string) (genhighbay.RepositoryCommit, bool, error) {
+func (c *ControlPlane) claimEarlyNotice(ctx context.Context, changeID string) (genhighbay.RepositoryCommit, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(changeID)
@@ -566,7 +601,15 @@ func (c *ControlPlane) claimEarlyNotice(changeID string) (genhighbay.RepositoryC
 	if !running || delivery.Commit != target.Commit || !c.startedOn(delivery, target) {
 		return "", false, nil
 	}
-	if _, proposed, err := c.cards.load(changeID); err != nil || proposed {
+	record, proposed, err := c.cards.loadWorkflow(changeID)
+	if err != nil || proposed {
+		return "", false, err
+	}
+	work, err := c.cards.classifyArchitectureBrief(brief, record)
+	if err != nil || work.requireOpen() != nil {
+		return "", false, err
+	}
+	if err := work.checkCheckout(ctx, brief); err != nil {
 		return "", false, err
 	}
 	delivery.State = "sending"
@@ -590,7 +633,7 @@ func (c *ControlPlane) finishBriefNotice(
 		return errors.New("saved brief disappeared during Architect notification")
 	}
 	delivery := brief.Delivery
-	if delivery == nil || delivery.Commit != commit {
+	if delivery == nil || delivery.Commit != commit || (claim.refreshRevision != 0 && brief.ScopeRevision != claim.refreshRevision) {
 		return nil
 	}
 	changed := false

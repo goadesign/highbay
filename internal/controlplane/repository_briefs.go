@@ -170,7 +170,7 @@ func (c *ControlPlane) claimRequestedCheck(
 // and reports whether it saved anything. The caller holds the workspace read
 // lock and the card lock.
 func (c *ControlPlane) setFirstUseScope(
-	ctx context.Context, brief briefRecord, delivery *briefDelivery, importCheck *string,
+	ctx context.Context, brief briefRecord, delivery *briefDelivery, importCheck *string, carded bool,
 ) (briefRecord, bool, error) {
 	changeID := brief.ChangeID
 	migrationPending := briefNeedsMigration(brief)
@@ -237,10 +237,6 @@ func (c *ControlPlane) setFirstUseScope(
 	}
 	// A new check can require its own decision even when the owner keeps
 	// the same scope. Validate it along with the other explicit choices.
-	_, carded, err := c.cards.load(changeID)
-	if err != nil {
-		return briefRecord{}, false, err
-	}
 	if carded {
 		if err := c.admitCardStart(ctx, brief); err != nil {
 			return briefRecord{}, false, err
@@ -594,129 +590,6 @@ func (c *ControlPlane) requireProposalAdoption(ctx context.Context, brief briefR
 	return c.requireOwnStart(brief, reading)
 }
 
-// resumeRepositoryBriefs starts recovery after the card store has been locked
-// and the team configured. An interrupted post may already have succeeded, so
-// only a person's explicit retry can send that brief again. When the saved
-// adoption cannot be read, no request takes a turn here: the pass that first
-// reads it gives the current checkout's requests their turn (see
-// settleSavedDependencyCheck).
-func (c *ControlPlane) resumeRepositoryBriefs() {
-	c.mu.Lock()
-	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
-	if err != nil {
-		c.mu.Unlock()
-		otel.Handle(err)
-		return
-	}
-	saved, err := c.cards.loadAdoption()
-	unread := err != nil
-	if unread {
-		otel.Handle(err)
-	}
-	resumeDesignCheck := saved.needsDesignCheck() && saved.ImportCheckFailure == nil
-	queued := make(map[genhighbay.RepositoryCommit]struct{})
-	var released []briefRecord
-	var active migrationAuthorization
-	starts, startErr := c.migrationAuthorizationsFor(briefs.pending)
-	if startErr == nil {
-		active, startErr = activeMigration(starts)
-		if startErr == nil && active.standalone != nil {
-			migration := active.binding
-			switch migration.Notice {
-			case "queued":
-				if c.matchesStartupAdoption(migration.Target) {
-					queued[migration.Target.Commit] = struct{}{}
-				}
-			case "sending":
-				migration.Notice = "retry"
-				startErr = active.save(c.cards)
-			}
-		}
-	}
-	if startErr != nil {
-		otel.Handle(startErr)
-	}
-	for _, brief := range briefs.pending {
-		if brief.Delivery == nil {
-			continue
-		}
-		// An authorized check can outlive any state of the separate notice.
-		if target := brief.Delivery.DesignTarget; resumeDesignCheck && target != nil &&
-			c.matchesStartupAdoption(*target) && c.sameAdoptionTarget(saved.BaselineTarget, *target) {
-			queued[target.Commit] = struct{}{}
-		}
-		if target := brief.Delivery.DesignTarget; target != nil && target.Class.IsGoa() &&
-			c.matchesStartupAdoption(*target) {
-			result := c.adoptionDependencyResult(saved, *target)
-			if result == nil || result.State == "checking" {
-				queued[target.Commit] = struct{}{}
-			}
-		}
-		if briefNeedsMigration(brief) {
-			migration := brief.Delivery.Migration
-			switch migration.Notice {
-			case "queued":
-				if c.matchesStartupAdoption(migration.Target) {
-					queued[brief.Delivery.Commit] = struct{}{}
-				}
-			case "sending":
-				migration.Notice = "retry"
-				if err := c.cards.replaceBriefManifest(brief); err != nil {
-					otel.Handle(err)
-				}
-			}
-			continue
-		}
-		// An interrupted notice may already have reached the Architect, so
-		// only the owner's retry sends it again.
-		interrupted := false
-		if brief.Delivery.State == "sending" {
-			brief.Delivery.State, interrupted = "retry", true
-		}
-		if brief.Delivery.Resume == "sending" {
-			brief.Delivery.Resume, interrupted = "retry", true
-		}
-		if interrupted {
-			if err := c.cards.replaceBriefManifest(brief); err != nil {
-				otel.Handle(err)
-			}
-		}
-		switch {
-		case brief.Delivery.State == "queued" && brief.Delivery.Migration != nil:
-			released = append(released, brief)
-		case repositoryBriefQueuedFor(brief, brief.Delivery.Commit):
-			// A Start saved without a folder authorized no checks; Discover
-			// offers the owner Start again instead.
-			if target := brief.authorizedTarget(active); target != nil && c.matchesStartupAdoption(*target) {
-				queued[brief.Delivery.Commit] = struct{}{}
-			}
-		}
-	}
-	c.mu.Unlock()
-	for _, brief := range released {
-		c.work.start(checkWork, func() { c.resumeMigratedFeature(c.serverCtx, brief) })
-	}
-	if len(queued) == 0 || unread {
-		return
-	}
-	// One HEAD read picks the checked-out commit; requests saved on other
-	// commits wait until the checkout returns to them.
-	c.work.start(checkWork, func() {
-		c.workspaceMu.RLock()
-		_, _, head, err := currentProjectCommit(c.serverCtx, c.activeWorkspaceDir)
-		c.workspaceMu.RUnlock()
-		if err != nil {
-			if c.serverCtx.Err() == nil {
-				otel.Handle(err)
-			}
-			return
-		}
-		if _, pending := queued[genhighbay.RepositoryCommit(head)]; pending {
-			c.advanceRepositoryBriefs(c.serverCtx, genhighbay.RepositoryCommit(head), "")
-		}
-	})
-}
-
 // advanceBriefsAfterCheckoutChange gives a saved request on the current
 // checkout a turn when a check on a different commit releases the slot.
 // A check's own completion still controls what happens on its accepted commit.
@@ -937,7 +810,7 @@ func (c *ControlPlane) stepQueuedBriefs(
 			}
 			continue
 		}
-		if err := c.deliverRepositoryBrief(ctx, brief.ChangeID, commit, false); err != nil {
+		if err := c.deliverRepositoryBrief(ctx, brief.ChangeID, commit, false); err != nil && !expectedRequestRefusal(err) {
 			otel.Handle(err)
 		}
 	}

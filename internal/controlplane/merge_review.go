@@ -236,6 +236,10 @@ func (c *ControlPlane) selectMergeReview(
 	if err != nil {
 		return mergeReviewInputs{}, "", err
 	}
+	base := strings.TrimSpace(string(tip))
+	if err := c.cards.checkArchitectureRepairMerge(selected.target.buildTarget, branch, base); err != nil {
+		return mergeReviewInputs{}, "", err
+	}
 	evidence, err := c.mergedDesignEvidence(workspace, selected.target.buildTarget, run)
 	if err != nil {
 		return mergeReviewInputs{}, "", err
@@ -251,7 +255,7 @@ func (c *ControlPlane) selectMergeReview(
 		recovery = attempt.ReviewID
 	}
 	return mergeReviewInputs{
-		repo: repo, prefix: prefix, branch: branch, base: strings.TrimSpace(string(tip)),
+		repo: repo, prefix: prefix, branch: branch, base: base,
 		evidence: evidence, layouts: layouts, recovery: recovery,
 	}, slot, nil
 }

@@ -136,6 +136,12 @@ func main() {}
 			want: "read landed changes through projectBuilds.mergedAgreements",
 		},
 		{
+			name: "drawing repair selects a finished target itself",
+			rel:  "internal/controlplane/architecture_repair.go",
+			src:  "package controlplane\nfunc (state projectBuilds) architectureRepairLanding() int { return len(state.Finished) }\n",
+			want: "read landed changes through projectBuilds.landedTargets",
+		},
+		{
 			name: "handwritten file over 1000 lines",
 			rel:  "internal/project/bloated.go",
 			src:  "package project\n" + strings.Repeat("// line\n", 1005),

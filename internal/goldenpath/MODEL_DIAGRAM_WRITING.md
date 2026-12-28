@@ -322,7 +322,7 @@ one consistent policy for views with the same needs.
 
 ## Evaluate and inspect
 
-After editing the design, call `refresh_story` to evaluate the model. Resolve any Design check findings and inspect the affected views in Studio. Highbay generates `diagram/design.json` from the evaluated model.
+Evaluate the model after editing the design. For the ordinary draft, call `refresh_story`. For a separate drawing review, call `refresh_drawing_review`. For a Design update, use the refresh named by the assignment. Resolve any Design check findings and inspect the affected views in Studio. Highbay generates `diagram/design.json` from the evaluated model.
 
 Look at every rendered view at fitted viewport scale. Verify:
 

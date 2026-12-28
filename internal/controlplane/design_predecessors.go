@@ -346,9 +346,13 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	); err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision metadata: %w", err)
 	}
+	if err := file.ArchitectureReview.validate(file.BaselineCommit, file.Card.Status); err != nil {
+		return storedRevision{}, false, fmt.Errorf("read earlier architecture review: %w", err)
+	}
 	card, stories, err := decodeRevision(
 		record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
 		file.Stories, file.SkepticStatus, file.SkepticFindings, file.DecisionAnswers,
+		file.ArchitectureReview.revisionIdentity(file.BaselineCommit),
 	)
 	if err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
@@ -360,6 +364,7 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 		evaluation:     evaluationBinding{ref: file.Evaluation},
 		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit, baselineEval: file.BaselineEval,
 		baselineEvaluation: evaluationBinding{ref: file.BaselineEvaluation},
+		architectureReview: file.ArchitectureReview,
 		agreedLayoutJSON:   string(archived.AgreedLayout),
 		skepticStatus:      file.SkepticStatus, skepticPass: file.SkepticPass, skepticFindings: cloneSkepticFindings(file.SkepticFindings),
 		decisionAnswers: file.DecisionAnswers,

@@ -456,43 +456,6 @@ var DecisionAnswerState = Type("DecisionAnswerState", func() {
 	Required("decision_key", "answer", "seen_revision", "status")
 })
 
-// StudioAgreementBlocker describes one condition currently preventing or awaiting Agreement on a proposal revision.
-var StudioAgreementBlocker = Type("StudioAgreementBlocker", func() {
-	Description("One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.")
-	Attribute("kind", String, "Blocker category.", func() {
-		Enum(
-			"pending_design_updates",
-			"evaluation_not_run",
-			"evaluation_running",
-			"evaluation_failed",
-			"diagnostic",
-			"missing_specification",
-			"missing_flow_or_example",
-			"decision",
-			"review_note",
-			"defect",
-			"skeptic_running",
-		)
-	})
-	Attribute("target_key", String, "Design update ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
-	Attribute("message", String, "Plain-English explanation of what needs attention before Agreement.", func() { MinLength(1) })
-	Required("kind", "message")
-})
-
-// studioAgreementStates declares the possible Agreement actions shared by both design reads.
-func studioAgreementStates() {
-	Enum("ready", "skeptic_running", "blocked")
-}
-
-// StudioAgreementReadiness reports the server's canonical Agreement gate verdict for a proposal revision.
-var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
-	Description("Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.")
-	Attribute("state", String, "Server verdict on what Agreement actions the person can take.", studioAgreementStates)
-	Attribute("blockers", ArrayOf(StudioAgreementBlocker), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
-	Attribute("review_id", ReviewID, "Exact review the person can waive when state is skeptic_running.")
-	Required("state", "blockers")
-})
-
 // StudioChange describes one added, changed, or removed item relative to a Change Card's comparison baseline.
 var StudioChange = Type("StudioChange", func() {
 	Description("One added, changed, or removed element, relationship, flow, step, decision, contract, or design document relative to the snapshot's comparison baseline.")
@@ -625,6 +588,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Server-owned Skeptic findings.")
 	Attribute("defects_to_recheck", ArrayOf(String), "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.")
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
+	Attribute("proposal_architecture", ProposalArchitecture, "The reviewed architecture evidence for a proposal adopting a committed project.")
 	Attribute("trace_ticks", ArrayOf(TraceTick), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
 	Attribute("service_contracts", ArrayOf(StudioServiceContract), "Per-service Contract Sheet summaries.")
 	Attribute("new_service_code", ArrayOf(ServicePlacement), "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.")
@@ -782,6 +746,7 @@ func studioMethods() {
 	repositoryDocumentMethod()
 	revisionRepositoryDocumentMethod()
 	proposalCommandFileMethods()
+	proposalArchitectureMethods()
 
 	Method("get_studio_snapshot", func() {
 		Description("Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.")

@@ -12,20 +12,9 @@ import (
 const modelOutputSource = `package main
 
 import (
-	"encoding/json"
-
 	modelexpr "goa.design/model/expr"
 	"goa.design/model/mdl"
 )
-
-func marshalStudioModel() (json.RawMessage, map[string]string, error) {
-	design, diagnostics := evaluatedStudioModel()
-	if design == nil {
-		return nil, diagnostics, nil
-	}
-	data, err := json.Marshal(design)
-	return data, diagnostics, err
-}
 
 func evaluatedStudioModel() (*mdl.Design, map[string]string) {
 	design := modelexpr.Root

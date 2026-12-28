@@ -80,6 +80,8 @@ type (
 		ConfirmedBy string `json:"confirmed_by"`
 		// StudioChoices holds the choices finalized at Agreement, in Decision key order.
 		StudioChoices []canonicalStudioChoice `json:"studio_choices,omitempty"`
+		// Architecture binds the inspected architecture choice when the owner is offered one.
+		Architecture *architectureRevisionIdentity `json:"architecture_choice,omitempty"`
 	}
 )
 
@@ -110,6 +112,19 @@ func computeCanonicalRevisionWithStories(
 	designDeps map[string]string,
 	stories []designeval.StorySummary,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
+) (string, error) {
+	return computeRevisionWithArchitecture(card, owner, designCommit, designDeps, stories, decisionAnswers, nil)
+}
+
+// computeRevisionWithArchitecture identifies the saved revision and the
+// architecture choice it offers or records, when applicable.
+func computeRevisionWithArchitecture(
+	card *genhighbay.ChangeCard,
+	owner, designCommit string,
+	designDeps map[string]string,
+	stories []designeval.StorySummary,
+	decisionAnswers []*genhighbay.DecisionAnswerState,
+	architecture *architectureRevisionIdentity,
 ) (string, error) {
 	stories = cloneStorySummaries(stories)
 	// Examples belong to the Studio evaluation, outside the Story summary
@@ -166,6 +181,7 @@ func computeCanonicalRevisionWithStories(
 		Examples:           card.Examples,
 		PreservedBehaviors: card.PreservedBehaviors,
 		ConfirmedBy:        confirmedBy,
+		Architecture:       architecture,
 	}
 	if card.Status == StatusConfirmed {
 		payload.StudioChoices = finalizedStudioChoices(decisionAnswers)
@@ -204,8 +220,9 @@ func (record storedChangeCard) confirmedRevisionIdentity(
 			base.designCommit = record.designCommit
 		}
 	}
-	return computeCanonicalRevisionWithStories(
+	return computeRevisionWithArchitecture(
 		card, record.owner, base.designCommit, base.designDeps, base.stories, choices,
+		base.architectureReview.revisionIdentity(base.baselineCommit),
 	)
 }
 

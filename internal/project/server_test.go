@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -66,12 +67,20 @@ func (d headerDoer) Do(r *http.Request) (*http.Response, error) {
 // TestProjectIdentitySessionsAndRoles exercises real generated HTTP and MCP consumers without starting agents or models.
 func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	state := testState(t)
-	server, err := NewServer(state, func() {}, fixtureTeamDependencies(state))
+	fakes, dependencies := fixtureTeam(t.Context())
+	server, err := NewServer(state, func() {}, dependencies)
 	require.NoError(t, err)
+	var ownerOperations atomic.Int64
 	cp, err := newControlPlaneFixture(controlplane.Options{
 		CardsDir:     state.CardsDir(),
 		WorkspaceDir: state.Record.Directory,
 		Team:         &controlplane.TeamBinding{Owner: state.Record.Owner, Service: server},
+		OperationObserver: func(principal controlplane.Principal) func() {
+			if principal.Kind == controlplane.CallerUser {
+				ownerOperations.Add(1)
+			}
+			return func() {}
+		},
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, cp.Close()) })
@@ -148,6 +157,8 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	assert.Nil(t, card.ConfirmedBy)
 	read := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, "", session.Session, true)
 	assert.Equal(t, http.StatusOK, read.StatusCode)
+	beforeStaleWrites, err := io.ReadAll(read.Body)
+	require.NoError(t, err)
 	require.NoError(t, read.Body.Close())
 	confirm := &genhighbay.ConfirmIntentPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples}
 	confirmRaw, err := genhighbay.EncodeConfirmIntentPayload(confirm)
@@ -160,6 +171,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NoError(t, denied.Body.Close())
 	// An earlier page still has a valid session. Refuse its exact agreement
 	// before decoding either the old payload or a payload that still fits.
+	requests := policyHTTPRequests(card, string(raw), string(confirmRaw))
 	for _, attempt := range []struct{ name, build, body string }{
 		{"missing build on the previous page", "", string(confirmRaw)},
 		{"different build and its old payload", "previous-page", `{"name":"old field"}`},
@@ -185,10 +197,63 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 			assert.Contains(t, refusal.Message, "Reload this page")
 		})
 	}
+	t.Run("previous page cannot change an architecture repair", func(t *testing.T) {
+		// The same generated routes and valid bodies also cover role policy.
+		// A current page reaches each operation, where this proposal has no
+		// eligible repair. The older page reaches none of the operations.
+		teamActivity := func() (launches, posts int) {
+			fakes.core.mu.Lock()
+			launches = len(fakes.core.runs)
+			fakes.core.mu.Unlock()
+			fakes.chorus.mu.Lock()
+			posts = len(fakes.chorus.posts)
+			fakes.chorus.mu.Unlock()
+			return launches, posts
+		}
+		launches, posts := teamActivity()
+		staleRoutes := 0
+		for _, request := range requests {
+			if request.method != http.MethodPost || !strings.Contains(request.operation, "architecture_repair") {
+				continue
+			}
+			staleRoutes++
+			t.Run(request.operation, func(t *testing.T) {
+				target := state.Origin() + request.path
+				before := ownerOperations.Load()
+				stale, err := http.NewRequestWithContext(t.Context(), request.method, target,
+					strings.NewReader(request.body))
+				require.NoError(t, err)
+				stale.Header.Set("Authorization", "Bearer "+session.Session)
+				stale.Header.Set("Content-Type", "application/json")
+				stale.Header.Set("Origin", state.Origin())
+				stale.Header.Set("Sec-Fetch-Site", "same-origin")
+				stale.Header.Set(controlplane.BrowserBuildHeader, "previous-page")
+				response, err := api.Client().Do(stale)
+				require.NoError(t, err)
+				var refusal goahttp.ErrorResponse
+				require.NoError(t, json.NewDecoder(response.Body).Decode(&refusal))
+				require.NoError(t, response.Body.Close())
+				assert.Equal(t, http.StatusConflict, response.StatusCode)
+				assert.Equal(t, "ui_build_changed", refusal.Name)
+				assert.Contains(t, refusal.Message, "Reload this page")
+				assert.Equal(t, before, ownerOperations.Load(), "the stale write never reaches the operation")
+
+				current := testRequest(t, api.Client(), request.method, target, request.body, session.Session, true)
+				assert.Contains(t, []int{http.StatusUnprocessableEntity, http.StatusNotFound}, current.StatusCode)
+				require.NoError(t, current.Body.Close())
+				assert.Equal(t, before+1, ownerOperations.Load(), "the current page reaches the operation")
+			})
+		}
+		assert.Equal(t, 3, staleRoutes)
+		afterLaunches, afterPosts := teamActivity()
+		assert.Equal(t, launches, afterLaunches, "no Architect terminal launched")
+		assert.Equal(t, posts, afterPosts, "no Architect notice was posted")
+	})
 	unchanged := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, "", session.Session, true)
 	require.Equal(t, http.StatusOK, unchanged.StatusCode)
 	stillProposedRaw, err := io.ReadAll(unchanged.Body)
 	require.NoError(t, err)
+	assert.JSONEq(t, string(beforeStaleWrites), string(stillProposedRaw), "stale writes preserve the saved proposal")
 	require.NoError(t, unchanged.Body.Close())
 	stillProposed, err := genhighbay.DecodeChangeCard(stillProposedRaw)
 	require.NoError(t, err)
@@ -284,6 +349,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	nonTools := []string{
 		"get_design_overview", "get_architecture_overview",
 		"get_studio_source_index", "get_repository_document", "get_revision_repository_document",
+		"list_proposal_import_files", "get_proposal_import_file",
 		"list_proposal_command_files", "get_proposal_command_file",
 	}
 
@@ -410,7 +476,6 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				}
 				assert.Len(t, state.Record.Agents, 4, "management refusals preserve roster")
 			}
-			requests := policyHTTPRequests(card, string(raw), string(confirmRaw))
 			covered := make(map[string]bool, len(requests))
 			for _, request := range requests {
 				covered[goacodegen.Goify(request.operation, true)] = true
@@ -778,6 +843,9 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"start_saved_repository_brief", http.MethodPost, "/workspace/adoption/briefs/change-1/start", fmt.Sprintf(`{"progress":"start","commit":%q,"service":{"type":"new_service","value":{}}}`, commit)},
 		{"continue_repository_design", http.MethodPost, "/workspace/adoption/changes/change-1/continue", fmt.Sprintf(`{"commit":%q}`, commit)},
 		{"start_repository_migration", http.MethodPost, "/workspace/adoption/migrations", fmt.Sprintf(`{"submission_key":"056b336d-1e0f-41ad-bb39-093d3cbe960d","commit":%q,"branch":"main"}`, commit)},
+		{"start_architecture_repair", http.MethodPost, genhighbayclient.StartArchitectureRepairHighbayPath(card.ChangeID), fmt.Sprintf(`{"repair_change_id":"repair-1","request_revision":%q,"expected_commit":%q}`, card.RequestRevision, commit)},
+		{"abandon_architecture_repair", http.MethodPost, genhighbayclient.AbandonArchitectureRepairHighbayPath(card.ChangeID), fmt.Sprintf(`{"request_revision":%q,"repair_change_id":"repair-1"}`, card.RequestRevision)},
+		{"continue_after_architecture_repair", http.MethodPost, genhighbayclient.ContinueAfterArchitectureRepairHighbayPath(card.ChangeID), fmt.Sprintf(`{"request_revision":%q,"repair_change_id":"repair-1","branch":"main","commit":%q,"continuation_version":"saved-action"}`, card.RequestRevision, commit)},
 		{"stop_repository_migration", http.MethodDelete, "/workspace/adoption/migrations/change-1", ""},
 		{"resume_repository_migration", http.MethodPost, "/workspace/adoption/migrations/change-1/resume", ""},
 		{"start_test_repair", http.MethodPost, "/workspace/adoption/repairs", fmt.Sprintf(`{"commit":%q}`, commit)},
@@ -805,6 +873,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 			fmt.Sprintf(`{"request_revision":%q}`, revision)},
 		{"get_repository_document", "GET", "/studio/repository-document?commit=" + commit + "&path=README.md", ""},
 		{"get_revision_repository_document", "GET", "/changes/change/studio/repository-document?request_revision=" + revision + "&expected_commit=" + commit + "&path=README.md", ""},
+		{"list_proposal_import_files", "GET", "/changes/change/studio/proposal-imports/files?request_revision=" + revision + "&expected_commit=" + commit, ""},
+		{"get_proposal_import_file", "GET", "/changes/change/studio/proposal-imports/file?request_revision=" + revision + "&expected_commit=" + commit + "&path=services/shop/worker.go", ""},
 		{"list_proposal_command_files", http.MethodGet, "/changes/change/revisions/" + revision + "/command-files?service_key=shop", ""},
 		{"get_proposal_command_file", http.MethodGet, "/changes/change/revisions/" + revision + "/command-file?service_key=shop&path=cmd/shop/run.go", ""},
 		{"get_studio_source_index", "POST", "/studio/source-index", fmt.Sprintf(`{"target":{"type":"head_commit","value":%q}}`, commit)},
@@ -820,6 +890,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"restore_design_revision", "POST", "/changes/change/design-updates/restore", fmt.Sprintf(`{"base_revision":%q,"target_revision":"prior","idempotency_key":"restore"}`, revision)},
 		{"take_design_update", "POST", "/changes/change/design-updates/take", ""},
 		{"refresh_design_update", "POST", "/changes/change/design-updates/update-1/refresh", fmt.Sprintf(`{"request_revision":%q}`, revision)},
+		{"refresh_drawing_review", "POST", "/changes/change/drawing-review/refresh", ""},
 		{"report_design_update_attention", "POST", "/changes/change/design-updates/update-1/attention", fmt.Sprintf(`{"request_revision":%q,"attention":{"kind":"cannot_apply","reason":"refused-value"}}`, revision)},
 		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"review_id":"review_aaaaaaaaaaaaaaaaaaaaaaaaaa","findings":[],"rechecks":[]}`, revision)},
 		{"record_dissent_response", "POST", "/changes/change/design-review/finding_1/response", fmt.Sprintf(`{"request_revision":%q,"reason":"The design meets the brief."}`, revision)},

@@ -1,14 +1,16 @@
 // This file verifies that the runnable 3-service examples/incidents showcase
 // and its independent examples/incidents/eval suite satisfy the 4-layer System
-// Studio compiler, importguard, StoryTests, and EvaluateSuite contracts.
+// Studio compiler, authored drawings, importguard, StoryTests, and EvaluateSuite contracts.
 package designeval
 
 import (
+	"encoding/json"
 	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"goa.design/model/mdl"
 
 	"github.com/goadesign/highbay/internal/importguard"
 )
@@ -29,6 +31,15 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, OutcomeSucceeded, sysEval.Outcome)
 	assert.Empty(t, sysEval.Diagnostics)
+	serviceKeys := make([]string, 0, len(sysEval.ServiceContracts))
+	for _, service := range sysEval.ServiceContracts {
+		serviceKeys = append(serviceKeys, service.ServiceKey)
+	}
+	drawings, err := AuthoredArchitectureOf(sysEval, serviceKeys)
+	require.NoError(t, err)
+	require.NotNil(t, drawings, "the example declares an authored Model")
+	assert.True(t, drawings.CoversSystemContext(), "show the system and its outside connections: %+v", drawings)
+	assert.True(t, drawings.CoversServices(), "show all services and their connections: %+v", drawings)
 
 	invBytes, err := ReadRegularFile(sysRoot, importguard.InventoryPath, 1<<20)
 	require.NoError(t, err)
@@ -48,6 +59,11 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	}
 	modelBytes, err := ReadRegularFile(sysRoot, "diagram/design.json", 4<<20)
 	require.NoError(t, err)
+	var publishedModel mdl.Design
+	require.NoError(t, json.Unmarshal(modelBytes, &publishedModel))
+	authoredModel, err := readAuthoredModel(sysEval)
+	require.NoError(t, err)
+	assert.Equal(t, authoredModel, &publishedModel, "the shipped drawing matches the authored Model")
 	closureFiles["diagram/design.json"] = string(modelBytes)
 	base := ContractFilesClosure{
 		Files:      closureFiles,

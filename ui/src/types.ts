@@ -115,10 +115,34 @@ export interface ApproveServiceStartupRequestBody {
   version: string;
 }
 
+export interface ArchitectureCoverage {
+  services: "present" | "missing" | "unavailable";
+  system_context: "present" | "missing" | "unavailable";
+}
+
 export interface ArchitectureElementRef {
   change_id?: string;
   element_id: string;
   element_name: string;
+}
+
+export interface ArchitectureRepairChange {
+  change_id: string;
+}
+
+export interface ArchitectureRepairLanding {
+  branch: string;
+  change_id: string;
+  commit: string;
+  continuation_version: string;
+  landed_commit: string;
+}
+
+export type ArchitectureRepairNeedsFinishedFlow = Record<string, never>;
+
+export interface ArchitectureRepairReference {
+  repair_change_id: string;
+  request_revision: string;
 }
 
 export type AttachRoleTerminalStreamingBody = TerminalClientFrame;
@@ -459,6 +483,7 @@ export interface ConfirmIntentPayload {
   answers: Record<string, string>;
   change_id: string;
   examples: AcceptanceExample[];
+  keep_architecture?: KeepProposalArchitecture;
   request_revision: string;
   waive_review_id?: string;
   waive_skeptic?: boolean;
@@ -468,6 +493,14 @@ export interface ConfirmedAnswer {
   answer: string;
   id: string;
   question: string;
+}
+
+export interface ContinueAfterArchitectureRepairRequestBody {
+  branch: string;
+  commit: string;
+  continuation_version: string;
+  repair_change_id: string;
+  request_revision: string;
 }
 
 export interface ConversationActivity {
@@ -596,6 +629,29 @@ export interface DraftAmbiguityAnswers {
   answers: Record<string, string>;
   change_id: string;
   request_revision: string;
+}
+
+export interface DrawingReviewContinuation {
+  branch: string;
+  change_id: string;
+  commit: string;
+  continuation_version: string;
+}
+
+export interface DrawingReviewFeatureRefresh {
+  branch: string;
+  change_id: string;
+  commit: string;
+  continuation_version: string;
+  notice: "none" | "retry" | "continue";
+}
+
+export interface DrawingReviewPrerequisiteBlocker {
+  reason: "operator_evaluator" | "test_layout" | "invalid_inventory" | "missing_service_command" | "generation_version" | "prerequisites_unavailable";
+}
+
+export interface DrawingReviewStartingCommit {
+  starting_commit: string;
 }
 
 export interface EarlierAnswerReview {
@@ -743,6 +799,12 @@ export interface IgnoredCollisionPage {
   total: number;
 }
 
+export type ImportComparisonUnavailable = Record<string, never>;
+
+export interface InheritedImportCount {
+  occurrences: number;
+}
+
 export interface InstalledAgentExecutable {
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   program: string;
@@ -772,6 +834,8 @@ export interface InstalledAgentOption {
   yolo_effect?: string;
   yolo_supported: boolean;
 }
+
+export type KeepProposalArchitecture = Record<string, never>;
 
 export interface LegacyCleanup {
   approval: ({ "type": "available"; "value": RepairApprovalAvailable } | { "type": "unavailable"; "value": RepairApprovalUnavailable });
@@ -915,6 +979,8 @@ export type NoRecipient = Record<string, never>;
 
 export type NoRepositoryFindingFiles = Record<string, never>;
 
+export type NoSeparateArchitectureRepair = Record<string, never>;
+
 export type NotComparedCommits = Record<string, never>;
 
 export interface ObservedRepositoryCheck {
@@ -925,6 +991,18 @@ export interface ObservedRepositoryCheck {
 export interface OpenDesignDocumentRequestBody {
   path: string;
   request_revision: string;
+}
+
+export interface OpenDrawingReview {
+  change_id: string;
+  in_open_build: boolean;
+}
+
+export interface OpenDrawingReviewCheckout {
+  branch: string;
+  change_id: string;
+  commit: string;
+  in_open_build: boolean;
 }
 
 export interface OutsideServiceDesignPackages {
@@ -994,6 +1072,15 @@ export interface PromotionApproval {
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
 }
 
+export interface ProposalArchitecture {
+  inherited_imports: ({ "type": "checked"; "value": InheritedImportCount } | { "type": "unavailable"; "value": ImportComparisonUnavailable });
+  original: ArchitectureCoverage;
+  proposed: ArchitectureCoverage;
+  separate_repair: ({ "type": "unavailable"; "value": NoSeparateArchitectureRepair } | { "type": "needs_finished_flow"; "value": ArchitectureRepairNeedsFinishedFlow } | { "type": "starting_checkout_changed"; "value": DrawingReviewStartingCommit } | { "type": "blocked"; "value": DrawingReviewPrerequisiteBlocker } | { "type": "available"; "value": SeparateArchitectureRepairAvailable } | { "type": "waiting"; "value": OpenDrawingReview } | { "type": "checkout_changed"; "value": OpenDrawingReviewCheckout } | { "type": "merge_pending"; "value": ArchitectureRepairChange } | { "type": "landing_unavailable"; "value": ArchitectureRepairChange } | { "type": "checkout_required"; "value": ArchitectureRepairChange } | { "type": "ready_to_continue"; "value": ArchitectureRepairLanding } | { "type": "external_merge"; "value": DrawingReviewContinuation } | { "type": "new_checkout"; "value": DrawingReviewContinuation } | { "type": "revising_feature"; "value": DrawingReviewFeatureRefresh });
+  services_view_keys: string[];
+  system_context_view_keys: string[];
+}
+
 export interface ProposalCommandFiles {
   commit: string;
   next_cursor?: string;
@@ -1003,6 +1090,18 @@ export interface ProposalCommandFiles {
 export interface ProposalDeferral {
   agreement_ready: boolean;
   question_keys: string[];
+}
+
+export interface ProposalImportFile {
+  content: ({ "type": "source"; "value": CheckedSource } | { "type": "omitted"; "value": "non_text" | "too_large" });
+  findings: ServiceImportFinding[];
+  path: string;
+}
+
+export interface ProposalImportFiles {
+  files: ServiceImportPath[];
+  offset: number;
+  total: number;
 }
 
 export interface ProposedRevision {
@@ -1371,6 +1470,11 @@ export interface SendTeamMessagePayload {
   to: "team" | "guide" | "skeptic" | "builder" | "test_writer";
 }
 
+export interface SeparateArchitectureRepairAvailable {
+  prerequisites: ("import_inventory" | "test_suite")[];
+  repair_change_id: string;
+}
+
 export interface ServerError {
   fault: boolean;
   id: string;
@@ -1541,6 +1645,12 @@ export interface SkepticRecheck {
   reviewed_revision: string;
 }
 
+export interface StartArchitectureRepairRequestBody {
+  expected_commit: string;
+  repair_change_id: string;
+  request_revision: string;
+}
+
 export interface StartRepositoryBriefRequestBody {
   architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
@@ -1653,7 +1763,7 @@ export interface StorySummary {
 }
 
 export interface StudioAgreementBlocker {
-  kind: "pending_design_updates" | "evaluation_not_run" | "evaluation_running" | "evaluation_failed" | "diagnostic" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "defect" | "skeptic_running";
+  kind: "pending_design_updates" | "evaluation_not_run" | "evaluation_running" | "evaluation_failed" | "architecture_evidence" | "architecture_choice" | "architecture_repair" | "diagnostic" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "defect" | "skeptic_running";
   message: string;
   target_key?: string;
 }
@@ -2004,6 +2114,7 @@ export interface StudioSnapshot {
   layout_json: string;
   model_json: string;
   new_service_code: ServicePlacement[];
+  proposal_architecture?: ProposalArchitecture;
   proposal_flow_keys: string[];
   proposal_view_key?: string;
   pulse_pools: StudioPulsePool[];
@@ -2666,6 +2777,7 @@ export interface WorkspaceChange {
   delivery?: BriefDelivery;
   request_revision?: string;
   review_recovery?: ReviewRecovery;
+  separate_repair?: ({ "type": "unavailable"; "value": NoSeparateArchitectureRepair } | { "type": "needs_finished_flow"; "value": ArchitectureRepairNeedsFinishedFlow } | { "type": "starting_checkout_changed"; "value": DrawingReviewStartingCommit } | { "type": "blocked"; "value": DrawingReviewPrerequisiteBlocker } | { "type": "available"; "value": SeparateArchitectureRepairAvailable } | { "type": "waiting"; "value": OpenDrawingReview } | { "type": "checkout_changed"; "value": OpenDrawingReviewCheckout } | { "type": "merge_pending"; "value": ArchitectureRepairChange } | { "type": "landing_unavailable"; "value": ArchitectureRepairChange } | { "type": "checkout_required"; "value": ArchitectureRepairChange } | { "type": "ready_to_continue"; "value": ArchitectureRepairLanding } | { "type": "external_merge"; "value": DrawingReviewContinuation } | { "type": "new_checkout"; "value": DrawingReviewContinuation } | { "type": "revising_feature"; "value": DrawingReviewFeatureRefresh });
   state: "brief_saved" | "reading" | "recheck" | "proposal";
   summary: string;
 }
@@ -3104,6 +3216,26 @@ export interface GetProposalCommandFileRequest {
   "request_revision": string;
 }
 
+export type StartArchitectureRepairRequest = StartArchitectureRepairRequestBody & { "change_id": string };
+
+export type AbandonArchitectureRepairRequest = ArchitectureRepairReference & { "change_id": string };
+
+export type ContinueAfterArchitectureRepairRequest = ContinueAfterArchitectureRepairRequestBody & { "change_id": string };
+
+export interface ListProposalImportFilesRequest {
+  "request_revision": string;
+  "expected_commit": string;
+  "offset"?: number;
+  "change_id": string;
+}
+
+export interface GetProposalImportFileRequest {
+  "request_revision": string;
+  "expected_commit": string;
+  "path": string;
+  "change_id": string;
+}
+
 export type ExportAgreedDesignViewRequest = ExportAgreedDesignViewRequestBody;
 
 export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
@@ -3267,6 +3399,11 @@ export interface Operations {
   get_revision_repository_document: { request: GetRevisionRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
   list_proposal_command_files: { request: ListProposalCommandFilesRequest; result: ProposalCommandFiles; failure: ServerError };
   get_proposal_command_file: { request: GetProposalCommandFileRequest; result: CheckedFileSource; failure: ServerError };
+  start_architecture_repair: { request: StartArchitectureRepairRequest; result: ArchitectureRepairChange; failure: ServerError };
+  abandon_architecture_repair: { request: AbandonArchitectureRepairRequest; result: undefined; failure: ServerError };
+  continue_after_architecture_repair: { request: ContinueAfterArchitectureRepairRequest; result: undefined; failure: ServerError };
+  list_proposal_import_files: { request: ListProposalImportFilesRequest; result: ProposalImportFiles; failure: ServerError };
+  get_proposal_import_file: { request: GetProposalImportFileRequest; result: ProposalImportFile; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
@@ -3859,6 +3996,41 @@ function encodeGetProposalCommandFile(request: GetProposalCommandFileRequest): E
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/command-file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
+function encodeStartArchitectureRepair(request: StartArchitectureRepairRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/architecture-repair", body: JSON.stringify(payload) };
+}
+
+function encodeAbandonArchitectureRepair(request: AbandonArchitectureRepairRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/architecture-repair/abandon", body: JSON.stringify(payload) };
+}
+
+function encodeContinueAfterArchitectureRepair(request: ContinueAfterArchitectureRepairRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/architecture-repair/continue", body: JSON.stringify(payload) };
+}
+
+function encodeListProposalImportFiles(request: ListProposalImportFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("request_revision", String(request.request_revision));
+  query.set("expected_commit", String(request.expected_commit));
+  if (request.offset !== undefined) {
+    query.set("offset", String(request.offset));
+  }
+  const search = query.toString();
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/studio/proposal-imports/files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetProposalImportFile(request: GetProposalImportFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("request_revision", String(request.request_revision));
+  query.set("expected_commit", String(request.expected_commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/studio/proposal-imports/file" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
 function encodeExportAgreedDesignView(request: ExportAgreedDesignViewRequest): EncodedRequest {
   return { path: "/studio/diagram/export", body: JSON.stringify(request) };
 }
@@ -4382,6 +4554,26 @@ function decodeGetProposalCommandFileFailure(_status: number, value: unknown): v
   return isServerError(value);
 }
 
+function decodeStartArchitectureRepairFailure(_status: number, value: unknown): value is Operations["start_architecture_repair"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeAbandonArchitectureRepairFailure(_status: number, value: unknown): value is Operations["abandon_architecture_repair"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeContinueAfterArchitectureRepairFailure(_status: number, value: unknown): value is Operations["continue_after_architecture_repair"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeListProposalImportFilesFailure(_status: number, value: unknown): value is Operations["list_proposal_import_files"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetProposalImportFileFailure(_status: number, value: unknown): value is Operations["get_proposal_import_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeExportAgreedDesignViewFailure(_status: number, value: unknown): value is Operations["export_agreed_design_view"]["failure"] {
   return isServerError(value);
 }
@@ -4587,6 +4779,11 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_revision_repository_document: { method: "GET", success: 200, encode: encodeGetRevisionRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRevisionRepositoryDocumentFailure },
   list_proposal_command_files: { method: "GET", success: 200, encode: encodeListProposalCommandFiles, decode: isProposalCommandFiles, decodeFailure: decodeListProposalCommandFilesFailure },
   get_proposal_command_file: { method: "GET", success: 200, encode: encodeGetProposalCommandFile, decode: isCheckedFileSource, decodeFailure: decodeGetProposalCommandFileFailure },
+  start_architecture_repair: { method: "POST", success: 202, encode: encodeStartArchitectureRepair, decode: isArchitectureRepairChange, decodeFailure: decodeStartArchitectureRepairFailure },
+  abandon_architecture_repair: { method: "POST", success: 204, encode: encodeAbandonArchitectureRepair, decode: isNoContent, decodeFailure: decodeAbandonArchitectureRepairFailure },
+  continue_after_architecture_repair: { method: "POST", success: 204, encode: encodeContinueAfterArchitectureRepair, decode: isNoContent, decodeFailure: decodeContinueAfterArchitectureRepairFailure },
+  list_proposal_import_files: { method: "GET", success: 200, encode: encodeListProposalImportFiles, decode: isProposalImportFiles, decodeFailure: decodeListProposalImportFilesFailure },
+  get_proposal_import_file: { method: "GET", success: 200, encode: encodeGetProposalImportFile, decode: isProposalImportFile, decodeFailure: decodeGetProposalImportFileFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
@@ -5235,6 +5432,32 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ArchitectureCoverage": {
+    "type": "object",
+    "required": [
+      "system_context",
+      "services"
+    ],
+    "properties": {
+      "services": {
+        "type": "string",
+        "enum": [
+          "present",
+          "missing",
+          "unavailable"
+        ]
+      },
+      "system_context": {
+        "type": "string",
+        "enum": [
+          "present",
+          "missing",
+          "unavailable"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "ArchitectureElementRef": {
     "type": "object",
     "required": [
@@ -5249,6 +5472,66 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "element_name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ArchitectureRepairChange": {
+    "type": "object",
+    "required": [
+      "change_id"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ArchitectureRepairLanding": {
+    "type": "object",
+    "required": [
+      "landed_commit",
+      "continuation_version",
+      "branch",
+      "commit",
+      "change_id"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "continuation_version": {
+        "type": "string"
+      },
+      "landed_commit": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ArchitectureRepairNeedsFinishedFlow": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "ArchitectureRepairReference": {
+    "type": "object",
+    "required": [
+      "repair_change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "repair_change_id": {
+        "type": "string"
+      },
+      "request_revision": {
         "type": "string"
       }
     },
@@ -7513,6 +7796,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/AcceptanceExample"
         }
       },
+      "keep_architecture": {
+        "$ref": "#/$defs/KeepProposalArchitecture"
+      },
       "request_revision": {
         "type": "string"
       },
@@ -7540,6 +7826,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "question": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ContinueAfterArchitectureRepairRequestBody": {
+    "type": "object",
+    "required": [
+      "branch",
+      "commit",
+      "continuation_version",
+      "repair_change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "continuation_version": {
+        "type": "string"
+      },
+      "repair_change_id": {
+        "type": "string"
+      },
+      "request_revision": {
         "type": "string"
       }
     },
@@ -8982,6 +9296,95 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DrawingReviewContinuation": {
+    "type": "object",
+    "required": [
+      "continuation_version",
+      "branch",
+      "commit",
+      "change_id"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "continuation_version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DrawingReviewFeatureRefresh": {
+    "type": "object",
+    "required": [
+      "notice",
+      "continuation_version",
+      "branch",
+      "commit",
+      "change_id"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "continuation_version": {
+        "type": "string"
+      },
+      "notice": {
+        "type": "string",
+        "enum": [
+          "none",
+          "retry",
+          "continue"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DrawingReviewPrerequisiteBlocker": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "operator_evaluator",
+          "test_layout",
+          "invalid_inventory",
+          "missing_service_command",
+          "generation_version",
+          "prerequisites_unavailable"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DrawingReviewStartingCommit": {
+    "type": "object",
+    "required": [
+      "starting_commit"
+    ],
+    "properties": {
+      "starting_commit": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "EarlierAnswerReview": {
     "type": "object",
     "required": [
@@ -9716,6 +10119,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ImportComparisonUnavailable": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "InheritedImportCount": {
+    "type": "object",
+    "required": [
+      "occurrences"
+    ],
+    "properties": {
+      "occurrences": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "InstalledAgentExecutable": {
     "type": "object",
     "required": [
@@ -9855,6 +10275,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "boolean"
       }
     },
+    "additionalProperties": false
+  },
+  "KeepProposalArchitecture": {
+    "type": "object",
     "additionalProperties": false
   },
   "LegacyCleanup": {
@@ -10653,6 +11077,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "NoSeparateArchitectureRepair": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "NotComparedCommits": {
     "type": "object",
     "additionalProperties": false
@@ -10689,6 +11117,46 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "OpenDrawingReview": {
+    "type": "object",
+    "required": [
+      "in_open_build",
+      "change_id"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "in_open_build": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "OpenDrawingReviewCheckout": {
+    "type": "object",
+    "required": [
+      "in_open_build",
+      "branch",
+      "commit",
+      "change_id"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "in_open_build": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -11020,6 +11488,352 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ProposalArchitecture": {
+    "type": "object",
+    "required": [
+      "original",
+      "proposed",
+      "system_context_view_keys",
+      "services_view_keys",
+      "inherited_imports",
+      "separate_repair"
+    ],
+    "properties": {
+      "inherited_imports": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checked"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/InheritedImportCount"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ImportComparisonUnavailable"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "original": {
+        "$ref": "#/$defs/ArchitectureCoverage"
+      },
+      "proposed": {
+        "$ref": "#/$defs/ArchitectureCoverage"
+      },
+      "separate_repair": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NoSeparateArchitectureRepair"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "needs_finished_flow"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairNeedsFinishedFlow"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "starting_checkout_changed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewStartingCommit"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewPrerequisiteBlocker"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "available"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/SeparateArchitectureRepairAvailable"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/OpenDrawingReview"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checkout_changed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/OpenDrawingReviewCheckout"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "merge_pending"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "landing_unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checkout_required"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ready_to_continue"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairLanding"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "external_merge"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_checkout"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "revising_feature"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewFeatureRefresh"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "services_view_keys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "system_context_view_keys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
   "ProposalCommandFiles": {
     "type": "object",
     "required": [
@@ -11057,6 +11871,98 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      }
+    },
+    "additionalProperties": false
+  },
+  "ProposalImportFile": {
+    "type": "object",
+    "required": [
+      "path",
+      "findings",
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "source"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/CheckedSource"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportFinding"
+        }
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ProposalImportFiles": {
+    "type": "object",
+    "required": [
+      "files",
+      "offset",
+      "total"
+    ],
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportPath"
+        }
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false
@@ -13303,6 +14209,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SeparateArchitectureRepairAvailable": {
+    "type": "object",
+    "required": [
+      "repair_change_id",
+      "prerequisites"
+    ],
+    "properties": {
+      "prerequisites": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "import_inventory",
+            "test_suite"
+          ]
+        }
+      },
+      "repair_change_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ServerError": {
     "type": "object",
     "required": [
@@ -14227,6 +15156,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StartArchitectureRepairRequestBody": {
+    "type": "object",
+    "required": [
+      "repair_change_id",
+      "request_revision",
+      "expected_commit"
+    ],
+    "properties": {
+      "expected_commit": {
+        "type": "string"
+      },
+      "repair_change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "StartRepositoryBriefRequestBody": {
     "type": "object",
     "required": [
@@ -14953,6 +15902,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "evaluation_not_run",
           "evaluation_running",
           "evaluation_failed",
+          "architecture_evidence",
+          "architecture_choice",
+          "architecture_repair",
           "diagnostic",
           "missing_specification",
           "missing_flow_or_example",
@@ -16427,6 +17379,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/ServicePlacement"
         }
+      },
+      "proposal_architecture": {
+        "$ref": "#/$defs/ProposalArchitecture"
       },
       "proposal_flow_keys": {
         "type": "array",
@@ -20924,6 +21879,277 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "review_recovery": {
         "$ref": "#/$defs/ReviewRecovery"
       },
+      "separate_repair": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NoSeparateArchitectureRepair"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "needs_finished_flow"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairNeedsFinishedFlow"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "starting_checkout_changed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewStartingCommit"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewPrerequisiteBlocker"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "available"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/SeparateArchitectureRepairAvailable"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/OpenDrawingReview"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checkout_changed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/OpenDrawingReviewCheckout"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "merge_pending"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "landing_unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checkout_required"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ready_to_continue"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairLanding"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "external_merge"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_checkout"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "revising_feature"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewFeatureRefresh"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "state": {
         "type": "string",
         "enum": [
@@ -21414,6 +22640,11 @@ export function isApplyUpdateResult(value: unknown): value is ApplyUpdateResult 
   return matchesSchema(value, { $ref: "#/$defs/ApplyUpdateResult" });
 }
 
+// isArchitectureRepairChange validates a parsed answer against the generated ArchitectureRepairChange schema.
+export function isArchitectureRepairChange(value: unknown): value is ArchitectureRepairChange {
+  return matchesSchema(value, { $ref: "#/$defs/ArchitectureRepairChange" });
+}
+
 // isBaselineCheck validates a parsed answer against the generated BaselineCheck schema.
 export function isBaselineCheck(value: unknown): value is BaselineCheck {
   return matchesSchema(value, { $ref: "#/$defs/BaselineCheck" });
@@ -21572,6 +22803,16 @@ export function isModelConnection(value: unknown): value is ModelConnection {
 // isProposalCommandFiles validates a parsed answer against the generated ProposalCommandFiles schema.
 export function isProposalCommandFiles(value: unknown): value is ProposalCommandFiles {
   return matchesSchema(value, { $ref: "#/$defs/ProposalCommandFiles" });
+}
+
+// isProposalImportFile validates a parsed answer against the generated ProposalImportFile schema.
+export function isProposalImportFile(value: unknown): value is ProposalImportFile {
+  return matchesSchema(value, { $ref: "#/$defs/ProposalImportFile" });
+}
+
+// isProposalImportFiles validates a parsed answer against the generated ProposalImportFiles schema.
+export function isProposalImportFiles(value: unknown): value is ProposalImportFiles {
+  return matchesSchema(value, { $ref: "#/$defs/ProposalImportFiles" });
 }
 
 // isRepairDiffPage validates a parsed answer against the generated RepairDiffPage schema.
