@@ -115,7 +115,8 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				assert.NotEmpty(t, failure.CheckedAt)
 				assert.NotContains(t, failure.Reason, "private setup failure")
 				assert.NotContains(t, failure.Reason, "Code generation failed", "no generator failed")
-				assert.Equal(t, "Build this change again on the views page.", failure.Step)
+				assert.Equal(t, "The Tester has no assignment yet. Highbay tries to prepare the tests again "+
+					"when the build switches to a newer agreed design.", failure.Step)
 			case "report before delivery":
 				assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, outcome.Work.Kind())
 				assert.True(t, saved.TestWriter.Read)
@@ -168,9 +169,12 @@ func TestStartBuildPreparationFailureKeepsALaterTesterReport(t *testing.T) {
 // could not be written says so, with the cause and a step that clears it; a
 // failure no case names gives no private text, and its cause is on the read's
 // span. Each reason holds no absolute path and each step fits the contract.
+// Every step but an unconfirmed stop's puts any repair first and then says
+// when Highbay tries to prepare the tests again.
 func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 	t.Parallel()
-	const buildAgain = "Build this change again on the views page."
+	const prepareAgain = "The Tester has no assignment yet. Highbay tries to prepare the tests again " +
+		"when the build switches to a newer agreed design."
 	const stopStep = "Read the server trace for the failed operation and the files Highbay kept."
 	stop := &procgroup.StopError{PGID: 4242, Err: errors.New("process group 4242 remains")}
 	kept := errors.New("the scratch folder /private/kept-preparation is still in use")
@@ -192,7 +196,7 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 				testwriter.ErrWriteGenerated),
 			wantReason: []string{"could not write them into the test writer's working copy", "create staging directory", "no space left on device"},
 			notReason:  []string{"Code generation failed", "/Users/someone"},
-			wantStep:   stepWriteCopy + ", then build this change again on the views page.",
+			wantStep:   stepWriteCopy + ". " + prepareAgain,
 		},
 		{
 			name: "the dependencies cannot be downloaded where Highbay runs",
@@ -200,21 +204,28 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 				testwriter.ErrDependencies, strings.Repeat("b", 40)),
 			wantReason: []string{"could not prepare the required tests", "dependencies could not be downloaded where Highbay runs", "commit " + strings.Repeat("b", 40)},
 			notReason:  []string{"Code generation failed"},
-			wantStep:   stepDependencies + ", then build this change again on the views page.",
+			wantStep:   stepDependencies + ". " + prepareAgain,
 		},
 		{
 			name:       "the generator fails before it reaches the module",
 			prepareErr: fmt.Errorf("%w: create design evaluator workspace: mkdir /private/var/highbay: permission denied", testwriter.ErrGeneration),
 			wantReason: []string{"Code generation failed while starting the design compiler."},
 			notReason:  []string{"/private/var"},
-			wantStep:   buildAgain,
+			wantStep:   prepareAgain,
 		},
 		{
 			name:       "a failure no case names",
 			prepareErr: errors.New("private setup failure in /Users/someone/shop"),
 			wantReason: []string{"could not prepare the required tests", "server trace of the test writer's assignment read"},
 			notReason:  []string{"Code generation failed", "private setup failure", "/Users/someone"},
-			wantStep:   buildAgain,
+			wantStep:   prepareAgain,
+		},
+		{
+			name:       "the server stops during preparation",
+			prepareErr: context.Canceled,
+			cancelWork: true,
+			wantReason: []string{"The server stopped before the required tests could be prepared."},
+			wantStep:   prepareAgain,
 		},
 		{
 			name:       "generation's unconfirmed stop takes precedence over cleanup",

@@ -320,30 +320,37 @@ func confirmedAnswers(card *genhighbay.ChangeCard) []*genhighbay.ConfirmedAnswer
 // the download where its output can be read), the generator (worded by
 // designeval.GenerationDiagnostic, which names its phase), or writing the
 // generated folder, whose cause is quoted without absolute paths and whose
-// step names what to repair before building again.
+// step names what to repair first.
 // Any other failure has no text safe to show: its reason points at the server
 // trace of the test writer's assignment read, which records the cause.
+// Every step but the unconfirmed stop's ends with prepareAgain.
 func preparationFailure(ctx context.Context, err error) (reason, step string) {
 	if reason, stopped := stopUnconfirmed(err, "build setup"); stopped {
 		return reason, "Read the server trace for the failed operation and the files Highbay kept."
 	}
-	const buildAgain = "Build this change again on the views page."
+	// prepareAgain says when Highbay tries the preparation again. A read
+	// prepares only a new assignment, which the build's switch to a newer
+	// agreed design gives the Tester; the cause may still persist then. Other
+	// new targets do too, but each changes the build's requests, so the step
+	// does not offer them as a retry.
+	const prepareAgain = "The Tester has no assignment yet. Highbay tries to prepare the tests again " +
+		"when the build switches to a newer agreed design."
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return "The time limit for reading the test writer's assignment ended before the required tests could be prepared.", buildAgain
+		return "The time limit for reading the test writer's assignment ended before the required tests could be prepared.", prepareAgain
 	case errors.Is(ctx.Err(), context.Canceled):
-		return "The server stopped before the required tests could be prepared.", buildAgain
+		return "The server stopped before the required tests could be prepared.", prepareAgain
 	case errors.Is(err, testwriter.ErrDependencies):
 		return "Highbay could not prepare the required tests: " + testwriter.WithoutAbsolutePaths(err.Error()),
-			stepDependencies + ", then build this change again on the views page."
+			stepDependencies + ". " + prepareAgain
 	case errors.Is(err, testwriter.ErrGeneration):
-		return designeval.GenerationDiagnostic(err), buildAgain
+		return designeval.GenerationDiagnostic(err), prepareAgain
 	case errors.Is(err, testwriter.ErrWriteGenerated):
 		return "Highbay generated the required tests but could not write them into the test writer's working copy: " +
-			testwriter.WithoutAbsolutePaths(err.Error()), stepWriteCopy + ", then build this change again on the views page."
+			testwriter.WithoutAbsolutePaths(err.Error()), stepWriteCopy + ". " + prepareAgain
 	default:
 		return "Highbay could not prepare the required tests, for a cause outside the test module. " +
-			"The server trace of the test writer's assignment read has the details.", buildAgain
+			"The server trace of the test writer's assignment read has the details.", prepareAgain
 	}
 }
 

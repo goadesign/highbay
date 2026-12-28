@@ -516,7 +516,9 @@ failed: the time limit or a server stop, a download of the module's
 dependencies that fails outside the Tester's changes (decided as for a
 report, below), the generator and its phase, or writing the generated folder
 into the copy. Any other cause has no text safe to show, so its reason points
-at the server's trace. The user's step ends with building the change again.
+at the server's trace. The user's step names any repair first. The Tester
+has no assignment yet, and Highbay tries to prepare the tests again when the
+build switches to a newer agreed design.
 Required tests that a read did not finish writing are written again at the
 Tester's next report.
 
