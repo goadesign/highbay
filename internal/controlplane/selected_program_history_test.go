@@ -312,6 +312,8 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 	require.NoError(t, err)
 	builds.Current.Targets[len(builds.Current.Targets)-1].ProjectCommit = other
 	saveProjectTargetFixture(t, cp, builds)
+	before, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
 	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
 		Agreements: []*genhighbay.BuildAgreement{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}},
 		Base: genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{
@@ -319,6 +321,9 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		}),
 	})
 	assertRefusalSays(t, err, "conflict", "After that build is merged or dropped")
+	after, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "a refused Add saves nothing")
 
 	// A Resume that saves another commit during the comparison needs a new one.
 	record, found, err := cp.cards.load(agreed.ChangeID)
