@@ -6098,10 +6098,10 @@ control while that control is still shown, and as the build's notice once it
 is gone. A message about **Run checks again** names the merge by its requests.
 Without a message, Build says it couldn't confirm whether the action ran,
 until the build shows what happened. Check the build it shows and use the
-action it offers. A press that already took effect is refused if repeated: a
-finished setup refuses another retry with "Setup is already complete for this
-target.", and an open build refuses **Run checks again** with "Finish the
-open build before running these checks again."
+action it offers. For example, a finished setup refuses another retry with
+"Setup is already complete for this target.", and an open build refuses
+**Run checks again** with "Finish the open build before running these checks
+again."
 
 After **Run checks again**, Build follows the build the press started once
 the workspace read shows a build with the merge's agreements in the same
