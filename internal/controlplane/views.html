@@ -131553,19 +131553,20 @@ availability,
 prepareTests,
 recoverFocus
 }) {
-let { next, repair } = preparation, dependencyDownload = repair.kind === "dependency_download", leadReason = dependencyDownload ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: "Highbay couldn\u2019t download the Go dependencies for the acceptance tests." }) : reason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note build-detail-technical", children: reason }), dependencyGuidance = dependencyDownload ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: next.action === "prepare_again" ? "Check network access, Go proxy or private-module settings (such as GOPROXY, GOPRIVATE, .netrc, or go env -w), and the Go version where Highbay runs, then try again." : next.action === "resume_first" ? "Check network access, Go proxy or private-module settings (such as GOPROXY, GOPRIVATE, .netrc, or go env -w), and the Go version where Highbay runs. Resume the build first; once resumed, you can prepare tests again from this row." : "Check network access, Go proxy or private-module settings (such as GOPROXY, GOPRIVATE, .netrc, or go env -w), and the Go version where Highbay runs." }) : null, projectScope = projectName === void 0 || projectName === "" ? "this project" : projectName, workingCopyNote = repair.kind === "working_copy" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { className: "build-detail-note", children: [
-"Make sure the test module in the Tester\u2019s working copy (",
+let { next, repair } = preparation, projectScope = projectName === void 0 || projectName === "" ? "this project" : projectName, repairSummary = repair.kind === "dependency_download" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: "Highbay couldn\u2019t download the Go dependencies for the acceptance tests." }),
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: "Check the network and Go settings on the machine running Highbay." })
+] }) : repair.kind === "working_copy" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { className: "build-detail-note", children: [
+"Highbay couldn\u2019t write the acceptance tests to the Tester\u2019s working copy (",
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: repair.folder }),
 " in ",
 projectScope,
-") can be written and the disk has free space."
-] }) : null, dependencyDetails = dependencyDownload ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(TestDependencyDetails, { projectName, reason, folder: repair.folder, command: repair.command }) : null;
+"). Check write permissions and free disk space."
+] }) : reason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note build-detail-technical", children: reason }), repairDetails = repair.kind === "dependency_download" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(TestDependencyDetails, { projectName, reason, folder: repair.folder, command: repair.command }) : repair.kind === "working_copy" && reason !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(TechnicalDetails, { output: reason }) : null;
 switch (next.action) {
 case "prepare_again":
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
-leadReason,
-dependencyGuidance,
-workingCopyNote,
+repairSummary,
 prepareTests === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 WorkspaceWriteButton,
 {
@@ -131579,24 +131580,22 @@ children: "Prepare tests again"
 }
 ) }),
 prepareTests?.unconfirmed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", role: "status", children: prepareTests.unconfirmed }),
-dependencyDetails
+repairDetails
 ] });
 case "resume_first":
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
-leadReason,
-dependencyGuidance,
-workingCopyNote,
-dependencyDownload ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: "Resume the build first. Once resumed, you can prepare tests again from this row." }),
-dependencyDetails
+repairSummary,
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: "Resume the build first. Once resumed, you can prepare tests again from this row." }),
+repairDetails
 ] });
 case "confirm_stopped":
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
-leadReason,
+repairSummary,
 hasNotice || step === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: step })
 ] });
 case "earlier_version":
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
-leadReason,
+repairSummary,
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { className: "build-detail-note", children: [
 step ?? "An earlier Highbay version saved this failure, so this version cannot prepare the tests again on this build.",
 " ",
@@ -131635,34 +131634,38 @@ return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "techn
 "Technical details"
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { id: detailsID, className: "build-dependency-help", hidden: !open2, children: [
-reason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note build-detail-technical", children: reason }),
+reason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("pre", { className: "adoption-output-pre", tabIndex: 0, children: reason }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { className: "build-detail-note", children: [
-"Optional local download command for ",
+"Highbay\u2019s download keeps only ",
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "PATH" }),
+", ",
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "HOME" }),
+", and Go module settings (such as ",
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "GOPROXY" }),
+" and ",
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "GOPRIVATE" }),
+"), not ",
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "HTTPS_PROXY" }),
+" or your SSH agent, and runs against staged manifests. Check those settings, ",
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "~/.netrc" }),
+", saved Go configuration (via ",
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "go env" }),
+"), and the Go version on the machine running Highbay."
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { className: "build-detail-note", children: [
+"Run in ",
 projectPossessive,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: folder }),
-" folder (this command is not read-only and can rewrite ",
+" folder to see the download error. This may update ",
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "go.mod" }),
-" there):"
+". A download that succeeds in your shell doesn\u2019t prove Highbay\u2019s server environment succeeds."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("pre", { className: "build-command", tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: command }) }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: "secondary", onClick: (event) => void copyCommand(event.currentTarget), children: "Copy command" }),
 copy?.kind === "copied" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "build-detail-note", role: "status", children: "Copied command." }) : null,
 copy?.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "build-detail-note", role: "status", children: "Couldn\u2019t copy command. Try again." }) : null
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { className: "build-detail-note", children: [
-"Highbay\u2019s download keeps only ",
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "PATH" }),
-", ",
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "HOME" }),
-", and Go module settings (not ",
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "HTTPS_PROXY" }),
-" or your SSH agent) and runs against staged manifests, so a local download can succeed while Highbay\u2019s fails. If it succeeds locally, check those Go settings, ",
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: ".netrc" }),
-", or ",
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { children: "go env -w" }),
-" where Highbay runs."
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(

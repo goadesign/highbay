@@ -11,7 +11,7 @@ import {
   type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
-  Button, CopyRecoveryDialog, Icon, LinkButton, RoleAvatar, WorkspaceWriteButton,
+  Button, CopyRecoveryDialog, Icon, LinkButton, RoleAvatar, TechnicalDetails, WorkspaceWriteButton,
   canFocusCopyRecovery, useFocusOnRemoval, writeClipboardText,
 } from "../../ui";
 
@@ -135,10 +135,10 @@ export function BuildTestsDetail({
   </>;
 }
 
-// TestPreparationSection presents what stopped, any manual fix, the in-place
-// retry control when offered, technical details and optional local diagnosis
-// behind a closed disclosure, or pre-v0.5.0 upgrade guidance with zero
-// project-reset or Set aside prompts.
+// TestPreparationSection presents a concise plain-English summary and recovery
+// action above the fold, keeping raw server/OS errors, environment specifics,
+// and optional local commands behind closed Technical details disclosures with
+// zero project-reset or Set aside prompts.
 function TestPreparationSection({
   projectName, preparation, reason, step, hasNotice, paused, hasRecovery, availability, prepareTests, recoverFocus,
 }: {
@@ -154,40 +154,27 @@ function TestPreparationSection({
   recoverFocus: React.RefCallback<HTMLElement>;
 }) {
   const { next, repair } = preparation;
-  const dependencyDownload = repair.kind === "dependency_download";
-  // For dependency_download, lead with a short human reason and what to check
-  // before retrying; keep verbatim server reason (full commit hashes) and the
-  // optional local command tucked inside a closed accessible disclosure.
-  const leadReason = dependencyDownload ? (
+  const projectScope = projectName === undefined || projectName === "" ? "this project" : projectName;
+  const repairSummary = repair.kind === "dependency_download" ? <>
     <p className="build-detail-note">Highbay couldn’t download the Go dependencies for the acceptance tests.</p>
+    <p className="build-detail-note">Check the network and Go settings on the machine running Highbay.</p>
+  </> : repair.kind === "working_copy" ? (
+    <p className="build-detail-note">
+      Highbay couldn’t write the acceptance tests to the Tester’s working copy (<code>{repair.folder}</code> in {projectScope}). Check write permissions and free disk space.
+    </p>
   ) : reason === undefined ? null : (
     <p className="build-detail-note build-detail-technical">{reason}</p>
   );
-  const dependencyGuidance = !dependencyDownload ? null : (
-    <p className="build-detail-note">
-      {next.action === "prepare_again"
-        ? "Check network access, Go proxy or private-module settings (such as GOPROXY, GOPRIVATE, .netrc, or go env -w), and the Go version where Highbay runs, then try again."
-        : next.action === "resume_first"
-          ? "Check network access, Go proxy or private-module settings (such as GOPROXY, GOPRIVATE, .netrc, or go env -w), and the Go version where Highbay runs. Resume the build first; once resumed, you can prepare tests again from this row."
-          : "Check network access, Go proxy or private-module settings (such as GOPROXY, GOPRIVATE, .netrc, or go env -w), and the Go version where Highbay runs."}
-    </p>
-  );
-  const projectScope = projectName === undefined || projectName === "" ? "this project" : projectName;
-  const workingCopyNote = repair.kind === "working_copy" ? (
-    <p className="build-detail-note">
-      Make sure the test module in the Tester’s working copy (<code>{repair.folder}</code> in {projectScope}) can be written and the disk has free space.
-    </p>
-  ) : null;
-  const dependencyDetails = dependencyDownload ? (
+  const repairDetails = repair.kind === "dependency_download" ? (
     <TestDependencyDetails projectName={projectName} reason={reason} folder={repair.folder} command={repair.command} />
+  ) : repair.kind === "working_copy" && reason !== undefined ? (
+    <TechnicalDetails output={reason} />
   ) : null;
 
   switch (next.action) {
     case "prepare_again":
       return <>
-        {leadReason}
-        {dependencyGuidance}
-        {workingCopyNote}
+        {repairSummary}
         {prepareTests === undefined ? null : (
           <div className="workspace-actions">
             <WorkspaceWriteButton ref={recoverFocus}
@@ -203,26 +190,22 @@ function TestPreparationSection({
         {prepareTests?.unconfirmed === undefined ? null : (
           <p className="build-detail-note" role="status">{prepareTests.unconfirmed}</p>
         )}
-        {dependencyDetails}
+        {repairDetails}
       </>;
     case "resume_first":
       return <>
-        {leadReason}
-        {dependencyGuidance}
-        {workingCopyNote}
-        {dependencyDownload ? null : (
-          <p className="build-detail-note">Resume the build first. Once resumed, you can prepare tests again from this row.</p>
-        )}
-        {dependencyDetails}
+        {repairSummary}
+        <p className="build-detail-note">Resume the build first. Once resumed, you can prepare tests again from this row.</p>
+        {repairDetails}
       </>;
     case "confirm_stopped":
       return <>
-        {leadReason}
+        {repairSummary}
         {hasNotice || step === undefined ? null : <p className="build-detail-note">{step}</p>}
       </>;
     case "earlier_version":
       return <>
-        {leadReason}
+        {repairSummary}
         <p className="build-detail-note">
           {step ?? "An earlier Highbay version saved this failure, so this version cannot prepare the tests again on this build."}{" "}
           <a className="adoption-policies" href={highbayUpdateGuideURL}
@@ -238,9 +221,9 @@ function TestPreparationSection({
   }
 }
 
-// TestDependencyDetails keeps exact server failure evidence and the optional
-// local Go module download check behind a closed accessible disclosure so the
-// recovery screen stays scannable while offering copyable local diagnostics.
+// TestDependencyDetails keeps literal server failure output, Go environment
+// specifics, and the optional local download command behind a closed accessible
+// disclosure matching TechnicalDetails's presentation.
 function TestDependencyDetails({
   projectName, reason, folder, command,
 }: {
@@ -274,9 +257,12 @@ function TestDependencyDetails({
         Technical details
       </Button>
       <div id={detailsID} className="build-dependency-help" hidden={!open}>
-        {reason === undefined ? null : <p className="build-detail-note build-detail-technical">{reason}</p>}
+        {reason === undefined ? null : <pre className="adoption-output-pre" tabIndex={0}>{reason}</pre>}
         <p className="build-detail-note">
-          Optional local download command for {projectPossessive} <code>{folder}</code> folder (this command is not read-only and can rewrite <code>go.mod</code> there):
+          Highbay’s download keeps only <code>PATH</code>, <code>HOME</code>, and Go module settings (such as <code>GOPROXY</code> and <code>GOPRIVATE</code>), not <code>HTTPS_PROXY</code> or your SSH agent, and runs against staged manifests. Check those settings, <code>~/.netrc</code>, saved Go configuration (via <code>go env</code>), and the Go version on the machine running Highbay.
+        </p>
+        <p className="build-detail-note">
+          Run in {projectPossessive} <code>{folder}</code> folder to see the download error. This may update <code>go.mod</code>. A download that succeeds in your shell doesn’t prove Highbay’s server environment succeeds.
         </p>
         <pre className="build-command" tabIndex={0}><code>{command}</code></pre>
         <div className="workspace-actions">
@@ -284,9 +270,6 @@ function TestDependencyDetails({
           {copy?.kind === "copied" ? <span className="build-detail-note" role="status">Copied command.</span> : null}
           {copy?.kind === "failed" ? <span className="build-detail-note" role="status">Couldn’t copy command. Try again.</span> : null}
         </div>
-        <p className="build-detail-note">
-          Highbay’s download keeps only <code>PATH</code>, <code>HOME</code>, and Go module settings (not <code>HTTPS_PROXY</code> or your SSH agent) and runs against staged manifests, so a local download can succeed while Highbay’s fails. If it succeeds locally, check those Go settings, <code>.netrc</code>, or <code>go env -w</code> where Highbay runs.
-        </p>
       </div>
       <CopyRecoveryDialog id={`${detailsID}-copy`} title="Copy command" label="Dependency download command"
         text={recovery?.value} opener={recovery?.opener} onClose={() => setCopy(undefined)} />

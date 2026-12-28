@@ -20232,28 +20232,37 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   }));
   assert.doesNotMatch(depMarkup, /Last test check\./, "preparation failure never shows Last test check.");
   assert.doesNotMatch(depMarkup, /Set aside|reset/i, "preparation recovery never directs to Set aside or reset");
+  assert.doesNotMatch(depMarkup, /go env -w/, "never asks the person to run go env -w as a check");
   assert.match(depMarkup, /Highbay couldn’t download the Go dependencies for the acceptance tests\./);
+  assert.match(depMarkup, /Check the network and Go settings on the machine running Highbay\./);
   assert.match(depMarkup, /Prepare tests again/);
   assert.match(depMarkup, /aria-expanded="false"[^>]*>.*Technical details<\/button>/);
   assert.match(depMarkup, /class="build-dependency-help" hidden=""/);
-  assert.match(depMarkup, /Shop’s <code>eval<\/code> folder/);
-  assert.match(depMarkup, /not read-only and can rewrite <code>go\.mod<\/code>/);
-  assert.doesNotMatch(depMarkup, /can update <code>go\.sum<\/code>/);
+  const beforeDetails = depMarkup.slice(0, depMarkup.indexOf("Technical details"));
+  assert.doesNotMatch(beforeDetails, /GOPROXY|GOPRIVATE|\.netrc|go env|Go version/,
+    "technical examples and Go version stay inside Technical details, not above the fold");
+  assert.match(depMarkup, /<pre class="adoption-output-pre" tabindex="0">Highbay could not prepare the required tests:/);
+  assert.match(depMarkup, /Run in Shop’s <code>eval<\/code> folder to see the download error\. This may update <code>go\.mod<\/code>\./);
   assert.match(depMarkup, /keeps only <code>PATH<\/code>, <code>HOME<\/code>, and Go module settings/);
   assert.match(depMarkup, /<code>HTTPS_PROXY<\/code> or your SSH agent/);
+  assert.match(depMarkup, /<code>~\/\.netrc<\/code>/);
+  assert.match(depMarkup, /<code>go env<\/code>/);
   assert.match(depMarkup, new RegExp(depCmd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.match(depMarkup, /100aa08b2c3d4e5f60718293a4b5c6d7e8f90123/);
   assert.ok(depMarkup.indexOf("Prepare tests again") < depMarkup.indexOf("Technical details"),
     "Prepare tests again appears before Technical details disclosure");
 
-  // working_copy renders repair.folder strictly from data (never hardcoded).
+  // working_copy leads with folder, write permissions, and free space from
+  // repair.folder (never hardcoded) and keeps the raw OS error inside a closed
+  // Technical details disclosure matching dependency_download's presentation.
   for (const folder of [".highbay-tests", "custom-tests-copy"]) {
+    const wcReason = "Highbay could not write the required tests into the test writer's working copy: open eval/gen/story_tests.go: permission denied.";
     const wcMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
       projectName: "Shop",
       selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
       testerStatus: {
         ...depStatus,
-        detail: "Highbay could not write the required tests into the test writer's working copy: permission denied.",
+        detail: wcReason,
         preparation: {
           repair: { kind: "working_copy", folder },
           next: { action: "prepare_again", target_id: "target", attempt: 2 },
@@ -20262,8 +20271,13 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       paused: false, offline: false, busy: false, hasRecovery: false,
       prepareTests: { busy: false, run: () => {} },
     }));
-    assert.match(wcMarkup, new RegExp(`<code>${folder.replace(".", "\\.")}<\\/code> in Shop`),
-      `working_copy renders folder=${folder} from repair.folder`);
+    const wcBeforeDetails = wcMarkup.slice(0, wcMarkup.indexOf("Technical details"));
+    assert.match(wcBeforeDetails, new RegExp(`<code>${folder.replace(".", "\\.")}<\\/code> in Shop`),
+      `working_copy renders folder=${folder} from repair.folder above the fold`);
+    assert.match(wcBeforeDetails, /Check write permissions and free disk space\./);
+    assert.doesNotMatch(wcBeforeDetails, /permission denied/, "raw OS error stays inside Technical details");
+    assert.match(wcMarkup, /aria-expanded="false"[^>]*>.*Technical details<\/button>/);
+    assert.match(wcMarkup, /<pre[^>]*class="adoption-output-pre"[^>]*hidden=""[^>]*>Highbay could not write the required tests/);
     assert.match(wcMarkup, /Prepare tests again/);
     assert.doesNotMatch(wcMarkup, /Last test check\./);
   }
@@ -20278,7 +20292,8 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     paused: true, offline: false, busy: false, hasRecovery: false,
   }));
   assert.doesNotMatch(pausedMarkup, />Prepare tests again</, "paused build renders no inert Prepare tests again button");
-  assert.match(pausedMarkup, /Resume the build first; once resumed, you can prepare tests again from this row\./);
+  assert.match(pausedMarkup, /Check the network and Go settings on the machine running Highbay\./);
+  assert.match(pausedMarkup, /Resume the build first\. Once resumed, you can prepare tests again from this row\./);
   assert.match(pausedMarkup, /Technical details/);
 
   const confirmMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
