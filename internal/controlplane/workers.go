@@ -301,7 +301,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 		// owner to confirm, and its confirmation prepares again. Its lock
 		// is released before the outcome is saved, so the outcome says the
 		// preparation ended; a confirmation in between gives the next
-		// attempt, which saveBuildPreparation never overwrites.
+		// attempt, which saveBuildPreparation refuses to save over or serve.
 		op, lock, err := c.startTesterPreparation(work, held.file)
 		if err != nil {
 			return nil, recordBuildError(span, err, "save test preparation")

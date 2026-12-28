@@ -250,10 +250,11 @@ func TestAnEarlierVersionsPreparationFailureStaysReadable(t *testing.T) {
 // without Highbay confirming that its Go commands stopped. Highbay keeps the
 // operation and its files, and the paused check notice says confirming
 // prepares the tests. While the build is paused, the confirmation is
-// refused and nothing changes. After the owner resumes and confirms, the
-// Tester gets its assignment again as the next attempt. When that attempt
-// stops the same way, the first operation's confirmation does not confirm
-// the second.
+// refused and nothing changes, and every view says to resume first, also
+// after a confirmation whose file cleanup failed. After the owner resumes
+// and confirms, the Tester gets its assignment again as the next attempt.
+// When that attempt stops the same way, the first operation's confirmation
+// does not confirm the second.
 func TestConfirmingAPreparationsStopPreparesAgain(t *testing.T) {
 	t.Parallel()
 	f := newPreparationFixture(t, Options{})
@@ -279,6 +280,22 @@ func TestConfirmingAPreparationsStopPreparesAgain(t *testing.T) {
 	assert.Equal(t, stepResumeThenConfirm, step)
 	assert.Equal(t, genhighbay.TestPreparationNextKindResumeFirst, recovery.Next.Kind())
 	assert.Equal(t, confirmationResumeFirst, f.testerRecovery(t).Confirmation)
+	// A confirmation whose cleanup failed saves the operation confirmed and
+	// keeps its files; confirming again waits for Resume build as well.
+	setConfirmed := func(confirmed bool) {
+		f.cp.mu.Lock()
+		defer f.cp.mu.Unlock()
+		state, err := f.cp.cards.loadProjectBuilds()
+		if assert.NoError(t, err) {
+			state.TesterCheck.Confirmed = confirmed
+			assert.NoError(t, f.cp.cards.saveProjectBuilds(state))
+		}
+	}
+	setConfirmed(true)
+	step, recovery = f.preparation(t)
+	assert.Equal(t, stepResumeThenConfirm, step)
+	assert.Equal(t, genhighbay.TestPreparationNextKindResumeFirst, recovery.Next.Kind())
+	setConfirmed(false)
 	paused := mustOpenBuildFile(t, f.cp).TestWriter
 	err = f.cp.ConfirmCheckStopped(f.user, confirm)
 	assertRefused(t, err, "conflict")
@@ -341,31 +358,48 @@ func (f *preparationFixture) testerRecovery(t *testing.T) *genhighbay.TesterChec
 	return workspace.TesterCheckRecovery
 }
 
-// TestALatePreparationOutcomeNeverOverwritesTheNextAttempt saves the
-// outcome of a preparation after the owner already gave the Tester the next
-// attempt, as when a confirmation lands between the preparation releasing
-// its lock and saving: the next attempt stays assigned and unread.
+// TestALatePreparationOutcomeNeverOverwritesTheNextAttempt runs the
+// Tester's read when a preparation whose commands may still run meets the
+// owner's confirmation, which the server accepts once the preparation
+// releases its lock and before it saves its outcome. The confirmation
+// retires the operation and gives the Tester its assignment again as the
+// next attempt. The first Prepare saves that same effect through
+// retireTesterConfirmation, because no hook runs between the release and
+// the save. The late save refuses to serve the next attempt, so the read
+// derives it again and prepares it before serving it, and nothing of the
+// earlier attempt is saved over it.
 func TestALatePreparationOutcomeNeverOverwritesTheNextAttempt(t *testing.T) {
 	t.Parallel()
 	f := newPreparationFixture(t, Options{})
-	preparing := mustOpenBuildFile(t, f.cp)
-	f.cp.mu.Lock()
-	next, found, err := f.cp.cards.loadOpenBuild()
-	if err == nil && found {
-		next.reissuePreparation()
-		err = f.cp.cards.saveOpenBuild(next)
-	}
-	f.cp.mu.Unlock()
+	prepared := 0
+	var confirmErr error
+	f.fail(fmt.Errorf("%w: %w", testwriter.ErrGeneration, unconfirmedTesterFixtureError()), func() {
+		prepared++
+		if prepared > 1 {
+			f.err = nil
+			return
+		}
+		f.cp.mu.Lock()
+		defer f.cp.mu.Unlock()
+		state, err := f.cp.cards.loadProjectBuilds()
+		if err == nil {
+			err = f.cp.retireTesterConfirmation(t.Context(), state, confirmationPrepareTests)
+		}
+		confirmErr = err
+	})
+	outcome, err := f.read(t)
 	require.NoError(t, err)
-	require.True(t, found)
-	_, _, err = f.cp.saveBuildPreparation(t.Context(), preparing, fmt.Errorf("%w: generation stopped",
-		testwriter.ErrGeneration), &testerCheckOperation{ID: newOperationID()})
-	require.NoError(t, err)
-	saved := mustOpenBuildFile(t, f.cp).TestWriter
-	assert.Equal(t, testsAssigned, saved.State)
-	assert.Equal(t, 1, saved.Attempt)
-	assert.False(t, saved.Read)
-	assert.True(t, saved.CheckedAt.IsZero(), "the earlier attempt's failure is not saved over the next")
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, outcome.Work.Kind())
+	f.mu.Lock()
+	confirmed, preparations := confirmErr, prepared
+	f.mu.Unlock()
+	require.NoError(t, confirmed)
+	assert.Equal(t, 2, preparations, "the read prepares the next attempt before serving it")
+	next := mustOpenBuildFile(t, f.cp).TestWriter
+	assert.Equal(t, testsAssigned, next.State)
+	assert.Equal(t, 1, next.Attempt)
+	assert.True(t, next.Read)
+	assert.True(t, next.CheckedAt.IsZero(), "the earlier attempt's failure is not saved over the next")
 }
 
 // TestTesterConfirmationEffect is the one decision of what confirming an

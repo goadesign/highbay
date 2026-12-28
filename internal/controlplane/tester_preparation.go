@@ -61,7 +61,8 @@ const (
 	// stepResumeThenPrepare ends the step while the build is paused.
 	stepResumeThenPrepare = "Resume the build, then prepare the tests again on the views page."
 	// stepResumeThenConfirm applies while the build is paused and the
-	// failed preparation's commands may still run.
+	// failed preparation's commands may still run, or the owner confirmed
+	// that they ended and their files' cleanup failed.
 	stepResumeThenConfirm = "Resume the build, then confirm in the paused check notice " +
 		"that the earlier preparation's commands ended."
 	// stepTesterPreparationFinishing applies while Highbay still holds the
@@ -259,12 +260,14 @@ func (r testerCheckReading) preparationNext(build buildFile) testerNext {
 	}
 	resume := genhighbay.NewTestPreparationNextResumeFirst(&genhighbay.PausedBuildResume{})
 	switch op := r.op; {
+	case op != nil && (op.Confirmed || r.status == checkOperationUnconfirmed) && build.Paused:
+		// Confirming, or confirming again after a failed cleanup, waits for
+		// Resume build (testerConfirmationEffect).
+		return next(nextActorUser, stepResumeThenConfirm, resume)
 	case op != nil && op.Confirmed:
 		return next(nextActorUser, stepConfirmTesterCheckAgain, confirm(op))
 	case op != nil && r.status == checkOperationHeld:
 		return next(nextActorHighbay, stepTesterPreparationFinishing, confirm(op))
-	case op != nil && r.status == checkOperationUnconfirmed && build.Paused:
-		return next(nextActorUser, stepResumeThenConfirm, resume)
 	case op != nil && r.status == checkOperationUnconfirmed:
 		return next(nextActorUser, stepConfirmTesterCheckStop, confirm(op))
 	case build.Paused:

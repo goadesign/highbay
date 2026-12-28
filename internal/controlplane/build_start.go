@@ -249,7 +249,11 @@ func (c *ControlPlane) startNumberedBuild(
 // inside the server-owned operation. The calling read records delivery
 // separately once the reply is ready. A target published during generation
 // refuses with working_copy_busy and saves nothing: the preparation was for
-// the earlier target, even when both share a base.
+// the earlier target, even when both share a base. So does a next attempt
+// given meanwhile (reissuePreparation), as when the owner's confirmation
+// lands once the preparation releases its lock: serving it would mark it
+// read unprepared, so the serving read derives it again and prepares it
+// (serveTestWriterWork).
 func (c *ControlPlane) saveBuildPreparation(
 	ctx context.Context, saved buildFile, prepareErr error, op *testerCheckOperation,
 ) (heldBuild, testWriterWorkSnapshot, error) {
@@ -267,6 +271,12 @@ func (c *ControlPlane) saveBuildPreparation(
 	if current.testerTarget() != saved.testerTarget() {
 		return heldBuild{}, testWriterWorkSnapshot{}, genhighbay.MakeWorkingCopyBusy(errors.New(
 			"The build moved to a new target while Highbay was preparing your tests; call get_test_writer_assignment again.",
+		))
+	}
+	if current.TestWriter.Attempt != saved.TestWriter.Attempt {
+		return heldBuild{}, testWriterWorkSnapshot{}, genhighbay.MakeWorkingCopyBusy(errors.New(
+			"Highbay gave you your assignment again while it was preparing your tests; " +
+				"call get_test_writer_assignment again.",
 		))
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
@@ -288,7 +298,7 @@ func (c *ControlPlane) saveBuildPreparation(
 	}
 	serverStopped := false
 	if prepareErr != nil && !buildDropped(provenance, *current) && current.ReportNumber == saved.ReportNumber &&
-		current.TestWriter.State == testsAssigned && current.TestWriter.Attempt == saved.TestWriter.Attempt {
+		current.TestWriter.State == testsAssigned {
 		tw := &current.TestWriter
 		var author *testwriter.AuthorError
 		switch {
