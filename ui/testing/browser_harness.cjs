@@ -9227,9 +9227,12 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await closePane();
   const untracked = await fetch(input.origin + "/__test/untrack-workspace-file?only=links", { method: "POST" });
   if (!untracked.ok) throw new Error("could not untrack the workspace links: " + await untracked.text());
-  await evaluate(tab, `(${recheck}).click(), true`);
-  const recovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
-  if (recovered.timed_out) throw new Error("the fixed repository did not bring back the same unsent request");
+  // An automatic workspace read can remove Check again after the commit.
+  await evaluate(tab, `(${recheck})?.click(), true`);
+  const recoveredDraft = `!document.querySelector('.adoption-blockers') &&
+    document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`;
+  const recovered = await until(tab, recoveredDraft);
+  if (recovered.timed_out) throw new Error("the fixed repository did not clear the blocker and restore the unsent request");
 
   const unreadable = await fetch(input.origin + "/__test/unreadable-source", { method: "POST" });
   if (!unreadable.ok) throw new Error("could not commit the unreadable Go sources: " + await unreadable.text());
@@ -9253,9 +9256,8 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await closePane();
   const removed = await fetch(input.origin + "/__test/unreadable-source?fixed=true", { method: "POST" });
   if (!removed.ok) throw new Error("could not remove the unreadable Go sources: " + await removed.text());
-  await evaluate(tab, `(${recheck}).click(), true`);
-  const sourceRecovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
-  if (sourceRecovered.timed_out) throw new Error("fixing the unreadable sources did not bring back the unsent request");
+  const sourceRecovered = await until(tab, recoveredDraft);
+  if (sourceRecovered.timed_out) throw new Error("Discover did not automatically clear the source blocker and restore the unsent request");
   await setWords("");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
@@ -9781,7 +9783,11 @@ async function runTestRepairScenario(dt, input, facts) {
   if (duringCheck.timed_out) throw new Error("The saved patch was not offered during the running repair check: " +
     await evaluate(tab, "document.querySelector('.repair-card')?.innerText"));
   await openRepairFiles(tab);
-  await activateLogControl(tab, reviewFilesAction("View full diff"));
+  const fullDiff = reviewFilesAction("View full diff");
+  await evaluate(tab, `(() => {
+    document.activeElement?.blur();
+    (${fullDiff}).click();
+  })()`);
   const earlyDiff = await until(tab,
     `Boolean(document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc.go'))`);
   if (earlyDiff.timed_out) throw new Error("The running repair's saved patch did not open");
@@ -9789,7 +9795,10 @@ async function runTestRepairScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
+  if ((await until(tab, `!document.querySelector('#workspace-repair-diff[open]') &&
+    document.activeElement === (${fullDiff})`)).timed_out) {
+    throw new Error("Escape did not return to View full diff after opening with focus on the page body.");
+  }
   const finderSearch = `document.querySelector('.dp input[type=search]')`;
   await evaluate(tab, `(${finderSearch}).focus()`);
   await tab.dt.send("Input.insertText", { text: "examples/" }, tab.sessionId);
@@ -10118,10 +10127,15 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
     await evaluate(tab, `(${control}).focus()`);
     await pressEnter(tab);
   };
-  const closeTo = async (control) => {
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  const close = `document.querySelector('#workspace-repair-diff-close')`;
+  const closeTo = async (control, method = "Escape") => {
+    if (method === "Close") {
+      await activate(close);
+    } else {
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+    }
     if ((await until(tab, `!(${sheet}) && document.activeElement === (${control})`)).timed_out) {
-      throw new Error("Escape did not return to the same repair action. Focus: " +
+      throw new Error(method + " did not leave focus on the expected control. Focus: " +
         await evaluate(tab, "document.activeElement?.outerHTML.slice(0, 400)"));
     }
   };
@@ -10141,7 +10155,6 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
 
   const sheetRead = action(sheet, "Check restored diff");
   const heading = `(${sheet})?.querySelector('h2')`;
-  const close = `document.querySelector('#workspace-repair-diff-close')`;
   await evaluate(tab, `(() => {
     const fetchDiff = window.fetch;
     const probe = { fetchDiff, sheet: ${sheet} };
@@ -10190,18 +10203,105 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   await wait(patch, "Reading the restored patch changed the checked comparison");
   await closeTo(view);
   await openRepairFiles(tab);
-  await activate(full);
-  await wait(patch, "Reopening did not read the same first page");
+  const search = `document.querySelector(".dp input[type=search]")`;
+  const finderScroll = `document.querySelector(".dp .dp-body")`;
+  const reviewScroll = `(() => {
+    for (let parent = (${view}).parentElement; parent !== null; parent = parent.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) return parent;
+    }
+    return document.scrollingElement;
+  })()`;
+  const position = (control) => evaluate(tab, `(() => {
+    const element = (${control});
+    const box = element.getBoundingClientRect();
+    const clip = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    const scroll = [scrollX, scrollY];
+    for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+      if (parent === document.scrollingElement) continue;
+      const style = getComputedStyle(parent);
+      const bounds = parent.getBoundingClientRect();
+      if (/auto|scroll|hidden|clip/.test(style.overflowY)) {
+        clip.top = Math.max(clip.top, bounds.top + parent.clientTop);
+        clip.bottom = Math.min(clip.bottom, bounds.top + parent.clientTop + parent.clientHeight);
+      }
+      if (/auto|scroll|hidden|clip/.test(style.overflowX)) {
+        clip.left = Math.max(clip.left, bounds.left + parent.clientLeft);
+        clip.right = Math.min(clip.right, bounds.left + parent.clientLeft + parent.clientWidth);
+      }
+      scroll.push(parent.scrollLeft, parent.scrollTop);
+    }
+    const visible = box.width > 0 && box.height > 0 && box.left >= clip.left && box.top >= clip.top &&
+      box.right <= clip.right && box.bottom <= clip.bottom;
+    return { visible, scroll, box: box.toJSON(), clip };
+  })()`);
+  const openFromSearch = async () => {
+    // Simulate a pointer activation that leaves focus on another control.
+    await evaluate(tab, `(() => {
+      (${search}).focus();
+      (${full}).click();
+    })()`);
+    await wait(patch, "Reopening did not read the same first page");
+  };
+  const openWithKeyboard = async () => {
+    await activate(full);
+    await wait(patch, "Reopening with Enter did not read the same first page");
+  };
+  await openWithKeyboard();
   await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-reopened");
+  await setViewport(tab, 1440, 900);
+  const visibleBefore = await position(full);
+  assert.ok(visibleBefore.visible, "The Finder opener should start in view");
+  await closeTo(full, "Close");
+  const visibleAfter = await position(full);
+  assert.ok(visibleAfter.visible, "Close should leave the visible opener in view");
+  assert.deepEqual(visibleAfter.scroll, visibleBefore.scroll, "Close does not scroll to an opener already in view");
+
+  await setViewport(tab, 1440, 640);
+  const reviewTop = await evaluate(tab, `(${reviewScroll}).scrollTop`);
+  await evaluate(tab, `(${reviewScroll}).scrollTop = (${reviewScroll}).scrollHeight`);
+  assert.equal((await position(view)).visible, false, "The repair action should start outside the viewport");
+  await openFromSearch();
+  await evaluate(tab, `(${full}).style.display = "none"`);
+  let fallbackAfter;
+  try {
+    await closeTo(view);
+    fallbackAfter = await position(view);
+  } finally {
+    await evaluate(tab, `(${full}).style.removeProperty("display")`);
+    await evaluate(tab, `(${reviewScroll}).scrollTop = ${reviewTop}`);
+    await setViewport(tab, 1440, 900);
+  }
+
+  await openWithKeyboard();
+  await setViewport(tab, 1440, 460);
+  await evaluate(tab, `(${finderScroll}).scrollTop = (${finderScroll}).scrollHeight`);
+  const finderBeforeEscape = await evaluate(tab, `(${finderScroll}).scrollTop`);
+  const offscreenOpener = await position(full);
+  assert.equal(offscreenOpener.visible, false, "The resized Finder should clip its connected opener");
   await closeTo(full);
+  const connectedAfter = await position(full);
+  const finderAfterEscape = await evaluate(tab, `(${finderScroll}).scrollTop`);
+  assert.ok(finderAfterEscape < finderBeforeEscape, "Escape should scroll the Finder to its focused opener");
+  assert.deepEqual(connectedAfter.scroll.slice(0, 2), offscreenOpener.scroll.slice(0, 2),
+    "Revealing an opener inside the Finder should leave the page in place");
+  await setViewport(tab, 1440, 900);
+
+  await openFromSearch();
+  // Let a later focus action run when native close returns to the old search.
+  const fileRow = `document.querySelector(".dp button[data-file-key]")`;
+  await evaluate(tab, `(${search}).addEventListener("focus", () => (${fileRow}).focus(), { once: true })`);
+  await closeTo(fileRow);
   await closeRepairFiles(tab);
+  assert.ok(fallbackAfter.visible && connectedAfter.visible,
+    "Escape should reveal the repair fallback and the connected opener: " +
+    JSON.stringify({ fallback: fallbackAfter, beforeEscape: offscreenOpener, afterEscape: connectedAfter }));
 
   const requests = tab.requests.slice(first).filter(({ url }) => url);
   const path = (request) => new URL(request.url).pathname;
   const restores = requests.filter((request) => request.method === "POST" && path(request) === "/workspace/adoption/review-diff/recover");
   const reads = requests.filter((request) => request.method === "GET" && path(request).endsWith(`/repairs/${saved.repair_id}/diff`));
-  if (restores.length !== 1 || reads.length !== 2 || reads.some(({ url }) => new URL(url).search !== "")) {
-    throw new Error(`The repair should restore once and read page one twice. Observed ${restores.length} restores and ${reads.length} reads.`);
+  if (restores.length !== 1 || reads.length !== 5 || reads.some(({ url }) => new URL(url).search !== "")) {
+    throw new Error(`The repair should restore once and read page one on each open. Observed ${restores.length} restores and ${reads.length} reads.`);
   }
   const { postData } = await tab.dt.send("Network.getRequestPostData", { requestId: restores[0].id }, tab.sessionId);
   assert.deepEqual(JSON.parse(postData), {
