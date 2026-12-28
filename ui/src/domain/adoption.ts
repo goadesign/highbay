@@ -58,6 +58,14 @@ export function currentServiceImports(adoption: WorkspaceAdoption | undefined): 
   return { baseline: adoption.baseline, findings: adoption.service_imports };
 }
 
+// boundaryReviewKey names one service import review by its checked commit
+// and check. Discover ties a goal chosen during a review to it, and the
+// request form ties a pressed choice to it, so a new commit or a new check
+// on the same commit is never taken for the review the person saw.
+export function boundaryReviewKey(review: BoundaryReview): string {
+  return `${review.baseline.commit}:${review.baseline.op_id}`;
+}
+
 export interface BaselineSummary {
   badgeVariant: AdoptionBadgeVariant;
   badgeLabel: string;

@@ -32838,11 +32838,11 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       release(reply);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    const pressHeld = async (adoption, label) => {
+    const pressHeld = async (adoption, label, keepImportsAt) => {
       // Typing through the form saves the draft, as a reopen needs.
       typeDraft("");
-      renderEl(adoption).props.onWords("Add instant refund caps.");
-      await mountComposer(adoption);
+      renderEl(adoption, keepImportsAt).props.onWords("Add instant refund caps.");
+      await mountComposer(adoption, keepImportsAt);
       const pressed = buttonNamed(label);
       assert.ok(pressed !== undefined, `${label} is offered`);
       pressed.focus();
@@ -32850,7 +32850,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       await clickSending(label);
       try {
         assert.equal(ctrl.state.draft.attempted, true, `${label}: the attempted marker is set before the reply`);
-        await mountComposer(adoption);
+        await mountComposer(adoption, keepImportsAt);
         assert.equal(pressed.isConnected && doc.activeElement === pressed && pressed.getAttribute("aria-busy") === "true", true,
           `${label}: keeps its node, focus and busy state while its send is in flight`);
         assert.equal(buttonNamed("Check saved request") === undefined, true,
@@ -32907,6 +32907,83 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
         await mountComposer(arrives);
         assert.deepEqual([offeredAfter, goneAfter].map((names) => names.map((name) => buttonNamed(name) !== undefined)),
           [offeredAfter.map(() => true), goneAfter.map(() => false)], `${label}: after the reply the form offers the current choices`);
+      });
+    }
+
+    // A choice pressed under an import review keeps that review only while
+    // it is the live one, matched by its commit and check. When the review
+    // ends or another replaces it, on a moved commit or as the same commit's
+    // new check, what the review added leaves together and nothing of the
+    // new review joins the waiting form. Plan change, and a Start that keeps
+    // the review's exceptions, keep their node, focus and busy state in
+    // either arrangement; a Start pressed among the review's own choices
+    // leaves with them, the main choice shows it busy and focus moves to the
+    // request field. Saving the person's own Keep ends the review step while
+    // its findings stay, which leaves the form as pressed. The reply brings
+    // the current choices.
+    const otherCommit = "b".repeat(40);
+    const recheckedB = {
+      ...importReview,
+      baseline: { ...baseline, op_id: "6".repeat(32) },
+      service_imports: {
+        total: 1,
+        groups: [{ policy: "Cross-service internal import", file: "internal/billing/ledger.go", count: 1, detail: "Billing imports Orders internals." }],
+        migration: { type: "available", value: {} },
+      },
+    };
+    const movedB = { ...recheckedB, repository: { ...goaGolden, commit: otherCommit }, baseline: { ...recheckedB.baseline, commit: otherCommit } };
+    const reviewEnded = { repository: { ...goaGolden, commit: otherCommit }, next_action: "run_baseline", baseline };
+    const keepSaved = { ...importReview, next_action: "send_request" };
+    const reviewA = /internal\/orders\/store\.go|Starting design keeps|leaves these exceptions/;
+    const reviewB = /internal\/billing\/ledger\.go|leaves this exception|Keep exception and start design/;
+    const refused = { ok: false, kind: "server", status: 409, message: "The repository commit moved." };
+    const reviewChoices = ["Keep and start design", "Fix imports first", "Plan change"];
+    const plainChoices = ["Start designing", "Plan change"];
+    for (const [keep, label, arrives, then, stays, absent, reply, offeredAfter] of [
+      [baseline.op_id, "Plan change", movedB, "a moved commit's review", true, [reviewA, reviewB], refused, reviewChoices],
+      [baseline.op_id, "Plan change", recheckedB, "the same commit's new check", true, [reviewA, reviewB], refused, reviewChoices],
+      [baseline.op_id, "Plan change", reviewEnded, "the checkout moved", true, [reviewA], refused, plainChoices],
+      [baseline.op_id, "Keep exceptions and start design", movedB, "a moved commit's review", true, [reviewA, reviewB], refused, reviewChoices],
+      [baseline.op_id, "Keep exceptions and start design", keepSaved, "its own Keep saved", true, [], undefined, plainChoices],
+      [undefined, "Plan change", recheckedB, "the same commit's new check", true, [reviewA, reviewB], refused, reviewChoices],
+      [undefined, "Plan change", reviewEnded, "the checkout moved", true, [reviewA], refused, plainChoices],
+      [undefined, "Keep and start design", movedB, "a moved commit's review", false, [reviewA, reviewB], refused, reviewChoices],
+    ]) {
+      const placement = keep === undefined ? "beside the review's choices" : "with the review kept";
+      await st.test(`${label} pressed ${placement}, then ${then}`, async () => {
+        const { pressed, release } = await pressHeld(importReview, label, keep);
+        try {
+          const sends = calls.length;
+          await mountComposer(arrives, undefined);
+          await new Promise((resolve) => queueMicrotask(resolve));
+          const form = doc.querySelector("[data-brief-form]");
+          const busy = [...doc.querySelectorAll('[aria-busy="true"]')];
+          assert.deepEqual(absent.map((evidence) => evidence.test(form.textContent)), absent.map(() => false),
+            `${label}: the waiting form shows neither a review that ended nor the one that replaced it`);
+          assert.equal(buttonNamed("Fix imports first") === undefined && buttonNamed("Keep and start design") === undefined, true,
+            `${label}: no review's own choices join the waiting form`);
+          assert.equal(busy.length, 1, `${label}: exactly one choice reads as busy`);
+          if (stays) {
+            assert.equal(pressed.isConnected && doc.activeElement === pressed && busy[0] === pressed, true,
+              `${label}: keeps its node, focus and busy state while the review changes`);
+            if (keep === undefined) {
+              assert.equal(form.querySelector(".brief-submit-actions") === null && form.querySelector('[id$="-start"]') === null, true,
+                `${label}: keeps its place below the review that left, with no start choice or start notice beside it`);
+            }
+            await React.act(async () => pressed.click());
+          } else {
+            assert.equal(!pressed.isConnected && busy[0].textContent.trim() === "Starting…" &&
+              busy[0].closest(".brief-submit-actions") !== null && doc.activeElement === doc.querySelector('textarea[name="brief"]'), true,
+              `${label}: leaves with its review, the main choice shows the start busy and focus moves to the request field`);
+          }
+          await pressShortcut();
+          assert.equal(calls.length, sends, `${label}: pressing again while its send waits sends nothing`);
+        } finally {
+          await settle(release, reply);
+        }
+        await mountComposer(arrives, undefined);
+        assert.deepEqual(offeredAfter.map((name) => buttonNamed(name) !== undefined), offeredAfter.map(() => true),
+          `${label}: after the reply the form offers the current choices`);
       });
     }
 

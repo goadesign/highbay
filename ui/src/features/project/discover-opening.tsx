@@ -2,7 +2,8 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import {
-  checkoutSetupStep, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview,
+  boundaryReviewKey, checkoutSetupStep, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService,
+  type BoundaryReview,
 } from "../../domain/adoption";
 import { designStartNotice } from "../../domain/start-notice";
 import { checkoutOwnerStep, stoppedCheckName } from "../../domain/checkout-recovery";
@@ -32,11 +33,6 @@ type DiscoverGoal = "start" | "feature" | "migration";
 interface StoredDiscoverGoal {
   kind: DiscoverGoal;
   reviewKey?: string;
-}
-
-// boundaryReviewKey uniquely identifies one passing service-boundary check.
-function boundaryReviewKey(review: BoundaryReview | undefined): string | undefined {
-  return review === undefined ? undefined : `${review.baseline.commit}:${review.baseline.op_id}`;
 }
 
 // parseStoredGoal restores either a plain layout choice ("feature" / "migration")
@@ -85,7 +81,7 @@ export function ExistingRepositoryOpening({
   const layoutChoice = plain || repository.class === "goa_off_path";
   const canOfferMigration = review === undefined ? layoutChoice : review.findings.migration.type === "available";
   const importFixesAvailable = review !== undefined && review.findings.migration.type === "available";
-  const currentReviewKey = boundaryReviewKey(review);
+  const currentReviewKey = review === undefined ? undefined : boundaryReviewKey(review);
   // An addressed Discover intent opens in this tab using the same scoped goal
   // owner without reading or overwriting another tab's stored discover-goal.
   const [goal, setGoal] = useState<StoredDiscoverGoal>(() =>

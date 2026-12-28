@@ -124707,6 +124707,9 @@ function currentServiceImports(adoption) {
 if (!(adoption?.baseline?.state !== "passed" || adoption.baseline.commit !== adoption.repository.commit || adoption.service_imports === void 0))
 return { baseline: adoption.baseline, findings: adoption.service_imports };
 }
+function boundaryReviewKey(review) {
+return "".concat(review.baseline.commit, ":").concat(review.baseline.op_id);
+}
 function activeRepositoryChecks(workspace) {
 return workspace?.adoption ?? workspace?.migration?.recovery;
 }
@@ -130287,9 +130290,6 @@ action = null, host.render();
 }
 }
 }
-function pendingChoices() {
-return action?.kind === "submit" ? action.choices : void 0;
-}
 function sendUncertain() {
 return state.draft.attempted && action?.kind !== "submit";
 }
@@ -130349,7 +130349,7 @@ let result = await send2();
 result.ok && host.visit() === visit2 && host.announceStatus("The Architect was notified."), await settleAfterReread(changeID, action2, result, settle2);
 }
 function renderComposer(workspace, pageDisabled, keepImportsAt) {
-let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, pressed = pendingChoices(), uncertainSend = sendUncertain(), launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !uncertainSend && (pressed?.reviewShown ?? adoption?.next_action === "review_service_imports") ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = pressed?.submission ?? composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
+let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, sending = action?.kind === "submit" ? action : void 0, pressed = sending?.choices, uncertainSend = sendUncertain(), launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), liveReview = currentServiceImports(adoption), review = uncertainSend || liveReview === void 0 ? void 0 : pressed !== void 0 ? pressed.review?.key === boundaryReviewKey(liveReview) ? liveReview : void 0 : adoption?.next_action === "review_service_imports" ? liveReview : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = pressed?.submission ?? composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = review !== void 0 && submission.progress === "start" && (pressed !== void 0 ? pressed.review?.kept === !0 : keepImportsAt === review.baseline.op_id), heldBesideReview = sending?.progress === "plan" && pressed?.review?.kept === !1, reviewPlacement = review !== void 0 && !keepReviewedImports || heldBesideReview, keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds || heldBesideReview && review === void 0 ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 "Starting design keeps ",
 keepCount === 1 ? "this boundary exception" : "these ".concat(keepCount, " boundary exceptions"),
 " on commit ",
@@ -130370,7 +130370,11 @@ label: "Plan change",
 submittingLabel: "Planning\u2026",
 note: review !== void 0 ? review.findings.total === 1 ? "Planning leaves this exception undecided." : "Planning leaves these exceptions undecided." : startNotice !== void 0 ? "Plan change lets the Architect outline the scope now without running checks or starting design." : "Plan change lets the Architect outline the scope first without starting design.",
 onSubmit: () => void submitDraft(adoption, choices, "plan")
-}, reviewChoiceLabels = review === void 0 || keepReviewedImports ? void 0 : review.findings.migration.type === "available" ? ["Keep and start design", "Fix imports first"] : ["Keep and start design"], unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, migrationHint = !migrationHolds || workspace.migration === void 0 ? void 0 : workspace.migration.can_stop ? "You can send this draft once you stop the migration or it finishes." : "You can send this draft once the migration finishes.", checkBlocked = ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_check", submitHint = migrationHint ?? (state.draft.attempted ? void 0 : blocked ? checkBlocked ? "You can send this draft once the project checks allow it." : void 0 : unavailableChoice ?? submission.hint), submitVariant = pressed?.variant ?? (submission.planningOnFailed ? planningDraftReady(workspace) ? "primary" : "secondary" : checkRecoveryOffered(workspace) ? "secondary" : "primary"), choices = { submission, variant: submitVariant, reviewShown: review !== void 0 };
+}, reviewChoiceLabels = review === void 0 || keepReviewedImports ? void 0 : review.findings.migration.type === "available" ? ["Keep and start design", "Fix imports first"] : ["Keep and start design"], unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, migrationHint = !migrationHolds || workspace.migration === void 0 ? void 0 : workspace.migration.can_stop ? "You can send this draft once you stop the migration or it finishes." : "You can send this draft once the migration finishes.", checkBlocked = ownerStep !== void 0 || adoption?.next_action === "wait_for_repository_check", submitHint = migrationHint ?? (state.draft.attempted ? void 0 : blocked ? checkBlocked ? "You can send this draft once the project checks allow it." : void 0 : unavailableChoice ?? submission.hint), submitVariant = pressed?.variant ?? (submission.planningOnFailed ? planningDraftReady(workspace) ? "primary" : "secondary" : checkRecoveryOffered(workspace) ? "secondary" : "primary"), choices = {
+submission,
+variant: submitVariant,
+review: review === void 0 ? void 0 : { key: boundaryReviewKey(review), kept: keepReviewedImports }
+};
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 BriefComposer,
 {
@@ -130392,7 +130396,7 @@ startNotice,
 startNoticeAction,
 submitHint: host.needsReload() && !state.draft.attempted ? "Reload before sending this request." : submitHint,
 reviewChoiceLabels,
-reviewActions: review === void 0 || keepReviewedImports ? void 0 : (inactive, starting, recoverFocus) => /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+reviewActions: reviewPlacement ? (inactive, starting, recoverFocus) => review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 ServiceBoundaryReview,
 {
 ref: recoverFocus,
@@ -130405,7 +130409,7 @@ onOpenOutput: host.adoption.openOutput,
 onOpenFiles: host.adoption.openAffectedFiles,
 onChoose: (strategy) => void submitDraft(adoption, choices, "start", { strategy, importCheckOpID: review.baseline.op_id })
 }
-),
+) : void 0,
 strategySelector: strategyRepository === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "discover-migration-timing", children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("label", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
@@ -130463,7 +130467,7 @@ onSubmit: () => void submitDraft(
 adoption,
 choices,
 submission.progress,
-keepReviewedImports ? { strategy: "leave_as_is", importCheckOpID: keepImportsAt } : void 0
+keepReviewedImports && review !== void 0 ? { strategy: "leave_as_is", importCheckOpID: review.baseline.op_id } : void 0
 )
 }
 );
@@ -139220,9 +139224,6 @@ file2.index.type === "unresolved" ? /* @__PURE__ */ (0, import_jsx_runtime103.js
 
 var import_react78 = __toESM(require_react());
 var import_jsx_runtime104 = __toESM(require_jsx_runtime());
-function boundaryReviewKey(review) {
-return review === void 0 ? void 0 : "".concat(review.baseline.commit, ":").concat(review.baseline.op_id);
-}
 function parseStoredGoal(saved) {
 return saved === "feature" || saved === "migration" ? { kind: saved } : saved?.startsWith("feature:") ? { kind: "feature", reviewKey: saved.slice(8) } : saved?.startsWith("migration:") ? { kind: "migration", reviewKey: saved.slice(10) } : { kind: "start" };
 }
@@ -139243,7 +139244,7 @@ requestSend,
 renderReadiness,
 recoveryOffered
 }) {
-let viewKey = draftKey(scope, "discover-goal"), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", importFixesAvailable = review !== void 0 && review.findings.migration.type === "available", currentReviewKey = boundaryReviewKey(review), [goal, setGoal] = (0, import_react78.useState)(
+let viewKey = draftKey(scope, "discover-goal"), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", importFixesAvailable = review !== void 0 && review.findings.migration.type === "available", currentReviewKey = review === void 0 ? void 0 : boundaryReviewKey(review), [goal, setGoal] = (0, import_react78.useState)(
 () => discoverIntent === "import-fixes" ? importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" } : parseStoredGoal(storedValue(viewKey))
 ), [syncedIntent, setSyncedIntent] = (0, import_react78.useState)(discoverIntent), [displacedReviewKey, setDisplacedReviewKey] = (0, import_react78.useState)(), [service, setService] = (0, import_react78.useState)(), [comparison, setComparison] = (0, import_react78.useState)(), container = (0, import_react78.useRef)(null), featureButton = (0, import_react78.useRef)(null), migrationButton = (0, import_react78.useRef)(null), focus2 = (0, import_react78.useRef)(void 0), tabLocal = (0, import_react78.useRef)(discoverIntent !== void 0);
 discoverIntent !== void 0 && (tabLocal.current = !0), syncedIntent !== discoverIntent && (setSyncedIntent(discoverIntent), discoverIntent === "import-fixes" && (setGoal(importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" }), setDisplacedReviewKey(void 0)));

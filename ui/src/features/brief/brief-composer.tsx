@@ -52,7 +52,9 @@ interface BriefComposerProps {
   // reviewActions renders the review's choices. starting says a Start the
   // owner chose there waits for its reply, so that choice stays busy, and
   // recoverFocus goes on the review, so focus inside it returns to the
-  // request field when the review leaves.
+  // request field when the review leaves. It renders nothing while a Plan
+  // change pressed beside a review that has since left waits for its reply,
+  // so Plan change keeps its place below.
   reviewActions?: (disabled: boolean, starting: boolean, recoverFocus: React.Ref<HTMLElement>) => React.ReactNode;
   launchOptions: React.ReactNode;
   onWords: (words: string) => void;

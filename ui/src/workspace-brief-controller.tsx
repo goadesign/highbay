@@ -8,7 +8,8 @@ import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/
 import type { RequestSendStatus } from "./features/project/discover-opening";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox, LinkButton } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, firstRequestStrategyRepository,
+  adoptionBlocksStart, boundaryReviewKey, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports,
+  firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type BriefProgress, type SavedBriefProgress, type StartState,
@@ -108,15 +109,25 @@ interface ComposerSubmissionDecision {
   canPlanAlongside: boolean;
 }
 
+// ShownReview is the service import review the request form showed when the
+// person pressed a choice: its boundaryReviewKey, and whether Start kept the
+// review's exceptions, as after Discover's Request a change, rather than the
+// review showing its own choices.
+interface ShownReview {
+  key: string;
+  kept: boolean;
+}
+
 // ComposerChoices is what the request form showed when the person pressed one
 // of its choices: the decision behind its buttons, the first button's
-// emphasis, and whether the import review's choices showed. The form's own
-// send keeps them until its reply, so checks that change meanwhile never move,
-// relabel or restyle the pressed choice.
+// emphasis, and the import review, if any. The form's own send keeps them
+// until its reply, so checks that change meanwhile never move, relabel or
+// restyle the pressed choice, and a review that ends or is replaced meanwhile
+// takes everything it added with it.
 interface ComposerChoices {
   submission: ComposerSubmissionDecision;
   variant: "primary" | "secondary";
-  reviewShown: boolean;
+  review: ShownReview | undefined;
 }
 
 // composerSubmissionDecision resolves how far a new repository request can
@@ -469,13 +480,6 @@ export function createBriefController(host: BriefControllerHost) {
     }
   }
 
-  // pendingChoices is what the form showed when the person pressed the choice
-  // whose send waits for its reply, and undefined when no send waits. The form
-  // keeps these choices until the reply.
-  function pendingChoices(): ComposerChoices | undefined {
-    return action?.kind === "submit" ? action.choices : undefined;
-  }
-
   // sendUncertain is true when this draft may already have been sent and this
   // page has no send of it in flight: after a reopen or a lost reply, the form
   // checks the saved request instead of sending it again.
@@ -614,22 +618,38 @@ export function createBriefController(host: BriefControllerHost) {
     // While the page's own send waits for its reply, the form keeps the
     // choices as the person pressed them, with the pressed one busy; notices,
     // evidence and checks stay current.
-    const pressed = pendingChoices();
+    const sending = action?.kind === "submit" ? action : undefined;
+    const pressed = sending?.choices;
     const uncertainSend = sendUncertain();
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
     const blocked = adoptionBlocksStart(adoption);
-    const review = !uncertainSend && (pressed?.reviewShown ?? adoption?.next_action === "review_service_imports")
-      ? currentServiceImports(adoption) : undefined;
+    // While its send waits, the form shows only the review it was pressed
+    // under, and only while that review is the live one. A review that ended,
+    // or another one on a moved commit or from a new check, shows as no
+    // review.
+    const liveReview = currentServiceImports(adoption);
+    const review = uncertainSend || liveReview === undefined ? undefined
+      : pressed !== undefined
+        ? pressed.review?.key === boundaryReviewKey(liveReview) ? liveReview : undefined
+        : adoption?.next_action === "review_service_imports" ? liveReview : undefined;
     const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
     const plainGo = strategyRepository?.class === "go";
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const ownerStep = adoption === undefined ? undefined : checkoutOwnerStep(adoption);
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
     const submission = pressed?.submission ?? composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds);
-    const keepReviewedImports = keepImportsAt !== undefined && keepImportsAt === review?.baseline.op_id &&
-      submission.progress === "start";
+    // Start keeps the review's exceptions once the person chose to on
+    // Discover's opening; while a send waits, as the form showed when pressed.
+    const keepReviewedImports = review !== undefined && submission.progress === "start" &&
+      (pressed !== undefined ? pressed.review?.kept === true : keepImportsAt === review.baseline.op_id);
+    // The review's own choices replace the form's plain ones. A Plan change
+    // pressed beside them keeps that place until its reply, even after the
+    // review leaves, so it keeps its node and focus; a Start pressed among
+    // them leaves with them, and the main choice shows its send busy.
+    const heldBesideReview = sending?.progress === "plan" && pressed?.review?.kept === false;
+    const reviewPlacement = (review !== undefined && !keepReviewedImports) || heldBesideReview;
     const keepCount = review?.findings.total ?? 0;
     const submitLabel = keepReviewedImports
       ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design"
@@ -637,7 +657,8 @@ export function createBriefController(host: BriefControllerHost) {
     // keepNotice says what keeping the exceptions lets Highbay run before
     // design: the dependency check while it has no result, else nothing.
     const keepNotice = designStartNotice(adoption);
-    const startNotice: React.ReactNode = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds
+    const startNotice: React.ReactNode = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds ||
+      (heldBesideReview && review === undefined)
       ? undefined
       : keepReviewedImports && review !== undefined
         ? <>
@@ -688,7 +709,10 @@ export function createBriefController(host: BriefControllerHost) {
     const submitVariant = pressed?.variant ?? (submission.planningOnFailed
       ? planningDraftReady(workspace) ? "primary" : "secondary"
       : checkRecoveryOffered(workspace) ? "secondary" : "primary");
-    const choices: ComposerChoices = { submission, variant: submitVariant, reviewShown: review !== undefined };
+    const choices: ComposerChoices = {
+      submission, variant: submitVariant,
+      review: review === undefined ? undefined : { key: boundaryReviewKey(review), kept: keepReviewedImports },
+    };
     return (
       <BriefComposer
         draft={state.draft}
@@ -709,7 +733,7 @@ export function createBriefController(host: BriefControllerHost) {
         startNoticeAction={startNoticeAction}
         submitHint={host.needsReload() && !state.draft.attempted ? "Reload before sending this request." : submitHint}
         reviewChoiceLabels={reviewChoiceLabels}
-        reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive, starting, recoverFocus) => (
+        reviewActions={!reviewPlacement ? undefined : (inactive, starting, recoverFocus) => review === undefined ? null : (
           <ServiceBoundaryReview ref={recoverFocus} review={review} continuingRequest={false} disabled={inactive}
             starting={starting}
             outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
@@ -767,7 +791,8 @@ export function createBriefController(host: BriefControllerHost) {
           adoption,
           choices,
           submission.progress,
-          keepReviewedImports ? { strategy: "leave_as_is", importCheckOpID: keepImportsAt } : undefined,
+          keepReviewedImports && review !== undefined
+            ? { strategy: "leave_as_is", importCheckOpID: review.baseline.op_id } : undefined,
         )}
       />
     );
