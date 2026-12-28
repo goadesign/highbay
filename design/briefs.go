@@ -109,7 +109,7 @@ var BriefActions = Type("BriefActions", func() {
 
 // BriefNoticeAction is the notice the owner can have Highbay send now.
 var BriefNoticeAction = Type("BriefNoticeAction", String, func() {
-	Description("The notice the owner can have Highbay send the Architect about a saved request. retry sends an unsent or unconfirmed notice. continue sends the notice the request waits for after its checks passed while the checkout was on another commit. none: no notice is owed.")
+	Description("The notice the owner can have Highbay send the Architect about a saved request. retry sends an unconfirmed notice. continue sends an owed notice after checks pass or a feature is ready to resume after its drawing review. none means no notice is available to send.")
 	Enum("none", "retry", "continue")
 })
 
@@ -362,13 +362,17 @@ func briefMethods() {
 		})
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
-		Error("unprocessable", ErrorResult, "The owner selected migration before this feature can be read for design.")
+		Error("conflict", ErrorResult, "The linked drawing review or checkout changed before Highbay could open its draft.")
+		Error("unprocessable", ErrorResult, "The owner must start the next design step, or the linked drawing review has closed.")
+		Error("unavailable", ErrorResult, "Highbay could not read or prepare the linked drawing review's saved design.")
 		Tool("get_brief", "Read the saved request, attachments, and current direction. A separate drawing review includes the starting gaps and, for the Architect, draft_folder to edit for refresh_drawing_review. Follow next_action when present, including any saved correction to address before drafting. Use the returned outcomes revision when reporting direction or proposing against a corrected brief.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("record_brief_outcomes", func() {

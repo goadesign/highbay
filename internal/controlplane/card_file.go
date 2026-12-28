@@ -79,7 +79,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		return storedChangeCard{}, fmt.Errorf("change card %q architecture review: %w", label, err)
 	}
 	if err := validateArchitectureRepairs(f.ArchitectureRepairs); err != nil {
-		return storedChangeCard{}, fmt.Errorf("change card %q architecture repairs: %w", label, err)
+		return storedChangeCard{}, fmt.Errorf("change card %q drawing reviews: %w", label, err)
 	}
 	card, stories, err := decodeRevision(
 		label, f.Owner, f.Card, f.DesignCommit, f.DesignDeps, f.Stories,

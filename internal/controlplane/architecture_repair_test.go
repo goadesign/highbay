@@ -27,11 +27,18 @@ func TestArchitectureRepairRejectsUnrelatedStagedChanges(t *testing.T) {
 	const modelFile = "diagram/model/model.go"
 	const clientFile = "gen/orders/client.go"
 	const startingSum = "example.com/module v1.0.0 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
-	const original = `package model
+	const original = `// Package model defines the Orders architecture.
+package model
 import . "goa.design/model/dsl"
+
+// Register the Orders architecture.
 var _ = Design("Orders", "Order tracking", func() {
 	Views(func() {})
 })
+
+// Keep the note about the helper with that helper.
+//go:generate go version
+func helper() {}
 `
 	repaired := strings.Replace(original, "Views(func() {})", "AddImpliedRelationships()\n\tViews(func() {})", 1)
 	repo := realTempDir(t)
@@ -41,17 +48,53 @@ var _ = Design("Orders", "Order tracking", func() {
 	productionBuildGit(t, repo, "commit", "-m", "Keep the starting design")
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	for _, tc := range []struct {
-		name   string
-		change func(t *testing.T, stage string)
-		refuse string
+		name      string
+		change    func(t *testing.T, stage string)
+		additions map[string][]byte
+		refuse    string
 	}{
 		{name: "drawing only", change: func(*testing.T, string) {}},
+		{name: "comments attached to the drawing", change: func(t *testing.T, stage string) {
+			withDoc := strings.Replace(repaired, "Register the Orders architecture.", "Describe the system and its callers.", 1)
+			withNote := strings.Replace(withDoc, "\tViews(func() {})", "\t/* Start with the system view. */\n\tViews(func() {})", 1)
+			withTrailing := strings.Replace(withNote, "\n})", "\n}) // End of the Orders drawing.", 1)
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: withTrailing})
+		}},
+		{name: "package documentation", change: func(t *testing.T, stage string) {
+			text := strings.Replace(repaired, "defines the Orders architecture.", "defines the Payments architecture.", 1)
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: text})
+		}, refuse: modelFile},
+		{name: "documentation on another declaration", change: func(t *testing.T, stage string) {
+			text := strings.Replace(repaired, "Keep the note about the helper with that helper.", "Edited the helper note.", 1)
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: text})
+		}, refuse: modelFile},
+		{name: "file build constraint", change: func(t *testing.T, stage string) {
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: "//go:build linux\n\n" + repaired})
+		}, refuse: modelFile},
+		{name: "generation directive in drawing documentation", change: func(t *testing.T, stage string) {
+			text := strings.Replace(repaired, "\nvar _", "\n//go:generate go version\nvar _", 1)
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: text})
+		}, refuse: modelFile},
+		{name: "generation directive inside a drawing block comment", change: func(t *testing.T, stage string) {
+			text := strings.Replace(repaired, "\tViews", "\t/* Explain the layout.\n//go:generate go version\n\t*/\n\tViews", 1)
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: text})
+		}, refuse: modelFile},
+		{name: "line directive inside a mixed comment group", change: func(t *testing.T, stage string) {
+			text := strings.Replace(repaired, "\tViews", "\t// Explain the layout.\n\t/*line layout.go:12*/\n\tViews", 1)
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: text})
+		}, refuse: modelFile},
 		{name: "runtime declaration in same file", change: func(t *testing.T, stage string) {
 			writeWorkspaceFiles(t, stage, map[string]string{modelFile: repaired + "\nfunc RuntimeDefault() int { return 10 }\n"})
 		}, refuse: modelFile},
 		{name: "generated client", change: func(t *testing.T, stage string) {
 			writeWorkspaceFiles(t, stage, map[string]string{clientFile: "package orders\nconst Limit = 10\n"})
 		}, refuse: clientFile},
+		{name: "announced verification input", change: func(t *testing.T, stage string) {
+			writeWorkspaceFiles(t, stage, map[string]string{importguard.InventoryPath: "announced inventory\n"})
+		}, additions: map[string][]byte{importguard.InventoryPath: []byte("announced inventory\n")}},
+		{name: "changed verification input", change: func(t *testing.T, stage string) {
+			writeWorkspaceFiles(t, stage, map[string]string{importguard.InventoryPath: "substituted inventory\n"})
+		}, additions: map[string][]byte{importguard.InventoryPath: []byte("announced inventory\n")}, refuse: importguard.InventoryPath},
 		{name: "new dependency checksum", change: func(t *testing.T, stage string) {
 			writeWorkspaceFiles(t, stage, map[string]string{
 				"go.sum": startingSum + "example.com/current v1.0.0 h1:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=\n",
@@ -74,7 +117,7 @@ var _ = Design("Orders", "Order tracking", func() {
 			tc.change(t, stage)
 			commit, err := commitStagedModuleTree(t.Context(), repo, "", base, stage, filepath.Join(t.TempDir(), "index"), tc.name)
 			require.NoError(t, err)
-			err = checkArchitectureRepairTree(t.Context(), repo, "", base, commit)
+			err = checkArchitectureRepairTree(t.Context(), repo, "", base, commit, tc.additions)
 			if tc.refuse == "" {
 				require.NoError(t, err)
 			} else {
@@ -153,7 +196,7 @@ var _=Service("orders",func(){Description("Track orders")})
 			candidate, err := commitStagedModuleTree(ctx, repo, "", base, stage,
 				filepath.Join(t.TempDir(), "index"), tc.name)
 			require.NoError(t, err)
-			err = checkArchitectureRepairTree(ctx, repo, "", base, candidate)
+			err = checkArchitectureRepairTree(ctx, repo, "", base, candidate, nil)
 			if tc.refuse {
 				assertRefusalSays(t, err, "unprocessable", service)
 			} else {
@@ -180,12 +223,18 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	const startingModel = "package model\n\nconst View = \"context\"\n"
 	const editedModel = "package model\n\nconst View = \"landscape\"\n"
 	const moduleText = "module example.com/orders\n\ngo 1.27\n"
+	const suiteManifest = "eval/go.mod"
+	const serviceCommand = "services/orders/cmd/orders/main.go"
 	startingDesign := map[string]string{document: baselineText, model: startingModel, removed: "# Old drawing\n"}
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, startingDesign)
-	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": moduleText})
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod":       moduleText,
+		suiteManifest:  "module example.com/orders/eval\n\ngo 1.27\nreplace example.com/orders => ..\n",
+		serviceCommand: "package main\n\nfunc main() {}\n",
+	})
 	productionBuildGit(t, repo, "init", "--initial-branch=main")
-	productionBuildGit(t, repo, "add", "--", "go.mod", document, model, removed)
+	productionBuildGit(t, repo, "add", "--", "go.mod", document, model, removed, suiteManifest, serviceCommand)
 	productionBuildGit(t, repo, "commit", "-m", "Keep the existing module")
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo,
@@ -240,6 +289,11 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	record.architectureReview, err = cp.cards.saveProposalArchitecture(&preparedProposalArchitecture{
 		review:     proposalArchitectureReview{Target: target, Original: original, Proposed: coverage([]string{"context"})},
 		comparison: &proposalImportComparison{issues: []importguard.SourceIssue{}},
+		original: &importguard.ServiceSourceLayout{EntryDir: "design", Inventory: importguard.Inventory{
+			"orders": {ServiceLocation: importguard.HighbayServiceLocation("orders"), ServicePackageOwnership: importguard.ServicePackageOwnership{
+				ServicePackage: "gen/orders", Generated: []string{"gen/orders"}, Clients: []string{},
+			}},
+		}},
 	})
 	require.NoError(t, err)
 	revision, err := computeRevisionWithArchitecture(
@@ -274,6 +328,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		offer, ok := read().ProposalArchitecture.SeparateRepair.AsAvailable()
 		require.True(t, ok, "the proposal still offers a separate repair")
 		require.NotEmpty(t, offer.RepairChangeID)
+		assert.Equal(t, []string{"import_inventory"}, offer.Prerequisites)
 		return offer.RepairChangeID
 	}
 	briefCount := func() int {
@@ -312,7 +367,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 
 	productionBuildGit(t, repo, "switch", "-c", "other-commit")
 	productionBuildGit(t, repo, "commit", "--allow-empty", "-m", "Review another commit")
-	assert.Equal(t, genhighbay.SeparateArchitectureRepairKindUnavailable,
+	assert.Equal(t, genhighbay.SeparateArchitectureRepairKindStartingCheckoutChanged,
 		read().ProposalArchitecture.SeparateRepair.Kind(), "the original evidence remains readable")
 	_, err = cp.StartArchitectureRepair(user, request)
 	assertRefusalSays(t, err, "conflict", "commit shown for this step")
@@ -358,7 +413,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	_, err = cp.StartSavedRepositoryBrief(user, savedPlan)
 	assertRefusalSays(t, err, "conflict", "original proposal")
 	err = cp.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: partial.ChangeID})
-	assertRefusalSays(t, err, "unprocessable", "repair is closed")
+	assertRefusalSays(t, err, "unprocessable", "drawing review is closed")
 	err = cp.ContinueRepositoryDesign(user, &genhighbay.ContinueRepositoryDesignPayload{
 		ChangeID: partial.ChangeID, Commit: target.Commit,
 	})
@@ -608,13 +663,14 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		ChangeID: changeID, RequestRevision: revision, Answers: map[string]string{}, Examples: record.card.Examples,
 		KeepArchitecture: &genhighbay.KeepProposalArchitecture{},
 	})
-	assertRefusalSays(t, err, "unprocessable", "waiting for its separate architecture repair")
+	assertRefusalSays(t, err, "unprocessable", "waiting for its separate drawing review")
 	_, err = cp.ReviseChange(guide, revisionPayload(changeID, revision, "Add an order report", "Keep refunds bounded"))
 	assertRefusalSays(t, err, "conflict", "Wait for the owner to continue")
 	err = cp.ContinueAfterArchitectureRepair(user, &genhighbay.ContinueAfterArchitectureRepairPayload{
-		ChangeID: changeID, RequestRevision: revision, RepairChangeID: started.ChangeID, LandedCommit: target.Commit,
+		ChangeID: changeID, RequestRevision: revision, RepairChangeID: started.ChangeID,
+		Branch: "main", Commit: target.Commit, ContinuationVersion: "unoffered",
 	})
-	assertRefusalSays(t, err, "conflict", "Wait for the reviewed architecture repair to land")
+	assertRefusalSays(t, err, "conflict", "drawing review action or checkout changed")
 	require.NoError(t, cp.Close())
 	tool.Close()
 	cp = newControlPlane(t, opts)
@@ -646,9 +702,11 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "main", moved.Branch)
 	assert.Equal(t, target.Commit, moved.Commit)
-	assert.Equal(t, "merge_repair", moved.Step)
+	assert.False(t, moved.InOpenBuild)
 	require.NoError(t, cp.AbandonArchitectureRepair(user, ref))
 	require.NoError(t, cp.AbandonArchitectureRepair(user, ref))
+	assert.Equal(t, genhighbay.SeparateArchitectureRepairKindStartingCheckoutChanged,
+		read().ProposalArchitecture.SeparateRepair.Kind(), "the moved first-use checkout still requires its own Start")
 	assert.Equal(t, baselineText+"\nReview edits.\n", readText(*drawings.DraftFolder, document))
 	assert.Equal(t, draftText, readText(ordinaryDraft, document))
 	assert.Equal(t, "new-work", productionBuildGit(t, repo, "branch", "--show-current"))
@@ -661,15 +719,15 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	nextOffer := readOffer()
 	assert.NotEqual(t, started.ChangeID, nextOffer)
 	_, err = cp.StartArchitectureRepair(user, request)
-	assertRefusalSays(t, err, "conflict", "repair is closed")
+	assertRefusalSays(t, err, "conflict", "drawing review is closed")
 	_, err = cp.StartSavedRepositoryBrief(user, savedPlan)
 	assertRefusalSays(t, err, "conflict", "original proposal")
 	assert.Equal(t, nextOffer, readOffer(), "replaying a closed choice leaves the next offer available")
 	assert.Equal(t, beforeRepair+1, briefCount(), "replaying a closed choice writes no brief")
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: started.ChangeID})
-	assertRefusalSays(t, err, "unprocessable", "architecture repair is closed")
+	assertRefusalSays(t, err, "unprocessable", "drawing review is closed")
 	refusal, raw = mcpToolCall(t, tool.URL, "guide", "read_design_detail", firstContinuation)
-	assert.Contains(t, refusal, "no longer has the active architecture repair")
+	assert.Contains(t, refusal, "no longer has the active drawing review")
 	assert.Empty(t, raw)
 
 	// Use the same saved request with a fresh choice. The finished Build
@@ -686,20 +744,21 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Land the architecture repair")
 	landed := genhighbay.RepositoryCommit(productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	continueRequest := &genhighbay.ContinueAfterArchitectureRepairPayload{
-		ChangeID: changeID, RequestRevision: revision, RepairChangeID: second.ChangeID, LandedCommit: landed,
+		ChangeID: changeID, RequestRevision: revision, RepairChangeID: second.ChangeID,
+		Branch: "main", Commit: landed, ContinuationVersion: "unoffered",
 	}
 	// The checkout can already be at the landing while the merge owner has not
 	// recorded the reviewed target. The tip alone cannot authorize Continue.
 	unrecorded := read().ProposalArchitecture.SeparateRepair
 	checkout, ok := unrecorded.AsCheckoutChanged()
 	require.True(t, ok)
-	assert.Equal(t, "merge_repair", checkout.Step)
+	assert.Equal(t, target.Commit, checkout.Commit)
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, workspace.ReadyProposals)
 	assertWorkspaceDrawingReview(t, workspace, changeID, revision, unrecorded)
 	err = cp.ContinueAfterArchitectureRepair(user, continueRequest)
-	assertRefusalSays(t, err, "conflict", "Wait for the reviewed architecture repair to land")
+	assertRefusalSays(t, err, "conflict", "drawing review action or checkout changed")
 
 	finishedTarget := buildTarget{
 		ID: newOperationID(), Cause: buildTargetAgreement,
@@ -720,6 +779,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	ready, ok := read().ProposalArchitecture.SeparateRepair.AsReadyToContinue()
 	require.True(t, ok)
 	assert.Equal(t, landed, ready.LandedCommit)
+	continueRequest.ContinuationVersion = ready.ContinuationVersion
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, workspace.ReadyProposals, "the original Agreement still waits for a refreshed proposal")
@@ -747,12 +807,16 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	assertRefusalSays(t, err, "conflict", "refreshing this feature")
 	revising, ok := read().ProposalArchitecture.SeparateRepair.AsRevisingFeature()
 	require.True(t, ok)
-	assert.Equal(t, landed, revising.LandedCommit)
+	assert.Equal(t, landed, revising.Commit)
+	assert.Equal(t, continueRequest.ContinuationVersion, revising.ContinuationVersion)
 	continued, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
 	require.NoError(t, err)
 	assert.Equal(t, landed, continued.Delivery.Commit)
-	assert.Equal(t, new(1), continued.Delivery.KeptServiceImports)
-	assert.Equal(t, importCheck, readStoredBrief(changeID).Delivery.ImportCheck)
+	assert.Nil(t, continued.Delivery.KeptServiceImports)
+	assert.Empty(t, readStoredBrief(changeID).Delivery.ImportCheck)
+	task, err := cp.NextArchitectTask(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectDrawingRefresh, ChangeID: changeID, StartingCommit: landed}, task)
 	refusal, raw = mcpToolCall(t, tool.URL, "guide", "get_brief", fmt.Sprintf(`{"change_id":%q}`, changeID))
 	require.Empty(t, refusal)
 	guideBrief, err := genhighbay.DecodeArchitectBrief(raw)
@@ -773,7 +837,56 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	assert.Equal(t, second, replay, "the same proposal still holds the continued repair")
 	assert.Equal(t, beforeRepair+2, briefCount())
 	_, err = cp.ReviseChange(guide, revisionPayload(changeID, revision, "Add an order report", "Keep refunds bounded"))
-	assertRefusalSays(t, err, "conflict", "Refresh the feature's design on the repaired commit")
+	assertRefusalSays(t, err, "conflict", "Refresh the feature's design on the authorized commit")
+
+	// Save only the card half of a second Continue, as if the server stopped
+	// before replacing the brief. Returning to the first checkout must still
+	// require a new authorization, even though the old brief names that commit.
+	productionBuildGit(t, repo, "switch", "-c", "advanced-feature")
+	writeWorkspaceFiles(t, repo, map[string]string{"notes.md": "Later work.\n"})
+	productionBuildGit(t, repo, "add", "--", "notes.md")
+	productionBuildGit(t, repo, "commit", "-m", "Save later work")
+	advanced, ok := read().ProposalArchitecture.SeparateRepair.AsReadyToContinue()
+	require.True(t, ok)
+	assert.Equal(t, "advanced-feature", advanced.Branch)
+	assert.Equal(t, landed, advanced.LandedCommit)
+	assert.NotEqual(t, landed, advanced.Commit)
+	oldScope := readStoredBrief(changeID).ScopeRevision
+	updated := loadMetadataRecord(t, cp, changeID)
+	updated.architectureRepair(second.ChangeID).Refresh = &drawingReviewFeatureScope{
+		Branch: advanced.Branch, Commit: advanced.Commit, Version: advanced.ContinuationVersion, BriefScopeRevision: oldScope + 1,
+	}
+	saveMetadataRecord(t, cp, updated)
+	productionBuildGit(t, repo, "switch", "main")
+	require.NoError(t, cp.Close())
+	tool.Close()
+	cp = newControlPlane(t, opts)
+	task, err = cp.NextArchitectTask(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, task.Kind)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
+	assertRefusalSays(t, err, "conflict", "resumed scope was not saved")
+	err = cp.ContinueAfterArchitectureRepair(user, continueRequest)
+	assertRefusalSays(t, err, "conflict", "drawing review action or checkout changed")
+	back, ok := read().ProposalArchitecture.SeparateRepair.AsReadyToContinue()
+	require.True(t, ok)
+	assert.Equal(t, "main", back.Branch)
+	assert.Equal(t, landed, back.Commit)
+	assert.NotEqual(t, continueRequest.ContinuationVersion, back.ContinuationVersion)
+	recovered := *continueRequest
+	recovered.ContinuationVersion = back.ContinuationVersion
+	require.NoError(t, cp.ContinueAfterArchitectureRepair(user, &recovered))
+	revising, ok = read().ProposalArchitecture.SeparateRepair.AsRevisingFeature()
+	require.True(t, ok)
+	assert.Equal(t, back.ContinuationVersion, revising.ContinuationVersion)
+	assert.Equal(t, string(landed), productionBuildGit(t, repo, "rev-parse", "refs/heads/main"))
+	assert.Equal(t, string(advanced.Commit), productionBuildGit(t, repo, "rev-parse", "refs/heads/advanced-feature"))
+	productionBuildGit(t, repo, "switch", "-c", "another-module")
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/other\n\ngo 1.27\n"})
+	productionBuildGit(t, repo, "add", "--", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Use a different module")
+	assert.Equal(t, genhighbay.SeparateArchitectureRepairKindCheckoutRequired,
+		read().ProposalArchitecture.SeparateRepair.Kind(), "a different module cannot refresh this saved feature")
 }
 
 // assertWorkspaceDrawingReview checks that Work can reopen the same revision

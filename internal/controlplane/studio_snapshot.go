@@ -502,7 +502,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		if principal.Kind == CallerUser {
 			proposalArchitecture = targetRev.architectureReview.snapshot()
 			if proposalArchitecture != nil {
-				canOfferRepair := isLatest && (architectureBlocker == nil || record.activeArchitectureRepair() != nil)
+				canOfferRepair := isLatest && (architectureBlocker == nil || record.drawingReviewForProposal() != nil)
 				proposalArchitecture.SeparateRepair, err = c.separateArchitectureRepair(ctx, record, targetRev, canOfferRepair)
 				if err != nil {
 					c.mu.RUnlock()

@@ -1671,7 +1671,9 @@ func (c *Client) BeginChange(ctx context.Context, p *BeginChangePayload) (res *B
 // GetBrief calls the "get_brief" endpoint of the "highbay" service.
 // GetBrief may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
-//   - "unprocessable" (type *goa.ServiceError): The owner selected migration before this feature can be read for design.
+//   - "conflict" (type *goa.ServiceError): The linked drawing review or checkout changed before Highbay could open its draft.
+//   - "unprocessable" (type *goa.ServiceError): The owner must start the next design step, or the linked drawing review has closed.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or prepare the linked drawing review's saved design.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *ArchitectBrief, err error) {

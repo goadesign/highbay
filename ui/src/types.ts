@@ -130,15 +130,11 @@ export interface ArchitectureRepairChange {
   change_id: string;
 }
 
-export interface ArchitectureRepairCheckout {
+export interface ArchitectureRepairLanding {
   branch: string;
   change_id: string;
   commit: string;
-  step: "merge_repair" | "continue_feature" | "refresh_feature";
-}
-
-export interface ArchitectureRepairLanding {
-  change_id: string;
+  continuation_version: string;
   landed_commit: string;
 }
 
@@ -500,7 +496,9 @@ export interface ConfirmedAnswer {
 }
 
 export interface ContinueAfterArchitectureRepairRequestBody {
-  landed_commit: string;
+  branch: string;
+  commit: string;
+  continuation_version: string;
   repair_change_id: string;
   request_revision: string;
 }
@@ -631,6 +629,29 @@ export interface DraftAmbiguityAnswers {
   answers: Record<string, string>;
   change_id: string;
   request_revision: string;
+}
+
+export interface DrawingReviewContinuation {
+  branch: string;
+  change_id: string;
+  commit: string;
+  continuation_version: string;
+}
+
+export interface DrawingReviewFeatureRefresh {
+  branch: string;
+  change_id: string;
+  commit: string;
+  continuation_version: string;
+  notice: "none" | "retry" | "continue";
+}
+
+export interface DrawingReviewPrerequisiteBlocker {
+  reason: "operator_evaluator" | "test_layout" | "invalid_inventory" | "missing_service_command" | "generation_version" | "prerequisites_unavailable";
+}
+
+export interface DrawingReviewStartingCommit {
+  starting_commit: string;
 }
 
 export interface EarlierAnswerReview {
@@ -972,6 +993,18 @@ export interface OpenDesignDocumentRequestBody {
   request_revision: string;
 }
 
+export interface OpenDrawingReview {
+  change_id: string;
+  in_open_build: boolean;
+}
+
+export interface OpenDrawingReviewCheckout {
+  branch: string;
+  change_id: string;
+  commit: string;
+  in_open_build: boolean;
+}
+
 export interface OutsideServiceDesignPackages {
   count: number;
   example_dir: string;
@@ -1043,7 +1076,7 @@ export interface ProposalArchitecture {
   inherited_imports: ({ "type": "checked"; "value": InheritedImportCount } | { "type": "unavailable"; "value": ImportComparisonUnavailable });
   original: ArchitectureCoverage;
   proposed: ArchitectureCoverage;
-  separate_repair: ({ "type": "unavailable"; "value": NoSeparateArchitectureRepair } | { "type": "needs_finished_flow"; "value": ArchitectureRepairNeedsFinishedFlow } | { "type": "available"; "value": SeparateArchitectureRepairAvailable } | { "type": "waiting"; "value": ArchitectureRepairChange } | { "type": "checkout_changed"; "value": ArchitectureRepairCheckout } | { "type": "landing_unavailable"; "value": ArchitectureRepairChange } | { "type": "ready_to_continue"; "value": ArchitectureRepairLanding } | { "type": "revising_feature"; "value": ArchitectureRepairLanding });
+  separate_repair: ({ "type": "unavailable"; "value": NoSeparateArchitectureRepair } | { "type": "needs_finished_flow"; "value": ArchitectureRepairNeedsFinishedFlow } | { "type": "starting_checkout_changed"; "value": DrawingReviewStartingCommit } | { "type": "blocked"; "value": DrawingReviewPrerequisiteBlocker } | { "type": "available"; "value": SeparateArchitectureRepairAvailable } | { "type": "waiting"; "value": OpenDrawingReview } | { "type": "checkout_changed"; "value": OpenDrawingReviewCheckout } | { "type": "merge_pending"; "value": ArchitectureRepairChange } | { "type": "landing_unavailable"; "value": ArchitectureRepairChange } | { "type": "checkout_required"; "value": ArchitectureRepairChange } | { "type": "ready_to_continue"; "value": ArchitectureRepairLanding } | { "type": "external_merge"; "value": DrawingReviewContinuation } | { "type": "new_checkout"; "value": DrawingReviewContinuation } | { "type": "revising_feature"; "value": DrawingReviewFeatureRefresh });
   services_view_keys: string[];
   system_context_view_keys: string[];
 }
@@ -1438,6 +1471,7 @@ export interface SendTeamMessagePayload {
 }
 
 export interface SeparateArchitectureRepairAvailable {
+  prerequisites: ("import_inventory" | "test_suite")[];
   repair_change_id: string;
 }
 
@@ -2743,7 +2777,7 @@ export interface WorkspaceChange {
   delivery?: BriefDelivery;
   request_revision?: string;
   review_recovery?: ReviewRecovery;
-  separate_repair?: ({ "type": "unavailable"; "value": NoSeparateArchitectureRepair } | { "type": "needs_finished_flow"; "value": ArchitectureRepairNeedsFinishedFlow } | { "type": "available"; "value": SeparateArchitectureRepairAvailable } | { "type": "waiting"; "value": ArchitectureRepairChange } | { "type": "checkout_changed"; "value": ArchitectureRepairCheckout } | { "type": "landing_unavailable"; "value": ArchitectureRepairChange } | { "type": "ready_to_continue"; "value": ArchitectureRepairLanding } | { "type": "revising_feature"; "value": ArchitectureRepairLanding });
+  separate_repair?: ({ "type": "unavailable"; "value": NoSeparateArchitectureRepair } | { "type": "needs_finished_flow"; "value": ArchitectureRepairNeedsFinishedFlow } | { "type": "starting_checkout_changed"; "value": DrawingReviewStartingCommit } | { "type": "blocked"; "value": DrawingReviewPrerequisiteBlocker } | { "type": "available"; "value": SeparateArchitectureRepairAvailable } | { "type": "waiting"; "value": OpenDrawingReview } | { "type": "checkout_changed"; "value": OpenDrawingReviewCheckout } | { "type": "merge_pending"; "value": ArchitectureRepairChange } | { "type": "landing_unavailable"; "value": ArchitectureRepairChange } | { "type": "checkout_required"; "value": ArchitectureRepairChange } | { "type": "ready_to_continue"; "value": ArchitectureRepairLanding } | { "type": "external_merge"; "value": DrawingReviewContinuation } | { "type": "new_checkout"; "value": DrawingReviewContinuation } | { "type": "revising_feature"; "value": DrawingReviewFeatureRefresh });
   state: "brief_saved" | "reading" | "recheck" | "proposal";
   summary: string;
 }
@@ -5455,12 +5489,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ArchitectureRepairCheckout": {
+  "ArchitectureRepairLanding": {
     "type": "object",
     "required": [
+      "landed_commit",
+      "continuation_version",
       "branch",
       "commit",
-      "step",
       "change_id"
     ],
     "properties": {
@@ -5473,25 +5508,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
-      "step": {
-        "type": "string",
-        "enum": [
-          "merge_repair",
-          "continue_feature",
-          "refresh_feature"
-        ]
-      }
-    },
-    "additionalProperties": false
-  },
-  "ArchitectureRepairLanding": {
-    "type": "object",
-    "required": [
-      "landed_commit",
-      "change_id"
-    ],
-    "properties": {
-      "change_id": {
+      "continuation_version": {
         "type": "string"
       },
       "landed_commit": {
@@ -7817,12 +7834,20 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "ContinueAfterArchitectureRepairRequestBody": {
     "type": "object",
     "required": [
-      "landed_commit",
+      "branch",
+      "commit",
+      "continuation_version",
       "repair_change_id",
       "request_revision"
     ],
     "properties": {
-      "landed_commit": {
+      "branch": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "continuation_version": {
         "type": "string"
       },
       "repair_change_id": {
@@ -9266,6 +9291,95 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DrawingReviewContinuation": {
+    "type": "object",
+    "required": [
+      "continuation_version",
+      "branch",
+      "commit",
+      "change_id"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "continuation_version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DrawingReviewFeatureRefresh": {
+    "type": "object",
+    "required": [
+      "notice",
+      "continuation_version",
+      "branch",
+      "commit",
+      "change_id"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "continuation_version": {
+        "type": "string"
+      },
+      "notice": {
+        "type": "string",
+        "enum": [
+          "none",
+          "retry",
+          "continue"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DrawingReviewPrerequisiteBlocker": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "operator_evaluator",
+          "test_layout",
+          "invalid_inventory",
+          "missing_service_command",
+          "generation_version",
+          "prerequisites_unavailable"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DrawingReviewStartingCommit": {
+    "type": "object",
+    "required": [
+      "starting_commit"
+    ],
+    "properties": {
+      "starting_commit": {
         "type": "string"
       }
     },
@@ -11007,6 +11121,46 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "OpenDrawingReview": {
+    "type": "object",
+    "required": [
+      "in_open_build",
+      "change_id"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "in_open_build": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "OpenDrawingReviewCheckout": {
+    "type": "object",
+    "required": [
+      "in_open_build",
+      "branch",
+      "commit",
+      "change_id"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "in_open_build": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
   "OutsideServiceDesignPackages": {
     "type": "object",
     "required": [
@@ -11445,6 +11599,44 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
+                  "starting_checkout_changed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewStartingCommit"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewPrerequisiteBlocker"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "available"
                 ]
               },
@@ -11468,7 +11660,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ArchitectureRepairChange"
+                "$ref": "#/$defs/OpenDrawingReview"
               }
             },
             "additionalProperties": false
@@ -11487,7 +11679,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ArchitectureRepairCheckout"
+                "$ref": "#/$defs/OpenDrawingReviewCheckout"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "merge_pending"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
               }
             },
             "additionalProperties": false
@@ -11503,6 +11714,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "type": "string",
                 "enum": [
                   "landing_unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checkout_required"
                 ]
               },
               "value": {
@@ -11540,11 +11770,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
+                  "external_merge"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_checkout"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "revising_feature"
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ArchitectureRepairLanding"
+                "$ref": "#/$defs/DrawingReviewFeatureRefresh"
               }
             },
             "additionalProperties": false
@@ -13944,9 +14212,20 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "SeparateArchitectureRepairAvailable": {
     "type": "object",
     "required": [
-      "repair_change_id"
+      "repair_change_id",
+      "prerequisites"
     ],
     "properties": {
+      "prerequisites": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "import_inventory",
+            "test_suite"
+          ]
+        }
+      },
       "repair_change_id": {
         "type": "string"
       }
@@ -21651,6 +21930,44 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
+                  "starting_checkout_changed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewStartingCommit"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewPrerequisiteBlocker"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "available"
                 ]
               },
@@ -21674,7 +21991,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ArchitectureRepairChange"
+                "$ref": "#/$defs/OpenDrawingReview"
               }
             },
             "additionalProperties": false
@@ -21693,7 +22010,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ArchitectureRepairCheckout"
+                "$ref": "#/$defs/OpenDrawingReviewCheckout"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "merge_pending"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
               }
             },
             "additionalProperties": false
@@ -21709,6 +22045,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "type": "string",
                 "enum": [
                   "landing_unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ArchitectureRepairChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checkout_required"
                 ]
               },
               "value": {
@@ -21746,11 +22101,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
+                  "external_merge"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_checkout"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DrawingReviewContinuation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "revising_feature"
                 ]
               },
               "value": {
-                "$ref": "#/$defs/ArchitectureRepairLanding"
+                "$ref": "#/$defs/DrawingReviewFeatureRefresh"
               }
             },
             "additionalProperties": false

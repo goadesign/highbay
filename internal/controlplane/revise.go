@@ -466,13 +466,13 @@ func (c *ControlPlane) saveRevision(
 	}
 	if repair := current.activeArchitectureRepair(); repair != nil {
 		target := current.latest().architectureReview.Target
-		target.Commit = repair.ContinuedOn
+		target.Commit = repair.Refresh.Commit
 		if snapshot.madeFrom == nil || snapshot.madeFrom.projectCommit() != string(target.Commit) ||
 			snapshot.preparedArchitecture == nil || snapshot.architectureTarget == nil ||
 			!c.sameAdoptionTarget(target, *snapshot.architectureTarget) {
-			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("Refresh the feature's architecture on the repaired commit before revising this proposal."))
+			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("Refresh the feature's architecture on the authorized commit before revising this proposal."))
 		}
-		if _, err := c.requireArchitectureRepairCheckout(ctx, target, repair.Branch, target.Commit); err != nil {
+		if err := work.checkCheckout(ctx, brief); err != nil {
 			return storedChangeCard{}, err
 		}
 	}

@@ -1,5 +1,5 @@
 // This file decides which saved brief actions remain available while a
-// feature waits for a separate architecture repair or its refreshed design.
+// feature waits for a separate drawing review or its refreshed design.
 package controlplane
 
 import (
@@ -24,9 +24,10 @@ const (
 // architectureBriefWork pairs a permitted repair or refresh with its exact
 // branch and commit. A closed repair or held feature has no checkout to claim.
 type architectureBriefWork struct {
-	state  architectureBriefState
-	branch string
-	commit genhighbay.RepositoryCommit
+	state         architectureBriefState
+	branch        string
+	commit        genhighbay.RepositoryCommit
+	scopeRevision int64
 }
 
 // classifyArchitectureBrief reads the saved choice that owns brief. record
@@ -49,11 +50,12 @@ func (s *cardStore) classifyArchitectureBrief(
 		}, nil
 	}
 	if repair := record.activeArchitectureRepair(); repair != nil {
-		if repair.ContinuedOn == "" {
+		if repair.Refresh == nil {
 			return architectureBriefWork{state: architectureBriefHeld}, nil
 		}
 		return architectureBriefWork{
-			state: architectureBriefRefresh, branch: repair.Branch, commit: repair.ContinuedOn,
+			state: architectureBriefRefresh, branch: repair.Refresh.Branch, commit: repair.Refresh.Commit,
+			scopeRevision: repair.Refresh.BriefScopeRevision,
 		}, nil
 	}
 	return architectureBriefWork{state: architectureBriefOrdinary}, nil
@@ -64,9 +66,9 @@ func (s *cardStore) classifyArchitectureBrief(
 func (work architectureBriefWork) requireOpen() error {
 	switch work.state {
 	case architectureBriefClosed:
-		return genhighbay.MakeConflict(errors.New("This separate architecture repair is closed. Reopen the original feature to see its current step."))
+		return genhighbay.MakeConflict(errors.New("This separate drawing review is closed. Reopen the original feature to see its current step."))
 	case architectureBriefHeld:
-		return genhighbay.MakeConflict(errors.New("The original request waits for its separate architecture repair. Open the feature proposal to see its next step."))
+		return genhighbay.MakeConflict(errors.New("The original request waits for its separate drawing review. Open the feature proposal to see its next step."))
 	}
 	return nil
 }
@@ -77,9 +79,8 @@ func (work architectureBriefWork) checkCheckout(ctx context.Context, brief brief
 	if work.commit == "" {
 		return nil
 	}
-	if brief.Delivery == nil || brief.Delivery.DesignTarget == nil ||
-		brief.Delivery.Commit != work.commit || brief.Delivery.DesignTarget.Commit != work.commit {
-		return architectureRepairUnavailable()
+	if !work.matchesBriefScope(brief) {
+		return genhighbay.MakeConflict(errors.New("The feature's resumed scope was not saved with its brief. Open the original feature to continue on the current commit."))
 	}
 	target := *brief.Delivery.DesignTarget
 	root, err := openSavedAdoptionRoot(target)
@@ -92,6 +93,14 @@ func (work architectureBriefWork) checkCheckout(ctx context.Context, brief brief
 	return nil
 }
 
+// matchesBriefScope refuses work between the two durable writes of Continue,
+// even after the owner returns to a commit that was authorized earlier.
+func (work architectureBriefWork) matchesBriefScope(brief briefRecord) bool {
+	return brief.Delivery != nil && brief.Delivery.DesignTarget != nil &&
+		brief.Delivery.Commit == work.commit && brief.Delivery.DesignTarget.Commit == work.commit &&
+		(work.state != architectureBriefRefresh || brief.ScopeRevision == work.scopeRevision)
+}
+
 // notice is the owner action for a delivery already authorized by the
 // repair choice. A continued feature can retry its unconfirmed refresh notice.
 func (work architectureBriefWork) notice(brief briefRecord) genhighbay.BriefNoticeAction {
@@ -99,7 +108,8 @@ func (work architectureBriefWork) notice(brief briefRecord) genhighbay.BriefNoti
 	if delivery.Resume == "retry" || work.state == architectureBriefRepair && brief.firstNoticeUnconfirmed() {
 		return "retry"
 	}
-	if work.state == architectureBriefRepair && (delivery.State == "queued" || delivery.Resume == "owed") {
+	if work.state == architectureBriefRepair && delivery.State == "queued" ||
+		(work.state == architectureBriefRepair || work.state == architectureBriefRefresh) && delivery.Resume == "owed" {
 		return "continue"
 	}
 	return "none"

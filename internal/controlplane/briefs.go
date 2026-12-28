@@ -266,13 +266,17 @@ func (c *ControlPlane) readBriefForRole(
 		}
 		if proposed {
 			if repair := record.activeArchitectureRepair(); repair != nil {
-				if repair.ContinuedOn == "" {
-					return nil, genhighbay.MakeUnprocessable(errors.New("Wait for the owner to continue this feature after its separate architecture repair lands."))
+				if repair.Refresh == nil {
+					return nil, genhighbay.MakeUnprocessable(errors.New("Wait for the owner to continue this feature after its drawing review."))
 				}
-				if _, err := c.requireArchitectureRepairCheckout(ctx, record.latest().architectureReview.Target, repair.Branch, repair.ContinuedOn); err != nil {
-					return nil, genhighbay.MakeUnprocessable(err)
+				work, err := c.cards.classifyArchitectureBrief(brief, record)
+				if err != nil {
+					return nil, err
 				}
-				continuedOn = repair.ContinuedOn
+				if err := work.checkCheckout(ctx, brief); err != nil {
+					return nil, err
+				}
+				continuedOn = repair.Refresh.Commit
 			}
 		}
 	}
@@ -311,7 +315,7 @@ func (c *ControlPlane) readBriefForRole(
 		// on the request. A read while the owner must act still settles the
 		// first notice above.
 		if brief.ArchitectReadAt == nil &&
-			(requireBriefAdoption(brief, adoption) == nil || briefCheckState(adoption, brief.Delivery) != "") {
+			(continuedOn != "" || requireBriefAdoption(brief, adoption) == nil || briefCheckState(adoption, brief.Delivery) != "") {
 			readAt := time.Now().UTC()
 			brief.ArchitectReadAt = &readAt
 			changed = true

@@ -30,7 +30,7 @@ func (key launchTaskKey) String() string {
 			return base + ":" + key.UpdateID
 		}
 		return base + ":" + key.UpdateID + ":" + key.ReturnID
-	case controlplane.ArchitectMigration:
+	case controlplane.ArchitectMigration, controlplane.ArchitectDrawingRefresh:
 		return base + ":" + string(key.StartingCommit)
 	default:
 		return ""
@@ -82,6 +82,9 @@ func architectLaunchTask(work controlplane.ArchitectTask) (roleTask, string) {
 		}, notice
 	case controlplane.ArchitectBriefReady:
 		notice := fmt.Sprintf("The repository checks for change `%s` passed. Call get_brief and follow its next_action.", work.ChangeID)
+		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
+	case controlplane.ArchitectDrawingRefresh:
+		notice := fmt.Sprintf("The owner asked for a fresh proposal for change `%s` on commit `%s` after its drawing review. Call get_brief and follow its next_action.", work.ChangeID, work.StartingCommit)
 		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	case controlplane.ArchitectBriefCorrection:
 		notice := fmt.Sprintf("The person corrected the saved scope or outcomes for change `%s`. Call get_brief and follow its next_action.", work.ChangeID)

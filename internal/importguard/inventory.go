@@ -72,6 +72,16 @@ func (inventory Inventory) Locations() map[string]ServiceLocation {
 	return locations
 }
 
+// EncodeInventory returns the file representation shared by full generation
+// and a drawing review that adds the exact starting project's saved plan.
+func EncodeInventory(inventory Inventory) ([]byte, error) {
+	data, err := json.MarshalIndent(inventory, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(data, '\n'), nil
+}
+
 // ParseInventory decodes and validates generated package ownership and service
 // locations. An invalid inventory returns no ownership data.
 func ParseInventory(data []byte) (Inventory, error) {

@@ -15149,15 +15149,21 @@ func (u *SavedServiceRecheck) UnmarshalJSON(data []byte) error {
 
 // SeparateArchitectureRepair holds exactly one of its branch values.
 type SeparateArchitectureRepair struct {
-	kind               SeparateArchitectureRepairKind
-	unavailable        *NoSeparateArchitectureRepair
-	needsFinishedFlow  *ArchitectureRepairNeedsFinishedFlow
-	available          *SeparateArchitectureRepairAvailable
-	waiting            *ArchitectureRepairChange
-	checkoutChanged    *ArchitectureRepairCheckout
-	landingUnavailable *ArchitectureRepairChange
-	readyToContinue    *ArchitectureRepairLanding
-	revisingFeature    *ArchitectureRepairLanding
+	kind                    SeparateArchitectureRepairKind
+	unavailable             *NoSeparateArchitectureRepair
+	needsFinishedFlow       *ArchitectureRepairNeedsFinishedFlow
+	startingCheckoutChanged *DrawingReviewStartingCommit
+	blocked                 *DrawingReviewPrerequisiteBlocker
+	available               *SeparateArchitectureRepairAvailable
+	waiting                 *OpenDrawingReview
+	checkoutChanged         *OpenDrawingReviewCheckout
+	mergePending            *ArchitectureRepairChange
+	landingUnavailable      *ArchitectureRepairChange
+	checkoutRequired        *ArchitectureRepairChange
+	readyToContinue         *ArchitectureRepairLanding
+	externalMerge           *DrawingReviewContinuation
+	newCheckout             *DrawingReviewContinuation
+	revisingFeature         *DrawingReviewFeatureRefresh
 }
 
 // SeparateArchitectureRepairKind records which SeparateArchitectureRepair branch is selected.
@@ -15168,16 +15174,28 @@ const (
 	SeparateArchitectureRepairKindUnavailable SeparateArchitectureRepairKind = "unavailable"
 	// SeparateArchitectureRepairKindNeedsFinishedFlow identifies the needs_finished_flow branch.
 	SeparateArchitectureRepairKindNeedsFinishedFlow SeparateArchitectureRepairKind = "needs_finished_flow"
+	// SeparateArchitectureRepairKindStartingCheckoutChanged identifies the starting_checkout_changed branch.
+	SeparateArchitectureRepairKindStartingCheckoutChanged SeparateArchitectureRepairKind = "starting_checkout_changed"
+	// SeparateArchitectureRepairKindBlocked identifies the blocked branch.
+	SeparateArchitectureRepairKindBlocked SeparateArchitectureRepairKind = "blocked"
 	// SeparateArchitectureRepairKindAvailable identifies the available branch.
 	SeparateArchitectureRepairKindAvailable SeparateArchitectureRepairKind = "available"
 	// SeparateArchitectureRepairKindWaiting identifies the waiting branch.
 	SeparateArchitectureRepairKindWaiting SeparateArchitectureRepairKind = "waiting"
 	// SeparateArchitectureRepairKindCheckoutChanged identifies the checkout_changed branch.
 	SeparateArchitectureRepairKindCheckoutChanged SeparateArchitectureRepairKind = "checkout_changed"
+	// SeparateArchitectureRepairKindMergePending identifies the merge_pending branch.
+	SeparateArchitectureRepairKindMergePending SeparateArchitectureRepairKind = "merge_pending"
 	// SeparateArchitectureRepairKindLandingUnavailable identifies the landing_unavailable branch.
 	SeparateArchitectureRepairKindLandingUnavailable SeparateArchitectureRepairKind = "landing_unavailable"
+	// SeparateArchitectureRepairKindCheckoutRequired identifies the checkout_required branch.
+	SeparateArchitectureRepairKindCheckoutRequired SeparateArchitectureRepairKind = "checkout_required"
 	// SeparateArchitectureRepairKindReadyToContinue identifies the ready_to_continue branch.
 	SeparateArchitectureRepairKindReadyToContinue SeparateArchitectureRepairKind = "ready_to_continue"
+	// SeparateArchitectureRepairKindExternalMerge identifies the external_merge branch.
+	SeparateArchitectureRepairKindExternalMerge SeparateArchitectureRepairKind = "external_merge"
+	// SeparateArchitectureRepairKindNewCheckout identifies the new_checkout branch.
+	SeparateArchitectureRepairKindNewCheckout SeparateArchitectureRepairKind = "new_checkout"
 	// SeparateArchitectureRepairKindRevisingFeature identifies the revising_feature branch.
 	SeparateArchitectureRepairKindRevisingFeature SeparateArchitectureRepairKind = "revising_feature"
 )
@@ -15235,6 +15253,54 @@ func (u *SeparateArchitectureRepair) SetNeedsFinishedFlow(v *ArchitectureRepairN
 	}
 }
 
+// NewSeparateArchitectureRepairStartingCheckoutChanged constructs SeparateArchitectureRepair with the starting_checkout_changed branch set.
+func NewSeparateArchitectureRepairStartingCheckoutChanged(v *DrawingReviewStartingCommit) SeparateArchitectureRepair {
+	return SeparateArchitectureRepair{
+		kind:                    SeparateArchitectureRepairKindStartingCheckoutChanged,
+		startingCheckoutChanged: v,
+	}
+}
+
+// AsStartingCheckoutChanged returns the value when the starting_checkout_changed branch is selected.
+func (u SeparateArchitectureRepair) AsStartingCheckoutChanged() (_ *DrawingReviewStartingCommit, ok bool) {
+	if u.kind != SeparateArchitectureRepairKindStartingCheckoutChanged {
+		return
+	}
+	return u.startingCheckoutChanged, true
+}
+
+// SetStartingCheckoutChanged selects the starting_checkout_changed branch and stores v.
+func (u *SeparateArchitectureRepair) SetStartingCheckoutChanged(v *DrawingReviewStartingCommit) {
+	*u = SeparateArchitectureRepair{
+		kind:                    SeparateArchitectureRepairKindStartingCheckoutChanged,
+		startingCheckoutChanged: v,
+	}
+}
+
+// NewSeparateArchitectureRepairBlocked constructs SeparateArchitectureRepair with the blocked branch set.
+func NewSeparateArchitectureRepairBlocked(v *DrawingReviewPrerequisiteBlocker) SeparateArchitectureRepair {
+	return SeparateArchitectureRepair{
+		kind:    SeparateArchitectureRepairKindBlocked,
+		blocked: v,
+	}
+}
+
+// AsBlocked returns the value when the blocked branch is selected.
+func (u SeparateArchitectureRepair) AsBlocked() (_ *DrawingReviewPrerequisiteBlocker, ok bool) {
+	if u.kind != SeparateArchitectureRepairKindBlocked {
+		return
+	}
+	return u.blocked, true
+}
+
+// SetBlocked selects the blocked branch and stores v.
+func (u *SeparateArchitectureRepair) SetBlocked(v *DrawingReviewPrerequisiteBlocker) {
+	*u = SeparateArchitectureRepair{
+		kind:    SeparateArchitectureRepairKindBlocked,
+		blocked: v,
+	}
+}
+
 // NewSeparateArchitectureRepairAvailable constructs SeparateArchitectureRepair with the available branch set.
 func NewSeparateArchitectureRepairAvailable(v *SeparateArchitectureRepairAvailable) SeparateArchitectureRepair {
 	return SeparateArchitectureRepair{
@@ -15260,7 +15326,7 @@ func (u *SeparateArchitectureRepair) SetAvailable(v *SeparateArchitectureRepairA
 }
 
 // NewSeparateArchitectureRepairWaiting constructs SeparateArchitectureRepair with the waiting branch set.
-func NewSeparateArchitectureRepairWaiting(v *ArchitectureRepairChange) SeparateArchitectureRepair {
+func NewSeparateArchitectureRepairWaiting(v *OpenDrawingReview) SeparateArchitectureRepair {
 	return SeparateArchitectureRepair{
 		kind:    SeparateArchitectureRepairKindWaiting,
 		waiting: v,
@@ -15268,7 +15334,7 @@ func NewSeparateArchitectureRepairWaiting(v *ArchitectureRepairChange) SeparateA
 }
 
 // AsWaiting returns the value when the waiting branch is selected.
-func (u SeparateArchitectureRepair) AsWaiting() (_ *ArchitectureRepairChange, ok bool) {
+func (u SeparateArchitectureRepair) AsWaiting() (_ *OpenDrawingReview, ok bool) {
 	if u.kind != SeparateArchitectureRepairKindWaiting {
 		return
 	}
@@ -15276,7 +15342,7 @@ func (u SeparateArchitectureRepair) AsWaiting() (_ *ArchitectureRepairChange, ok
 }
 
 // SetWaiting selects the waiting branch and stores v.
-func (u *SeparateArchitectureRepair) SetWaiting(v *ArchitectureRepairChange) {
+func (u *SeparateArchitectureRepair) SetWaiting(v *OpenDrawingReview) {
 	*u = SeparateArchitectureRepair{
 		kind:    SeparateArchitectureRepairKindWaiting,
 		waiting: v,
@@ -15284,7 +15350,7 @@ func (u *SeparateArchitectureRepair) SetWaiting(v *ArchitectureRepairChange) {
 }
 
 // NewSeparateArchitectureRepairCheckoutChanged constructs SeparateArchitectureRepair with the checkout_changed branch set.
-func NewSeparateArchitectureRepairCheckoutChanged(v *ArchitectureRepairCheckout) SeparateArchitectureRepair {
+func NewSeparateArchitectureRepairCheckoutChanged(v *OpenDrawingReviewCheckout) SeparateArchitectureRepair {
 	return SeparateArchitectureRepair{
 		kind:            SeparateArchitectureRepairKindCheckoutChanged,
 		checkoutChanged: v,
@@ -15292,7 +15358,7 @@ func NewSeparateArchitectureRepairCheckoutChanged(v *ArchitectureRepairCheckout)
 }
 
 // AsCheckoutChanged returns the value when the checkout_changed branch is selected.
-func (u SeparateArchitectureRepair) AsCheckoutChanged() (_ *ArchitectureRepairCheckout, ok bool) {
+func (u SeparateArchitectureRepair) AsCheckoutChanged() (_ *OpenDrawingReviewCheckout, ok bool) {
 	if u.kind != SeparateArchitectureRepairKindCheckoutChanged {
 		return
 	}
@@ -15300,10 +15366,34 @@ func (u SeparateArchitectureRepair) AsCheckoutChanged() (_ *ArchitectureRepairCh
 }
 
 // SetCheckoutChanged selects the checkout_changed branch and stores v.
-func (u *SeparateArchitectureRepair) SetCheckoutChanged(v *ArchitectureRepairCheckout) {
+func (u *SeparateArchitectureRepair) SetCheckoutChanged(v *OpenDrawingReviewCheckout) {
 	*u = SeparateArchitectureRepair{
 		kind:            SeparateArchitectureRepairKindCheckoutChanged,
 		checkoutChanged: v,
+	}
+}
+
+// NewSeparateArchitectureRepairMergePending constructs SeparateArchitectureRepair with the merge_pending branch set.
+func NewSeparateArchitectureRepairMergePending(v *ArchitectureRepairChange) SeparateArchitectureRepair {
+	return SeparateArchitectureRepair{
+		kind:         SeparateArchitectureRepairKindMergePending,
+		mergePending: v,
+	}
+}
+
+// AsMergePending returns the value when the merge_pending branch is selected.
+func (u SeparateArchitectureRepair) AsMergePending() (_ *ArchitectureRepairChange, ok bool) {
+	if u.kind != SeparateArchitectureRepairKindMergePending {
+		return
+	}
+	return u.mergePending, true
+}
+
+// SetMergePending selects the merge_pending branch and stores v.
+func (u *SeparateArchitectureRepair) SetMergePending(v *ArchitectureRepairChange) {
+	*u = SeparateArchitectureRepair{
+		kind:         SeparateArchitectureRepairKindMergePending,
+		mergePending: v,
 	}
 }
 
@@ -15331,6 +15421,30 @@ func (u *SeparateArchitectureRepair) SetLandingUnavailable(v *ArchitectureRepair
 	}
 }
 
+// NewSeparateArchitectureRepairCheckoutRequired constructs SeparateArchitectureRepair with the checkout_required branch set.
+func NewSeparateArchitectureRepairCheckoutRequired(v *ArchitectureRepairChange) SeparateArchitectureRepair {
+	return SeparateArchitectureRepair{
+		kind:             SeparateArchitectureRepairKindCheckoutRequired,
+		checkoutRequired: v,
+	}
+}
+
+// AsCheckoutRequired returns the value when the checkout_required branch is selected.
+func (u SeparateArchitectureRepair) AsCheckoutRequired() (_ *ArchitectureRepairChange, ok bool) {
+	if u.kind != SeparateArchitectureRepairKindCheckoutRequired {
+		return
+	}
+	return u.checkoutRequired, true
+}
+
+// SetCheckoutRequired selects the checkout_required branch and stores v.
+func (u *SeparateArchitectureRepair) SetCheckoutRequired(v *ArchitectureRepairChange) {
+	*u = SeparateArchitectureRepair{
+		kind:             SeparateArchitectureRepairKindCheckoutRequired,
+		checkoutRequired: v,
+	}
+}
+
 // NewSeparateArchitectureRepairReadyToContinue constructs SeparateArchitectureRepair with the ready_to_continue branch set.
 func NewSeparateArchitectureRepairReadyToContinue(v *ArchitectureRepairLanding) SeparateArchitectureRepair {
 	return SeparateArchitectureRepair{
@@ -15355,8 +15469,56 @@ func (u *SeparateArchitectureRepair) SetReadyToContinue(v *ArchitectureRepairLan
 	}
 }
 
+// NewSeparateArchitectureRepairExternalMerge constructs SeparateArchitectureRepair with the external_merge branch set.
+func NewSeparateArchitectureRepairExternalMerge(v *DrawingReviewContinuation) SeparateArchitectureRepair {
+	return SeparateArchitectureRepair{
+		kind:          SeparateArchitectureRepairKindExternalMerge,
+		externalMerge: v,
+	}
+}
+
+// AsExternalMerge returns the value when the external_merge branch is selected.
+func (u SeparateArchitectureRepair) AsExternalMerge() (_ *DrawingReviewContinuation, ok bool) {
+	if u.kind != SeparateArchitectureRepairKindExternalMerge {
+		return
+	}
+	return u.externalMerge, true
+}
+
+// SetExternalMerge selects the external_merge branch and stores v.
+func (u *SeparateArchitectureRepair) SetExternalMerge(v *DrawingReviewContinuation) {
+	*u = SeparateArchitectureRepair{
+		kind:          SeparateArchitectureRepairKindExternalMerge,
+		externalMerge: v,
+	}
+}
+
+// NewSeparateArchitectureRepairNewCheckout constructs SeparateArchitectureRepair with the new_checkout branch set.
+func NewSeparateArchitectureRepairNewCheckout(v *DrawingReviewContinuation) SeparateArchitectureRepair {
+	return SeparateArchitectureRepair{
+		kind:        SeparateArchitectureRepairKindNewCheckout,
+		newCheckout: v,
+	}
+}
+
+// AsNewCheckout returns the value when the new_checkout branch is selected.
+func (u SeparateArchitectureRepair) AsNewCheckout() (_ *DrawingReviewContinuation, ok bool) {
+	if u.kind != SeparateArchitectureRepairKindNewCheckout {
+		return
+	}
+	return u.newCheckout, true
+}
+
+// SetNewCheckout selects the new_checkout branch and stores v.
+func (u *SeparateArchitectureRepair) SetNewCheckout(v *DrawingReviewContinuation) {
+	*u = SeparateArchitectureRepair{
+		kind:        SeparateArchitectureRepairKindNewCheckout,
+		newCheckout: v,
+	}
+}
+
 // NewSeparateArchitectureRepairRevisingFeature constructs SeparateArchitectureRepair with the revising_feature branch set.
-func NewSeparateArchitectureRepairRevisingFeature(v *ArchitectureRepairLanding) SeparateArchitectureRepair {
+func NewSeparateArchitectureRepairRevisingFeature(v *DrawingReviewFeatureRefresh) SeparateArchitectureRepair {
 	return SeparateArchitectureRepair{
 		kind:            SeparateArchitectureRepairKindRevisingFeature,
 		revisingFeature: v,
@@ -15364,7 +15526,7 @@ func NewSeparateArchitectureRepairRevisingFeature(v *ArchitectureRepairLanding) 
 }
 
 // AsRevisingFeature returns the value when the revising_feature branch is selected.
-func (u SeparateArchitectureRepair) AsRevisingFeature() (_ *ArchitectureRepairLanding, ok bool) {
+func (u SeparateArchitectureRepair) AsRevisingFeature() (_ *DrawingReviewFeatureRefresh, ok bool) {
 	if u.kind != SeparateArchitectureRepairKindRevisingFeature {
 		return
 	}
@@ -15372,7 +15534,7 @@ func (u SeparateArchitectureRepair) AsRevisingFeature() (_ *ArchitectureRepairLa
 }
 
 // SetRevisingFeature selects the revising_feature branch and stores v.
-func (u *SeparateArchitectureRepair) SetRevisingFeature(v *ArchitectureRepairLanding) {
+func (u *SeparateArchitectureRepair) SetRevisingFeature(v *DrawingReviewFeatureRefresh) {
 	*u = SeparateArchitectureRepair{
 		kind:            SeparateArchitectureRepairKindRevisingFeature,
 		revisingFeature: v,
@@ -15393,11 +15555,17 @@ func (u SeparateArchitectureRepair) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(SeparateArchitectureRepairKindUnavailable),
 			string(SeparateArchitectureRepairKindNeedsFinishedFlow),
+			string(SeparateArchitectureRepairKindStartingCheckoutChanged),
+			string(SeparateArchitectureRepairKindBlocked),
 			string(SeparateArchitectureRepairKindAvailable),
 			string(SeparateArchitectureRepairKindWaiting),
 			string(SeparateArchitectureRepairKindCheckoutChanged),
+			string(SeparateArchitectureRepairKindMergePending),
 			string(SeparateArchitectureRepairKindLandingUnavailable),
+			string(SeparateArchitectureRepairKindCheckoutRequired),
 			string(SeparateArchitectureRepairKindReadyToContinue),
+			string(SeparateArchitectureRepairKindExternalMerge),
+			string(SeparateArchitectureRepairKindNewCheckout),
 			string(SeparateArchitectureRepairKindRevisingFeature),
 		})
 	case SeparateArchitectureRepairKindUnavailable:
@@ -15410,6 +15578,16 @@ func (u SeparateArchitectureRepair) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
 		}
 		return u.needsFinishedFlow, nil
+	case SeparateArchitectureRepairKindStartingCheckoutChanged:
+		if u.startingCheckoutChanged == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
+		}
+		return u.startingCheckoutChanged, nil
+	case SeparateArchitectureRepairKindBlocked:
+		if u.blocked == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
+		}
+		return u.blocked, nil
 	case SeparateArchitectureRepairKindAvailable:
 		if u.available == nil {
 			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
@@ -15425,16 +15603,36 @@ func (u SeparateArchitectureRepair) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
 		}
 		return u.checkoutChanged, nil
+	case SeparateArchitectureRepairKindMergePending:
+		if u.mergePending == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
+		}
+		return u.mergePending, nil
 	case SeparateArchitectureRepairKindLandingUnavailable:
 		if u.landingUnavailable == nil {
 			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
 		}
 		return u.landingUnavailable, nil
+	case SeparateArchitectureRepairKindCheckoutRequired:
+		if u.checkoutRequired == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
+		}
+		return u.checkoutRequired, nil
 	case SeparateArchitectureRepairKindReadyToContinue:
 		if u.readyToContinue == nil {
 			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
 		}
 		return u.readyToContinue, nil
+	case SeparateArchitectureRepairKindExternalMerge:
+		if u.externalMerge == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
+		}
+		return u.externalMerge, nil
+	case SeparateArchitectureRepairKindNewCheckout:
+		if u.newCheckout == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
+		}
+		return u.newCheckout, nil
 	case SeparateArchitectureRepairKindRevisingFeature:
 		if u.revisingFeature == nil {
 			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepair")
@@ -15444,11 +15642,17 @@ func (u SeparateArchitectureRepair) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(SeparateArchitectureRepairKindUnavailable),
 			string(SeparateArchitectureRepairKindNeedsFinishedFlow),
+			string(SeparateArchitectureRepairKindStartingCheckoutChanged),
+			string(SeparateArchitectureRepairKindBlocked),
 			string(SeparateArchitectureRepairKindAvailable),
 			string(SeparateArchitectureRepairKindWaiting),
 			string(SeparateArchitectureRepairKindCheckoutChanged),
+			string(SeparateArchitectureRepairKindMergePending),
 			string(SeparateArchitectureRepairKindLandingUnavailable),
+			string(SeparateArchitectureRepairKindCheckoutRequired),
 			string(SeparateArchitectureRepairKindReadyToContinue),
+			string(SeparateArchitectureRepairKindExternalMerge),
+			string(SeparateArchitectureRepairKindNewCheckout),
 			string(SeparateArchitectureRepairKindRevisingFeature),
 		})
 	}
@@ -15497,6 +15701,18 @@ func (u *SeparateArchitectureRepair) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetNeedsFinishedFlow(v)
+	case string(SeparateArchitectureRepairKindStartingCheckoutChanged):
+		var v *DrawingReviewStartingCommit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartingCheckoutChanged(v)
+	case string(SeparateArchitectureRepairKindBlocked):
+		var v *DrawingReviewPrerequisiteBlocker
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBlocked(v)
 	case string(SeparateArchitectureRepairKindAvailable):
 		var v *SeparateArchitectureRepairAvailable
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -15504,31 +15720,55 @@ func (u *SeparateArchitectureRepair) UnmarshalJSON(data []byte) error {
 		}
 		u.SetAvailable(v)
 	case string(SeparateArchitectureRepairKindWaiting):
-		var v *ArchitectureRepairChange
+		var v *OpenDrawingReview
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetWaiting(v)
 	case string(SeparateArchitectureRepairKindCheckoutChanged):
-		var v *ArchitectureRepairCheckout
+		var v *OpenDrawingReviewCheckout
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetCheckoutChanged(v)
+	case string(SeparateArchitectureRepairKindMergePending):
+		var v *ArchitectureRepairChange
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMergePending(v)
 	case string(SeparateArchitectureRepairKindLandingUnavailable):
 		var v *ArchitectureRepairChange
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetLandingUnavailable(v)
+	case string(SeparateArchitectureRepairKindCheckoutRequired):
+		var v *ArchitectureRepairChange
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCheckoutRequired(v)
 	case string(SeparateArchitectureRepairKindReadyToContinue):
 		var v *ArchitectureRepairLanding
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetReadyToContinue(v)
+	case string(SeparateArchitectureRepairKindExternalMerge):
+		var v *DrawingReviewContinuation
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetExternalMerge(v)
+	case string(SeparateArchitectureRepairKindNewCheckout):
+		var v *DrawingReviewContinuation
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNewCheckout(v)
 	case string(SeparateArchitectureRepairKindRevisingFeature):
-		var v *ArchitectureRepairLanding
+		var v *DrawingReviewFeatureRefresh
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
@@ -15540,11 +15780,17 @@ func (u *SeparateArchitectureRepair) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(SeparateArchitectureRepairKindUnavailable),
 			string(SeparateArchitectureRepairKindNeedsFinishedFlow),
+			string(SeparateArchitectureRepairKindStartingCheckoutChanged),
+			string(SeparateArchitectureRepairKindBlocked),
 			string(SeparateArchitectureRepairKindAvailable),
 			string(SeparateArchitectureRepairKindWaiting),
 			string(SeparateArchitectureRepairKindCheckoutChanged),
+			string(SeparateArchitectureRepairKindMergePending),
 			string(SeparateArchitectureRepairKindLandingUnavailable),
+			string(SeparateArchitectureRepairKindCheckoutRequired),
 			string(SeparateArchitectureRepairKindReadyToContinue),
+			string(SeparateArchitectureRepairKindExternalMerge),
+			string(SeparateArchitectureRepairKindNewCheckout),
 			string(SeparateArchitectureRepairKindRevisingFeature),
 		})
 	}

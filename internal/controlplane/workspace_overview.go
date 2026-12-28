@@ -542,15 +542,26 @@ func (c *ControlPlane) proposalRequest(
 	}
 	c.mu.RLock()
 	architectureBlocker, err := c.architectureAgreementBlocker(ctx, record)
-	if err == nil && architectureBlocker != nil && record.activeArchitectureRepair() != nil {
+	if err == nil && architectureBlocker != nil && record.drawingReviewForProposal() != nil {
 		request.separateRepair, err = c.separateArchitectureRepair(ctx, record, revision, true)
 		switch request.separateRepair.Kind() {
 		case genhighbay.SeparateArchitectureRepairKindReadyToContinue:
-			request.architectureChoice = "Continue this feature so the Architect can refresh the proposal on the merged drawings."
+			request.architectureChoice = "Continue this feature on the current commit."
+		case genhighbay.SeparateArchitectureRepairKindExternalMerge:
+			request.architectureChoice = "The drawing review merged outside Highbay. Refresh the feature on the current commit."
+		case genhighbay.SeparateArchitectureRepairKindNewCheckout:
+			request.architectureChoice = "Review the current checkout and ask for a fresh proposal."
 		case genhighbay.SeparateArchitectureRepairKindCheckoutChanged:
 			request.architectureChoice = "Open the feature proposal to see the branch and commit the drawing review needs."
+		case genhighbay.SeparateArchitectureRepairKindCheckoutRequired:
+			request.architectureChoice = "Check out a local branch to continue this feature."
 		case genhighbay.SeparateArchitectureRepairKindLandingUnavailable:
-			request.architectureChoice = "Highbay couldn’t confirm the merge. Open the drawing review to check it."
+			request.architectureChoice = "Highbay couldn’t read the drawing review status. Open the feature to refresh it."
+		case genhighbay.SeparateArchitectureRepairKindRevisingFeature:
+			refresh, _ := request.separateRepair.AsRevisingFeature()
+			if refresh.Notice != "none" {
+				request.architectureChoice = "Open the feature to send the Architect its refresh notice."
+			}
 		}
 	} else if err == nil && architectureBlocker != nil && architectureBlocker.TargetKey == nil {
 		request.architectureChoice = architectureBlocker.Message

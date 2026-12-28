@@ -593,9 +593,9 @@ func (c *ControlPlane) startedBuildAt(
 // observedHeldMerge returns the merge of the held build that Git already
 // shows before Highbay records it, as readStartedBuildAt reports it to the
 // workspace: the project branch took one of the build's eligible passed runs.
-// A dropped or unusable build, one with a saved merge attempt (the merge
-// owner records that result) and one whose latest result is unreadable show
-// none, so the build stays open as GetWorkspace shows it. It reads the held
+// A dropped or unusable build or one with a saved merge attempt shows no
+// Git integration here. An unreadable result stays open with its read error.
+// It reads the held
 // card, the build's runs and, only after a pass, the project branch in the
 // initial workspace, which only initialization replaces. The caller holds the
 // card lock in a project Highbay did not initialize.
@@ -613,9 +613,6 @@ func (c *ControlPlane) observedHeldMerge(ctx context.Context, builds projectBuil
 		return nil, err
 	}
 	history, err := c.readBuildRuns(ctx, record.owner, *held)
-	if errors.Is(err, errBuildRunsUnreadable) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

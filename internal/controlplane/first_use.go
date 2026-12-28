@@ -47,6 +47,10 @@ func (c *ControlPlane) firstUseEnded(ctx context.Context) (bool, error) {
 		return true, nil
 	}
 	merge, err := c.observedHeldMerge(ctx, builds)
+	if errors.Is(err, errBuildRunsUnreadable) {
+		// This build stays open until its verification history can be read.
+		return false, nil
+	}
 	return merge != nil, err
 }
 

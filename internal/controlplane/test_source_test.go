@@ -66,7 +66,7 @@ func TestBuildTestSourceUsesPinnedFiles(t *testing.T) {
 			}
 			// An untracked edit in the owner's checkout cannot select a suite.
 			writeWorkspaceFiles(t, project, map[string]string{"eval/go.mod": "invalid in the checkout"})
-			got, err := cp.buildTestSource(ctx, project, "", base, agreement)
+			got, err := cp.buildTestSource(ctx, project, "", base, agreement, "ordinary-feature")
 			if tt.wantErr != "" {
 				assert.ErrorContains(t, err, tt.wantErr)
 				return
@@ -88,7 +88,7 @@ func TestBuildTestSourceUsesPinnedFiles(t *testing.T) {
 			BuildCacheDir: t.TempDir(),
 			Verification:  &VerificationConfig{RunsDir: filepath.Join(t.TempDir(), "runs")},
 		})
-		got, err := cp.buildTestSource(t.Context(), project, "", "", "")
+		got, err := cp.buildTestSource(t.Context(), project, "", "", "", "ordinary-feature")
 		require.NoError(t, err)
 		assert.Equal(t, testSourceStoredEvaluator, got)
 	})

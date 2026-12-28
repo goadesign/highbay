@@ -988,6 +988,19 @@ commit's inventory. A symbolic link that leaves the module or links a Go
 input stops the slice check with an error before the guard runs, rather than
 producing a finding.
 
+For a separate drawing review, the project server starts the Build from the
+authorized starting commit and compares the agreed Model with that commit's
+evaluated design. Only authored Model declarations, owned drawing outputs,
+and announced verification prerequisites can enter its candidate tree. If
+the starting commit lacks a service inventory, the server writes the original
+package plan generated for that commit. If it lacks a test module, the server
+seeds one from the committed module and the Tester prepares the flow checks.
+Verification still uses the pinned candidate and suite, and Merge shows the
+files from both. The reviewed landing stays with its Build. The original
+feature's Change Card separately authorizes its next proposal on the exact
+checkout the person chose, and the server permits work after the saved brief
+matches that authorization.
+
 The baseline or test repair check scans the committed service sources against
 the same commit's inventory when present. A passing test result alone never
 authorizes running the design on the host. For an existing Goa system design

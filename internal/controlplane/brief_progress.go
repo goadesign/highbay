@@ -28,6 +28,9 @@ type (
 	briefNotice struct {
 		first    bool
 		followup bool
+		// refreshRevision identifies the authorized feature scope a drawing
+		// review notice refers to, including when its branch returns to a commit.
+		refreshRevision int64
 	}
 )
 
@@ -447,6 +450,9 @@ func (c *ControlPlane) postBriefNotice(
 	if !claim.first {
 		task.Kind = ArchitectBriefReady
 	}
+	if claim.refreshRevision != 0 {
+		task.Kind, task.StartingCommit = ArchitectDrawingRefresh, commit
+	}
 	// A running first-brief prompt cannot also deliver a newly owed follow-up.
 	wakeErr := c.notifyArchitect(ctx, ArchitectNotice{
 		Task: task, FreshDelivery: explicit || claim.first && claim.followup,
@@ -491,8 +497,13 @@ func (c *ControlPlane) claimRepositoryBrief(
 	if err := work.checkCheckout(ctx, brief); err != nil {
 		return briefNotice{}, err
 	}
-	if explicit && work.state != architectureBriefOrdinary && work.notice(brief) != "retry" {
-		return briefNotice{}, nil
+	claimRetry := explicit
+	if explicit && work.state != architectureBriefOrdinary {
+		notice := work.notice(brief)
+		if notice != "retry" && !(notice == "continue" && work.state == architectureBriefRefresh) {
+			return briefNotice{}, nil
+		}
+		claimRetry = notice == "retry"
 	}
 	if !explicit && work.state != architectureBriefRefresh && brief.Delivery.Resume == "checking" {
 		// A Start of a proposal or agreement owes the Architect a notice
@@ -506,12 +517,15 @@ func (c *ControlPlane) claimRepositoryBrief(
 			brief.Delivery.Resume = "owed"
 		}
 	}
-	claim, changed := brief.claimBriefNotice(explicit)
+	claim, changed := brief.claimBriefNotice(claimRetry)
 	if !changed {
 		return claim, nil
 	}
 	if err := c.cards.replaceBriefManifest(brief); err != nil {
 		return briefNotice{}, err
+	}
+	if work.state == architectureBriefRefresh {
+		claim.refreshRevision = brief.ScopeRevision
 	}
 	return claim, nil
 }
@@ -619,7 +633,7 @@ func (c *ControlPlane) finishBriefNotice(
 		return errors.New("saved brief disappeared during Architect notification")
 	}
 	delivery := brief.Delivery
-	if delivery == nil || delivery.Commit != commit {
+	if delivery == nil || delivery.Commit != commit || (claim.refreshRevision != 0 && brief.ScopeRevision != claim.refreshRevision) {
 		return nil
 	}
 	changed := false

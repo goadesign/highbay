@@ -6020,7 +6020,7 @@ paths:
             tags:
                 - highbay
             summary: abandon_architecture_repair highbay
-            description: Stop an unlanded architecture repair and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.
+            description: Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.
             operationId: highbay#abandon_architecture_repair
             parameters:
                 - name: change_id
@@ -6117,7 +6117,7 @@ paths:
             tags:
                 - highbay
             summary: continue_after_architecture_repair highbay
-            description: Continue the same feature on the exact commit where its repair landed. The Architect must refresh the proposal there before the owner can agree.
+            description: Authorize a fresh proposal for the same feature when the separate drawing review has landed or been abandoned. Highbay checks the exact branch, commit and version the owner saw. The Architect must refresh the proposal there before the owner can agree.
             operationId: highbay#continue_after_architecture_repair
             parameters:
                 - name: change_id
@@ -6139,7 +6139,9 @@ paths:
                         schema:
                             $ref: '#/components/schemas/ContinueAfterArchitectureRepairRequestBody'
                         example:
-                            landed_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            branch: c9
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            continuation_version: zi
                             repair_change_id: 4l
                             request_revision: 399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0
             responses:
@@ -14257,8 +14259,21 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+                "409":
+                    description: 'conflict: The linked drawing review or checkout changed before Highbay could open its draft.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
                 "422":
-                    description: 'unprocessable: The owner selected migration before this feature can be read for design.'
+                    description: 'unprocessable: The owner must start the next design step, or the linked drawing review has closed.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -14268,6 +14283,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read or prepare the linked drawing review''s saved design.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /changes/briefs/{change_id}/outcomes:
@@ -24610,8 +24638,9 @@ paths:
                                         services: present
                                         system_context: present
                                     separate_repair:
-                                        type: unavailable
-                                        value: {}
+                                        type: starting_checkout_changed
+                                        value:
+                                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     services_view_keys:
                                         - Autem et necessitatibus reprehenderit eos.
                                         - Est pariatur.
@@ -34811,8 +34840,9 @@ paths:
                                         action:
                                             kind: reconnect
                                       separate_repair:
-                                        type: unavailable
-                                        value: {}
+                                        type: starting_checkout_changed
+                                        value:
+                                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - actions:
@@ -34842,8 +34872,9 @@ paths:
                                         action:
                                             kind: reconnect
                                       separate_repair:
-                                        type: unavailable
-                                        value: {}
+                                        type: starting_checkout_changed
+                                        value:
+                                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: true
@@ -38825,56 +38856,40 @@ components:
                 change_id: "87"
             required:
                 - change_id
-        ArchitectureRepairCheckout:
+        ArchitectureRepairLanding:
             type: object
             properties:
                 branch:
                     type: string
-                    description: The local branch selected when the owner started the repair.
-                    example: d
+                    description: The named local branch for this step.
+                    example: vh
                     minLength: 1
-                change_id:
-                    type: string
-                    description: The linked repair change the owner can open in the workspace.
-                    example: t2
-                    minLength: 1
-                commit:
-                    $ref: '#/components/schemas/RepositoryCommit'
-                step:
-                    type: string
-                    description: Whether the repair must land, the owner can continue, or the Architect may refresh the feature.
-                    example: refresh_feature
-                    enum:
-                        - merge_repair
-                        - continue_feature
-                        - refresh_feature
-            description: The repair's expected branch and commit, and the work that can advance there.
-            example:
-                branch: d
-                change_id: t2
-                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                step: refresh_feature
-            required:
-                - branch
-                - commit
-                - step
-                - change_id
-        ArchitectureRepairLanding:
-            type: object
-            properties:
                 change_id:
                     type: string
                     description: The linked repair change the owner can open in the workspace.
                     example: t
                     minLength: 1
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                continuation_version:
+                    type: string
+                    description: Version of the action on this checkout. Pass it unchanged so a stale page cannot authorize a different refresh.
+                    example: k
+                    minLength: 1
                 landed_commit:
                     $ref: '#/components/schemas/RepositoryCommit'
-            description: The separate repair passed verification and reached the branch the owner chose.
+            description: The separate review passed verification and merged through Highbay. The current checkout contains that landing.
             example:
+                branch: vh
                 change_id: t
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                continuation_version: k
                 landed_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             required:
                 - landed_commit
+                - continuation_version
+                - branch
+                - commit
                 - change_id
         ArchitectureRepairNeedsFinishedFlow:
             type: object
@@ -40315,7 +40330,7 @@ components:
                 - action
         BriefNoticeAction:
             type: string
-            description: 'The notice the owner can have Highbay send the Architect about a saved request. retry sends an unsent or unconfirmed notice. continue sends the notice the request waits for after its checks passed while the checkout was on another commit. none: no notice is owed.'
+            description: The notice the owner can have Highbay send the Architect about a saved request. retry sends an unconfirmed notice. continue sends an owed notice after checks pass or a feature is ready to resume after its drawing review. none means no notice is available to send.
             example: continue
             enum:
                 - none
@@ -47811,8 +47826,18 @@ components:
         ContinueAfterArchitectureRepairRequestBody:
             type: object
             properties:
-                landed_commit:
+                branch:
+                    type: string
+                    description: The named local branch shown for continuing this feature.
+                    example: c9
+                    minLength: 1
+                commit:
                     $ref: '#/components/schemas/RepositoryCommit'
+                continuation_version:
+                    type: string
+                    description: The version of the continuation shown with that branch and commit.
+                    example: zi
+                    minLength: 1
                 repair_change_id:
                     type: string
                     description: The linked repair change.
@@ -47825,11 +47850,15 @@ components:
                     pattern: ^[0-9a-f]{64}$
             description: Request body for continue_after_architecture_repair.
             example:
-                landed_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                branch: c9
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                continuation_version: zi
                 repair_change_id: 4l
                 request_revision: 399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0
             required:
-                - landed_commit
+                - branch
+                - commit
+                - continuation_version
                 - repair_change_id
                 - request_revision
         ContinueDesign:
@@ -50211,6 +50240,101 @@ components:
                 - taken
                 - merged
                 - to_correct
+        DrawingReviewContinuation:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The named local branch for this step.
+                    example: pb
+                    minLength: 1
+                change_id:
+                    type: string
+                    description: The linked repair change the owner can open in the workspace.
+                    example: "07"
+                    minLength: 1
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                continuation_version:
+                    type: string
+                    description: Version of the action on this checkout. Pass it unchanged so a stale page cannot authorize a different refresh.
+                    example: su
+                    minLength: 1
+            description: The checkout and current drawing review decision that can authorize a fresh proposal on the original feature.
+            example:
+                branch: pb
+                change_id: "07"
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                continuation_version: su
+            required:
+                - continuation_version
+                - branch
+                - commit
+                - change_id
+        DrawingReviewFeatureRefresh:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The named local branch for this step.
+                    example: o
+                    minLength: 1
+                change_id:
+                    type: string
+                    description: The linked repair change the owner can open in the workspace.
+                    example: 5m
+                    minLength: 1
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                continuation_version:
+                    type: string
+                    description: Version of the action on this checkout. Pass it unchanged so a stale page cannot authorize a different refresh.
+                    example: spu
+                    minLength: 1
+                notice:
+                    $ref: '#/components/schemas/BriefNoticeAction'
+            description: The owner authorized an updated proposal for the original feature on the named branch and commit.
+            example:
+                branch: o
+                change_id: 5m
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                continuation_version: spu
+                notice: continue
+            required:
+                - notice
+                - continuation_version
+                - branch
+                - commit
+                - change_id
+        DrawingReviewPrerequisiteBlocker:
+            type: object
+            properties:
+                reason:
+                    type: string
+                    description: The stored evaluator, test module layout, import inventory, service command, seeder version or prerequisite read that blocks the review.
+                    example: generation_version
+                    enum:
+                        - operator_evaluator
+                        - test_layout
+                        - invalid_inventory
+                        - missing_service_command
+                        - generation_version
+                        - prerequisites_unavailable
+            description: The prerequisite Highbay could not establish on the drawing review's starting commit.
+            example:
+                reason: generation_version
+            required:
+                - reason
+        DrawingReviewStartingCommit:
+            type: object
+            properties:
+                starting_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+            description: The commit whose saved architecture offers a separate drawing review.
+            example:
+                starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - starting_commit
         DropBuildRequestBody:
             type: object
             properties:
@@ -53780,6 +53904,55 @@ components:
             required:
                 - request_revision
                 - path
+        OpenDrawingReview:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: The linked repair change the owner can open in the workspace.
+                    example: m
+                    minLength: 1
+                in_open_build:
+                    type: boolean
+                    description: Whether the owner must first take the review out of the open Build.
+                    example: false
+            description: A separate drawing review the owner can still abandon, after setting it aside if it belongs to an open Build.
+            example:
+                change_id: m
+                in_open_build: false
+            required:
+                - in_open_build
+                - change_id
+        OpenDrawingReviewCheckout:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The named local branch for this step.
+                    example: q
+                    minLength: 1
+                change_id:
+                    type: string
+                    description: The linked repair change the owner can open in the workspace.
+                    example: mv
+                    minLength: 1
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                in_open_build:
+                    type: boolean
+                    description: Whether the owner must first take the review out of the open Build.
+                    example: false
+            description: The checkout where the drawing review can still merge and its placement in the open Build.
+            example:
+                branch: q
+                change_id: mv
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                in_open_build: false
+            required:
+                - in_open_build
+                - branch
+                - commit
+                - change_id
         OpenViewsResult:
             type: object
             properties:
@@ -55153,8 +55326,9 @@ components:
                     type: object
                     description: What the owner can do about an existing architecture gap before agreeing to this feature.
                     example:
-                        type: unavailable
-                        value: {}
+                        type: starting_checkout_changed
+                        value:
+                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     anyOf:
                         - type: object
                           properties:
@@ -55183,6 +55357,28 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - starting_checkout_changed
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewStartingCommit'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - blocked
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewPrerequisiteBlocker'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - available
                             value:
                                 $ref: '#/components/schemas/SeparateArchitectureRepairAvailable'
@@ -55196,7 +55392,7 @@ components:
                                 enum:
                                     - waiting
                             value:
-                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                                $ref: '#/components/schemas/OpenDrawingReview'
                           required:
                             - type
                             - value
@@ -55207,7 +55403,18 @@ components:
                                 enum:
                                     - checkout_changed
                             value:
-                                $ref: '#/components/schemas/ArchitectureRepairCheckout'
+                                $ref: '#/components/schemas/OpenDrawingReviewCheckout'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - merge_pending
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
                           required:
                             - type
                             - value
@@ -55217,6 +55424,17 @@ components:
                                 type: string
                                 enum:
                                     - landing_unavailable
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - checkout_required
                             value:
                                 $ref: '#/components/schemas/ArchitectureRepairChange'
                           required:
@@ -55238,9 +55456,31 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - external_merge
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewContinuation'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - new_checkout
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewContinuation'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - revising_feature
                             value:
-                                $ref: '#/components/schemas/ArchitectureRepairLanding'
+                                $ref: '#/components/schemas/DrawingReviewFeatureRefresh'
                           required:
                             - type
                             - value
@@ -55275,8 +55515,9 @@ components:
                     services: present
                     system_context: present
                 separate_repair:
-                    type: unavailable
-                    value: {}
+                    type: starting_checkout_changed
+                    value:
+                        starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 services_view_keys:
                     - Autem et necessitatibus reprehenderit eos.
                     - Est pariatur.
@@ -60581,6 +60822,20 @@ components:
         SeparateArchitectureRepairAvailable:
             type: object
             properties:
+                prerequisites:
+                    type: array
+                    items:
+                        type: string
+                        example: import_inventory
+                        enum:
+                            - import_inventory
+                            - test_suite
+                    description: Files the separate review will introduce so Highbay can run the checks. Empty when the starting commit already supplies them.
+                    example:
+                        - import_inventory
+                        - test_suite
+                        - import_inventory
+                        - test_suite
                 repair_change_id:
                     type: string
                     description: The prospective repair this exact proposal offers to start.
@@ -60588,9 +60843,15 @@ components:
                     minLength: 1
             description: The owner can repair a proven gap in the starting architecture before continuing the feature.
             example:
+                prerequisites:
+                    - import_inventory
+                    - test_suite
+                    - import_inventory
+                    - test_suite
                 repair_change_id: x
             required:
                 - repair_change_id
+                - prerequisites
         ServiceChoiceRequired:
             type: object
             properties:
@@ -65370,7 +65631,7 @@ components:
                     minLength: 1
                 target_key:
                     type: string
-                    description: Design update ID, linked architecture repair ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
+                    description: Design update ID, linked drawing review ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
                     example: Eum recusandae cum magnam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:
@@ -75151,8 +75412,9 @@ components:
                         services: present
                         system_context: present
                     separate_repair:
-                        type: unavailable
-                        value: {}
+                        type: starting_checkout_changed
+                        value:
+                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     services_view_keys:
                         - Autem et necessitatibus reprehenderit eos.
                         - Est pariatur.
@@ -89007,8 +89269,9 @@ components:
                     type: object
                     description: What the owner can do about an existing architecture gap before agreeing to this feature.
                     example:
-                        type: unavailable
-                        value: {}
+                        type: starting_checkout_changed
+                        value:
+                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     anyOf:
                         - type: object
                           properties:
@@ -89037,6 +89300,28 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - starting_checkout_changed
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewStartingCommit'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - blocked
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewPrerequisiteBlocker'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - available
                             value:
                                 $ref: '#/components/schemas/SeparateArchitectureRepairAvailable'
@@ -89050,7 +89335,7 @@ components:
                                 enum:
                                     - waiting
                             value:
-                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                                $ref: '#/components/schemas/OpenDrawingReview'
                           required:
                             - type
                             - value
@@ -89061,7 +89346,18 @@ components:
                                 enum:
                                     - checkout_changed
                             value:
-                                $ref: '#/components/schemas/ArchitectureRepairCheckout'
+                                $ref: '#/components/schemas/OpenDrawingReviewCheckout'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - merge_pending
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
                           required:
                             - type
                             - value
@@ -89071,6 +89367,17 @@ components:
                                 type: string
                                 enum:
                                     - landing_unavailable
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - checkout_required
                             value:
                                 $ref: '#/components/schemas/ArchitectureRepairChange'
                           required:
@@ -89092,9 +89399,31 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - external_merge
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewContinuation'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - new_checkout
+                            value:
+                                $ref: '#/components/schemas/DrawingReviewContinuation'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - revising_feature
                             value:
-                                $ref: '#/components/schemas/ArchitectureRepairLanding'
+                                $ref: '#/components/schemas/DrawingReviewFeatureRefresh'
                           required:
                             - type
                             - value
@@ -89133,8 +89462,9 @@ components:
                     action:
                         kind: reconnect
                 separate_repair:
-                    type: unavailable
-                    value: {}
+                    type: starting_checkout_changed
+                    value:
+                        starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 state: proposal
                 summary: Nesciunt odit rerum molestias quos temporibus.
             required:
@@ -89576,8 +89906,9 @@ components:
                             action:
                                 kind: reconnect
                           separate_repair:
-                            type: unavailable
-                            value: {}
+                            type: starting_checkout_changed
+                            value:
+                                starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                           state: proposal
                           summary: Nesciunt odit rerum molestias quos temporibus.
                         - actions:
@@ -89607,8 +89938,9 @@ components:
                             action:
                                 kind: reconnect
                           separate_repair:
-                            type: unavailable
-                            value: {}
+                            type: starting_checkout_changed
+                            value:
+                                starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                           state: proposal
                           summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design:
@@ -90023,8 +90355,9 @@ components:
                         action:
                             kind: reconnect
                       separate_repair:
-                        type: unavailable
-                        value: {}
+                        type: starting_checkout_changed
+                        value:
+                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - actions:
@@ -90054,8 +90387,9 @@ components:
                         action:
                             kind: reconnect
                       separate_repair:
-                        type: unavailable
-                        value: {}
+                        type: starting_checkout_changed
+                        value:
+                            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design: true

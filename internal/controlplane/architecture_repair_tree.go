@@ -1,5 +1,5 @@
 // This file checks the generated Build candidate before it can publish a
-// base branch for a separate architecture repair.
+// base branch for a separate drawing review.
 package controlplane
 
 import (
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/build/constraint"
 	"go/format"
 	"go/parser"
 	"go/token"
@@ -36,9 +37,15 @@ func checkArchitectureRepairDesign(before, after *designeval.SystemEvaluation, a
 	if before == nil || after == nil {
 		return genhighbay.MakeUnprocessable(errors.New("Check both the starting and repaired Model before building the separate repair."))
 	}
-	repaired, err := designeval.RepairsAuthoredDrawings(before, after, evaluatedServiceKeys(before))
+	repaired, unexpected, err := designeval.RepairsAuthoredDrawings(before, after, evaluatedServiceKeys(before))
 	if err != nil {
 		return err
+	}
+	if unexpected != nil {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"The drawing review adds a connection from %q to %q that can change an interaction or generated client. Remove that connection and add only the missing system-level Uses relationship. Then call refresh_drawing_review again.",
+			unexpected.From, unexpected.To,
+		))
 	}
 	if !repaired {
 		return genhighbay.MakeUnprocessable(errors.New("Show the missing views or connections from the starting Model and preserve the existing interactions before building this repair."))
@@ -46,7 +53,7 @@ func checkArchitectureRepairDesign(before, after *designeval.SystemEvaluation, a
 	if affected != 0 || !reflect.DeepEqual(before.Areas, after.Areas) ||
 		!reflect.DeepEqual(before.Flows, after.Flows) || !reflect.DeepEqual(before.Decisions, after.Decisions) ||
 		!reflect.DeepEqual(before.PulseStreams, after.PulseStreams) || !reflect.DeepEqual(before.PulsePools, after.PulsePools) {
-		return genhighbay.MakeUnprocessable(errors.New("The separate repair changes service behavior or the Story. Ask the Architect to keep only the architecture repair in this proposal."))
+		return genhighbay.MakeUnprocessable(errors.New("The separate repair changes service behavior or the Story. Ask the Architect to keep only the drawing review in this proposal."))
 	}
 	return nil
 }
@@ -71,14 +78,28 @@ func (c *ControlPlane) assessArchitectureRepair(
 		}, nil
 	}
 	if repair == nil {
-		return block("This separate architecture repair is closed. Reopen the original feature to see its current step.")
+		return block("This separate drawing review is closed. Reopen the original feature to see its current step.")
 	}
 	offer, err := feature.separateRepairOffer(feature.latest())
 	if err != nil {
 		return false, nil, err
 	}
 	if offer != architectureRepairAvailable || revision.baselineCommit != string(repair.StartingCommit) {
-		return block("Check the architecture repair on the starting commit named by the original proposal before agreeing.")
+		return block("Check the drawing review on the starting commit named by the original proposal before agreeing.")
+	}
+	repo, prefix, branch, checkout, err := readDrawingReviewCheckout(ctx, feature.latest().architectureReview.Target)
+	if err != nil {
+		return false, nil, err
+	}
+	if branch != repair.Branch || checkout.Commit != repair.StartingCommit {
+		return block("Open the original feature to see the branch and commit this drawing review needs.")
+	}
+	_, prerequisite, err := c.drawingReviewRequirements(ctx, repo, prefix, string(repair.StartingCommit), feature.latest().architectureReview)
+	if err != nil {
+		return false, nil, err
+	}
+	if prerequisite != "" {
+		return block(refuseDrawingReviewPrerequisite(prerequisite).Message)
 	}
 	if err := c.cards.readRevisionEvaluations(&revision); err != nil {
 		return false, nil, err
@@ -121,9 +142,10 @@ func (s *cardStore) keepUnchangedDrawingSources(
 
 // checkArchitectureRepairTree compares every changed entry in the candidate
 // with its starting commit. Git reports a rename as a removal and an addition.
-// Only existing Model declarations and their regenerated pictures may change.
+// Only existing Model declarations, owned pictures, and the exact announced
+// verification prerequisites may change.
 func checkArchitectureRepairTree(
-	ctx context.Context, repo, prefix, base, candidate string,
+	ctx context.Context, repo, prefix, base, candidate string, additions map[string][]byte,
 ) (retErr error) {
 	diff, err := runGitRead(ctx, repo, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--ignore-submodules=none", base, candidate, "--")
 	if err != nil {
@@ -131,17 +153,32 @@ func checkArchitectureRepairTree(
 	}
 	delta := strings.Split(strings.TrimSuffix(string(diff), "\x00"), "\x00")
 	if len(diff) == 0 || len(delta)%2 != 0 {
-		return errors.New("the architecture repair has no readable changes in its generated tree")
+		return errors.New("the drawing review has no readable changes in its generated tree")
 	}
 	start := gitread.NewModuleSource(ctx, repo, prefix, base)
 	next := gitread.NewModuleSource(ctx, repo, prefix, candidate)
 	defer func() { retErr = errors.Join(retErr, start.Close(), next.Close()) }()
 	var sourceChanged, modelGenerated bool
+	var added int
 	for i := 0; i < len(delta); i += 2 {
 		meta := strings.Fields(strings.TrimPrefix(delta[i], ":"))
 		file := delta[i+1]
 		name, local := strings.CutPrefix(file, prefix)
-		if len(meta) != 5 || !local || meta[0] != "100644" || meta[1] != "100644" {
+		if len(meta) != 5 || !local || meta[1] != "100644" {
+			return architectureRepairFileChanged(file)
+		}
+		if want, allowed := additions[name]; allowed && meta[0] == "000000" {
+			actual, _, err := readGitBlob(ctx, repo, candidate, file)
+			if err != nil {
+				return err
+			}
+			if !bytes.Equal(want, actual) {
+				return architectureRepairFileChanged(file)
+			}
+			added++
+			continue
+		}
+		if meta[0] != "100644" {
 			return architectureRepairFileChanged(file)
 		}
 		switch name {
@@ -169,6 +206,9 @@ func checkArchitectureRepairTree(
 	}
 	if !sourceChanged {
 		return genhighbay.MakeUnprocessable(errors.New("The repair does not change an authored Model declaration. Open the proposal and check its starting and proposed drawings."))
+	}
+	if added != len(additions) {
+		return errors.New("the drawing review candidate is missing an announced verification prerequisite")
 	}
 	before, err := genpublish.ReadOutputs(start)
 	if err != nil {
@@ -199,6 +239,9 @@ func checkArchitectureRepairTree(
 // Model DSL declarations removed. Changes to imports, helpers, declarations
 // outside the Model, and package or build constraints cannot pass as drawings.
 func onlyModelDeclarationsChanged(before, after []byte) bool {
+	if !slices.EqualFunc(goGenerateLines(before), goGenerateLines(after), bytes.Equal) {
+		return false
+	}
 	original, oldModel, err := withoutModelDeclarations(before)
 	if err != nil || !oldModel {
 		return false
@@ -207,9 +250,21 @@ func onlyModelDeclarationsChanged(before, after []byte) bool {
 	return err == nil && newModel && bytes.Equal(original, next)
 }
 
+// goGenerateLines reads the exact commands in file order. Go generate scans
+// raw lines, including lines inside block comments and string literals.
+func goGenerateLines(source []byte) [][]byte {
+	var directives [][]byte
+	for line := range bytes.Lines(source) {
+		if bytes.HasPrefix(line, []byte("//go:generate ")) || bytes.HasPrefix(line, []byte("//go:generate\t")) {
+			directives = append(directives, line)
+		}
+	}
+	return directives
+}
+
 // withoutModelDeclarations removes the Model DSL's standalone Design
-// declarations from a temporary syntax tree. It leaves other variable
-// initializers and declarations available for comparison.
+// declarations and their ordinary comments from a temporary syntax tree.
+// Other declarations, comments and directives remain for comparison.
 func withoutModelDeclarations(source []byte) ([]byte, bool, error) {
 	files := token.NewFileSet()
 	file, err := parser.ParseFile(files, "", source, parser.ParseComments)
@@ -227,8 +282,11 @@ func withoutModelDeclarations(source []byte) ([]byte, bool, error) {
 		declarations := file.Decls[:0]
 		found := false
 		for _, declaration := range file.Decls {
-			if isModelDeclaration(declaration, alias) {
+			if group, ok := declaration.(*ast.GenDecl); ok && isModelDeclaration(group, alias) {
 				found = true
+				file.Comments = slices.DeleteFunc(file.Comments, func(comments *ast.CommentGroup) bool {
+					return ordinaryModelComments(group, comments)
+				})
 				continue
 			}
 			declarations = append(declarations, declaration)
@@ -241,11 +299,27 @@ func withoutModelDeclarations(source []byte) ([]byte, bool, error) {
 	return nil, false, nil
 }
 
+// ordinaryModelComments reports whether the whole comment group belongs to a
+// Model declaration and contains only explanatory text. Keep mixed groups
+// intact so directives and adjacent comments remain in the comparison.
+func ordinaryModelComments(model *ast.GenDecl, comments *ast.CommentGroup) bool {
+	spec := model.Specs[0].(*ast.ValueSpec)
+	if comments != model.Doc && comments != spec.Comment &&
+		(comments.Pos() < model.Pos() || comments.End() > model.End()) {
+		return false
+	}
+	return !slices.ContainsFunc(comments.List, func(comment *ast.Comment) bool {
+		return strings.HasPrefix(comment.Text, "//go:") ||
+			strings.HasPrefix(comment.Text, "//line ") || strings.HasPrefix(comment.Text, "/*line ") ||
+			strings.HasPrefix(comment.Text, "//export ") || strings.HasPrefix(comment.Text, "//extern ") ||
+			constraint.IsPlusBuild(comment.Text)
+	})
+}
+
 // isModelDeclaration recognizes one blank-identifier Model registration
 // through the file's declared DSL import.
-func isModelDeclaration(declaration ast.Decl, alias string) bool {
-	group, ok := declaration.(*ast.GenDecl)
-	if !ok || group.Tok != token.VAR || len(group.Specs) != 1 {
+func isModelDeclaration(group *ast.GenDecl, alias string) bool {
+	if group.Tok != token.VAR || len(group.Specs) != 1 {
 		return false
 	}
 	spec := group.Specs[0].(*ast.ValueSpec)
@@ -272,7 +346,7 @@ func isModelDeclaration(declaration ast.Decl, alias string) bool {
 // generated base so the owner can ask the Architect for a narrower repair.
 func architectureRepairFileChanged(name string) error {
 	return genhighbay.MakeUnprocessable(fmt.Errorf(
-		"The architecture repair changes %q outside its Model drawings. Ask the Architect to revise the repair before building it.",
+		"The drawing review changes %q outside its Model drawings. Ask the Architect to revise the repair before building it.",
 		name,
 	))
 }

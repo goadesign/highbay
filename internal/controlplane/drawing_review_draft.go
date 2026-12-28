@@ -62,16 +62,12 @@ func (c *ControlPlane) drawingReviewDraftFor(
 	if repair == nil {
 		return drawingReviewDraft{}, genhighbay.MakeConflict(errors.New("this drawing review is closed; open the original feature to see its next step"))
 	}
-	builds, err := c.cards.loadProjectBuilds()
+	progress, err := c.drawingReviewStatus(ctx, feature, *repair)
 	if err != nil {
 		return drawingReviewDraft{}, architectureRepairUnavailable()
 	}
-	landing, err := builds.architectureRepairLanding(*repair)
-	if err != nil {
-		return drawingReviewDraft{}, err
-	}
-	if landing != nil || architectureRepairMergePending(builds.Current, changeID) {
-		return drawingReviewDraft{}, genhighbay.MakeConflict(errors.New("the drawing review is landing or has landed; open the original feature to see its next step"))
+	if progress.choice.Kind() != genhighbay.SeparateArchitectureRepairKindWaiting {
+		return drawingReviewDraft{}, genhighbay.MakeConflict(errors.New("this drawing review cannot open for editing on this checkout; open the original feature to see its next step"))
 	}
 	revision := feature.latest()
 	if _, err := c.requireArchitectureRepairCheckout(ctx, revision.architectureReview.Target, repair.Branch, repair.StartingCommit); err != nil {

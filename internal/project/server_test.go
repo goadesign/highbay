@@ -845,7 +845,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"start_repository_migration", http.MethodPost, "/workspace/adoption/migrations", fmt.Sprintf(`{"submission_key":"056b336d-1e0f-41ad-bb39-093d3cbe960d","commit":%q,"branch":"main"}`, commit)},
 		{"start_architecture_repair", http.MethodPost, genhighbayclient.StartArchitectureRepairHighbayPath(card.ChangeID), fmt.Sprintf(`{"repair_change_id":"repair-1","request_revision":%q,"expected_commit":%q}`, card.RequestRevision, commit)},
 		{"abandon_architecture_repair", http.MethodPost, genhighbayclient.AbandonArchitectureRepairHighbayPath(card.ChangeID), fmt.Sprintf(`{"request_revision":%q,"repair_change_id":"repair-1"}`, card.RequestRevision)},
-		{"continue_after_architecture_repair", http.MethodPost, genhighbayclient.ContinueAfterArchitectureRepairHighbayPath(card.ChangeID), fmt.Sprintf(`{"request_revision":%q,"repair_change_id":"repair-1","landed_commit":%q}`, card.RequestRevision, commit)},
+		{"continue_after_architecture_repair", http.MethodPost, genhighbayclient.ContinueAfterArchitectureRepairHighbayPath(card.ChangeID), fmt.Sprintf(`{"request_revision":%q,"repair_change_id":"repair-1","branch":"main","commit":%q,"continuation_version":"saved-action"}`, card.RequestRevision, commit)},
 		{"stop_repository_migration", http.MethodDelete, "/workspace/adoption/migrations/change-1", ""},
 		{"resume_repository_migration", http.MethodPost, "/workspace/adoption/migrations/change-1/resume", ""},
 		{"start_test_repair", http.MethodPost, "/workspace/adoption/repairs", fmt.Sprintf(`{"commit":%q}`, commit)},

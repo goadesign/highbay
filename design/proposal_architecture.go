@@ -54,12 +54,18 @@ var ProposalDrawingReview = Type("ProposalDrawingReview", func() {
 		TypeName("SeparateArchitectureRepair")
 		Attribute("unavailable", NoSeparateArchitectureRepair, "There is no separate repair to start from this proposal.")
 		Attribute("needs_finished_flow", ArchitectureRepairNeedsFinishedFlow, "The starting design has a drawing gap and needs a finished Flow before it could be repaired separately.")
+		Attribute("starting_checkout_changed", DrawingReviewStartingCommit, "The proposal offers separate review on its starting commit, and the owner has checked out a different commit.")
+		Attribute("blocked", DrawingReviewPrerequisiteBlocker, "The starting commit or project settings cannot supply the checks for the separate review.")
 		Attribute("available", SeparateArchitectureRepairAvailable, "The owner can start a separate repair from this proposal.")
-		Attribute("waiting", ArchitectureRepairChange, "The original proposal awaits the linked repair.")
-		Attribute("checkout_changed", ArchitectureRepairCheckout, "The owner needs the repair's exact branch and commit before advancing.")
-		Attribute("landing_unavailable", ArchitectureRepairChange, "Highbay could not confirm the recorded landing. The original proposal and the repair remain available to read.")
-		Attribute("ready_to_continue", ArchitectureRepairLanding, "The owner can continue the original proposal from this verified landing.")
-		Attribute("revising_feature", ArchitectureRepairLanding, "The Architect is authorized to refresh the original proposal on the landing.")
+		Attribute("waiting", OpenDrawingReview, "The original proposal awaits the linked review. Its build placement determines whether the owner can abandon it now.")
+		Attribute("checkout_changed", OpenDrawingReviewCheckout, "The drawing review can merge into its original branch at its starting commit. The owner can return there or abandon the review after setting it aside if it is in a build.")
+		Attribute("merge_pending", ArchitectureRepairChange, "Highbay has a pending merge attempt for this drawing review. The owner can open the review to resolve that attempt.")
+		Attribute("landing_unavailable", ArchitectureRepairChange, "Highbay could not read the checkout or the evidence that decides whether this review landed. The owner can refresh its status.")
+		Attribute("checkout_required", ArchitectureRepairChange, "The drawing review is settled and the owner must check out a local branch of the original project to continue the feature.")
+		Attribute("ready_to_continue", ArchitectureRepairLanding, "The current branch contains the reviewed landing. The owner can continue the original feature on the exact current commit.")
+		Attribute("external_merge", DrawingReviewContinuation, "The current checkout contains the checked drawing review through Git integration outside Highbay. The owner can refresh the feature here.")
+		Attribute("new_checkout", DrawingReviewContinuation, "The drawing review is settled or abandoned. The owner can ask for a fresh proposal on this checkout.")
+		Attribute("revising_feature", DrawingReviewFeatureRefresh, "The Architect is authorized to refresh the original proposal on the current branch and commit.")
 	})
 })
 
@@ -73,11 +79,28 @@ var ArchitectureRepairNeedsFinishedFlow = Type("ArchitectureRepairNeedsFinishedF
 	Description("The starting design has a proven drawing gap but no finished Flow to verify in a drawing-only Build. The owner can review the architecture with a feature that supplies a finished Flow.")
 })
 
+// DrawingReviewStartingCommit names the commit the unstarted review would use.
+var DrawingReviewStartingCommit = Type("DrawingReviewStartingCommit", func() {
+	Description("The commit whose saved architecture offers a separate drawing review.")
+	Attribute("starting_commit", RepositoryCommit, "The exact starting commit shown in the proposal.")
+	Required("starting_commit")
+})
+
+// DrawingReviewPrerequisiteBlocker explains why the separate review cannot run its checks.
+var DrawingReviewPrerequisiteBlocker = Type("DrawingReviewPrerequisiteBlocker", func() {
+	Description("The prerequisite Highbay could not establish on the drawing review's starting commit.")
+	Attribute("reason", String, "The stored evaluator, test module layout, import inventory, service command, seeder version or prerequisite read that blocks the review.", func() {
+		Enum("operator_evaluator", "test_layout", "invalid_inventory", "missing_service_command", "generation_version", "prerequisites_unavailable")
+	})
+	Required("reason")
+})
+
 // SeparateArchitectureRepairAvailable lets the owner keep the feature waiting for repair.
 var SeparateArchitectureRepairAvailable = Type("SeparateArchitectureRepairAvailable", func() {
 	Description("The owner can repair a proven gap in the starting architecture before continuing the feature.")
 	Attribute("repair_change_id", String, "The prospective repair this exact proposal offers to start.", func() { MinLength(1) })
-	Required("repair_change_id")
+	Attribute("prerequisites", ArrayOf(String, func() { Enum("import_inventory", "test_suite") }), "Files the separate review will introduce so Highbay can run the checks. Empty when the starting commit already supplies them.")
+	Required("repair_change_id", "prerequisites")
 })
 
 // ArchitectureRepairChange identifies the separate change opened for review.
@@ -87,24 +110,53 @@ var ArchitectureRepairChange = Type("ArchitectureRepairChange", func() {
 	Required("change_id")
 })
 
-// ArchitectureRepairLanding identifies the exact repair and commit that can resume the feature.
-var ArchitectureRepairLanding = Type("ArchitectureRepairLanding", func() {
-	Description("The separate repair passed verification and reached the branch the owner chose.")
+// OpenDrawingReview identifies an unlanded review and its current Build placement.
+var OpenDrawingReview = Type("OpenDrawingReview", func() {
+	Description("A separate drawing review the owner can still abandon, after setting it aside if it belongs to an open Build.")
 	Extend(ArchitectureRepairChange)
-	Attribute("landed_commit", RepositoryCommit, "The commit from which the owner can continue the original feature.")
+	Attribute("in_open_build", Boolean, "Whether the owner must first take the review out of the open Build.")
+	Required("in_open_build")
+})
+
+// OpenDrawingReviewCheckout names the starting checkout after the owner moves away.
+var OpenDrawingReviewCheckout = Type("OpenDrawingReviewCheckout", func() {
+	Description("The checkout where the drawing review can still merge and its placement in the open Build.")
+	Extend(ArchitectureRepairCheckout)
+	Attribute("in_open_build", Boolean, "Whether the owner must first take the review out of the open Build.")
+	Required("in_open_build")
+})
+
+// ArchitectureRepairLanding identifies a reviewed drawing merge in the current branch's history.
+var ArchitectureRepairLanding = Type("ArchitectureRepairLanding", func() {
+	Description("The separate review passed verification and merged through Highbay. The current checkout contains that landing.")
+	Extend(DrawingReviewContinuation)
+	Attribute("landed_commit", RepositoryCommit, "The commit recorded by the reviewed merge. The current branch may have advanced beyond it.")
 	Required("landed_commit")
 })
 
-// ArchitectureRepairCheckout names the checkout a pending repair needs.
+// DrawingReviewContinuation is the exact action shown to the feature owner.
+var DrawingReviewContinuation = Type("DrawingReviewContinuation", func() {
+	Description("The checkout and current drawing review decision that can authorize a fresh proposal on the original feature.")
+	Extend(ArchitectureRepairCheckout)
+	Attribute("continuation_version", String, "Version of the action on this checkout. Pass it unchanged so a stale page cannot authorize a different refresh.", func() { MinLength(1) })
+	Required("continuation_version")
+})
+
+// ArchitectureRepairCheckout pairs the linked drawing review with an exact checkout.
 var ArchitectureRepairCheckout = Type("ArchitectureRepairCheckout", func() {
-	Description("The repair's expected branch and commit, and the work that can advance there.")
+	Description("The local branch and commit for advancing the drawing review or its original feature.")
 	Extend(ArchitectureRepairChange)
-	Attribute("branch", String, "The local branch selected when the owner started the repair.", func() { MinLength(1) })
-	Attribute("commit", RepositoryCommit, "The exact starting or landed commit required by this step.")
-	Attribute("step", String, "Whether the repair must land, the owner can continue, or the Architect may refresh the feature.", func() {
-		Enum("merge_repair", "continue_feature", "refresh_feature")
-	})
-	Required("branch", "commit", "step")
+	Attribute("branch", String, "The named local branch for this step.", func() { MinLength(1) })
+	Attribute("commit", RepositoryCommit, "The exact commit for this step.")
+	Required("branch", "commit")
+})
+
+// DrawingReviewFeatureRefresh names the original feature's authorized design basis.
+var DrawingReviewFeatureRefresh = Type("DrawingReviewFeatureRefresh", func() {
+	Description("The owner authorized an updated proposal for the original feature on the named branch and commit.")
+	Extend(DrawingReviewContinuation)
+	Attribute("notice", BriefNoticeAction, "The notice the owner can send again or send after a restart while the feature waits for the Architect.")
+	Required("notice")
 })
 
 // ArchitectureRepairReference addresses one feature and its linked repair.
@@ -169,7 +221,7 @@ func proposalArchitectureMethods() {
 		})
 	})
 	Method("abandon_architecture_repair", func() {
-		Description("Stop an unlanded architecture repair and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.")
+		Description("Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.")
 		Payload(ArchitectureRepairReference)
 		architectureRepairErrors()
 		HTTP(func() {
@@ -179,11 +231,13 @@ func proposalArchitectureMethods() {
 		})
 	})
 	Method("continue_after_architecture_repair", func() {
-		Description("Continue the same feature on the exact commit where its repair landed. The Architect must refresh the proposal there before the owner can agree.")
+		Description("Authorize a fresh proposal for the same feature when the separate drawing review has landed or been abandoned. Highbay checks the exact branch, commit and version the owner saw. The Architect must refresh the proposal there before the owner can agree.")
 		Payload(func() {
 			Extend(ArchitectureRepairReference)
-			Attribute("landed_commit", RepositoryCommit, "The repair landing the owner reviewed.")
-			Required("landed_commit")
+			Attribute("branch", String, "The named local branch shown for continuing this feature.", func() { MinLength(1) })
+			Attribute("commit", RepositoryCommit, "The current checkout shown for continuing this feature.")
+			Attribute("continuation_version", String, "The version of the continuation shown with that branch and commit.", func() { MinLength(1) })
+			Required("branch", "commit", "continuation_version")
 		})
 		architectureRepairErrors()
 		HTTP(func() {

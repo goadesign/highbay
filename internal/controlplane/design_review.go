@@ -160,7 +160,7 @@ func (c *ControlPlane) ReadDesignDetail(
 		sections, err = c.savedDesignEvidence(ctx, principal, revision, p.ReviewID, kind)
 	} else if head, ok := p.Target.AsHeadCommit(); ok {
 		if kind == architectureRepairEvidenceKind {
-			return nil, genhighbay.MakeUnprocessable(errors.New("Open the exact proposal named in the architecture repair's brief."))
+			return nil, genhighbay.MakeUnprocessable(errors.New("Open the exact proposal named in the drawing review's brief."))
 		}
 		if p.ReviewID != nil {
 			return nil, genhighbay.MakeUnprocessable(errors.New("an assigned review requires its exact proposal revision"))

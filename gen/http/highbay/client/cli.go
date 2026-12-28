@@ -5144,9 +5144,15 @@ func BuildContinueAfterArchitectureRepairPayload(highbayContinueAfterArchitectur
 		}
 		err = json.Unmarshal([]byte(*highbayContinueAfterArchitectureRepairBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"landed_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"repair_change_id\": \"4l\",\n      \"request_revision\": \"399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"branch\": \"c9\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"continuation_version\": \"zi\",\n      \"repair_change_id\": \"4l\",\n      \"request_revision\": \"399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0\"\n   }'")
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.landed_commit", body.LandedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if utf8.RuneCountInString(body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", body.Branch, utf8.RuneCountInString(body.Branch), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if utf8.RuneCountInString(body.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.continuation_version", body.ContinuationVersion, utf8.RuneCountInString(body.ContinuationVersion), 1, true))
+		}
 		if utf8.RuneCountInString(body.RepairChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.repair_change_id", body.RepairChangeID, utf8.RuneCountInString(body.RepairChangeID), 1, true))
 		}
@@ -5172,9 +5178,11 @@ func BuildContinueAfterArchitectureRepairPayload(highbayContinueAfterArchitectur
 		}
 	}
 	v := &highbay.ContinueAfterArchitectureRepairPayload{
-		LandedCommit:    highbay.RepositoryCommit(body.LandedCommit),
-		RepairChangeID:  body.RepairChangeID,
-		RequestRevision: body.RequestRevision,
+		Branch:              body.Branch,
+		Commit:              highbay.RepositoryCommit(body.Commit),
+		ContinuationVersion: body.ContinuationVersion,
+		RepairChangeID:      body.RepairChangeID,
+		RequestRevision:     body.RequestRevision,
 	}
 	v.ChangeID = changeID
 

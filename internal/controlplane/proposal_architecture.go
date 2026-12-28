@@ -124,9 +124,10 @@ func (review *proposalArchitectureReview) validate(commit, status string) error 
 	return nil
 }
 
-// proposalArchitectureTarget selects the current request's authorized first-use
-// repository. An existing architecture review stays with that request across
-// later starts and unrelated landings.
+// proposalArchitectureTarget binds an evaluated draft to the same commit as
+// its saved repository authorization. A first-use request may open a new
+// review. An existing review lets the same feature recheck a newly authorized
+// commit after another change lands.
 func (c *ControlPlane) proposalArchitectureTarget(
 	ctx context.Context, brief briefRecord, snapshot refreshedSnapshot, previous *proposalArchitectureReview,
 ) (*adoptionTarget, error) {

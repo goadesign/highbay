@@ -60,6 +60,9 @@ func (c *ControlPlane) takeDesignUpdate(
 	c.mu.RLock()
 	record, err := c.ownedCard(principal, p.ChangeID)
 	var brief briefRecord
+	if err == nil && record.openArchitectureRepair() != nil {
+		err = genhighbay.MakeConflict(errors.New("This feature waits for its separate drawing review. Open the original feature to see its next step."))
+	}
 	if err == nil {
 		brief, _, err = c.cards.loadBrief(p.ChangeID)
 	}
@@ -104,6 +107,9 @@ func (c *ControlPlane) takeDesignUpdate(
 	current, err := c.ownedCard(principal, p.ChangeID)
 	if err != nil {
 		return nil, err
+	}
+	if current.openArchitectureRepair() != nil {
+		return nil, genhighbay.MakeConflict(errors.New("This feature waits for its separate drawing review. Open the original feature to see its next step."))
 	}
 	first := current.firstUnfinishedDesignUpdate()
 	if first == nil || first.Item.UpdateID != update.Item.UpdateID ||

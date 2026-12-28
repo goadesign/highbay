@@ -3508,7 +3508,7 @@ for a proposal in `agreement.state`. The state is `ready`,
 | --- | --- | --- |
 | `architecture_evidence` | The first proposal on an authorized Goa commit omits a required system, service, or connection from its authored drawings, or the comparison could not finish. | `Ask the Architect to show …`, `Ask the Architect to check …`, or `Highbay could not finish checking …` |
 | `architecture_choice` | The proposal supplies the required views and its comparison found a gap in the original architecture or newly restricted imports in committed source. The owner must explicitly accept that evidence. | `Choose whether to include the architecture …` or `Review …` |
-| `architecture_repair` | A separate repair holds the original proposal while the owner works through the repair or while the Architect refreshes the feature on the verified landing. The blocker links the other change. | `This feature is waiting …` or `The Architect needs to refresh …` |
+| `architecture_repair` | A drawing review holds the original proposal while the owner reviews the drawings or the Architect refreshes the feature on the newly authorized checkout. The active review links the other change. | `This feature is waiting …`, `The Architect needs to refresh …`, or `The checkout changed …` |
 | `decision` | A Decision on a finished flow has no answer, or its answer is not settled: `draft`, `pending_architect`, `options_updated`, or `superseded`. An answer is settled when it is `confirmed`, or `superseded` by another Decision whose answer is settled; an answer superseded by an unrelated edit (`intervening_edit`) is not. | `decision "<key>" (<prompt>) has no recorded answer; choose an option before confirming Agreement`, or a message naming the answer's state, such as `decision "<key>" options changed since your answer was recorded; reconfirm your choice before confirming Agreement` |
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
@@ -3535,35 +3535,44 @@ on the proposal's checkout.
 
 When `proposal_architecture.separate_repair` is `available`, the owner calls
 `start_architecture_repair` with its `repair_change_id`, the proposal's
-`request_revision`, and its `expected_commit`. Highbay returns the chosen
-repair's `change_id` and holds Agreement on the original proposal. Reopening
-an offer after an interrupted save gives the same ID. Highbay offers no work
-on a partially saved repair until its original proposal records the choice.
-Repeating an accepted offer on its starting checkout returns the same repair
-while the proposal still holds it. A closed or
-superseded choice returns `conflict` (409) and the owner reopens the proposal.
-`abandon_architecture_repair` returns the original proposal to the choice
-with a new repair ID after the owner takes an unlanded repair out of its open
-build.
-`continue_after_architecture_repair` takes the proposal revision, linked
-repair and exact `landed_commit` shown by `ready_to_continue`. Highbay then
-allows a fresh proposal on that same request when the Architect refreshes the
-design from the repaired commit.
-The separate repair requires a finished Flow in the starting evaluation.
-`needs_finished_flow` explains when the architecture must be reviewed with a
-feature supplying a finished Flow. `checkout_changed` gives the required
-branch, commit and step. `landing_unavailable` preserves the proposal and
-links the repair when Highbay cannot confirm its recorded landing.
+`request_revision`, and its `expected_commit`. Highbay returns the drawing
+review's `change_id` and holds Agreement on the original proposal. The
+`prerequisites` array lists any files Highbay adds for verification. An
+`import_inventory` supplies the starting design's service package and command
+locations. `test_suite` adds the initial Highbay test module for the Tester
+to prepare. The merge comparison includes these files. The Build uses the
+committed runtime code and updates drawing outputs that Highbay owns.
+An interrupted Start retains the same review ID. `needs_finished_flow`,
+`starting_checkout_changed`, and `blocked` explain why the review cannot start.
+
+For an unlanded review, `waiting` and `checkout_changed` report whether the
+owner must set the review aside before calling `abandon_architecture_repair`.
+On the starting checkout, Abandon returns to the original proposal's
+architecture choice. `merge_pending` links the review whose merge needs to
+finish. `landing_unavailable` lets the owner refresh an unreadable status.
+
+For `ready_to_continue`, `external_merge`, and `new_checkout`, the owner
+passes the proposal revision, linked review, `branch`, `commit`, and
+`continuation_version` to `continue_after_architecture_repair`. The checked
+commit may be newer than the reviewed `landed_commit`. An observed Git
+integration uses `external_merge` when the checkout contains that result.
+`new_checkout` asks for a fresh proposal on the current checkout after a
+review that landed elsewhere or was abandoned. `checkout_required` asks the
+owner to check out a local branch before continuing. Highbay checks the
+selected scope again before accepting the new proposal. If it moves, the
+owner chooses the action for the new checkout. The selected scope and version
+appear in `revising_feature` once saved. If its `notice` offers delivery or
+retry, call `send_brief_to_architect` for the original feature.
 
 `get_brief` returns `repair_drawings` to the Architect and Skeptic while the
-separate repair is active. Its proposal identifies the exact saved comparison.
+drawing review is active. Its proposal identifies the exact saved comparison.
 Use that revision with `read_design_detail` to open an item or continue the
-`architecture_repair_gaps` collection. Abandoning the repair or continuing the
+`architecture_repair_gaps` collection. Abandoning the drawing review or continuing the
 original request closes its evidence references.
 The Architect's brief also includes `draft_folder` while the review is
 editable. The folder starts with the accepted commit's design and keeps edits
 across server restarts. The feature's ordinary draft stays available. Use
-[`refresh_drawing_review`](#refresh_drawing_review) to evaluate the repair and
+[`refresh_drawing_review`](#refresh_drawing_review) to evaluate the drawings and
 pass its operation to `propose_change` or `revise_change`. Design updates that
 need evaluation use the assigned source and `refresh_design_update`.
 

@@ -2,7 +2,6 @@
 package designeval
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"path"
@@ -141,6 +140,6 @@ func (g *c4Generation) inventory(plan *generator.Plan) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	payload, err := json.MarshalIndent(inventory, "", "  ")
-	return string(payload) + "\n", err
+	payload, err := importguard.EncodeInventory(inventory)
+	return string(payload), err
 }

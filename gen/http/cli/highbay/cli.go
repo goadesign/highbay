@@ -2574,8 +2574,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    list-proposal-command-files: List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.`)
 	fmt.Fprintln(os.Stderr, `    get-proposal-command-file: Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.`)
 	fmt.Fprintln(os.Stderr, `    start-architecture-repair: Start the separate repair offered for the starting architecture the owner reviewed. The original proposal waits for the repair and retains its saved request and review. Repeating the chosen offer returns the same repair while the proposal still holds it.`)
-	fmt.Fprintln(os.Stderr, `    abandon-architecture-repair: Stop an unlanded architecture repair and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.`)
-	fmt.Fprintln(os.Stderr, `    continue-after-architecture-repair: Continue the same feature on the exact commit where its repair landed. The Architect must refresh the proposal there before the owner can agree.`)
+	fmt.Fprintln(os.Stderr, `    abandon-architecture-repair: Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.`)
+	fmt.Fprintln(os.Stderr, `    continue-after-architecture-repair: Authorize a fresh proposal for the same feature when the separate drawing review has landed or been abandoned. Highbay checks the exact branch, commit and version the owner saw. The Architect must refresh the proposal there before the owner can agree.`)
 	fmt.Fprintln(os.Stderr, `    list-proposal-import-files: List one page of the distinct committed files whose inherited findings the active proposal adds. The owner can open each file with get_proposal_import_file.`)
 	fmt.Fprintln(os.Stderr, `    get-proposal-import-file: Open one committed file from the active proposal's inherited import evidence. Highbay returns the exact findings and highlights the refused import lines when it can show the text.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
@@ -5275,7 +5275,7 @@ func highbayAbandonArchitectureRepairUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Stop an unlanded architecture repair and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.`)
+	fmt.Fprintln(os.Stderr, `Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -5295,7 +5295,7 @@ func highbayContinueAfterArchitectureRepairUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Continue the same feature on the exact commit where its repair landed. The Architect must refresh the proposal there before the owner can agree.`)
+	fmt.Fprintln(os.Stderr, `Authorize a fresh proposal for the same feature when the separate drawing review has landed or been abandoned. Highbay checks the exact branch, commit and version the owner saw. The Architect must refresh the proposal there before the owner can agree.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -5303,7 +5303,7 @@ func highbayContinueAfterArchitectureRepairUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay continue-after-architecture-repair --body '{\n      \"landed_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"repair_change_id\": \"4l\",\n      \"request_revision\": \"399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0\"\n   }' --change-id \"mp\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay continue-after-architecture-repair --body '{\n      \"branch\": \"c9\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"continuation_version\": \"zi\",\n      \"repair_change_id\": \"4l\",\n      \"request_revision\": \"399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0\"\n   }' --change-id \"mp\"")
 }
 
 func highbayListProposalImportFilesUsage() {

@@ -534,10 +534,10 @@ func (c *ControlPlane) runStoryRefresh(
 			action = "finishing the refresh"
 		}
 	}
+	var sourceFailure *proposalSourceError
 	if err != nil && !errors.Is(err, context.Canceled) {
 		// Use bounded exception text. Go and Git errors can include host
 		// configuration and paths that an operation span may export.
-		var sourceFailure *proposalSourceError
 		var evidence []attribute.KeyValue
 		if errors.As(err, &sourceFailure) {
 			evidence = append(evidence, attribute.String("highbay.refresh.cause", sourceFailure.kind))
@@ -559,10 +559,15 @@ func (c *ControlPlane) runStoryRefresh(
 		case timedOut && imports.diagnostic != "":
 			op.diagnostic, _ = storyRefreshDiagnostic(err, action, timeout, true)
 		case imports.diagnostic != "":
-			op.diagnostic = &genhighbay.StudioDesignDiagnostic{Code: studioRefreshError, Message: imports.diagnostic}
+			op.diagnostic = &genhighbay.StudioDesignDiagnostic{
+				Code: studioRefreshError, Message: imports.diagnostic + " " + storyRefreshRecovery(key.source),
+			}
 			op.callerDetails = imports.details
 		case err != nil:
 			op.diagnostic, op.callerDetails = storyRefreshDiagnostic(err, action, timeout, timedOut)
+			if sourceFailure != nil && !timedOut {
+				op.callerDetails += " " + storyRefreshRecovery(key.source)
+			}
 		default:
 			op.diagnostic = firstSystemFailure(sysEval)
 		}
@@ -578,8 +583,6 @@ func (c *ControlPlane) runStoryRefresh(
 	op.architecture = architectureFromEvaluation(op.snapshotDigest, sysEval)
 }
 
-// storyDesignImports holds either the files the Architect must fix or exact
-// committed findings the proposal still needs to qualify.
 // closeStoryRefreshes waits for all admitted Story refresh evaluations to
 // finish after c.cancelServer() and removes any interrupted running entries so
 // shutdown never leaves an operation running or publishes after Close.
@@ -942,7 +945,6 @@ func storyRefreshDiagnostic(
 	var sourceFailure *proposalSourceError
 	if errors.As(err, &sourceFailure) {
 		remedy = sourceFailure.recovery()
-		details = " If you changed the project commit, call update_draft. Call refresh_story again."
 	}
 	if timedOut {
 		message = fmt.Sprintf("Story refresh timed out after %s", timeout)
@@ -952,6 +954,19 @@ func storyRefreshDiagnostic(
 		remedy = " " + stuck
 	}
 	return studioFailedDesignAction(message, action, remedy), details
+}
+
+// storyRefreshRecovery names the refresh the Architect can repeat on the
+// same source. Only the ordinary project draft can be remade with update_draft.
+func storyRefreshRecovery(source assignedStoryTarget) string {
+	switch source.(type) {
+	case drawingReviewRefreshTarget:
+		return "Keep the drawing review on its starting checkout, then call refresh_drawing_review again."
+	case designUpdateRefreshTarget:
+		return "Use the current assigned source, then call refresh_design_update again."
+	default:
+		return "If the project commit changed, call update_draft. Then call refresh_story again."
+	}
 }
 
 // studioFailedDesignAction presents the failed phase and known remedy without

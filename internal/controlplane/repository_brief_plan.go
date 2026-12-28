@@ -52,7 +52,7 @@ func (c *ControlPlane) admitSavedPlan(
 		return briefRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
 	if brief.ArchitectureRepairFor != "" {
-		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("Open the original proposal to work on its separate architecture repair."))
+		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("Open the original proposal to work on its separate drawing review."))
 	}
 	if _, proposed, err := c.cards.loadWorkflow(p.ChangeID); err != nil {
 		return briefRecord{}, false, err

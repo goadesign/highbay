@@ -49,6 +49,9 @@ const (
 	// ArchitectBriefReady tells an Architect that was told to wait that the
 	// request's checks passed and design can continue.
 	ArchitectBriefReady ArchitectTaskKind = "brief-ready"
+	// ArchitectDrawingRefresh tells the Architect the owner approved a new
+	// basis for the original proposal after its separate drawing review.
+	ArchitectDrawingRefresh ArchitectTaskKind = "drawing-refresh"
 	// ArchitectDesignUpdate is the next eligible update on a saved change.
 	ArchitectDesignUpdate ArchitectTaskKind = "design-update"
 	// ArchitectMigration frames an owner-authorized repository migration.
@@ -99,13 +102,16 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if task, err := architectBriefTask(briefs.pending, nextAction); err != nil || task.Kind != "" {
 		return task, err
 	}
+	if task, err := c.unreadDrawingRefreshTask(ctx, cards); err != nil || task.Kind != "" {
+		return task, err
+	}
 	var task ArchitectTask
 	var oldestUpdate time.Time
 	for _, card := range cards {
 		if card.owner != c.team.Owner {
 			continue
 		}
-		if repair := card.activeArchitectureRepair(); repair != nil && repair.ContinuedOn == "" {
+		if card.openArchitectureRepair() != nil {
 			continue
 		}
 		update := card.pendingDesignUpdate()
@@ -165,6 +171,42 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	return ArchitectTask{
 		Kind: ArchitectMigration, ChangeID: migration.changeID, StartingCommit: migration.binding.Target.Commit,
 	}, nil
+}
+
+// unreadDrawingRefreshTask reopens the oldest authorized proposal refresh
+// the Architect has yet to read, even when its first notice already sent.
+// A moved checkout needs the owner before a new terminal can open the task.
+func (c *ControlPlane) unreadDrawingRefreshTask(ctx context.Context, cards []storedChangeCard) (ArchitectTask, error) {
+	var task ArchitectTask
+	var oldest time.Time
+	for _, card := range cards {
+		repair := card.activeArchitectureRepair()
+		if card.owner != c.team.Owner || repair == nil || repair.Refresh == nil ||
+			(task.Kind != "" && !(repair.AcceptedAt.Before(oldest) ||
+				repair.AcceptedAt.Equal(oldest) && card.card.ChangeID < task.ChangeID)) {
+			continue
+		}
+		brief, err := c.cards.originalBrief(card)
+		if err != nil {
+			return ArchitectTask{}, err
+		}
+		if brief.ArchitectReadAt != nil {
+			continue
+		}
+		work, err := c.cards.classifyArchitectureBrief(brief, card)
+		if err != nil {
+			return ArchitectTask{}, err
+		}
+		if err := work.checkCheckout(ctx, brief); err != nil {
+			if expectedRequestRefusal(err) {
+				continue
+			}
+			return ArchitectTask{}, err
+		}
+		oldest = repair.AcceptedAt
+		task = ArchitectTask{Kind: ArchitectDrawingRefresh, ChangeID: brief.ChangeID, StartingCommit: work.commit}
+	}
+	return task, nil
 }
 
 // architectBriefTask chooses the Architect's next saved brief work, oldest

@@ -1,5 +1,5 @@
 // This file gives the Architect and Skeptic the exact starting gaps behind
-// an active separate architecture repair.
+// an active separate drawing review.
 package controlplane
 
 import (
@@ -44,7 +44,7 @@ func (c *ControlPlane) repairDrawingEvidence(
 	}
 	if repair == nil {
 		if principal.Kind == CallerGuide {
-			return nil, genhighbay.MakeUnprocessable(errors.New("This separate architecture repair is closed. Reopen the original feature to see its current step."))
+			return nil, genhighbay.MakeUnprocessable(errors.New("This separate drawing review is closed. Reopen the original feature to see its current step."))
 		}
 		return nil, nil
 	}
@@ -82,7 +82,7 @@ func (c *ControlPlane) savedArchitectureRepairEvidence(
 	}
 	repair := feature.openArchitectureRepair()
 	if repair == nil || repair.ProposalRevision != revision.RequestRevision {
-		return designEvidenceSection{}, genhighbay.MakeConflict(errors.New("This proposal no longer has the active architecture repair for that evidence. Open the current brief."))
+		return designEvidenceSection{}, genhighbay.MakeConflict(errors.New("This proposal no longer has the active drawing review for that evidence. Open the current brief."))
 	}
 	return architectureRepairEvidence(feature, *repair), nil
 }

@@ -533,7 +533,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		return "", nil, fmt.Errorf("open staged build module: %w", err)
 	}
 	defer func() { resultErr = errors.Join(resultErr, root.Close()) }()
-	if source == testSourceWrittenSuite {
+	if repair == nil && source == testSourceWrittenSuite {
 		kind, err := gitEntry(ctx, repo, projectCommit, path.Join(prefix, scaffold.SuiteDir))
 		if err != nil {
 			return "", nil, err
@@ -588,7 +588,17 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		if err := checkArchitectureRepairDesign(previousEval, revision.systemEval, len(affected)); err != nil {
 			return "", nil, err
 		}
-	} else if generation == 0 && len(affected) == 0 && !studioFlowsOrExamplesChanged(previousEval, revision.systemEval) {
+		if len(assetChanges) != 0 || !maps.Equal(previousManifests, manifests) || !maps.Equal(previousEval.DesignDeps, revision.designDeps) {
+			return "", nil, genhighbay.MakeUnprocessable(errors.New("The separate drawing review changes module dependencies or embedded files. Revise it to keep only the drawing changes."))
+		}
+		starting := designeval.SystemSnapshot{Authored: previous, Manifests: previousManifests, EntryDir: entryDir}
+		drawing := designeval.SystemSnapshot{Authored: authored, Manifests: previousManifests, Embedded: agreedAssets, EntryDir: entryDir}
+		commit, err := c.stageDrawingReviewBase(
+			ctx, root, repo, prefix, projectCommit, filepath.Join(stageDir, "base.index"), starting, drawing, revision,
+		)
+		return commit, affected, err
+	}
+	if generation == 0 && len(affected) == 0 && !studioFlowsOrExamplesChanged(previousEval, revision.systemEval) {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New(
 			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
 		))
@@ -715,11 +725,6 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
 		previous, authored, manifests, agreedAssets, entryDir, locations, number, generation,
 	)
-	if err == nil && repair != nil {
-		if err := checkArchitectureRepairTree(ctx, repo, prefix, projectCommit, commit); err != nil {
-			return "", nil, err
-		}
-	}
 	return commit, affected, err
 }
 

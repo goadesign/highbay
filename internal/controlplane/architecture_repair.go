@@ -27,11 +27,23 @@ type savedArchitectureRepair struct {
 	Branch string `json:"branch"`
 	// AcceptedAt orders the repair with other saved requests.
 	AcceptedAt time.Time `json:"accepted_at"`
-	// Abandoned revokes the repair before it reaches the project branch.
+	// Abandoned revokes the unlanded drawing review and its draft.
 	Abandoned bool `json:"abandoned,omitempty"`
-	// ContinuedOn records the owner's explicit permission to revise the
-	// original request on the verified landing.
-	ContinuedOn genhighbay.RepositoryCommit `json:"continued_on,omitempty"`
+	// Refresh records the owner's authorization to revise the existing
+	// feature at a specific checkout after the review is settled.
+	Refresh *drawingReviewFeatureScope `json:"feature_refresh,omitempty"`
+}
+
+// drawingReviewFeatureScope is the last continuation the feature owner accepted.
+type drawingReviewFeatureScope struct {
+	// Branch and Commit name the exact checkout for the Architect's new proposal.
+	Branch string                      `json:"branch"`
+	Commit genhighbay.RepositoryCommit `json:"commit"`
+	// Version identifies the distinct action that authorized this scope.
+	Version string `json:"version"`
+	// BriefScopeRevision will match the original brief when the authorized
+	// scope has also been saved there and can begin work.
+	BriefScopeRevision int64 `json:"brief_scope_revision"`
 }
 
 // architectureRepairOffer classifies the starting evidence for a proposal.
@@ -72,6 +84,8 @@ func (c *ControlPlane) AbandonArchitectureRepair(
 		return err
 	}
 	principal, _ := PrincipalFromContext(ctx)
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	record, repair, err := c.ownedArchitectureRepair(principal, p)
@@ -81,24 +95,25 @@ func (c *ControlPlane) AbandonArchitectureRepair(
 	if !record.holdsFeatureFor(repair) {
 		return genhighbay.MakeConflict(errors.New("This proposal no longer waits for that repair. Reopen the current feature."))
 	}
-	builds, err := c.cards.loadProjectBuilds()
+	progress, err := c.drawingReviewStatus(ctx, record, *repair)
 	if err != nil {
 		return architectureRepairUnavailable()
 	}
-	landing, err := builds.architectureRepairLanding(*repair)
-	if err != nil {
-		return err
-	}
-	if landing != nil {
-		return genhighbay.MakeConflict(errors.New("The architecture repair already landed. Continue the original request on that commit."))
-	}
-	if current := builds.Current; current != nil {
-		if target := current.newestAcceptedTarget(); target != nil && architectureRepairIn(target.Agreements, repair.ChangeID) {
-			return genhighbay.MakeConflict(errors.New("Take the architecture repair out of the open build before abandoning it."))
+	switch progress.choice.Kind() {
+	case genhighbay.SeparateArchitectureRepairKindWaiting:
+		waiting, _ := progress.choice.AsWaiting()
+		if waiting.InOpenBuild {
+			return genhighbay.MakeConflict(errors.New("Take the drawing review out of the open Build before abandoning it."))
 		}
-		if architectureRepairMergePending(current, repair.ChangeID) {
-			return genhighbay.MakeConflict(errors.New("Finish or resolve the open merge before abandoning the architecture repair."))
+	case genhighbay.SeparateArchitectureRepairKindCheckoutChanged:
+		moved, _ := progress.choice.AsCheckoutChanged()
+		if moved.InOpenBuild {
+			return genhighbay.MakeConflict(errors.New("Take the drawing review out of the open Build before abandoning it."))
 		}
+	case genhighbay.SeparateArchitectureRepairKindMergePending:
+		return genhighbay.MakeConflict(errors.New("Open the drawing review to finish or resolve its merge."))
+	default:
+		return genhighbay.MakeConflict(errors.New("The drawing review has landed. Open the original feature to continue its proposal."))
 	}
 	repair.Abandoned = true
 	if err := c.cards.save(record); err != nil {
@@ -108,9 +123,9 @@ func (c *ControlPlane) AbandonArchitectureRepair(
 	return nil
 }
 
-// ContinueAfterArchitectureRepair rebinds the feature's existing request
-// to the verified landing. It leaves the prior proposal available to read
-// until the Architect revises it from that exact commit.
+// ContinueAfterArchitectureRepair authorizes a fresh proposal for the same
+// feature on the current checkout shown after its drawing review. It leaves
+// the prior proposal readable until the Architect saves the new one.
 func (c *ControlPlane) ContinueAfterArchitectureRepair(
 	ctx context.Context, p *genhighbay.ContinueAfterArchitectureRepairPayload,
 ) error {
@@ -131,9 +146,13 @@ func validateArchitectureRepairs(repairs []savedArchitectureRepair) error {
 	seen := make(map[string]struct{}, len(repairs))
 	for _, repair := range repairs {
 		if repair.ChangeID == "" || repair.ProposalRevision == "" || repair.Branch == "" || repair.AcceptedAt.IsZero() ||
-			!commitIDPattern.MatchString(string(repair.StartingCommit)) ||
-			repair.ContinuedOn != "" && (repair.Abandoned || !commitIDPattern.MatchString(string(repair.ContinuedOn))) {
+			!commitIDPattern.MatchString(string(repair.StartingCommit)) {
 			return errors.New("a repair lacks its accepted proposal, branch, or commit")
+		}
+		if refresh := repair.Refresh; refresh != nil &&
+			(refresh.Branch == "" || !commitIDPattern.MatchString(string(refresh.Commit)) ||
+				refresh.Version == "" || refresh.BriefScopeRevision <= 0) {
+			return errors.New("the feature refresh lacks its authorized branch, commit, or action version")
 		}
 		if _, found := seen[repair.ChangeID]; found {
 			return errors.New("a repair identity occurs more than once")
@@ -162,9 +181,9 @@ func (c *ControlPlane) acceptArchitectureRepair(
 			return briefRecord{}, genhighbay.MakeConflict(errors.New("This repair belongs to different architecture evidence. Reopen the current feature proposal."))
 		}
 		if !record.holdsFeatureFor(prior) {
-			return briefRecord{}, genhighbay.MakeConflict(errors.New("This architecture repair is closed. Reopen the current feature proposal."))
+			return briefRecord{}, genhighbay.MakeConflict(errors.New("This drawing review is closed. Reopen the current feature proposal."))
 		}
-		if prior.ContinuedOn != "" {
+		if prior.Refresh != nil {
 			return briefRecord{}, nil
 		}
 		if _, err := c.requireArchitectureRepairCheckout(
@@ -177,28 +196,36 @@ func (c *ControlPlane) acceptArchitectureRepair(
 	latest := record.latest()
 	if latest.card.RequestRevision != p.RequestRevision || latest.card.Status != StatusNeedsConfirmation ||
 		record.agreedRevision() != "" || record.activeArchitectureRepair() != nil {
-		return briefRecord{}, genhighbay.MakeConflict(errors.New("Reopen the current feature proposal before choosing an architecture repair."))
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("Reopen the current feature proposal before choosing an drawing review."))
 	}
 	review := latest.architectureReview
 	offer, branch, err := c.currentArchitectureRepairOffer(ctx, record, latest)
 	if err != nil {
 		return briefRecord{}, err
 	}
-	if offer == architectureRepairNeedsFlow {
-		return briefRecord{}, genhighbay.MakeUnprocessable(errors.New("The starting design has no finished Flow to verify. Include the architecture with a feature that supplies one."))
-	}
-	if offer != architectureRepairAvailable {
-		return briefRecord{}, genhighbay.MakeUnprocessable(errors.New("This proposal does not offer a separate repair of its starting architecture."))
+	available, ok := offer.AsAvailable()
+	if !ok {
+		switch offer.Kind() {
+		case genhighbay.SeparateArchitectureRepairKindNeedsFinishedFlow:
+			return briefRecord{}, genhighbay.MakeUnprocessable(errors.New("The starting design has no finished Flow to verify. Include the drawings with a feature that supplies one."))
+		case genhighbay.SeparateArchitectureRepairKindStartingCheckoutChanged:
+			return briefRecord{}, architectureRepairCheckoutChanged()
+		case genhighbay.SeparateArchitectureRepairKindBlocked:
+			blocked, _ := offer.AsBlocked()
+			return briefRecord{}, refuseDrawingReviewPrerequisite(blocked.Reason)
+		default:
+			return briefRecord{}, genhighbay.MakeUnprocessable(errors.New("This proposal does not offer a separate drawing review."))
+		}
 	}
 	if review.Target.Commit != p.ExpectedCommit {
 		return briefRecord{}, genhighbay.MakeConflict(errors.New("The proposal's starting commit changed. Reopen its architecture evidence."))
 	}
-	id := record.nextArchitectureRepairID(latest.card.RequestRevision)
+	id := available.RepairChangeID
 	if p.RepairChangeID != id {
-		return briefRecord{}, genhighbay.MakeConflict(errors.New("This architecture repair is no longer offered. Reopen the current feature proposal."))
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("This drawing review is no longer offered. Reopen the current feature proposal."))
 	}
-	if !c.matchesBoundAdoption(review.Target) {
-		return briefRecord{}, architectureRepairCheckoutChanged()
+	if _, err := c.requireArchitectureRepairCheckout(ctx, review.Target, branch, p.ExpectedCommit); err != nil {
+		return briefRecord{}, err
 	}
 	repair := savedArchitectureRepair{
 		ChangeID: id, ProposalRevision: p.RequestRevision, StartingCommit: p.ExpectedCommit,
@@ -255,9 +282,9 @@ func (c *ControlPlane) saveArchitectureRepairBrief(record storedChangeCard, repa
 	return brief, nil
 }
 
-// continueArchitectureRepair rechecks the verified landing and workspace
-// before updating the feature's existing brief. Its words and files keep
-// their original identity. Only the accepted card choice permits a revision.
+// continueArchitectureRepair rechecks the exact continuation shown with the
+// feature and its checkout. It keeps the original words and files and clears
+// the previous scope's import choice before asking for a new design review.
 func (c *ControlPlane) continueArchitectureRepair(
 	ctx context.Context, principal Principal, p *genhighbay.ContinueAfterArchitectureRepairPayload,
 ) (briefRecord, error) {
@@ -272,30 +299,27 @@ func (c *ControlPlane) continueArchitectureRepair(
 	if err != nil {
 		return briefRecord{}, err
 	}
-	if repair.Abandoned {
-		return briefRecord{}, genhighbay.MakeConflict(errors.New("The owner abandoned this architecture repair. Reopen the feature proposal."))
-	}
-	if repair.ContinuedOn != "" && repair.ContinuedOn != p.LandedCommit {
-		return briefRecord{}, architectureRepairCheckoutChanged()
-	}
-	if !record.holdsFeatureFor(repair) {
-		if repair.ContinuedOn == p.LandedCommit {
+	repeat := repair.Refresh != nil && repair.Refresh.Branch == p.Branch &&
+		repair.Refresh.Commit == p.Commit && repair.Refresh.Version == p.ContinuationVersion
+	if current := record.drawingReviewForProposal(); current == nil || current.ChangeID != repair.ChangeID {
+		if repeat {
 			return briefRecord{}, nil
 		}
-		return briefRecord{}, genhighbay.MakeConflict(errors.New("This proposal no longer waits for that repair. Reopen the current feature."))
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("This proposal no longer offers that drawing review action. Reopen the current feature."))
 	}
-	builds, err := c.cards.loadProjectBuilds()
+	progress, err := c.drawingReviewStatus(ctx, record, *repair)
 	if err != nil {
+		otel.Handle(err)
 		return briefRecord{}, architectureRepairUnavailable()
 	}
-	landing, err := builds.architectureRepairLanding(*repair)
-	if err != nil {
-		return briefRecord{}, err
+	if progress.choice.Kind() == genhighbay.SeparateArchitectureRepairKindRevisingFeature && repeat {
+		return c.cards.originalBrief(record)
 	}
-	if landing == nil || landing.LandedCommit != p.LandedCommit {
-		return briefRecord{}, genhighbay.MakeConflict(errors.New("Wait for the reviewed architecture repair to land before continuing."))
+	if progress.version == "" || progress.version != p.ContinuationVersion ||
+		progress.branch != p.Branch || progress.target.Commit != p.Commit {
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("The drawing review action or checkout changed. Reopen the feature to see how to continue."))
 	}
-	observed, err := c.requireArchitectureRepairCheckout(ctx, record.latest().architectureReview.Target, repair.Branch, p.LandedCommit)
+	observed, err := c.requireArchitectureRepairCheckout(ctx, progress.target, p.Branch, p.Commit)
 	if err != nil {
 		return briefRecord{}, err
 	}
@@ -304,26 +328,25 @@ func (c *ControlPlane) continueArchitectureRepair(
 		return briefRecord{}, architectureRepairUnavailable()
 	}
 	delivery := brief.Delivery
-	if delivery.Commit != p.LandedCommit {
-		if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
-			prior := delivery.briefRepositoryScope
-			brief.OriginalSubmission = &briefSubmissionScope{Scope: &prior}
-		}
-		// The landing changes where the Architect works. An import decision
-		// still belongs to the passing check that the person reviewed.
-		delivery.Commit, delivery.DesignTarget = p.LandedCommit, &observed
-		delivery.State, delivery.Resume = "sent", "owed"
-		brief.ArchitectReadAt = nil
-		brief.noteScopeChanged()
-		if err := c.cards.replaceBriefManifest(brief); err != nil {
-			return briefRecord{}, architectureRepairUnavailable()
-		}
+	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
+		prior := delivery.briefRepositoryScope
+		brief.OriginalSubmission = &briefSubmissionScope{Scope: &prior}
 	}
-	if repair.ContinuedOn == "" {
-		repair.ContinuedOn = p.LandedCommit
-		if err := c.cards.save(record); err != nil {
-			return briefRecord{}, architectureRepairUnavailable()
-		}
+	delivery.Commit, delivery.DesignTarget = p.Commit, &observed
+	delivery.Strategy, delivery.ImportCheck, delivery.KeptServiceImports = nil, "", nil
+	delivery.State, delivery.Resume = "sent", "owed"
+	brief.ArchitectReadAt = nil
+	brief.noteScopeChanged()
+	// Save the authorization before replacing the brief. An incomplete brief
+	// still waits for the owner's Continue and may not send work for either scope.
+	repair.Refresh = &drawingReviewFeatureScope{
+		Branch: p.Branch, Commit: p.Commit, Version: p.ContinuationVersion, BriefScopeRevision: brief.ScopeRevision,
+	}
+	if err := c.cards.save(record); err != nil {
+		return briefRecord{}, architectureRepairUnavailable()
+	}
+	if err := c.cards.replaceBriefManifest(brief); err != nil {
+		return briefRecord{}, architectureRepairUnavailable()
 	}
 	return brief, nil
 }
@@ -339,7 +362,7 @@ func (c *ControlPlane) ownedArchitectureRepair(
 	}
 	repair := record.architectureRepair(ref.RepairChangeID)
 	if repair == nil {
-		return storedChangeCard{}, nil, genhighbay.MakeNotFound(errors.New("This feature has no separate architecture repair with that identity."))
+		return storedChangeCard{}, nil, genhighbay.MakeNotFound(errors.New("This feature has no separate drawing review with that identity."))
 	}
 	if repair.ProposalRevision != ref.RequestRevision {
 		return storedChangeCard{}, nil, genhighbay.MakeConflict(errors.New("Reopen the proposal that authorized this repair."))
@@ -401,68 +424,63 @@ func architectureRepairBranch(ctx context.Context, directory string, commit genh
 // The caller holds the card lock.
 func (c *ControlPlane) currentArchitectureRepairOffer(
 	ctx context.Context, record storedChangeCard, revision storedRevision,
-) (architectureRepairOffer, string, error) {
+) (genhighbay.SeparateArchitectureRepair, string, error) {
+	unavailable := genhighbay.NewSeparateArchitectureRepairUnavailable(&genhighbay.NoSeparateArchitectureRepair{})
 	if revision.card.Status != StatusNeedsConfirmation || record.agreedRevision() != "" ||
 		record.activeArchitectureRepair() != nil || !revision.architectureReview.offersSeparateRepair() {
-		return architectureRepairUnavailableOffer, "", nil
+		return unavailable, "", nil
 	}
 	established, err := c.firstUseEnded(ctx)
 	if err != nil {
-		return architectureRepairUnavailableOffer, "", architectureRepairUnavailable()
+		return unavailable, "", architectureRepairUnavailable()
 	}
 	if established {
-		return architectureRepairUnavailableOffer, "", nil
+		return unavailable, "", nil
 	}
 	offer, err := record.separateRepairOffer(revision)
 	if err != nil {
-		return architectureRepairUnavailableOffer, "", architectureRepairUnavailable()
+		return unavailable, "", architectureRepairUnavailable()
 	}
-	if offer != architectureRepairAvailable {
-		return offer, "", nil
+	if offer == architectureRepairNeedsFlow {
+		return genhighbay.NewSeparateArchitectureRepairNeedsFinishedFlow(&genhighbay.ArchitectureRepairNeedsFinishedFlow{}), "", nil
 	}
 	target := revision.architectureReview.Target
 	original, err := c.cards.originalBrief(record)
 	if err != nil || original.Delivery == nil || original.Delivery.DesignTarget == nil {
-		return architectureRepairUnavailableOffer, "", architectureRepairUnavailable()
+		return unavailable, "", architectureRepairUnavailable()
 	}
 	if original.Delivery.Commit != target.Commit || !c.sameAdoptionTarget(target, *original.Delivery.DesignTarget) {
-		return architectureRepairUnavailableOffer, "", architectureRepairCheckoutChanged()
+		return unavailable, "", architectureRepairCheckoutChanged()
 	}
 	if briefNeedsMigration(original) || original.Delivery.Migration != nil || original.Delivery.Planning {
-		return architectureRepairUnavailableOffer, "", nil
+		return unavailable, "", nil
 	}
-	root, err := openSavedAdoptionRoot(target)
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	repo, prefix, branch, checkout, err := readDrawingReviewCheckout(work, target)
 	if err != nil {
-		return architectureRepairUnavailableOffer, "", architectureRepairCheckoutChanged()
+		otel.Handle(err)
+		return genhighbay.NewSeparateArchitectureRepairBlocked(&genhighbay.DrawingReviewPrerequisiteBlocker{
+			Reason: "prerequisites_unavailable",
+		}), "", nil
 	}
-	branch, err := architectureRepairBranch(ctx, target.Directory, target.Commit)
-	if err := errors.Join(err, root.Close()); err != nil {
-		return architectureRepairUnavailableOffer, "", architectureRepairCheckoutChanged()
+	if branch == "" || checkout.Commit != target.Commit {
+		return genhighbay.NewSeparateArchitectureRepairStartingCheckoutChanged(&genhighbay.DrawingReviewStartingCommit{
+			StartingCommit: target.Commit,
+		}), "", nil
 	}
-	return offer, branch, nil
-}
-
-// architectureRepairLanding selects the recorded, reviewed landing of a separate
-// repair. Its callers supply the saved Build state, so a Git tip observed before
-// the merge is recorded cannot authorize continuing the feature.
-func (builds projectBuilds) architectureRepairLanding(
-	repair savedArchitectureRepair,
-) (*genhighbay.ArchitectureRepairLanding, error) {
-	for build, target := range builds.landedTargets {
-		if !architectureRepairIn(target.Agreements, repair.ChangeID) {
-			continue
-		}
-		merge := build.Merge
-		if len(target.Agreements) != 1 || merge.ReviewID == "" || merge.Landing == nil ||
-			merge.Landing.Branch != repair.Branch || target.ProjectBranch != repair.Branch ||
-			target.ProjectCommit != string(repair.StartingCommit) || merge.ChecksOnly == nil || !*merge.ChecksOnly {
-			return nil, architectureRepairUnavailable()
-		}
-		return &genhighbay.ArchitectureRepairLanding{
-			ChangeID: repair.ChangeID, LandedCommit: genhighbay.RepositoryCommit(merge.Landing.HeadCommit),
-		}, nil
+	requirements, blocker, err := c.drawingReviewRequirements(work, repo, prefix, string(target.Commit), revision.architectureReview)
+	if err != nil {
+		otel.Handle(err)
+		blocker = "prerequisites_unavailable"
 	}
-	return nil, nil
+	if blocker != "" {
+		return genhighbay.NewSeparateArchitectureRepairBlocked(&genhighbay.DrawingReviewPrerequisiteBlocker{Reason: blocker}), "", nil
+	}
+	return genhighbay.NewSeparateArchitectureRepairAvailable(&genhighbay.SeparateArchitectureRepairAvailable{
+		RepairChangeID: record.nextArchitectureRepairID(revision.card.RequestRevision),
+		Prerequisites:  requirements.additions(),
+	}), branch, nil
 }
 
 // architectureRepairIn identifies a repair among the exact agreements.
@@ -488,56 +506,23 @@ func (c *ControlPlane) separateArchitectureRepair(
 	ctx context.Context, record storedChangeCard, revision storedRevision, current bool,
 ) (genhighbay.SeparateArchitectureRepair, error) {
 	if current {
-		if repair := record.activeArchitectureRepair(); repair != nil {
-			change := &genhighbay.ArchitectureRepairChange{ChangeID: repair.ChangeID}
-			commit, step := repair.StartingCommit, "merge_repair"
-			var landing *genhighbay.ArchitectureRepairLanding
-			if repair.ContinuedOn != "" {
-				commit, step = repair.ContinuedOn, "refresh_feature"
-				landing = &genhighbay.ArchitectureRepairLanding{ChangeID: repair.ChangeID, LandedCommit: commit}
-			} else {
-				builds, err := c.cards.loadProjectBuilds()
-				if err != nil {
-					otel.Handle(err)
-					return genhighbay.NewSeparateArchitectureRepairLandingUnavailable(change), nil
-				}
-				landing, err = builds.architectureRepairLanding(*repair)
-				if err != nil || architectureRepairMergePending(builds.Current, repair.ChangeID) {
-					return genhighbay.NewSeparateArchitectureRepairLandingUnavailable(change), nil
-				}
-				if landing != nil {
-					commit, step = landing.LandedCommit, "continue_feature"
-				}
-			}
-			target := revision.architectureReview.Target
-			root, err := openSavedAdoptionRoot(target)
-			if err == nil {
-				err = errors.Join(checkArchitectureRepairRef(ctx, target.Directory, repair.Branch, commit), root.Close())
-			}
+		if repair := record.drawingReviewForProposal(); repair != nil {
+			progress, err := c.drawingReviewStatus(ctx, record, *repair)
 			if err != nil {
-				return genhighbay.NewSeparateArchitectureRepairCheckoutChanged(&genhighbay.ArchitectureRepairCheckout{
-					ChangeID: repair.ChangeID, Branch: repair.Branch, Commit: commit, Step: step,
-				}), nil
+				otel.Handle(err)
+				change := &genhighbay.ArchitectureRepairChange{ChangeID: repair.ChangeID}
+				return genhighbay.NewSeparateArchitectureRepairLandingUnavailable(change), nil
 			}
-			if repair.ContinuedOn != "" {
-				return genhighbay.NewSeparateArchitectureRepairRevisingFeature(landing), nil
+			if progress.choice.Kind() != "" {
+				return progress.choice, nil
 			}
-			if landing != nil {
-				return genhighbay.NewSeparateArchitectureRepairReadyToContinue(landing), nil
-			}
-			return genhighbay.NewSeparateArchitectureRepairWaiting(change), nil
 		}
 		offer, _, err := c.currentArchitectureRepairOffer(ctx, record, revision)
 		if err != nil && !expectedRequestRefusal(err) {
 			return genhighbay.SeparateArchitectureRepair{}, err
 		}
-		switch offer {
-		case architectureRepairNeedsFlow:
-			return genhighbay.NewSeparateArchitectureRepairNeedsFinishedFlow(&genhighbay.ArchitectureRepairNeedsFinishedFlow{}), nil
-		case architectureRepairAvailable:
-			return genhighbay.NewSeparateArchitectureRepairAvailable(&genhighbay.SeparateArchitectureRepairAvailable{
-				RepairChangeID: record.nextArchitectureRepairID(revision.card.RequestRevision),
-			}), nil
+		if err == nil {
+			return offer, nil
 		}
 	}
 	return genhighbay.NewSeparateArchitectureRepairUnavailable(&genhighbay.NoSeparateArchitectureRepair{}), nil
@@ -563,7 +548,7 @@ func (s *cardStore) openArchitectureRepairForBrief(
 		return storedChangeCard{}, nil, err
 	}
 	if !found || record.owner != brief.Owner {
-		return storedChangeCard{}, nil, errors.New("an architecture repair has no original proposal for its owner")
+		return storedChangeCard{}, nil, errors.New("an drawing review has no original proposal for its owner")
 	}
 	repair := record.openArchitectureRepair()
 	if repair == nil || repair.ChangeID != brief.ChangeID {
@@ -588,17 +573,17 @@ func (s *cardStore) architectureRepairForBuild(target buildTarget) (*savedArchit
 			return nil, err
 		}
 		if repair == nil {
-			return nil, genhighbay.MakeConflict(errors.New("This separate architecture repair is closed. Reopen its original feature."))
+			return nil, genhighbay.MakeConflict(errors.New("This separate drawing review is closed. Reopen its original feature."))
 		}
 		offer, err := feature.separateRepairOffer(feature.latest())
 		if err != nil {
 			return nil, err
 		}
 		if offer != architectureRepairAvailable {
-			return nil, genhighbay.MakeUnprocessable(errors.New("The starting design no longer proves an eligible architecture repair. Reopen the original proposal."))
+			return nil, genhighbay.MakeUnprocessable(errors.New("The starting design no longer proves an eligible drawing review. Reopen the original proposal."))
 		}
 		if len(target.Agreements) != 1 {
-			return nil, genhighbay.MakeUnprocessable(errors.New("Build the architecture repair by itself, then continue the original feature."))
+			return nil, genhighbay.MakeUnprocessable(errors.New("Build the drawing review by itself, then continue the original feature."))
 		}
 		if target.ProjectCommit != string(repair.StartingCommit) || target.ProjectBranch != repair.Branch {
 			return nil, architectureRepairCheckoutChanged()
@@ -629,7 +614,7 @@ func (s *cardStore) requireArchitectureRepairAuthority(brief briefRecord) error 
 		return err
 	}
 	if !authorized {
-		return genhighbay.MakeConflict(errors.New("This separate architecture repair is closed. Reopen the original feature to see its current step."))
+		return genhighbay.MakeConflict(errors.New("This separate drawing review is closed. Reopen the original feature to see its current step."))
 	}
 	return nil
 }
@@ -640,23 +625,20 @@ func (c *ControlPlane) architectureAgreementBlocker(ctx context.Context, record 
 	if blocker := record.architectureRepairBlocker(); blocker != nil {
 		return blocker, nil
 	}
-	latest := record.latest()
-	for _, repair := range record.architectureRepairs {
-		if !repair.Abandoned || repair.ProposalRevision != latest.card.RequestRevision {
-			continue
-		}
-		target := latest.architectureReview.Target
+	if repair := record.drawingReviewForProposal(); repair != nil && repair.Abandoned {
+		target := record.latest().architectureReview.Target
 		root, err := openSavedAdoptionRoot(target)
+		var head string
 		if err == nil {
-			_, _, head, headErr := currentProjectCommit(ctx, target.Directory)
-			if err := errors.Join(headErr, root.Close()); err == nil && head == string(repair.StartingCommit) {
-				break
-			}
+			_, _, head, err = currentProjectCommit(ctx, target.Directory)
+			err = errors.Join(err, root.Close())
 		}
-		return &genhighbay.StudioAgreementBlocker{
-			Kind:    "architecture_repair",
-			Message: "The checkout changed after this proposal. Start the original request on the current checkout and review the refreshed design before agreeing.",
-		}, nil
+		if err != nil || head != string(repair.StartingCommit) {
+			return &genhighbay.StudioAgreementBlocker{
+				Kind:    "architecture_repair",
+				Message: "The checkout changed after this proposal. Open the feature to allow a fresh proposal on the current commit.",
+			}, nil
+		}
 	}
 	brief, _, err := c.cards.loadBrief(record.card.ChangeID)
 	if err != nil {
@@ -668,7 +650,7 @@ func (c *ControlPlane) architectureAgreementBlocker(ctx context.Context, record 
 	}
 	return &genhighbay.StudioAgreementBlocker{
 		Kind: "architecture_repair", TargetKey: &brief.ArchitectureRepairFor,
-		Message: "This separate architecture repair is closed. Reopen the original feature to see its current step.",
+		Message: "This separate drawing review is closed. Reopen the original feature to see its current step.",
 	}, nil
 }
 
@@ -691,13 +673,13 @@ func (c *ControlPlane) deliverArchitectureBrief(brief briefRecord) {
 // architectureRepairUnavailable names a failure for which the owner can
 // reopen the same proposal without losing the original request.
 func architectureRepairUnavailable() error {
-	return genhighbay.MakeUnavailable(errors.New("Highbay could not check or save the architecture repair. Reopen the proposal and try again."))
+	return genhighbay.MakeUnavailable(errors.New("Highbay could not check or save the drawing review. Reopen the proposal and try again."))
 }
 
 // architectureRepairCheckoutChanged prompts the current owner to return to
 // the exact branch and commit behind the selected choice.
 func architectureRepairCheckoutChanged() error {
-	return genhighbay.MakeConflict(errors.New("Check out the architecture repair's original project folder and the commit shown for this step."))
+	return genhighbay.MakeConflict(errors.New("Check out the drawing review's original project folder and the commit shown for this step."))
 }
 
 // offersSeparateRepair requires a proven original drawing gap, rather than
@@ -745,27 +727,44 @@ func (record storedChangeCard) architectureRepair(id string) *savedArchitectureR
 // for this exact repair or for a refreshed proposal on its landing.
 func (record storedChangeCard) holdsFeatureFor(repair *savedArchitectureRepair) bool {
 	latest := record.latest().card
-	return !repair.Abandoned && latest.Status == StatusNeedsConfirmation && latest.RequestRevision == repair.ProposalRevision
+	return (!repair.Abandoned || repair.Refresh != nil) && latest.Status == StatusNeedsConfirmation &&
+		latest.RequestRevision == repair.ProposalRevision
 }
 
 // activeArchitectureRepair finds the owner's separate work for this proposal.
 func (record storedChangeCard) activeArchitectureRepair() *savedArchitectureRepair {
-	for i := range record.architectureRepairs {
-		if repair := &record.architectureRepairs[i]; record.holdsFeatureFor(repair) {
+	if repair := record.drawingReviewForProposal(); repair != nil && record.holdsFeatureFor(repair) {
+		return repair
+	}
+	return nil
+}
+
+// drawingReviewForProposal selects the most recent choice for the current
+// pending proposal. An abandoned review can still need a fresh feature scope.
+func (record storedChangeCard) drawingReviewForProposal() *savedArchitectureRepair {
+	if len(record.architectureRepairs) == 0 {
+		return nil
+	}
+	latest := record.latest().card
+	if latest.Status != StatusNeedsConfirmation || record.agreedRevision() != "" {
+		return nil
+	}
+	for i := len(record.architectureRepairs) - 1; i >= 0; i-- {
+		repair := &record.architectureRepairs[i]
+		if repair.ProposalRevision == latest.RequestRevision {
 			return repair
 		}
 	}
 	return nil
 }
 
-// openArchitectureRepair names the current repair while it can still accept
-// drawing work. Continue shifts the work to refreshing the original feature.
+// openArchitectureRepair names the choice while it can still accept drawing
+// work. An authorized refresh uses the original feature's draft instead.
 func (record storedChangeCard) openArchitectureRepair() *savedArchitectureRepair {
-	repair := record.activeArchitectureRepair()
-	if repair == nil || repair.ContinuedOn != "" {
-		return nil
+	if repair := record.activeArchitectureRepair(); repair != nil && repair.Refresh == nil {
+		return repair
 	}
-	return repair
+	return nil
 }
 
 // checkArchitectureRepairRevision stops the original draft from overwriting
@@ -775,11 +774,11 @@ func (record storedChangeCard) checkArchitectureRepairRevision(refreshOpID *stri
 	if repair == nil {
 		return nil
 	}
-	if repair.ContinuedOn == "" {
-		return genhighbay.MakeConflict(errors.New("Wait for the owner to continue this feature after its separate architecture repair lands."))
+	if repair.Refresh == nil {
+		return genhighbay.MakeConflict(errors.New("Wait for the owner to continue this feature after its drawing review."))
 	}
 	if refreshOpID == nil {
-		return genhighbay.MakeConflict(errors.New("Refresh the feature's design on the repaired commit before revising this proposal."))
+		return genhighbay.MakeConflict(errors.New("Refresh the feature's design on the authorized commit before revising this proposal."))
 	}
 	return nil
 }
@@ -791,9 +790,9 @@ func (record storedChangeCard) architectureRepairBlocker() *genhighbay.StudioAgr
 	if repair == nil {
 		return nil
 	}
-	message := "This feature is waiting for its separate architecture repair."
-	if repair.ContinuedOn != "" {
-		message = "The Architect needs to refresh this proposal on the repaired commit before Agreement."
+	message := "This feature is waiting for its separate drawing review."
+	if repair.Refresh != nil {
+		message = "The Architect needs to refresh this proposal on the authorized commit before Agreement."
 	}
 	return &genhighbay.StudioAgreementBlocker{Kind: "architecture_repair", TargetKey: &repair.ChangeID, Message: message}
 }

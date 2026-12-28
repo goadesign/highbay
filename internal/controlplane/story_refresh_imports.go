@@ -13,8 +13,12 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
+// storyDesignImports holds committed findings that need review and any
+// diagnostic the Architect needs to correct before running the assigned check.
 type storyDesignImports struct {
-	pending    []importguard.SourceFinding
+	// pending contains exact committed occurrences the proposal may qualify.
+	pending []importguard.SourceFinding
+	// diagnostic explains a failed check to its reader. Details identify the source.
 	diagnostic string
 	details    string
 }
@@ -45,9 +49,6 @@ func (c *ControlPlane) checkStoryDesignImports(
 		case errors.As(err, &designFile):
 			result.details = "\n" + designFile.File + " contains invalid Go syntax."
 		}
-		if result.details != "" {
-			result.details += " If you changed the project commit, call update_draft. Call refresh_story again."
-		}
 		result.diagnostic = "Could not inspect service design imports in the project commit. " +
 			"Correct the import or restore its committed source, then check the design again."
 		return result, err
@@ -57,7 +58,7 @@ func (c *ControlPlane) checkStoryDesignImports(
 	}
 	approved, err := c.approvedRepositoryImports(ctx, repo, prefix, commit, commit, nil)
 	if err != nil {
-		result.diagnostic = "Could not verify the saved service import review. Restore the project and its check records, then call refresh_story again."
+		result.diagnostic = "Could not verify the saved service import review. Restore the project and its check records."
 		return result, err
 	}
 	_, blocked := importguard.PartitionSourceFindings(findings, approved)
@@ -79,8 +80,7 @@ func (c *ControlPlane) checkStoryDesignImports(
 		fmt.Fprintf(&message, "%s %s.\n", issue.File, issue.Message)
 	}
 	if message.Len() != 0 {
-		message.WriteString("Correct the file or change the proposed service or generated package ownership. " +
-			"If the project commit changed, call update_draft. Then call refresh_story again.")
+		message.WriteString("Correct the file or change the proposed service or generated package ownership.")
 		result.diagnostic = message.String()
 	}
 	return result, nil

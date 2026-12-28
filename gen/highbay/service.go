@@ -1007,12 +1007,14 @@ type Service interface {
 	// request and review. Repeating the chosen offer returns the same repair while
 	// the proposal still holds it.
 	StartArchitectureRepair(context.Context, *StartArchitectureRepairPayload) (res *ArchitectureRepairChange, err error)
-	// Stop an unlanded architecture repair and return the original proposal to its
+	// Stop an unlanded drawing review and return the original proposal to its
 	// architecture choice. Any accepted build must first take the repair out of
 	// its work.
 	AbandonArchitectureRepair(context.Context, *ArchitectureRepairReference) (err error)
-	// Continue the same feature on the exact commit where its repair landed. The
-	// Architect must refresh the proposal there before the owner can agree.
+	// Authorize a fresh proposal for the same feature when the separate drawing
+	// review has landed or been abandoned. Highbay checks the exact branch, commit
+	// and version the owner saw. The Architect must refresh the proposal there
+	// before the owner can agree.
 	ContinueAfterArchitectureRepair(context.Context, *ContinueAfterArchitectureRepairPayload) (err error)
 	// List one page of the distinct committed files whose inherited findings the
 	// active proposal adds. The owner can open each file with
@@ -1599,24 +1601,19 @@ type ArchitectureRepairChange struct {
 	ChangeID string
 }
 
-// The repair's expected branch and commit, and the work that can advance there.
-type ArchitectureRepairCheckout struct {
-	// The local branch selected when the owner started the repair.
-	Branch string
-	// The exact starting or landed commit required by this step.
-	Commit RepositoryCommit
-	// Whether the repair must land, the owner can continue, or the Architect may
-	// refresh the feature.
-	Step string
-	// The linked repair change the owner can open in the workspace.
-	ChangeID string
-}
-
-// The separate repair passed verification and reached the branch the owner
-// chose.
+// The separate review passed verification and merged through Highbay. The
+// current checkout contains that landing.
 type ArchitectureRepairLanding struct {
-	// The commit from which the owner can continue the original feature.
+	// The commit recorded by the reviewed merge. The current branch may have
+	// advanced beyond it.
 	LandedCommit RepositoryCommit
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion string
+	// The named local branch for this step.
+	Branch string
+	// The exact commit for this step.
+	Commit RepositoryCommit
 	// The linked repair change the owner can open in the workspace.
 	ChangeID string
 }
@@ -2011,9 +2008,9 @@ type BriefNextActionOutcome struct {
 }
 
 // The notice the owner can have Highbay send the Architect about a saved
-// request. retry sends an unsent or unconfirmed notice. continue sends the
-// notice the request waits for after its checks passed while the checkout was
-// on another commit. none: no notice is owed.
+// request. retry sends an unconfirmed notice. continue sends an owed notice
+// after checks pass or a feature is ready to resume after its drawing review.
+// none means no notice is available to send.
 type BriefNoticeAction string
 
 // One outcome selected by its number in the saved direction the person is
@@ -3184,8 +3181,12 @@ type ConfirmedAnswer struct {
 // ContinueAfterArchitectureRepairPayload is the payload type of the highbay
 // service continue_after_architecture_repair method.
 type ContinueAfterArchitectureRepairPayload struct {
-	// The repair landing the owner reviewed.
-	LandedCommit RepositoryCommit
+	// The named local branch shown for continuing this feature.
+	Branch string
+	// The current checkout shown for continuing this feature.
+	Commit RepositoryCommit
+	// The version of the continuation shown with that branch and commit.
+	ContinuationVersion string
 	// The linked repair change.
 	RepairChangeID string
 	// Identifier of the Change Card.
@@ -4096,6 +4097,51 @@ type DraftUpdateResult struct {
 	// Files to correct before refreshing, each in the folder it names, in path
 	// order; empty when none.
 	ToCorrect []*DraftCorrection
+}
+
+// The checkout and current drawing review decision that can authorize a fresh
+// proposal on the original feature.
+type DrawingReviewContinuation struct {
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion string
+	// The named local branch for this step.
+	Branch string
+	// The exact commit for this step.
+	Commit RepositoryCommit
+	// The linked repair change the owner can open in the workspace.
+	ChangeID string
+}
+
+// The owner authorized an updated proposal for the original feature on the
+// named branch and commit.
+type DrawingReviewFeatureRefresh struct {
+	// The notice the owner can send again or send after a restart while the
+	// feature waits for the Architect.
+	Notice BriefNoticeAction
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion string
+	// The named local branch for this step.
+	Branch string
+	// The exact commit for this step.
+	Commit RepositoryCommit
+	// The linked repair change the owner can open in the workspace.
+	ChangeID string
+}
+
+// The prerequisite Highbay could not establish on the drawing review's
+// starting commit.
+type DrawingReviewPrerequisiteBlocker struct {
+	// The stored evaluator, test module layout, import inventory, service command,
+	// seeder version or prerequisite read that blocks the review.
+	Reason string
+}
+
+// The commit whose saved architecture offers a separate drawing review.
+type DrawingReviewStartingCommit struct {
+	// The exact starting commit shown in the proposal.
+	StartingCommit RepositoryCommit
 }
 
 // Keep the question out of the proposal.
@@ -5498,6 +5544,28 @@ type OpenDesignDocumentPayload struct {
 	RequestRevision string
 	// Repository-relative path of the authored design document.
 	Path string
+}
+
+// A separate drawing review the owner can still abandon, after setting it
+// aside if it belongs to an open Build.
+type OpenDrawingReview struct {
+	// Whether the owner must first take the review out of the open Build.
+	InOpenBuild bool
+	// The linked repair change the owner can open in the workspace.
+	ChangeID string
+}
+
+// The checkout where the drawing review can still merge and its placement in
+// the open Build.
+type OpenDrawingReviewCheckout struct {
+	// Whether the owner must first take the review out of the open Build.
+	InOpenBuild bool
+	// The named local branch for this step.
+	Branch string
+	// The exact commit for this step.
+	Commit RepositoryCommit
+	// The linked repair change the owner can open in the workspace.
+	ChangeID string
 }
 
 // OpenViewsResult is the result type of the highbay service open_views method.
@@ -7315,6 +7383,9 @@ type SendTeamMessagePayload struct {
 type SeparateArchitectureRepairAvailable struct {
 	// The prospective repair this exact proposal offers to start.
 	RepairChangeID string
+	// Files the separate review will introduce so Highbay can run the checks.
+	// Empty when the starting commit already supplies them.
+	Prerequisites []string
 }
 
 // The repository still has no serving entry point, and the request saved no
@@ -8285,8 +8356,8 @@ type StorySummary struct {
 type StudioAgreementBlocker struct {
 	// Blocker category.
 	Kind string
-	// Design update ID, linked architecture repair ID, decision key, Skeptic
-	// finding ID, service key, or diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, decision key, Skeptic finding
+	// ID, service key, or diagnostic target key when applicable.
 	TargetKey *string
 	// Plain-English explanation of what needs attention before Agreement.
 	Message string
@@ -13244,61 +13315,18 @@ func validatejsonArchitectureRepairChangeTransport(value *jsonArchitectureRepair
 	return err
 }
 
-// jsonArchitectureRepairCheckoutTransport stores JSON fields until they have been validated.
-type jsonArchitectureRepairCheckoutTransport struct {
-	// The local branch selected when the owner started the repair.
-	Branch *string `json:"branch"`
-	// The exact starting or landed commit required by this step.
-	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// Whether the repair must land, the owner can continue, or the Architect may
-	// refresh the feature.
-	Step *string `json:"step"`
-	// The linked repair change the owner can open in the workspace.
-	ChangeID *string `json:"change_id"`
-}
-
-// validatejsonArchitectureRepairCheckoutTransport checks decoded JSON before it becomes a service value.
-func validatejsonArchitectureRepairCheckoutTransport(value *jsonArchitectureRepairCheckoutTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Branch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
-	}
-	if value.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if value.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.Branch != nil {
-		if utf8.RuneCountInString(*value.Branch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
-		}
-	}
-	if value.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if value.Step != nil {
-		if !(*value.Step == "merge_repair" || *value.Step == "continue_feature" || *value.Step == "refresh_feature") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *value.Step, []any{"merge_repair", "continue_feature", "refresh_feature"}))
-		}
-	}
-	if value.ChangeID != nil {
-		if utf8.RuneCountInString(*value.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
-		}
-	}
-	return err
-}
-
 // jsonArchitectureRepairLandingTransport stores JSON fields until they have been validated.
 type jsonArchitectureRepairLandingTransport struct {
-	// The commit from which the owner can continue the original feature.
+	// The commit recorded by the reviewed merge. The current branch may have
+	// advanced beyond it.
 	LandedCommit *jsonRepositoryCommitTransport `json:"landed_commit"`
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion *string `json:"continuation_version"`
+	// The named local branch for this step.
+	Branch *string `json:"branch"`
+	// The exact commit for this step.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
 	// The linked repair change the owner can open in the workspace.
 	ChangeID *string `json:"change_id"`
 }
@@ -13311,11 +13339,33 @@ func validatejsonArchitectureRepairLandingTransport(value *jsonArchitectureRepai
 	if value.LandedCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("landed_commit", "body"))
 	}
+	if value.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
 	if value.LandedCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.landed_commit", string(*value.LandedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*value.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.continuation_version", *value.ContinuationVersion, utf8.RuneCountInString(*value.ContinuationVersion), 1, true))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.ChangeID != nil {
 		if utf8.RuneCountInString(*value.ChangeID) < 1 {
@@ -20528,6 +20578,162 @@ func validatejsonDraftUpdateResultTransport(value *jsonDraftUpdateResultTranspor
 	return err
 }
 
+// jsonDrawingReviewContinuationTransport stores JSON fields until they have been validated.
+type jsonDrawingReviewContinuationTransport struct {
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion *string `json:"continuation_version"`
+	// The named local branch for this step.
+	Branch *string `json:"branch"`
+	// The exact commit for this step.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// The linked repair change the owner can open in the workspace.
+	ChangeID *string `json:"change_id"`
+}
+
+// validatejsonDrawingReviewContinuationTransport checks decoded JSON before it becomes a service value.
+func validatejsonDrawingReviewContinuationTransport(value *jsonDrawingReviewContinuationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*value.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.continuation_version", *value.ContinuationVersion, utf8.RuneCountInString(*value.ContinuationVersion), 1, true))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonDrawingReviewFeatureRefreshTransport stores JSON fields until they have been validated.
+type jsonDrawingReviewFeatureRefreshTransport struct {
+	// The notice the owner can send again or send after a restart while the
+	// feature waits for the Architect.
+	Notice *jsonBriefNoticeActionTransport `json:"notice"`
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion *string `json:"continuation_version"`
+	// The named local branch for this step.
+	Branch *string `json:"branch"`
+	// The exact commit for this step.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// The linked repair change the owner can open in the workspace.
+	ChangeID *string `json:"change_id"`
+}
+
+// validatejsonDrawingReviewFeatureRefreshTransport checks decoded JSON before it becomes a service value.
+func validatejsonDrawingReviewFeatureRefreshTransport(value *jsonDrawingReviewFeatureRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Notice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("notice", "body"))
+	}
+	if value.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Notice != nil {
+		if !(string(*value.Notice) == "none" || string(*value.Notice) == "retry" || string(*value.Notice) == "continue") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.notice", string(*value.Notice), []any{"none", "retry", "continue"}))
+		}
+	}
+	if value.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*value.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.continuation_version", *value.ContinuationVersion, utf8.RuneCountInString(*value.ContinuationVersion), 1, true))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonDrawingReviewPrerequisiteBlockerTransport stores JSON fields until they have been validated.
+type jsonDrawingReviewPrerequisiteBlockerTransport struct {
+	// The stored evaluator, test module layout, import inventory, service command,
+	// seeder version or prerequisite read that blocks the review.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonDrawingReviewPrerequisiteBlockerTransport checks decoded JSON before it becomes a service value.
+func validatejsonDrawingReviewPrerequisiteBlockerTransport(value *jsonDrawingReviewPrerequisiteBlockerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "operator_evaluator" || *value.Reason == "test_layout" || *value.Reason == "invalid_inventory" || *value.Reason == "missing_service_command" || *value.Reason == "generation_version" || *value.Reason == "prerequisites_unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"operator_evaluator", "test_layout", "invalid_inventory", "missing_service_command", "generation_version", "prerequisites_unavailable"}))
+		}
+	}
+	return err
+}
+
+// jsonDrawingReviewStartingCommitTransport stores JSON fields until they have been validated.
+type jsonDrawingReviewStartingCommitTransport struct {
+	// The exact starting commit shown in the proposal.
+	StartingCommit *jsonRepositoryCommitTransport `json:"starting_commit"`
+}
+
+// validatejsonDrawingReviewStartingCommitTransport checks decoded JSON before it becomes a service value.
+func validatejsonDrawingReviewStartingCommitTransport(value *jsonDrawingReviewStartingCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if value.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // jsonDropAnsweredQuestionTransport stores JSON fields until they have been validated.
 type jsonDropAnsweredQuestionTransport struct {
 }
@@ -23577,6 +23783,78 @@ func validatejsonOpenDecisionTransport(value *jsonOpenDecisionTransport) (err er
 	return err
 }
 
+// jsonOpenDrawingReviewCheckoutTransport stores JSON fields until they have been validated.
+type jsonOpenDrawingReviewCheckoutTransport struct {
+	// Whether the owner must first take the review out of the open Build.
+	InOpenBuild *bool `json:"in_open_build"`
+	// The named local branch for this step.
+	Branch *string `json:"branch"`
+	// The exact commit for this step.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// The linked repair change the owner can open in the workspace.
+	ChangeID *string `json:"change_id"`
+}
+
+// validatejsonOpenDrawingReviewCheckoutTransport checks decoded JSON before it becomes a service value.
+func validatejsonOpenDrawingReviewCheckoutTransport(value *jsonOpenDrawingReviewCheckoutTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.InOpenBuild == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_open_build", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonOpenDrawingReviewTransport stores JSON fields until they have been validated.
+type jsonOpenDrawingReviewTransport struct {
+	// Whether the owner must first take the review out of the open Build.
+	InOpenBuild *bool `json:"in_open_build"`
+	// The linked repair change the owner can open in the workspace.
+	ChangeID *string `json:"change_id"`
+}
+
+// validatejsonOpenDrawingReviewTransport checks decoded JSON before it becomes a service value.
+func validatejsonOpenDrawingReviewTransport(value *jsonOpenDrawingReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.InOpenBuild == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_open_build", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonOpenViewsResultTransport stores JSON fields until they have been validated.
 type jsonOpenViewsResultTransport struct {
 	// Whether the browser opener completed successfully.
@@ -24458,6 +24736,20 @@ func validatejsonProposalArchitectureTransport(value *jsonProposalArchitectureTr
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.SeparateRepair.Kind()) {
+			case "starting_checkout_changed":
+				actual, _ := value.SeparateRepair.AsStartingCheckoutChanged()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewStartingCommitTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "blocked":
+				actual, _ := value.SeparateRepair.AsBlocked()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewPrerequisiteBlockerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "available":
 				actual, _ := value.SeparateRepair.AsAvailable()
 				if actual != nil {
@@ -24468,19 +24760,33 @@ func validatejsonProposalArchitectureTransport(value *jsonProposalArchitectureTr
 			case "waiting":
 				actual, _ := value.SeparateRepair.AsWaiting()
 				if actual != nil {
-					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
+					if err2 := validatejsonOpenDrawingReviewTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "checkout_changed":
 				actual, _ := value.SeparateRepair.AsCheckoutChanged()
 				if actual != nil {
-					if err2 := validatejsonArchitectureRepairCheckoutTransport(actual); err2 != nil {
+					if err2 := validatejsonOpenDrawingReviewCheckoutTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merge_pending":
+				actual, _ := value.SeparateRepair.AsMergePending()
+				if actual != nil {
+					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "landing_unavailable":
 				actual, _ := value.SeparateRepair.AsLandingUnavailable()
+				if actual != nil {
+					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_required":
+				actual, _ := value.SeparateRepair.AsCheckoutRequired()
 				if actual != nil {
 					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
@@ -24493,10 +24799,24 @@ func validatejsonProposalArchitectureTransport(value *jsonProposalArchitectureTr
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "external_merge":
+				actual, _ := value.SeparateRepair.AsExternalMerge()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewContinuationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "new_checkout":
+				actual, _ := value.SeparateRepair.AsNewCheckout()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewContinuationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "revising_feature":
 				actual, _ := value.SeparateRepair.AsRevisingFeature()
 				if actual != nil {
-					if err2 := validatejsonArchitectureRepairLandingTransport(actual); err2 != nil {
+					if err2 := validatejsonDrawingReviewFeatureRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -28289,6 +28609,9 @@ func validatejsonSendTeamMessagePayloadTransport(value *jsonSendTeamMessagePaylo
 type jsonSeparateArchitectureRepairAvailableTransport struct {
 	// The prospective repair this exact proposal offers to start.
 	RepairChangeID *string `json:"repair_change_id"`
+	// Files the separate review will introduce so Highbay can run the checks.
+	// Empty when the starting commit already supplies them.
+	Prerequisites []string `json:"prerequisites"`
 }
 
 // validatejsonSeparateArchitectureRepairAvailableTransport checks decoded JSON before it becomes a service value.
@@ -28299,9 +28622,17 @@ func validatejsonSeparateArchitectureRepairAvailableTransport(value *jsonSeparat
 	if value.RepairChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("repair_change_id", "body"))
 	}
+	if value.Prerequisites == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prerequisites", "body"))
+	}
 	if value.RepairChangeID != nil {
 		if utf8.RuneCountInString(*value.RepairChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.repair_change_id", *value.RepairChangeID, utf8.RuneCountInString(*value.RepairChangeID), 1, true))
+		}
+	}
+	for _, e := range value.Prerequisites {
+		if !(e == "import_inventory" || e == "test_suite") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.prerequisites[*]", e, []any{"import_inventory", "test_suite"}))
 		}
 	}
 	return err
@@ -30860,8 +31191,8 @@ func validatejsonStorySummaryTransport(value *jsonStorySummaryTransport) (err er
 type jsonStudioAgreementBlockerTransport struct {
 	// Blocker category.
 	Kind *string `json:"kind"`
-	// Design update ID, linked architecture repair ID, decision key, Skeptic
-	// finding ID, service key, or diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, decision key, Skeptic finding
+	// ID, service key, or diagnostic target key when applicable.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `json:"message"`
@@ -39533,6 +39864,20 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.SeparateRepair.Kind()) {
+			case "starting_checkout_changed":
+				actual, _ := value.SeparateRepair.AsStartingCheckoutChanged()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewStartingCommitTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "blocked":
+				actual, _ := value.SeparateRepair.AsBlocked()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewPrerequisiteBlockerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "available":
 				actual, _ := value.SeparateRepair.AsAvailable()
 				if actual != nil {
@@ -39543,19 +39888,33 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 			case "waiting":
 				actual, _ := value.SeparateRepair.AsWaiting()
 				if actual != nil {
-					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
+					if err2 := validatejsonOpenDrawingReviewTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "checkout_changed":
 				actual, _ := value.SeparateRepair.AsCheckoutChanged()
 				if actual != nil {
-					if err2 := validatejsonArchitectureRepairCheckoutTransport(actual); err2 != nil {
+					if err2 := validatejsonOpenDrawingReviewCheckoutTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merge_pending":
+				actual, _ := value.SeparateRepair.AsMergePending()
+				if actual != nil {
+					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "landing_unavailable":
 				actual, _ := value.SeparateRepair.AsLandingUnavailable()
+				if actual != nil {
+					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_required":
+				actual, _ := value.SeparateRepair.AsCheckoutRequired()
 				if actual != nil {
 					if err2 := validatejsonArchitectureRepairChangeTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
@@ -39568,10 +39927,24 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "external_merge":
+				actual, _ := value.SeparateRepair.AsExternalMerge()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewContinuationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "new_checkout":
+				actual, _ := value.SeparateRepair.AsNewCheckout()
+				if actual != nil {
+					if err2 := validatejsonDrawingReviewContinuationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "revising_feature":
 				actual, _ := value.SeparateRepair.AsRevisingFeature()
 				if actual != nil {
-					if err2 := validatejsonArchitectureRepairLandingTransport(actual); err2 != nil {
+					if err2 := validatejsonDrawingReviewFeatureRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -42472,24 +42845,16 @@ func validateArchitectureRepairChangeOriginal(value *ArchitectureRepairChange) (
 	return err
 }
 
-// validateArchitectureRepairCheckoutOriginal checks the original typed value before JSON conversion.
-func validateArchitectureRepairCheckoutOriginal(value *ArchitectureRepairCheckout) (err error) {
+// validateArchitectureRepairLandingOriginal checks the original typed value before JSON conversion.
+func validateArchitectureRepairLandingOriginal(value *ArchitectureRepairLanding) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.landed_commit", string(value.LandedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if utf8.RuneCountInString(value.ContinuationVersion) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.continuation_version", value.ContinuationVersion, utf8.RuneCountInString(value.ContinuationVersion), 1, true))
+	}
 	if utf8.RuneCountInString(value.Branch) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch", value.Branch, utf8.RuneCountInString(value.Branch), 1, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	if !(value.Step == "merge_repair" || value.Step == "continue_feature" || value.Step == "refresh_feature") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", value.Step, []any{"merge_repair", "continue_feature", "refresh_feature"}))
-	}
-	if utf8.RuneCountInString(value.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
-	}
-	return err
-}
-
-// validateArchitectureRepairLandingOriginal checks the original typed value before JSON conversion.
-func validateArchitectureRepairLandingOriginal(value *ArchitectureRepairLanding) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.landed_commit", string(value.LandedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
@@ -46819,6 +47184,53 @@ func validateDraftUpdateResultOriginal(value *DraftUpdateResult) (err error) {
 	return err
 }
 
+// validateDrawingReviewContinuationOriginal checks the original typed value before JSON conversion.
+func validateDrawingReviewContinuationOriginal(value *DrawingReviewContinuation) (err error) {
+	if utf8.RuneCountInString(value.ContinuationVersion) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.continuation_version", value.ContinuationVersion, utf8.RuneCountInString(value.ContinuationVersion), 1, true))
+	}
+	if utf8.RuneCountInString(value.Branch) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch", value.Branch, utf8.RuneCountInString(value.Branch), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	return err
+}
+
+// validateDrawingReviewFeatureRefreshOriginal checks the original typed value before JSON conversion.
+func validateDrawingReviewFeatureRefreshOriginal(value *DrawingReviewFeatureRefresh) (err error) {
+	if !(string(value.Notice) == "none" || string(value.Notice) == "retry" || string(value.Notice) == "continue") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.notice", string(value.Notice), []any{"none", "retry", "continue"}))
+	}
+	if utf8.RuneCountInString(value.ContinuationVersion) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.continuation_version", value.ContinuationVersion, utf8.RuneCountInString(value.ContinuationVersion), 1, true))
+	}
+	if utf8.RuneCountInString(value.Branch) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch", value.Branch, utf8.RuneCountInString(value.Branch), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	return err
+}
+
+// validateDrawingReviewPrerequisiteBlockerOriginal checks the original typed value before JSON conversion.
+func validateDrawingReviewPrerequisiteBlockerOriginal(value *DrawingReviewPrerequisiteBlocker) (err error) {
+	if !(value.Reason == "operator_evaluator" || value.Reason == "test_layout" || value.Reason == "invalid_inventory" || value.Reason == "missing_service_command" || value.Reason == "generation_version" || value.Reason == "prerequisites_unavailable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"operator_evaluator", "test_layout", "invalid_inventory", "missing_service_command", "generation_version", "prerequisites_unavailable"}))
+	}
+	return err
+}
+
+// validateDrawingReviewStartingCommitOriginal checks the original typed value before JSON conversion.
+func validateDrawingReviewStartingCommitOriginal(value *DrawingReviewStartingCommit) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.starting_commit", string(value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
 // validateEarlierRequestOriginal checks the original typed value before JSON conversion.
 func validateEarlierRequestOriginal(value *EarlierRequest) (err error) {
 	if value.State.Kind() == "" {
@@ -47809,6 +48221,26 @@ func validateOpenBuildRefusalOriginal(value *OpenBuildRefusal) (err error) {
 	return err
 }
 
+// validateOpenDrawingReviewOriginal checks the original typed value before JSON conversion.
+func validateOpenDrawingReviewOriginal(value *OpenDrawingReview) (err error) {
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	return err
+}
+
+// validateOpenDrawingReviewCheckoutOriginal checks the original typed value before JSON conversion.
+func validateOpenDrawingReviewCheckoutOriginal(value *OpenDrawingReviewCheckout) (err error) {
+	if utf8.RuneCountInString(value.Branch) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch", value.Branch, utf8.RuneCountInString(value.Branch), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	return err
+}
+
 // validateOriginalBriefOriginal checks the original typed value before JSON conversion.
 func validateOriginalBriefOriginal(value *OriginalBrief) (err error) {
 
@@ -47958,6 +48390,20 @@ func validateProposalArchitectureOriginal(value *ProposalArchitecture) (err erro
 		err = goa.MergeErrors(err, err2)
 	} else {
 		switch string(value.SeparateRepair.Kind()) {
+		case "starting_checkout_changed":
+			actual, _ := value.SeparateRepair.AsStartingCheckoutChanged()
+			if actual != nil {
+				if err2 := validateDrawingReviewStartingCommitOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "blocked":
+			actual, _ := value.SeparateRepair.AsBlocked()
+			if actual != nil {
+				if err2 := validateDrawingReviewPrerequisiteBlockerOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		case "available":
 			actual, _ := value.SeparateRepair.AsAvailable()
 			if actual != nil {
@@ -47968,19 +48414,33 @@ func validateProposalArchitectureOriginal(value *ProposalArchitecture) (err erro
 		case "waiting":
 			actual, _ := value.SeparateRepair.AsWaiting()
 			if actual != nil {
-				if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
+				if err2 := validateOpenDrawingReviewOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
 		case "checkout_changed":
 			actual, _ := value.SeparateRepair.AsCheckoutChanged()
 			if actual != nil {
-				if err2 := validateArchitectureRepairCheckoutOriginal(actual); err2 != nil {
+				if err2 := validateOpenDrawingReviewCheckoutOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "merge_pending":
+			actual, _ := value.SeparateRepair.AsMergePending()
+			if actual != nil {
+				if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
 		case "landing_unavailable":
 			actual, _ := value.SeparateRepair.AsLandingUnavailable()
+			if actual != nil {
+				if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "checkout_required":
+			actual, _ := value.SeparateRepair.AsCheckoutRequired()
 			if actual != nil {
 				if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
@@ -47993,10 +48453,24 @@ func validateProposalArchitectureOriginal(value *ProposalArchitecture) (err erro
 					err = goa.MergeErrors(err, err2)
 				}
 			}
+		case "external_merge":
+			actual, _ := value.SeparateRepair.AsExternalMerge()
+			if actual != nil {
+				if err2 := validateDrawingReviewContinuationOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "new_checkout":
+			actual, _ := value.SeparateRepair.AsNewCheckout()
+			if actual != nil {
+				if err2 := validateDrawingReviewContinuationOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		case "revising_feature":
 			actual, _ := value.SeparateRepair.AsRevisingFeature()
 			if actual != nil {
-				if err2 := validateArchitectureRepairLandingOriginal(actual); err2 != nil {
+				if err2 := validateDrawingReviewFeatureRefreshOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -48008,8 +48482,16 @@ func validateProposalArchitectureOriginal(value *ProposalArchitecture) (err erro
 
 // validateSeparateArchitectureRepairAvailableOriginal checks the original typed value before JSON conversion.
 func validateSeparateArchitectureRepairAvailableOriginal(value *SeparateArchitectureRepairAvailable) (err error) {
+	if value.Prerequisites == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prerequisites", "value"))
+	}
 	if utf8.RuneCountInString(value.RepairChangeID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.repair_change_id", value.RepairChangeID, utf8.RuneCountInString(value.RepairChangeID), 1, true))
+	}
+	for _, e := range value.Prerequisites {
+		if !(e == "import_inventory" || e == "test_suite") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.prerequisites[*]", e, []any{"import_inventory", "test_suite"}))
+		}
 	}
 	return err
 }
@@ -52525,6 +53007,20 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.SeparateRepair.Kind()) {
+			case "starting_checkout_changed":
+				actual, _ := value.SeparateRepair.AsStartingCheckoutChanged()
+				if actual != nil {
+					if err2 := validateDrawingReviewStartingCommitOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "blocked":
+				actual, _ := value.SeparateRepair.AsBlocked()
+				if actual != nil {
+					if err2 := validateDrawingReviewPrerequisiteBlockerOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "available":
 				actual, _ := value.SeparateRepair.AsAvailable()
 				if actual != nil {
@@ -52535,19 +53031,33 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 			case "waiting":
 				actual, _ := value.SeparateRepair.AsWaiting()
 				if actual != nil {
-					if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
+					if err2 := validateOpenDrawingReviewOriginal(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "checkout_changed":
 				actual, _ := value.SeparateRepair.AsCheckoutChanged()
 				if actual != nil {
-					if err2 := validateArchitectureRepairCheckoutOriginal(actual); err2 != nil {
+					if err2 := validateOpenDrawingReviewCheckoutOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merge_pending":
+				actual, _ := value.SeparateRepair.AsMergePending()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
 			case "landing_unavailable":
 				actual, _ := value.SeparateRepair.AsLandingUnavailable()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_required":
+				actual, _ := value.SeparateRepair.AsCheckoutRequired()
 				if actual != nil {
 					if err2 := validateArchitectureRepairChangeOriginal(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
@@ -52560,10 +53070,24 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "external_merge":
+				actual, _ := value.SeparateRepair.AsExternalMerge()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "new_checkout":
+				actual, _ := value.SeparateRepair.AsNewCheckout()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "revising_feature":
 				actual, _ := value.SeparateRepair.AsRevisingFeature()
 				if actual != nil {
-					if err2 := validateArchitectureRepairLandingOriginal(actual); err2 != nil {
+					if err2 := validateDrawingReviewFeatureRefreshOriginal(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -65864,29 +66388,41 @@ func (u *jsonSavedServiceRecheckTransport) UnmarshalJSON(data []byte) error {
 
 // jsonSeparateArchitectureRepairTransport stores exactly one selected Goa OneOf branch.
 type jsonSeparateArchitectureRepairTransport struct {
-	kind               jsonSeparateArchitectureRepairTransportKind
-	Unavailable        *jsonNoSeparateArchitectureRepairTransport
-	NeedsFinishedFlow  *jsonArchitectureRepairNeedsFinishedFlowTransport
-	Available          *jsonSeparateArchitectureRepairAvailableTransport
-	Waiting            *jsonArchitectureRepairChangeTransport
-	CheckoutChanged    *jsonArchitectureRepairCheckoutTransport
-	LandingUnavailable *jsonArchitectureRepairChangeTransport
-	ReadyToContinue    *jsonArchitectureRepairLandingTransport
-	RevisingFeature    *jsonArchitectureRepairLandingTransport
+	kind                    jsonSeparateArchitectureRepairTransportKind
+	Unavailable             *jsonNoSeparateArchitectureRepairTransport
+	NeedsFinishedFlow       *jsonArchitectureRepairNeedsFinishedFlowTransport
+	StartingCheckoutChanged *jsonDrawingReviewStartingCommitTransport
+	Blocked                 *jsonDrawingReviewPrerequisiteBlockerTransport
+	Available               *jsonSeparateArchitectureRepairAvailableTransport
+	Waiting                 *jsonOpenDrawingReviewTransport
+	CheckoutChanged         *jsonOpenDrawingReviewCheckoutTransport
+	MergePending            *jsonArchitectureRepairChangeTransport
+	LandingUnavailable      *jsonArchitectureRepairChangeTransport
+	CheckoutRequired        *jsonArchitectureRepairChangeTransport
+	ReadyToContinue         *jsonArchitectureRepairLandingTransport
+	ExternalMerge           *jsonDrawingReviewContinuationTransport
+	NewCheckout             *jsonDrawingReviewContinuationTransport
+	RevisingFeature         *jsonDrawingReviewFeatureRefreshTransport
 }
 
 // jsonSeparateArchitectureRepairTransportKind identifies the selected branch of jsonSeparateArchitectureRepairTransport.
 type jsonSeparateArchitectureRepairTransportKind string
 
 const (
-	jsonSeparateArchitectureRepairTransportKindUnavailable        jsonSeparateArchitectureRepairTransportKind = "unavailable"
-	jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow  jsonSeparateArchitectureRepairTransportKind = "needs_finished_flow"
-	jsonSeparateArchitectureRepairTransportKindAvailable          jsonSeparateArchitectureRepairTransportKind = "available"
-	jsonSeparateArchitectureRepairTransportKindWaiting            jsonSeparateArchitectureRepairTransportKind = "waiting"
-	jsonSeparateArchitectureRepairTransportKindCheckoutChanged    jsonSeparateArchitectureRepairTransportKind = "checkout_changed"
-	jsonSeparateArchitectureRepairTransportKindLandingUnavailable jsonSeparateArchitectureRepairTransportKind = "landing_unavailable"
-	jsonSeparateArchitectureRepairTransportKindReadyToContinue    jsonSeparateArchitectureRepairTransportKind = "ready_to_continue"
-	jsonSeparateArchitectureRepairTransportKindRevisingFeature    jsonSeparateArchitectureRepairTransportKind = "revising_feature"
+	jsonSeparateArchitectureRepairTransportKindUnavailable             jsonSeparateArchitectureRepairTransportKind = "unavailable"
+	jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow       jsonSeparateArchitectureRepairTransportKind = "needs_finished_flow"
+	jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged jsonSeparateArchitectureRepairTransportKind = "starting_checkout_changed"
+	jsonSeparateArchitectureRepairTransportKindBlocked                 jsonSeparateArchitectureRepairTransportKind = "blocked"
+	jsonSeparateArchitectureRepairTransportKindAvailable               jsonSeparateArchitectureRepairTransportKind = "available"
+	jsonSeparateArchitectureRepairTransportKindWaiting                 jsonSeparateArchitectureRepairTransportKind = "waiting"
+	jsonSeparateArchitectureRepairTransportKindCheckoutChanged         jsonSeparateArchitectureRepairTransportKind = "checkout_changed"
+	jsonSeparateArchitectureRepairTransportKindMergePending            jsonSeparateArchitectureRepairTransportKind = "merge_pending"
+	jsonSeparateArchitectureRepairTransportKindLandingUnavailable      jsonSeparateArchitectureRepairTransportKind = "landing_unavailable"
+	jsonSeparateArchitectureRepairTransportKindCheckoutRequired        jsonSeparateArchitectureRepairTransportKind = "checkout_required"
+	jsonSeparateArchitectureRepairTransportKindReadyToContinue         jsonSeparateArchitectureRepairTransportKind = "ready_to_continue"
+	jsonSeparateArchitectureRepairTransportKindExternalMerge           jsonSeparateArchitectureRepairTransportKind = "external_merge"
+	jsonSeparateArchitectureRepairTransportKindNewCheckout             jsonSeparateArchitectureRepairTransportKind = "new_checkout"
+	jsonSeparateArchitectureRepairTransportKindRevisingFeature         jsonSeparateArchitectureRepairTransportKind = "revising_feature"
 )
 
 // Kind returns the selected branch.
@@ -65932,6 +66468,44 @@ func (u *jsonSeparateArchitectureRepairTransport) SetNeedsFinishedFlow(value *js
 	u.NeedsFinishedFlow = value
 }
 
+// newjsonSeparateArchitectureRepairTransportStartingCheckoutChanged creates jsonSeparateArchitectureRepairTransport with its starting_checkout_changed branch selected.
+func newjsonSeparateArchitectureRepairTransportStartingCheckoutChanged(value *jsonDrawingReviewStartingCommitTransport) jsonSeparateArchitectureRepairTransport {
+	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged, StartingCheckoutChanged: value}
+}
+
+// AsStartingCheckoutChanged returns the starting_checkout_changed branch when it is selected.
+func (u jsonSeparateArchitectureRepairTransport) AsStartingCheckoutChanged() (_ *jsonDrawingReviewStartingCommitTransport, ok bool) {
+	if u.kind != jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged {
+		return
+	}
+	return u.StartingCheckoutChanged, true
+}
+
+// SetStartingCheckoutChanged selects the starting_checkout_changed branch.
+func (u *jsonSeparateArchitectureRepairTransport) SetStartingCheckoutChanged(value *jsonDrawingReviewStartingCommitTransport) {
+	u.kind = jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged
+	u.StartingCheckoutChanged = value
+}
+
+// newjsonSeparateArchitectureRepairTransportBlocked creates jsonSeparateArchitectureRepairTransport with its blocked branch selected.
+func newjsonSeparateArchitectureRepairTransportBlocked(value *jsonDrawingReviewPrerequisiteBlockerTransport) jsonSeparateArchitectureRepairTransport {
+	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindBlocked, Blocked: value}
+}
+
+// AsBlocked returns the blocked branch when it is selected.
+func (u jsonSeparateArchitectureRepairTransport) AsBlocked() (_ *jsonDrawingReviewPrerequisiteBlockerTransport, ok bool) {
+	if u.kind != jsonSeparateArchitectureRepairTransportKindBlocked {
+		return
+	}
+	return u.Blocked, true
+}
+
+// SetBlocked selects the blocked branch.
+func (u *jsonSeparateArchitectureRepairTransport) SetBlocked(value *jsonDrawingReviewPrerequisiteBlockerTransport) {
+	u.kind = jsonSeparateArchitectureRepairTransportKindBlocked
+	u.Blocked = value
+}
+
 // newjsonSeparateArchitectureRepairTransportAvailable creates jsonSeparateArchitectureRepairTransport with its available branch selected.
 func newjsonSeparateArchitectureRepairTransportAvailable(value *jsonSeparateArchitectureRepairAvailableTransport) jsonSeparateArchitectureRepairTransport {
 	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindAvailable, Available: value}
@@ -65952,12 +66526,12 @@ func (u *jsonSeparateArchitectureRepairTransport) SetAvailable(value *jsonSepara
 }
 
 // newjsonSeparateArchitectureRepairTransportWaiting creates jsonSeparateArchitectureRepairTransport with its waiting branch selected.
-func newjsonSeparateArchitectureRepairTransportWaiting(value *jsonArchitectureRepairChangeTransport) jsonSeparateArchitectureRepairTransport {
+func newjsonSeparateArchitectureRepairTransportWaiting(value *jsonOpenDrawingReviewTransport) jsonSeparateArchitectureRepairTransport {
 	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindWaiting, Waiting: value}
 }
 
 // AsWaiting returns the waiting branch when it is selected.
-func (u jsonSeparateArchitectureRepairTransport) AsWaiting() (_ *jsonArchitectureRepairChangeTransport, ok bool) {
+func (u jsonSeparateArchitectureRepairTransport) AsWaiting() (_ *jsonOpenDrawingReviewTransport, ok bool) {
 	if u.kind != jsonSeparateArchitectureRepairTransportKindWaiting {
 		return
 	}
@@ -65965,18 +66539,18 @@ func (u jsonSeparateArchitectureRepairTransport) AsWaiting() (_ *jsonArchitectur
 }
 
 // SetWaiting selects the waiting branch.
-func (u *jsonSeparateArchitectureRepairTransport) SetWaiting(value *jsonArchitectureRepairChangeTransport) {
+func (u *jsonSeparateArchitectureRepairTransport) SetWaiting(value *jsonOpenDrawingReviewTransport) {
 	u.kind = jsonSeparateArchitectureRepairTransportKindWaiting
 	u.Waiting = value
 }
 
 // newjsonSeparateArchitectureRepairTransportCheckoutChanged creates jsonSeparateArchitectureRepairTransport with its checkout_changed branch selected.
-func newjsonSeparateArchitectureRepairTransportCheckoutChanged(value *jsonArchitectureRepairCheckoutTransport) jsonSeparateArchitectureRepairTransport {
+func newjsonSeparateArchitectureRepairTransportCheckoutChanged(value *jsonOpenDrawingReviewCheckoutTransport) jsonSeparateArchitectureRepairTransport {
 	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindCheckoutChanged, CheckoutChanged: value}
 }
 
 // AsCheckoutChanged returns the checkout_changed branch when it is selected.
-func (u jsonSeparateArchitectureRepairTransport) AsCheckoutChanged() (_ *jsonArchitectureRepairCheckoutTransport, ok bool) {
+func (u jsonSeparateArchitectureRepairTransport) AsCheckoutChanged() (_ *jsonOpenDrawingReviewCheckoutTransport, ok bool) {
 	if u.kind != jsonSeparateArchitectureRepairTransportKindCheckoutChanged {
 		return
 	}
@@ -65984,9 +66558,28 @@ func (u jsonSeparateArchitectureRepairTransport) AsCheckoutChanged() (_ *jsonArc
 }
 
 // SetCheckoutChanged selects the checkout_changed branch.
-func (u *jsonSeparateArchitectureRepairTransport) SetCheckoutChanged(value *jsonArchitectureRepairCheckoutTransport) {
+func (u *jsonSeparateArchitectureRepairTransport) SetCheckoutChanged(value *jsonOpenDrawingReviewCheckoutTransport) {
 	u.kind = jsonSeparateArchitectureRepairTransportKindCheckoutChanged
 	u.CheckoutChanged = value
+}
+
+// newjsonSeparateArchitectureRepairTransportMergePending creates jsonSeparateArchitectureRepairTransport with its merge_pending branch selected.
+func newjsonSeparateArchitectureRepairTransportMergePending(value *jsonArchitectureRepairChangeTransport) jsonSeparateArchitectureRepairTransport {
+	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindMergePending, MergePending: value}
+}
+
+// AsMergePending returns the merge_pending branch when it is selected.
+func (u jsonSeparateArchitectureRepairTransport) AsMergePending() (_ *jsonArchitectureRepairChangeTransport, ok bool) {
+	if u.kind != jsonSeparateArchitectureRepairTransportKindMergePending {
+		return
+	}
+	return u.MergePending, true
+}
+
+// SetMergePending selects the merge_pending branch.
+func (u *jsonSeparateArchitectureRepairTransport) SetMergePending(value *jsonArchitectureRepairChangeTransport) {
+	u.kind = jsonSeparateArchitectureRepairTransportKindMergePending
+	u.MergePending = value
 }
 
 // newjsonSeparateArchitectureRepairTransportLandingUnavailable creates jsonSeparateArchitectureRepairTransport with its landing_unavailable branch selected.
@@ -66008,6 +66601,25 @@ func (u *jsonSeparateArchitectureRepairTransport) SetLandingUnavailable(value *j
 	u.LandingUnavailable = value
 }
 
+// newjsonSeparateArchitectureRepairTransportCheckoutRequired creates jsonSeparateArchitectureRepairTransport with its checkout_required branch selected.
+func newjsonSeparateArchitectureRepairTransportCheckoutRequired(value *jsonArchitectureRepairChangeTransport) jsonSeparateArchitectureRepairTransport {
+	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindCheckoutRequired, CheckoutRequired: value}
+}
+
+// AsCheckoutRequired returns the checkout_required branch when it is selected.
+func (u jsonSeparateArchitectureRepairTransport) AsCheckoutRequired() (_ *jsonArchitectureRepairChangeTransport, ok bool) {
+	if u.kind != jsonSeparateArchitectureRepairTransportKindCheckoutRequired {
+		return
+	}
+	return u.CheckoutRequired, true
+}
+
+// SetCheckoutRequired selects the checkout_required branch.
+func (u *jsonSeparateArchitectureRepairTransport) SetCheckoutRequired(value *jsonArchitectureRepairChangeTransport) {
+	u.kind = jsonSeparateArchitectureRepairTransportKindCheckoutRequired
+	u.CheckoutRequired = value
+}
+
 // newjsonSeparateArchitectureRepairTransportReadyToContinue creates jsonSeparateArchitectureRepairTransport with its ready_to_continue branch selected.
 func newjsonSeparateArchitectureRepairTransportReadyToContinue(value *jsonArchitectureRepairLandingTransport) jsonSeparateArchitectureRepairTransport {
 	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindReadyToContinue, ReadyToContinue: value}
@@ -66027,13 +66639,51 @@ func (u *jsonSeparateArchitectureRepairTransport) SetReadyToContinue(value *json
 	u.ReadyToContinue = value
 }
 
+// newjsonSeparateArchitectureRepairTransportExternalMerge creates jsonSeparateArchitectureRepairTransport with its external_merge branch selected.
+func newjsonSeparateArchitectureRepairTransportExternalMerge(value *jsonDrawingReviewContinuationTransport) jsonSeparateArchitectureRepairTransport {
+	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindExternalMerge, ExternalMerge: value}
+}
+
+// AsExternalMerge returns the external_merge branch when it is selected.
+func (u jsonSeparateArchitectureRepairTransport) AsExternalMerge() (_ *jsonDrawingReviewContinuationTransport, ok bool) {
+	if u.kind != jsonSeparateArchitectureRepairTransportKindExternalMerge {
+		return
+	}
+	return u.ExternalMerge, true
+}
+
+// SetExternalMerge selects the external_merge branch.
+func (u *jsonSeparateArchitectureRepairTransport) SetExternalMerge(value *jsonDrawingReviewContinuationTransport) {
+	u.kind = jsonSeparateArchitectureRepairTransportKindExternalMerge
+	u.ExternalMerge = value
+}
+
+// newjsonSeparateArchitectureRepairTransportNewCheckout creates jsonSeparateArchitectureRepairTransport with its new_checkout branch selected.
+func newjsonSeparateArchitectureRepairTransportNewCheckout(value *jsonDrawingReviewContinuationTransport) jsonSeparateArchitectureRepairTransport {
+	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindNewCheckout, NewCheckout: value}
+}
+
+// AsNewCheckout returns the new_checkout branch when it is selected.
+func (u jsonSeparateArchitectureRepairTransport) AsNewCheckout() (_ *jsonDrawingReviewContinuationTransport, ok bool) {
+	if u.kind != jsonSeparateArchitectureRepairTransportKindNewCheckout {
+		return
+	}
+	return u.NewCheckout, true
+}
+
+// SetNewCheckout selects the new_checkout branch.
+func (u *jsonSeparateArchitectureRepairTransport) SetNewCheckout(value *jsonDrawingReviewContinuationTransport) {
+	u.kind = jsonSeparateArchitectureRepairTransportKindNewCheckout
+	u.NewCheckout = value
+}
+
 // newjsonSeparateArchitectureRepairTransportRevisingFeature creates jsonSeparateArchitectureRepairTransport with its revising_feature branch selected.
-func newjsonSeparateArchitectureRepairTransportRevisingFeature(value *jsonArchitectureRepairLandingTransport) jsonSeparateArchitectureRepairTransport {
+func newjsonSeparateArchitectureRepairTransportRevisingFeature(value *jsonDrawingReviewFeatureRefreshTransport) jsonSeparateArchitectureRepairTransport {
 	return jsonSeparateArchitectureRepairTransport{kind: jsonSeparateArchitectureRepairTransportKindRevisingFeature, RevisingFeature: value}
 }
 
 // AsRevisingFeature returns the revising_feature branch when it is selected.
-func (u jsonSeparateArchitectureRepairTransport) AsRevisingFeature() (_ *jsonArchitectureRepairLandingTransport, ok bool) {
+func (u jsonSeparateArchitectureRepairTransport) AsRevisingFeature() (_ *jsonDrawingReviewFeatureRefreshTransport, ok bool) {
 	if u.kind != jsonSeparateArchitectureRepairTransportKindRevisingFeature {
 		return
 	}
@@ -66041,7 +66691,7 @@ func (u jsonSeparateArchitectureRepairTransport) AsRevisingFeature() (_ *jsonArc
 }
 
 // SetRevisingFeature selects the revising_feature branch.
-func (u *jsonSeparateArchitectureRepairTransport) SetRevisingFeature(value *jsonArchitectureRepairLandingTransport) {
+func (u *jsonSeparateArchitectureRepairTransport) SetRevisingFeature(value *jsonDrawingReviewFeatureRefreshTransport) {
 	u.kind = jsonSeparateArchitectureRepairTransportKindRevisingFeature
 	u.RevisingFeature = value
 }
@@ -66056,6 +66706,16 @@ func (u jsonSeparateArchitectureRepairTransport) Validate() error {
 		return nil
 	case jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow:
 		if u.NeedsFinishedFlow == nil {
+			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
+		}
+		return nil
+	case jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged:
+		if u.StartingCheckoutChanged == nil {
+			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
+		}
+		return nil
+	case jsonSeparateArchitectureRepairTransportKindBlocked:
+		if u.Blocked == nil {
 			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
 		}
 		return nil
@@ -66074,13 +66734,33 @@ func (u jsonSeparateArchitectureRepairTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
 		}
 		return nil
+	case jsonSeparateArchitectureRepairTransportKindMergePending:
+		if u.MergePending == nil {
+			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
+		}
+		return nil
 	case jsonSeparateArchitectureRepairTransportKindLandingUnavailable:
 		if u.LandingUnavailable == nil {
 			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
 		}
 		return nil
+	case jsonSeparateArchitectureRepairTransportKindCheckoutRequired:
+		if u.CheckoutRequired == nil {
+			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
+		}
+		return nil
 	case jsonSeparateArchitectureRepairTransportKindReadyToContinue:
 		if u.ReadyToContinue == nil {
+			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
+		}
+		return nil
+	case jsonSeparateArchitectureRepairTransportKindExternalMerge:
+		if u.ExternalMerge == nil {
+			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
+		}
+		return nil
+	case jsonSeparateArchitectureRepairTransportKindNewCheckout:
+		if u.NewCheckout == nil {
 			return goa.MissingFieldError("value", "jsonSeparateArchitectureRepairTransport")
 		}
 		return nil
@@ -66092,7 +66772,7 @@ func (u jsonSeparateArchitectureRepairTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonSeparateArchitectureRepairTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonSeparateArchitectureRepairTransportKindUnavailable), string(jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow), string(jsonSeparateArchitectureRepairTransportKindAvailable), string(jsonSeparateArchitectureRepairTransportKindWaiting), string(jsonSeparateArchitectureRepairTransportKindCheckoutChanged), string(jsonSeparateArchitectureRepairTransportKindLandingUnavailable), string(jsonSeparateArchitectureRepairTransportKindReadyToContinue), string(jsonSeparateArchitectureRepairTransportKindRevisingFeature)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonSeparateArchitectureRepairTransportKindUnavailable), string(jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow), string(jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged), string(jsonSeparateArchitectureRepairTransportKindBlocked), string(jsonSeparateArchitectureRepairTransportKindAvailable), string(jsonSeparateArchitectureRepairTransportKindWaiting), string(jsonSeparateArchitectureRepairTransportKindCheckoutChanged), string(jsonSeparateArchitectureRepairTransportKindMergePending), string(jsonSeparateArchitectureRepairTransportKindLandingUnavailable), string(jsonSeparateArchitectureRepairTransportKindCheckoutRequired), string(jsonSeparateArchitectureRepairTransportKindReadyToContinue), string(jsonSeparateArchitectureRepairTransportKindExternalMerge), string(jsonSeparateArchitectureRepairTransportKindNewCheckout), string(jsonSeparateArchitectureRepairTransportKindRevisingFeature)})
 	}
 }
 
@@ -66107,16 +66787,28 @@ func (u jsonSeparateArchitectureRepairTransport) MarshalJSON() ([]byte, error) {
 		value = u.Unavailable
 	case jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow:
 		value = u.NeedsFinishedFlow
+	case jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged:
+		value = u.StartingCheckoutChanged
+	case jsonSeparateArchitectureRepairTransportKindBlocked:
+		value = u.Blocked
 	case jsonSeparateArchitectureRepairTransportKindAvailable:
 		value = u.Available
 	case jsonSeparateArchitectureRepairTransportKindWaiting:
 		value = u.Waiting
 	case jsonSeparateArchitectureRepairTransportKindCheckoutChanged:
 		value = u.CheckoutChanged
+	case jsonSeparateArchitectureRepairTransportKindMergePending:
+		value = u.MergePending
 	case jsonSeparateArchitectureRepairTransportKindLandingUnavailable:
 		value = u.LandingUnavailable
+	case jsonSeparateArchitectureRepairTransportKindCheckoutRequired:
+		value = u.CheckoutRequired
 	case jsonSeparateArchitectureRepairTransportKindReadyToContinue:
 		value = u.ReadyToContinue
+	case jsonSeparateArchitectureRepairTransportKindExternalMerge:
+		value = u.ExternalMerge
+	case jsonSeparateArchitectureRepairTransportKindNewCheckout:
+		value = u.NewCheckout
 	case jsonSeparateArchitectureRepairTransportKindRevisingFeature:
 		value = u.RevisingFeature
 	default:
@@ -66173,6 +66865,24 @@ func (u *jsonSeparateArchitectureRepairTransport) UnmarshalJSON(data []byte) err
 		}
 		u.kind = jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow
 		u.NeedsFinishedFlow = value
+	case string(jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged):
+		var value *jsonDrawingReviewStartingCommitTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged
+		u.StartingCheckoutChanged = value
+	case string(jsonSeparateArchitectureRepairTransportKindBlocked):
+		var value *jsonDrawingReviewPrerequisiteBlockerTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSeparateArchitectureRepairTransportKindBlocked
+		u.Blocked = value
 	case string(jsonSeparateArchitectureRepairTransportKindAvailable):
 		var value *jsonSeparateArchitectureRepairAvailableTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -66183,7 +66893,7 @@ func (u *jsonSeparateArchitectureRepairTransport) UnmarshalJSON(data []byte) err
 		u.kind = jsonSeparateArchitectureRepairTransportKindAvailable
 		u.Available = value
 	case string(jsonSeparateArchitectureRepairTransportKindWaiting):
-		var value *jsonArchitectureRepairChangeTransport
+		var value *jsonOpenDrawingReviewTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&value); err != nil {
@@ -66192,7 +66902,7 @@ func (u *jsonSeparateArchitectureRepairTransport) UnmarshalJSON(data []byte) err
 		u.kind = jsonSeparateArchitectureRepairTransportKindWaiting
 		u.Waiting = value
 	case string(jsonSeparateArchitectureRepairTransportKindCheckoutChanged):
-		var value *jsonArchitectureRepairCheckoutTransport
+		var value *jsonOpenDrawingReviewCheckoutTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&value); err != nil {
@@ -66200,6 +66910,15 @@ func (u *jsonSeparateArchitectureRepairTransport) UnmarshalJSON(data []byte) err
 		}
 		u.kind = jsonSeparateArchitectureRepairTransportKindCheckoutChanged
 		u.CheckoutChanged = value
+	case string(jsonSeparateArchitectureRepairTransportKindMergePending):
+		var value *jsonArchitectureRepairChangeTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSeparateArchitectureRepairTransportKindMergePending
+		u.MergePending = value
 	case string(jsonSeparateArchitectureRepairTransportKindLandingUnavailable):
 		var value *jsonArchitectureRepairChangeTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -66209,6 +66928,15 @@ func (u *jsonSeparateArchitectureRepairTransport) UnmarshalJSON(data []byte) err
 		}
 		u.kind = jsonSeparateArchitectureRepairTransportKindLandingUnavailable
 		u.LandingUnavailable = value
+	case string(jsonSeparateArchitectureRepairTransportKindCheckoutRequired):
+		var value *jsonArchitectureRepairChangeTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSeparateArchitectureRepairTransportKindCheckoutRequired
+		u.CheckoutRequired = value
 	case string(jsonSeparateArchitectureRepairTransportKindReadyToContinue):
 		var value *jsonArchitectureRepairLandingTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -66218,8 +66946,26 @@ func (u *jsonSeparateArchitectureRepairTransport) UnmarshalJSON(data []byte) err
 		}
 		u.kind = jsonSeparateArchitectureRepairTransportKindReadyToContinue
 		u.ReadyToContinue = value
+	case string(jsonSeparateArchitectureRepairTransportKindExternalMerge):
+		var value *jsonDrawingReviewContinuationTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSeparateArchitectureRepairTransportKindExternalMerge
+		u.ExternalMerge = value
+	case string(jsonSeparateArchitectureRepairTransportKindNewCheckout):
+		var value *jsonDrawingReviewContinuationTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSeparateArchitectureRepairTransportKindNewCheckout
+		u.NewCheckout = value
 	case string(jsonSeparateArchitectureRepairTransportKindRevisingFeature):
-		var value *jsonArchitectureRepairLandingTransport
+		var value *jsonDrawingReviewFeatureRefreshTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&value); err != nil {
@@ -66228,7 +66974,7 @@ func (u *jsonSeparateArchitectureRepairTransport) UnmarshalJSON(data []byte) err
 		u.kind = jsonSeparateArchitectureRepairTransportKindRevisingFeature
 		u.RevisingFeature = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonSeparateArchitectureRepairTransportKindUnavailable), string(jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow), string(jsonSeparateArchitectureRepairTransportKindAvailable), string(jsonSeparateArchitectureRepairTransportKindWaiting), string(jsonSeparateArchitectureRepairTransportKindCheckoutChanged), string(jsonSeparateArchitectureRepairTransportKindLandingUnavailable), string(jsonSeparateArchitectureRepairTransportKindReadyToContinue), string(jsonSeparateArchitectureRepairTransportKindRevisingFeature)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonSeparateArchitectureRepairTransportKindUnavailable), string(jsonSeparateArchitectureRepairTransportKindNeedsFinishedFlow), string(jsonSeparateArchitectureRepairTransportKindStartingCheckoutChanged), string(jsonSeparateArchitectureRepairTransportKindBlocked), string(jsonSeparateArchitectureRepairTransportKindAvailable), string(jsonSeparateArchitectureRepairTransportKindWaiting), string(jsonSeparateArchitectureRepairTransportKindCheckoutChanged), string(jsonSeparateArchitectureRepairTransportKindMergePending), string(jsonSeparateArchitectureRepairTransportKindLandingUnavailable), string(jsonSeparateArchitectureRepairTransportKindCheckoutRequired), string(jsonSeparateArchitectureRepairTransportKindReadyToContinue), string(jsonSeparateArchitectureRepairTransportKindExternalMerge), string(jsonSeparateArchitectureRepairTransportKindNewCheckout), string(jsonSeparateArchitectureRepairTransportKindRevisingFeature)})
 	}
 	return u.Validate()
 }
@@ -74035,100 +74781,6 @@ func DecodeArchitectureRepairChange(data []byte) (out *ArchitectureRepairChange,
 	return out, nil
 }
 
-// EncodeArchitectureRepairCheckout turns a service value into JSON using the field names in the Goa design.
-func EncodeArchitectureRepairCheckout(in *ArchitectureRepairCheckout) ([]byte, error) {
-	if err := checkArchitectureRepairCheckoutValue(in); err != nil {
-		return nil, fmt.Errorf("encode ArchitectureRepairCheckout JSON: %w", err)
-	}
-	if err := validateArchitectureRepairCheckoutOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate ArchitectureRepairCheckout value: %w", err)
-	}
-	var body *jsonArchitectureRepairCheckoutTransport
-	{
-		body = &jsonArchitectureRepairCheckoutTransport{
-			Branch:   &in.Branch,
-			Step:     &in.Step,
-			ChangeID: &in.ChangeID,
-		}
-		commit := jsonRepositoryCommitTransport(in.Commit)
-		body.Commit = &commit
-	}
-	if err := validatejsonArchitectureRepairCheckoutTransport(body); err != nil {
-		return nil, fmt.Errorf("validate ArchitectureRepairCheckout JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode ArchitectureRepairCheckout JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateArchitectureRepairCheckoutValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateArchitectureRepairCheckoutValue(in *ArchitectureRepairCheckout) error {
-	if err := checkArchitectureRepairCheckoutValue(in); err != nil {
-		return fmt.Errorf("validate ArchitectureRepairCheckout value: %w", err)
-	}
-	if err := validateArchitectureRepairCheckoutOriginal(in); err != nil {
-		return fmt.Errorf("validate ArchitectureRepairCheckout value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "ArchitectureRepairCheckout")
-	}
-
-	var body *jsonArchitectureRepairCheckoutTransport
-	{
-		body = &jsonArchitectureRepairCheckoutTransport{
-			Branch:   &in.Branch,
-			Step:     &in.Step,
-			ChangeID: &in.ChangeID,
-		}
-		commit := jsonRepositoryCommitTransport(in.Commit)
-		body.Commit = &commit
-	}
-	if err := validatejsonArchitectureRepairCheckoutTransport(body); err != nil {
-		return fmt.Errorf("validate ArchitectureRepairCheckout value: %w", err)
-	}
-	return nil
-}
-
-// DecodeArchitectureRepairCheckout checks JSON field names from the Goa design and returns a service value.
-func DecodeArchitectureRepairCheckout(data []byte) (out *ArchitectureRepairCheckout, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode ArchitectureRepairCheckout JSON: %w", err)
-	}
-	if err := validateArchitectureRepairCheckoutJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode ArchitectureRepairCheckout JSON: %w", err)
-	}
-	var body *jsonArchitectureRepairCheckoutTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode ArchitectureRepairCheckout JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode ArchitectureRepairCheckout JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode ArchitectureRepairCheckout JSON after first value: %w", err)
-	}
-	if err := validatejsonArchitectureRepairCheckoutTransport(body); err != nil {
-		return out, fmt.Errorf("validate ArchitectureRepairCheckout JSON: %w", err)
-	}
-	{
-		out = &ArchitectureRepairCheckout{
-			Branch:   *body.Branch,
-			Commit:   RepositoryCommit(*body.Commit),
-			Step:     *body.Step,
-			ChangeID: *body.ChangeID,
-		}
-	}
-	return out, nil
-}
-
 // EncodeArchitectureRepairLanding turns a service value into JSON using the field names in the Goa design.
 func EncodeArchitectureRepairLanding(in *ArchitectureRepairLanding) ([]byte, error) {
 	if err := checkArchitectureRepairLandingValue(in); err != nil {
@@ -74140,10 +74792,14 @@ func EncodeArchitectureRepairLanding(in *ArchitectureRepairLanding) ([]byte, err
 	var body *jsonArchitectureRepairLandingTransport
 	{
 		body = &jsonArchitectureRepairLandingTransport{
-			ChangeID: &in.ChangeID,
+			ContinuationVersion: &in.ContinuationVersion,
+			Branch:              &in.Branch,
+			ChangeID:            &in.ChangeID,
 		}
 		landedCommit := jsonRepositoryCommitTransport(in.LandedCommit)
 		body.LandedCommit = &landedCommit
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
 	}
 	if err := validatejsonArchitectureRepairLandingTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ArchitectureRepairLanding JSON: %w", err)
@@ -74173,10 +74829,14 @@ func ValidateArchitectureRepairLandingValue(in *ArchitectureRepairLanding) error
 	var body *jsonArchitectureRepairLandingTransport
 	{
 		body = &jsonArchitectureRepairLandingTransport{
-			ChangeID: &in.ChangeID,
+			ContinuationVersion: &in.ContinuationVersion,
+			Branch:              &in.Branch,
+			ChangeID:            &in.ChangeID,
 		}
 		landedCommit := jsonRepositoryCommitTransport(in.LandedCommit)
 		body.LandedCommit = &landedCommit
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
 	}
 	if err := validatejsonArchitectureRepairLandingTransport(body); err != nil {
 		return fmt.Errorf("validate ArchitectureRepairLanding value: %w", err)
@@ -74210,8 +74870,11 @@ func DecodeArchitectureRepairLanding(data []byte) (out *ArchitectureRepairLandin
 	}
 	{
 		out = &ArchitectureRepairLanding{
-			LandedCommit: RepositoryCommit(*body.LandedCommit),
-			ChangeID:     *body.ChangeID,
+			LandedCommit:        RepositoryCommit(*body.LandedCommit),
+			ContinuationVersion: *body.ContinuationVersion,
+			Branch:              *body.Branch,
+			Commit:              RepositoryCommit(*body.Commit),
+			ChangeID:            *body.ChangeID,
 		}
 	}
 	return out, nil
@@ -92372,6 +93035,365 @@ func DecodeDraftUpdateResult(data []byte) (out *DraftUpdateResult, err error) {
 	return out, nil
 }
 
+// EncodeDrawingReviewContinuation turns a service value into JSON using the field names in the Goa design.
+func EncodeDrawingReviewContinuation(in *DrawingReviewContinuation) ([]byte, error) {
+	if err := checkDrawingReviewContinuationValue(in); err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewContinuation JSON: %w", err)
+	}
+	if err := validateDrawingReviewContinuationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewContinuation value: %w", err)
+	}
+	var body *jsonDrawingReviewContinuationTransport
+	{
+		body = &jsonDrawingReviewContinuationTransport{
+			ContinuationVersion: &in.ContinuationVersion,
+			Branch:              &in.Branch,
+			ChangeID:            &in.ChangeID,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonDrawingReviewContinuationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewContinuation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewContinuation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDrawingReviewContinuationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDrawingReviewContinuationValue(in *DrawingReviewContinuation) error {
+	if err := checkDrawingReviewContinuationValue(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewContinuation value: %w", err)
+	}
+	if err := validateDrawingReviewContinuationOriginal(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewContinuation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DrawingReviewContinuation")
+	}
+
+	var body *jsonDrawingReviewContinuationTransport
+	{
+		body = &jsonDrawingReviewContinuationTransport{
+			ContinuationVersion: &in.ContinuationVersion,
+			Branch:              &in.Branch,
+			ChangeID:            &in.ChangeID,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonDrawingReviewContinuationTransport(body); err != nil {
+		return fmt.Errorf("validate DrawingReviewContinuation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDrawingReviewContinuation checks JSON field names from the Goa design and returns a service value.
+func DecodeDrawingReviewContinuation(data []byte) (out *DrawingReviewContinuation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DrawingReviewContinuation JSON: %w", err)
+	}
+	if err := validateDrawingReviewContinuationJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewContinuation JSON: %w", err)
+	}
+	var body *jsonDrawingReviewContinuationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewContinuation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DrawingReviewContinuation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DrawingReviewContinuation JSON after first value: %w", err)
+	}
+	if err := validatejsonDrawingReviewContinuationTransport(body); err != nil {
+		return out, fmt.Errorf("validate DrawingReviewContinuation JSON: %w", err)
+	}
+	{
+		out = &DrawingReviewContinuation{
+			ContinuationVersion: *body.ContinuationVersion,
+			Branch:              *body.Branch,
+			Commit:              RepositoryCommit(*body.Commit),
+			ChangeID:            *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDrawingReviewFeatureRefresh turns a service value into JSON using the field names in the Goa design.
+func EncodeDrawingReviewFeatureRefresh(in *DrawingReviewFeatureRefresh) ([]byte, error) {
+	if err := checkDrawingReviewFeatureRefreshValue(in); err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewFeatureRefresh JSON: %w", err)
+	}
+	if err := validateDrawingReviewFeatureRefreshOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewFeatureRefresh value: %w", err)
+	}
+	var body *jsonDrawingReviewFeatureRefreshTransport
+	{
+		body = &jsonDrawingReviewFeatureRefreshTransport{
+			ContinuationVersion: &in.ContinuationVersion,
+			Branch:              &in.Branch,
+			ChangeID:            &in.ChangeID,
+		}
+		notice := jsonBriefNoticeActionTransport(in.Notice)
+		body.Notice = &notice
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonDrawingReviewFeatureRefreshTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewFeatureRefresh JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewFeatureRefresh JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDrawingReviewFeatureRefreshValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDrawingReviewFeatureRefreshValue(in *DrawingReviewFeatureRefresh) error {
+	if err := checkDrawingReviewFeatureRefreshValue(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewFeatureRefresh value: %w", err)
+	}
+	if err := validateDrawingReviewFeatureRefreshOriginal(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewFeatureRefresh value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DrawingReviewFeatureRefresh")
+	}
+
+	var body *jsonDrawingReviewFeatureRefreshTransport
+	{
+		body = &jsonDrawingReviewFeatureRefreshTransport{
+			ContinuationVersion: &in.ContinuationVersion,
+			Branch:              &in.Branch,
+			ChangeID:            &in.ChangeID,
+		}
+		notice := jsonBriefNoticeActionTransport(in.Notice)
+		body.Notice = &notice
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonDrawingReviewFeatureRefreshTransport(body); err != nil {
+		return fmt.Errorf("validate DrawingReviewFeatureRefresh value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDrawingReviewFeatureRefresh checks JSON field names from the Goa design and returns a service value.
+func DecodeDrawingReviewFeatureRefresh(data []byte) (out *DrawingReviewFeatureRefresh, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DrawingReviewFeatureRefresh JSON: %w", err)
+	}
+	if err := validateDrawingReviewFeatureRefreshJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewFeatureRefresh JSON: %w", err)
+	}
+	var body *jsonDrawingReviewFeatureRefreshTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewFeatureRefresh JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DrawingReviewFeatureRefresh JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DrawingReviewFeatureRefresh JSON after first value: %w", err)
+	}
+	if err := validatejsonDrawingReviewFeatureRefreshTransport(body); err != nil {
+		return out, fmt.Errorf("validate DrawingReviewFeatureRefresh JSON: %w", err)
+	}
+	{
+		out = &DrawingReviewFeatureRefresh{
+			Notice:              BriefNoticeAction(*body.Notice),
+			ContinuationVersion: *body.ContinuationVersion,
+			Branch:              *body.Branch,
+			Commit:              RepositoryCommit(*body.Commit),
+			ChangeID:            *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDrawingReviewPrerequisiteBlocker turns a service value into JSON using the field names in the Goa design.
+func EncodeDrawingReviewPrerequisiteBlocker(in *DrawingReviewPrerequisiteBlocker) ([]byte, error) {
+	if err := checkDrawingReviewPrerequisiteBlockerValue(in); err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewPrerequisiteBlocker JSON: %w", err)
+	}
+	if err := validateDrawingReviewPrerequisiteBlockerOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewPrerequisiteBlocker value: %w", err)
+	}
+	var body *jsonDrawingReviewPrerequisiteBlockerTransport
+	{
+		body = &jsonDrawingReviewPrerequisiteBlockerTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonDrawingReviewPrerequisiteBlockerTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewPrerequisiteBlocker JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewPrerequisiteBlocker JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDrawingReviewPrerequisiteBlockerValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDrawingReviewPrerequisiteBlockerValue(in *DrawingReviewPrerequisiteBlocker) error {
+	if err := checkDrawingReviewPrerequisiteBlockerValue(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewPrerequisiteBlocker value: %w", err)
+	}
+	if err := validateDrawingReviewPrerequisiteBlockerOriginal(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewPrerequisiteBlocker value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DrawingReviewPrerequisiteBlocker")
+	}
+
+	var body *jsonDrawingReviewPrerequisiteBlockerTransport
+	{
+		body = &jsonDrawingReviewPrerequisiteBlockerTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonDrawingReviewPrerequisiteBlockerTransport(body); err != nil {
+		return fmt.Errorf("validate DrawingReviewPrerequisiteBlocker value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDrawingReviewPrerequisiteBlocker checks JSON field names from the Goa design and returns a service value.
+func DecodeDrawingReviewPrerequisiteBlocker(data []byte) (out *DrawingReviewPrerequisiteBlocker, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DrawingReviewPrerequisiteBlocker JSON: %w", err)
+	}
+	if err := validateDrawingReviewPrerequisiteBlockerJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewPrerequisiteBlocker JSON: %w", err)
+	}
+	var body *jsonDrawingReviewPrerequisiteBlockerTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewPrerequisiteBlocker JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DrawingReviewPrerequisiteBlocker JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DrawingReviewPrerequisiteBlocker JSON after first value: %w", err)
+	}
+	if err := validatejsonDrawingReviewPrerequisiteBlockerTransport(body); err != nil {
+		return out, fmt.Errorf("validate DrawingReviewPrerequisiteBlocker JSON: %w", err)
+	}
+	{
+		out = &DrawingReviewPrerequisiteBlocker{
+			Reason: *body.Reason,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDrawingReviewStartingCommit turns a service value into JSON using the field names in the Goa design.
+func EncodeDrawingReviewStartingCommit(in *DrawingReviewStartingCommit) ([]byte, error) {
+	if err := checkDrawingReviewStartingCommitValue(in); err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewStartingCommit JSON: %w", err)
+	}
+	if err := validateDrawingReviewStartingCommitOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewStartingCommit value: %w", err)
+	}
+	var body *jsonDrawingReviewStartingCommitTransport
+	{
+		body = &jsonDrawingReviewStartingCommitTransport{}
+		startingCommit := jsonRepositoryCommitTransport(in.StartingCommit)
+		body.StartingCommit = &startingCommit
+	}
+	if err := validatejsonDrawingReviewStartingCommitTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DrawingReviewStartingCommit JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DrawingReviewStartingCommit JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDrawingReviewStartingCommitValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDrawingReviewStartingCommitValue(in *DrawingReviewStartingCommit) error {
+	if err := checkDrawingReviewStartingCommitValue(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewStartingCommit value: %w", err)
+	}
+	if err := validateDrawingReviewStartingCommitOriginal(in); err != nil {
+		return fmt.Errorf("validate DrawingReviewStartingCommit value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DrawingReviewStartingCommit")
+	}
+
+	var body *jsonDrawingReviewStartingCommitTransport
+	{
+		body = &jsonDrawingReviewStartingCommitTransport{}
+		startingCommit := jsonRepositoryCommitTransport(in.StartingCommit)
+		body.StartingCommit = &startingCommit
+	}
+	if err := validatejsonDrawingReviewStartingCommitTransport(body); err != nil {
+		return fmt.Errorf("validate DrawingReviewStartingCommit value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDrawingReviewStartingCommit checks JSON field names from the Goa design and returns a service value.
+func DecodeDrawingReviewStartingCommit(data []byte) (out *DrawingReviewStartingCommit, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DrawingReviewStartingCommit JSON: %w", err)
+	}
+	if err := validateDrawingReviewStartingCommitJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewStartingCommit JSON: %w", err)
+	}
+	var body *jsonDrawingReviewStartingCommitTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DrawingReviewStartingCommit JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DrawingReviewStartingCommit JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DrawingReviewStartingCommit JSON after first value: %w", err)
+	}
+	if err := validatejsonDrawingReviewStartingCommitTransport(body); err != nil {
+		return out, fmt.Errorf("validate DrawingReviewStartingCommit JSON: %w", err)
+	}
+	{
+		out = &DrawingReviewStartingCommit{
+			StartingCommit: RepositoryCommit(*body.StartingCommit),
+		}
+	}
+	return out, nil
+}
+
 // EncodeDropAnsweredQuestion turns a service value into JSON using the field names in the Goa design.
 func EncodeDropAnsweredQuestion(in *DropAnsweredQuestion) ([]byte, error) {
 	if err := checkDropAnsweredQuestionValue(in); err != nil {
@@ -101518,6 +102540,186 @@ func DecodeOpenDecision(data []byte) (out *OpenDecision, err error) {
 	return out, nil
 }
 
+// EncodeOpenDrawingReview turns a service value into JSON using the field names in the Goa design.
+func EncodeOpenDrawingReview(in *OpenDrawingReview) ([]byte, error) {
+	if err := checkOpenDrawingReviewValue(in); err != nil {
+		return nil, fmt.Errorf("encode OpenDrawingReview JSON: %w", err)
+	}
+	if err := validateOpenDrawingReviewOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate OpenDrawingReview value: %w", err)
+	}
+	var body *jsonOpenDrawingReviewTransport
+	{
+		body = &jsonOpenDrawingReviewTransport{
+			InOpenBuild: &in.InOpenBuild,
+			ChangeID:    &in.ChangeID,
+		}
+	}
+	if err := validatejsonOpenDrawingReviewTransport(body); err != nil {
+		return nil, fmt.Errorf("validate OpenDrawingReview JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode OpenDrawingReview JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateOpenDrawingReviewValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateOpenDrawingReviewValue(in *OpenDrawingReview) error {
+	if err := checkOpenDrawingReviewValue(in); err != nil {
+		return fmt.Errorf("validate OpenDrawingReview value: %w", err)
+	}
+	if err := validateOpenDrawingReviewOriginal(in); err != nil {
+		return fmt.Errorf("validate OpenDrawingReview value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "OpenDrawingReview")
+	}
+
+	var body *jsonOpenDrawingReviewTransport
+	{
+		body = &jsonOpenDrawingReviewTransport{
+			InOpenBuild: &in.InOpenBuild,
+			ChangeID:    &in.ChangeID,
+		}
+	}
+	if err := validatejsonOpenDrawingReviewTransport(body); err != nil {
+		return fmt.Errorf("validate OpenDrawingReview value: %w", err)
+	}
+	return nil
+}
+
+// DecodeOpenDrawingReview checks JSON field names from the Goa design and returns a service value.
+func DecodeOpenDrawingReview(data []byte) (out *OpenDrawingReview, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode OpenDrawingReview JSON: %w", err)
+	}
+	if err := validateOpenDrawingReviewJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode OpenDrawingReview JSON: %w", err)
+	}
+	var body *jsonOpenDrawingReviewTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode OpenDrawingReview JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode OpenDrawingReview JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode OpenDrawingReview JSON after first value: %w", err)
+	}
+	if err := validatejsonOpenDrawingReviewTransport(body); err != nil {
+		return out, fmt.Errorf("validate OpenDrawingReview JSON: %w", err)
+	}
+	{
+		out = &OpenDrawingReview{
+			InOpenBuild: *body.InOpenBuild,
+			ChangeID:    *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
+// EncodeOpenDrawingReviewCheckout turns a service value into JSON using the field names in the Goa design.
+func EncodeOpenDrawingReviewCheckout(in *OpenDrawingReviewCheckout) ([]byte, error) {
+	if err := checkOpenDrawingReviewCheckoutValue(in); err != nil {
+		return nil, fmt.Errorf("encode OpenDrawingReviewCheckout JSON: %w", err)
+	}
+	if err := validateOpenDrawingReviewCheckoutOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate OpenDrawingReviewCheckout value: %w", err)
+	}
+	var body *jsonOpenDrawingReviewCheckoutTransport
+	{
+		body = &jsonOpenDrawingReviewCheckoutTransport{
+			InOpenBuild: &in.InOpenBuild,
+			Branch:      &in.Branch,
+			ChangeID:    &in.ChangeID,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonOpenDrawingReviewCheckoutTransport(body); err != nil {
+		return nil, fmt.Errorf("validate OpenDrawingReviewCheckout JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode OpenDrawingReviewCheckout JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateOpenDrawingReviewCheckoutValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateOpenDrawingReviewCheckoutValue(in *OpenDrawingReviewCheckout) error {
+	if err := checkOpenDrawingReviewCheckoutValue(in); err != nil {
+		return fmt.Errorf("validate OpenDrawingReviewCheckout value: %w", err)
+	}
+	if err := validateOpenDrawingReviewCheckoutOriginal(in); err != nil {
+		return fmt.Errorf("validate OpenDrawingReviewCheckout value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "OpenDrawingReviewCheckout")
+	}
+
+	var body *jsonOpenDrawingReviewCheckoutTransport
+	{
+		body = &jsonOpenDrawingReviewCheckoutTransport{
+			InOpenBuild: &in.InOpenBuild,
+			Branch:      &in.Branch,
+			ChangeID:    &in.ChangeID,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonOpenDrawingReviewCheckoutTransport(body); err != nil {
+		return fmt.Errorf("validate OpenDrawingReviewCheckout value: %w", err)
+	}
+	return nil
+}
+
+// DecodeOpenDrawingReviewCheckout checks JSON field names from the Goa design and returns a service value.
+func DecodeOpenDrawingReviewCheckout(data []byte) (out *OpenDrawingReviewCheckout, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode OpenDrawingReviewCheckout JSON: %w", err)
+	}
+	if err := validateOpenDrawingReviewCheckoutJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode OpenDrawingReviewCheckout JSON: %w", err)
+	}
+	var body *jsonOpenDrawingReviewCheckoutTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode OpenDrawingReviewCheckout JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode OpenDrawingReviewCheckout JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode OpenDrawingReviewCheckout JSON after first value: %w", err)
+	}
+	if err := validatejsonOpenDrawingReviewCheckoutTransport(body); err != nil {
+		return out, fmt.Errorf("validate OpenDrawingReviewCheckout JSON: %w", err)
+	}
+	{
+		out = &OpenDrawingReviewCheckout{
+			InOpenBuild: *body.InOpenBuild,
+			Branch:      *body.Branch,
+			Commit:      RepositoryCommit(*body.Commit),
+			ChangeID:    *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
 // EncodeOpenViewsResult turns a service value into JSON using the field names in the Goa design.
 func EncodeOpenViewsResult(in *OpenViewsResult) ([]byte, error) {
 	if err := checkOpenViewsResultValue(in); err != nil {
@@ -103866,6 +105068,24 @@ func EncodeProposalArchitecture(in *ProposalArchitecture) ([]byte, error) {
 			u := separateRepairValue
 			u.SetNeedsFinishedFlow((*jsonArchitectureRepairNeedsFinishedFlowTransport)(obj))
 			separateRepairValue = u
+		case "starting_checkout_changed":
+			actual, _ := in.SeparateRepair.AsStartingCheckoutChanged()
+			var obj *jsonDrawingReviewStartingCommitTransport
+			if actual != nil {
+				obj = encodeDrawingReviewStartingCommitToDrawingReviewStartingCommitTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetStartingCheckoutChanged((*jsonDrawingReviewStartingCommitTransport)(obj))
+			separateRepairValue = u
+		case "blocked":
+			actual, _ := in.SeparateRepair.AsBlocked()
+			var obj *jsonDrawingReviewPrerequisiteBlockerTransport
+			if actual != nil {
+				obj = encodeDrawingReviewPrerequisiteBlockerToDrawingReviewPrerequisiteBlockerTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetBlocked((*jsonDrawingReviewPrerequisiteBlockerTransport)(obj))
+			separateRepairValue = u
 		case "available":
 			actual, _ := in.SeparateRepair.AsAvailable()
 			var obj *jsonSeparateArchitectureRepairAvailableTransport
@@ -103877,30 +105097,48 @@ func EncodeProposalArchitecture(in *ProposalArchitecture) ([]byte, error) {
 			separateRepairValue = u
 		case "waiting":
 			actual, _ := in.SeparateRepair.AsWaiting()
-			var obj *jsonArchitectureRepairChangeTransport
+			var obj *jsonOpenDrawingReviewTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
+				obj = encodeOpenDrawingReviewToOpenDrawingReviewTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetWaiting((*jsonArchitectureRepairChangeTransport)(obj))
+			u.SetWaiting((*jsonOpenDrawingReviewTransport)(obj))
 			separateRepairValue = u
 		case "checkout_changed":
 			actual, _ := in.SeparateRepair.AsCheckoutChanged()
-			var obj *jsonArchitectureRepairCheckoutTransport
+			var obj *jsonOpenDrawingReviewCheckoutTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairCheckoutToArchitectureRepairCheckoutTransport(actual)
+				obj = encodeOpenDrawingReviewCheckoutToOpenDrawingReviewCheckoutTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetCheckoutChanged((*jsonArchitectureRepairCheckoutTransport)(obj))
+			u.SetCheckoutChanged((*jsonOpenDrawingReviewCheckoutTransport)(obj))
+			separateRepairValue = u
+		case "merge_pending":
+			actual, _ := in.SeparateRepair.AsMergePending()
+			var obj *jsonArchitectureRepairChangeTransport
+			if actual != nil {
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport3(actual)
+			}
+			u := separateRepairValue
+			u.SetMergePending((*jsonArchitectureRepairChangeTransport)(obj))
 			separateRepairValue = u
 		case "landing_unavailable":
 			actual, _ := in.SeparateRepair.AsLandingUnavailable()
 			var obj *jsonArchitectureRepairChangeTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
 			}
 			u := separateRepairValue
 			u.SetLandingUnavailable((*jsonArchitectureRepairChangeTransport)(obj))
+			separateRepairValue = u
+		case "checkout_required":
+			actual, _ := in.SeparateRepair.AsCheckoutRequired()
+			var obj *jsonArchitectureRepairChangeTransport
+			if actual != nil {
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetCheckoutRequired((*jsonArchitectureRepairChangeTransport)(obj))
 			separateRepairValue = u
 		case "ready_to_continue":
 			actual, _ := in.SeparateRepair.AsReadyToContinue()
@@ -103911,14 +105149,32 @@ func EncodeProposalArchitecture(in *ProposalArchitecture) ([]byte, error) {
 			u := separateRepairValue
 			u.SetReadyToContinue((*jsonArchitectureRepairLandingTransport)(obj))
 			separateRepairValue = u
-		case "revising_feature":
-			actual, _ := in.SeparateRepair.AsRevisingFeature()
-			var obj *jsonArchitectureRepairLandingTransport
+		case "external_merge":
+			actual, _ := in.SeparateRepair.AsExternalMerge()
+			var obj *jsonDrawingReviewContinuationTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairLandingToArchitectureRepairLandingTransport2(actual)
+				obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetRevisingFeature((*jsonArchitectureRepairLandingTransport)(obj))
+			u.SetExternalMerge((*jsonDrawingReviewContinuationTransport)(obj))
+			separateRepairValue = u
+		case "new_checkout":
+			actual, _ := in.SeparateRepair.AsNewCheckout()
+			var obj *jsonDrawingReviewContinuationTransport
+			if actual != nil {
+				obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport2(actual)
+			}
+			u := separateRepairValue
+			u.SetNewCheckout((*jsonDrawingReviewContinuationTransport)(obj))
+			separateRepairValue = u
+		case "revising_feature":
+			actual, _ := in.SeparateRepair.AsRevisingFeature()
+			var obj *jsonDrawingReviewFeatureRefreshTransport
+			if actual != nil {
+				obj = encodeDrawingReviewFeatureRefreshToDrawingReviewFeatureRefreshTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetRevisingFeature((*jsonDrawingReviewFeatureRefreshTransport)(obj))
 			separateRepairValue = u
 		}
 		body.SeparateRepair = &separateRepairValue
@@ -104003,6 +105259,24 @@ func ValidateProposalArchitectureValue(in *ProposalArchitecture) error {
 			u := separateRepairValue
 			u.SetNeedsFinishedFlow((*jsonArchitectureRepairNeedsFinishedFlowTransport)(obj))
 			separateRepairValue = u
+		case "starting_checkout_changed":
+			actual, _ := in.SeparateRepair.AsStartingCheckoutChanged()
+			var obj *jsonDrawingReviewStartingCommitTransport
+			if actual != nil {
+				obj = encodeDrawingReviewStartingCommitToDrawingReviewStartingCommitTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetStartingCheckoutChanged((*jsonDrawingReviewStartingCommitTransport)(obj))
+			separateRepairValue = u
+		case "blocked":
+			actual, _ := in.SeparateRepair.AsBlocked()
+			var obj *jsonDrawingReviewPrerequisiteBlockerTransport
+			if actual != nil {
+				obj = encodeDrawingReviewPrerequisiteBlockerToDrawingReviewPrerequisiteBlockerTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetBlocked((*jsonDrawingReviewPrerequisiteBlockerTransport)(obj))
+			separateRepairValue = u
 		case "available":
 			actual, _ := in.SeparateRepair.AsAvailable()
 			var obj *jsonSeparateArchitectureRepairAvailableTransport
@@ -104014,30 +105288,48 @@ func ValidateProposalArchitectureValue(in *ProposalArchitecture) error {
 			separateRepairValue = u
 		case "waiting":
 			actual, _ := in.SeparateRepair.AsWaiting()
-			var obj *jsonArchitectureRepairChangeTransport
+			var obj *jsonOpenDrawingReviewTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
+				obj = encodeOpenDrawingReviewToOpenDrawingReviewTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetWaiting((*jsonArchitectureRepairChangeTransport)(obj))
+			u.SetWaiting((*jsonOpenDrawingReviewTransport)(obj))
 			separateRepairValue = u
 		case "checkout_changed":
 			actual, _ := in.SeparateRepair.AsCheckoutChanged()
-			var obj *jsonArchitectureRepairCheckoutTransport
+			var obj *jsonOpenDrawingReviewCheckoutTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairCheckoutToArchitectureRepairCheckoutTransport(actual)
+				obj = encodeOpenDrawingReviewCheckoutToOpenDrawingReviewCheckoutTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetCheckoutChanged((*jsonArchitectureRepairCheckoutTransport)(obj))
+			u.SetCheckoutChanged((*jsonOpenDrawingReviewCheckoutTransport)(obj))
+			separateRepairValue = u
+		case "merge_pending":
+			actual, _ := in.SeparateRepair.AsMergePending()
+			var obj *jsonArchitectureRepairChangeTransport
+			if actual != nil {
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport3(actual)
+			}
+			u := separateRepairValue
+			u.SetMergePending((*jsonArchitectureRepairChangeTransport)(obj))
 			separateRepairValue = u
 		case "landing_unavailable":
 			actual, _ := in.SeparateRepair.AsLandingUnavailable()
 			var obj *jsonArchitectureRepairChangeTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
 			}
 			u := separateRepairValue
 			u.SetLandingUnavailable((*jsonArchitectureRepairChangeTransport)(obj))
+			separateRepairValue = u
+		case "checkout_required":
+			actual, _ := in.SeparateRepair.AsCheckoutRequired()
+			var obj *jsonArchitectureRepairChangeTransport
+			if actual != nil {
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetCheckoutRequired((*jsonArchitectureRepairChangeTransport)(obj))
 			separateRepairValue = u
 		case "ready_to_continue":
 			actual, _ := in.SeparateRepair.AsReadyToContinue()
@@ -104048,14 +105340,32 @@ func ValidateProposalArchitectureValue(in *ProposalArchitecture) error {
 			u := separateRepairValue
 			u.SetReadyToContinue((*jsonArchitectureRepairLandingTransport)(obj))
 			separateRepairValue = u
-		case "revising_feature":
-			actual, _ := in.SeparateRepair.AsRevisingFeature()
-			var obj *jsonArchitectureRepairLandingTransport
+		case "external_merge":
+			actual, _ := in.SeparateRepair.AsExternalMerge()
+			var obj *jsonDrawingReviewContinuationTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairLandingToArchitectureRepairLandingTransport2(actual)
+				obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetRevisingFeature((*jsonArchitectureRepairLandingTransport)(obj))
+			u.SetExternalMerge((*jsonDrawingReviewContinuationTransport)(obj))
+			separateRepairValue = u
+		case "new_checkout":
+			actual, _ := in.SeparateRepair.AsNewCheckout()
+			var obj *jsonDrawingReviewContinuationTransport
+			if actual != nil {
+				obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport2(actual)
+			}
+			u := separateRepairValue
+			u.SetNewCheckout((*jsonDrawingReviewContinuationTransport)(obj))
+			separateRepairValue = u
+		case "revising_feature":
+			actual, _ := in.SeparateRepair.AsRevisingFeature()
+			var obj *jsonDrawingReviewFeatureRefreshTransport
+			if actual != nil {
+				obj = encodeDrawingReviewFeatureRefreshToDrawingReviewFeatureRefreshTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetRevisingFeature((*jsonDrawingReviewFeatureRefreshTransport)(obj))
 			separateRepairValue = u
 		}
 		body.SeparateRepair = &separateRepairValue
@@ -104141,6 +105451,24 @@ func DecodeProposalArchitecture(data []byte) (out *ProposalArchitecture, err err
 			u := out.SeparateRepair
 			u.SetNeedsFinishedFlow((*ArchitectureRepairNeedsFinishedFlow)(obj))
 			out.SeparateRepair = u
+		case "starting_checkout_changed":
+			actual, _ := body.SeparateRepair.AsStartingCheckoutChanged()
+			var obj *DrawingReviewStartingCommit
+			if actual != nil {
+				obj = decodeDrawingReviewStartingCommitTransportToDrawingReviewStartingCommit(actual)
+			}
+			u := out.SeparateRepair
+			u.SetStartingCheckoutChanged((*DrawingReviewStartingCommit)(obj))
+			out.SeparateRepair = u
+		case "blocked":
+			actual, _ := body.SeparateRepair.AsBlocked()
+			var obj *DrawingReviewPrerequisiteBlocker
+			if actual != nil {
+				obj = decodeDrawingReviewPrerequisiteBlockerTransportToDrawingReviewPrerequisiteBlocker(actual)
+			}
+			u := out.SeparateRepair
+			u.SetBlocked((*DrawingReviewPrerequisiteBlocker)(obj))
+			out.SeparateRepair = u
 		case "available":
 			actual, _ := body.SeparateRepair.AsAvailable()
 			var obj *SeparateArchitectureRepairAvailable
@@ -104152,21 +105480,30 @@ func DecodeProposalArchitecture(data []byte) (out *ProposalArchitecture, err err
 			out.SeparateRepair = u
 		case "waiting":
 			actual, _ := body.SeparateRepair.AsWaiting()
+			var obj *OpenDrawingReview
+			if actual != nil {
+				obj = decodeOpenDrawingReviewTransportToOpenDrawingReview(actual)
+			}
+			u := out.SeparateRepair
+			u.SetWaiting((*OpenDrawingReview)(obj))
+			out.SeparateRepair = u
+		case "checkout_changed":
+			actual, _ := body.SeparateRepair.AsCheckoutChanged()
+			var obj *OpenDrawingReviewCheckout
+			if actual != nil {
+				obj = decodeOpenDrawingReviewCheckoutTransportToOpenDrawingReviewCheckout(actual)
+			}
+			u := out.SeparateRepair
+			u.SetCheckoutChanged((*OpenDrawingReviewCheckout)(obj))
+			out.SeparateRepair = u
+		case "merge_pending":
+			actual, _ := body.SeparateRepair.AsMergePending()
 			var obj *ArchitectureRepairChange
 			if actual != nil {
 				obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
 			}
 			u := out.SeparateRepair
-			u.SetWaiting((*ArchitectureRepairChange)(obj))
-			out.SeparateRepair = u
-		case "checkout_changed":
-			actual, _ := body.SeparateRepair.AsCheckoutChanged()
-			var obj *ArchitectureRepairCheckout
-			if actual != nil {
-				obj = decodeArchitectureRepairCheckoutTransportToArchitectureRepairCheckout(actual)
-			}
-			u := out.SeparateRepair
-			u.SetCheckoutChanged((*ArchitectureRepairCheckout)(obj))
+			u.SetMergePending((*ArchitectureRepairChange)(obj))
 			out.SeparateRepair = u
 		case "landing_unavailable":
 			actual, _ := body.SeparateRepair.AsLandingUnavailable()
@@ -104177,6 +105514,15 @@ func DecodeProposalArchitecture(data []byte) (out *ProposalArchitecture, err err
 			u := out.SeparateRepair
 			u.SetLandingUnavailable((*ArchitectureRepairChange)(obj))
 			out.SeparateRepair = u
+		case "checkout_required":
+			actual, _ := body.SeparateRepair.AsCheckoutRequired()
+			var obj *ArchitectureRepairChange
+			if actual != nil {
+				obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
+			}
+			u := out.SeparateRepair
+			u.SetCheckoutRequired((*ArchitectureRepairChange)(obj))
+			out.SeparateRepair = u
 		case "ready_to_continue":
 			actual, _ := body.SeparateRepair.AsReadyToContinue()
 			var obj *ArchitectureRepairLanding
@@ -104186,14 +105532,32 @@ func DecodeProposalArchitecture(data []byte) (out *ProposalArchitecture, err err
 			u := out.SeparateRepair
 			u.SetReadyToContinue((*ArchitectureRepairLanding)(obj))
 			out.SeparateRepair = u
-		case "revising_feature":
-			actual, _ := body.SeparateRepair.AsRevisingFeature()
-			var obj *ArchitectureRepairLanding
+		case "external_merge":
+			actual, _ := body.SeparateRepair.AsExternalMerge()
+			var obj *DrawingReviewContinuation
 			if actual != nil {
-				obj = decodeArchitectureRepairLandingTransportToArchitectureRepairLanding(actual)
+				obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
 			}
 			u := out.SeparateRepair
-			u.SetRevisingFeature((*ArchitectureRepairLanding)(obj))
+			u.SetExternalMerge((*DrawingReviewContinuation)(obj))
+			out.SeparateRepair = u
+		case "new_checkout":
+			actual, _ := body.SeparateRepair.AsNewCheckout()
+			var obj *DrawingReviewContinuation
+			if actual != nil {
+				obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
+			}
+			u := out.SeparateRepair
+			u.SetNewCheckout((*DrawingReviewContinuation)(obj))
+			out.SeparateRepair = u
+		case "revising_feature":
+			actual, _ := body.SeparateRepair.AsRevisingFeature()
+			var obj *DrawingReviewFeatureRefresh
+			if actual != nil {
+				obj = decodeDrawingReviewFeatureRefreshTransportToDrawingReviewFeatureRefresh(actual)
+			}
+			u := out.SeparateRepair
+			u.SetRevisingFeature((*DrawingReviewFeatureRefresh)(obj))
 			out.SeparateRepair = u
 		}
 	}
@@ -114438,6 +115802,10 @@ func EncodeSeparateArchitectureRepairAvailable(in *SeparateArchitectureRepairAva
 		body = &jsonSeparateArchitectureRepairAvailableTransport{
 			RepairChangeID: &in.RepairChangeID,
 		}
+		body.Prerequisites = make([]string, len(in.Prerequisites))
+		for i, val := range in.Prerequisites {
+			body.Prerequisites[i] = val
+		}
 	}
 	if err := validatejsonSeparateArchitectureRepairAvailableTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SeparateArchitectureRepairAvailable JSON: %w", err)
@@ -114468,6 +115836,10 @@ func ValidateSeparateArchitectureRepairAvailableValue(in *SeparateArchitectureRe
 	{
 		body = &jsonSeparateArchitectureRepairAvailableTransport{
 			RepairChangeID: &in.RepairChangeID,
+		}
+		body.Prerequisites = make([]string, len(in.Prerequisites))
+		for i, val := range in.Prerequisites {
+			body.Prerequisites[i] = val
 		}
 	}
 	if err := validatejsonSeparateArchitectureRepairAvailableTransport(body); err != nil {
@@ -114503,6 +115875,10 @@ func DecodeSeparateArchitectureRepairAvailable(data []byte) (out *SeparateArchit
 	{
 		out = &SeparateArchitectureRepairAvailable{
 			RepairChangeID: *body.RepairChangeID,
+		}
+		out.Prerequisites = make([]string, len(body.Prerequisites))
+		for i, val := range body.Prerequisites {
+			out.Prerequisites[i] = val
 		}
 	}
 	return out, nil
@@ -142527,6 +143903,24 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 				u := separateRepairValue
 				u.SetNeedsFinishedFlow((*jsonArchitectureRepairNeedsFinishedFlowTransport)(obj))
 				separateRepairValue = u
+			case "starting_checkout_changed":
+				actual, _ := in.SeparateRepair.AsStartingCheckoutChanged()
+				var obj *jsonDrawingReviewStartingCommitTransport
+				if actual != nil {
+					obj = encodeDrawingReviewStartingCommitToDrawingReviewStartingCommitTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetStartingCheckoutChanged((*jsonDrawingReviewStartingCommitTransport)(obj))
+				separateRepairValue = u
+			case "blocked":
+				actual, _ := in.SeparateRepair.AsBlocked()
+				var obj *jsonDrawingReviewPrerequisiteBlockerTransport
+				if actual != nil {
+					obj = encodeDrawingReviewPrerequisiteBlockerToDrawingReviewPrerequisiteBlockerTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetBlocked((*jsonDrawingReviewPrerequisiteBlockerTransport)(obj))
+				separateRepairValue = u
 			case "available":
 				actual, _ := in.SeparateRepair.AsAvailable()
 				var obj *jsonSeparateArchitectureRepairAvailableTransport
@@ -142538,30 +143932,48 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 				separateRepairValue = u
 			case "waiting":
 				actual, _ := in.SeparateRepair.AsWaiting()
-				var obj *jsonArchitectureRepairChangeTransport
+				var obj *jsonOpenDrawingReviewTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
+					obj = encodeOpenDrawingReviewToOpenDrawingReviewTransport(actual)
 				}
 				u := separateRepairValue
-				u.SetWaiting((*jsonArchitectureRepairChangeTransport)(obj))
+				u.SetWaiting((*jsonOpenDrawingReviewTransport)(obj))
 				separateRepairValue = u
 			case "checkout_changed":
 				actual, _ := in.SeparateRepair.AsCheckoutChanged()
-				var obj *jsonArchitectureRepairCheckoutTransport
+				var obj *jsonOpenDrawingReviewCheckoutTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairCheckoutToArchitectureRepairCheckoutTransport(actual)
+					obj = encodeOpenDrawingReviewCheckoutToOpenDrawingReviewCheckoutTransport(actual)
 				}
 				u := separateRepairValue
-				u.SetCheckoutChanged((*jsonArchitectureRepairCheckoutTransport)(obj))
+				u.SetCheckoutChanged((*jsonOpenDrawingReviewCheckoutTransport)(obj))
+				separateRepairValue = u
+			case "merge_pending":
+				actual, _ := in.SeparateRepair.AsMergePending()
+				var obj *jsonArchitectureRepairChangeTransport
+				if actual != nil {
+					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport3(actual)
+				}
+				u := separateRepairValue
+				u.SetMergePending((*jsonArchitectureRepairChangeTransport)(obj))
 				separateRepairValue = u
 			case "landing_unavailable":
 				actual, _ := in.SeparateRepair.AsLandingUnavailable()
 				var obj *jsonArchitectureRepairChangeTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
 				}
 				u := separateRepairValue
 				u.SetLandingUnavailable((*jsonArchitectureRepairChangeTransport)(obj))
+				separateRepairValue = u
+			case "checkout_required":
+				actual, _ := in.SeparateRepair.AsCheckoutRequired()
+				var obj *jsonArchitectureRepairChangeTransport
+				if actual != nil {
+					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetCheckoutRequired((*jsonArchitectureRepairChangeTransport)(obj))
 				separateRepairValue = u
 			case "ready_to_continue":
 				actual, _ := in.SeparateRepair.AsReadyToContinue()
@@ -142572,14 +143984,32 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 				u := separateRepairValue
 				u.SetReadyToContinue((*jsonArchitectureRepairLandingTransport)(obj))
 				separateRepairValue = u
-			case "revising_feature":
-				actual, _ := in.SeparateRepair.AsRevisingFeature()
-				var obj *jsonArchitectureRepairLandingTransport
+			case "external_merge":
+				actual, _ := in.SeparateRepair.AsExternalMerge()
+				var obj *jsonDrawingReviewContinuationTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairLandingToArchitectureRepairLandingTransport2(actual)
+					obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport(actual)
 				}
 				u := separateRepairValue
-				u.SetRevisingFeature((*jsonArchitectureRepairLandingTransport)(obj))
+				u.SetExternalMerge((*jsonDrawingReviewContinuationTransport)(obj))
+				separateRepairValue = u
+			case "new_checkout":
+				actual, _ := in.SeparateRepair.AsNewCheckout()
+				var obj *jsonDrawingReviewContinuationTransport
+				if actual != nil {
+					obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport2(actual)
+				}
+				u := separateRepairValue
+				u.SetNewCheckout((*jsonDrawingReviewContinuationTransport)(obj))
+				separateRepairValue = u
+			case "revising_feature":
+				actual, _ := in.SeparateRepair.AsRevisingFeature()
+				var obj *jsonDrawingReviewFeatureRefreshTransport
+				if actual != nil {
+					obj = encodeDrawingReviewFeatureRefreshToDrawingReviewFeatureRefreshTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetRevisingFeature((*jsonDrawingReviewFeatureRefreshTransport)(obj))
 				separateRepairValue = u
 			}
 			body.SeparateRepair = &separateRepairValue
@@ -142650,6 +144080,24 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 				u := separateRepairValue
 				u.SetNeedsFinishedFlow((*jsonArchitectureRepairNeedsFinishedFlowTransport)(obj))
 				separateRepairValue = u
+			case "starting_checkout_changed":
+				actual, _ := in.SeparateRepair.AsStartingCheckoutChanged()
+				var obj *jsonDrawingReviewStartingCommitTransport
+				if actual != nil {
+					obj = encodeDrawingReviewStartingCommitToDrawingReviewStartingCommitTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetStartingCheckoutChanged((*jsonDrawingReviewStartingCommitTransport)(obj))
+				separateRepairValue = u
+			case "blocked":
+				actual, _ := in.SeparateRepair.AsBlocked()
+				var obj *jsonDrawingReviewPrerequisiteBlockerTransport
+				if actual != nil {
+					obj = encodeDrawingReviewPrerequisiteBlockerToDrawingReviewPrerequisiteBlockerTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetBlocked((*jsonDrawingReviewPrerequisiteBlockerTransport)(obj))
+				separateRepairValue = u
 			case "available":
 				actual, _ := in.SeparateRepair.AsAvailable()
 				var obj *jsonSeparateArchitectureRepairAvailableTransport
@@ -142661,30 +144109,48 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 				separateRepairValue = u
 			case "waiting":
 				actual, _ := in.SeparateRepair.AsWaiting()
-				var obj *jsonArchitectureRepairChangeTransport
+				var obj *jsonOpenDrawingReviewTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
+					obj = encodeOpenDrawingReviewToOpenDrawingReviewTransport(actual)
 				}
 				u := separateRepairValue
-				u.SetWaiting((*jsonArchitectureRepairChangeTransport)(obj))
+				u.SetWaiting((*jsonOpenDrawingReviewTransport)(obj))
 				separateRepairValue = u
 			case "checkout_changed":
 				actual, _ := in.SeparateRepair.AsCheckoutChanged()
-				var obj *jsonArchitectureRepairCheckoutTransport
+				var obj *jsonOpenDrawingReviewCheckoutTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairCheckoutToArchitectureRepairCheckoutTransport(actual)
+					obj = encodeOpenDrawingReviewCheckoutToOpenDrawingReviewCheckoutTransport(actual)
 				}
 				u := separateRepairValue
-				u.SetCheckoutChanged((*jsonArchitectureRepairCheckoutTransport)(obj))
+				u.SetCheckoutChanged((*jsonOpenDrawingReviewCheckoutTransport)(obj))
+				separateRepairValue = u
+			case "merge_pending":
+				actual, _ := in.SeparateRepair.AsMergePending()
+				var obj *jsonArchitectureRepairChangeTransport
+				if actual != nil {
+					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport3(actual)
+				}
+				u := separateRepairValue
+				u.SetMergePending((*jsonArchitectureRepairChangeTransport)(obj))
 				separateRepairValue = u
 			case "landing_unavailable":
 				actual, _ := in.SeparateRepair.AsLandingUnavailable()
 				var obj *jsonArchitectureRepairChangeTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
 				}
 				u := separateRepairValue
 				u.SetLandingUnavailable((*jsonArchitectureRepairChangeTransport)(obj))
+				separateRepairValue = u
+			case "checkout_required":
+				actual, _ := in.SeparateRepair.AsCheckoutRequired()
+				var obj *jsonArchitectureRepairChangeTransport
+				if actual != nil {
+					obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetCheckoutRequired((*jsonArchitectureRepairChangeTransport)(obj))
 				separateRepairValue = u
 			case "ready_to_continue":
 				actual, _ := in.SeparateRepair.AsReadyToContinue()
@@ -142695,14 +144161,32 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 				u := separateRepairValue
 				u.SetReadyToContinue((*jsonArchitectureRepairLandingTransport)(obj))
 				separateRepairValue = u
-			case "revising_feature":
-				actual, _ := in.SeparateRepair.AsRevisingFeature()
-				var obj *jsonArchitectureRepairLandingTransport
+			case "external_merge":
+				actual, _ := in.SeparateRepair.AsExternalMerge()
+				var obj *jsonDrawingReviewContinuationTransport
 				if actual != nil {
-					obj = encodeArchitectureRepairLandingToArchitectureRepairLandingTransport2(actual)
+					obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport(actual)
 				}
 				u := separateRepairValue
-				u.SetRevisingFeature((*jsonArchitectureRepairLandingTransport)(obj))
+				u.SetExternalMerge((*jsonDrawingReviewContinuationTransport)(obj))
+				separateRepairValue = u
+			case "new_checkout":
+				actual, _ := in.SeparateRepair.AsNewCheckout()
+				var obj *jsonDrawingReviewContinuationTransport
+				if actual != nil {
+					obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport2(actual)
+				}
+				u := separateRepairValue
+				u.SetNewCheckout((*jsonDrawingReviewContinuationTransport)(obj))
+				separateRepairValue = u
+			case "revising_feature":
+				actual, _ := in.SeparateRepair.AsRevisingFeature()
+				var obj *jsonDrawingReviewFeatureRefreshTransport
+				if actual != nil {
+					obj = encodeDrawingReviewFeatureRefreshToDrawingReviewFeatureRefreshTransport(actual)
+				}
+				u := separateRepairValue
+				u.SetRevisingFeature((*jsonDrawingReviewFeatureRefreshTransport)(obj))
 				separateRepairValue = u
 			}
 			body.SeparateRepair = &separateRepairValue
@@ -142775,6 +144259,24 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 				u := out.SeparateRepair
 				u.SetNeedsFinishedFlow((*ArchitectureRepairNeedsFinishedFlow)(obj))
 				out.SeparateRepair = u
+			case "starting_checkout_changed":
+				actual, _ := body.SeparateRepair.AsStartingCheckoutChanged()
+				var obj *DrawingReviewStartingCommit
+				if actual != nil {
+					obj = decodeDrawingReviewStartingCommitTransportToDrawingReviewStartingCommit(actual)
+				}
+				u := out.SeparateRepair
+				u.SetStartingCheckoutChanged((*DrawingReviewStartingCommit)(obj))
+				out.SeparateRepair = u
+			case "blocked":
+				actual, _ := body.SeparateRepair.AsBlocked()
+				var obj *DrawingReviewPrerequisiteBlocker
+				if actual != nil {
+					obj = decodeDrawingReviewPrerequisiteBlockerTransportToDrawingReviewPrerequisiteBlocker(actual)
+				}
+				u := out.SeparateRepair
+				u.SetBlocked((*DrawingReviewPrerequisiteBlocker)(obj))
+				out.SeparateRepair = u
 			case "available":
 				actual, _ := body.SeparateRepair.AsAvailable()
 				var obj *SeparateArchitectureRepairAvailable
@@ -142786,21 +144288,30 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 				out.SeparateRepair = u
 			case "waiting":
 				actual, _ := body.SeparateRepair.AsWaiting()
+				var obj *OpenDrawingReview
+				if actual != nil {
+					obj = decodeOpenDrawingReviewTransportToOpenDrawingReview(actual)
+				}
+				u := out.SeparateRepair
+				u.SetWaiting((*OpenDrawingReview)(obj))
+				out.SeparateRepair = u
+			case "checkout_changed":
+				actual, _ := body.SeparateRepair.AsCheckoutChanged()
+				var obj *OpenDrawingReviewCheckout
+				if actual != nil {
+					obj = decodeOpenDrawingReviewCheckoutTransportToOpenDrawingReviewCheckout(actual)
+				}
+				u := out.SeparateRepair
+				u.SetCheckoutChanged((*OpenDrawingReviewCheckout)(obj))
+				out.SeparateRepair = u
+			case "merge_pending":
+				actual, _ := body.SeparateRepair.AsMergePending()
 				var obj *ArchitectureRepairChange
 				if actual != nil {
 					obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
 				}
 				u := out.SeparateRepair
-				u.SetWaiting((*ArchitectureRepairChange)(obj))
-				out.SeparateRepair = u
-			case "checkout_changed":
-				actual, _ := body.SeparateRepair.AsCheckoutChanged()
-				var obj *ArchitectureRepairCheckout
-				if actual != nil {
-					obj = decodeArchitectureRepairCheckoutTransportToArchitectureRepairCheckout(actual)
-				}
-				u := out.SeparateRepair
-				u.SetCheckoutChanged((*ArchitectureRepairCheckout)(obj))
+				u.SetMergePending((*ArchitectureRepairChange)(obj))
 				out.SeparateRepair = u
 			case "landing_unavailable":
 				actual, _ := body.SeparateRepair.AsLandingUnavailable()
@@ -142811,6 +144322,15 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 				u := out.SeparateRepair
 				u.SetLandingUnavailable((*ArchitectureRepairChange)(obj))
 				out.SeparateRepair = u
+			case "checkout_required":
+				actual, _ := body.SeparateRepair.AsCheckoutRequired()
+				var obj *ArchitectureRepairChange
+				if actual != nil {
+					obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
+				}
+				u := out.SeparateRepair
+				u.SetCheckoutRequired((*ArchitectureRepairChange)(obj))
+				out.SeparateRepair = u
 			case "ready_to_continue":
 				actual, _ := body.SeparateRepair.AsReadyToContinue()
 				var obj *ArchitectureRepairLanding
@@ -142820,14 +144340,32 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 				u := out.SeparateRepair
 				u.SetReadyToContinue((*ArchitectureRepairLanding)(obj))
 				out.SeparateRepair = u
-			case "revising_feature":
-				actual, _ := body.SeparateRepair.AsRevisingFeature()
-				var obj *ArchitectureRepairLanding
+			case "external_merge":
+				actual, _ := body.SeparateRepair.AsExternalMerge()
+				var obj *DrawingReviewContinuation
 				if actual != nil {
-					obj = decodeArchitectureRepairLandingTransportToArchitectureRepairLanding(actual)
+					obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
 				}
 				u := out.SeparateRepair
-				u.SetRevisingFeature((*ArchitectureRepairLanding)(obj))
+				u.SetExternalMerge((*DrawingReviewContinuation)(obj))
+				out.SeparateRepair = u
+			case "new_checkout":
+				actual, _ := body.SeparateRepair.AsNewCheckout()
+				var obj *DrawingReviewContinuation
+				if actual != nil {
+					obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
+				}
+				u := out.SeparateRepair
+				u.SetNewCheckout((*DrawingReviewContinuation)(obj))
+				out.SeparateRepair = u
+			case "revising_feature":
+				actual, _ := body.SeparateRepair.AsRevisingFeature()
+				var obj *DrawingReviewFeatureRefresh
+				if actual != nil {
+					obj = decodeDrawingReviewFeatureRefreshTransportToDrawingReviewFeatureRefresh(actual)
+				}
+				u := out.SeparateRepair
+				u.SetRevisingFeature((*DrawingReviewFeatureRefresh)(obj))
 				out.SeparateRepair = u
 			}
 		}
@@ -144602,21 +146140,13 @@ func decodeArchitectureRepairChangeTransportToArchitectureRepairChange(v *jsonAr
 	return res
 }
 
-func decodeArchitectureRepairCheckoutTransportToArchitectureRepairCheckout(v *jsonArchitectureRepairCheckoutTransport) *ArchitectureRepairCheckout {
-	res := &ArchitectureRepairCheckout{
-		Branch:   *v.Branch,
-		Commit:   RepositoryCommit(*v.Commit),
-		Step:     *v.Step,
-		ChangeID: *v.ChangeID,
-	}
-
-	return res
-}
-
 func decodeArchitectureRepairLandingTransportToArchitectureRepairLanding(v *jsonArchitectureRepairLandingTransport) *ArchitectureRepairLanding {
 	res := &ArchitectureRepairLanding{
-		LandedCommit: RepositoryCommit(*v.LandedCommit),
-		ChangeID:     *v.ChangeID,
+		LandedCommit:        RepositoryCommit(*v.LandedCommit),
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
 	}
 
 	return res
@@ -146888,6 +148418,45 @@ func decodeDraftDecisionTransportToDraftDecision(v *jsonDraftDecisionTransport) 
 	return res
 }
 
+func decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(v *jsonDrawingReviewContinuationTransport) *DrawingReviewContinuation {
+	res := &DrawingReviewContinuation{
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
+	}
+
+	return res
+}
+
+func decodeDrawingReviewFeatureRefreshTransportToDrawingReviewFeatureRefresh(v *jsonDrawingReviewFeatureRefreshTransport) *DrawingReviewFeatureRefresh {
+	res := &DrawingReviewFeatureRefresh{
+		Notice:              BriefNoticeAction(*v.Notice),
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
+	}
+
+	return res
+}
+
+func decodeDrawingReviewPrerequisiteBlockerTransportToDrawingReviewPrerequisiteBlocker(v *jsonDrawingReviewPrerequisiteBlockerTransport) *DrawingReviewPrerequisiteBlocker {
+	res := &DrawingReviewPrerequisiteBlocker{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+func decodeDrawingReviewStartingCommitTransportToDrawingReviewStartingCommit(v *jsonDrawingReviewStartingCommitTransport) *DrawingReviewStartingCommit {
+	res := &DrawingReviewStartingCommit{
+		StartingCommit: RepositoryCommit(*v.StartingCommit),
+	}
+
+	return res
+}
+
 func decodeDropAnsweredQuestionTransportToDropAnsweredQuestion(v *jsonDropAnsweredQuestionTransport) *DropAnsweredQuestion {
 	res := &DropAnsweredQuestion{}
 
@@ -147676,6 +149245,26 @@ func decodeOpenDecisionTransportToOpenDecision(v *jsonOpenDecisionTransport) *Op
 	return res
 }
 
+func decodeOpenDrawingReviewCheckoutTransportToOpenDrawingReviewCheckout(v *jsonOpenDrawingReviewCheckoutTransport) *OpenDrawingReviewCheckout {
+	res := &OpenDrawingReviewCheckout{
+		InOpenBuild: *v.InOpenBuild,
+		Branch:      *v.Branch,
+		Commit:      RepositoryCommit(*v.Commit),
+		ChangeID:    *v.ChangeID,
+	}
+
+	return res
+}
+
+func decodeOpenDrawingReviewTransportToOpenDrawingReview(v *jsonOpenDrawingReviewTransport) *OpenDrawingReview {
+	res := &OpenDrawingReview{
+		InOpenBuild: *v.InOpenBuild,
+		ChangeID:    *v.ChangeID,
+	}
+
+	return res
+}
+
 func decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(v *jsonOperatorEvaluatorTestsTransport) *OperatorEvaluatorTests {
 	res := &OperatorEvaluatorTests{}
 
@@ -147988,6 +149577,24 @@ func decodeProposalArchitectureTransportToProposalArchitecture(v *jsonProposalAr
 		u := res.SeparateRepair
 		u.SetNeedsFinishedFlow((*ArchitectureRepairNeedsFinishedFlow)(obj))
 		res.SeparateRepair = u
+	case "starting_checkout_changed":
+		actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+		var obj *DrawingReviewStartingCommit
+		if actual != nil {
+			obj = decodeDrawingReviewStartingCommitTransportToDrawingReviewStartingCommit(actual)
+		}
+		u := res.SeparateRepair
+		u.SetStartingCheckoutChanged((*DrawingReviewStartingCommit)(obj))
+		res.SeparateRepair = u
+	case "blocked":
+		actual, _ := v.SeparateRepair.AsBlocked()
+		var obj *DrawingReviewPrerequisiteBlocker
+		if actual != nil {
+			obj = decodeDrawingReviewPrerequisiteBlockerTransportToDrawingReviewPrerequisiteBlocker(actual)
+		}
+		u := res.SeparateRepair
+		u.SetBlocked((*DrawingReviewPrerequisiteBlocker)(obj))
+		res.SeparateRepair = u
 	case "available":
 		actual, _ := v.SeparateRepair.AsAvailable()
 		var obj *SeparateArchitectureRepairAvailable
@@ -147999,21 +149606,30 @@ func decodeProposalArchitectureTransportToProposalArchitecture(v *jsonProposalAr
 		res.SeparateRepair = u
 	case "waiting":
 		actual, _ := v.SeparateRepair.AsWaiting()
+		var obj *OpenDrawingReview
+		if actual != nil {
+			obj = decodeOpenDrawingReviewTransportToOpenDrawingReview(actual)
+		}
+		u := res.SeparateRepair
+		u.SetWaiting((*OpenDrawingReview)(obj))
+		res.SeparateRepair = u
+	case "checkout_changed":
+		actual, _ := v.SeparateRepair.AsCheckoutChanged()
+		var obj *OpenDrawingReviewCheckout
+		if actual != nil {
+			obj = decodeOpenDrawingReviewCheckoutTransportToOpenDrawingReviewCheckout(actual)
+		}
+		u := res.SeparateRepair
+		u.SetCheckoutChanged((*OpenDrawingReviewCheckout)(obj))
+		res.SeparateRepair = u
+	case "merge_pending":
+		actual, _ := v.SeparateRepair.AsMergePending()
 		var obj *ArchitectureRepairChange
 		if actual != nil {
 			obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
 		}
 		u := res.SeparateRepair
-		u.SetWaiting((*ArchitectureRepairChange)(obj))
-		res.SeparateRepair = u
-	case "checkout_changed":
-		actual, _ := v.SeparateRepair.AsCheckoutChanged()
-		var obj *ArchitectureRepairCheckout
-		if actual != nil {
-			obj = decodeArchitectureRepairCheckoutTransportToArchitectureRepairCheckout(actual)
-		}
-		u := res.SeparateRepair
-		u.SetCheckoutChanged((*ArchitectureRepairCheckout)(obj))
+		u.SetMergePending((*ArchitectureRepairChange)(obj))
 		res.SeparateRepair = u
 	case "landing_unavailable":
 		actual, _ := v.SeparateRepair.AsLandingUnavailable()
@@ -148024,6 +149640,15 @@ func decodeProposalArchitectureTransportToProposalArchitecture(v *jsonProposalAr
 		u := res.SeparateRepair
 		u.SetLandingUnavailable((*ArchitectureRepairChange)(obj))
 		res.SeparateRepair = u
+	case "checkout_required":
+		actual, _ := v.SeparateRepair.AsCheckoutRequired()
+		var obj *ArchitectureRepairChange
+		if actual != nil {
+			obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
+		}
+		u := res.SeparateRepair
+		u.SetCheckoutRequired((*ArchitectureRepairChange)(obj))
+		res.SeparateRepair = u
 	case "ready_to_continue":
 		actual, _ := v.SeparateRepair.AsReadyToContinue()
 		var obj *ArchitectureRepairLanding
@@ -148033,14 +149658,32 @@ func decodeProposalArchitectureTransportToProposalArchitecture(v *jsonProposalAr
 		u := res.SeparateRepair
 		u.SetReadyToContinue((*ArchitectureRepairLanding)(obj))
 		res.SeparateRepair = u
-	case "revising_feature":
-		actual, _ := v.SeparateRepair.AsRevisingFeature()
-		var obj *ArchitectureRepairLanding
+	case "external_merge":
+		actual, _ := v.SeparateRepair.AsExternalMerge()
+		var obj *DrawingReviewContinuation
 		if actual != nil {
-			obj = decodeArchitectureRepairLandingTransportToArchitectureRepairLanding(actual)
+			obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
 		}
 		u := res.SeparateRepair
-		u.SetRevisingFeature((*ArchitectureRepairLanding)(obj))
+		u.SetExternalMerge((*DrawingReviewContinuation)(obj))
+		res.SeparateRepair = u
+	case "new_checkout":
+		actual, _ := v.SeparateRepair.AsNewCheckout()
+		var obj *DrawingReviewContinuation
+		if actual != nil {
+			obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
+		}
+		u := res.SeparateRepair
+		u.SetNewCheckout((*DrawingReviewContinuation)(obj))
+		res.SeparateRepair = u
+	case "revising_feature":
+		actual, _ := v.SeparateRepair.AsRevisingFeature()
+		var obj *DrawingReviewFeatureRefresh
+		if actual != nil {
+			obj = decodeDrawingReviewFeatureRefreshTransportToDrawingReviewFeatureRefresh(actual)
+		}
+		u := res.SeparateRepair
+		u.SetRevisingFeature((*DrawingReviewFeatureRefresh)(obj))
 		res.SeparateRepair = u
 	}
 
@@ -149282,6 +150925,10 @@ func decodeSavedServiceAppliesTransportToSavedServiceApplies(v *jsonSavedService
 func decodeSeparateArchitectureRepairAvailableTransportToSeparateArchitectureRepairAvailable(v *jsonSeparateArchitectureRepairAvailableTransport) *SeparateArchitectureRepairAvailable {
 	res := &SeparateArchitectureRepairAvailable{
 		RepairChangeID: *v.RepairChangeID,
+	}
+	res.Prerequisites = make([]string, len(v.Prerequisites))
+	for i, val := range v.Prerequisites {
+		res.Prerequisites[i] = val
 	}
 
 	return res
@@ -152871,6 +154518,24 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 			u := res.SeparateRepair
 			u.SetNeedsFinishedFlow((*ArchitectureRepairNeedsFinishedFlow)(obj))
 			res.SeparateRepair = u
+		case "starting_checkout_changed":
+			actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+			var obj *DrawingReviewStartingCommit
+			if actual != nil {
+				obj = decodeDrawingReviewStartingCommitTransportToDrawingReviewStartingCommit(actual)
+			}
+			u := res.SeparateRepair
+			u.SetStartingCheckoutChanged((*DrawingReviewStartingCommit)(obj))
+			res.SeparateRepair = u
+		case "blocked":
+			actual, _ := v.SeparateRepair.AsBlocked()
+			var obj *DrawingReviewPrerequisiteBlocker
+			if actual != nil {
+				obj = decodeDrawingReviewPrerequisiteBlockerTransportToDrawingReviewPrerequisiteBlocker(actual)
+			}
+			u := res.SeparateRepair
+			u.SetBlocked((*DrawingReviewPrerequisiteBlocker)(obj))
+			res.SeparateRepair = u
 		case "available":
 			actual, _ := v.SeparateRepair.AsAvailable()
 			var obj *SeparateArchitectureRepairAvailable
@@ -152882,21 +154547,30 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 			res.SeparateRepair = u
 		case "waiting":
 			actual, _ := v.SeparateRepair.AsWaiting()
+			var obj *OpenDrawingReview
+			if actual != nil {
+				obj = decodeOpenDrawingReviewTransportToOpenDrawingReview(actual)
+			}
+			u := res.SeparateRepair
+			u.SetWaiting((*OpenDrawingReview)(obj))
+			res.SeparateRepair = u
+		case "checkout_changed":
+			actual, _ := v.SeparateRepair.AsCheckoutChanged()
+			var obj *OpenDrawingReviewCheckout
+			if actual != nil {
+				obj = decodeOpenDrawingReviewCheckoutTransportToOpenDrawingReviewCheckout(actual)
+			}
+			u := res.SeparateRepair
+			u.SetCheckoutChanged((*OpenDrawingReviewCheckout)(obj))
+			res.SeparateRepair = u
+		case "merge_pending":
+			actual, _ := v.SeparateRepair.AsMergePending()
 			var obj *ArchitectureRepairChange
 			if actual != nil {
 				obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
 			}
 			u := res.SeparateRepair
-			u.SetWaiting((*ArchitectureRepairChange)(obj))
-			res.SeparateRepair = u
-		case "checkout_changed":
-			actual, _ := v.SeparateRepair.AsCheckoutChanged()
-			var obj *ArchitectureRepairCheckout
-			if actual != nil {
-				obj = decodeArchitectureRepairCheckoutTransportToArchitectureRepairCheckout(actual)
-			}
-			u := res.SeparateRepair
-			u.SetCheckoutChanged((*ArchitectureRepairCheckout)(obj))
+			u.SetMergePending((*ArchitectureRepairChange)(obj))
 			res.SeparateRepair = u
 		case "landing_unavailable":
 			actual, _ := v.SeparateRepair.AsLandingUnavailable()
@@ -152907,6 +154581,15 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 			u := res.SeparateRepair
 			u.SetLandingUnavailable((*ArchitectureRepairChange)(obj))
 			res.SeparateRepair = u
+		case "checkout_required":
+			actual, _ := v.SeparateRepair.AsCheckoutRequired()
+			var obj *ArchitectureRepairChange
+			if actual != nil {
+				obj = decodeArchitectureRepairChangeTransportToArchitectureRepairChange(actual)
+			}
+			u := res.SeparateRepair
+			u.SetCheckoutRequired((*ArchitectureRepairChange)(obj))
+			res.SeparateRepair = u
 		case "ready_to_continue":
 			actual, _ := v.SeparateRepair.AsReadyToContinue()
 			var obj *ArchitectureRepairLanding
@@ -152916,14 +154599,32 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 			u := res.SeparateRepair
 			u.SetReadyToContinue((*ArchitectureRepairLanding)(obj))
 			res.SeparateRepair = u
-		case "revising_feature":
-			actual, _ := v.SeparateRepair.AsRevisingFeature()
-			var obj *ArchitectureRepairLanding
+		case "external_merge":
+			actual, _ := v.SeparateRepair.AsExternalMerge()
+			var obj *DrawingReviewContinuation
 			if actual != nil {
-				obj = decodeArchitectureRepairLandingTransportToArchitectureRepairLanding(actual)
+				obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
 			}
 			u := res.SeparateRepair
-			u.SetRevisingFeature((*ArchitectureRepairLanding)(obj))
+			u.SetExternalMerge((*DrawingReviewContinuation)(obj))
+			res.SeparateRepair = u
+		case "new_checkout":
+			actual, _ := v.SeparateRepair.AsNewCheckout()
+			var obj *DrawingReviewContinuation
+			if actual != nil {
+				obj = decodeDrawingReviewContinuationTransportToDrawingReviewContinuation(actual)
+			}
+			u := res.SeparateRepair
+			u.SetNewCheckout((*DrawingReviewContinuation)(obj))
+			res.SeparateRepair = u
+		case "revising_feature":
+			actual, _ := v.SeparateRepair.AsRevisingFeature()
+			var obj *DrawingReviewFeatureRefresh
+			if actual != nil {
+				obj = decodeDrawingReviewFeatureRefreshTransportToDrawingReviewFeatureRefresh(actual)
+			}
+			u := res.SeparateRepair
+			u.SetRevisingFeature((*DrawingReviewFeatureRefresh)(obj))
 			res.SeparateRepair = u
 		}
 	}
@@ -153439,34 +155140,24 @@ func encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(v *Archi
 	return res
 }
 
-func encodeArchitectureRepairCheckoutToArchitectureRepairCheckoutTransport(v *ArchitectureRepairCheckout) *jsonArchitectureRepairCheckoutTransport {
-	res := &jsonArchitectureRepairCheckoutTransport{
-		Branch:   &v.Branch,
-		Step:     &v.Step,
+func encodeArchitectureRepairChangeToArchitectureRepairChangeTransport3(v *ArchitectureRepairChange) *jsonArchitectureRepairChangeTransport {
+	res := &jsonArchitectureRepairChangeTransport{
 		ChangeID: &v.ChangeID,
 	}
-	commit := jsonRepositoryCommitTransport(v.Commit)
-	res.Commit = &commit
 
 	return res
 }
 
 func encodeArchitectureRepairLandingToArchitectureRepairLandingTransport(v *ArchitectureRepairLanding) *jsonArchitectureRepairLandingTransport {
 	res := &jsonArchitectureRepairLandingTransport{
-		ChangeID: &v.ChangeID,
+		ContinuationVersion: &v.ContinuationVersion,
+		Branch:              &v.Branch,
+		ChangeID:            &v.ChangeID,
 	}
 	landedCommit := jsonRepositoryCommitTransport(v.LandedCommit)
 	res.LandedCommit = &landedCommit
-
-	return res
-}
-
-func encodeArchitectureRepairLandingToArchitectureRepairLandingTransport2(v *ArchitectureRepairLanding) *jsonArchitectureRepairLandingTransport {
-	res := &jsonArchitectureRepairLandingTransport{
-		ChangeID: &v.ChangeID,
-	}
-	landedCommit := jsonRepositoryCommitTransport(v.LandedCommit)
-	res.LandedCommit = &landedCommit
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -156976,6 +158667,60 @@ func encodeDraftDecisionToDraftDecisionTransport(v *DraftDecision) *jsonDraftDec
 	return res
 }
 
+func encodeDrawingReviewContinuationToDrawingReviewContinuationTransport(v *DrawingReviewContinuation) *jsonDrawingReviewContinuationTransport {
+	res := &jsonDrawingReviewContinuationTransport{
+		ContinuationVersion: &v.ContinuationVersion,
+		Branch:              &v.Branch,
+		ChangeID:            &v.ChangeID,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeDrawingReviewContinuationToDrawingReviewContinuationTransport2(v *DrawingReviewContinuation) *jsonDrawingReviewContinuationTransport {
+	res := &jsonDrawingReviewContinuationTransport{
+		ContinuationVersion: &v.ContinuationVersion,
+		Branch:              &v.Branch,
+		ChangeID:            &v.ChangeID,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeDrawingReviewFeatureRefreshToDrawingReviewFeatureRefreshTransport(v *DrawingReviewFeatureRefresh) *jsonDrawingReviewFeatureRefreshTransport {
+	res := &jsonDrawingReviewFeatureRefreshTransport{
+		ContinuationVersion: &v.ContinuationVersion,
+		Branch:              &v.Branch,
+		ChangeID:            &v.ChangeID,
+	}
+	notice := jsonBriefNoticeActionTransport(v.Notice)
+	res.Notice = &notice
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeDrawingReviewPrerequisiteBlockerToDrawingReviewPrerequisiteBlockerTransport(v *DrawingReviewPrerequisiteBlocker) *jsonDrawingReviewPrerequisiteBlockerTransport {
+	res := &jsonDrawingReviewPrerequisiteBlockerTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDrawingReviewStartingCommitToDrawingReviewStartingCommitTransport(v *DrawingReviewStartingCommit) *jsonDrawingReviewStartingCommitTransport {
+	res := &jsonDrawingReviewStartingCommitTransport{}
+	startingCommit := jsonRepositoryCommitTransport(v.StartingCommit)
+	res.StartingCommit = &startingCommit
+
+	return res
+}
+
 func encodeDropAnsweredQuestionToDropAnsweredQuestionTransport(v *DropAnsweredQuestion) *jsonDropAnsweredQuestionTransport {
 	res := &jsonDropAnsweredQuestionTransport{}
 
@@ -158142,6 +159887,27 @@ func encodeOpenDecisionToOpenDecisionTransport(v *OpenDecision) *jsonOpenDecisio
 	return res
 }
 
+func encodeOpenDrawingReviewCheckoutToOpenDrawingReviewCheckoutTransport(v *OpenDrawingReviewCheckout) *jsonOpenDrawingReviewCheckoutTransport {
+	res := &jsonOpenDrawingReviewCheckoutTransport{
+		InOpenBuild: &v.InOpenBuild,
+		Branch:      &v.Branch,
+		ChangeID:    &v.ChangeID,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeOpenDrawingReviewToOpenDrawingReviewTransport(v *OpenDrawingReview) *jsonOpenDrawingReviewTransport {
+	res := &jsonOpenDrawingReviewTransport{
+		InOpenBuild: &v.InOpenBuild,
+		ChangeID:    &v.ChangeID,
+	}
+
+	return res
+}
+
 func encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(v *OperatorEvaluatorTests) *jsonOperatorEvaluatorTestsTransport {
 	res := &jsonOperatorEvaluatorTestsTransport{}
 
@@ -158684,6 +160450,24 @@ func encodeProposalArchitectureToProposalArchitectureTransport(v *ProposalArchit
 		u := separateRepairValue
 		u.SetNeedsFinishedFlow((*jsonArchitectureRepairNeedsFinishedFlowTransport)(obj))
 		separateRepairValue = u
+	case "starting_checkout_changed":
+		actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+		var obj *jsonDrawingReviewStartingCommitTransport
+		if actual != nil {
+			obj = encodeDrawingReviewStartingCommitToDrawingReviewStartingCommitTransport(actual)
+		}
+		u := separateRepairValue
+		u.SetStartingCheckoutChanged((*jsonDrawingReviewStartingCommitTransport)(obj))
+		separateRepairValue = u
+	case "blocked":
+		actual, _ := v.SeparateRepair.AsBlocked()
+		var obj *jsonDrawingReviewPrerequisiteBlockerTransport
+		if actual != nil {
+			obj = encodeDrawingReviewPrerequisiteBlockerToDrawingReviewPrerequisiteBlockerTransport(actual)
+		}
+		u := separateRepairValue
+		u.SetBlocked((*jsonDrawingReviewPrerequisiteBlockerTransport)(obj))
+		separateRepairValue = u
 	case "available":
 		actual, _ := v.SeparateRepair.AsAvailable()
 		var obj *jsonSeparateArchitectureRepairAvailableTransport
@@ -158695,30 +160479,48 @@ func encodeProposalArchitectureToProposalArchitectureTransport(v *ProposalArchit
 		separateRepairValue = u
 	case "waiting":
 		actual, _ := v.SeparateRepair.AsWaiting()
-		var obj *jsonArchitectureRepairChangeTransport
+		var obj *jsonOpenDrawingReviewTransport
 		if actual != nil {
-			obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
+			obj = encodeOpenDrawingReviewToOpenDrawingReviewTransport(actual)
 		}
 		u := separateRepairValue
-		u.SetWaiting((*jsonArchitectureRepairChangeTransport)(obj))
+		u.SetWaiting((*jsonOpenDrawingReviewTransport)(obj))
 		separateRepairValue = u
 	case "checkout_changed":
 		actual, _ := v.SeparateRepair.AsCheckoutChanged()
-		var obj *jsonArchitectureRepairCheckoutTransport
+		var obj *jsonOpenDrawingReviewCheckoutTransport
 		if actual != nil {
-			obj = encodeArchitectureRepairCheckoutToArchitectureRepairCheckoutTransport(actual)
+			obj = encodeOpenDrawingReviewCheckoutToOpenDrawingReviewCheckoutTransport(actual)
 		}
 		u := separateRepairValue
-		u.SetCheckoutChanged((*jsonArchitectureRepairCheckoutTransport)(obj))
+		u.SetCheckoutChanged((*jsonOpenDrawingReviewCheckoutTransport)(obj))
+		separateRepairValue = u
+	case "merge_pending":
+		actual, _ := v.SeparateRepair.AsMergePending()
+		var obj *jsonArchitectureRepairChangeTransport
+		if actual != nil {
+			obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport3(actual)
+		}
+		u := separateRepairValue
+		u.SetMergePending((*jsonArchitectureRepairChangeTransport)(obj))
 		separateRepairValue = u
 	case "landing_unavailable":
 		actual, _ := v.SeparateRepair.AsLandingUnavailable()
 		var obj *jsonArchitectureRepairChangeTransport
 		if actual != nil {
-			obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+			obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
 		}
 		u := separateRepairValue
 		u.SetLandingUnavailable((*jsonArchitectureRepairChangeTransport)(obj))
+		separateRepairValue = u
+	case "checkout_required":
+		actual, _ := v.SeparateRepair.AsCheckoutRequired()
+		var obj *jsonArchitectureRepairChangeTransport
+		if actual != nil {
+			obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+		}
+		u := separateRepairValue
+		u.SetCheckoutRequired((*jsonArchitectureRepairChangeTransport)(obj))
 		separateRepairValue = u
 	case "ready_to_continue":
 		actual, _ := v.SeparateRepair.AsReadyToContinue()
@@ -158729,14 +160531,32 @@ func encodeProposalArchitectureToProposalArchitectureTransport(v *ProposalArchit
 		u := separateRepairValue
 		u.SetReadyToContinue((*jsonArchitectureRepairLandingTransport)(obj))
 		separateRepairValue = u
-	case "revising_feature":
-		actual, _ := v.SeparateRepair.AsRevisingFeature()
-		var obj *jsonArchitectureRepairLandingTransport
+	case "external_merge":
+		actual, _ := v.SeparateRepair.AsExternalMerge()
+		var obj *jsonDrawingReviewContinuationTransport
 		if actual != nil {
-			obj = encodeArchitectureRepairLandingToArchitectureRepairLandingTransport2(actual)
+			obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport(actual)
 		}
 		u := separateRepairValue
-		u.SetRevisingFeature((*jsonArchitectureRepairLandingTransport)(obj))
+		u.SetExternalMerge((*jsonDrawingReviewContinuationTransport)(obj))
+		separateRepairValue = u
+	case "new_checkout":
+		actual, _ := v.SeparateRepair.AsNewCheckout()
+		var obj *jsonDrawingReviewContinuationTransport
+		if actual != nil {
+			obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport2(actual)
+		}
+		u := separateRepairValue
+		u.SetNewCheckout((*jsonDrawingReviewContinuationTransport)(obj))
+		separateRepairValue = u
+	case "revising_feature":
+		actual, _ := v.SeparateRepair.AsRevisingFeature()
+		var obj *jsonDrawingReviewFeatureRefreshTransport
+		if actual != nil {
+			obj = encodeDrawingReviewFeatureRefreshToDrawingReviewFeatureRefreshTransport(actual)
+		}
+		u := separateRepairValue
+		u.SetRevisingFeature((*jsonDrawingReviewFeatureRefreshTransport)(obj))
 		separateRepairValue = u
 	}
 	res.SeparateRepair = &separateRepairValue
@@ -160302,6 +162122,10 @@ func encodeSavedServiceAppliesToSavedServiceAppliesTransport(v *SavedServiceAppl
 func encodeSeparateArchitectureRepairAvailableToSeparateArchitectureRepairAvailableTransport(v *SeparateArchitectureRepairAvailable) *jsonSeparateArchitectureRepairAvailableTransport {
 	res := &jsonSeparateArchitectureRepairAvailableTransport{
 		RepairChangeID: &v.RepairChangeID,
+	}
+	res.Prerequisites = make([]string, len(v.Prerequisites))
+	for i, val := range v.Prerequisites {
+		res.Prerequisites[i] = val
 	}
 
 	return res
@@ -165503,6 +167327,24 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 			u := separateRepairValue
 			u.SetNeedsFinishedFlow((*jsonArchitectureRepairNeedsFinishedFlowTransport)(obj))
 			separateRepairValue = u
+		case "starting_checkout_changed":
+			actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+			var obj *jsonDrawingReviewStartingCommitTransport
+			if actual != nil {
+				obj = encodeDrawingReviewStartingCommitToDrawingReviewStartingCommitTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetStartingCheckoutChanged((*jsonDrawingReviewStartingCommitTransport)(obj))
+			separateRepairValue = u
+		case "blocked":
+			actual, _ := v.SeparateRepair.AsBlocked()
+			var obj *jsonDrawingReviewPrerequisiteBlockerTransport
+			if actual != nil {
+				obj = encodeDrawingReviewPrerequisiteBlockerToDrawingReviewPrerequisiteBlockerTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetBlocked((*jsonDrawingReviewPrerequisiteBlockerTransport)(obj))
+			separateRepairValue = u
 		case "available":
 			actual, _ := v.SeparateRepair.AsAvailable()
 			var obj *jsonSeparateArchitectureRepairAvailableTransport
@@ -165514,30 +167356,48 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 			separateRepairValue = u
 		case "waiting":
 			actual, _ := v.SeparateRepair.AsWaiting()
-			var obj *jsonArchitectureRepairChangeTransport
+			var obj *jsonOpenDrawingReviewTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
+				obj = encodeOpenDrawingReviewToOpenDrawingReviewTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetWaiting((*jsonArchitectureRepairChangeTransport)(obj))
+			u.SetWaiting((*jsonOpenDrawingReviewTransport)(obj))
 			separateRepairValue = u
 		case "checkout_changed":
 			actual, _ := v.SeparateRepair.AsCheckoutChanged()
-			var obj *jsonArchitectureRepairCheckoutTransport
+			var obj *jsonOpenDrawingReviewCheckoutTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairCheckoutToArchitectureRepairCheckoutTransport(actual)
+				obj = encodeOpenDrawingReviewCheckoutToOpenDrawingReviewCheckoutTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetCheckoutChanged((*jsonArchitectureRepairCheckoutTransport)(obj))
+			u.SetCheckoutChanged((*jsonOpenDrawingReviewCheckoutTransport)(obj))
+			separateRepairValue = u
+		case "merge_pending":
+			actual, _ := v.SeparateRepair.AsMergePending()
+			var obj *jsonArchitectureRepairChangeTransport
+			if actual != nil {
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport3(actual)
+			}
+			u := separateRepairValue
+			u.SetMergePending((*jsonArchitectureRepairChangeTransport)(obj))
 			separateRepairValue = u
 		case "landing_unavailable":
 			actual, _ := v.SeparateRepair.AsLandingUnavailable()
 			var obj *jsonArchitectureRepairChangeTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport2(actual)
 			}
 			u := separateRepairValue
 			u.SetLandingUnavailable((*jsonArchitectureRepairChangeTransport)(obj))
+			separateRepairValue = u
+		case "checkout_required":
+			actual, _ := v.SeparateRepair.AsCheckoutRequired()
+			var obj *jsonArchitectureRepairChangeTransport
+			if actual != nil {
+				obj = encodeArchitectureRepairChangeToArchitectureRepairChangeTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetCheckoutRequired((*jsonArchitectureRepairChangeTransport)(obj))
 			separateRepairValue = u
 		case "ready_to_continue":
 			actual, _ := v.SeparateRepair.AsReadyToContinue()
@@ -165548,14 +167408,32 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 			u := separateRepairValue
 			u.SetReadyToContinue((*jsonArchitectureRepairLandingTransport)(obj))
 			separateRepairValue = u
-		case "revising_feature":
-			actual, _ := v.SeparateRepair.AsRevisingFeature()
-			var obj *jsonArchitectureRepairLandingTransport
+		case "external_merge":
+			actual, _ := v.SeparateRepair.AsExternalMerge()
+			var obj *jsonDrawingReviewContinuationTransport
 			if actual != nil {
-				obj = encodeArchitectureRepairLandingToArchitectureRepairLandingTransport2(actual)
+				obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport(actual)
 			}
 			u := separateRepairValue
-			u.SetRevisingFeature((*jsonArchitectureRepairLandingTransport)(obj))
+			u.SetExternalMerge((*jsonDrawingReviewContinuationTransport)(obj))
+			separateRepairValue = u
+		case "new_checkout":
+			actual, _ := v.SeparateRepair.AsNewCheckout()
+			var obj *jsonDrawingReviewContinuationTransport
+			if actual != nil {
+				obj = encodeDrawingReviewContinuationToDrawingReviewContinuationTransport2(actual)
+			}
+			u := separateRepairValue
+			u.SetNewCheckout((*jsonDrawingReviewContinuationTransport)(obj))
+			separateRepairValue = u
+		case "revising_feature":
+			actual, _ := v.SeparateRepair.AsRevisingFeature()
+			var obj *jsonDrawingReviewFeatureRefreshTransport
+			if actual != nil {
+				obj = encodeDrawingReviewFeatureRefreshToDrawingReviewFeatureRefreshTransport(actual)
+			}
+			u := separateRepairValue
+			u.SetRevisingFeature((*jsonDrawingReviewFeatureRefreshTransport)(obj))
 			separateRepairValue = u
 		}
 		res.SeparateRepair = &separateRepairValue
@@ -172105,8 +173983,8 @@ func validateArchitectureRepairChangeJSONValue(path string, value any, descripti
 	return nil
 }
 
-// validateArchitectureRepairCheckoutJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectureRepairCheckoutJSONValue(path string, value any, description string) error {
+// validateArchitectureRepairLandingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectureRepairLandingJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -172128,7 +174006,7 @@ func validateArchitectureRepairCheckoutJSONValue(path string, value any, descrip
 		case "branch":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The local branch selected when the owner started the repair.",
+				typed[key], "The named local branch for this step.",
 			); err != nil {
 				return err
 			}
@@ -172142,14 +174020,21 @@ func validateArchitectureRepairCheckoutJSONValue(path string, value any, descrip
 		case "commit":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact starting or landed commit required by this step.",
+				typed[key], "The exact commit for this step.",
 			); err != nil {
 				return err
 			}
-		case "step":
+		case "continuation_version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the repair must land, the owner can continue, or the Architect may refresh the feature.",
+				typed[key], "Version of the action on this checkout. Pass it unchanged so a stale page cannot authorize a different refresh.",
+			); err != nil {
+				return err
+			}
+		case "landed_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit recorded by the reviewed merge. The current branch may have advanced beyond it.",
 			); err != nil {
 				return err
 			}
@@ -172158,50 +174043,7 @@ func validateArchitectureRepairCheckoutJSONValue(path string, value any, descrip
 				"branch",
 				"change_id",
 				"commit",
-				"step",
-			})
-		}
-	}
-	return nil
-}
-
-// validateArchitectureRepairLandingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectureRepairLandingJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change the owner can open in the workspace.",
-			); err != nil {
-				return err
-			}
-		case "landed_commit":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The commit from which the owner can continue the original feature.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
+				"continuation_version",
 				"landed_commit",
 			})
 		}
@@ -189602,6 +191444,206 @@ func validateDraftUpdateResultJSONValue4(path string, value any, description str
 	return nil
 }
 
+// validateDrawingReviewContinuationJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDrawingReviewContinuationJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The named local branch for this step.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The linked repair change the owner can open in the workspace.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact commit for this step.",
+			); err != nil {
+				return err
+			}
+		case "continuation_version":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version of the action on this checkout. Pass it unchanged so a stale page cannot authorize a different refresh.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch",
+				"change_id",
+				"commit",
+				"continuation_version",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDrawingReviewFeatureRefreshJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDrawingReviewFeatureRefreshJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The named local branch for this step.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The linked repair change the owner can open in the workspace.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact commit for this step.",
+			); err != nil {
+				return err
+			}
+		case "continuation_version":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version of the action on this checkout. Pass it unchanged so a stale page cannot authorize a different refresh.",
+			); err != nil {
+				return err
+			}
+		case "notice":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The notice the owner can send again or send after a restart while the feature waits for the Architect.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch",
+				"change_id",
+				"commit",
+				"continuation_version",
+				"notice",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDrawingReviewPrerequisiteBlockerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDrawingReviewPrerequisiteBlockerJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The stored evaluator, test module layout, import inventory, service command, seeder version or prerequisite read that blocks the review.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDrawingReviewStartingCommitJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDrawingReviewStartingCommitJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "starting_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact starting commit shown in the proposal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"starting_commit",
+			})
+		}
+	}
+	return nil
+}
+
 // validateEarlierProposalJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateEarlierProposalJSONValue(path string, value any, description string) error {
 	field := path
@@ -193638,6 +195680,110 @@ func validateOpenBuildRefusalJSONValue(path string, value any, description strin
 	return nil
 }
 
+// validateOpenDrawingReviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateOpenDrawingReviewJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The linked repair change the owner can open in the workspace.",
+			); err != nil {
+				return err
+			}
+		case "in_open_build":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the owner must first take the review out of the open Build.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"in_open_build",
+			})
+		}
+	}
+	return nil
+}
+
+// validateOpenDrawingReviewCheckoutJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateOpenDrawingReviewCheckoutJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The named local branch for this step.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The linked repair change the owner can open in the workspace.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact commit for this step.",
+			); err != nil {
+				return err
+			}
+		case "in_open_build":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the owner must first take the review out of the open Build.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch",
+				"change_id",
+				"commit",
+				"in_open_build",
+			})
+		}
+	}
+	return nil
+}
+
 // validateOpenViewsResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateOpenViewsResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -194331,14 +196477,14 @@ func validateProposalArchitectureJSONValue(path string, value any, description s
 				return err
 			}
 		case "services_view_keys":
-			if err := validateProposalArchitectureJSONValue5(
+			if err := validateProposalArchitectureJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Relevant authored Services views to open in this proposal's Architecture.",
 			); err != nil {
 				return err
 			}
 		case "system_context_view_keys":
-			if err := validateProposalArchitectureJSONValue6(
+			if err := validateProposalArchitectureJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Relevant authored System context and Landscape views to open in this proposal's Architecture.",
 			); err != nil {
@@ -194425,18 +196571,30 @@ func validateProposalArchitectureJSONValue3(path string, value any, description 
 		return validateNoSeparateArchitectureRepairJSONValue(generatedJSONChildPath(path, "value", false), branch, "There is no separate repair to start from this proposal.")
 	case "needs_finished_flow":
 		return validateArchitectureRepairNeedsFinishedFlowJSONValue(generatedJSONChildPath(path, "value", false), branch, "The starting design has a drawing gap and needs a finished Flow before it could be repaired separately.")
+	case "starting_checkout_changed":
+		return validateDrawingReviewStartingCommitJSONValue(generatedJSONChildPath(path, "value", false), branch, "The proposal offers separate review on its starting commit, and the owner has checked out a different commit.")
+	case "blocked":
+		return validateDrawingReviewPrerequisiteBlockerJSONValue(generatedJSONChildPath(path, "value", false), branch, "The starting commit or project settings cannot supply the checks for the separate review.")
 	case "available":
 		return validateProposalArchitectureJSONValue4(generatedJSONChildPath(path, "value", false), branch, "The owner can start a separate repair from this proposal.")
 	case "waiting":
-		return validateArchitectureRepairChangeJSONValue(generatedJSONChildPath(path, "value", false), branch, "The original proposal awaits the linked repair.")
+		return validateOpenDrawingReviewJSONValue(generatedJSONChildPath(path, "value", false), branch, "The original proposal awaits the linked review. Its build placement determines whether the owner can abandon it now.")
 	case "checkout_changed":
-		return validateArchitectureRepairCheckoutJSONValue(generatedJSONChildPath(path, "value", false), branch, "The owner needs the repair's exact branch and commit before advancing.")
+		return validateOpenDrawingReviewCheckoutJSONValue(generatedJSONChildPath(path, "value", false), branch, "The drawing review can merge into its original branch at its starting commit. The owner can return there or abandon the review after setting it aside if it is in a build.")
+	case "merge_pending":
+		return validateArchitectureRepairChangeJSONValue(generatedJSONChildPath(path, "value", false), branch, "Highbay has a pending merge attempt for this drawing review. The owner can open the review to resolve that attempt.")
 	case "landing_unavailable":
-		return validateArchitectureRepairChangeJSONValue(generatedJSONChildPath(path, "value", false), branch, "Highbay could not confirm the recorded landing. The original proposal and the repair remain available to read.")
+		return validateArchitectureRepairChangeJSONValue(generatedJSONChildPath(path, "value", false), branch, "Highbay could not read the checkout or the evidence that decides whether this review landed. The owner can refresh its status.")
+	case "checkout_required":
+		return validateArchitectureRepairChangeJSONValue(generatedJSONChildPath(path, "value", false), branch, "The drawing review is settled and the owner must check out a local branch of the original project to continue the feature.")
 	case "ready_to_continue":
-		return validateArchitectureRepairLandingJSONValue(generatedJSONChildPath(path, "value", false), branch, "The owner can continue the original proposal from this verified landing.")
+		return validateArchitectureRepairLandingJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current branch contains the reviewed landing. The owner can continue the original feature on the exact current commit.")
+	case "external_merge":
+		return validateDrawingReviewContinuationJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current checkout contains the checked drawing review through Git integration outside Highbay. The owner can refresh the feature here.")
+	case "new_checkout":
+		return validateDrawingReviewContinuationJSONValue(generatedJSONChildPath(path, "value", false), branch, "The drawing review is settled or abandoned. The owner can ask for a fresh proposal on this checkout.")
 	case "revising_feature":
-		return validateArchitectureRepairLandingJSONValue(generatedJSONChildPath(path, "value", false), branch, "The Architect is authorized to refresh the original proposal on the landing.")
+		return validateDrawingReviewFeatureRefreshJSONValue(generatedJSONChildPath(path, "value", false), branch, "The Architect is authorized to refresh the original proposal on the current branch and commit.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -194462,6 +196620,13 @@ func validateProposalArchitectureJSONValue4(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "prerequisites":
+			if err := validateProposalArchitectureJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Files the separate review will introduce so Highbay can run the checks. Empty when the starting commit already supplies them.",
+			); err != nil {
+				return err
+			}
 		case "repair_change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -194471,6 +196636,7 @@ func validateProposalArchitectureJSONValue4(path string, value any, description 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"prerequisites",
 				"repair_change_id",
 			})
 		}
@@ -194504,6 +196670,30 @@ func validateProposalArchitectureJSONValue5(path string, value any, description 
 
 // validateProposalArchitectureJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProposalArchitectureJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposalArchitectureJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposalArchitectureJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -199900,7 +202090,7 @@ func validateStudioAgreementBlockerJSONValue(path string, value any, description
 		case "target_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Design update ID, linked architecture repair ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+				typed[key], "Design update ID, linked drawing review ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
 			); err != nil {
 				return err
 			}
@@ -215184,45 +217374,6 @@ func checkArchitectureRepairChangeArchitectureRepairChangeValue(in *Architecture
 	return "", nil
 }
 
-// checkArchitectureRepairCheckoutValue checks text and cycles before conversion.
-func checkArchitectureRepairCheckoutValue(in *ArchitectureRepairCheckout) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkArchitectureRepairCheckoutArchitectureRepairCheckoutValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkArchitectureRepairCheckoutArchitectureRepairCheckoutValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkArchitectureRepairCheckoutArchitectureRepairCheckoutValue(in *ArchitectureRepairCheckout, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Branch)) {
-			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
-		}
-		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
-			return generatedJSONChildPath("", "commit", false) + suffix, err
-		}
-		if !utf8.ValidString(string(in.Step)) {
-			return generatedJSONChildPath("", "step", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.ChangeID)) {
-			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
-		}
-	}
-	return "", nil
-}
-
 // checkArchitectureRepairLandingValue checks text and cycles before conversion.
 func checkArchitectureRepairLandingValue(in *ArchitectureRepairLanding) error {
 	if in == nil {
@@ -215248,6 +217399,15 @@ func checkArchitectureRepairLandingArchitectureRepairLandingValue(in *Architectu
 	if in != nil {
 		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.LandedCommit, active); err != nil {
 			return generatedJSONChildPath("", "landed_commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ContinuationVersion)) {
+			return generatedJSONChildPath("", "continuation_version", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Branch)) {
+			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
 		}
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
@@ -224594,6 +226754,147 @@ func checkDraftUpdateResultDraftUpdateResultValue(in *DraftUpdateResult, active 
 	return "", nil
 }
 
+// checkDrawingReviewContinuationValue checks text and cycles before conversion.
+func checkDrawingReviewContinuationValue(in *DrawingReviewContinuation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDrawingReviewContinuationDrawingReviewContinuationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDrawingReviewContinuationDrawingReviewContinuationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDrawingReviewContinuationDrawingReviewContinuationValue(in *DrawingReviewContinuation, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ContinuationVersion)) {
+			return generatedJSONChildPath("", "continuation_version", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Branch)) {
+			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkDrawingReviewFeatureRefreshValue checks text and cycles before conversion.
+func checkDrawingReviewFeatureRefreshValue(in *DrawingReviewFeatureRefresh) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDrawingReviewFeatureRefreshDrawingReviewFeatureRefreshValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDrawingReviewFeatureRefreshDrawingReviewFeatureRefreshValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDrawingReviewFeatureRefreshDrawingReviewFeatureRefreshValue(in *DrawingReviewFeatureRefresh, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkBriefActionsBriefNoticeActionValue(in.Notice, active); err != nil {
+			return generatedJSONChildPath("", "notice", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ContinuationVersion)) {
+			return generatedJSONChildPath("", "continuation_version", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Branch)) {
+			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkDrawingReviewPrerequisiteBlockerValue checks text and cycles before conversion.
+func checkDrawingReviewPrerequisiteBlockerValue(in *DrawingReviewPrerequisiteBlocker) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDrawingReviewPrerequisiteBlockerDrawingReviewPrerequisiteBlockerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDrawingReviewPrerequisiteBlockerDrawingReviewPrerequisiteBlockerValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDrawingReviewPrerequisiteBlockerDrawingReviewPrerequisiteBlockerValue(in *DrawingReviewPrerequisiteBlocker, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkDrawingReviewStartingCommitValue checks text and cycles before conversion.
+func checkDrawingReviewStartingCommitValue(in *DrawingReviewStartingCommit) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDrawingReviewStartingCommitDrawingReviewStartingCommitValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDrawingReviewStartingCommitDrawingReviewStartingCommitValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDrawingReviewStartingCommitDrawingReviewStartingCommitValue(in *DrawingReviewStartingCommit, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.StartingCommit, active); err != nil {
+			return generatedJSONChildPath("", "starting_commit", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
 // checkDropAnsweredQuestionValue checks text and cycles before conversion.
 func checkDropAnsweredQuestionValue(in *DropAnsweredQuestion) error {
 	if in == nil {
@@ -227582,6 +229883,72 @@ func checkOpenDecisionValue(in *OpenDecision) error {
 	return nil
 }
 
+// checkOpenDrawingReviewValue checks text and cycles before conversion.
+func checkOpenDrawingReviewValue(in *OpenDrawingReview) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkOpenDrawingReviewOpenDrawingReviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkOpenDrawingReviewOpenDrawingReviewValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkOpenDrawingReviewOpenDrawingReviewValue(in *OpenDrawingReview, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkOpenDrawingReviewCheckoutValue checks text and cycles before conversion.
+func checkOpenDrawingReviewCheckoutValue(in *OpenDrawingReviewCheckout) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkOpenDrawingReviewCheckoutOpenDrawingReviewCheckoutValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkOpenDrawingReviewCheckoutOpenDrawingReviewCheckoutValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkOpenDrawingReviewCheckoutOpenDrawingReviewCheckoutValue(in *OpenDrawingReviewCheckout, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Branch)) {
+			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkOpenViewsResultValue checks text and cycles before conversion.
 func checkOpenViewsResultValue(in *OpenViewsResult) error {
 	if in == nil {
@@ -228220,6 +230587,18 @@ func checkProposalArchitectureProposalArchitectureValue(in *ProposalArchitecture
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
+		if branch1, ok := in.SeparateRepair.AsStartingCheckoutChanged(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewStartingCommitDrawingReviewStartingCommitValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsBlocked(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewPrerequisiteBlockerDrawingReviewPrerequisiteBlockerValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.SeparateRepair.AsAvailable(); ok {
 			_ = branch1
 			if suffix, err := checkProposalArchitectureSeparateArchitectureRepairAvailableValue(branch1, active); err != nil {
@@ -228228,17 +230607,29 @@ func checkProposalArchitectureProposalArchitectureValue(in *ProposalArchitecture
 		}
 		if branch1, ok := in.SeparateRepair.AsWaiting(); ok {
 			_ = branch1
-			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
+			if suffix, err := checkOpenDrawingReviewOpenDrawingReviewValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
 		if branch1, ok := in.SeparateRepair.AsCheckoutChanged(); ok {
 			_ = branch1
-			if suffix, err := checkArchitectureRepairCheckoutArchitectureRepairCheckoutValue(branch1, active); err != nil {
+			if suffix, err := checkOpenDrawingReviewCheckoutOpenDrawingReviewCheckoutValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsMergePending(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
 		if branch1, ok := in.SeparateRepair.AsLandingUnavailable(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsCheckoutRequired(); ok {
 			_ = branch1
 			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
@@ -228250,9 +230641,21 @@ func checkProposalArchitectureProposalArchitectureValue(in *ProposalArchitecture
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
+		if branch1, ok := in.SeparateRepair.AsExternalMerge(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewContinuationDrawingReviewContinuationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsNewCheckout(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewContinuationDrawingReviewContinuationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.SeparateRepair.AsRevisingFeature(); ok {
 			_ = branch1
-			if suffix, err := checkArchitectureRepairLandingArchitectureRepairLandingValue(branch1, active); err != nil {
+			if suffix, err := checkDrawingReviewFeatureRefreshDrawingReviewFeatureRefreshValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
@@ -228273,6 +230676,13 @@ func checkProposalArchitectureSeparateArchitectureRepairAvailableValue(in *Separ
 	if in != nil {
 		if !utf8.ValidString(string(in.RepairChangeID)) {
 			return generatedJSONChildPath("", "repair_change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Prerequisites {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "prerequisites", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
 		}
 	}
 	return "", nil
@@ -238656,6 +241066,18 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, active map[an
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
+		if branch1, ok := in.SeparateRepair.AsStartingCheckoutChanged(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewStartingCommitDrawingReviewStartingCommitValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsBlocked(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewPrerequisiteBlockerDrawingReviewPrerequisiteBlockerValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.SeparateRepair.AsAvailable(); ok {
 			_ = branch1
 			if suffix, err := checkProposalArchitectureSeparateArchitectureRepairAvailableValue(branch1, active); err != nil {
@@ -238664,17 +241086,29 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, active map[an
 		}
 		if branch1, ok := in.SeparateRepair.AsWaiting(); ok {
 			_ = branch1
-			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
+			if suffix, err := checkOpenDrawingReviewOpenDrawingReviewValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
 		if branch1, ok := in.SeparateRepair.AsCheckoutChanged(); ok {
 			_ = branch1
-			if suffix, err := checkArchitectureRepairCheckoutArchitectureRepairCheckoutValue(branch1, active); err != nil {
+			if suffix, err := checkOpenDrawingReviewCheckoutOpenDrawingReviewCheckoutValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsMergePending(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
 		if branch1, ok := in.SeparateRepair.AsLandingUnavailable(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsCheckoutRequired(); ok {
 			_ = branch1
 			if suffix, err := checkArchitectureRepairChangeArchitectureRepairChangeValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
@@ -238686,9 +241120,21 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, active map[an
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}
+		if branch1, ok := in.SeparateRepair.AsExternalMerge(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewContinuationDrawingReviewContinuationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.SeparateRepair.AsNewCheckout(); ok {
+			_ = branch1
+			if suffix, err := checkDrawingReviewContinuationDrawingReviewContinuationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.SeparateRepair.AsRevisingFeature(); ok {
 			_ = branch1
-			if suffix, err := checkArchitectureRepairLandingArchitectureRepairLandingValue(branch1, active); err != nil {
+			if suffix, err := checkDrawingReviewFeatureRefreshDrawingReviewFeatureRefreshValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "separate_repair", false), "value", false) + suffix, err
 			}
 		}

@@ -11983,7 +11983,9 @@ func (c *Client) BuildGetBriefRequest(ctx context.Context, v any) (*http.Request
 // should be restored after having been read.
 // DecodeGetBriefResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -12036,6 +12038,20 @@ func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restor
 				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
 			}
 			return nil, NewGetBriefNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetBriefConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			err = ValidateGetBriefConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
+			}
+			return nil, NewGetBriefConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body GetBriefUnprocessableResponseBody
@@ -12050,6 +12066,20 @@ func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restor
 				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
 			}
 			return nil, NewGetBriefUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetBriefUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			err = ValidateGetBriefUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
+			}
+			return nil, NewGetBriefUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body GetBriefForbiddenResponseBody
@@ -29571,6 +29601,24 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 			u := res.SeparateRepair
 			u.SetNeedsFinishedFlow((*highbay.ArchitectureRepairNeedsFinishedFlow)(obj))
 			res.SeparateRepair = u
+		case "starting_checkout_changed":
+			actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+			var obj *highbay.DrawingReviewStartingCommit
+			if actual != nil {
+				obj = unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit(actual)
+			}
+			u := res.SeparateRepair
+			u.SetStartingCheckoutChanged((*highbay.DrawingReviewStartingCommit)(obj))
+			res.SeparateRepair = u
+		case "blocked":
+			actual, _ := v.SeparateRepair.AsBlocked()
+			var obj *highbay.DrawingReviewPrerequisiteBlocker
+			if actual != nil {
+				obj = unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker(actual)
+			}
+			u := res.SeparateRepair
+			u.SetBlocked((*highbay.DrawingReviewPrerequisiteBlocker)(obj))
+			res.SeparateRepair = u
 		case "available":
 			actual, _ := v.SeparateRepair.AsAvailable()
 			var obj *highbay.SeparateArchitectureRepairAvailable
@@ -29582,21 +29630,30 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 			res.SeparateRepair = u
 		case "waiting":
 			actual, _ := v.SeparateRepair.AsWaiting()
+			var obj *highbay.OpenDrawingReview
+			if actual != nil {
+				obj = unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview(actual)
+			}
+			u := res.SeparateRepair
+			u.SetWaiting((*highbay.OpenDrawingReview)(obj))
+			res.SeparateRepair = u
+		case "checkout_changed":
+			actual, _ := v.SeparateRepair.AsCheckoutChanged()
+			var obj *highbay.OpenDrawingReviewCheckout
+			if actual != nil {
+				obj = unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout(actual)
+			}
+			u := res.SeparateRepair
+			u.SetCheckoutChanged((*highbay.OpenDrawingReviewCheckout)(obj))
+			res.SeparateRepair = u
+		case "merge_pending":
+			actual, _ := v.SeparateRepair.AsMergePending()
 			var obj *highbay.ArchitectureRepairChange
 			if actual != nil {
 				obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
 			}
 			u := res.SeparateRepair
-			u.SetWaiting((*highbay.ArchitectureRepairChange)(obj))
-			res.SeparateRepair = u
-		case "checkout_changed":
-			actual, _ := v.SeparateRepair.AsCheckoutChanged()
-			var obj *highbay.ArchitectureRepairCheckout
-			if actual != nil {
-				obj = unmarshalArchitectureRepairCheckoutResponseBodyToHighbayArchitectureRepairCheckout(actual)
-			}
-			u := res.SeparateRepair
-			u.SetCheckoutChanged((*highbay.ArchitectureRepairCheckout)(obj))
+			u.SetMergePending((*highbay.ArchitectureRepairChange)(obj))
 			res.SeparateRepair = u
 		case "landing_unavailable":
 			actual, _ := v.SeparateRepair.AsLandingUnavailable()
@@ -29607,6 +29664,15 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 			u := res.SeparateRepair
 			u.SetLandingUnavailable((*highbay.ArchitectureRepairChange)(obj))
 			res.SeparateRepair = u
+		case "checkout_required":
+			actual, _ := v.SeparateRepair.AsCheckoutRequired()
+			var obj *highbay.ArchitectureRepairChange
+			if actual != nil {
+				obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+			}
+			u := res.SeparateRepair
+			u.SetCheckoutRequired((*highbay.ArchitectureRepairChange)(obj))
+			res.SeparateRepair = u
 		case "ready_to_continue":
 			actual, _ := v.SeparateRepair.AsReadyToContinue()
 			var obj *highbay.ArchitectureRepairLanding
@@ -29616,14 +29682,32 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 			u := res.SeparateRepair
 			u.SetReadyToContinue((*highbay.ArchitectureRepairLanding)(obj))
 			res.SeparateRepair = u
-		case "revising_feature":
-			actual, _ := v.SeparateRepair.AsRevisingFeature()
-			var obj *highbay.ArchitectureRepairLanding
+		case "external_merge":
+			actual, _ := v.SeparateRepair.AsExternalMerge()
+			var obj *highbay.DrawingReviewContinuation
 			if actual != nil {
-				obj = unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding(actual)
+				obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
 			}
 			u := res.SeparateRepair
-			u.SetRevisingFeature((*highbay.ArchitectureRepairLanding)(obj))
+			u.SetExternalMerge((*highbay.DrawingReviewContinuation)(obj))
+			res.SeparateRepair = u
+		case "new_checkout":
+			actual, _ := v.SeparateRepair.AsNewCheckout()
+			var obj *highbay.DrawingReviewContinuation
+			if actual != nil {
+				obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
+			}
+			u := res.SeparateRepair
+			u.SetNewCheckout((*highbay.DrawingReviewContinuation)(obj))
+			res.SeparateRepair = u
+		case "revising_feature":
+			actual, _ := v.SeparateRepair.AsRevisingFeature()
+			var obj *highbay.DrawingReviewFeatureRefresh
+			if actual != nil {
+				obj = unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh(actual)
+			}
+			u := res.SeparateRepair
+			u.SetRevisingFeature((*highbay.DrawingReviewFeatureRefresh)(obj))
 			res.SeparateRepair = u
 		}
 	}
@@ -29705,12 +29789,64 @@ func unmarshalArchitectureRepairNeedsFinishedFlowResponseBodyToHighbayArchitectu
 	return res
 }
 
+// unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit
+// builds a value of type *highbay.DrawingReviewStartingCommit from a value of
+// type *DrawingReviewStartingCommitResponseBody.
+func unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit(v *DrawingReviewStartingCommitResponseBody) *highbay.DrawingReviewStartingCommit {
+	res := &highbay.DrawingReviewStartingCommit{
+		StartingCommit: highbay.RepositoryCommit(*v.StartingCommit),
+	}
+
+	return res
+}
+
+// unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker
+// builds a value of type *highbay.DrawingReviewPrerequisiteBlocker from a
+// value of type *DrawingReviewPrerequisiteBlockerResponseBody.
+func unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker(v *DrawingReviewPrerequisiteBlockerResponseBody) *highbay.DrawingReviewPrerequisiteBlocker {
+	res := &highbay.DrawingReviewPrerequisiteBlocker{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
 // unmarshalSeparateArchitectureRepairAvailableResponseBodyToHighbaySeparateArchitectureRepairAvailable
 // builds a value of type *highbay.SeparateArchitectureRepairAvailable from a
 // value of type *SeparateArchitectureRepairAvailableResponseBody.
 func unmarshalSeparateArchitectureRepairAvailableResponseBodyToHighbaySeparateArchitectureRepairAvailable(v *SeparateArchitectureRepairAvailableResponseBody) *highbay.SeparateArchitectureRepairAvailable {
 	res := &highbay.SeparateArchitectureRepairAvailable{
 		RepairChangeID: *v.RepairChangeID,
+	}
+	res.Prerequisites = make([]string, len(v.Prerequisites))
+	for i, val := range v.Prerequisites {
+		res.Prerequisites[i] = val
+	}
+
+	return res
+}
+
+// unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview builds a
+// value of type *highbay.OpenDrawingReview from a value of type
+// *OpenDrawingReviewResponseBody.
+func unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview(v *OpenDrawingReviewResponseBody) *highbay.OpenDrawingReview {
+	res := &highbay.OpenDrawingReview{
+		InOpenBuild: *v.InOpenBuild,
+		ChangeID:    *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout
+// builds a value of type *highbay.OpenDrawingReviewCheckout from a value of
+// type *OpenDrawingReviewCheckoutResponseBody.
+func unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout(v *OpenDrawingReviewCheckoutResponseBody) *highbay.OpenDrawingReviewCheckout {
+	res := &highbay.OpenDrawingReviewCheckout{
+		InOpenBuild: *v.InOpenBuild,
+		Branch:      *v.Branch,
+		Commit:      highbay.RepositoryCommit(*v.Commit),
+		ChangeID:    *v.ChangeID,
 	}
 
 	return res
@@ -29727,27 +29863,45 @@ func unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairCha
 	return res
 }
 
-// unmarshalArchitectureRepairCheckoutResponseBodyToHighbayArchitectureRepairCheckout
-// builds a value of type *highbay.ArchitectureRepairCheckout from a value of
-// type *ArchitectureRepairCheckoutResponseBody.
-func unmarshalArchitectureRepairCheckoutResponseBodyToHighbayArchitectureRepairCheckout(v *ArchitectureRepairCheckoutResponseBody) *highbay.ArchitectureRepairCheckout {
-	res := &highbay.ArchitectureRepairCheckout{
-		Branch:   *v.Branch,
-		Commit:   highbay.RepositoryCommit(*v.Commit),
-		Step:     *v.Step,
-		ChangeID: *v.ChangeID,
-	}
-
-	return res
-}
-
 // unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding
 // builds a value of type *highbay.ArchitectureRepairLanding from a value of
 // type *ArchitectureRepairLandingResponseBody.
 func unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding(v *ArchitectureRepairLandingResponseBody) *highbay.ArchitectureRepairLanding {
 	res := &highbay.ArchitectureRepairLanding{
-		LandedCommit: highbay.RepositoryCommit(*v.LandedCommit),
-		ChangeID:     *v.ChangeID,
+		LandedCommit:        highbay.RepositoryCommit(*v.LandedCommit),
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              highbay.RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation
+// builds a value of type *highbay.DrawingReviewContinuation from a value of
+// type *DrawingReviewContinuationResponseBody.
+func unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(v *DrawingReviewContinuationResponseBody) *highbay.DrawingReviewContinuation {
+	res := &highbay.DrawingReviewContinuation{
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              highbay.RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh
+// builds a value of type *highbay.DrawingReviewFeatureRefresh from a value of
+// type *DrawingReviewFeatureRefreshResponseBody.
+func unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh(v *DrawingReviewFeatureRefreshResponseBody) *highbay.DrawingReviewFeatureRefresh {
+	res := &highbay.DrawingReviewFeatureRefresh{
+		Notice:              highbay.BriefNoticeAction(*v.Notice),
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              highbay.RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
 	}
 
 	return res
@@ -35851,6 +36005,24 @@ func unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(v *P
 		u := res.SeparateRepair
 		u.SetNeedsFinishedFlow((*highbay.ArchitectureRepairNeedsFinishedFlow)(obj))
 		res.SeparateRepair = u
+	case "starting_checkout_changed":
+		actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+		var obj *highbay.DrawingReviewStartingCommit
+		if actual != nil {
+			obj = unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit(actual)
+		}
+		u := res.SeparateRepair
+		u.SetStartingCheckoutChanged((*highbay.DrawingReviewStartingCommit)(obj))
+		res.SeparateRepair = u
+	case "blocked":
+		actual, _ := v.SeparateRepair.AsBlocked()
+		var obj *highbay.DrawingReviewPrerequisiteBlocker
+		if actual != nil {
+			obj = unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker(actual)
+		}
+		u := res.SeparateRepair
+		u.SetBlocked((*highbay.DrawingReviewPrerequisiteBlocker)(obj))
+		res.SeparateRepair = u
 	case "available":
 		actual, _ := v.SeparateRepair.AsAvailable()
 		var obj *highbay.SeparateArchitectureRepairAvailable
@@ -35862,21 +36034,30 @@ func unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(v *P
 		res.SeparateRepair = u
 	case "waiting":
 		actual, _ := v.SeparateRepair.AsWaiting()
+		var obj *highbay.OpenDrawingReview
+		if actual != nil {
+			obj = unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview(actual)
+		}
+		u := res.SeparateRepair
+		u.SetWaiting((*highbay.OpenDrawingReview)(obj))
+		res.SeparateRepair = u
+	case "checkout_changed":
+		actual, _ := v.SeparateRepair.AsCheckoutChanged()
+		var obj *highbay.OpenDrawingReviewCheckout
+		if actual != nil {
+			obj = unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout(actual)
+		}
+		u := res.SeparateRepair
+		u.SetCheckoutChanged((*highbay.OpenDrawingReviewCheckout)(obj))
+		res.SeparateRepair = u
+	case "merge_pending":
+		actual, _ := v.SeparateRepair.AsMergePending()
 		var obj *highbay.ArchitectureRepairChange
 		if actual != nil {
 			obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
 		}
 		u := res.SeparateRepair
-		u.SetWaiting((*highbay.ArchitectureRepairChange)(obj))
-		res.SeparateRepair = u
-	case "checkout_changed":
-		actual, _ := v.SeparateRepair.AsCheckoutChanged()
-		var obj *highbay.ArchitectureRepairCheckout
-		if actual != nil {
-			obj = unmarshalArchitectureRepairCheckoutResponseBodyToHighbayArchitectureRepairCheckout(actual)
-		}
-		u := res.SeparateRepair
-		u.SetCheckoutChanged((*highbay.ArchitectureRepairCheckout)(obj))
+		u.SetMergePending((*highbay.ArchitectureRepairChange)(obj))
 		res.SeparateRepair = u
 	case "landing_unavailable":
 		actual, _ := v.SeparateRepair.AsLandingUnavailable()
@@ -35887,6 +36068,15 @@ func unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(v *P
 		u := res.SeparateRepair
 		u.SetLandingUnavailable((*highbay.ArchitectureRepairChange)(obj))
 		res.SeparateRepair = u
+	case "checkout_required":
+		actual, _ := v.SeparateRepair.AsCheckoutRequired()
+		var obj *highbay.ArchitectureRepairChange
+		if actual != nil {
+			obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+		}
+		u := res.SeparateRepair
+		u.SetCheckoutRequired((*highbay.ArchitectureRepairChange)(obj))
+		res.SeparateRepair = u
 	case "ready_to_continue":
 		actual, _ := v.SeparateRepair.AsReadyToContinue()
 		var obj *highbay.ArchitectureRepairLanding
@@ -35896,14 +36086,32 @@ func unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(v *P
 		u := res.SeparateRepair
 		u.SetReadyToContinue((*highbay.ArchitectureRepairLanding)(obj))
 		res.SeparateRepair = u
-	case "revising_feature":
-		actual, _ := v.SeparateRepair.AsRevisingFeature()
-		var obj *highbay.ArchitectureRepairLanding
+	case "external_merge":
+		actual, _ := v.SeparateRepair.AsExternalMerge()
+		var obj *highbay.DrawingReviewContinuation
 		if actual != nil {
-			obj = unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding(actual)
+			obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
 		}
 		u := res.SeparateRepair
-		u.SetRevisingFeature((*highbay.ArchitectureRepairLanding)(obj))
+		u.SetExternalMerge((*highbay.DrawingReviewContinuation)(obj))
+		res.SeparateRepair = u
+	case "new_checkout":
+		actual, _ := v.SeparateRepair.AsNewCheckout()
+		var obj *highbay.DrawingReviewContinuation
+		if actual != nil {
+			obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
+		}
+		u := res.SeparateRepair
+		u.SetNewCheckout((*highbay.DrawingReviewContinuation)(obj))
+		res.SeparateRepair = u
+	case "revising_feature":
+		actual, _ := v.SeparateRepair.AsRevisingFeature()
+		var obj *highbay.DrawingReviewFeatureRefresh
+		if actual != nil {
+			obj = unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh(actual)
+		}
+		u := res.SeparateRepair
+		u.SetRevisingFeature((*highbay.DrawingReviewFeatureRefresh)(obj))
 		res.SeparateRepair = u
 	}
 
