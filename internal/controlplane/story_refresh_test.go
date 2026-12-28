@@ -110,7 +110,7 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	assert.Contains(t, *failed.Diagnostic, design)
 	assert.Contains(t, *failed.Diagnostic, shared)
 	assert.Contains(t, *failed.Diagnostic, storage+" from another service. A design can import another service's design package")
-	assert.Contains(t, *failed.Diagnostic, "constants")
+	assert.Contains(t, *failed.Diagnostic, "shared constants rules.\n")
 	assert.Contains(t, *failed.Diagnostic, "refresh_story")
 	_, err = cp.adoptStoryRefresh(Principal{ID: studioOwner}, *failed.OpID)
 	assert.ErrorContains(t, err, "failed")

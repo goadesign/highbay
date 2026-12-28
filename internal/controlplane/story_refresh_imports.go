@@ -77,7 +77,7 @@ func (c *ControlPlane) checkStoryDesignImports(
 			result.pending = append(result.pending, issue)
 			continue
 		}
-		fmt.Fprintf(&message, "%s %s.\n", issue.File, issue.Message)
+		fmt.Fprintf(&message, "%s %s\n", issue.File, issue.Message)
 	}
 	if message.Len() != 0 {
 		message.WriteString("Correct the file or change the proposed service or generated package ownership.")
