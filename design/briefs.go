@@ -63,9 +63,9 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("outcomes", BriefOutcomes, "The Architect's saved direction, once it has reported what the proposed design should deliver.")
 	Attribute("feedback", BriefFeedback, "Saved corrections and their results when the browser requests correction_details.")
 	Attribute("delivery", BriefDelivery, "Notification state when the owner asked Highbay to start design after a repository baseline.")
-	Attribute("action", BriefAction, "The action the workspace can offer for this request now.")
+	Attribute("actions", BriefActions, "What the owner can do now with this request.")
 	Attribute("scope_recheck", SavedScopeRecheck, "Present only for a request the person saved, or let the Architect only plan, before the project's first merge, read after that merge: the commit and service its start sends now. delivery keeps the earlier choices.")
-	Required("change_id", "brief", "attachments", "submitted_at", "state", "action")
+	Required("change_id", "brief", "attachments", "submitted_at", "state", "actions")
 })
 
 // SavedScopeRecheck tells the owner how a request saved before the project's first merge starts now.
@@ -98,15 +98,24 @@ var ServiceChoiceRequired = Type("ServiceChoiceRequired", func() {
 	Required("main_packages")
 })
 
-// BriefAction tells the workspace which action can advance the saved request.
-var BriefAction = Type("BriefAction", String, func() {
-	Description("The next action the owner can take. Start selects scope for a current commit; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.")
-	Enum("start", "plan", "continue", "retry", "none")
+// BriefActions is what the owner can do now with a saved request.
+var BriefActions = Type("BriefActions", func() {
+	Description("What the owner can do now with a saved request, as its page and its Work row offer it. A request with nothing to offer has start and plan false and notice none.")
+	Attribute("start", Boolean, "True when the owner can start the request: on first use it runs the request's checks and design on the current commit with the chosen scope; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names.")
+	Attribute("plan", Boolean, "True when the owner can let the Architect record the scope and outcomes on the current commit before design starts, whether its tests are still to run, running, failed or passed. False while the owner must retry a failed dependency or service import check, settle a stopped check, run a fresh check or wait for another check, for a request that migrates first, and while a migration holds the project unless the commit's tests failed. Planning runs nothing, and a request already started keeps that start.")
+	Attribute("notice", BriefNoticeAction, "The notice the owner can have Highbay send the Architect now.")
+	Required("start", "plan", "notice")
+})
+
+// BriefNoticeAction is the notice the owner can have Highbay send now.
+var BriefNoticeAction = Type("BriefNoticeAction", String, func() {
+	Description("The notice the owner can have Highbay send the Architect about a saved request. retry sends an unsent or unconfirmed notice. continue sends the notice the request waits for after its checks passed while the checkout was on another commit. none: no notice is owed.")
+	Enum("none", "retry", "continue")
 })
 
 // BriefProgress is how far the person lets Highbay take a request now.
 var BriefProgress = Type("BriefProgress", String, func() {
-	Description("How far the person lets Highbay take the request now. save: keep the words, files and choices; nothing runs and no agent is told until the person plans or starts the request from its page. plan: the latest baseline of this commit and checkout failed its tests; the Architect records the scope and outcomes on this commit now, Highbay runs no check or design for the request, and design waits for the person's start. start: run the request's checks and design on this commit.")
+	Description("How far the person lets Highbay take the request now. save: keep the words, files and choices; nothing runs and no agent is told until the person plans or starts the request from its page. plan: the Architect records the scope and outcomes on this commit now, before design starts and whether its tests are still to run, running, failed or passed; Highbay runs no check or design for the request, records no choice about service imports under review, and design waits for the person's start. start: run the request's checks and design on this commit.")
 	Enum("save", "plan", "start")
 })
 
@@ -120,7 +129,7 @@ var BriefDelivery = Type("BriefDelivery", func() {
 	Attribute("state", String, "Notification progress. Saved means the person saved the request with these choices without planning or starting it: nothing runs and the Architect is not told. Queued waits for the request's checks. Retry means the server could not confirm delivery.", func() {
 		Enum("saved", "queued", "sending", "sent", "retry")
 	})
-	Attribute("planning", Boolean, "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.")
+	Attribute("planning", Boolean, "True when the person allowed only the Architect's planning on this commit: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.")
 	Required("state", "planning")
 })
 
@@ -216,8 +225,8 @@ func briefMethods() {
 			Required("progress")
 		})
 		Result(SubmittedBrief)
-		Error("conflict", ErrorResult, "The observed commit has changed, the submission key already saved different input, or plan was chosen after this commit's tests stopped failing.")
-		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.")
+		Error("conflict", ErrorResult, "The observed commit has changed, the submission key already saved different input, or plan was chosen where this checkout no longer allows it.")
+		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check a selected design client's launch options or save its preference before accepting the brief.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
@@ -230,7 +239,7 @@ func briefMethods() {
 		})
 	})
 	Method("start_saved_repository_brief", func() {
-		Description("Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project's first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request's next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project's first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.")
+		Description("Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project's first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request's next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit where the request's actions offer plan, and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project's first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.")
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
 			Extend(RepositoryScope)
@@ -244,8 +253,8 @@ func briefMethods() {
 		})
 		Result(SubmittedBrief)
 		Error("not_found", ErrorResult, "The owner has no saved brief with this identifier.")
-		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, the request's proposal was drafted on this commit or the project's first change has merged, or plan was chosen after this commit's tests stopped failing.")
-		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request, a strategy was chosen after the project's first merge, or migrate_first was chosen while Go files that no service owns prevent a migration.")
+		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, the request's proposal was drafted on this commit or the project's first change has merged, or plan was chosen where the request's actions no longer offer it.")
+		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request, a strategy was chosen after the project's first merge, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
 			POST("/workspace/adoption/briefs/{change_id}/start")
@@ -306,14 +315,14 @@ func briefMethods() {
 		})
 	})
 	Method("send_brief_to_architect", func() {
-		Description("Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.")
+		Description("Wake the Architect for a change the user already saved, or retry an unconfirmed wake. During repository setup Highbay retries a notice only where the request's actions offer it (actions.notice is retry), always on the request's own commit: a first notice while that commit's checks run or its tests fail, and a plan's notice beside the request's Start, before or after the commit's checks, which sends only the plan's notice and starts nothing. Otherwise the request must match the current passing commit, and a confirmed or active notification for the same scope is reused. An unconfirmed notice the request no longer offers to retry, for example after HEAD moved, is refused and wakes no one; the owner reopens the request and plans or starts it on the current commit.")
 		Payload(func() {
 			Attribute("change_id", String, "Server-issued change identifier.", func() { MinLength(1) })
 			Required("change_id")
 		})
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.")
-		Error("unprocessable", ErrorResult, "The Architect's selected client or permissions prevent starting it. The message explains how to recover.")
+		Error("unprocessable", ErrorResult, "Highbay sent nothing: the repository commit changed, the request no longer offers Retry, the service to design must be chosen, repository setup must finish in Discover first, the bound folder was replaced or removed, the request waits for its migration, or the Architect's selected client or permissions prevent starting it. The message explains how to recover.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/send")
 			Response(StatusNoContent)

@@ -25,7 +25,7 @@ function dependencyNotice(adoption: WorkspaceAdoption, designAfter: boolean): st
   const tested = adoption.baseline?.state === "passed" && adoption.baseline.commit === adoption.repository.commit;
   return !tested ? "Checking dependencies may download Go modules. Highbay then runs your tests and, if needed, your Goa design locally."
     : designAfter ? "Checking dependencies may download Go modules. Highbay then runs your Goa design locally if needed."
-      : "Checking dependencies may download Go modules. No project code runs.";
+      : "Checking dependencies may download Go modules.";
 }
 
 // Start and retry actions say what the click lets Highbay run on the person's

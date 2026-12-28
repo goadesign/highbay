@@ -1851,7 +1851,10 @@ const CHECK_STOP_LABELS = {
 // server ends the download. A Restart pressed from the keyboard leaves the
 // focus on the tests' notice, from which Tab reaches Stop. A Stop that reaches
 // the server after the tests passed is refused with an announcement, leaving
-// the result and the request's single delivery in place.
+// the result and the request's single delivery in place. Then, in a window
+// the size of 1280×820 at 200% zoom, scrolled to where a new request's
+// choices first show whole, each choice and Agents take a press, and Tab
+// shows each choice whole.
 async function runRepositoryCheckStopScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -2246,6 +2249,99 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
     throw new Error("Start designing did not send the saved request to the Architect: " + JSON.stringify(await read()));
   }
   await act("check-delivered");
+
+  // A new request on the passed commit offers Start designing beside Plan
+  // change. In a 640×410 window (1280×820 at 200% zoom), scrolled to where
+  // the request's choices first show whole, each choice takes a press at its
+  // center and edges, and Agents takes a press. A bar across the page's width
+  // is the fold; otherwise the window's bottom edge is. From there, Tab
+  // shows each choice whole and uncovered, with visible focus.
+  await navigate(tab, input.origin + "/views");
+  const field = `document.querySelector('form[data-brief-form] textarea')`;
+  const requestGoal = discoverGoal("Request a change");
+  if ((await until(tab, `Boolean(${field}) || Boolean(${requestGoal})`)).timed_out) {
+    throw new Error("The project page offered no new request: " + JSON.stringify(await read()));
+  }
+  if (!(await evaluate(tab, `Boolean(${field})`))) await activateLogControl(tab, requestGoal);
+  if ((await until(tab, `Boolean(${field})`)).timed_out) {
+    throw new Error("Request a change did not open the form: " + JSON.stringify(await read()));
+  }
+  await evaluate(tab, `${field}.focus(), true`);
+  await tab.dt.send("Input.insertText", { text: CHECK_STOP_LABELS.request }, tab.sessionId);
+  const choices = `Array.from(document.querySelectorAll('form[data-brief-form] .brief-submit button'))
+    .filter((item) => item.getClientRects().length > 0)`;
+  const choice = (label) => `${choices}.find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  const offered = ["Start designing", "Plan change"].map((label) => `${choice(label)}?.disabled === false`).join(" && ");
+  if ((await until(tab, offered)).timed_out) {
+    throw new Error("A new request did not offer Start designing beside Plan change: " + JSON.stringify(
+      await evaluate(tab, `${choices}.map((item) => item.textContent.trim() + (item.disabled ? " (disabled)" : ""))`)));
+  }
+  // reach names the first point of an element that is off screen or under
+  // another element: its center, and with whole the midpoints of its four
+  // edges, 2 px inside, where rounded corners still belong to it.
+  const reach = `((element, whole) => {
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const points = [[x, y]];
+    if (whole) points.push([box.left + 2, y], [box.right - 2, y], [x, box.top + 2], [x, box.bottom - 2]);
+    const miss = points.find(([x, y]) => !(x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) ||
+      !element.contains(document.elementFromPoint(x, y)));
+    if (miss === undefined) return "";
+    const named = document.elementFromPoint(miss[0], miss[1])?.closest("[id], [aria-label]");
+    return Math.round(miss[0]) + "," + Math.round(miss[1]) + " shows " +
+      (named == null ? "nothing named" : named.id ? "#" + named.id : named.getAttribute("aria-label"));
+  })`;
+  await setViewport(tab, 640, 410);
+  await evaluate(tab, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
+  // The element that scrolls the form moves from the top until the bottom of
+  // the choices meets the fold, as a person scrolling down first sees them.
+  const row = await evaluate(tab, `(() => {
+    let scrolling = document.querySelector('form[data-brief-form]').parentElement;
+    while (scrolling !== null && !(scrolling.scrollHeight > scrolling.clientHeight &&
+      /auto|scroll/.test(getComputedStyle(scrolling).overflowY))) scrolling = scrolling.parentElement;
+    scrolling ??= document.scrollingElement;
+    const toggle = document.getElementById('highbay-agents-toggle');
+    // The bar is the fold when it spans the width the page scrolls in, which
+    // a classic scrollbar narrows below the window's.
+    const fold = () => {
+      const bar = toggle?.closest('section')?.getBoundingClientRect();
+      const left = scrolling.getBoundingClientRect().left;
+      return bar !== undefined && bar.left <= left + 1 && bar.right >= left + scrolling.clientWidth - 1
+        ? bar.top : innerHeight;
+    };
+    const bottom = () => Math.max(...${choices}.map((item) => item.getBoundingClientRect().bottom));
+    scrolling.scrollTop = 0;
+    for (let step = 0; step < 3 && bottom() > fold(); step++) scrolling.scrollTop += Math.ceil(bottom() - fold());
+    return {
+      above_fold: bottom() <= fold(),
+      missed: Object.fromEntries(${choices}.map((item) => [item.textContent.trim(), ${reach}(item, true)])
+        .filter(([, miss]) => miss !== "")),
+      agents: toggle === null ? "no Agents toggle" : ${reach}(toggle, false),
+    };
+  })()`);
+  if (!row.above_fold || Object.keys(row.missed).length > 0 || row.agents !== "") {
+    throw new Error("At 640x410, scrolled until the choices first show whole, a choice or Agents missed a press: " +
+      JSON.stringify(row));
+  }
+  await evaluate(tab, `${field}.focus({ preventScroll: true }), true`);
+  const labels = await evaluate(tab, `${choices}.map((item) => item.textContent.trim())`);
+  const tabbed = {};
+  for (const label of labels) {
+    let presses = 0;
+    while (!(await evaluate(tab, `document.activeElement === ${choice(label)}`))) {
+      if (++presses > 20) throw new Error("Tab never reached " + label + " at 640x410");
+      await pressTab();
+    }
+    tabbed[label] = await evaluate(tab, `(() => {
+      const item = document.activeElement;
+      return item.matches(':focus-visible') ? ${reach}(item, true) : "no visible focus";
+    })()`);
+  }
+  if (Object.values(tabbed).some((miss) => miss !== "")) {
+    throw new Error("At 640x410 Tab did not show a choice whole with visible focus: " + JSON.stringify(tabbed));
+  }
+  await setViewport(tab, 1440, 900);
 }
 
 // runMigrationPlanActionScenario opens a saved feature at each viewport and
@@ -2362,7 +2458,7 @@ async function runDesignUpdateScenario(dt, input) {
     && ${getButton}.length === 1`;
   const genericFailure = `document.querySelector("main")?.innerText.includes("This design could not be evaluated.")`;
   const words = "Add an order lookup.";
-  const submit = "document.querySelector('[data-brief-form] button[type=submit]')";
+  const submit = "Array.from(document.querySelectorAll('[data-brief-form] button')).find((b) => b.textContent.trim() === 'Start designing')";
   if ((await until(tab, "Boolean(document.querySelector('textarea[name=brief]'))")).timed_out) {
     throw new Error("Discover did not open the request composer");
   }
@@ -6380,6 +6476,23 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     document.querySelector("main")?.textContent.includes("The Architect hasn’t opened this request")`)).timed_out) {
     throw new Error("The first turn without Highbay tools did not ask for recovery");
   }
+  // workingShelf measures a hidden copy of the collapsed Agents box showing a
+  // working agent's long status, beside the width the page has for it. Below
+  // 1360 px the box is a bar across that width; wider, it floats at 384 px.
+  const workingShelf = `(() => {
+    const shelf = document.querySelector(".workspace-activity-panel");
+    const working = shelf.cloneNode(true);
+    working.dataset.tone = "working";
+    working.style.visibility = "hidden";
+    working.querySelector(".activity-panel-header").removeAttribute("data-compact-action");
+    working.querySelector(".activity-panel-compact-action").closest("button").remove();
+    working.querySelector(".activity-panel-line").textContent =
+      "Architect · Reviewing the pickup questions and recovery choices for the next design revision";
+    shelf.after(working);
+    const width = working.getBoundingClientRect().width;
+    working.remove();
+    return { width, available: document.body.clientWidth };
+  })()`;
   for (const [width, height, textScale] of [[1280, 820, 1], [390, 844, 1], [1280, 820, 1.25]]) {
     await setViewport(tab, width, height, width === 390);
     const shelf = ".workspace-activity-panel";
@@ -6427,27 +6540,19 @@ async function checkFirstManagedTurnRecovery(tab, input) {
       throw new Error(`The shelf lost the named Restart action at ${width}px: ${JSON.stringify(label)}`);
     }
     if (width === 1280 && textScale === 1) {
-      const ordinaryWidth = await evaluate(tab, `(() => {
-        const shelf = document.querySelector(".workspace-activity-panel");
-        const working = shelf.cloneNode(true);
-        working.dataset.tone = "working";
-        working.style.visibility = "hidden";
-        working.querySelector(".activity-panel-header").removeAttribute("data-compact-action");
-        working.querySelector(".activity-panel-compact-action").closest("button").remove();
-        working.querySelector(".activity-panel-line").textContent =
-          "Architect · Reviewing the pickup questions and recovery choices for the next design revision";
-        shelf.after(working);
-        const width = working.getBoundingClientRect().width;
-        working.remove();
-        return width;
-      })()`);
-      if (ordinaryWidth > 385) {
-        throw new Error(`A working agent's long status widened the 384 px shelf to ${ordinaryWidth}px`);
+      const working = await evaluate(tab, workingShelf);
+      if (Math.abs(working.width - working.available) > 1) {
+        throw new Error(`At 1280px a working agent's long status made the Agents bar ${working.width}px wide ` +
+          `in a ${working.available}px page`);
       }
     }
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-shelf");
   await setViewport(tab, 1440, 900);
+  const floating = await evaluate(tab, workingShelf);
+  if (floating.width > 385) {
+    throw new Error(`A working agent's long status widened the 384 px Agents box to ${floating.width}px`);
+  }
   await openTray();
   await captureBriefScreens(tab, input.capture_directory, "first-turn-needs-you", openTray);
   const beforeReload = await evaluate(tab, "performance.timeOrigin");
@@ -7489,7 +7594,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('[aria-label=\"Main package to adopt\"]')?.textContent"));
   }
   const serviceSelected = true;
-  const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
+  const startButton = "Array.from(document.querySelectorAll('[data-brief-form] button')).find((b) => b.textContent.trim() === 'Start designing')";
   const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => /^(Test this commit|Run tests now)$/.test(button.textContent.trim()))";
   const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
   const firstCommit = await evaluate(tab, `document.querySelector('.discover-repository code[title]')?.textContent`);

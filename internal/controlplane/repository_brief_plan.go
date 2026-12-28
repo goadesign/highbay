@@ -1,7 +1,7 @@
 // This file owns the person's Plan change on a repository request: it
-// admits a plan only while the tests of the request's commit fail, saves
-// the planning delivery with its first notice claimed, sends that notice,
-// and refuses a proposal until the person starts design.
+// admits a plan where the request's actions offer it (canPlan), saves the
+// planning delivery with its first notice claimed, sends that notice, and
+// refuses a proposal until the person starts design.
 package controlplane
 
 import (
@@ -13,13 +13,14 @@ import (
 )
 
 // planSavedRepositoryBrief carries out the person's Plan change on a saved
-// request; see canPlan. A request without a delivery, or planned or started
-// on another commit, gets a planning delivery on the current commit. A
-// request started on this commit and still waiting for its first notice keeps
-// its start and gets that notice now. Either way the notice is claimed under
-// the card lock that admits the plan, and the server sends it. A repeated
-// plan, after the notice was claimed for the same scope on this commit,
-// returns the request as it is.
+// request where its actions offer Plan (briefActions). A request without a
+// delivery, or planned or started on another commit, gets a planning delivery
+// on the current commit. A request started on this commit and still waiting
+// for its first notice while the tests fail keeps its start and gets that
+// notice now. Either way the notice is claimed under the card lock that
+// admits the plan, and the server sends it. A repeated plan, after the notice
+// was claimed for the same scope on this commit, returns the request as it
+// is.
 func (c *ControlPlane) planSavedRepositoryBrief(
 	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
 ) (briefRecord, error) {
@@ -56,7 +57,7 @@ func (c *ControlPlane) admitSavedPlan(
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
 	}
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
-	delivery.Strategy = p.Strategy
+	delivery.Strategy, delivery.Planning = p.Strategy, true
 	prior := brief.Delivery
 	if prior != nil && prior.Commit == p.Commit && (prior.State == "sending" || prior.State == "sent") &&
 		reflect.DeepEqual(prior.briefRepositoryScope, delivery.briefRepositoryScope) {
@@ -67,19 +68,19 @@ func (c *ControlPlane) admitSavedPlan(
 	if err != nil {
 		return briefRecord{}, false, err
 	}
-	adoption := reading.adoption
+	plan := c.briefActions(brief, reading, nil).Plan
 	if prior != nil && !prior.Planning && prior.Commit == p.Commit {
 		// A start on this commit stays authorized; only its first notice is sent early.
 		if !reflect.DeepEqual(prior.briefRepositoryScope, delivery.briefRepositoryScope) {
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
 		}
-		if !brief.canPlan(adoption) {
+		if !plan {
 			return briefRecord{}, false, planChanged()
 		}
 		prior.State, prior.Resume = "sending", "checking"
 		return brief, true, c.cards.replaceBriefManifest(brief)
 	}
-	if err := admitPlan(brief, adoption, delivery); err != nil {
+	if err := admitPlan(plan, delivery); err != nil {
 		return briefRecord{}, false, err
 	}
 	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
@@ -97,16 +98,16 @@ func (c *ControlPlane) admitSavedPlan(
 	return brief, true, c.cards.replaceBriefManifest(brief)
 }
 
-// admitPlan makes delivery, admitted for the inspected commit adoption
-// describes, the request's planning delivery while the person's plan still
-// holds there (see canPlan): the notice is claimed, and no design target is
-// authorized. A plan that no longer holds is refused so the browser keeps the
-// draft and shows the current choices.
-func admitPlan(brief briefRecord, adoption *genhighbay.WorkspaceAdoption, delivery *briefDelivery) error {
+// admitPlan makes delivery, admitted for the inspected commit, the request's
+// planning delivery when plan reports that the request's actions offer Plan
+// there (briefActions, or canPlan for a new request): the notice is claimed,
+// and no design target is authorized. A plan that no longer holds is refused
+// so the browser keeps the draft and shows the current choices.
+func admitPlan(plan bool, delivery *briefDelivery) error {
 	if delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {
 		return genhighbay.MakeUnprocessable(errors.New("a request that migrates first starts once the tests pass; save it or start it"))
 	}
-	if !brief.canPlan(adoption) {
+	if !plan {
 		return planChanged()
 	}
 	delivery.Planning, delivery.State, delivery.DesignTarget = true, "sending", nil

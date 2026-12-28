@@ -21,8 +21,8 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 	Attribute("review_recovery", ReviewRecovery, "How to recover the incomplete review for the exact proposal at request_revision.")
 	Attribute("deferral", ProposalDeferral, "Work status for this exact proposal when the owner keeps it for later.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
-	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
-	Required("change_id", "summary", "state")
+	Attribute("actions", BriefActions, "What the owner can do now with this change from Work: for a saved request, what its page offers; for a proposal in first use, only the start its request's page also offers.")
+	Required("change_id", "summary", "state", "actions")
 })
 
 // ProposalDeferral describes a proposal the owner kept for later.

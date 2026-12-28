@@ -1,7 +1,7 @@
-/* The Agents box floats at the bottom right while the panel is closed; its
-   open details are an Agents tab. With nothing unfinished to show it is a
-   quiet "Agents" toggle no wider than its words, its dot still pulsing while
-   agents work. */
+/* The Agents box floats at the bottom right on wide windows while the panel is
+   closed, and sits in the full-width bottom shelf below the right-dock width.
+   With nothing unfinished to show it is a quiet "Agents" toggle, its dot still
+   pulsing while agents work. */
 .workspace-activity-panel {
   position: fixed;
   z-index: 28;
@@ -31,8 +31,8 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
 }
 
 #highbay-workspace-view > main {
-  /* Keep the last stage content clear of the box. */
-  margin-block-end: var(--workspace-activity-h);
+  /* Keep the last stage content clear of the floating box and its bottom inset. */
+  margin-block-end: calc(var(--workspace-activity-h) + var(--s6));
 }
 
 #highbay-workspace-view [data-proposal-arrival] {
@@ -594,7 +594,7 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
   }
 }
 
-@media (min-width: 601px) {
+@media (min-width: 1360px) {
   @starting-style {
     .workspace-activity-panel {
       transform: translateY(var(--motion-y-md));
@@ -656,6 +656,32 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
   .activity-panel-question .activity-panel-reply-row > .ui-textarea { flex-basis: 100%; }
 }
 
+/* Below the right-dock width, the collapsed Agents bar sits in the same
+   full-width bottom lane the open Agents panel uses (dock.css), in flow below
+   main so it never floats over stage controls. */
+@media (width < 1360px) {
+  .workspace-activity-panel,
+  .workspace-activity-panel[data-quiet] {
+    position: sticky;
+    flex: none;
+    inset-inline: auto;
+    inset-block-end: 0;
+    inline-size: auto;
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: 0;
+    box-shadow: var(--shadow-dock);
+  }
+
+  #highbay-workspace-view > main { margin-block-end: 0; }
+}
+
+@media (min-width: 601px) and (width < 1360px) {
+  .activity-panel-header {
+    padding-inline: max(var(--s6), calc((100% - var(--channel-column-w)) / 2));
+  }
+}
+
 @media (max-width: 600px) {
   body:has(#highbay-workspace-view > .workspace-activity-panel) {
     --workspace-activity-h: 64px;
@@ -663,13 +689,8 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
 
   .workspace-activity-panel,
   .workspace-activity-panel[data-quiet] {
-    position: sticky;
-    inset-inline: 0;
-    inset-block-end: 0;
-    inline-size: auto;
-    border-inline: 0;
-    border-block-end: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
+    box-shadow: var(--shadow-lg);
   }
 
   .activity-panel-header {
@@ -695,8 +716,6 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-
-  #highbay-workspace-view > main { margin-block-end: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

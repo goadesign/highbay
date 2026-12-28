@@ -473,7 +473,7 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 	assert.Equal(t, []*genhighbay.MergedChange{landed}, result.Merged)
 	assert.Equal(t, []*genhighbay.WorkspaceChange{{
 		ChangeID: proposal.ChangeID, Summary: proposal.Summary, State: "proposal",
-		RequestRevision: new(proposal.RequestRevision),
+		RequestRevision: new(proposal.RequestRevision), Actions: &genhighbay.BriefActions{Notice: "none"},
 	}}, result.Designing)
 }
 
@@ -689,12 +689,14 @@ func TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning(t *testing.T) {
 			Summary:         primaryProposed.Summary,
 			State:           "proposal",
 			RequestRevision: new(primaryProposed.RequestRevision),
+			Actions:         &genhighbay.BriefActions{Notice: "none"},
 		},
 		{
 			ChangeID:        secondaryProposed.ChangeID,
 			Summary:         secondaryProposed.Summary,
 			State:           "proposal",
 			RequestRevision: new(secondaryProposed.RequestRevision),
+			Actions:         &genhighbay.BriefActions{Notice: "none"},
 		},
 	}, result.Designing)
 }

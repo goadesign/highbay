@@ -19,8 +19,8 @@ const cardKeepsImports = "A request with a proposal or agreement can only keep t
 // admitCardStart admits the person's Start of brief, a request that already
 // has a Change Card, proposed or agreed, only when cardStarts allows it: in
 // first use and outside a migration. setFirstUseScope then refuses the Start,
-// with the step the checks need, unless briefNextAction offers it, so a
-// Start is admitted exactly when cardStartAction offers it. The Start takes
+// with the step the checks need, unless briefActions offers it, so a
+// Start is admitted exactly when cardOffersStart offers it. The Start takes
 // the first-use admission on this checkout and authorizes the request's next
 // draft here; the card keeps its revision. The caller holds the workspace
 // read lock and the card lock.
@@ -45,22 +45,19 @@ func (c *ControlPlane) admitCardStart(ctx context.Context, brief briefRecord) er
 	return nil
 }
 
-// cardStartAction is the one next action of brief, a request that already
-// has a Change Card, proposed or agreed. A card closes the request's other
-// actions, so it is "start" when the person's Start applies to the card
-// (cardStarts) and the checks on the checkout in reading offer a Start
-// (briefNextAction), and "none" otherwise. GetWorkspace shows it on a
-// proposal's Work row, briefResponse on the request's page, and the Start
-// is admitted by the same two checks (admitCardStart).
-func (c *ControlPlane) cardStartAction(brief briefRecord, reading adoptionReading) genhighbay.BriefAction {
-	if c.cardStarts(brief, reading) && c.briefNextAction(brief, reading, nil) == "start" {
-		return "start"
-	}
-	return "none"
+// cardOffersStart reports whether the person can start brief, a request that
+// already has a Change Card, proposed or agreed. A card closes the request's
+// other actions, so it offers only a Start, when the person's Start applies to
+// the card (cardStarts) and the checks on the checkout in reading offer a
+// Start (briefActions). GetWorkspace shows it on a proposal's Work row,
+// briefResponse on the request's page, and the Start is admitted by the same
+// two checks (admitCardStart).
+func (c *ControlPlane) cardOffersStart(brief briefRecord, reading adoptionReading) bool {
+	return c.cardStarts(brief, reading) && c.briefActions(brief, reading, nil).Start
 }
 
 // cardStarts reports whether the person's Start can apply to brief, a request
-// with a Change Card: in first use and outside a migration. briefNextAction
+// with a Change Card: in first use and outside a migration. briefActions
 // then decides whether the checks on the checkout offer a Start: one that
 // covers a checkout the card was drafted before (requireOwnStart), or, on a
 // checkout the request's Start already covers, the retry of a check or the

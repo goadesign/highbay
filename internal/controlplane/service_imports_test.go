@@ -166,7 +166,7 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, rerun.OpID, approved.Delivery.ImportCheck)
 	assert.Equal(t, &target, approved.Delivery.DesignTarget)
-	assert.Equal(t, genhighbay.BriefAction("none"), continued.Action)
+	assert.Equal(t, "none", offeredActions(continued.Actions))
 	_, err = cp.StartSavedRepositoryBrief(user, choose)
 	require.NoError(t, err, "replaying the same accepted decision is safe")
 	cp.work.wait(checkWork)

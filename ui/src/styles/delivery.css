@@ -1,8 +1,12 @@
 /* Request composer, Build notices/findings, and Agreed build rail. */
 
 /* Request Composer */
+[data-brief-form] {
+  container: brief-form / inline-size;
+}
+
 [data-brief-form] > h1 {
-  margin-block-end: var(--s4);
+  margin-block-end: clamp(var(--s2), 2dvh, var(--s4));
 }
 
 .brief-field {
@@ -21,9 +25,9 @@
   display: block;
   width: 100%;
   field-sizing: content;
-  min-height: 128px;
+  min-height: clamp(72px, 15.7dvh, 128px);
   max-height: 45dvh;
-  padding: var(--s4);
+  padding: clamp(10px, 2dvh, var(--s4)) var(--s4);
   border: 0;
   box-shadow: none;
   resize: none;
@@ -38,20 +42,78 @@
 }
 
 /* Save gives up its emphasis while a check card offers the commit's next
-   step, so the row keeps a primary button's height. */
+   step, so the row keeps a primary button's height. On narrow or zoomed forms
+   Attach files always owns row 1 and the submit actions own row 2, so mounting
+   Start designing beside Plan change never wraps or shifts Plan change. */
 .brief-submit {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--s2);
   min-block-size: var(--primary-control-block-size);
   margin-block-start: var(--s2);
 }
+
+.brief-submit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  min-block-size: var(--primary-control-block-size);
+}
+
+/* Keep submit-bar actions at one uniform height, padding, and type scale
+   across primary and secondary emphasis so a live transition (such as
+   Plan change shifting from primary to secondary as Start designing mounts
+   beside it) never changes button size or pointer target position. */
+.brief-submit-actions > .ui-button {
+  min-block-size: var(--primary-control-block-size);
+  padding-inline: 20px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+@container brief-form (max-width: 520px) {
+  .brief-submit {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .brief-submit > .ui-button {
+    align-self: flex-start;
+  }
+
+  .brief-submit-actions {
+    inline-size: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .brief-submit-note {
   margin: var(--s2) 0 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+.brief-shortcut-cue {
+  color: var(--text);
+}
+
+.brief-plan-under-review {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  inline-size: 100%;
+  margin-block-start: var(--s3);
+  padding-block-start: var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+.brief-plan-under-review > .brief-submit-note {
+  margin: 0;
 }
 
 .brief-files {
@@ -101,6 +163,10 @@
   background: var(--surface);
   box-shadow: var(--shadow-card);
   color: var(--muted);
+}
+
+.brief-delivery .workspace-actions > .ui-button:not([data-variant="ghost"]) {
+  min-block-size: var(--primary-control-block-size);
 }
 
 .brief-delivery .ui-button[data-primary-action="true"][aria-disabled="true"]:not([aria-busy="true"]) {

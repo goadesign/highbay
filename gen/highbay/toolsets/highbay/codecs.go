@@ -2651,7 +2651,7 @@ var addressBriefCorrectionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Description: "Draft nothing for this saved request yet: design waits for the person's Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request's scope and outcomes (plan_request); it does not end this wait.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -8580,7 +8580,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Description: "Draft nothing for this saved request yet: design waits for the person's Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request's scope and outcomes (plan_request); it does not end this wait.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -10817,7 +10817,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Description: "Draft nothing for this saved request yet: design waits for the person's Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request's scope and outcomes (plan_request); it does not end this wait.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -20567,7 +20567,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Description: "Draft nothing for this saved request yet: design waits for the person's Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request's scope and outcomes (plan_request); it does not end this wait.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -42910,7 +42910,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("planning")},
 		JSONType:    "boolean",
-		Description: "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
+		Description: "True when the person allowed only the Architect's planning on this commit: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("strategy")},
@@ -48887,7 +48887,7 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.",
+		Description: "Draft nothing for this saved request yet: design waits for the person's Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request's scope and outcomes (plan_request); it does not end this wait.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -87829,7 +87829,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		case "planning":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the person allowed only the Architect's planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
+				typed[key], "True when the person allowed only the Architect's planning on this commit: Highbay runs no check or design for the request, and design waits for the person's start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.",
 			); err != nil {
 				return err
 			}

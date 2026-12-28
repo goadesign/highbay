@@ -1,6 +1,6 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
+  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefActions, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
   RunningRepositoryCheck, ServiceImportReview, StartRepositoryBriefRequestBody, StartSavedRepositoryBriefRequestBody, TestRepair, WorkspaceAdoption,
   WorkspaceChange, WorkspaceOverview,
 } from "../types";
@@ -56,6 +56,14 @@ export function currentServiceImports(adoption: WorkspaceAdoption | undefined): 
   if (adoption?.baseline?.state !== "passed" || adoption.baseline.commit !== adoption.repository.commit ||
     adoption.service_imports === undefined) return undefined;
   return { baseline: adoption.baseline, findings: adoption.service_imports };
+}
+
+// boundaryReviewKey names one service import review by its checked commit
+// and check. Discover ties a goal chosen during a review to it, and the
+// request form ties a pressed choice to it, so a new commit or a new check
+// on the same commit is never taken for the review the person saw.
+export function boundaryReviewKey(review: BoundaryReview): string {
+  return `${review.baseline.commit}:${review.baseline.op_id}`;
 }
 
 export interface BaselineSummary {
@@ -920,6 +928,18 @@ export function baselineSummary(
         stale: false,
       };
   }
+}
+
+// hasMissedPlanNotice reports that a planning-only request's Architect notice
+// was not confirmed on the checked-out commit, so recovery leads over Start
+// on both the Work row and the saved request page.
+export function hasMissedPlanNotice(
+  delivery: BriefDelivery | undefined,
+  actions: BriefActions,
+  currentCommit?: string,
+): boolean {
+  if (delivery?.planning !== true || delivery.state !== "retry" || actions.notice !== "retry") return false;
+  return currentCommit === undefined || delivery.commit === currentCommit;
 }
 
 export { deliveryRowLabel } from "./adoption-rows";

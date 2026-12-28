@@ -61,7 +61,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 	owner, key := c.team.Owner, strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(owner, "browser", key, 0)
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
-	delivery.Strategy = p.Strategy
+	delivery.Strategy, delivery.Planning = p.Strategy, p.Progress == "plan"
 	scope := delivery.briefRepositoryScope
 	original := &briefSubmissionScope{Scope: &scope, Progress: p.Progress}
 	submission := &genhighbay.SubmitBriefPayload{
@@ -108,7 +108,12 @@ func (c *ControlPlane) acceptRepositoryBrief(
 			// The choices stay in the original submission; nothing is authorized.
 			return nil, nil
 		case "plan":
-			return delivery, admitPlan(briefRecord{OriginalSubmission: original}, adoption, delivery)
+			// A new request has no notice or migration of its own to hold it.
+			active, err := c.loadActiveMigration()
+			if err != nil {
+				return nil, err
+			}
+			return delivery, admitPlan(c.canPlan(briefRecord{OriginalSubmission: original}, adoption, active), delivery)
 		}
 		return delivery, nil
 	}, claim)
@@ -275,7 +280,7 @@ func (c *ControlPlane) setFirstUseScope(
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New(cardKeepsImports))
 		}
 		adoption := reading.adoption
-		if c.briefNextAction(brief, reading, nil) != "start" {
+		if !c.briefActions(brief, reading, nil).Start {
 			if checkoutSetupStep(adoption) == "fix_tests" {
 				return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("fix the baseline tests before starting this saved request"))
 			}
@@ -326,9 +331,16 @@ func (c *ControlPlane) setFirstUseScope(
 			// The Architect holds the saved request. When its new scope is
 			// ready, the Architect needs to read it again on that checkout.
 			delivery.State, delivery.Resume = "sent", "owed"
-		} else if prior != nil && prior.Planning && prior.Commit == delivery.Commit {
-			// The Architect was told about the plan; the start only adds design.
-			delivery.State, delivery.Resume = prior.State, prior.Resume
+		} else if prior != nil && prior.Planning && prior.Commit == delivery.Commit &&
+			delivery.Migration == nil {
+			// The Architect was told about the plan and reads this start when it
+			// opens the request, so the start owes it no notice. The start's
+			// checks still owe a result ("checking"), which lets the step for
+			// queued requests run them: a plain Go module has no design check
+			// that would. A start that migrates first keeps its queued notice,
+			// as without a plan: the plan's notice named this request, not its
+			// migration.
+			delivery.State, delivery.Resume = "sent", "checking"
 		}
 		if prior != nil && prior.Planning && prior.Commit == delivery.Commit && brief.firstNoticeUnconfirmed() {
 			// Nothing else tells the Architect about a plan whose notice Highbay
@@ -475,7 +487,7 @@ func (c *ControlPlane) admitRepositoryBrief(
 // accepting a new request now. A failed or held baseline still permits saving its
 // words and scope, and waiting for another check permits it where the
 // checkout's own step does. Starting an existing request also
-// requires briefNextAction.
+// requires the Start its actions offer (briefActions).
 func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
 	switch adoption.NextAction {
 	case "run_baseline":
@@ -533,7 +545,7 @@ func requireBriefAdoption(brief briefRecord, adoption *genhighbay.WorkspaceAdopt
 	}
 	switch outcome.Action.Kind() {
 	case genhighbay.BriefNextActionKindRestartForCurrentCommit:
-		return genhighbay.MakeUnprocessable(errors.New("the repository commit changed; reopen this request in Discover and start design for the new commit"))
+		return genhighbay.MakeUnprocessable(errors.New("The repository commit changed. The project owner can reopen this request in Discover and choose how to continue on the new commit."))
 	case genhighbay.BriefNextActionKindChooseService:
 		return repositoryServiceRequired()
 	case genhighbay.BriefNextActionKindWorkspace:

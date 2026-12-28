@@ -12181,7 +12181,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "1990-08-12T23:23:18Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -12376,7 +12379,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "1972-08-09T15:24:38Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -13224,7 +13230,7 @@ paths:
             tags:
                 - highbay
             summary: send_brief_to_architect highbay
-            description: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.
+            description: 'Wake the Architect for a change the user already saved, or retry an unconfirmed wake. During repository setup Highbay retries a notice only where the request''s actions offer it (actions.notice is retry), always on the request''s own commit: a first notice while that commit''s checks run or its tests fail, and a plan''s notice beside the request''s Start, before or after the commit''s checks, which sends only the plan''s notice and starts nothing. Otherwise the request must match the current passing commit, and a confirmed or active notification for the same scope is reused. An unconfirmed notice the request no longer offers to retry, for example after HEAD moved, is refused and wakes no one; the owner reopens the request and plans or starts it on the current commit.'
             operationId: highbay#send_brief_to_architect
             parameters:
                 - name: change_id
@@ -13267,7 +13273,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
+                    description: 'unprocessable: Highbay sent nothing: the repository commit changed, the request no longer offers Retry, the service to design must be chosen, repository setup must finish in Discover first, the bound folder was replaced or removed, the request waits for its migration, or the Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28739,7 +28745,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "1998-06-26T16:37:37Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -28861,7 +28870,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The observed commit has changed, the submission key already saved different input, or plan was chosen after this commit''s tests stopped failing.'
+                    description: 'conflict: The observed commit has changed, the submission key already saved different input, or plan was chosen where this checkout no longer allows it.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28874,7 +28883,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.'
+                    description: 'unprocessable: The repository or a supplied agent choice is not ready to begin design, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28917,7 +28926,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: 'Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project''s first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request''s next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner''s file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project''s first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.'
+            description: 'Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit until the project''s first merge, including for a request whose proposal was drafted on an earlier commit: that Start authorizes the request''s next draft on this commit and keeps its proposal. Plan tells the Architect to record the scope and outcomes on the current commit where the request''s actions offer plan, and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner''s file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration. After the project''s first merge, a request saved or planned before it starts with the commit and service its scope_recheck names and no strategy; Highbay runs no repository check and notifies the Architect.'
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -28954,7 +28963,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SubmittedBrief'
                             example:
-                                action: start
+                                actions:
+                                    notice: continue
+                                    plan: true
+                                    start: false
                                 architect_read_at: "2002-09-20T17:38:19Z"
                                 attachments:
                                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -29089,7 +29101,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, the request''s proposal was drafted on this commit or the project''s first change has merged, or plan was chosen after this commit''s tests stopped failing.'
+                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, the request''s proposal was drafted on this commit or the project''s first change has merged, or plan was chosen where the request''s actions no longer offer it.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -29102,7 +29114,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The repository or its service selection cannot be used for this request, a strategy was chosen after the project''s first merge, or migrate_first was chosen while Go files that no service owns prevent a migration.'
+                    description: 'unprocessable: The repository or its service selection cannot be used for this request, a strategy was chosen after the project''s first merge, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -33566,7 +33578,10 @@ paths:
                                     layout_version: Magnam qui libero.
                                     verified: true
                                 designing:
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -33591,7 +33606,10 @@ paths:
                                             kind: reconnect
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
-                                    - action: start
+                                    - actions:
+                                        notice: continue
+                                        plan: true
+                                        start: false
                                       change_id: Amet vitae.
                                       deferral:
                                         agreement_ready: true
@@ -38183,16 +38201,28 @@ components:
             required:
                 - branch
                 - head_commit
-        BriefAction:
-            type: string
-            description: The next action the owner can take. Start selects scope for a current commit; after the project's first merge it sends a request saved or planned before then, with the choices scope_recheck names. Plan lets the Architect record the scope and outcomes on the current commit while its tests fail; it runs nothing, and a request already started keeps that start. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.
-            example: start
-            enum:
+        BriefActions:
+            type: object
+            properties:
+                notice:
+                    $ref: '#/components/schemas/BriefNoticeAction'
+                plan:
+                    type: boolean
+                    description: True when the owner can let the Architect record the scope and outcomes on the current commit before design starts, whether its tests are still to run, running, failed or passed. False while the owner must retry a failed dependency or service import check, settle a stopped check, run a fresh check or wait for another check, for a request that migrates first, and while a migration holds the project unless the commit's tests failed. Planning runs nothing, and a request already started keeps that start.
+                    example: true
+                start:
+                    type: boolean
+                    description: 'True when the owner can start the request: on first use it runs the request''s checks and design on the current commit with the chosen scope; after the project''s first merge it sends a request saved or planned before then, with the choices scope_recheck names.'
+                    example: false
+            description: What the owner can do now with a saved request, as its page and its Work row offer it. A request with nothing to offer has start and plan false and notice none.
+            example:
+                notice: continue
+                plan: true
+                start: false
+            required:
                 - start
                 - plan
-                - continue
-                - retry
-                - none
+                - notice
         BriefAttachmentInfo:
             type: object
             properties:
@@ -38480,7 +38510,7 @@ components:
                     minimum: 1
                 planning:
                     type: boolean
-                    description: 'True when the person allowed only the Architect''s planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person''s start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.'
+                    description: 'True when the person allowed only the Architect''s planning on this commit: Highbay runs no check or design for the request, and design waits for the person''s start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.'
                     example: true
                 service:
                     type: object
@@ -38934,6 +38964,14 @@ components:
             required:
                 - actor
                 - action
+        BriefNoticeAction:
+            type: string
+            description: 'The notice the owner can have Highbay send the Architect about a saved request. retry sends an unsent or unconfirmed notice. continue sends the notice the request waits for after its checks passed while the checkout was on another commit. none: no notice is owed.'
+            example: continue
+            enum:
+                - none
+                - retry
+                - continue
         BriefOutcomeNumber:
             type: object
             properties:
@@ -38991,7 +39029,7 @@ components:
                 - direction
         BriefProgress:
             type: string
-            description: 'How far the person lets Highbay take the request now. save: keep the words, files and choices; nothing runs and no agent is told until the person plans or starts the request from its page. plan: the latest baseline of this commit and checkout failed its tests; the Architect records the scope and outcomes on this commit now, Highbay runs no check or design for the request, and design waits for the person''s start. start: run the request''s checks and design on this commit.'
+            description: 'How far the person lets Highbay take the request now. save: keep the words, files and choices; nothing runs and no agent is told until the person plans or starts the request from its page. plan: the Architect records the scope and outcomes on this commit now, before design starts and whether its tests are still to run, running, failed or passed; Highbay runs no check or design for the request, records no choice about service imports under review, and design waits for the person''s start. start: run the request''s checks and design on this commit.'
             example: save
             enum:
                 - save
@@ -60841,7 +60879,7 @@ components:
                 - commit
         StartRequest:
             type: object
-            description: The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.
+            description: 'Draft nothing for this saved request yet: design waits for the person''s Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request''s scope and outcomes (plan_request); it does not end this wait.'
             example: {}
         StartSavedRepositoryBriefRequestBody:
             type: object
@@ -75083,8 +75121,8 @@ components:
         SubmittedBrief:
             type: object
             properties:
-                action:
-                    $ref: '#/components/schemas/BriefAction'
+                actions:
+                    $ref: '#/components/schemas/BriefActions'
                 architect_read_at:
                     type: string
                     description: When the Architect first opened the brief at its current scope. Absent until that read succeeds.
@@ -75133,7 +75171,10 @@ components:
                     format: date-time
             description: The saved words and file metadata the workspace shows when a person reopens a brief.
             example:
-                action: start
+                actions:
+                    notice: continue
+                    plan: true
+                    start: false
                 architect_read_at: "1990-08-12T23:23:18Z"
                 attachments:
                     - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -75247,7 +75288,7 @@ components:
                 - attachments
                 - submitted_at
                 - state
-                - action
+                - actions
         TeamConversation:
             type: object
             properties:
@@ -86686,8 +86727,8 @@ components:
         WorkspaceChange:
             type: object
             properties:
-                action:
-                    $ref: '#/components/schemas/BriefAction'
+                actions:
+                    $ref: '#/components/schemas/BriefActions'
                 change_id:
                     type: string
                     description: Server-issued identifier used to open the brief or evaluated Change Card.
@@ -86710,7 +86751,10 @@ components:
                     example: Nesciunt odit rerum molestias quos temporibus.
             description: One saved change as seen from the project workspace.
             example:
-                action: start
+                actions:
+                    notice: continue
+                    plan: true
+                    start: false
                 change_id: Amet vitae.
                 deferral:
                     agreement_ready: true
@@ -86739,6 +86783,7 @@ components:
                 - change_id
                 - summary
                 - state
+                - actions
         WorkspaceDesignUpdate:
             type: object
             properties:
@@ -87146,7 +87191,10 @@ components:
                         $ref: '#/components/schemas/WorkspaceChange'
                     description: Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.
                     example:
-                        - action: start
+                        - actions:
+                            notice: continue
+                            plan: true
+                            start: false
                           change_id: Amet vitae.
                           deferral:
                             agreement_ready: true
@@ -87171,7 +87219,10 @@ components:
                                 kind: reconnect
                           state: proposal
                           summary: Nesciunt odit rerum molestias quos temporibus.
-                        - action: start
+                        - actions:
+                            notice: continue
+                            plan: true
+                            start: false
                           change_id: Amet vitae.
                           deferral:
                             agreement_ready: true
@@ -87581,7 +87632,10 @@ components:
                     layout_version: Magnam qui libero.
                     verified: true
                 designing:
-                    - action: start
+                    - actions:
+                        notice: continue
+                        plan: true
+                        start: false
                       change_id: Amet vitae.
                       deferral:
                         agreement_ready: true
@@ -87606,7 +87660,10 @@ components:
                             kind: reconnect
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
-                    - action: start
+                    - actions:
+                        notice: continue
+                        plan: true
+                        start: false
                       change_id: Amet vitae.
                       deferral:
                         agreement_ready: true

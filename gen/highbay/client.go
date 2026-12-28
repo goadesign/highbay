@@ -1534,8 +1534,8 @@ func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *S
 // StartRepositoryBrief calls the "start_repository_brief" endpoint of the
 // "highbay" service.
 // StartRepositoryBrief may return the following errors:
-//   - "conflict" (type *goa.ServiceError): The observed commit has changed, the submission key already saved different input, or plan was chosen after this commit's tests stopped failing.
-//   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.
+//   - "conflict" (type *goa.ServiceError): The observed commit has changed, the submission key already saved different input, or plan was chosen where this checkout no longer allows it.
+//   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -1553,8 +1553,8 @@ func (c *Client) StartRepositoryBrief(ctx context.Context, p *StartRepositoryBri
 // of the "highbay" service.
 // StartSavedRepositoryBrief may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The owner has no saved brief with this identifier.
-//   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, the request's proposal was drafted on this commit or the project's first change has merged, or plan was chosen after this commit's tests stopped failing.
-//   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request, a strategy was chosen after the project's first merge, or migrate_first was chosen while Go files that no service owns prevent a migration.
+//   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, the request's proposal was drafted on this commit or the project's first change has merged, or plan was chosen where the request's actions no longer offer it.
+//   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request, a strategy was chosen after the project's first merge, migrate_first was chosen while Go files that no service owns prevent a migration, or plan was chosen with migrate_first or, during the review of service imports, with a strategy or import_check_op_id.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1615,7 +1615,7 @@ func (c *Client) ReadSubmittedBrief(ctx context.Context, p *ReadSubmittedBriefPa
 // SendBriefToArchitect may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.
-//   - "unprocessable" (type *goa.ServiceError): The Architect's selected client or permissions prevent starting it. The message explains how to recover.
+//   - "unprocessable" (type *goa.ServiceError): Highbay sent nothing: the repository commit changed, the request no longer offers Retry, the service to design must be chosen, repository setup must finish in Discover first, the bound folder was replaced or removed, the request waits for its migration, or the Architect's selected client or permissions prevent starting it. The message explains how to recover.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SendBriefToArchitect(ctx context.Context, p *SendBriefToArchitectPayload) (err error) {

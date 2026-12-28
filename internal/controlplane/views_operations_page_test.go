@@ -265,9 +265,10 @@ reopened.close();
 page.close();
 `)
 
-	// A saved request in an existing Go repository shows a commit test and the
-	// Project channel on one page. After the build changes, both stay visibly
-	// unavailable, send nothing and keep the draft, while the request still opens.
+	// A saved request in an existing Go repository shows its Start and Plan
+	// actions, a commit test and the Project channel on one page. After the build
+	// changes, all stay visibly unavailable, send nothing and keep the draft,
+	// while the request still opens.
 	repo := realTempDir(t)
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
@@ -301,6 +302,9 @@ page.close();
 const page = await openPage(origin, { link: input.link, search: "?change=" + input.change });
 const testCommit = () => page.$$("button").find((entry) => entry.textContent === "Test this commit");
 await until(() => testCommit() !== undefined && !testCommit().disabled, "the saved request did not offer its commit test");
+const savedAction = (label) => page.$$("button").find((entry) => entry.textContent === label);
+expect(savedAction("Start designing")?.disabled === false && savedAction("Plan change")?.disabled === false,
+  "the saved request did not offer Start designing and Plan change before the build changed");
 page.$("#highbay-agents-toggle").click();
 const note = await until(() => page.$(".workspace-channel textarea"), "the Project channel composer did not open");
 const words = "Keep this channel draft.";
@@ -312,10 +316,16 @@ page.setHidden(false);
 await until(() => page.$(".workspace-top #highbay-update-reload"), "the request page did not offer Reload");
 expect(testCommit().disabled, "the stale commit test still looked available");
 expect(send().disabled, "the stale channel Send still looked available");
+expect(savedAction("Start designing")?.disabled === true, "the stale Start designing still looked available");
+expect(savedAction("Plan change")?.disabled === true, "the stale Plan change still looked available");
+savedAction("Start designing").click();
+savedAction("Plan change").click();
 testCommit().click();
 send().click();
 note.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
 note.closest("form").dispatchEvent(new page.win.Event("submit", { bubbles: true, cancelable: true }));
+expect(page.sent("POST", "/workspace/adoption/briefs/" + input.change + "/start").length === 0,
+  "a stale page started or planned the saved request");
 expect(page.sent("POST", "/workspace/adoption/baseline").length === 0, "a stale page started a commit test");
 expect(page.sent("POST", "/team/messages").length === 0, "a stale page sent the channel draft");
 expect(note.value === words, "the stale page lost the channel draft");

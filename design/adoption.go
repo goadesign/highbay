@@ -423,12 +423,13 @@ var InitializeProject = Type("InitializeProject", func() {
 	Description("The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.")
 })
 
-// StartRequest names the person's own step on a saved request no Start
-// covers yet, such as one the Architect began from a coding session.
+// StartRequest names the wait for the person's Start on a saved request no
+// Start covers yet: one the Architect began from a coding session, one the
+// person only saved, or one whose plan the Architect already recorded.
 var StartRequest = Type("StartRequest", func() {
-	Description("The person starts this saved request in Highbay with Start designing, or with Plan change while " +
-		"its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts " +
-		"nothing for it before that.")
+	Description("Draft nothing for this saved request yet: design waits for the person's Start designing in " +
+		"Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the " +
+		"request's scope and outcomes (plan_request); it does not end this wait.")
 })
 
 // RequestPlan is the person's plan for a saved request: the Architect records

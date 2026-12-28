@@ -164,24 +164,50 @@ func (brief briefRecord) savedOnly() bool {
 // startsEstablished reports a request the person only saved, or only let the
 // Architect plan, which can exist only from a project's first use. Once a
 // change lands, the person's Start sends it as an established request
-// (startEstablishedRequest): its page offers Start (briefNextAction) and
+// (startEstablishedRequest): its page offers Start (briefActions) and
 // shows which earlier setup choices still apply (savedScopeRecheck).
 func (brief briefRecord) startsEstablished() bool {
 	return !briefNeedsMigration(brief) && (brief.savedOnly() || brief.Delivery != nil && brief.Delivery.Planning)
 }
 
-// canPlan is the one rule for Plan change, shared by the request's button
-// (briefNextAction) and by both entry points that accept plan: the latest
-// baseline of the checkout's current commit failed its tests, the request
-// does not migrate first, and the Architect has not been told about the
-// request on that commit. A request already started on that commit and still
-// waiting for its first notice can plan too; it keeps its start.
-func (brief briefRecord) canPlan(adoption *genhighbay.WorkspaceAdoption) bool {
-	if adoption == nil || adoption.Repository.Commit == nil || briefNeedsMigration(brief) {
+// canPlan is the one rule for Plan, shared by the actions of a saved request
+// (briefActions) and by the admission of a new request's Plan
+// (acceptRepositoryBrief). Plan lets the Architect plan brief on the commit of
+// adoption, the current checkout in first use; it runs no check and
+// authorizes no design. So it holds whether the tests of that commit are
+// still to run, running, failed or passed, and while the dependency or
+// service import check runs, is due or is reviewed. It does not hold while
+// the owner must first retry a failed check, settle a stopped one, run a
+// fresh one or wait for another check, and while a migration holds the
+// project (holds) it keeps only its earlier case: the tests of that commit
+// failed. The request does not migrate first, and the Architect has not been
+// told about it on that commit. A request already started there can plan too
+// while those tests fail: its first notice is sent early and its start kept.
+// A delivery whose notice is being sent plans nothing until that send
+// settles.
+func (c *ControlPlane) canPlan(
+	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration migrationAuthorization,
+) bool {
+	if adoption == nil || adoption.Repository.Commit == nil || briefNeedsMigration(brief) ||
+		!c.adoptionAllowsBriefStart(adoption) || stoppedCheckSubject(adoption) != "" {
 		return false
 	}
 	commit := *adoption.Repository.Commit
-	if !testsFailedOn(adoption, commit) {
+	switch adoption.NextAction {
+	case "fix_tests":
+		if !testsFailedOn(adoption, commit) {
+			return false
+		}
+	case "wait_for_baseline":
+		if adoption.PreviousBaseline != nil || migration.holds() {
+			return false
+		}
+	case "run_baseline", "check_design_dependencies", "checking_design_dependencies",
+		"prepare_service_imports", "checking_service_imports", "review_service_imports", "send_request":
+		if migration.holds() {
+			return false
+		}
+	default:
 		return false
 	}
 	scope := brief.choices()
@@ -192,12 +218,15 @@ func (brief briefRecord) canPlan(adoption *genhighbay.WorkspaceAdoption) bool {
 	switch {
 	case delivery == nil:
 		return true
-	case delivery.Migration != nil:
+	case delivery.Migration != nil, delivery.State == "sending":
+		// A notice in flight still names the delivery's scope, as for a Start.
 		return false
 	case delivery.Commit != commit:
 		return true
 	}
-	return !delivery.Planning && delivery.State == "queued"
+	// A started request is told once its checks pass; only failing tests
+	// would keep its notice back.
+	return !delivery.Planning && delivery.State == "queued" && adoption.NextAction == "fix_tests"
 }
 
 // choices is the scope the person last chose for the request: its delivery's,

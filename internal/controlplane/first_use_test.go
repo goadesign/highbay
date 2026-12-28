@@ -105,8 +105,8 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 		cp.work.wait(checkWork)
 		return err
 	}
-	// rowAction returns the Work row action of change, or "" for none.
-	rowAction := func(changeID string) genhighbay.BriefAction {
+	// rowAction returns what change's Work row offers (offeredActions).
+	rowAction := func(changeID string) string {
 		t.Helper()
 		workspace, err := cp.GetWorkspace(user)
 		require.NoError(t, err)
@@ -114,17 +114,14 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 			return row.ChangeID == changeID
 		})
 		require.GreaterOrEqual(t, i, 0, "change %s has a Work row", changeID)
-		if workspace.Designing[i].Action == nil {
-			return ""
-		}
-		return *workspace.Designing[i].Action
+		return offeredActions(workspace.Designing[i].Actions)
 	}
-	// pageAction returns the action of change's own page.
-	pageAction := func(changeID string) genhighbay.BriefAction {
+	// pageAction returns what change's own page offers (offeredActions).
+	pageAction := func(changeID string) string {
 		t.Helper()
 		saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
 		require.NoError(t, err)
-		return saved.Action
+		return offeredActions(saved.Actions)
 	}
 	// architectNotices lists the notices Highbay has sent the Architect.
 	architectNotices := func() []string {
@@ -191,7 +188,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	err = cp.cards.save(stored)
 	cp.mu.Unlock()
 	require.NoError(t, err)
-	assert.Equal(t, [2]genhighbay.BriefAction{"", "none"}, [2]genhighbay.BriefAction{rowAction(a), pageAction(a)},
+	assert.Equal(t, [2]string{"none", "none"}, [2]string{rowAction(a), pageAction(a)},
 		"A's Start covers the checkout it was proposed on")
 
 	// On C1, which no Start covers, setup stays open and nothing runs the
@@ -202,7 +199,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.NotNil(t, workspace.Adoption, "a proposal leaves first use open")
-	assert.Equal(t, [2]genhighbay.BriefAction{"start", "start"}, [2]genhighbay.BriefAction{rowAction(a), pageAction(a)})
+	assert.Equal(t, [2]string{"start", "start"}, [2]string{rowAction(a), pageAction(a)})
 	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.Equal(t, "awaiting_start", studio.RefreshState)
@@ -237,7 +234,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	assertRefusalSays(t, err, "conflict", ownStartRefusal)
 	told := noticesOf(a)
 	require.NoError(t, start(a, c1, nil), "the person starts A again on C1")
-	assert.Equal(t, [2]genhighbay.BriefAction{"", "none"}, [2]genhighbay.BriefAction{rowAction(a), pageAction(a)},
+	assert.Equal(t, [2]string{"none", "none"}, [2]string{rowAction(a), pageAction(a)},
 		"A's own Start covers C1")
 	assert.Equal(t, told, noticesOf(a), "a proposal's Start asks the Architect for no redraft")
 
@@ -267,7 +264,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 			Target: failing, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed",
 		},
 	}))
-	assert.Equal(t, genhighbay.BriefAction("none"), pageAction(a), "A's Start waits while C2's tests fail")
+	assert.Equal(t, "none", pageAction(a), "A's Start waits while C2's tests fail")
 	// The Architect opens A meanwhile and is told to wait for the person.
 	waiting, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: a})
 	require.NoError(t, err)
@@ -280,9 +277,9 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	assert.False(t, slices.ContainsFunc(workspace.Designing, func(row *genhighbay.WorkspaceChange) bool {
 		return row.ChangeID == a
 	}), "an agreed card has no Work row")
-	assert.Equal(t, genhighbay.BriefAction("start"), pageAction(a), "the agreed A's page offers A's Start on C2")
+	assert.Equal(t, "start", pageAction(a), "the agreed A's page offers A's Start on C2")
 	require.NoError(t, start(a, c2, nil), "the person starts the agreed A on C2")
-	assert.Equal(t, genhighbay.BriefAction("none"), pageAction(a), "A's own Start covers C2")
+	assert.Equal(t, "none", pageAction(a), "A's own Start covers C2")
 	assert.Equal(t, append(told, "wake-brief-ready:"+a), noticesOf(a),
 		"the Architect told to wait on A hears once that A's checks on C2 passed")
 	draft, err := cp.currentDraftWorkspace(guide)
@@ -408,7 +405,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	assert.Nil(t, workspace.Adoption, "the first landing ends setup")
 	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: d})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BriefAction("start"), saved.Action)
+	assert.Equal(t, "start", offeredActions(saved.Actions))
 	require.NotNil(t, saved.ScopeRecheck)
 	assert.Equal(t, [2]any{c3, genhighbay.SavedServiceRecheckKindOmit},
 		[2]any{saved.ScopeRecheck.Commit, saved.ScopeRecheck.Service.Kind()})

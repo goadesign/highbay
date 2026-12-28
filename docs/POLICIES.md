@@ -67,7 +67,7 @@ open the module root and commit the code you want to check.
   design without one, [starting design](HOW_IT_WORKS.md#existing-go-and-goa-repositories)
   lets Highbay run committed design code with your file and network access to
   generate the inventory. Checking baseline tests, choosing **Save request**,
-  or choosing **Plan change** while tests fail never authorizes that step; only
+  or choosing **Plan change** never authorizes that step; only
   **Start designing** or **Start migration** authorizes Highbay to evaluate the
   committed Goa design separately. Discover groups findings by policy, with
   the affected files and the full output, before the choices.

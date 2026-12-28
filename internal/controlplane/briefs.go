@@ -79,7 +79,11 @@ func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.Rea
 	return result, nil
 }
 
-// SendBriefToArchitect wakes an Architect for an existing change, without resubmitting it.
+// SendBriefToArchitect wakes an Architect for an existing change, without
+// resubmitting it. The click reads the checkout again, and the request's
+// actions on that reading decide: a Retry they offer sends the notice, and a
+// first notice Highbay could not confirm that they no longer offer to retry,
+// for example after HEAD moved, is refused without waking anyone.
 func (c *ControlPlane) SendBriefToArchitect(
 	ctx context.Context, p *genhighbay.SendBriefToArchitectPayload,
 ) error {
@@ -100,8 +104,17 @@ func (c *ControlPlane) SendBriefToArchitect(
 		return c.deliverMigratedFeature(ctx, brief, true)
 	}
 	// A retry offered while checks still run sends the notice before drafting is allowed.
-	if brief.Delivery != nil && c.briefNextAction(brief, reading, nil) == "retry" {
+	if brief.Delivery != nil && c.briefActions(brief, reading, nil).Notice == "retry" {
 		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, true)
+	}
+	if brief.Delivery != nil && brief.firstNoticeUnconfirmed() {
+		// Nothing can be sent or reused for this notice here: the checkout's
+		// own refusal names the step, and otherwise, as on a branch with no
+		// commit or once first use ended, the request no longer offers Retry.
+		if err := requireBriefAdoption(brief, reading.adoption); err != nil {
+			return err
+		}
+		return retryNoLongerOffered()
 	}
 	return c.deliverBriefWhenReady(ctx, brief, reading.adoption, true)
 }
@@ -602,6 +615,16 @@ func (c *ControlPlane) deliverBriefWhenReady(
 	})
 }
 
+// retryNoLongerOffered refuses the owner's send of a first notice Highbay
+// could not confirm when the request's actions no longer offer its Retry and
+// the checkout names no other step, as on a branch with no commit or once
+// first use ended. Highbay sent nothing; the request's page shows what it
+// offers instead.
+func retryNoLongerOffered() error {
+	return genhighbay.MakeUnprocessable(errors.New("Highbay sent nothing: this request no longer offers Retry. " +
+		"The project owner can reopen this request and choose how to continue."))
+}
+
 // notifyArchitect sends a saved request or migration task after its caller
 // authorizes delivery. It tells the owner how to recover if the Architect's
 // client policy blocks the notice.
@@ -636,11 +659,11 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 // readiness cannot be observed. readiness yields the readiness its action
 // reflects, and runs only when that action depends on it. A Change Card
 // closes the brief's actions except the Start its Work row also offers
-// (cardStartAction).
+// (cardOffersStart).
 func (c *ControlPlane) briefResponse(
 	ctx context.Context, brief briefRecord, readiness func() (adoptionReading, error),
 ) *genhighbay.SubmittedBrief {
-	action := genhighbay.BriefAction("none")
+	actions := &genhighbay.BriefActions{Notice: "none"}
 	c.mu.RLock()
 	_, proposed, err := c.cards.load(brief.ChangeID)
 	c.mu.RUnlock()
@@ -652,7 +675,7 @@ func (c *ControlPlane) briefResponse(
 	var reading adoptionReading
 	if err == nil && proposed {
 		if reading, err = readiness(); err == nil {
-			action = c.cardStartAction(brief, reading)
+			actions.Start = c.cardOffersStart(brief, reading)
 		}
 	}
 	if err == nil && !proposed {
@@ -664,7 +687,7 @@ func (c *ControlPlane) briefResponse(
 			reading, err = readiness()
 		}
 		if err == nil {
-			action = c.briefNextAction(brief, reading, migration)
+			actions = c.briefActions(brief, reading, migration)
 		}
 	}
 	if err != nil {
@@ -679,15 +702,15 @@ func (c *ControlPlane) briefResponse(
 	result := &genhighbay.SubmittedBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
 		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
-		Outcomes: brief.Outcomes, Delivery: brief.deliveryResult(), Action: action, State: stage,
+		Outcomes: brief.Outcomes, Delivery: brief.deliveryResult(), Actions: actions, State: stage,
 	}
-	if action == "start" && reading.established && brief.startsEstablished() {
+	if actions.Start && reading.established && brief.startsEstablished() {
 		// A request saved before the project's first merge shows what its
 		// Start sends now that the first-use reading no longer applies.
 		result.ScopeRecheck, err = c.readSavedScopeRecheck(ctx, brief)
 		if err != nil {
 			trace.SpanFromContext(ctx).RecordError(err)
-			result.Action = "none"
+			result.Actions = &genhighbay.BriefActions{Notice: "none"}
 		}
 	}
 	return result

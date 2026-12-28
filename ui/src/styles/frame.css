@@ -461,7 +461,7 @@ button.workspace-link:disabled {
 .workspace-main[data-layout="project"]:has([data-repository-discover]) {
   --workspace-project-width: 896px;
   gap: var(--s5);
-  padding-block-start: calc(var(--s7) + var(--s2));
+  padding-block-start: clamp(var(--s3), 4.9dvh, calc(var(--s7) + var(--s2)));
 }
 
 .workspace-main[data-layout="split"] {
@@ -670,7 +670,7 @@ body {
 }
 
 @container workspace (max-width: 1040px) {
-  .workspace-main:not([data-layout="overview"]) { padding-block: var(--s7) 56px; }
+  .workspace-main:not([data-layout="overview"]) { padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) 56px; }
 }
 
 @media (max-width: 480px) {

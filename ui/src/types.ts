@@ -176,6 +176,12 @@ export interface BranchCommit {
   head_commit: string;
 }
 
+export interface BriefActions {
+  notice: "none" | "retry" | "continue";
+  plan: boolean;
+  start: boolean;
+}
+
 export interface BriefAttachmentInfo {
   media_type: string;
   name: string;
@@ -2069,7 +2075,7 @@ export interface SubmitDesignUpdateRequestBody {
 }
 
 export interface SubmittedBrief {
-  action: "start" | "plan" | "continue" | "retry" | "none";
+  actions: BriefActions;
   architect_read_at?: string;
   attachments: BriefAttachmentInfo[];
   brief: string;
@@ -2632,7 +2638,7 @@ export interface WorkspaceAttention {
 }
 
 export interface WorkspaceChange {
-  action?: "start" | "plan" | "continue" | "retry" | "none";
+  actions: BriefActions;
   change_id: string;
   deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
@@ -5431,6 +5437,31 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "head_commit": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BriefActions": {
+    "type": "object",
+    "required": [
+      "start",
+      "plan",
+      "notice"
+    ],
+    "properties": {
+      "notice": {
+        "type": "string",
+        "enum": [
+          "none",
+          "retry",
+          "continue"
+        ]
+      },
+      "plan": {
+        "type": "boolean"
+      },
+      "start": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -16660,18 +16691,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "attachments",
       "submitted_at",
       "state",
-      "action"
+      "actions"
     ],
     "properties": {
-      "action": {
-        "type": "string",
-        "enum": [
-          "start",
-          "plan",
-          "continue",
-          "retry",
-          "none"
-        ]
+      "actions": {
+        "$ref": "#/$defs/BriefActions"
       },
       "architect_read_at": {
         "type": "string",
@@ -20548,18 +20572,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "change_id",
       "summary",
-      "state"
+      "state",
+      "actions"
     ],
     "properties": {
-      "action": {
-        "type": "string",
-        "enum": [
-          "start",
-          "plan",
-          "continue",
-          "retry",
-          "none"
-        ]
+      "actions": {
+        "$ref": "#/$defs/BriefActions"
       },
       "change_id": {
         "type": "string"
