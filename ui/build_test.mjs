@@ -7784,17 +7784,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(projectMigrationHtml.includes("Approve and apply cleanup"));
 
   const testerCheck = {
-    op_id: "3".repeat(32), build_number: 4, report_number: 2, started_at: "2026-12-21T14:02:00Z",
+    op_id: "3".repeat(32), build_number: 4, report_number: 2, started_at: "2026-12-21T14:02:00Z", confirmation: "fresh_report",
   };
   let visibleTesterCheck = testerCheck;
   const confirmations = [];
+  const statuses = [];
   const testerAdoption = createAdoptionController({
     getAdoption: () => undefined,
     getTesterCheckRecovery: () => visibleTesterCheck,
     canAct: () => true,
     closeReference() {},
     render() {},
-    announceStatus() {},
+    announceStatus(text) { statuses.push(text); },
     request: async (op, payload) => {
       confirmations.push([op, payload]);
       return { ok: true };
@@ -7809,7 +7810,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   const pausedTestCheckHome = testerHome();
   assert.match(pausedTestCheckHome, /Acceptance tests<\/span><span>Build 4, report 2/);
-  assert.match(pausedTestCheckHome, /If there is no open Build, start a Build with a Tester first\./);
+  // The effect line says what confirming does. Build's tests row owns the
+  // Tester's next step, so the notice promises no reissue and asks for no report.
+  assert.match(pausedTestCheckHome, /That lets the Tester use its working copy again\.<\/p>/);
+  assert.doesNotMatch(pausedTestCheckHome, /new report|assignment again|start a Build/);
   assertAppearsBefore(pausedTestCheckHome, ">How to check<", ">Confirm commands stopped<", "Project without an open Build");
   testerAdoption.openCheckGuide(testerCheck.op_id);
   assert.match(testerHome(), /generated suite command running with <code>--describe<\/code>/);
@@ -7823,7 +7827,93 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(confirmations.length, 1);
   assert.equal(confirmations[0][0], "confirm_check_stopped");
   assert.equal(confirmations[0][1].op_id, testerCheck.op_id);
+  assert.equal(statuses.at(-1), "Commands confirmed stopped. The Tester can submit a fresh report.");
   assert.doesNotMatch(testerHome(), />Confirm commands stopped</);
+
+  // Preparation unconfirmed stops (report_number === 0) render strictly from
+  // tester_check_recovery.confirmation: prepare_tests, resume_first (no confirm
+  // button, How to check kept), and release_copy, with preparation-only guide
+  // commands (no --describe, .test, or pgrep) and accurate post-confirm status.
+  const prepOpID = "9".repeat(32);
+  for (const [confirmation, wantEffect, hasConfirmButton, wantAnnounced] of [
+    ["prepare_tests", /Confirming doesn’t stop running commands\. Once confirmed, Highbay prepares the required tests again while this build is active\./, true,
+      "Commands confirmed stopped. Highbay can prepare the required tests again."],
+    ["resume_first", /Resume the build first to confirm here\. Highbay won’t start work while the build is paused\./, false, null],
+    ["release_copy", /Confirming doesn’t stop running commands\. Once confirmed, Highbay releases the Tester’s working copy\./, true,
+      "Commands confirmed stopped. Highbay released the Tester’s working copy."],
+  ]) {
+    let livePrep = {
+      op_id: prepOpID, build_number: 5, report_number: 0, started_at: "2026-12-28T09:00:00Z", confirmation,
+    };
+    const prepStatuses = [];
+    const prepAdoption = createAdoptionController({
+      getAdoption: () => undefined,
+      getTesterCheckRecovery: () => livePrep,
+      canAct: () => true,
+      closeReference() {},
+      render() {},
+      announceStatus(text) { prepStatuses.push(text); },
+      request: async () => ({ ok: true }),
+      refresh: async () => { livePrep = undefined; return true; },
+    });
+    const renderPrep = () => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+      ...projectMigrationProps, adoption: prepAdoption, workspace: {
+        ...projectMigrationProps.workspace, migration: undefined, adoption: undefined,
+        open_build: undefined, tester_check_recovery: livePrep,
+      },
+    }));
+    const prepHtml = renderPrep();
+    assert.match(prepHtml, wantEffect, `effect line matches confirmation=${confirmation}`);
+    assert.match(prepHtml, />How to check</);
+    assert.equal(prepHtml.includes(">Confirm commands stopped<"), hasConfirmButton,
+      `confirm button visibility for confirmation=${confirmation}`);
+    if (confirmation === "prepare_tests") {
+      // The notice's heading and its guide do not depend on the confirmation.
+      assert.match(prepHtml, /Acceptance tests<\/span><span>Build 5, test preparation<\/span>/);
+      assert.doesNotMatch(prepHtml, /report 0/i, "preparation notice never prints report 0");
+      assert.doesNotMatch(prepHtml, /Check that the preparation commands have ended\./, "notice states its warning once");
+      prepAdoption.openCheckGuide(prepOpID);
+      const guideHtml = renderPrep();
+      assert.match(guideHtml, /compiled design generator/);
+      assert.match(guideHtml, /Build 5 \(test preparation\)/);
+      assert.match(guideHtml, /Names and start times are only clues and don’t prove which run started a program\./);
+      assert.match(guideHtml, /ask whoever runs Highbay on that computer\./);
+      assert.doesNotMatch(guideHtml, /--describe|\.test|pgrep|ps -A|report 0/i, "preparation guide lists only safe human preparation clues");
+    }
+    if (hasConfirmButton) {
+      await prepAdoption.confirmCheckStopped(prepOpID);
+      assert.equal(prepStatuses.at(-1), wantAnnounced, `post-confirm announcement for confirmation=${confirmation}`);
+    }
+  }
+  // Two-tab pause race on confirm_check_stopped: Tab B pauses the build before
+  // Tab A's confirm lands -> 409 refusal + refresh to resume_first hides the
+  // Confirm button while keeping the server refusal visible inline.
+  let racePrep = {
+    op_id: "8".repeat(32), build_number: 6, report_number: 0, started_at: "2026-12-28T09:05:00Z", confirmation: "prepare_tests",
+  };
+  const raceAdoption = createAdoptionController({
+    getAdoption: () => undefined,
+    getTesterCheckRecovery: () => racePrep,
+    canAct: () => true,
+    closeReference() {},
+    render() {},
+    announceStatus() {},
+    request: async () => ({
+      ok: false, kind: "server", status: 409,
+      message: "Resume the build before confirming that the earlier preparation stopped.",
+      body: { name: "conflict", message: "Resume the build before confirming that the earlier preparation stopped." },
+    }),
+    refresh: async () => { racePrep = { ...racePrep, confirmation: "resume_first" }; return true; },
+  });
+  await raceAdoption.confirmCheckStopped(racePrep.op_id);
+  const raceHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps, adoption: raceAdoption, workspace: {
+      ...projectMigrationProps.workspace, migration: undefined, adoption: undefined,
+      open_build: undefined, tester_check_recovery: racePrep,
+    },
+  }));
+  assert.doesNotMatch(raceHtml, />Confirm commands stopped</);
+  assert.match(raceHtml, /Resume the build before confirming that the earlier preparation stopped\./);
 
   // A blocker takes the place of the opening choices. The controller keeps
   // the draft while the owner corrects the repository.
@@ -9929,6 +10019,36 @@ test("a reply to Run checks again, Retry build setup or Check again that settles
   assert.equal(said(checksAnswer), named);
   assert.deepEqual(where(checksAnswer, read()), ["beside", checksAnswer]);
   assert.deepEqual(where(checksAnswer, read({ merges: [], open: "refunds" })), ["build", named]);
+
+  // prepare_tests_again settles from GetBuild's test_writer.tests state.
+  const prepareAgainAction = { operation: "prepare_tests_again", payload: { target_id: "target-2", attempt: 1 } };
+  assert.deepEqual(
+    [lost, failed, unreadable, fault, declared, conflict, { ok: true, result: undefined }].map((reply) =>
+      settlesFromRead(prepareAgainAction, reply)),
+    [true, true, true, true, false, false, false],
+  );
+  const prepBuild = (tests) => ({
+    state: "started",
+    target_progress: { target: { id: "target-2", agreements: caps } },
+    test_writer: { report: 0, read: false, tests },
+  });
+  const stoppedPrep = prepBuild({
+    state: "could_not_run", reason: "Time limit ended.", step: "Prepare the tests again on the views page.",
+    next_actor: "user", checked_at: "2026-12-28T09:00:00Z",
+    preparation: { repair: { kind: "none" }, next: { action: "prepare_again", target_id: "target-2", attempt: 1 } },
+  });
+  const restartedPrep = prepBuild({ state: "assigned" });
+  const prepLost = pressNotice(prepareAgainAction, read({ open: "refunds" }), read({ open: "refunds" }), lost, stoppedPrep, stoppedPrep);
+  assert.equal(said(prepLost), "Highbay couldn’t confirm whether test preparation started again.");
+  assert.equal(keptPressNotice(prepLost, read({ open: "refunds" }), stoppedPrep), prepLost);
+  assert.equal(keptPressNotice(prepLost, read({ open: "refunds" }), restartedPrep), undefined,
+    "unknown prepare_tests_again outcome settles once GetBuild leaves the stopped preparation");
+  assert.equal(placePressNotice(prepLost, read({ open: "refunds" }), stoppedPrep).beside, prepLost);
+  const prepWarning = "Highbay queued test preparation, but a disk error means restarting can undo it.";
+  const prepAnswered = pressNotice(prepareAgainAction, read({ open: "refunds" }), read({ open: "refunds" }),
+    { ...fault, message: prepWarning, body: { ...fault.body, message: prepWarning } }, stoppedPrep, restartedPrep);
+  assert.equal(placePressNotice(prepAnswered, read({ open: "refunds" }), stoppedPrep).beside, prepAnswered);
+  assert.equal(placePressNotice(prepAnswered, read({ open: "refunds" }), restartedPrep).build, prepAnswered);
 });
 
 test("Run checks again follows only the build its press opened, whatever the reply", () => {
@@ -19403,8 +19523,33 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   const assignedWorkers = buildStageWorkers(targetProgress, savedBuild, [baseRole, testerRole]);
   assert.equal(assignedWorkers.usesTester, true);
-  assert.equal(assignedWorkers.testerStatus?.label, "Writing tests");
+  assert.equal(assignedWorkers.testerStatus?.label, "Waiting for the test report");
+  assert.equal(assignedWorkers.testerStatus?.active, false);
+  assert.equal(typeof assignedWorkers.testerStatus?.note, "string");
   assert.equal(assignedWorkers.testerRole?.handle, "tester-1");
+
+  const unreadAssignedBuild = { ...savedBuild, test_writer: { read: false, report: 0, tests: { state: "assigned" } } };
+  const unreadAssigned = buildStageWorkers(targetProgress, unreadAssignedBuild, [baseRole, testerRole]);
+  assert.equal(unreadAssigned.testerStatus?.label, "Waiting for the Tester");
+  assert.equal(unreadAssigned.testerStatus?.active, false);
+  assert.equal(typeof unreadAssigned.testerStatus?.note, "string");
+
+  const pausedAssigned = buildStageWorkers({ ...targetProgress, paused: true }, unreadAssignedBuild, [baseRole, testerRole]);
+  assert.equal(pausedAssigned.testerStatus?.label, "Paused");
+  assert.equal(pausedAssigned.testerStatus?.active, false);
+  assert.equal(typeof pausedAssigned.testerStatus?.note, "string");
+  const pausedAttachedAssigned = buildStageWorkers(
+    { ...targetProgress, paused: true, running_attached_workers: [{ role: "test_writer", handle: "tester-1" }] },
+    savedBuild, [baseRole, testerRole],
+  );
+  assert.equal(pausedAttachedAssigned.testerStatus?.label, "Terminal open");
+  const stoppedAssigned = buildStageWorkers(
+    { ...targetProgress, worker_blockers: [{ worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "ended_managed" } }] },
+    unreadAssignedBuild, [baseRole, testerRole],
+  );
+  assert.equal(stoppedAssigned.testerStatus?.label, "Stopped");
+  assert.equal(stoppedAssigned.testerStatus?.note, undefined, "a confirmed blocker clears the generic assigned note");
+  assert.equal(stoppedAssigned.testerStatus?.attention, true);
 
   // Queued slices stay calm (active=false), while active unavailable slices flag attention=true.
   const mixedServices = buildServices(
@@ -19424,6 +19569,48 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   assert.equal(buildTesterStatus(null, true), undefined,
     "unresolved GetBuild never invents an assigned or active Tester phase");
+  const stoppedCheck = (next_actor, report = 1) => buildTesterStatus({ state: "started", test_writer: { report, tests: {
+    state: "could_not_run", reason: "Highbay stopped this check.", step: "The next step.", next_actor,
+    checked_at: "2026-12-27T12:00:00Z",
+  } } }, true);
+  assert.deepEqual(["user", "highbay", "test_writer"].map((actor) => {
+    const { label, detail, step, attention, active, owesWork, asksForReport } = stoppedCheck(actor);
+    return { label, detail, step, attention, active, owesWork, asksForReport };
+  }), [
+    { label: "Needs you", detail: "Highbay stopped this check.", step: "The next step.", attention: true, active: false,
+      owesWork: false, asksForReport: true },
+    { label: "Finishing the last check", detail: "Highbay stopped this check.", step: "The next step.",
+      attention: false, active: true, owesWork: false, asksForReport: false },
+    { label: "Waiting for the Tester", detail: "Highbay stopped this check.", step: "The next step.",
+      attention: false, active: false, owesWork: true, asksForReport: false },
+  ], "a stopped check's label says who acts next, keeps why the check stopped, and owes work only to the Tester");
+  assert.equal(stoppedCheck("user", 0).asksForReport, false,
+    "a preparation that stopped before any report is built again, so the person asks for no report");
+  assert.equal(stoppedCheck("user", 0).report, 0);
+  assert.equal(stoppedCheck("highbay", 1).label, "Finishing the last check");
+  const prepRecovery = { repair: { kind: "none" }, next: { action: "prepare_again", target_id: "tgt-1", attempt: 0 } };
+  const prepStatus = buildTesterStatus({
+    state: "started",
+    test_writer: {
+      report: 0, read: false,
+      tests: {
+        state: "could_not_run", reason: "The time limit ended.", step: "Prepare the tests again on the views page.",
+        next_actor: "user", checked_at: "2026-12-28T09:00:00Z", preparation: prepRecovery,
+      },
+    },
+  }, true);
+  assert.deepEqual(prepStatus.preparation, prepRecovery, "buildTesterStatus forwards typed preparation recovery directly");
+  assert.equal(buildTesterStatus({
+    state: "started",
+    test_writer: {
+      report: 0, read: false,
+      tests: {
+        state: "could_not_run", reason: "Highbay is preparing tests.", step: "Wait.",
+        next_actor: "highbay", checked_at: "2026-12-28T09:00:00Z",
+        preparation: { repair: { kind: "none" }, next: { action: "confirm_stopped", op_id: "a".repeat(32) } },
+      },
+    },
+  }, true).label, "Preparing tests", "report-0 highbay actor reads Preparing tests instead of Finishing the last check");
   assert.deepEqual(
     JSON.parse(JSON.stringify(buildVerifySummary("implementing", undefined, undefined))),
     { status: "pending", summary: "Waiting", pulse: false, settled: false },
@@ -19556,7 +19743,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     availability: "available",
   }));
   assert.ok(waitingForTestsHtml.includes('data-build-row="tests"') && waitingForTestsHtml.includes(">Tester</button>"),
-    "auto-follow selects active Acceptance tests row once services are checked");
+    "auto-follow selects the Acceptance tests row once services are checked");
 
   // Build rows report the blocked slice. Activity and Needs you own terminal actions.
   const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
@@ -19662,11 +19849,24 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     { key: "service:b", kind: "service", title: "B", summary: "Paused", status: "pending", pulse: false, settled: false },
     { key: "verify", kind: "verify", title: "Verify", summary: "Paused", status: "pending", pulse: false, settled: false },
   ];
+  // runningRows lists a running build's services, its Acceptance tests and Verify.
+  const runningRows = (serviceStatuses, testsStatus) => [
+    ...serviceStatuses.map((status, i) => ({
+      key: `service:${i}`, kind: "service", title: "A", summary: "", status, pulse: false, settled: status === "done",
+    })),
+    { key: "tests", kind: "tests", title: "Acceptance tests", summary: "", status: testsStatus, pulse: false, settled: testsStatus === "done" },
+    { key: "verify", kind: "verify", title: "Verify", summary: "", status: "pending", pulse: false, settled: false },
+  ];
   assert.deepEqual([
     defaultSelectedBuildRow(pausedRows("done"), "implementing", true),
     defaultSelectedBuildRow(pausedRows("done").map((row) => ({ ...row, status: "done" })), "implementing", true),
     defaultSelectedBuildRow(pausedRows("done"), "implementing", false),
-  ], ["service:b", "verify", "verify"], "a paused build opens on its first unfinished worker");
+    defaultSelectedBuildRow(runningRows(["done"], "pending"), "implementing", false),
+    defaultSelectedBuildRow(runningRows([], "pending"), "implementing", false),
+    defaultSelectedBuildRow(runningRows(["pending"], "pending"), "implementing", false),
+    defaultSelectedBuildRow(runningRows(["done"], "done"), "implementing", false),
+  ], ["service:b", "verify", "verify", "tests", "tests", "verify", "verify"],
+    "a paused build opens on its first unfinished worker; a running one opens pending tests once every service is done");
 
   const offlineHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
@@ -19971,6 +20171,484 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   }));
   assert.match(earlier, /Last report [^<·]+ for an earlier build assignment · Checking/,
     "only an assignment Highbay has read as ended is earlier");
+});
+
+test("the Build tests row names who acts next on a stopped check once", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createElement } = React;
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const testerStatus = {
+    state: "could_not_run", report: 1, label: "Last test check could not run", ready: false, active: false, attention: true,
+    detail: "Highbay stopped this check before it finished.",
+    step: "Ask the Tester to report again.",
+  };
+  const row = (testerRecovery) => renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus, testerRecovery,
+  }));
+  const reopened = row(undefined);
+  assert.match(reopened, /<strong>Last test check\.<\/strong> Highbay stopped this check before it finished\./);
+  assert.doesNotMatch(reopened, /Update guidance/, "a report check never links pre-v0.5.0 update guidance");
+  assert.match(reopened, /class="build-detail-note">Ask the Tester to report again\.</,
+    "after reopening, the row says who acts next");
+  const withNotice = row(createElement("p", null, "Confirm commands stopped"));
+  assert.doesNotMatch(withNotice, /Ask the Tester to report again/, "the notice in the row holds the next step");
+  assert.equal(withNotice.split("Last test check.").length, 2, "the last check stays beside the notice");
+
+  // A running Tester with no activity listed for this build, such as one that
+  // has not reported progress, keeps the row's one Message while it owes work.
+  const tester = { role: "test_writer", handle: "tester-1", availability: "running", has_terminal: true };
+  const messaged = [];
+  const workerActions = {
+    visibleTerminal: null, restarting: undefined, message: (role) => messaged.push(role.handle),
+    terminal() {}, restart() {},
+  };
+  const pane = (overrides) => createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus, testerRole: tester, workerActions, paused: false, offline: false, busy: false, ...overrides,
+  });
+  const messages = (overrides) => renderToStaticMarkup(pane(overrides)).split(">Message</button>").length - 1;
+  assert.deepEqual(
+    [messages({}), messages({ paused: true }), messages({ testerStatus: { ...testerStatus, ready: true } })],
+    [1, 0, 0],
+    "a paused build keeps Resume as its route, and accepted tests owe no work",
+  );
+  // A message reaches a live session, or a stopped Tester that owes work and
+  // can start to read it, where the message's receipt offers Start. Otherwise
+  // the row shows the step and no Message.
+  const stopped = { ...tester, availability: "stopped", assignment: "unread", has_terminal: false };
+  const owed = { ...testerStatus, owesWork: true };
+  assert.deepEqual([
+    messages({ testerRole: stopped, testerStatus: owed }),
+    messages({ testerRole: stopped, testerStatus: { ...testerStatus, owesWork: false } }),
+    messages({ testerRole: { ...stopped, assignment: "no_work" }, testerStatus: owed }),
+    messages({ testerRole: { ...tester, availability: "connected" } }),
+    messages({ testerRole: { ...tester, availability: "unknown" }, testerStatus: owed }),
+    messages({ testerRole: stopped, testerStatus: owed, paused: true }),
+  ], [1, 0, 0, 1, 0, 0], "Message shows only where a message reaches a Tester that acts on it");
+  // After a report's check stopped, the person's step is to ask the Tester for
+  // a new report: a stopped Tester takes that message too, and its receipt
+  // offers Start. A notice that holds the check keeps the step, and a live
+  // Tester keeps its Message beside the notice.
+  const idle = { ...stopped, assignment: "nothing_owed" };
+  const askAgain = { ...testerStatus, owesWork: false, asksForReport: true };
+  const notice = createElement("p", null, "Confirm commands stopped");
+  assert.deepEqual([
+    messages({ testerRole: idle, testerStatus: askAgain }),
+    messages({ testerRole: idle, testerStatus: askAgain, testerRecovery: notice }),
+    messages({ testerRole: idle, testerStatus: askAgain, paused: true }),
+    messages({ testerRole: { ...idle, assignment: "no_work" }, testerStatus: askAgain }),
+    messages({ testerRole: { ...tester, availability: "unknown" }, testerStatus: askAgain }),
+    messages({ testerStatus: askAgain, testerRecovery: notice }),
+  ], [1, 0, 0, 0, 0, 1], "a stopped Tester is asked for a new report only while no notice holds the check");
+  assert.match(renderToStaticMarkup(pane({ testerStatus: { ...testerStatus, ready: true } })),
+    /class="build-detail-note">Acceptance tests are accepted\.(<!-- -->)? Ready for verification\.</,
+    "accepted tests say what verification does next, as a checked service does");
+
+  // A test preparation that could not run renders from its typed
+  // preparation recovery, never as "Last test check.". A dependency download
+  // leads with a short reason and what to fix above Prepare tests again, and
+  // keeps the server's reason, with its full commit, and the optional local
+  // command in Technical details with Copy. A paused build shows no inert
+  // retry button, and a failure an earlier version saved links the update
+  // guidance without suggesting reset or Set aside.
+  const depCmd = "GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download";
+  const depReason = "Highbay could not prepare the required tests: the test module's dependencies could not be downloaded where Highbay runs, and its go.mod and go.sum are those of the project's commit 100aa08b2c3d4e5f60718293a4b5c6d7e8f90123, so the cause is not in the test writer's changes";
+  const depStatus = {
+    state: "could_not_run", report: 0, label: "Needs you", ready: false, active: false, attention: true,
+    owesWork: false, asksForReport: false,
+    detail: depReason,
+    step: "Unused step when typed preparation recovery applies.",
+    preparation: {
+      repair: { kind: "dependency_download", folder: "eval", command: depCmd },
+      next: { action: "prepare_again", target_id: "target", attempt: 2 },
+    },
+  };
+  const { BuildDetailPane: SSRBuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx", new Map(), { document: undefined });
+  const depMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
+    projectName: "Shop",
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: depStatus, paused: false, offline: false, busy: false, hasRecovery: false,
+    prepareTests: { busy: false, run: () => {} },
+  }));
+  assert.doesNotMatch(depMarkup, /Last test check\./, "preparation failure never shows Last test check.");
+  assert.doesNotMatch(depMarkup, /go env -w/, "never asks the person to run go env -w as a check");
+  assert.match(depMarkup, /Highbay couldn’t download the Go dependencies for the acceptance tests\./);
+  assert.match(depMarkup, /Check the network and Go settings on the machine running Highbay\./);
+  const beforeDetails = depMarkup.slice(0, depMarkup.indexOf("Technical details"));
+  assert.doesNotMatch(beforeDetails, /GOPROXY|GOPRIVATE|\.netrc|go env|Go version/,
+    "technical examples and Go version stay inside Technical details, not above the fold");
+  assert.match(depMarkup, /<pre class="adoption-output-pre" tabindex="0">Highbay could not prepare the required tests:/);
+  assert.match(depMarkup, /Run in Shop’s <code>eval<\/code> folder to see the download error\. This may update <code>go\.mod<\/code>\./);
+  assert.match(depMarkup, /keeps only <code>PATH<\/code>, <code>HOME<\/code>, and Go module settings/);
+  assert.match(depMarkup, /<code>HTTPS_PROXY<\/code> or your SSH agent/);
+  assert.match(depMarkup, /<code>~\/\.netrc<\/code>/);
+  assert.match(depMarkup, /<code>go env<\/code>/);
+  assert.match(depMarkup, new RegExp(depCmd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(depMarkup, /100aa08b2c3d4e5f60718293a4b5c6d7e8f90123/);
+  assert.ok(depMarkup.indexOf("Prepare tests again") < depMarkup.indexOf("Technical details"),
+    "Prepare tests again appears before Technical details disclosure");
+
+  // working_copy names the folder the server sent, here not the default one,
+  // with write permissions and free space, and keeps the raw OS error in
+  // Technical details.
+  const wcMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
+    projectName: "Shop",
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: {
+      ...depStatus,
+      detail: "Highbay could not write the required tests into the test writer's working copy: open eval/gen/story_tests.go: permission denied.",
+      preparation: {
+        repair: { kind: "working_copy", folder: "custom-tests-copy" },
+        next: { action: "prepare_again", target_id: "target", attempt: 2 },
+      },
+    },
+    paused: false, offline: false, busy: false, hasRecovery: false,
+    prepareTests: { busy: false, run: () => {} },
+  }));
+  const wcBeforeDetails = wcMarkup.slice(0, wcMarkup.indexOf("Technical details"));
+  assert.match(wcBeforeDetails, /<code>custom-tests-copy<\/code> in Shop/, "working_copy renders repair.folder");
+  assert.match(wcBeforeDetails, /Check write permissions and free disk space\./);
+  assert.doesNotMatch(wcBeforeDetails, /permission denied/, "raw OS error stays inside Technical details");
+  assert.match(wcMarkup, /<pre[^>]*class="adoption-output-pre"[^>]*>Highbay could not write the required tests/);
+
+  const pausedMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
+    projectName: "Shop",
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: {
+      ...depStatus,
+      preparation: { ...depStatus.preparation, next: { action: "resume_first" } },
+    },
+    paused: true, offline: false, busy: false, hasRecovery: false,
+  }));
+  assert.doesNotMatch(pausedMarkup, />Prepare tests again</, "paused build renders no inert Prepare tests again button");
+  assert.match(pausedMarkup, /Check the network and Go settings on the machine running Highbay\./);
+  assert.match(pausedMarkup, /Resume the build first\./);
+  assert.doesNotMatch(pausedMarkup, /Once resumed, you can prepare tests again/);
+  assert.match(pausedMarkup, /Technical details/);
+
+  const confirmMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: {
+      ...depStatus,
+      preparation: { repair: { kind: "none" }, next: { action: "confirm_stopped", op_id: "a".repeat(32) } },
+    },
+    testerRecovery: createElement("p", null, "Confirm notice"),
+    paused: false, offline: false, busy: false, hasRecovery: false,
+  }));
+  assert.doesNotMatch(confirmMarkup, />Prepare tests again</);
+
+  const legacyStatus = {
+    state: "could_not_run", report: 0, label: "Needs you", ready: false, active: false, attention: true,
+    owesWork: false, asksForReport: false,
+    detail: "The server stopped before the required tests could be prepared.",
+    step: "An earlier Highbay version saved this failure, so this version cannot prepare the tests again on this build. See highbay update for project state saved before v0.5.0.",
+  };
+  const legacyMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: legacyStatus, testerRole: stopped, workerActions,
+    paused: false, offline: false, busy: false, hasRecovery: false,
+  }));
+  assert.match(legacyMarkup, /The server stopped before the required tests could be prepared\./);
+  assert.doesNotMatch(legacyMarkup, /Last test check\./, "report-0 failure without recovery never shows Last test check.");
+  assert.doesNotMatch(legacyMarkup, />Prepare tests again</);
+  assert.doesNotMatch(legacyMarkup, />Message</, "absent preparation infers no Message/Start for a stopped Tester");
+  assert.doesNotMatch(legacyMarkup, /Set aside|reset/i, "an earlier version's failure never directs to Set aside or reset");
+  assert.match(legacyMarkup, /href="https:\/\/github\.com\/goadesign\/highbay\/blob\/main\/docs\/REFERENCE\.md#project-state-across-updates"[^>]*>Update guidance<\/a>/);
+
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const copied = [];
+  const navigator = { clipboard: { writeText: async (text) => { copied.push(text); } } };
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const mounted = bundleChannelModule("src/features/build/build-detail.tsx", new Map(), { ...runtime, navigator });
+    await React.act(() => root.render(createElement(mounted.BuildDetailPane, pane({}).props)));
+    const message = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent === "Message");
+    await React.act(() => message.click());
+    assert.deepEqual(messaged, ["tester-1"], "Message opens the same message to the Tester as a row with activity");
+
+    // Interactive disclosure toggle + Copy command clipboard write -> inline
+    // Copied status, plus focus recovery when Prepare tests again unmounts after 204.
+    let prepareClicks = 0;
+    const prepProps = (overrides = {}) => ({
+      projectName: "Shop",
+      selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+      testerStatus: depStatus, paused: false, offline: false, busy: false, hasRecovery: false,
+      prepareTests: { busy: false, run: () => { prepareClicks++; } },
+      ...overrides,
+    });
+    await React.act(() => root.render(createElement(mounted.BuildDetailPane, prepProps())));
+    const detailsToggle = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent.includes("Technical details"));
+    assert.ok(detailsToggle, "Technical details toggle renders for dependency_download");
+    assert.equal(detailsToggle.getAttribute("aria-expanded"), "false");
+    const detailsPanel = window.document.getElementById(detailsToggle.getAttribute("aria-controls"));
+    assert.equal(detailsPanel?.hidden, true, "Technical details starts collapsed");
+    await React.act(() => detailsToggle.click());
+    assert.equal(detailsToggle.getAttribute("aria-expanded"), "true");
+    assert.equal(detailsPanel?.hidden, false, "Technical details expands on demand");
+    const copyBtn = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent === "Copy command");
+    assert.ok(copyBtn, "Copy command button renders inside Technical details");
+    await React.act(async () => { copyBtn.click(); });
+    assert.deepEqual(copied, [depCmd], "Copy command writes the exact server-supplied command");
+    assert.match(window.document.body.textContent, /Copied command\./);
+    const prepBtn = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent === "Prepare tests again");
+    assert.ok(prepBtn);
+    prepBtn.focus();
+    await React.act(() => prepBtn.click());
+    assert.equal(prepareClicks, 1);
+    await React.act(() => root.render(createElement(mounted.BuildDetailPane, prepProps({
+      testerStatus: {
+        state: "assigned", label: "Waiting for the Tester", ready: false, active: false, attention: false,
+        owesWork: true, asksForReport: false,
+      },
+      prepareTests: undefined,
+    }))));
+    assert.equal(window.document.activeElement?.tagName, "H2", "unmounting Prepare tests again moves focus to Acceptance tests heading");
+    assert.equal(window.document.activeElement?.textContent, "Acceptance tests");
+
+    // WorkspaceBuildStage wiring: a paused check notice labels the
+    // Acceptance tests row "Needs you" (never "Waiting for confirmation"),
+    // and clicking Prepare tests again emits prepare_tests_again with target_id and attempt.
+    const { WorkspaceBuildStage } = bundleChannelModule("src/workspace-build-stage.tsx", new Map(), runtime);
+    const { buildStageWork } = bundleChannelModule("src/features/build/build-model.ts", new Map(), runtime);
+    const targetProgress = {
+      target: { id: "tgt-orders", project_branch: "main", project_commit: "a".repeat(40), agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
+      setup: { progress: { state: "ready" } },
+      phase: "implementing",
+      paused: false,
+      running_attached_workers: [],
+      worker_blockers: [],
+    };
+    const buildSaved = {
+      state: "started",
+      target_progress: targetProgress,
+      slices: [],
+      test_writer: {
+        report: 0, read: false,
+        tests: {
+          state: "could_not_run", reason: "The time limit ended.", step: "Prepare the tests again on the views page.",
+          next_actor: "user", checked_at: "2026-12-28T09:00:00Z",
+          preparation: {
+            repair: { kind: "none" },
+            next: { action: "prepare_again", target_id: "tgt-orders", attempt: 3 },
+          },
+        },
+      },
+    };
+    const stageActions = [];
+    const stageBaseProps = {
+      draftScope: "scope",
+      heading: "Building",
+      buildAddress: { kind: "build" },
+      missingAgreementTitle: false,
+      agreementRow: () => ({ id: "chg-1", title: "Orders", address: { kind: "change", id: "chg-1" } }),
+      included: [{ id: "chg-1", title: "Orders", address: { kind: "change", id: "chg-1" } }],
+      waitingAgreements: [],
+      work: buildStageWork(targetProgress, buildSaved, [], []),
+      subjectError: null,
+      actionAvailability: "available",
+      buildAvailability: "available",
+      buildRunAction: "available",
+      disconnected: false,
+      agents: { state: { activityFocusHandle: null, visibleTerminalHandle: undefined, restartRole: false }, consumeActivityFocus() {}, openQuickMessage() {}, toggleTerminal() {}, restartTerminal() {}, openAgentActivity() {}, rememberAcceptedMessage() {}, openChannel() {}, focusChannelMessage() {} },
+      serviceTitles: new Map(),
+      openCopyReview() {},
+      onNavigate() {},
+      onRefresh() {},
+      adoption: { state: { evidence: null }, checkNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
+      request: async () => ({ ok: true }),
+      onUpdateBuild: (op) => stageActions.push(op),
+      onSetAside() {},
+    };
+    const stageWorkspace = (testerCheckRecovery) => ({
+      version: "v1", has_current_design: true,
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
+      merged: [], waiting: [], unreadable: [], working_copy_updates: [],
+      open_build: { change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-28T09:00:00Z", target_progress: targetProgress },
+      ...(testerCheckRecovery === undefined ? {} : { tester_check_recovery: testerCheckRecovery }),
+    });
+    const unconfirmedSaved = (target, next) => ({
+      ...buildSaved,
+      target_progress: target,
+      test_writer: {
+        report: 0, read: false,
+        tests: { ...buildSaved.test_writer.tests, preparation: { repair: { kind: "none" }, next } },
+      },
+    });
+    const pausedTarget = { ...targetProgress, paused: true };
+    await React.act(() => root.render(createElement(WorkspaceBuildStage, {
+      ...stageBaseProps,
+      workspace: {
+        ...stageWorkspace({ op_id: "7".repeat(32), build_number: 2, report_number: 0, started_at: "2026-12-28T09:00:00Z", confirmation: "resume_first" }),
+        open_build: { ...stageWorkspace(undefined).open_build, target_progress: pausedTarget },
+      },
+      work: buildStageWork(pausedTarget, unconfirmedSaved(pausedTarget, { action: "resume_first" }), [], []),
+    })));
+    const pausedDetail = window.document.getElementById("build-stage-detail")?.textContent ?? "";
+    assert.equal((pausedDetail.match(/Resume the build first/g) ?? []).length, 1,
+      "paused unconfirmed preparation shows Resume the build first once in the notice");
+    assert.equal(/prepare tests again|Confirm commands stopped/i.test(pausedDetail), false);
+
+    await React.act(() => root.render(createElement(WorkspaceBuildStage, {
+      ...stageBaseProps,
+      workspace: stageWorkspace({ op_id: "7".repeat(32), build_number: 2, report_number: 0, started_at: "2026-12-28T09:00:00Z", confirmation: "prepare_tests" }),
+      work: buildStageWork(targetProgress, unconfirmedSaved(targetProgress, { action: "confirm_stopped", op_id: "7".repeat(32) }), [], []),
+    })));
+    const testsTabDesc = window.document.getElementById("build-tab-description-tests")?.textContent;
+    assert.equal(testsTabDesc, "Needs you", "a paused check notice labels the Acceptance tests row Needs you, not Waiting for confirmation");
+    assert.equal(window.document.body.textContent.includes("Waiting for confirmation"), false);
+    const resumedDetail = window.document.getElementById("build-stage-detail")?.textContent ?? "";
+    assert.match(resumedDetail, /Confirm commands stopped/);
+    assert.equal(/Prepare tests again/.test(resumedDetail), false);
+
+    await React.act(() => root.render(createElement(WorkspaceBuildStage, {
+      ...stageBaseProps,
+      workspace: stageWorkspace(undefined),
+    })));
+    const stagePrepBtn = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent === "Prepare tests again");
+    assert.ok(stagePrepBtn);
+    await React.act(() => stagePrepBtn.click());
+    assert.deepEqual(structuredClone(stageActions), [{ operation: "prepare_tests_again", payload: { target_id: "tgt-orders", attempt: 3 } }]);
+
+    // Assigned Tester states share one status owner, buildStageWorkers, for
+    // the row and the detail panel; its test pins the labels and notes. Each
+    // case here checks what the view adds: the row's status, whether the
+    // owner's note shows, and which controls appear.
+    if (typeof window.matchMedia !== "function") {
+      window.matchMedia = () => ({ matches: false });
+    }
+    const testerWork = (state) => [{
+      subject: { type: "build", value: "tgt-orders" },
+      work: [{ actor: { type: "agent", value: { handle: "tester-1", state: { type: "current", value: state } } } }],
+    }];
+    const renderAssignedStage = async ({
+      read = false, paused = false, roles = [], activity = [], worker_blockers = [], running_attached_workers = [],
+      tests = { state: "assigned" },
+    } = {}) => {
+      const target = { ...targetProgress, paused, worker_blockers, running_attached_workers };
+      const saved = { ...buildSaved, target_progress: target, test_writer: { report: 0, read, tests } };
+      const ws = {
+        ...stageWorkspace(undefined),
+        team: { ...stageWorkspace(undefined).team, roles },
+        activity,
+        open_build: { ...stageWorkspace(undefined).open_build, target_progress: target },
+      };
+      const work = buildStageWork(target, saved, roles, activity);
+      await React.act(() => root.render(createElement(WorkspaceBuildStage, { ...stageBaseProps, workspace: ws, work })));
+      const testsTab = window.document.getElementById("build-tab-tests");
+      assert.ok(testsTab, "Acceptance tests tab renders");
+      if (testsTab.getAttribute("aria-selected") !== "true") {
+        await React.act(() => testsTab.click());
+      }
+      const panel = window.document.getElementById("build-stage-detail");
+      const detail = panel?.textContent ?? "";
+      const note = work.testerStatus?.note;
+      return {
+        label: work.testerStatus?.label,
+        summary: window.document.getElementById("build-tab-description-tests")?.textContent ?? "",
+        status: testsTab.getAttribute("data-status") ?? "",
+        animated: testsTab.querySelector(".build-status-mark")?.getAttribute("data-animated") === "true",
+        selectedRow: panel?.getAttribute("data-build-row") ?? "",
+        detail,
+        showsNote: note !== undefined && detail.includes(note),
+      };
+    };
+    const runningTesterRole = {
+      role: "test_writer", handle: "tester-1", availability: "running", state: "waiting",
+      has_terminal: true, terminal_managed: true, attention: "none", assignment: "unread",
+    };
+
+    const beforePickup = await renderAssignedStage({ read: false, roles: [runningTesterRole] });
+    assert.equal(beforePickup.summary, beforePickup.label, "the row shows the owner's label");
+    assert.equal(beforePickup.status, "pending");
+    assert.equal(beforePickup.selectedRow, "tests");
+    assert.ok(beforePickup.showsNote, "the panel says the Tester prepares the tests on pickup");
+    assert.match(beforePickup.detail, /Message/);
+
+    const afterPickup = await renderAssignedStage({
+      read: true, roles: [{ ...runningTesterRole, assignment: "nothing_owed" }],
+    });
+    assert.equal(afterPickup.status, "pending");
+    assert.ok(afterPickup.showsNote, "the panel says what happens once the tests are submitted");
+
+    // A missing role alone is no evidence that the Tester stopped, so the
+    // panel keeps the pickup note and offers no start control.
+    const absentRole = await renderAssignedStage({ read: false, roles: [] });
+    assert.ok(absentRole.showsNote);
+    assert.equal(absentRole.detail.includes("Start the agents"), false);
+
+    const stoppedTester = await renderAssignedStage({
+      roles: [{ ...runningTesterRole, availability: "stopped", state: "ended" }],
+      worker_blockers: [{ worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "ended_managed" } }],
+    });
+    assert.equal(stoppedTester.status, "attention");
+    assert.match(stoppedTester.detail, /Start the agents/);
+
+    const permissionTester = await renderAssignedStage({
+      read: true,
+      roles: [{ ...runningTesterRole, state: "needs_you", attention: "permission", assignment: "nothing_owed" }],
+      worker_blockers: [{ worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "needs_attention", reason: "permission" } }],
+      activity: testerWork({ status: "permission", steps: [] }),
+    });
+    assert.equal(permissionTester.summary, "Needs you");
+    assert.equal(permissionTester.status, "attention");
+    assert.match(permissionTester.detail, /Open terminal/);
+
+    // A paused build routes the person to Resume build, not Message.
+    const pausedTester = await renderAssignedStage({ paused: true, roles: [runningTesterRole] });
+    assert.ok(pausedTester.showsNote, "the panel says to resume the build");
+    assert.equal(pausedTester.detail.includes("Message"), false);
+    assert.match(window.document.body.textContent, /Resume build/);
+
+    // A reported step makes the assigned row active and its report replaces
+    // the note. A report without steps keeps the note and never shows the
+    // activity's headline, which may be old. Between steps the row rests.
+    const workingTester = { ...runningTesterRole, state: "working", assignment: "nothing_owed" };
+    const shown = ({ summary, status, animated, showsNote }) => ({ summary, status, animated, showsNote });
+    const checklist = await renderAssignedStage({
+      read: true, roles: [workingTester],
+      activity: testerWork({
+        status: "working", headline: "Stale headline", steps: [{ title: "Write checkout tests", status: "in_progress" }],
+      }),
+    });
+    assert.deepEqual(shown(checklist),
+      { summary: "Write checkout tests · 1 of 1", status: "active", animated: true, showsNote: false });
+    const noSteps = await renderAssignedStage({
+      read: true, roles: [workingTester], activity: testerWork({ status: "working", headline: "Stale headline", steps: [] }),
+    });
+    assert.deepEqual(shown(noSteps), { summary: "Working", status: "active", animated: true, showsNote: true });
+    assert.equal(noSteps.detail.includes("Stale headline"), false);
+    const betweenSteps = await renderAssignedStage({
+      read: true, roles: [{ ...runningTesterRole, assignment: "nothing_owed" }],
+      activity: testerWork({ status: "between_steps", steps: [{ title: "Read flows", status: "done" }] }),
+    });
+    assert.deepEqual(shown(betweenSteps), { summary: "Between steps", status: "pending", animated: false, showsNote: false });
+
+    // A live step changes only an assigned row: a Tester whose check could
+    // not run keeps its label and stays pending.
+    const couldNotRun = await renderAssignedStage({
+      read: true, roles: [workingTester],
+      tests: {
+        state: "could_not_run", reason: "Earlier check failed.", step: "Tester will resubmit.",
+        next_actor: "test_writer", checked_at: "2026-12-28T09:00:00Z",
+      },
+      activity: testerWork({ status: "working", steps: [{ title: "Resubmit tests", status: "in_progress" }] }),
+    });
+    assert.equal(couldNotRun.summary, couldNotRun.label);
+    assert.equal(couldNotRun.status, "pending");
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+  }
 });
 
 test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
@@ -21761,7 +22439,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.ok(attentionBarHtml.includes('class="workspace-run" data-tone="attention"') && attentionBarHtml.includes("Build needs attention"),
     "WorkspaceBar renders amber attention state on the top-bar build pill");
 
-  // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Writing tests).
+  // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Waiting for the Tester).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
     adoption: { state: { evidence: null }, checkNotice: () => null },
@@ -21805,8 +22483,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     blockedBuildHtml.includes('data-status="attention"') &&
     blockedBuildHtml.includes("Agent error") &&
     (blockedBuildHtml.match(/Needs you/g) ?? []).length >= 2 &&
-    !blockedBuildHtml.includes("Writing tests"),
-    "blocked service and Tester rows replace active Building / Writing tests labels with attention status",
+    !blockedBuildHtml.includes("Waiting for the Tester"),
+    "blocked service and Tester rows replace active/waiting labels with attention status",
   );
 
   // The stage tells Verify which suite the saved build details name, so only a
@@ -23714,7 +24392,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
         { title: "Read the build target", status: "done" }, { title: "Run the unit tests", status: "pending" },
       ]).actor.value,
     }],
-    testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false },
+    testerStatus: { state: "assigned", label: "Waiting for the test report", ready: false, active: false, attention: false },
     offline: false,
   }));
   assert.equal(idleWaitingHtml.includes('data-animated="true"'), false,
@@ -23728,7 +24406,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     preparationSteps: [],
     workChangeIDs: new Set(["chg-1"]),
     services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: attachedBuilder }],
-    testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false },
+    testerStatus: { state: "assigned", label: "Waiting for the test report", ready: false, active: false, attention: false },
     testerRole: { ...attachedBuilder, role: "test_writer", handle: "tester-attached", service_key: undefined },
     offline: false,
   }));
@@ -32756,7 +33434,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
     const releaseAndReport = findBtn("Release working copy", document.querySelector(".dp"));
     assert.equal(
       document.getElementById(releaseAndReport.getAttribute("aria-describedby"))?.textContent,
-      "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’.",
+      "Your files and commits stay in place. Highbay marks the pending report ‘Could not run’ and reopens the Tester’s work for a new report.",
     );
     await React.act(async () => releaseAndReport.click());
     assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),

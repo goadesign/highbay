@@ -33,7 +33,7 @@ func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 		testsAssigned:    "their state is assigned: the test writer writes the required tests and reports them finished" + step,
 		testsReported:    "their state is reported: Highbay is checking the test writer's report" + step,
 		testsNeedChanges: "their state is needs changes: the test writer fixes Highbay's findings and reports again" + step,
-		testsCouldNotRun: "their state is could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again" + step,
+		testsCouldNotRun: "their state is could not run: Highbay's check could not run (git could not write the tests branch); Build shows who acts next" + step,
 	}
 	for _, saved := range notAcceptedStates {
 		t.Run(saved.State, func(t *testing.T) {

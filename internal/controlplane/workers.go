@@ -119,7 +119,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 	defer cancel()
 
 	c.mu.RLock()
-	owned, err = c.workerOwnedBuild(principal, changeID)
+	var ownedState projectBuilds
+	owned, ownedState, err = c.loadWorkerBuild(principal, changeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
@@ -141,15 +142,16 @@ func (c *ControlPlane) readTestWriterAssignment(
 		), "read assignment")
 	}
 	span.SetAttributes(attribute.String("highbay.request_revision", owned.file.RequestRevision))
-	outcome := cycleFromBuild(owned.file).work(owned.file.workerWaitReason())
+	tester := c.readTesterStep(accepted, owned.file, ownedState.TesterCheck)
+	outcome := cycleFromBuild(owned.file, tester).work(owned.file.workerWaitReason())
 	if !outcome.carriesAssignment() {
 		if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
 			return nil, err
 		}
 		return &testWriterAssignmentRead{work: outcome}, nil
 	}
-	if err := c.requireTesterCopyAvailable(); err != nil {
-		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errTesterCheckHeld), "check tester copy ownership")
+	if reason := c.readTesterCheck(accepted, ownedState.TesterCheck).copyWaitReason(); reason != "" {
+		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(reason)), "check tester copy ownership")
 	}
 	if err := c.requireWorkingCopyAvailable(testerCopySlot); err != nil {
 		return nil, recordBuildError(span, err, "check Tester copy update")
@@ -246,7 +248,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 	}
 
 	c.mu.Lock()
-	held, err := c.workerOwnedBuild(principal, changeID)
+	held, heldState, err := c.loadWorkerBuild(principal, changeID)
 	if err != nil {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "load build")
@@ -279,7 +281,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 				"the user builds this change again on the views page", held.file.ChangeID,
 		), "read assignment")
 	}
-	outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
+	outcome = cycleFromBuild(held.file, c.readTesterStep(accepted, held.file, heldState.TesterCheck)).
+		work(held.file.workerWaitReason())
 	c.mu.Unlock()
 	if !outcome.carriesAssignment() {
 		if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
@@ -293,6 +296,22 @@ func (c *ControlPlane) readTestWriterAssignment(
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		// The saved operation owns the Tester copy from before the first
+		// command, so a crash or an unconfirmed stop leaves it for the
+		// owner to confirm, and its confirmation prepares again. Its lock
+		// is released before the outcome is saved, so the outcome says the
+		// preparation ended; a confirmation in between gives the next
+		// attempt, which saveBuildPreparation refuses to save over or serve.
+		op, lock, err := c.startTesterPreparation(work, held.file)
+		if err != nil {
+			return nil, recordBuildError(span, err, "save test preparation")
+		}
+		if op == nil {
+			return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+				"Highbay changed your test work; call get_test_writer_assignment again.",
+			)), "save test preparation")
+		}
+		span.SetAttributes(attribute.String("highbay.check.op_id", op.ID))
 		command, workspace, prepErr := c.buildSuiteCommand(work, held.file.testsBaseCommit())
 		var copy buildCopy
 		if prepErr == nil {
@@ -312,8 +331,18 @@ func (c *ControlPlane) readTestWriterAssignment(
 			span.RecordError(prepErr)
 			span.SetStatus(codes.Error, "prepare required tests")
 		}
+		var cleanupErr error
+		if !goCommandsMayRun(prepErr) {
+			cleanupErr = c.cards.clearTesterCheckEvidence(lock)
+		}
+		if err := releaseCheckLock(lock); err != nil {
+			span.RecordError(err)
+		}
+		if cleanupErr != nil {
+			return nil, recordBuildError(span, cleanupErr, "clear test preparation evidence")
+		}
 		var saveErr error
-		held, outcome, saveErr = c.saveBuildPreparation(work, held.file, prepErr)
+		held, outcome, saveErr = c.saveBuildPreparation(work, held.file, prepErr, op)
 		if refused := (*goa.ServiceError)(nil); errors.As(saveErr, &refused) && !refused.Fault {
 			return nil, saveErr
 		}
@@ -480,7 +509,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	// returns no assignment: the report is admitted, and its check states the
 	// same finding, whose read returns the assignment. The locked admission
 	// below refuses the report if this target or state no longer holds.
-	if cycleFromBuild(saved).work("").carriesAssignment() {
+	// Only whether the outcome carries an assignment is read, never a step.
+	if cycleFromBuild(saved, testerCheckReading{}).work("").carriesAssignment() {
 		testsBase := saved.testsBaseCommit()
 		included, err := buildCommitInHistory(work, repo, testsBase, "refs/heads/"+ownBranch)
 		if err != nil {
@@ -565,7 +595,8 @@ func (c *ControlPlane) ReportTestsFinished(
 		span.SetStatus(codes.Error, "make reported tests durable")
 		return nil, goa.Fault("Highbay accepted report %d. A disk error means the report may be lost after a restart. Read the current Tester work before reporting again.", held.file.ReportNumber)
 	}
-	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file)}
+	// A reported outcome carries no step, so it reads no operation.
+	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file, testerCheckReading{})}
 	return snap.outcome(nil), nil
 }
 

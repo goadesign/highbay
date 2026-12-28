@@ -51,6 +51,29 @@ func (c *ControlPlane) pauseBuildTarget(ctx context.Context, targetID string) (b
 	return saved, nil
 }
 
+// projectBuildsAtTarget checks an owner action against the latest unmerged
+// target and returns the project build record from that same read.
+// The caller holds the card lock from the comparison through any write.
+func (c *ControlPlane) projectBuildsAtTarget(
+	ctx context.Context, workspace, targetID string,
+) (projectBuilds, []verifyrun.Run, error) {
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return projectBuilds{}, nil, err
+	}
+	if state.Current == nil {
+		return projectBuilds{}, nil, buildTargetChanged(nil)
+	}
+	current, _, history, err := c.observeTargetsInProject(ctx, workspace, *state.Current)
+	if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
+		return projectBuilds{}, nil, err
+	}
+	if current != nil && current.ID == targetID {
+		return state, history, err
+	}
+	return projectBuilds{}, nil, buildTargetChanged(current)
+}
+
 // buildAtTarget checks an owner action against the latest unmerged target.
 // When the current target matches but its result is unreadable, the saved
 // build and the read error are both returned so verification can recover it.
@@ -58,21 +81,11 @@ func (c *ControlPlane) pauseBuildTarget(ctx context.Context, targetID string) (b
 func (c *ControlPlane) buildAtTarget(
 	ctx context.Context, workspace, targetID string,
 ) (buildFile, []verifyrun.Run, error) {
-	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil {
+	state, history, err := c.projectBuildsAtTarget(ctx, workspace, targetID)
+	if state.Current == nil {
 		return buildFile{}, nil, err
 	}
-	if !found {
-		return buildFile{}, nil, buildTargetChanged(nil)
-	}
-	current, _, history, err := c.observeTargetsInProject(ctx, workspace, saved)
-	if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
-		return buildFile{}, nil, err
-	}
-	if current != nil && current.ID == targetID {
-		return saved, history, err
-	}
-	return buildFile{}, nil, buildTargetChanged(current)
+	return *state.Current, history, err
 }
 
 // observeTargetsInProject returns the open target, or the exact target found

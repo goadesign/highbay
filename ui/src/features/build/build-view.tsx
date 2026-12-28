@@ -15,6 +15,7 @@ import {
   BuildDetailPane, BuildCopyReview, BuildStatusMark,
   type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions, type WorkingCopyReview,
 } from "./build-detail";
+import type { BuildPrepareTestsAction } from "./build-tests-detail";
 import type { VerificationReplyActions } from "./verification-failure-reply";
 import {
   buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow, serviceFilesSource,
@@ -75,6 +76,7 @@ export interface BuildWaitingAction {
 }
 
 interface BuildViewProps {
+  projectName?: string;
   targetID?: string;
   // replacedBuild says this Build replaced the one shown before it: a new
   // numbered Build. The stage keys BuildView by its Build, so what the person
@@ -87,6 +89,7 @@ interface BuildViewProps {
   loadingSlices?: boolean;
   services: readonly BuildServiceRow[];
   testerStatus?: BuildTesterStatus;
+  prepareTests?: BuildPrepareTestsAction;
   testerRole?: TeamRoleState;
   // testerActivity is the Tester's activity while it owes work, for its actions.
   testerActivity?: WorkspaceAgentActivity;
@@ -371,8 +374,8 @@ export function PauseBuildDialog({ build, availability, onClose }: {
 
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
-  targetID, replacedBuild = false, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
-  services, testerStatus, testerRole, testerActivity, testerReport, testerBlocker,
+  projectName, targetID, replacedBuild = false, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
+  services, testerStatus, prepareTests, testerRole, testerActivity, testerReport, testerBlocker,
   verification, verificationReplies, autoVerifyFailure, serviceStartup, buildFocus,
   included, waiting, onSetAside, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
@@ -466,14 +469,19 @@ export function BuildView({
   }
   if (!preparing && testerStatus !== undefined) {
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
-    const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
+    // followsWork: an unfinished Tester that needs nothing on a running build
+    // shows its reported work, when its status is active or its tests are
+    // assigned; an assigned row is active only while the Tester reports a step.
+    const followsWork = !testerStatus.ready && !isAttention && !paused &&
+      (testerStatus.active || testerStatus.state === "assigned");
+    const currentStep = followsWork ? buildWorkerStep(testerReport) : undefined;
+    const isActive = followsWork && (testerStatus.active || currentStep !== undefined);
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = isActive ? buildWorkerStep(testerReport) : undefined;
     rows.push({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
-      summary: isActive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
+      summary: followsWork ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
       currentStep,
       status,
       pulse: status === "active" && !offline && (currentStep !== undefined || testerStatus.state === "reported"),
@@ -757,6 +765,7 @@ export function BuildView({
         >
           <BuildDetailPane
             key={selectedRow?.key}
+            projectName={projectName}
             targetID={targetID}
             workerActions={workerActions}
             onReviewFiles={onReviewFiles}
@@ -765,12 +774,14 @@ export function BuildView({
             paused={paused}
             offline={offline}
             busy={busy}
+            availability={availability}
             nowMs={nowMs}
             allReady={allReady}
             loadingSlices={loadingSlices}
             preparationSteps={preparationSteps}
             services={services}
             testerStatus={testerStatus}
+            prepareTests={prepareTests}
             testerRecovery={testerRecovery}
             testerRole={testerRole}
             testerActivity={testerActivity}

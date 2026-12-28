@@ -92,6 +92,7 @@ const PAGE_OPERATIONS = [
   "highbay#set_aside_change",
   "highbay#restore_set_aside_change",
   "highbay#run_checks_again",
+  "highbay#prepare_tests_again",
   "highbay#verify_build_target",
   "highbay#approve_service_startup",
   "highbay#list_target_verifications",

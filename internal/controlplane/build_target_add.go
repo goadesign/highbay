@@ -99,7 +99,7 @@ func (c *ControlPlane) addToOpenBuild(
 	} else {
 		finish()
 	}
-	return saved.targetProgress(WorkspaceTeam{}), nil
+	return saved.targetProgress(WorkspaceTeam{}, false), nil
 }
 
 // acceptAddedAgreements updates one project build record after checking both

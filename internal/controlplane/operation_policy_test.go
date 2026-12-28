@@ -326,6 +326,61 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	assert.Equal(t, new("Implementing the change"), state.Roles[0].Activity)
 }
 
+// TestTesterAssignmentReadShowsOnlyItsWait shows the Tester waiting while its
+// assignment read runs, preparation included, and leaves no step once the
+// read returns: tests to write do not show that the Tester writes them, and a
+// stopped outcome keeps no earlier step. A refused read restores the step
+// from before it.
+func TestTesterAssignmentReadShowsOnlyItsWait(t *testing.T) {
+	t.Parallel()
+	const owner = "owner"
+	cards, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	build := codecOpenBuild()
+	build.TargetSetup = buildTargetSetup{State: "ready"}
+	require.NoError(t, cards.saveOpenBuild(build))
+	f := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{Role: "test_writer"}}}}
+	cp := &ControlPlane{cards: cards, team: TeamBinding{Owner: owner, Service: f}}
+	caller := Principal{ID: owner, Kind: CallerTestWriter}
+	tester := func() *genhighbay.TeamRoleState {
+		t.Helper()
+		state, err := f.ReadTeam(t.Context())
+		require.NoError(t, err)
+		return state.Roles[0]
+	}
+	submitted := func() {
+		t.Helper()
+		submit := cp.beginOperationActivity(t.Context(), caller, "report_tests_finished",
+			&genhighbay.ReportTestsFinishedPayload{ChangeID: build.ChangeID})
+		require.NotNil(t, submit)
+		submit(nil, true)
+		require.Equal(t, new("Submitting tests"), tester().Activity)
+	}
+	read := func() func(any, bool) {
+		t.Helper()
+		finish := cp.beginOperationActivity(t.Context(), caller, "get_test_writer_assignment", nil)
+		require.NotNil(t, finish)
+		assert.Equal(t, new(WaitingForAssignment), tester().Activity, "the read waits, as a Builder's does")
+		return finish
+	}
+
+	submitted()
+	read()(nil, false)
+	assert.Equal(t, new("Submitting tests"), tester().Activity, "a refused read restores the step before it")
+	for name, work := range map[string]genhighbay.TestWriterWork{
+		"assigned":      genhighbay.NewTestWriterWorkAssigned(&genhighbay.TestWriterAssigned{}),
+		"findings":      genhighbay.NewTestWriterWorkFindings(&genhighbay.TestWriterFindings{}),
+		"could_not_run": genhighbay.NewTestWriterWorkCouldNotRun(&genhighbay.TestWriterCouldNotRun{}),
+		"waiting":       genhighbay.NewTestWriterWorkWaiting(&genhighbay.TestWriterWaiting{}),
+	} {
+		submitted()
+		read()(&genhighbay.TestWriterAssignmentOutcome{Work: work}, true)
+		assert.Nil(t, tester().Activity, "%s: no step after the read", name)
+		assert.Nil(t, tester().ActiveChangeID, name)
+	}
+}
+
 // TestOperationPolicyCoversEveryTool proves every invocation permission, including denial before mutation.
 func TestOperationPolicyCoversEveryTool(t *testing.T) {
 	t.Parallel()
@@ -416,6 +471,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"defer_proposal":     {CallerUser},
 		"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
 		"restore_set_aside_change": {CallerUser}, "run_checks_again": {CallerUser},
+		"prepare_tests_again":            {CallerUser},
 		"get_builder_assignment":         {CallerBuilder},
 		"get_test_writer_assignment":     {CallerTestWriter},
 		"report_tests_finished":          {CallerTestWriter},

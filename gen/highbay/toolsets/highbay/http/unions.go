@@ -10725,6 +10725,452 @@ func (u *StudioSourceTarget) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// TestPreparationNext holds exactly one of its branch values.
+type TestPreparationNext struct {
+	kind           TestPreparationNextKind
+	prepareAgain   *TestPreparationRetryTransport
+	resumeFirst    *PausedBuildResumeTransport
+	confirmStopped *StoppedCommandsConfirmationTransport
+}
+
+// TestPreparationNextKind records which TestPreparationNext branch is selected.
+type TestPreparationNextKind string
+
+const (
+	// TestPreparationNextKindPrepareAgain identifies the prepare_again branch.
+	TestPreparationNextKindPrepareAgain TestPreparationNextKind = "prepare_again"
+	// TestPreparationNextKindResumeFirst identifies the resume_first branch.
+	TestPreparationNextKindResumeFirst TestPreparationNextKind = "resume_first"
+	// TestPreparationNextKindConfirmStopped identifies the confirm_stopped branch.
+	TestPreparationNextKindConfirmStopped TestPreparationNextKind = "confirm_stopped"
+)
+
+// Kind returns the selected branch.
+func (u TestPreparationNext) Kind() TestPreparationNextKind {
+	return u.kind
+}
+
+// NewTestPreparationNextPrepareAgain constructs TestPreparationNext with the prepare_again branch set.
+func NewTestPreparationNextPrepareAgain(v *TestPreparationRetryTransport) TestPreparationNext {
+	return TestPreparationNext{
+		kind:         TestPreparationNextKindPrepareAgain,
+		prepareAgain: v,
+	}
+}
+
+// AsPrepareAgain returns the value when the prepare_again branch is selected.
+func (u TestPreparationNext) AsPrepareAgain() (_ *TestPreparationRetryTransport, ok bool) {
+	if u.kind != TestPreparationNextKindPrepareAgain {
+		return
+	}
+	return u.prepareAgain, true
+}
+
+// SetPrepareAgain selects the prepare_again branch and stores v.
+func (u *TestPreparationNext) SetPrepareAgain(v *TestPreparationRetryTransport) {
+	*u = TestPreparationNext{
+		kind:         TestPreparationNextKindPrepareAgain,
+		prepareAgain: v,
+	}
+}
+
+// NewTestPreparationNextResumeFirst constructs TestPreparationNext with the resume_first branch set.
+func NewTestPreparationNextResumeFirst(v *PausedBuildResumeTransport) TestPreparationNext {
+	return TestPreparationNext{
+		kind:        TestPreparationNextKindResumeFirst,
+		resumeFirst: v,
+	}
+}
+
+// AsResumeFirst returns the value when the resume_first branch is selected.
+func (u TestPreparationNext) AsResumeFirst() (_ *PausedBuildResumeTransport, ok bool) {
+	if u.kind != TestPreparationNextKindResumeFirst {
+		return
+	}
+	return u.resumeFirst, true
+}
+
+// SetResumeFirst selects the resume_first branch and stores v.
+func (u *TestPreparationNext) SetResumeFirst(v *PausedBuildResumeTransport) {
+	*u = TestPreparationNext{
+		kind:        TestPreparationNextKindResumeFirst,
+		resumeFirst: v,
+	}
+}
+
+// NewTestPreparationNextConfirmStopped constructs TestPreparationNext with the confirm_stopped branch set.
+func NewTestPreparationNextConfirmStopped(v *StoppedCommandsConfirmationTransport) TestPreparationNext {
+	return TestPreparationNext{
+		kind:           TestPreparationNextKindConfirmStopped,
+		confirmStopped: v,
+	}
+}
+
+// AsConfirmStopped returns the value when the confirm_stopped branch is selected.
+func (u TestPreparationNext) AsConfirmStopped() (_ *StoppedCommandsConfirmationTransport, ok bool) {
+	if u.kind != TestPreparationNextKindConfirmStopped {
+		return
+	}
+	return u.confirmStopped, true
+}
+
+// SetConfirmStopped selects the confirm_stopped branch and stores v.
+func (u *TestPreparationNext) SetConfirmStopped(v *StoppedCommandsConfirmationTransport) {
+	*u = TestPreparationNext{
+		kind:           TestPreparationNextKindConfirmStopped,
+		confirmStopped: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TestPreparationNext) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TestPreparationNext) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("action", "", []any{
+			string(TestPreparationNextKindPrepareAgain),
+			string(TestPreparationNextKindResumeFirst),
+			string(TestPreparationNextKindConfirmStopped),
+		})
+	case TestPreparationNextKindPrepareAgain:
+		if u.prepareAgain == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationNext")
+		}
+		return u.prepareAgain, nil
+	case TestPreparationNextKindResumeFirst:
+		if u.resumeFirst == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationNext")
+		}
+		return u.resumeFirst, nil
+	case TestPreparationNextKindConfirmStopped:
+		if u.confirmStopped == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationNext")
+		}
+		return u.confirmStopped, nil
+	default:
+		return nil, goa.InvalidEnumValueError("action", u.kind, []any{
+			string(TestPreparationNextKindPrepareAgain),
+			string(TestPreparationNextKindResumeFirst),
+			string(TestPreparationNextKindConfirmStopped),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TestPreparationNext) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("action", nil, "non-null JSON object")
+	}
+	if _, exists := fields["action"]; exists {
+		return nil, fmt.Errorf("TestPreparationNext branch already contains discriminator %q", "action")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["action"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TestPreparationNext) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["action"]
+	if !exists {
+		return goa.MissingFieldError("action", "TestPreparationNext")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("action", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "action")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TestPreparationNextKindPrepareAgain):
+		var v *TestPreparationRetryTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPrepareAgain(v)
+	case string(TestPreparationNextKindResumeFirst):
+		var v *PausedBuildResumeTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResumeFirst(v)
+	case string(TestPreparationNextKindConfirmStopped):
+		var v *StoppedCommandsConfirmationTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConfirmStopped(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("action", "TestPreparationNext")
+		}
+		return goa.InvalidEnumValueError("action", raw.Type, []any{
+			string(TestPreparationNextKindPrepareAgain),
+			string(TestPreparationNextKindResumeFirst),
+			string(TestPreparationNextKindConfirmStopped),
+		})
+	}
+	return nil
+}
+
+// TestPreparationRepair holds exactly one of its branch values.
+type TestPreparationRepair struct {
+	kind               TestPreparationRepairKind
+	none               *NoRepairNeededTransport
+	dependencyDownload *DependencyDownloadCheckTransport
+	workingCopy        *WritableTestModuleRepairTransport
+}
+
+// TestPreparationRepairKind records which TestPreparationRepair branch is selected.
+type TestPreparationRepairKind string
+
+const (
+	// TestPreparationRepairKindNone identifies the none branch.
+	TestPreparationRepairKindNone TestPreparationRepairKind = "none"
+	// TestPreparationRepairKindDependencyDownload identifies the dependency_download branch.
+	TestPreparationRepairKindDependencyDownload TestPreparationRepairKind = "dependency_download"
+	// TestPreparationRepairKindWorkingCopy identifies the working_copy branch.
+	TestPreparationRepairKindWorkingCopy TestPreparationRepairKind = "working_copy"
+)
+
+// Kind returns the selected branch.
+func (u TestPreparationRepair) Kind() TestPreparationRepairKind {
+	return u.kind
+}
+
+// NewTestPreparationRepairNone constructs TestPreparationRepair with the none branch set.
+func NewTestPreparationRepairNone(v *NoRepairNeededTransport) TestPreparationRepair {
+	return TestPreparationRepair{
+		kind: TestPreparationRepairKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u TestPreparationRepair) AsNone() (_ *NoRepairNeededTransport, ok bool) {
+	if u.kind != TestPreparationRepairKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *TestPreparationRepair) SetNone(v *NoRepairNeededTransport) {
+	*u = TestPreparationRepair{
+		kind: TestPreparationRepairKindNone,
+		none: v,
+	}
+}
+
+// NewTestPreparationRepairDependencyDownload constructs TestPreparationRepair with the dependency_download branch set.
+func NewTestPreparationRepairDependencyDownload(v *DependencyDownloadCheckTransport) TestPreparationRepair {
+	return TestPreparationRepair{
+		kind:               TestPreparationRepairKindDependencyDownload,
+		dependencyDownload: v,
+	}
+}
+
+// AsDependencyDownload returns the value when the dependency_download branch is selected.
+func (u TestPreparationRepair) AsDependencyDownload() (_ *DependencyDownloadCheckTransport, ok bool) {
+	if u.kind != TestPreparationRepairKindDependencyDownload {
+		return
+	}
+	return u.dependencyDownload, true
+}
+
+// SetDependencyDownload selects the dependency_download branch and stores v.
+func (u *TestPreparationRepair) SetDependencyDownload(v *DependencyDownloadCheckTransport) {
+	*u = TestPreparationRepair{
+		kind:               TestPreparationRepairKindDependencyDownload,
+		dependencyDownload: v,
+	}
+}
+
+// NewTestPreparationRepairWorkingCopy constructs TestPreparationRepair with the working_copy branch set.
+func NewTestPreparationRepairWorkingCopy(v *WritableTestModuleRepairTransport) TestPreparationRepair {
+	return TestPreparationRepair{
+		kind:        TestPreparationRepairKindWorkingCopy,
+		workingCopy: v,
+	}
+}
+
+// AsWorkingCopy returns the value when the working_copy branch is selected.
+func (u TestPreparationRepair) AsWorkingCopy() (_ *WritableTestModuleRepairTransport, ok bool) {
+	if u.kind != TestPreparationRepairKindWorkingCopy {
+		return
+	}
+	return u.workingCopy, true
+}
+
+// SetWorkingCopy selects the working_copy branch and stores v.
+func (u *TestPreparationRepair) SetWorkingCopy(v *WritableTestModuleRepairTransport) {
+	*u = TestPreparationRepair{
+		kind:        TestPreparationRepairKindWorkingCopy,
+		workingCopy: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TestPreparationRepair) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TestPreparationRepair) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(TestPreparationRepairKindNone),
+			string(TestPreparationRepairKindDependencyDownload),
+			string(TestPreparationRepairKindWorkingCopy),
+		})
+	case TestPreparationRepairKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationRepair")
+		}
+		return u.none, nil
+	case TestPreparationRepairKindDependencyDownload:
+		if u.dependencyDownload == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationRepair")
+		}
+		return u.dependencyDownload, nil
+	case TestPreparationRepairKindWorkingCopy:
+		if u.workingCopy == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationRepair")
+		}
+		return u.workingCopy, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(TestPreparationRepairKindNone),
+			string(TestPreparationRepairKindDependencyDownload),
+			string(TestPreparationRepairKindWorkingCopy),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TestPreparationRepair) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("TestPreparationRepair branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TestPreparationRepair) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "TestPreparationRepair")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TestPreparationRepairKindNone):
+		var v *NoRepairNeededTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	case string(TestPreparationRepairKindDependencyDownload):
+		var v *DependencyDownloadCheckTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyDownload(v)
+	case string(TestPreparationRepairKindWorkingCopy):
+		var v *WritableTestModuleRepairTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopy(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "TestPreparationRepair")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(TestPreparationRepairKindNone),
+			string(TestPreparationRepairKindDependencyDownload),
+			string(TestPreparationRepairKindWorkingCopy),
+		})
+	}
+	return nil
+}
+
 // TestWriterWork holds exactly one of its branch values.
 type TestWriterWork struct {
 	kind        TestWriterWorkKind

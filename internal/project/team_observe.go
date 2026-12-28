@@ -618,9 +618,9 @@ func (o *teamObservation) currentRoleActivity(state *genhighbay.TeamRoleState) *
 	return step
 }
 
-// applyRoleActivity exposes an active operation or the Builder's assignment wait.
+// applyRoleActivity exposes an active operation or a worker's assignment wait.
 func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
-	if step.pending && step.step == controlplane.WaitingForBuilderAssignment && state.State == "working" {
+	if step.pending && step.step == controlplane.WaitingForAssignment && state.State == "working" {
 		state.State = "waiting"
 		return
 	}

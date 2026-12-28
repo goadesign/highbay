@@ -15,6 +15,7 @@ type roleAttentionContext struct {
 	activeTargetID    genhighbay.BuildTargetID
 	restartingWorkers map[string]genhighbay.BuildTargetID
 	architectOwesWork bool
+	testerOwesWork    bool
 }
 
 // workerIsRestarting reports whether handle has an automatic restart due or
@@ -145,18 +146,21 @@ func buildWorkerBlocker(
 	if roleSuppressed(role, ctx) {
 		return genhighbay.BuildWorkerBlock{}, false
 	}
-	if team.EndedManagedWorkers[role.Handle] {
+	// A stopped or missing Tester blocks build progress only when it currently
+	// owes an actionable assignment; live terminal prompts still surface.
+	absenceBlocks := role.Role != "test_writer" || ctx.testerOwesWork
+	if absenceBlocks && team.EndedManagedWorkers[role.Handle] {
 		return genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{}), true
 	}
 	if kind, _, needs := workspaceRoleAttention(role, ctx); needs {
 		if role.HasTerminal {
 			return genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: kind}), true
 		}
-		if kind == "error" {
+		if absenceBlocks && kind == "error" {
 			return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
 		}
 	}
-	if role.State == "ended" || role.State == "not_started" {
+	if absenceBlocks && (role.State == "ended" || role.State == "not_started") {
 		return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
 	}
 	return genhighbay.BuildWorkerBlock{}, false

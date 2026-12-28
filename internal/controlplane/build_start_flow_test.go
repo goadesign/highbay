@@ -115,7 +115,7 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				assert.NotEmpty(t, failure.CheckedAt)
 				assert.NotContains(t, failure.Reason, "private setup failure")
 				assert.NotContains(t, failure.Reason, "Code generation failed", "no generator failed")
-				assert.Equal(t, "Build this change again on the views page.", failure.Step)
+				assert.Equal(t, stepPrepareAgain, failure.Step)
 			case "report before delivery":
 				assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, outcome.Work.Kind())
 				assert.True(t, saved.TestWriter.Read)
@@ -155,7 +155,9 @@ func TestStartBuildPreparationFailureKeepsALaterTesterReport(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.TestWriterWorkKindReported, report.Work.Kind())
-	_, current, err := cp.saveBuildPreparation(t.Context(), preparing, errors.New("generation stopped"))
+	_, current, err := cp.saveBuildPreparation(
+		t.Context(), preparing, errors.New("generation stopped"), &testerCheckOperation{ID: newOperationID()},
+	)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindReported, current.kind)
 	assert.Equal(t, 1, current.cycle.report)
@@ -165,17 +167,17 @@ func TestStartBuildPreparationFailureKeepsALaterTesterReport(t *testing.T) {
 // TestAPreparationThatCouldNotRunSaysWhatFailed makes the preparation of a
 // saved build fail on the marking read for causes the test writer cannot fix.
 // Only a failure of the generator is worded as one. A generated folder that
-// could not be written says so, with the cause and a step that clears it; a
-// failure no case names gives no private text, and its cause is on the read's
-// span. Each reason holds no absolute path and each step fits the contract.
+// could not be written says so, with the cause and a typed repair; a failure
+// no case names gives no private text, and its cause is on the read's span.
+// Each reason holds no absolute path and each step fits the contract. Every
+// step but an unconfirmed stop's puts any repair first and then offers to
+// prepare the tests again; an unconfirmed stop keeps its operation for the
+// owner to confirm, whichever other failure came with it.
 func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 	t.Parallel()
-	const buildAgain = "Build this change again on the views page."
-	const stopStep = "Read the server trace for the failed operation and the files Highbay kept."
 	stop := &procgroup.StopError{PGID: 4242, Err: errors.New("process group 4242 remains")}
 	kept := errors.New("the scratch folder /private/kept-preparation is still in use")
-	stopReason := "Highbay could not confirm that the build setup's Go commands stopped, so it kept their files. " +
-		"Make sure none of them is still running, then retry the build setup."
+	stopReason := "Highbay could not confirm that the Go commands preparing the required tests stopped, so it kept their files."
 	cases := []struct {
 		name string
 		// prepareErr is what the preparation returns.
@@ -185,6 +187,10 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 		// does not hold.
 		wantReason, notReason []string
 		wantStep              string
+		// wantRepair and wantNext are the kinds of the typed repair and next
+		// action get_build returns.
+		wantRepair genhighbay.TestPreparationRepairKind
+		wantNext   genhighbay.TestPreparationNextKind
 	}{
 		{
 			name: "the generated folder cannot be written",
@@ -192,7 +198,9 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 				testwriter.ErrWriteGenerated),
 			wantReason: []string{"could not write them into the test writer's working copy", "create staging directory", "no space left on device"},
 			notReason:  []string{"Code generation failed", "/Users/someone"},
-			wantStep:   stepWriteCopy + ", then build this change again on the views page.",
+			wantStep:   stepWriteCopy + ". " + stepPrepareAgain,
+			wantRepair: genhighbay.TestPreparationRepairKindWorkingCopy,
+			wantNext:   genhighbay.TestPreparationNextKindPrepareAgain,
 		},
 		{
 			name: "the dependencies cannot be downloaded where Highbay runs",
@@ -200,28 +208,36 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 				testwriter.ErrDependencies, strings.Repeat("b", 40)),
 			wantReason: []string{"could not prepare the required tests", "dependencies could not be downloaded where Highbay runs", "commit " + strings.Repeat("b", 40)},
 			notReason:  []string{"Code generation failed"},
-			wantStep:   stepDependencies + ", then build this change again on the views page.",
+			wantStep:   stepDependencies + ". " + stepPrepareAgain,
+			wantRepair: genhighbay.TestPreparationRepairKindDependencyDownload,
+			wantNext:   genhighbay.TestPreparationNextKindPrepareAgain,
 		},
 		{
 			name:       "the generator fails before it reaches the module",
 			prepareErr: fmt.Errorf("%w: create design evaluator workspace: mkdir /private/var/highbay: permission denied", testwriter.ErrGeneration),
 			wantReason: []string{"Code generation failed while starting the design compiler."},
 			notReason:  []string{"/private/var"},
-			wantStep:   buildAgain,
+			wantStep:   stepPrepareAgain,
+			wantRepair: genhighbay.TestPreparationRepairKindNone,
+			wantNext:   genhighbay.TestPreparationNextKindPrepareAgain,
 		},
 		{
 			name:       "a failure no case names",
 			prepareErr: errors.New("private setup failure in /Users/someone/shop"),
 			wantReason: []string{"could not prepare the required tests", "server trace of the test writer's assignment read"},
 			notReason:  []string{"Code generation failed", "private setup failure", "/Users/someone"},
-			wantStep:   buildAgain,
+			wantStep:   stepPrepareAgain,
+			wantRepair: genhighbay.TestPreparationRepairKindNone,
+			wantNext:   genhighbay.TestPreparationNextKindPrepareAgain,
 		},
 		{
 			name:       "generation's unconfirmed stop takes precedence over cleanup",
 			prepareErr: fmt.Errorf("%w: %w", testwriter.ErrGeneration, errors.Join(stop, kept)),
 			wantReason: []string{stopReason},
 			notReason:  []string{"Code generation failed", "4242", "/private/kept-preparation"},
-			wantStep:   stopStep,
+			wantStep:   stepConfirmTesterCheckStop,
+			wantRepair: genhighbay.TestPreparationRepairKindNone,
+			wantNext:   genhighbay.TestPreparationNextKindConfirmStopped,
 		},
 		{
 			name:       "dependency comparison's unconfirmed stop takes precedence over cancellation",
@@ -229,7 +245,9 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			cancelWork: true,
 			wantReason: []string{stopReason},
 			notReason:  []string{"server stopped before", "4242", "/private/kept-preparation"},
-			wantStep:   stopStep,
+			wantStep:   stepConfirmTesterCheckStop,
+			wantRepair: genhighbay.TestPreparationRepairKindNone,
+			wantNext:   genhighbay.TestPreparationNextKindConfirmStopped,
 		},
 	}
 	for _, tc := range cases {
@@ -274,6 +292,17 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			require.True(t, ok)
 			assert.Equal(t, failure.Reason, persisted.Reason)
 			assert.Equal(t, failure.Step, persisted.Step)
+			require.NotNil(t, persisted.Preparation)
+			assert.Equal(t, tc.wantRepair, persisted.Preparation.Repair.Kind())
+			assert.Equal(t, tc.wantNext, persisted.Preparation.Next.Kind())
+			if download, ok := persisted.Preparation.Repair.AsDependencyDownload(); ok {
+				assert.Equal(t, &genhighbay.DependencyDownloadCheck{
+					Folder: "eval", Command: "GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download",
+				}, download)
+			}
+			if copy, ok := persisted.Preparation.Repair.AsWorkingCopy(); ok {
+				assert.Equal(t, ".highbay-tests", copy.Folder)
+			}
 			span := waitForSpan(t, exporter, "highbay.controlplane.get_test_writer_assignment")
 			assert.Equal(t, codes.Error, span.Status.Code, "the failure is an error on the read's span")
 			require.NotEmpty(t, span.Events)
@@ -445,8 +474,9 @@ func TestBuildWorkerStartFailureKeepsTheSavedTarget(t *testing.T) {
 
 // TestStartBuildOwnsItsAcceptedLifetime drives the read of a saved build
 // while the client disconnects or the server stops. The read returns the
-// caller's context error, while Close drains accepted preparation and a
-// later live read receives the material or the saved failure.
+// caller's context error, while Close drains accepted preparation. A server
+// stop saves no failure, so in both cases the assignment stays unread and a
+// later live read, after the restart, receives the material.
 func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 	t.Parallel()
 	for _, stopServer := range []bool{false, true} {
@@ -505,18 +535,13 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 				cp = newBuildControlPlane(t, Options{CardsDir: cards, WorkspaceDir: cp.currentWorkspaceDir()})
 			}
 			unread := mustOpenBuildFile(t, cp)
+			assert.Equal(t, testsAssigned, unread.TestWriter.State)
 			assert.False(t, unread.TestWriter.Read)
 			assert.False(t, unread.TestWriter.OutcomeRead)
+			assert.True(t, unread.TestWriter.CheckedAt.IsZero(), "nothing failed")
 			recovered, err := cp.GetTestWriterAssignment(writer)
 			require.NoError(t, err)
-			if stopServer {
-				failure, ok := recovered.Work.AsCouldNotRun()
-				require.True(t, ok)
-				assert.Equal(t, unread.TestWriter.Reason, failure.Reason)
-				assert.Equal(t, verdictTime(unread.TestWriter.CheckedAt), failure.CheckedAt)
-			} else {
-				assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, recovered.Work.Kind())
-			}
+			assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, recovered.Work.Kind())
 		})
 	}
 }

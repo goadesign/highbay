@@ -31,7 +31,7 @@ import { createAgentsController } from "./workspace-agents-controller";
 import { createSetAsideController } from "./workspace-set-aside-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice } from "./workspace-build-admission";
-import { keptPressNotice, placePressNotice, pressNotice, pressNoticeText, settlesFromRead, type BuildPressNotice } from "./workspace-build-unconfirmed";
+import { keptPressNotice, placePressNotice, pressNotice, pressNoticeText, settlesFromRead, supersededPrepareConflict, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import { buildWorkspaceAgreementLists, checksBuild, hasMissingAgreementTitle, setAsideOffers } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
@@ -347,7 +347,7 @@ function openWorkspace(
     if (controller.signal.aborted) return false;
     workspace = latest;
     placement.observe(latest);
-    buildPress = keptPressNotice(buildPress, latest); // An unknown press outcome ends at the read that settles it.
+    buildPress = keptPressNotice(buildPress, latest, buildDetails); // An unknown press outcome ends at the read that settles it.
     if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
         visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
     adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
@@ -381,7 +381,7 @@ function openWorkspace(
       }
       return;
     }
-    const pressedOn = workspace;
+    const pressedOn = workspace, pressedBuild = buildDetails;
     const owner = sessionCtrl.state.session;
     const { operation, payload } = action;
     const add = action.operation === "add_to_build" ? action.payload : undefined;
@@ -394,7 +394,7 @@ function openWorkspace(
     if (owner === sessionCtrl.state.session && sessionCtrl.isActive()) {
       const sameVisit = visit === startedAt;
       const open = workspace?.open_build;
-      const accepted = updated.ok && "target" in updated.result ? updated.result.target : undefined;
+      const accepted = updated.ok && updated.result !== undefined && "target" in updated.result ? updated.result.target : undefined;
       if (add !== undefined) {
         const live = refreshed && (updated.ok || updated.body === undefined)
           ? visibleAddition(add, open, accepted) : undefined;
@@ -417,7 +417,7 @@ function openWorkspace(
         // The page that sent the press keeps the server's answer, or says the
         // outcome is unknown, and never resends it. Whatever the reply, it
         // follows Run checks again into the build the press opened (checksBuild).
-        const notice = updated.ok ? undefined : pressNotice(action, pressedOn, workspace, updated);
+        const notice = updated.ok ? undefined : pressNotice(action, pressedOn, workspace, updated, pressedBuild, buildDetails);
         const target = action.operation !== "run_checks_again" ? undefined
           : checksBuild(action.payload.target_id, pressedOn, refreshed ? workspace : null, accepted);
         if (target !== undefined) {
@@ -426,7 +426,8 @@ function openWorkspace(
         }
         buildPress = notice;
         // Another view keeps only the server's answer, as Build's notice.
-      } else if (!updated.ok && (!unconfirmed || updated.body !== undefined)) buildError = buildErrorNotice(updated);
+      } else if (supersededPrepareConflict(action, updated, refreshed, buildDetails)) workspaceActions.announceStatus("Test preparation changed. Build shows the current step.");
+      else if (!updated.ok && (!unconfirmed || updated.body !== undefined)) buildError = buildErrorNotice(updated);
     }
     pendingBuild = undefined;
     render(add !== undefined);
@@ -709,7 +710,7 @@ function openWorkspace(
       selected.design !== undefined ? designBuildRecovery(workspace, {
         change_id: address.id, request_revision: selected.design.revision.request_revision,
       }, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : undefined) : undefined;
-    const placedPress = placePressNotice(buildPress, shown);
+    const placedPress = placePressNotice(buildPress, shown, buildDetails);
     const buildErrorForView = buildError ?? (placedPress.build !== undefined ? { message: pressNoticeText(placedPress.build, agreementRow) }
       : buildAdmission?.receivedOnOtherVisit === visit && buildRecovery?.message === undefined
         ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : undefined);

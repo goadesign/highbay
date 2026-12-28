@@ -595,6 +595,11 @@ main:has([data-copy-review-disclosure]:focus-within) {
   overflow-wrap: anywhere;
 }
 
+/* Technical preparation details wrap full commit hashes and commands cleanly on phone/200% zoom. */
+.build-detail-technical { overflow-wrap: anywhere; }
+.build-dependency-help:not([hidden]) { display: grid; gap: var(--s2); min-inline-size: 0; inline-size: 100%; padding-block-start: var(--s1); }
+.build-command { margin: 0; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font: 500 13px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; max-inline-size: 100%; }
+
 .build-agreement-card {
   display: grid;
   gap: var(--s3);
@@ -702,16 +707,13 @@ main:has([data-copy-review-disclosure]:focus-within) {
     gap: var(--s2);
   }
 
-  .build-detail-head {
-    padding-block-end: var(--s2);
-  }
+  .build-detail-head { padding-block-end: var(--s2); }
+  .build-detail :is(.workspace-actions, .technical-details) > .ui-button { min-block-size: 44px; }
 }
 
 @media (pointer: coarse) {
-  .build-stage-actions button.workspace-link {
-    min-inline-size: 44px;
-    min-block-size: 44px;
-  }
+  .build-stage-actions button.workspace-link { min-inline-size: 44px; min-block-size: 44px; }
+  .build-detail :is(.workspace-actions, .technical-details) > .ui-button { min-block-size: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

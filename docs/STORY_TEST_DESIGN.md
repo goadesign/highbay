@@ -512,11 +512,14 @@ describes. A problem the Tester can
 fix, such as a test module design that does not compile, makes the Tester's
 state `needs_changes` with that finding, at report number 0. A problem it
 cannot fix makes the state `could_not_run`, with a reason that says what
-failed: the time limit or a server stop, a download of the module's
+failed: the time limit, a download of the module's
 dependencies that fails outside the Tester's changes (decided as for a
 report, below), the generator and its phase, or writing the generated folder
 into the copy. Any other cause has no text safe to show, so its reason points
-at the server's trace. The user's step ends with building the change again.
+at the server's trace. The user's step names any repair first, then the
+owner prepares the tests again on the same build. A server stop is no
+failure: the assignment stays unread, and the Tester's next read after the
+restart prepares the tests.
 Required tests that a read did not finish writing are written again at the
 Tester's next report.
 
@@ -653,8 +656,8 @@ from what it can compare. A download reads only the module's `go.mod` and
 that explains the failure. When the author changed them, Highbay downloads the
 base's own lists, read from the base commit: if those fail too,
 downloading does not work where Highbay runs. Both cases make the check
-`could_not_run`, with a step that has the user run the download where its
-output can be read. When the base's lists download and the author's do not,
+`could_not_run`, with a step that names the settings to check on the machine
+running Highbay. When the base's lists download and the author's do not,
 the failure is the author's finding. The author cannot hide a defect of its
 own lists behind this comparison, because the base's lists come from the
 base commit, read through the project's repository, not from the copy. A
@@ -667,7 +670,7 @@ The verdict replaces `reported`:
 | --- | --- | --- |
 | `accepted` | Every step passed. | The commit of the accepted tests and the time of the check. |
 | `needs_changes` | A step failed for a cause the Tester can fix. | The findings, one problem per item, with no absolute path. |
-| `could_not_run` | The check failed for a cause the Tester cannot fix. | The reason and the user's step. |
+| `could_not_run` | The check failed for a cause the Tester cannot fix. | The reason and the next step. When Highbay stopped the check itself, Build and the Tester's result show who acts next from the check's saved state. |
 
 Findings name the first step that failed. The Tester's assignment and
 `get_test_findings` show each finding's message; the names below only sort

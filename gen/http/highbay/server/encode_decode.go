@@ -14515,6 +14515,111 @@ func EncodeRunChecksAgainError(encoder func(context.Context, http.ResponseWriter
 	}
 }
 
+// EncodePrepareTestsAgainResponse returns an encoder for responses returned by
+// the highbay prepare_tests_again endpoint.
+func EncodePrepareTestsAgainResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodePrepareTestsAgainRequest returns a decoder for requests sent to the
+// highbay prepare_tests_again endpoint.
+func DecodePrepareTestsAgainRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.PrepareTestsAgainPayload, error) {
+	return func(r *http.Request) (*highbay.PrepareTestsAgainPayload, error) {
+		var payload *highbay.PrepareTestsAgainPayload
+		var (
+			body PrepareTestsAgainRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidatePrepareTestsAgainRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			targetID string
+
+			params = mux.Vars(r)
+		)
+		targetID = params["target_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewPrepareTestsAgainPayload(&body, targetID)
+
+		return payload, nil
+	}
+}
+
+// EncodePrepareTestsAgainError returns an encoder for errors returned by the
+// prepare_tests_again highbay endpoint.
+func EncodePrepareTestsAgainError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareTestsAgainConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareTestsAgainUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareTestsAgainForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeProposeServiceStartupResponse returns an encoder for responses
 // returned by the highbay propose_service_startup endpoint.
 func EncodeProposeServiceStartupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -23872,6 +23977,7 @@ func marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(v *highb
 		BuildNumber:  v.BuildNumber,
 		ReportNumber: v.ReportNumber,
 		StartedAt:    v.StartedAt,
+		Confirmation: v.Confirmation,
 	}
 
 	return res
@@ -25572,7 +25678,146 @@ func marshalHighbayTestsCouldNotRunToTestsCouldNotRunResponseBody(v *highbay.Tes
 	res := &TestsCouldNotRunResponseBody{
 		Reason:    v.Reason,
 		Step:      v.Step,
+		NextActor: v.NextActor,
 		CheckedAt: v.CheckedAt,
+	}
+	if v.Preparation != nil {
+		res.Preparation = marshalHighbayTestPreparationRecoveryToTestPreparationRecoveryResponseBody(v.Preparation)
+	}
+
+	return res
+}
+
+// marshalHighbayTestPreparationRecoveryToTestPreparationRecoveryResponseBody
+// builds a value of type *TestPreparationRecoveryResponseBody from a value of
+// type *highbay.TestPreparationRecovery.
+func marshalHighbayTestPreparationRecoveryToTestPreparationRecoveryResponseBody(v *highbay.TestPreparationRecovery) *TestPreparationRecoveryResponseBody {
+	res := &TestPreparationRecoveryResponseBody{}
+	if v.Repair.Kind() != "" {
+		switch string(v.Repair.Kind()) {
+		case "none":
+			actual, _ := v.Repair.AsNone()
+			var obj *NoRepairNeededResponseBody
+			if actual != nil {
+				obj = marshalHighbayNoRepairNeededToNoRepairNeededResponseBody(actual)
+			}
+			u := res.Repair
+			u.SetNone((*NoRepairNeededResponseBody)(obj))
+			res.Repair = u
+		case "dependency_download":
+			actual, _ := v.Repair.AsDependencyDownload()
+			var obj *DependencyDownloadCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayDependencyDownloadCheckToDependencyDownloadCheckResponseBody(actual)
+			}
+			u := res.Repair
+			u.SetDependencyDownload((*DependencyDownloadCheckResponseBody)(obj))
+			res.Repair = u
+		case "working_copy":
+			actual, _ := v.Repair.AsWorkingCopy()
+			var obj *WritableTestModuleRepairResponseBody
+			if actual != nil {
+				obj = marshalHighbayWritableTestModuleRepairToWritableTestModuleRepairResponseBody(actual)
+			}
+			u := res.Repair
+			u.SetWorkingCopy((*WritableTestModuleRepairResponseBody)(obj))
+			res.Repair = u
+		}
+	}
+	if v.Next.Kind() != "" {
+		switch string(v.Next.Kind()) {
+		case "prepare_again":
+			actual, _ := v.Next.AsPrepareAgain()
+			var obj *TestPreparationRetryResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestPreparationRetryToTestPreparationRetryResponseBody(actual)
+			}
+			u := res.Next
+			u.SetPrepareAgain((*TestPreparationRetryResponseBody)(obj))
+			res.Next = u
+		case "resume_first":
+			actual, _ := v.Next.AsResumeFirst()
+			var obj *PausedBuildResumeResponseBody
+			if actual != nil {
+				obj = marshalHighbayPausedBuildResumeToPausedBuildResumeResponseBody(actual)
+			}
+			u := res.Next
+			u.SetResumeFirst((*PausedBuildResumeResponseBody)(obj))
+			res.Next = u
+		case "confirm_stopped":
+			actual, _ := v.Next.AsConfirmStopped()
+			var obj *StoppedCommandsConfirmationResponseBody
+			if actual != nil {
+				obj = marshalHighbayStoppedCommandsConfirmationToStoppedCommandsConfirmationResponseBody(actual)
+			}
+			u := res.Next
+			u.SetConfirmStopped((*StoppedCommandsConfirmationResponseBody)(obj))
+			res.Next = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayNoRepairNeededToNoRepairNeededResponseBody builds a value of
+// type *NoRepairNeededResponseBody from a value of type
+// *highbay.NoRepairNeeded.
+func marshalHighbayNoRepairNeededToNoRepairNeededResponseBody(v *highbay.NoRepairNeeded) *NoRepairNeededResponseBody {
+	res := &NoRepairNeededResponseBody{}
+
+	return res
+}
+
+// marshalHighbayDependencyDownloadCheckToDependencyDownloadCheckResponseBody
+// builds a value of type *DependencyDownloadCheckResponseBody from a value of
+// type *highbay.DependencyDownloadCheck.
+func marshalHighbayDependencyDownloadCheckToDependencyDownloadCheckResponseBody(v *highbay.DependencyDownloadCheck) *DependencyDownloadCheckResponseBody {
+	res := &DependencyDownloadCheckResponseBody{
+		Folder:  v.Folder,
+		Command: v.Command,
+	}
+
+	return res
+}
+
+// marshalHighbayWritableTestModuleRepairToWritableTestModuleRepairResponseBody
+// builds a value of type *WritableTestModuleRepairResponseBody from a value of
+// type *highbay.WritableTestModuleRepair.
+func marshalHighbayWritableTestModuleRepairToWritableTestModuleRepairResponseBody(v *highbay.WritableTestModuleRepair) *WritableTestModuleRepairResponseBody {
+	res := &WritableTestModuleRepairResponseBody{
+		Folder: v.Folder,
+	}
+
+	return res
+}
+
+// marshalHighbayTestPreparationRetryToTestPreparationRetryResponseBody builds
+// a value of type *TestPreparationRetryResponseBody from a value of type
+// *highbay.TestPreparationRetry.
+func marshalHighbayTestPreparationRetryToTestPreparationRetryResponseBody(v *highbay.TestPreparationRetry) *TestPreparationRetryResponseBody {
+	res := &TestPreparationRetryResponseBody{
+		TargetID: string(v.TargetID),
+		Attempt:  v.Attempt,
+	}
+
+	return res
+}
+
+// marshalHighbayPausedBuildResumeToPausedBuildResumeResponseBody builds a
+// value of type *PausedBuildResumeResponseBody from a value of type
+// *highbay.PausedBuildResume.
+func marshalHighbayPausedBuildResumeToPausedBuildResumeResponseBody(v *highbay.PausedBuildResume) *PausedBuildResumeResponseBody {
+	res := &PausedBuildResumeResponseBody{}
+
+	return res
+}
+
+// marshalHighbayStoppedCommandsConfirmationToStoppedCommandsConfirmationResponseBody
+// builds a value of type *StoppedCommandsConfirmationResponseBody from a value
+// of type *highbay.StoppedCommandsConfirmation.
+func marshalHighbayStoppedCommandsConfirmationToStoppedCommandsConfirmationResponseBody(v *highbay.StoppedCommandsConfirmation) *StoppedCommandsConfirmationResponseBody {
+	res := &StoppedCommandsConfirmationResponseBody{
+		OpID: v.OpID,
 	}
 
 	return res

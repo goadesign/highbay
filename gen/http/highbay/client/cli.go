@@ -4649,6 +4649,45 @@ func BuildRunChecksAgainPayload(highbayRunChecksAgainTargetID *string) (*highbay
 	return v, nil
 }
 
+// BuildPrepareTestsAgainPayload builds the payload for the highbay
+// prepare_tests_again endpoint from CLI flags.
+func BuildPrepareTestsAgainPayload(highbayPrepareTestsAgainBody *string, highbayPrepareTestsAgainTargetID *string) (*highbay.PrepareTestsAgainPayload, error) {
+	var err error
+	var body PrepareTestsAgainRequestBody
+	{
+		if highbayPrepareTestsAgainBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayPrepareTestsAgainBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attempt\": 4561043629270218054\n   }'")
+		}
+		if body.Attempt < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attempt", body.Attempt, 0, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var targetID string
+	{
+		if highbayPrepareTestsAgainTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayPrepareTestsAgainTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.PrepareTestsAgainPayload{
+		Attempt: body.Attempt,
+	}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
 // BuildProposeServiceStartupPayload builds the payload for the highbay
 // propose_service_startup endpoint from CLI flags.
 func BuildProposeServiceStartupPayload(highbayProposeServiceStartupBody *string, highbayProposeServiceStartupTargetID *string) (*highbay.ProposeServiceStartupPayload, error) {

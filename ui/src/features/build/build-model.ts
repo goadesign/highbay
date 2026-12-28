@@ -1,15 +1,17 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import { agentReportStep } from "../../domain/activity";
+import { agentIsRunning } from "../../domain/launch-choices";
 import { startupAttention } from "../../domain/service-startup";
 import { attemptMissingTestsOnly, requiredTestsMissingLabel } from "../../domain/verification";
 import type { BuildStatusTone } from "../../ui";
 import {
-  ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork, needsYouLabel,
+  ROLE_TITLES, agentActivityIsWorking, canStartRoleSession, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork,
+  needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork,
+  BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, TestPreparationRecovery, WorkspaceActivity, WorkspaceActivityWork,
   WorkspaceAgentActivity, WorkspaceOpenBuild,
 } from "../../types";
 
@@ -39,11 +41,31 @@ export type BuildRowStatus = "done" | "active" | "failed" | "attention" | "pendi
 // BuildTesterStatus summarizes the build's acceptance-test writer progress.
 export interface BuildTesterStatus {
   state: "assigned" | "reported" | "accepted" | "needs_changes" | "could_not_run";
+  // report is saved.test_writer.report from GetBuild: 0 before the Tester's
+  // first report (test preparation), >= 1 after a submitted report.
+  report: number;
   label: string;
   detail?: string;
+  // step names who acts next on a stopped check, as GetBuild derives it.
+  step?: string;
+  // note is the plain-English detail line for an assigned build when no
+  // blocker, notice, or rendered worker report provides more specific evidence.
+  note?: string;
+  // preparation carries the server's available recovery contract on a tracked
+  // pre-report failure; absent when no recovery is offered (for example, a
+  // failure saved before v0.5.0).
+  preparation?: TestPreparationRecovery;
   ready: boolean;
   active: boolean;
   attention: boolean;
+  // owesWork says the Tester has work to do on this build: writing tests,
+  // fixing findings, or a new report after Highbay gave its assignment again.
+  owesWork: boolean;
+  // asksForReport says the person's step follows Highbay's check of a report
+  // the Tester made: once the person acts, the Tester reports again. GetBuild
+  // counts at least one report then. A preparation that stopped before any
+  // report is built again instead. The Tester owes no work until asked.
+  asksForReport: boolean;
 }
 
 // BuildStageWorkers captures the resolved saved build details and Tester
@@ -301,31 +323,90 @@ export function buildTesterStatus(
   if (!usesTester || saved?.state !== "started") return undefined;
   const tests = saved.test_writer.tests;
   if (tests.state === "not_used") return undefined;
+  const report = saved.test_writer.report;
   switch (tests.state) {
     case "accepted":
-      return { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false };
+      return {
+        state: "accepted", report, label: "Tests accepted", ready: true, active: false, attention: false,
+        owesWork: false, asksForReport: false,
+      };
     case "reported":
-      return { state: "reported", label: "Checking submitted tests", ready: false, active: true, attention: false };
+      return {
+        state: "reported", report, label: "Checking submitted tests", ready: false, active: true, attention: false,
+        owesWork: false, asksForReport: false,
+      };
     case "needs_changes":
       return {
         state: "needs_changes",
+        report,
         label: tests.finding_count === 1 ? "1 finding to fix" : `${tests.finding_count} findings to fix`,
         ready: false,
         active: false,
         attention: true,
+        owesWork: true,
+        asksForReport: false,
       };
-    case "could_not_run":
-      return {
-        state: "could_not_run",
-        label: "Last test check could not run",
-        detail: tests.reason,
-        ready: false,
-        active: false,
-        attention: true,
-      };
+    case "could_not_run": {
+      // The label says who acts next; the detail keeps why preparation or the check stopped.
+      const actor = tests.next_actor;
+      switch (actor) {
+        case "user":
+          return {
+            state: "could_not_run", report, label: "Needs you", detail: tests.reason, step: tests.step,
+            preparation: tests.preparation,
+            ready: false, active: false, attention: true, owesWork: false,
+            asksForReport: report > 0,
+          };
+        case "highbay":
+          return {
+            state: "could_not_run",
+            report,
+            label: report === 0 ? "Preparing tests" : "Finishing the last check",
+            detail: tests.reason, step: tests.step, preparation: tests.preparation,
+            ready: false, active: true, attention: false, owesWork: false, asksForReport: false,
+          };
+        case "test_writer":
+          return {
+            state: "could_not_run", report, label: "Waiting for the Tester", detail: tests.reason,
+            step: tests.step, preparation: tests.preparation,
+            ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
+          };
+        default: {
+          const exhaustive: never = actor;
+          return exhaustive;
+        }
+      }
+    }
     case "assigned":
-      return { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false };
+      return saved.test_writer.read
+        ? {
+            state: "assigned",
+            report,
+            label: "Waiting for the test report",
+            note: "The Tester received the assignment. Highbay will check the tests when they’re submitted.",
+            ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
+          }
+        : {
+            state: "assigned",
+            report,
+            label: "Waiting for the Tester",
+            note: "The Tester will prepare the tests when it picks up this assignment.",
+            ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
+          };
   }
+}
+
+// testerTakesMessage reports whether the Build tests row and Verify's request
+// for missing tests offer Message: a live session reads it now, and a stopped
+// Tester can be started from the message's receipt when it owes work on this
+// build, or when the person's step asks it for a new report and no notice
+// holds the check (checkHeld: a confirmation or a working copy update). A
+// paused build's route is Resume.
+export function testerTakesMessage(
+  role: TeamRoleState | undefined, status: BuildTesterStatus | undefined, paused: boolean, checkHeld: boolean,
+): role is TeamRoleState {
+  return role !== undefined && !paused && (agentIsRunning(role) ||
+    ((status?.owesWork === true || (status?.asksForReport === true && !checkHeld)) && canStartRoleSession(role)));
 }
 
 // settledBuildWorkerHandles returns Builder or Tester handles whose work on the
@@ -496,9 +577,23 @@ export function buildStageWorkers(
     serverTesterBlocker !== undefined && (!target.paused || serverTesterBlocker.blocker.kind === "working_copy_review")
     ? workerBlockerSummary(serverTesterBlocker.blocker)
     : undefined;
-  const testerStatus = blockedTester === undefined || baseTesterStatus === undefined
-    ? baseTesterStatus
-    : { ...baseTesterStatus, label: blockedTester, active: false, attention: true };
+  const pausedTester = blockedTester === undefined && baseTesterStatus?.state === "assigned" && target.paused
+    ? target.running_attached_workers.some((worker) => worker.role === "test_writer")
+      ? "Terminal open"
+      : "Paused"
+    : undefined;
+  const testerStatus = baseTesterStatus === undefined
+    ? undefined
+    : blockedTester !== undefined
+      ? { ...baseTesterStatus, label: blockedTester, note: undefined, active: false, attention: true }
+      : pausedTester !== undefined
+        ? {
+            ...baseTesterStatus,
+            label: pausedTester,
+            note: "Build paused. Resume the build to continue acceptance tests.",
+            active: false,
+          }
+        : baseTesterStatus;
   return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 
@@ -626,7 +721,10 @@ export function buildVerifySummary(
 // in the List-Detail Build view until the user manually clicks another row.
 // A paused build has no running worker to follow, so it opens on the first
 // unfinished worker, where the work resumes, and on Verify once every worker
-// is done.
+// is done. On a running build, when all services are done (including
+// zero-service builds) and Acceptance tests are pending, it selects
+// Acceptance tests so the person sees what holds up verification and can
+// message the Tester.
 export function defaultSelectedBuildRow(
   rows: readonly BuildStageListItem[],
   phase: BuildTargetProgress["phase"],
@@ -649,6 +747,9 @@ export function defaultSelectedBuildRow(
   const unfinishedWorker = paused
     ? rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status !== "done") : undefined;
   if (unfinishedWorker !== undefined) return unfinishedWorker.key;
+  const pendingTests = !paused && rows.every((row) => row.kind !== "service" || row.status === "done")
+    ? rows.find((row) => row.kind === "tests" && row.status === "pending") : undefined;
+  if (pendingTests !== undefined) return pendingTests.key;
   return findKind("verify") ?? rows[0].key;
 }
 

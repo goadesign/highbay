@@ -46,6 +46,7 @@ export type BuildAction =
   | "finish_build_setup"
   | "start_build_workers"
   | "check_build_working_copy"
+  | "prepare_tests_again"
   | "verify_build_target"
   | "approve_service_startup"
   | "set_aside_change"

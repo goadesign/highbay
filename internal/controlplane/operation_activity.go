@@ -8,9 +8,11 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// WaitingForBuilderAssignment is the in-flight activity for a Builder waiting
-// for its current assignment outcome.
-const WaitingForBuilderAssignment = "Waiting for an assignment"
+// WaitingForAssignment is the in-flight step of a Builder's or the Tester's
+// assignment read. The read waits for work, and Highbay may prepare the
+// Tester's tests inside it, so the Team owner shows the role waiting, never
+// working, while the call is pending.
+const WaitingForAssignment = "Waiting for an assignment"
 
 type (
 	// operationActivity records a work step before the endpoint starts it and
@@ -18,7 +20,7 @@ type (
 	operationActivity func(context.Context, Principal, string, any) func(result any, accepted bool)
 	// RoleStepEnd says what a finished operation leaves as the role's current
 	// work step: the step from before it, its own or a named next step, or
-	// none when its result hands the next action to the person or Highbay.
+	// none when no step Highbay knows describes the agent's next work.
 	// The Team owner applies it through RecordRoleActivity's callback.
 	RoleStepEnd uint8
 )
@@ -32,15 +34,18 @@ const (
 	// role keeps the operation's step, or the next step named with it.
 	RoleStepRetain
 	// RoleStepClear ends an accepted operation whose result asks the agent
-	// to wait: the role shows no Highbay step until its next operation.
+	// to wait, or a Tester's assignment read, whose result does not show
+	// what the Tester does next: the role shows no Highbay step until its
+	// next operation.
 	RoleStepClear
 )
 
 // beginOperationActivity reads the worker's build from its owner before the
 // endpoint starts. It leaves long operations visible while they are running.
 // An operation refusal restores prior work without changing a newer step. An
-// Architect operation whose result tells the Architect to wait clears its
-// step, so its terminal's later work is never shown as that operation.
+// Architect operation whose result tells the Architect to wait, and every
+// accepted Tester assignment read, clear the step, so the terminal's later
+// work is never shown as that operation.
 func (c *ControlPlane) beginOperationActivity(
 	ctx context.Context, principal Principal, name string, req any,
 ) func(result any, accepted bool) {
@@ -113,6 +118,11 @@ func (c *ControlPlane) beginOperationActivity(
 				case kind == genhighbay.BriefNextActionKindReadyToDraft || kind == genhighbay.BriefNextActionKindContinueDesign:
 					completedActivity = "Drafting the proposal"
 				}
+			case "get_test_writer_assignment":
+				// A Tester read ends its wait whatever it returns. Material for
+				// the tests does not show that the Tester writes them, so the
+				// Tester's next operation or progress report says what it does.
+				end = RoleStepClear
 			case "get_builder_assignment":
 				// A Builder read without actionable material restores the previous step.
 				outcome := result.(*genhighbay.BuilderAssignmentOutcome)
@@ -147,8 +157,8 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 		return "", "Preparing the proposal"
 	case "revise_change":
 		return req.(*genhighbay.ReviseChangePayload).ChangeID, "Revising the proposal"
-	case "get_builder_assignment":
-		return "", WaitingForBuilderAssignment
+	case "get_builder_assignment", "get_test_writer_assignment":
+		return "", WaitingForAssignment
 	case "generate_code":
 		return "", "Generating code"
 	case "check_project":
@@ -159,8 +169,6 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 		return req.(*genhighbay.StartLiveTargetPayload).ChangeID, "Trying prompts"
 	case "verify_change":
 		return req.(*genhighbay.VerifyChangePayload).ChangeID, "Verifying the change"
-	case "get_test_writer_assignment":
-		return "", "Writing tests"
 	case "report_tests_finished":
 		return req.(*genhighbay.ReportTestsFinishedPayload).ChangeID, "Submitting tests"
 	case "submit_design_review":

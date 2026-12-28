@@ -295,9 +295,23 @@ type (
 		// and exposed to the user as accepted only in the accepted state.
 		CoverageStatements []*genhighbay.TestCoverageStatement `json:"coverage_statements,omitempty"`
 		// Reason records why a stopped check could not run. Step is saved for
-		// could_not_run; confirmation states derive the next step from State.
+		// a report's could_not_run; confirmation states derive the next step
+		// from State. A preparation failure (could_not_run at report 0) saves
+		// Repair instead and derives its step on every read
+		// (testerCheckReading.next); a preparation failure that still has a
+		// saved Step was saved by a Highbay version before v0.5.0.
 		Reason string `json:"reason,omitzero"`
 		Step   string `json:"step,omitzero"`
+		// Repair is what the project needs before a failed preparation is
+		// tried again: one of the preparationRepair values, set exactly on a
+		// preparation failure this version saved.
+		Repair string `json:"repair,omitzero"`
+		// Attempt counts the owner's requests to prepare the tests again on
+		// the build's current target: 0 for the first preparation. It is
+		// kept on the verdict that attempt saved, so a request names exactly
+		// one failure, and it is part of the Tester's notice generation.
+		// The new-target reset clears it with the rest of the assignment.
+		Attempt int `json:"attempt,omitzero"`
 		// CheckedAt records when Highbay determined the report's verdict.
 		CheckedAt time.Time `json:"checked_at,omitzero"`
 	}
@@ -402,7 +416,7 @@ func validateOpenBuild(saved buildFile) error {
 	if (tw.State == testsAssigned || saved.Roles == buildRolesBuilderOnly) && len(tw.CoverageStatements) > 0 {
 		return errors.New("unreported or builder-only build must not carry writer coverage statements")
 	}
-	noVerdictFields := tw.Reason == "" && tw.Step == ""
+	noVerdictFields := tw.Reason == "" && tw.Step == "" && tw.Repair == ""
 	var valid, verdict bool
 	switch tw.State {
 	case testsAssigned, testsReported:
@@ -412,17 +426,27 @@ func validateOpenBuild(saved buildFile) error {
 	case testsAccepted:
 		valid, verdict = len(tw.Findings) == 0 && commitIDPattern.MatchString(tw.Commit) && noVerdictFields, true
 	case testsCouldNotRun:
-		valid = len(tw.Findings) == 0 && tw.Commit == "" &&
-			boundedText(tw.Reason, maxCheckReason) && boundedText(tw.Step, maxCheckStep)
+		valid = len(tw.Findings) == 0 && tw.Commit == "" && boundedText(tw.Reason, maxCheckReason)
+		if saved.ReportNumber == 0 {
+			// A preparation failure: this version saves its typed repair and
+			// no step; one saved before v0.5.0 has a step and no repair,
+			// which later saves carry forward. It stays accepted while any
+			// project state Highbay supports can hold one
+			// (testerCheckReading.preparationNext).
+			valid = valid && (tw.Step == "" && validPreparationRepair(tw.Repair) ||
+				boundedText(tw.Step, maxCheckStep) && tw.Repair == "")
+		} else {
+			valid = valid && boundedText(tw.Step, maxCheckStep) && tw.Repair == ""
+		}
 		verdict = true
 	case testsAwaitingCheckCleanup, testsReadyToResubmit:
-		valid = len(tw.Findings) == 0 && tw.Commit == "" && tw.Step == "" &&
+		valid = len(tw.Findings) == 0 && tw.Commit == "" && tw.Step == "" && tw.Repair == "" &&
 			boundedText(tw.Reason, maxCheckReason) && saved.ReportNumber > 0
 		verdict = true
 	default:
 		return errors.New("open build has an unknown test-writer state")
 	}
-	if !valid || verdict == tw.CheckedAt.IsZero() {
+	if !valid || verdict == tw.CheckedAt.IsZero() || tw.Attempt < 0 {
 		return errors.New("open build test-writer fields or verdict time do not match its state")
 	}
 	if tw.State == testsAssigned && saved.ReportNumber != 0 ||
@@ -441,18 +465,6 @@ func (tw testWriterAssignment) verdictState() string {
 		return testsCouldNotRun
 	default:
 		return tw.State
-	}
-}
-
-// recoveryStep gives the next step for a stopped check at its saved stage.
-func (tw testWriterAssignment) recoveryStep() string {
-	switch tw.State {
-	case testsAwaitingCheckCleanup:
-		return stepFinishTesterCheckCleanup
-	case testsReadyToResubmit:
-		return stepTesterReportAgain
-	default:
-		return tw.Step
 	}
 }
 
@@ -732,7 +744,7 @@ func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 			TestWriterRead:   current.TestWriter.Read, TestWriterOutcomeRead: current.TestWriter.OutcomeRead,
 			TestWriterCheckedAt: current.TestWriter.CheckedAt,
 			TestWriterCommit:    current.TestWriter.Commit, TestWriterReason: current.TestWriter.Reason,
-			TestWriterStep: current.TestWriter.recoveryStep(),
+			TestWriterStep: testerCheckReading{}.next(*current).step,
 		}
 		if handles := builderHandles(*current); len(handles) > 0 {
 			build.Builders = &closedBuilderWork{

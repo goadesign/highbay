@@ -50,6 +50,11 @@ type testerCycleSnapshot struct {
 	// target is the published target the current build's cycle answers to,
 	// so a read prepared for one target is never recorded for the next.
 	target testerTarget
+	// attempt is the assignment's attempt on target
+	// (testWriterAssignment.Attempt). An assignment given again after a
+	// failed preparation is a new generation, so Highbay wakes the Tester,
+	// and a read that served the earlier attempt is never recorded for it.
+	attempt int
 }
 
 // inFlightUnread reports whether the cycle had a report in flight that this
@@ -137,9 +142,9 @@ func (s testWriterWorkSnapshot) needsDelivery() bool {
 // and never leaves the server.
 func (s testWriterWorkSnapshot) fingerprint() string {
 	c := s.cycle
-	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s|%s|%s|%s", s.kind, c.state, c.changeID, c.revision,
+	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s|%s|%s|%s|%d", s.kind, c.state, c.changeID, c.revision,
 		c.startedAt.UnixNano(), c.report, c.read, c.outcomeRead, c.checkedAt.UnixNano(), c.finishedIndex,
-		s.replacementChangeID, s.replacementRevision, s.waitingReason, c.copyResumeID, c.target.id, c.target.base)
+		s.replacementChangeID, s.replacementRevision, s.waitingReason, c.copyResumeID, c.target.id, c.target.base, c.attempt)
 }
 
 // waiting reports whether serving this outcome may wait for news: no work
@@ -183,7 +188,8 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings:
 		if s.cycle.copyResumeID != "" {
 			return AssignmentGeneration{
-				Role: "test_writer", Generation: "copy-review-" + s.cycle.copyResumeID, Delivery: AssignmentUnreadWork,
+				Role: "test_writer", Generation: fmt.Sprintf("copy-review-%s-%d", s.cycle.copyResumeID, s.cycle.attempt),
+				Delivery: AssignmentUnreadWork,
 			}, nil
 		}
 		delivery = AssignmentUnreadWork
@@ -202,9 +208,10 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 		Started, Checked                       time.Time
 		Report                                 int
 		ReplacementChange, ReplacementRevision string
+		Attempt                                int
 	}{
 		s.kind, cycle.changeID, cycle.revision, cycle.startedAt, cycle.checkedAt, cycle.report,
-		s.replacementChangeID, s.replacementRevision,
+		s.replacementChangeID, s.replacementRevision, cycle.attempt,
 	})
 	if err != nil {
 		return AssignmentGeneration{}, err
@@ -212,19 +219,25 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	return AssignmentGeneration{Role: "test_writer", Generation: generation, Delivery: delivery}, nil
 }
 
-// cycleFromBuild snapshots a build file's test writer cycle.
-func cycleFromBuild(saved buildFile) testerCycleSnapshot {
+// cycleFromBuild snapshots a build file's test writer cycle. A stopped
+// check's step comes from tester, the request's reading of the operation;
+// the Tester reads it only in a could_not_run outcome.
+func cycleFromBuild(saved buildFile, tester testerCheckReading) testerCycleSnapshot {
 	var copyResumeID string
 	if review := saved.testerCopyReview(); review != nil && review.Resumed {
 		copyResumeID = string(review.Evidence.ID)
+	}
+	step := saved.TestWriter.Step
+	if saved.TestWriter.verdictState() == testsCouldNotRun {
+		step = tester.next(saved).step
 	}
 	return testerCycleSnapshot{
 		changeID: saved.ChangeID, revision: saved.RequestRevision, startedAt: saved.StartedAt,
 		state: saved.TestWriter.State, report: saved.ReportNumber, read: saved.TestWriter.Read,
 		outcomeRead: saved.TestWriter.OutcomeRead,
 		checkedAt:   saved.TestWriter.CheckedAt, commit: saved.TestWriter.Commit,
-		reason: saved.TestWriter.Reason, step: saved.TestWriter.recoveryStep(), finishedIndex: -1,
-		copyResumeID: copyResumeID, target: saved.testerTarget(),
+		reason: saved.TestWriter.Reason, step: step, finishedIndex: -1,
+		copyResumeID: copyResumeID, target: saved.testerTarget(), attempt: saved.TestWriter.Attempt,
 	}
 }
 
@@ -301,7 +314,7 @@ func (c *ControlPlane) testWriterWorkInputs(
 func (c *ControlPlane) testWriterWorkAt(
 	ctx context.Context, workspace string, state projectBuilds, provenance madeFromRecord, hasProvenance bool,
 ) (testWriterWorkSnapshot, error) {
-	testWork := c.testWriterWork(state, provenance, hasProvenance)
+	testWork := c.testWriterWork(ctx, state, provenance, hasProvenance)
 	build := state.Current
 	if build == nil || build.newestAcceptedTarget() == nil ||
 		build.workerWaitReason() != "" || hasProvenance && buildDropped(provenance, *build) {
@@ -327,13 +340,16 @@ func (c *ControlPlane) testWriterWorkAt(
 // testWriterWork derives the outcome from project build records already read
 // for the owner. The read and the notice scan both use it without serving work.
 func (c *ControlPlane) testWriterWork(
-	state projectBuilds, provenance madeFromRecord, hasProvenance bool,
+	ctx context.Context, state projectBuilds, provenance madeFromRecord, hasProvenance bool,
 ) testWriterWorkSnapshot {
 	noWork := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}
 	finished, hasFinished := lastTesterFinishedCycle(state.Finished)
 	if current := state.Current; current != nil {
 		if testerBuildUsesWriter(*current, c.storedEvaluator()) {
-			cycle := cycleFromBuild(*current)
+			// Only a stopped check's step depends on the operation's folder;
+			// the wait check below reads it once when work depends on it.
+			tester := c.readTesterStep(ctx, *current, state.TesterCheck)
+			cycle := cycleFromBuild(*current, tester)
 			dropped := hasProvenance && buildDropped(provenance, *current)
 			if dropped {
 				if cycle.concluded() {
@@ -355,23 +371,12 @@ func (c *ControlPlane) testWriterWork(
 					replacementChangeID: current.ChangeID, replacementRevision: current.RequestRevision,
 				}
 			}
-			if cycle.state == testsReported || cycle.state == testsAssigned || cycle.state == testsNeedChanges {
-				if state.copyUpdate(testerCopySlot) != nil {
-					return testWriterWorkSnapshot{
-						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: testwriter.ErrCopyAdvanceInterrupted.Error(),
-					}
-				}
-				if status, _ := c.testerCheckState(state.TesterCheck); status == checkOperationUnconfirmed {
-					return testWriterWorkSnapshot{
-						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: errTesterCheckHeld.Error(),
-					}
-				}
+			outcome := cycle.work("")
+			if state.copyUpdate(testerCopySlot) == nil && state.TesterCheck != nil && !state.TesterCheck.Confirmed &&
+				(outcome.carriesAssignment() || cycle.state == testsReported) {
+				tester = c.readTesterCheck(ctx, state.TesterCheck)
 			}
-			waitReason := current.workerWaitReason()
-			if waitReason == "" && current.testerCopyReviewBlocks() {
-				waitReason = testerCopyReviewWait
-			}
-			return cycle.work(waitReason)
+			return applyTesterWorkWait(state, outcome, tester)
 		}
 		if hasFinished && finished.inFlightUnread() {
 			return testWriterWorkSnapshot{
@@ -398,6 +403,67 @@ func (c *ControlPlane) testWriterWork(
 		}
 	}
 	return noWork
+}
+
+// applyTesterWorkWait turns a derived Tester outcome into waiting when a copy
+// update, saved Tester check, pause, setup step, or copy review blocks it.
+// Both testWriterWork and testerAbsencePreventsProgress call this single owner
+// over the same testerCycleSnapshot.work outcome and already-observed check.
+func applyTesterWorkWait(
+	state projectBuilds, outcome testWriterWorkSnapshot, tester testerCheckReading,
+) testWriterWorkSnapshot {
+	if outcome.carriesAssignment() {
+		if state.copyUpdate(testerCopySlot) != nil {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: testwriter.ErrCopyAdvanceInterrupted.Error(),
+			}
+		}
+		if reason := tester.copyWaitReason(); reason != "" {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: reason,
+			}
+		}
+		waitReason := state.Current.workerWaitReason()
+		if waitReason == "" && state.Current.testerCopyReviewBlocks() {
+			waitReason = testerCopyReviewWait
+		}
+		if waitReason != "" {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: waitReason,
+			}
+		}
+		return outcome
+	}
+	if outcome.kind == genhighbay.TestWriterWorkKindReported {
+		if state.copyUpdate(testerCopySlot) != nil {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: testwriter.ErrCopyAdvanceInterrupted.Error(),
+			}
+		}
+		if tester.status == checkOperationUnconfirmed {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: errTesterCheckHeld.Error(),
+			}
+		}
+	}
+	return outcome
+}
+
+// testerAbsencePreventsProgress reports whether the open build currently has
+// an actionable Tester assignment (an unproposed service startup setup or a
+// test assignment whose working copy is available), so a stopped or missing
+// Tester blocks build progress.
+func (c *ControlPlane) testerAbsencePreventsProgress(
+	state projectBuilds, tester testerCheckReading, startup *genhighbay.ServiceStartupStatus,
+) bool {
+	if startup != nil && startup.Progress.Kind() == genhighbay.ServiceStartupProgressKindPreparing {
+		return true
+	}
+	if state.Current == nil || !testerBuildUsesWriter(*state.Current, c.storedEvaluator()) {
+		return false
+	}
+	outcome := cycleFromBuild(*state.Current, tester).work("")
+	return applyTesterWorkWait(state, outcome, tester).carriesAssignment()
 }
 
 // GetTestWriterAssignment returns the test writer's current work outcome
@@ -534,7 +600,7 @@ func (c *ControlPlane) markTestWriterCycleRead(
 	if err != nil || !owned {
 		return false, err
 	}
-	latest := c.testWriterWork(state, provenance, hasProvenance)
+	latest := c.testWriterWork(ctx, state, provenance, hasProvenance)
 	if served.fingerprint() != latest.fingerprint() {
 		return false, nil
 	}

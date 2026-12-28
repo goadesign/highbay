@@ -59,17 +59,17 @@ const (
 const (
 	// stepReturnReportCopy is the user's step when the reported copy's
 	// folder is away from its path while Git still registers it there.
-	stepReturnReportCopy = "Return the test writer's working copy to the .highbay-tests folder of the project, " +
-		"then ask the test writer to report again."
+	stepReturnReportCopy = "Return the Tester's working copy to the .highbay-tests folder of the project, " +
+		"then ask the Tester to report again."
 	// stepReportFromCurrentCopy is the user's step when the reported copy was
 	// replaced: another folder is at its path.
-	stepReportFromCurrentCopy = "Ask the test writer to check the tests in the .highbay-tests folder of the project " +
+	stepReportFromCurrentCopy = "Ask the Tester to check the tests in the .highbay-tests folder of the project " +
 		"and report again."
 	// stepUnverifiedReportCopy is the user's step when Highbay holds no pin
 	// for the report, so it does not know whether the reported copy is still
 	// at its path, was moved away, or was replaced.
-	stepUnverifiedReportCopy = "If the test writer's working copy was moved out of the .highbay-tests folder " +
-		"of the project, return it there. Then ask the test writer to check its tests and report again."
+	stepUnverifiedReportCopy = "If the Tester's working copy was moved out of the .highbay-tests folder " +
+		"of the project, return it there. Then ask the Tester to check its tests and report again."
 )
 
 var (
@@ -343,7 +343,7 @@ func reportCopyVerdict(err error) testWriterAssignment {
 	if errors.Is(err, testwriter.ErrCopyTemporarilyMissing) {
 		return testWriterAssignment{
 			State: testsCouldNotRun,
-			Reason: "The test writer's working copy is not in its folder, " +
+			Reason: "The Tester's working copy is not in its folder, " +
 				"and Git still registers it there, so Highbay could not check the report.",
 			Step: stepReturnReportCopy,
 		}
@@ -357,7 +357,7 @@ func reportCopyVerdict(err error) testWriterAssignment {
 	}
 	return testWriterAssignment{
 		State: testsCouldNotRun,
-		Reason: "The test writer's working copy is no longer the folder this report was made in, " +
+		Reason: "The Tester's working copy is no longer the folder this report was made in, " +
 			"so Highbay did not check or record it.",
 		Step: stepReportFromCurrentCopy,
 	}

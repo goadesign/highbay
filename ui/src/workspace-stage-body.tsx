@@ -306,7 +306,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   if (showBuild) {
     return (
       <WorkspaceBuildStage
-        workspace={workspace} draftScope={draftScope}
+        workspace={workspace} draftScope={draftScope} projectName={projectName}
         buildFocus={address.kind === "build" ? address : undefined} addWaiting={addWaiting}
         proposalArrival={proposalArrival}
         heading={heading}

@@ -318,6 +318,10 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read made-from records")
 		return nil, errors.New("list changes: saved made-from records could not be read")
 	}
+	// One reading of the Tester check serves the paused check notice and the
+	// open build's tests, so both show the same state and both feed the
+	// version a waiting page compares.
+	tester := c.readTesterCheck(ctx, projectBuild.TesterCheck)
 	var latest map[string]verifyrun.Run
 	var mergeRequests map[string]verifyrun.Request
 	var damagedChanges map[string]bool
@@ -360,7 +364,7 @@ func (c *ControlPlane) readProjectChanges(
 	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
-		build, evidence, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+		build, evidence, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance), tester)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read builds")
@@ -572,7 +576,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var target *genhighbay.BuildTargetProgress
 	if activeFound && c.team.Owner == owner && openBuild != nil {
-		target, err = c.targetProgress(ctx, c.currentWorkspaceDir(), saved, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
+		target, err = c.targetProgress(ctx, c.currentWorkspaceDir(), projectBuild, tester, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
 		if err != nil {
 			return nil, err
 		}
@@ -656,7 +660,7 @@ func (c *ControlPlane) readProjectChanges(
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
 		architectOwesWork: architectWork, landed: landed,
-		testerRecovery:  c.testerCheckRecovery(ctx, projectBuild.TesterCheck),
+		testerRecovery:  tester.recovery(placed.savedOpenBuild(provenance)),
 		copyUpdates:     c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}

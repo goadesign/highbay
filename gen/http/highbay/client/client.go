@@ -536,6 +536,10 @@ type Client struct {
 	// run_checks_again endpoint.
 	RunChecksAgainDoer goahttp.Doer
 
+	// PrepareTestsAgain Doer is the HTTP client used to make requests to the
+	// prepare_tests_again endpoint.
+	PrepareTestsAgainDoer goahttp.Doer
+
 	// ProposeServiceStartup Doer is the HTTP client used to make requests to the
 	// propose_service_startup endpoint.
 	ProposeServiceStartupDoer goahttp.Doer
@@ -808,6 +812,7 @@ func NewClient(
 		VerifyBuildTargetDoer:              doer,
 		ListTargetVerificationsDoer:        doer,
 		RunChecksAgainDoer:                 doer,
+		PrepareTestsAgainDoer:              doer,
 		ProposeServiceStartupDoer:          doer,
 		ApproveServiceStartupDoer:          doer,
 		ReviewVerificationDoer:             doer,
@@ -3712,6 +3717,30 @@ func (c *Client) RunChecksAgain() goa.Endpoint {
 		resp, err := c.RunChecksAgainDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "run_checks_again", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// PrepareTestsAgain returns an endpoint that makes HTTP requests to the
+// highbay service prepare_tests_again server.
+func (c *Client) PrepareTestsAgain() goa.Endpoint {
+	var (
+		encodeRequest  = EncodePrepareTestsAgainRequest(c.encoder)
+		decodeResponse = DecodePrepareTestsAgainResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildPrepareTestsAgainRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.PrepareTestsAgainDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "prepare_tests_again", err)
 		}
 		return decodeResponse(resp)
 	}

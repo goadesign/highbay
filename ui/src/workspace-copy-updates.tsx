@@ -637,7 +637,7 @@ function CopyUpdateReview({
               : confirmResolution.resolution === "restore"
                 ? "Restore previous files reverts the affected files and staged changes to the checked-out commit and clears this review."
                 : confirmResolution.reportAgain
-                  ? "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’."
+                  ? "Your files and commits stay in place. Highbay marks the pending report ‘Could not run’ and reopens the Tester’s work for a new report."
                   : "Your files and commits stay in place. Continuing clears this review without moving or deleting files."}</p>
           {confirmResolution?.previous === undefined ? null : (
             <PreviousPreparationWarning previous={confirmResolution.previous} />
@@ -758,7 +758,7 @@ function copyUpdateEffect(
       }
       return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
     case "ready_to_release_report_again":
-      return "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’.";
+      return "Your files and commits stay in place. Highbay marks the pending report ‘Could not run’ and reopens the Tester’s work for a new report.";
     case "ready_to_release_deleted":
       if (branch !== undefined) {
         return `This path is empty and Git has no working copy registered for it or its branch. Stop waiting so a future build can prepare a fresh copy. Commits on ${branch} stay in Git.`;

@@ -708,7 +708,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again."
+				return "the tests of this build are not accepted; their state is could not run: Highbay's check could not run (git could not write the tests branch); Build shows who acts next"
 			},
 		},
 		{

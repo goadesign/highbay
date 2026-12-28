@@ -30855,7 +30855,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -30870,7 +30870,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Why the check could not run.",
+		Description: "Why Highbay could not prepare or check the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -30885,7 +30885,22 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -30900,7 +30915,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("checked_at")},
 		JSONType:    "string",
-		Description: "When Highbay's check stopped.",
+		Description: "When Highbay stopped preparing or checking the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -30909,6 +30924,317 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
 				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation")},
+		JSONType:    "object",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"none",
+			"dependency_download",
+			"working_copy",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Nothing in the project needs fixing before the tests are prepared again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "none",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Go could not download the test module's dependencies on the machine running Highbay. step says which settings to check there. command, run in folder, is an optional local diagnostic that shows Go's error: it runs with the caller's own environment, so a download that works there does not prove Highbay's works, and Go can rewrite that folder's go.mod to fix inconsistencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The test module's folder, relative to the project folder, for example eval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("command")},
+		JSONType:    "string",
+		Description: "The optional local diagnostic to run in folder. It holds no setting values.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Highbay could not write the test module in the Tester's working copy, in folder. The folder must be writable and the disk must have free space.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The Tester's working copy, relative to the project folder, for example .highbay-tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"prepare_again",
+			"resume_first",
+			"confirm_stopped",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner can prepare the tests again on this build with prepare_tests_again, sending target_id and attempt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The build target whose test preparation failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("attempt")},
+		JSONType:    "integer",
+		Description: "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The build is paused. After Resume build, the owner can prepare the tests again, or confirm that an earlier preparation's commands ended.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "resume_first",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "Highbay could not confirm that the commands of an earlier preparation ended. The owner checks them and confirms with confirm_check_stopped; Highbay then gives the test writer its assignment again, and its next read prepares the tests. WorkspaceOverview.tester_check_recovery shows the same operation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "The operation ID for confirm_check_stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
 			},
 		},
 	},
@@ -39794,7 +40120,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39809,7 +40135,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Why the check could not run.",
+		Description: "Why Highbay could not prepare or check the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39824,7 +40150,22 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39839,7 +40180,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("checked_at")},
 		JSONType:    "string",
-		Description: "When Highbay's check stopped.",
+		Description: "When Highbay stopped preparing or checking the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39848,6 +40189,317 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
 				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
+		JSONType:    "object",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"none",
+			"dependency_download",
+			"working_copy",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Nothing in the project needs fixing before the tests are prepared again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "none",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Go could not download the test module's dependencies on the machine running Highbay. step says which settings to check there. command, run in folder, is an optional local diagnostic that shows Go's error: it runs with the caller's own environment, so a download that works there does not prove Highbay's works, and Go can rewrite that folder's go.mod to fix inconsistencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The test module's folder, relative to the project folder, for example eval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("command")},
+		JSONType:    "string",
+		Description: "The optional local diagnostic to run in folder. It holds no setting values.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Highbay could not write the test module in the Tester's working copy, in folder. The folder must be writable and the disk must have free space.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The Tester's working copy, relative to the project folder, for example .highbay-tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"prepare_again",
+			"resume_first",
+			"confirm_stopped",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner can prepare the tests again on this build with prepare_tests_again, sending target_id and attempt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The build target whose test preparation failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("attempt")},
+		JSONType:    "integer",
+		Description: "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The build is paused. After Resume build, the owner can prepare the tests again, or confirm that an earlier preparation's commands ended.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "resume_first",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "Highbay could not confirm that the commands of an earlier preparation ended. The owner checks them and confirms with confirm_check_stopped; Highbay then gives the test writer its assignment again, and its next read prepares the tests. WorkspaceOverview.tester_check_recovery shows the same operation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "The operation ID for confirm_check_stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
 			},
 		},
 	},
@@ -40847,7 +41499,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40862,7 +41514,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Why the check could not run.",
+		Description: "Why Highbay could not prepare or check the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40877,7 +41529,22 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40892,7 +41559,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("checked_at")},
 		JSONType:    "string",
-		Description: "When Highbay's check stopped.",
+		Description: "When Highbay stopped preparing or checking the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40901,6 +41568,317 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
 				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
+		JSONType:    "object",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"none",
+			"dependency_download",
+			"working_copy",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Nothing in the project needs fixing before the tests are prepared again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "none",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Go could not download the test module's dependencies on the machine running Highbay. step says which settings to check there. command, run in folder, is an optional local diagnostic that shows Go's error: it runs with the caller's own environment, so a download that works there does not prove Highbay's works, and Go can rewrite that folder's go.mod to fix inconsistencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The test module's folder, relative to the project folder, for example eval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("command")},
+		JSONType:    "string",
+		Description: "The optional local diagnostic to run in folder. It holds no setting values.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Highbay could not write the test module in the Tester's working copy, in folder. The folder must be writable and the disk must have free space.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The Tester's working copy, relative to the project folder, for example .highbay-tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"prepare_again",
+			"resume_first",
+			"confirm_stopped",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner can prepare the tests again on this build with prepare_tests_again, sending target_id and attempt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The build target whose test preparation failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("attempt")},
+		JSONType:    "integer",
+		Description: "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The build is paused. After Resume build, the owner can prepare the tests again, or confirm that an earlier preparation's commands ended.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "resume_first",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "Highbay could not confirm that the commands of an earlier preparation ended. The owner checks them and confirms with confirm_check_stopped; Highbay then gives the test writer its assignment again, and its next read prepares the tests. WorkspaceOverview.tester_check_recovery shows the same operation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "The operation ID for confirm_check_stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
 			},
 		},
 	},
@@ -41677,7 +42655,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
+		Description: "Highbay could not prepare the required tests before your first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41710,7 +42688,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("report")},
 		JSONType:    "integer",
-		Description: "Number of the report whose check could not run.",
+		Description: "Number of the report whose check could not run, or 0 when Highbay could not prepare the required tests before your first report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41732,7 +42710,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53092,7 +54070,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53107,7 +54085,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Why the check could not run.",
+		Description: "Why Highbay could not prepare or check the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53122,7 +54100,22 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53137,7 +54130,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("checked_at")},
 		JSONType:    "string",
-		Description: "When Highbay's check stopped.",
+		Description: "When Highbay stopped preparing or checking the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53146,6 +54139,317 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
 				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
+		JSONType:    "object",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"none",
+			"dependency_download",
+			"working_copy",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Nothing in the project needs fixing before the tests are prepared again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "none",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Go could not download the test module's dependencies on the machine running Highbay. step says which settings to check there. command, run in folder, is an optional local diagnostic that shows Go's error: it runs with the caller's own environment, so a download that works there does not prove Highbay's works, and Go can rewrite that folder's go.mod to fix inconsistencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The test module's folder, relative to the project folder, for example eval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("command")},
+		JSONType:    "string",
+		Description: "The optional local diagnostic to run in folder. It holds no setting values.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Highbay could not write the test module in the Tester's working copy, in folder. The folder must be writable and the disk must have free space.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The Tester's working copy, relative to the project folder, for example .highbay-tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"prepare_again",
+			"resume_first",
+			"confirm_stopped",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner can prepare the tests again on this build with prepare_tests_again, sending target_id and attempt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The build target whose test preparation failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("attempt")},
+		JSONType:    "integer",
+		Description: "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The build is paused. After Resume build, the owner can prepare the tests again, or confirm that an earlier preparation's commands ended.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "resume_first",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "Highbay could not confirm that the commands of an earlier preparation ended. The owner checks them and confirms with confirm_check_stopped; Highbay then gives the test writer its assignment again, and its next read prepares the tests. WorkspaceOverview.tester_check_recovery shows the same operation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "The operation ID for confirm_check_stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
 			},
 		},
 	},
@@ -54145,7 +55449,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54160,7 +55464,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Why the check could not run.",
+		Description: "Why Highbay could not prepare or check the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54175,7 +55479,22 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("next_actor")},
+		JSONType:    "string",
+		Description: "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54190,7 +55509,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("checked_at")},
 		JSONType:    "string",
-		Description: "When Highbay's check stopped.",
+		Description: "When Highbay stopped preparing or checking the tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54199,6 +55518,317 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
 				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
+		JSONType:    "object",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"none",
+			"dependency_download",
+			"working_copy",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Nothing in the project needs fixing before the tests are prepared again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "none",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Go could not download the test module's dependencies on the machine running Highbay. step says which settings to check there. command, run in folder, is an optional local diagnostic that shows Go's error: it runs with the caller's own environment, so a download that works there does not prove Highbay's works, and Go can rewrite that folder's go.mod to fix inconsistencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The test module's folder, relative to the project folder, for example eval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("command")},
+		JSONType:    "string",
+		Description: "The optional local diagnostic to run in folder. It holds no setting values.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "dependency_download",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair")},
+		JSONType:    "object",
+		Description: "Highbay could not write the test module in the Tester's working copy, in folder. The folder must be writable and the disk must have free space.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "The Tester's working copy, relative to the project folder, for example .highbay-tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("repair"), tools.FixedField("kind")},
+				Value:         "working_copy",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+		},
+		DiscriminatorValues: []string{
+			"prepare_again",
+			"resume_first",
+			"confirm_stopped",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The owner can prepare the tests again on this build with prepare_tests_again, sending target_id and attempt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The build target whose test preparation failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("attempt")},
+		JSONType:    "integer",
+		Description: "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "prepare_again",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "The build is paused. After Resume build, the owner can prepare the tests again, or confirm that an earlier preparation's commands ended.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "resume_first",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
+		JSONType:    "object",
+		Description: "Highbay could not confirm that the commands of an earlier preparation ended. The owner checks them and confirms with confirm_check_stopped; Highbay then gives the test writer its assignment again, and its next read prepares the tests. WorkspaceOverview.tester_check_recovery shows the same operation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "The operation ID for confirm_check_stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
+				Value:         "could_not_run",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
+				Value:         "confirm_stopped",
 			},
 		},
 	},
@@ -54975,7 +56605,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
+		Description: "Highbay could not prepare the required tests before your first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -55008,7 +56638,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("report")},
 		JSONType:    "integer",
-		Description: "Number of the report whose check could not run.",
+		Description: "Number of the report whose check could not run, or 0 when Highbay could not prepare the required tests before your first report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -55030,7 +56660,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "What the user does so the check can run.",
+		Description: "The next step so the check can run. It names who takes it, or addresses the user directly.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -95454,29 +97084,321 @@ func validateGetBuildResultTestsCouldNotRunTransportJSONValue(path string, value
 		case "checked_at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When Highbay's check stopped.",
+				typed[key], "When Highbay stopped preparing or checking the tests.",
+			); err != nil {
+				return err
+			}
+		case "next_actor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
+			); err != nil {
+				return err
+			}
+		case "preparation":
+			if err := validateGetBuildResultTestPreparationRecoveryTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 			); err != nil {
 				return err
 			}
 		case "reason":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Why the check could not run.",
+				typed[key], "Why Highbay could not prepare or check the tests.",
 			); err != nil {
 				return err
 			}
 		case "step":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the user does so the check can run.",
+				typed[key], "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"checked_at",
+				"next_actor",
+				"preparation",
 				"reason",
 				"step",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultTestPreparationRecoveryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultTestPreparationRecoveryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "next":
+			if err := validateGetBuildResultTestPreparationRecoveryTransportNextJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
+			); err != nil {
+				return err
+			}
+		case "repair":
+			if err := validateGetBuildResultTestPreparationRecoveryTransportRepairJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"next",
+				"repair",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultTestPreparationRecoveryTransportNextJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultTestPreparationRecoveryTransportNextJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["action"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "action", false), rawDiscriminator, discriminatorPresent, []string{"prepare_again", "resume_first", "confirm_stopped"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "action" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "prepare_again":
+		return validateGetBuildResultTestPreparationRetryTransportJSONValue(path, branch, "")
+	case "resume_first":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "confirm_stopped":
+		return validateGetBuildResultStoppedCommandsConfirmationTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "action", false), discriminator, true, []string{"prepare_again", "resume_first", "confirm_stopped"})
+	}
+}
+
+// validateGetBuildResultTestPreparationRetryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultTestPreparationRetryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attempt":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The build target whose test preparation failed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attempt",
+				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStoppedCommandsConfirmationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStoppedCommandsConfirmationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "op_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The operation ID for confirm_check_stopped.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"op_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultTestPreparationRecoveryTransportRepairJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultTestPreparationRecoveryTransportRepairJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"none", "dependency_download", "working_copy"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "none":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "dependency_download":
+		return validateGetBuildResultDependencyDownloadCheckTransportJSONValue(path, branch, "")
+	case "working_copy":
+		return validateGetBuildResultWritableTestModuleRepairTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"none", "dependency_download", "working_copy"})
+	}
+}
+
+// validateGetBuildResultDependencyDownloadCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultDependencyDownloadCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "command":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The optional local diagnostic to run in folder. It holds no setting values.",
+			); err != nil {
+				return err
+			}
+		case "folder":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The test module's folder, relative to the project folder, for example eval.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"command",
+				"folder",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultWritableTestModuleRepairTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultWritableTestModuleRepairTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "folder":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Tester's working copy, relative to the project folder, for example .highbay-tests.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"folder",
 			})
 		}
 	}
@@ -96727,7 +98649,7 @@ func validateGetTestWriterAssignmentResultTestWriterCouldNotRunTransportJSONValu
 		case "report":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of the report whose check could not run.",
+				typed[key], "Number of the report whose check could not run, or 0 when Highbay could not prepare the required tests before your first report.",
 			); err != nil {
 				return err
 			}
@@ -96741,7 +98663,7 @@ func validateGetTestWriterAssignmentResultTestWriterCouldNotRunTransportJSONValu
 		case "step":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the user does so the check can run.",
+				typed[key], "The next step so the check can run. It names who takes it, or addresses the user directly.",
 			); err != nil {
 				return err
 			}
@@ -105102,7 +107024,114 @@ func decodeTestsCouldNotRunTransportToTestsCouldNotRun(v *toolhttp.TestsCouldNot
 	res := &TestsCouldNotRun{
 		Reason:    *v.Reason,
 		Step:      *v.Step,
+		NextActor: *v.NextActor,
 		CheckedAt: *v.CheckedAt,
+	}
+	if v.Preparation != nil {
+		res.Preparation = decodeTestPreparationRecoveryTransportToTestPreparationRecovery(v.Preparation)
+	}
+
+	return res
+}
+func decodeTestPreparationRecoveryTransportToTestPreparationRecovery(v *toolhttp.TestPreparationRecoveryTransport) *TestPreparationRecovery {
+	res := &TestPreparationRecovery{}
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *NoRepairNeeded
+		if actual != nil {
+			obj = decodeNoRepairNeededTransportToNoRepairNeeded(actual)
+		}
+		u := res.Repair
+		u.SetNone((*NoRepairNeeded)(obj))
+		res.Repair = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *DependencyDownloadCheck
+		if actual != nil {
+			obj = decodeDependencyDownloadCheckTransportToDependencyDownloadCheck(actual)
+		}
+		u := res.Repair
+		u.SetDependencyDownload((*DependencyDownloadCheck)(obj))
+		res.Repair = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *WritableTestModuleRepair
+		if actual != nil {
+			obj = decodeWritableTestModuleRepairTransportToWritableTestModuleRepair(actual)
+		}
+		u := res.Repair
+		u.SetWorkingCopy((*WritableTestModuleRepair)(obj))
+		res.Repair = u
+	}
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *TestPreparationRetry
+		if actual != nil {
+			obj = decodeTestPreparationRetryTransportToTestPreparationRetry(actual)
+		}
+		u := res.Next
+		u.SetPrepareAgain((*TestPreparationRetry)(obj))
+		res.Next = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *PausedBuildResume
+		if actual != nil {
+			obj = decodePausedBuildResumeTransportToPausedBuildResume(actual)
+		}
+		u := res.Next
+		u.SetResumeFirst((*PausedBuildResume)(obj))
+		res.Next = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *StoppedCommandsConfirmation
+		if actual != nil {
+			obj = decodeStoppedCommandsConfirmationTransportToStoppedCommandsConfirmation(actual)
+		}
+		u := res.Next
+		u.SetConfirmStopped((*StoppedCommandsConfirmation)(obj))
+		res.Next = u
+	}
+
+	return res
+}
+func decodeNoRepairNeededTransportToNoRepairNeeded(v *toolhttp.NoRepairNeededTransport) *NoRepairNeeded {
+	res := &NoRepairNeeded{}
+
+	return res
+}
+func decodeDependencyDownloadCheckTransportToDependencyDownloadCheck(v *toolhttp.DependencyDownloadCheckTransport) *DependencyDownloadCheck {
+	res := &DependencyDownloadCheck{
+		Folder:  *v.Folder,
+		Command: *v.Command,
+	}
+
+	return res
+}
+func decodeWritableTestModuleRepairTransportToWritableTestModuleRepair(v *toolhttp.WritableTestModuleRepairTransport) *WritableTestModuleRepair {
+	res := &WritableTestModuleRepair{
+		Folder: *v.Folder,
+	}
+
+	return res
+}
+func decodeTestPreparationRetryTransportToTestPreparationRetry(v *toolhttp.TestPreparationRetryTransport) *TestPreparationRetry {
+	res := &TestPreparationRetry{
+		TargetID: BuildTargetID(*v.TargetID),
+		Attempt:  *v.Attempt,
+	}
+
+	return res
+}
+func decodePausedBuildResumeTransportToPausedBuildResume(v *toolhttp.PausedBuildResumeTransport) *PausedBuildResume {
+	res := &PausedBuildResume{}
+
+	return res
+}
+func decodeStoppedCommandsConfirmationTransportToStoppedCommandsConfirmation(v *toolhttp.StoppedCommandsConfirmationTransport) *StoppedCommandsConfirmation {
+	res := &StoppedCommandsConfirmation{
+		OpID: *v.OpID,
 	}
 
 	return res
@@ -106182,7 +108211,119 @@ func encodeTestsCouldNotRunToTestsCouldNotRunTransport(v *TestsCouldNotRun) *too
 	res := &toolhttp.TestsCouldNotRunTransport{
 		Reason:    &v.Reason,
 		Step:      &v.Step,
+		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
+	}
+	if v.Preparation != nil {
+		res.Preparation = encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(v.Preparation)
+	}
+
+	return res
+}
+func encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(v *TestPreparationRecovery) *toolhttp.TestPreparationRecoveryTransport {
+	res := &toolhttp.TestPreparationRecoveryTransport{}
+	var repairValue toolhttp.TestPreparationRepair
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *toolhttp.NoRepairNeededTransport
+		if actual != nil {
+			obj = encodeNoRepairNeededToNoRepairNeededTransport(actual)
+		}
+		u := repairValue
+		u.SetNone((*toolhttp.NoRepairNeededTransport)(obj))
+		repairValue = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *toolhttp.DependencyDownloadCheckTransport
+		if actual != nil {
+			obj = encodeDependencyDownloadCheckToDependencyDownloadCheckTransport(actual)
+		}
+		u := repairValue
+		u.SetDependencyDownload((*toolhttp.DependencyDownloadCheckTransport)(obj))
+		repairValue = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *toolhttp.WritableTestModuleRepairTransport
+		if actual != nil {
+			obj = encodeWritableTestModuleRepairToWritableTestModuleRepairTransport(actual)
+		}
+		u := repairValue
+		u.SetWorkingCopy((*toolhttp.WritableTestModuleRepairTransport)(obj))
+		repairValue = u
+	}
+	res.Repair = &repairValue
+	var nextValue toolhttp.TestPreparationNext
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *toolhttp.TestPreparationRetryTransport
+		if actual != nil {
+			obj = encodeTestPreparationRetryToTestPreparationRetryTransport(actual)
+		}
+		u := nextValue
+		u.SetPrepareAgain((*toolhttp.TestPreparationRetryTransport)(obj))
+		nextValue = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *toolhttp.PausedBuildResumeTransport
+		if actual != nil {
+			obj = encodePausedBuildResumeToPausedBuildResumeTransport(actual)
+		}
+		u := nextValue
+		u.SetResumeFirst((*toolhttp.PausedBuildResumeTransport)(obj))
+		nextValue = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *toolhttp.StoppedCommandsConfirmationTransport
+		if actual != nil {
+			obj = encodeStoppedCommandsConfirmationToStoppedCommandsConfirmationTransport(actual)
+		}
+		u := nextValue
+		u.SetConfirmStopped((*toolhttp.StoppedCommandsConfirmationTransport)(obj))
+		nextValue = u
+	}
+	res.Next = &nextValue
+
+	return res
+}
+func encodeNoRepairNeededToNoRepairNeededTransport(v *NoRepairNeeded) *toolhttp.NoRepairNeededTransport {
+	res := &toolhttp.NoRepairNeededTransport{}
+
+	return res
+}
+func encodeDependencyDownloadCheckToDependencyDownloadCheckTransport(v *DependencyDownloadCheck) *toolhttp.DependencyDownloadCheckTransport {
+	res := &toolhttp.DependencyDownloadCheckTransport{
+		Folder:  &v.Folder,
+		Command: &v.Command,
+	}
+
+	return res
+}
+func encodeWritableTestModuleRepairToWritableTestModuleRepairTransport(v *WritableTestModuleRepair) *toolhttp.WritableTestModuleRepairTransport {
+	res := &toolhttp.WritableTestModuleRepairTransport{
+		Folder: &v.Folder,
+	}
+
+	return res
+}
+func encodeTestPreparationRetryToTestPreparationRetryTransport(v *TestPreparationRetry) *toolhttp.TestPreparationRetryTransport {
+	res := &toolhttp.TestPreparationRetryTransport{
+		Attempt: &v.Attempt,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+func encodePausedBuildResumeToPausedBuildResumeTransport(v *PausedBuildResume) *toolhttp.PausedBuildResumeTransport {
+	res := &toolhttp.PausedBuildResumeTransport{}
+
+	return res
+}
+func encodeStoppedCommandsConfirmationToStoppedCommandsConfirmationTransport(v *StoppedCommandsConfirmation) *toolhttp.StoppedCommandsConfirmationTransport {
+	res := &toolhttp.StoppedCommandsConfirmationTransport{
+		OpID: &v.OpID,
 	}
 
 	return res

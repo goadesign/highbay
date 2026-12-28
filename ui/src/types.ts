@@ -956,6 +956,10 @@ export interface PersonQuestionSubject {
   subject: ({ "type": "change_id"; "value": string } | { "type": "project"; "value": ProjectSubject });
 }
 
+export interface PrepareTestsAgainRequestBody {
+  attempt: number;
+}
+
 export interface ProgressMilestone {
   detail?: string;
   kind: "tests_accepted" | "slice_check_passed" | "verification" | "review_submitted" | "design_update_taken";
@@ -2221,6 +2225,11 @@ export interface TestPackageFailure {
   package: string;
 }
 
+export interface TestPreparationRecovery {
+  next: ({ "action": "prepare_again"; "attempt": number; "target_id": string } | { "action": "resume_first" } | { "action": "confirm_stopped"; "op_id": string });
+  repair: ({ "kind": "none" } | { "command": string; "folder": string; "kind": "dependency_download" } | { "folder": string; "kind": "working_copy" });
+}
+
 export interface TestRepair {
   approval: ({ "type": "available"; "value": RepairApprovalAvailable } | { "type": "unavailable"; "value": RepairApprovalUnavailable });
   base_commit: string;
@@ -2238,11 +2247,12 @@ export interface TestRepair {
 export interface TestWriterProgress {
   read: boolean;
   report: number;
-  tests: ({ "state": "not_used" } | { "state": "assigned" } | { "state": "reported" } | { "checked_at": string; "finding_count": number; "state": "needs_changes" } | { "checked_at": string; "commit": string; "not_judged": "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."; "state": "accepted" } | { "checked_at": string; "reason": string; "state": "could_not_run"; "step": string });
+  tests: ({ "state": "not_used" } | { "state": "assigned" } | { "state": "reported" } | { "checked_at": string; "finding_count": number; "state": "needs_changes" } | { "checked_at": string; "commit": string; "not_judged": "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."; "state": "accepted" } | { "checked_at": string; "next_actor": "user" | "highbay" | "test_writer"; "preparation"?: TestPreparationRecovery; "reason": string; "state": "could_not_run"; "step": string });
 }
 
 export interface TesterCheckRecovery {
   build_number: number;
+  confirmation: "fresh_report" | "prepare_tests" | "resume_first" | "release_copy";
   op_id: string;
   report_number: number;
   started_at: string;
@@ -3007,6 +3017,8 @@ export interface RunChecksAgainRequest {
   "target_id": string;
 }
 
+export type PrepareTestsAgainRequest = PrepareTestsAgainRequestBody & { "target_id": string };
+
 export interface VerifyBuildTargetRequest {
   "target_id": string;
 }
@@ -3232,6 +3244,7 @@ export interface Operations {
   set_aside_change: { request: SetAsideChangeRequest; result: SetAsideChangeResult; failure: ServerError | BuildTargetChanged };
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: undefined; failure: ServerError };
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
+  prepare_tests_again: { request: PrepareTestsAgainRequest; result: undefined; failure: ServerError };
   verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
   approve_service_startup: { request: ApproveServiceStartupRequest; result: ServiceStartupReview; failure: ServerError };
   list_target_verifications: { request: ListTargetVerificationsRequest; result: BuildVerificationList; failure: ServerError };
@@ -3711,6 +3724,11 @@ function encodeRestoreSetAsideChange(request: RestoreSetAsideChangeRequest): Enc
 
 function encodeRunChecksAgain(request: RunChecksAgainRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/check-again", body: undefined };
+}
+
+function encodePrepareTestsAgain(request: PrepareTestsAgainRequest): EncodedRequest {
+  const { target_id: _target_id, ...payload } = request;
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/tests/prepare-again", body: JSON.stringify(payload) };
 }
 
 function encodeVerifyBuildTarget(request: VerifyBuildTargetRequest): EncodedRequest {
@@ -4274,6 +4292,10 @@ function decodeRunChecksAgainFailure(_status: number, value: unknown): value is 
   return isServerError(value);
 }
 
+function decodePrepareTestsAgainFailure(_status: number, value: unknown): value is Operations["prepare_tests_again"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeVerifyBuildTargetFailure(status: number, value: unknown): value is Operations["verify_build_target"]["failure"] {
   return isServerError(value) ||
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
@@ -4542,6 +4564,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isSetAsideChangeResult, decodeFailure: decodeSetAsideChangeFailure },
   restore_set_aside_change: { method: "POST", success: 204, encode: encodeRestoreSetAsideChange, decode: isNoContent, decodeFailure: decodeRestoreSetAsideChangeFailure },
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
+  prepare_tests_again: { method: "POST", success: 204, encode: encodePrepareTestsAgain, decode: isNoContent, decodeFailure: decodePrepareTestsAgainFailure },
   verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
   approve_service_startup: { method: "POST", success: 200, encode: encodeApproveServiceStartup, decode: isServiceStartupReview, decodeFailure: decodeApproveServiceStartupFailure },
   list_target_verifications: { method: "GET", success: 200, encode: encodeListTargetVerifications, decode: isBuildVerificationList, decodeFailure: decodeListTargetVerificationsFailure },
@@ -10806,6 +10829,19 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "PrepareTestsAgainRequestBody": {
+    "type": "object",
+    "required": [
+      "attempt"
+    ],
+    "properties": {
+      "attempt": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false
@@ -17648,6 +17684,141 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "TestPreparationRecovery": {
+    "type": "object",
+    "required": [
+      "repair",
+      "next"
+    ],
+    "properties": {
+      "next": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "target_id",
+              "attempt",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "prepare_again"
+                ]
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "target_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "resume_first"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "op_id",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "confirm_stopped"
+                ]
+              },
+              "op_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "repair": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "folder",
+              "command",
+              "kind"
+            ],
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dependency_download"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "folder",
+              "kind"
+            ],
+            "properties": {
+              "folder": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "working_copy"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "TestRepair": {
     "type": "object",
     "required": [
@@ -17918,6 +18089,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "required": [
               "reason",
               "step",
+              "next_actor",
               "checked_at",
               "state"
             ],
@@ -17925,6 +18097,17 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "checked_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "next_actor": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "highbay",
+                  "test_writer"
+                ]
+              },
+              "preparation": {
+                "$ref": "#/$defs/TestPreparationRecovery"
               },
               "reason": {
                 "type": "string"
@@ -17952,19 +18135,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "op_id",
       "build_number",
       "report_number",
-      "started_at"
+      "started_at",
+      "confirmation"
     ],
     "properties": {
       "build_number": {
         "type": "integer",
         "minimum": 1
       },
+      "confirmation": {
+        "type": "string",
+        "enum": [
+          "fresh_report",
+          "prepare_tests",
+          "resume_first",
+          "release_copy"
+        ]
+      },
       "op_id": {
         "type": "string"
       },
       "report_number": {
         "type": "integer",
-        "minimum": 1
+        "minimum": 0
       },
       "started_at": {
         "type": "string",

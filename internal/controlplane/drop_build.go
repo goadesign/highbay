@@ -53,7 +53,12 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 	c.draftMu.Lock()
 	c.mu.Lock()
 	record, err := c.ownedCard(principal, p.ChangeID)
-	current, currentFound, loadErr := c.cards.loadOpenBuild()
+	state, loadErr := c.cards.loadProjectBuilds()
+	var current buildFile
+	currentFound := state.Current != nil
+	if currentFound {
+		current = *state.Current
+	}
 	provenance, exists, provErr := c.cards.loadMadeFrom()
 	if err == nil {
 		err = loadErr
@@ -71,6 +76,8 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 		c.draftMu.Unlock()
 		return nil, genhighbay.MakeNotFound(errors.New("There is no open build to drop."))
 	}
+	// Both results report the build as get_build does, with the same step.
+	tester := c.readTesterStep(ctx, current, state.TesterCheck)
 	if current.ChangeID != saved.ChangeID || !current.StartedAt.Equal(saved.StartedAt) || p.ChangeID != current.ChangeID || p.StartedAt != current.StartedAt.UTC().Format(time.RFC3339Nano) {
 		currentCard, cardErr := c.ownedCard(principal, current.ChangeID)
 		c.mu.Unlock()
@@ -80,6 +87,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 		}
 		progress, readErr := c.startedBuild(work, principal.ID, heldBuild{
 			file: current, inForce: buildInForce(current, currentCard), storedEvaluator: c.storedEvaluator(),
+			tester: tester,
 		})
 		if readErr != nil {
 			return nil, readErr
@@ -114,7 +122,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 		return nil, err
 	}
 	progress, err := startedBuild(heldBuild{
-		file: current, inForce: buildInForce(current, record), storedEvaluator: c.storedEvaluator(),
+		file: current, inForce: buildInForce(current, record), storedEvaluator: c.storedEvaluator(), tester: tester,
 	}, genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
 	if err != nil {
 		c.mu.Unlock()

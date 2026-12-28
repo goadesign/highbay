@@ -17,7 +17,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -126,48 +125,73 @@ const (
 
 	// stepOpenCopy, stepLimit and stepFailure
 	// are the user's steps of a check that could not run, one per cause; each
-	// fits the design's 512 characters.
-	stepOpenCopy = "Build the change again: starting a build opens the test writer's working copy " +
-		"and names the step when it cannot."
+	// fits the design's 512 characters. Every check opens the test writer's
+	// working copy again, so a report after the fix retries the open.
+	stepOpenCopy = "Fix what the reason names, such as the folder's permissions or free disk space, " +
+		"then ask the Tester to report again."
 	stepLimit = "Check that git and Go module downloads work in the project folder, " +
-		"then ask the test writer to report again."
+		"then ask the Tester to report again."
 	stepFailure = "Make sure the project's git repository works (git status in the project folder) " +
-		"and the disk has free space, then ask the test writer to report again."
-	// stepConfirmTesterCheckStop points the Tester to the owner's confirmation
-	// for an admitted test check whose Go commands may still use their files.
-	stepConfirmTesterCheckStop = "Ask the project owner to open How to check in Project or Build and confirm that the earlier commands ended."
-	// stepFinishTesterCheckCleanup applies while the confirmed operation
-	// still owns the copy and the project owner can retry its cleanup.
-	stepFinishTesterCheckCleanup = "Ask the project owner to finish confirmation in How to check in Project or Build."
-	// stepTesterReportAgain tells the Tester how to resume after the owner
-	// has confirmed the earlier commands ended.
-	stepTesterReportAgain = "The project owner confirmed the earlier commands ended. Report the tests again when they are ready."
+		"and the disk has free space, then ask the Tester to report again."
+	// stepConfirmTesterCheckStop applies while an operation that is not
+	// confirmed keeps its evidence: Highbay refuses every report until the
+	// project owner confirms in the paused check notice. Only
+	// testerCheckReading.next returns it; no verdict saves it.
+	stepConfirmTesterCheckStop = "The project owner must confirm that the earlier test commands stopped."
+	// stepConfirmTesterCheckAgain applies while a confirmed operation still
+	// holds the Tester's working copy because its cleanup did not finish.
+	stepConfirmTesterCheckAgain = "The project owner must confirm again to free the Tester's working copy."
+	// stepTesterCheckFinishing applies while Highbay still holds the earlier
+	// check's lock, so a confirmation is refused until the check returns it.
+	stepTesterCheckFinishing = "Highbay is still finishing the earlier test check."
+	// stepAskTesterReportAgain is the step the stopped check's verdict saves,
+	// for when no operation holds the Tester's working copy any longer. The
+	// owner's confirmation never leaves that state: it moves the verdict to
+	// cleanup and then gives the Tester its assignment. So it shows only
+	// after something outside Highbay removed the check's evidence. The
+	// Tester gets no assignment then, and reports again when asked.
+	stepAskTesterReportAgain = "Ask the Tester to report again."
+	// stepTesterAskedForReport applies once Highbay gave the Tester its
+	// assignment again: after the owner's confirmation, or after the owner
+	// released a working copy whose report must be made again. Highbay wakes
+	// the Tester for the unread assignment when a Tester session runs; the
+	// sentence says only what Highbay changed, not that the Tester read it.
+	stepTesterAskedForReport = "Highbay reopened the Tester's work for a new report."
 	// stepReportOnMovedBranch is the user's step when the tests branch moved
 	// while the report was checked: the copy is unchanged, so the same report
 	// is checked again on the branch's new commit.
-	stepReportOnMovedBranch = "Ask the test writer to report again. Its working copy is unchanged, " +
+	stepReportOnMovedBranch = "Ask the Tester to report again. Its working copy is unchanged, " +
 		"and Highbay checks it on the tests branch's new commit."
 	// stepReportAfterInterruptedCopy is the user's step when the copy's
 	// folder could not be opened during the check but is back in its folder.
-	stepReportAfterInterruptedCopy = "Keep the test writer's working copy in the .highbay-tests folder of the project, " +
-		"then ask the test writer to report again."
+	stepReportAfterInterruptedCopy = "Keep the Tester's working copy in the .highbay-tests folder of the project, " +
+		"then ask the Tester to report again."
 
 	// stepDependencies is what the user does when the test module's
 	// dependencies could not be downloaded where Highbay runs for a cause
 	// outside the test writer's changes. Highbay withholds the download's
-	// output, which may hold proxy settings, so the step has the user run
-	// the same download, with the settings Highbay's go commands use, where
-	// its output can be read. A check and a build start each end it with
-	// their own way to run again.
-	stepDependencies = "In the terminal highbay was started from, run " +
-		"GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download in the project's " + scaffold.SuiteDir +
-		" folder and fix what it reports, such as no network, proxy or private-module settings " +
-		"missing there, or a Go older than the module requires"
+	// output, which may hold proxy settings. No command run elsewhere
+	// reproduces the server's download, whose environment
+	// designeval.GoEnv builds, so the step names what to check on the
+	// machine running Highbay, by setting names only. A check and a build
+	// start each end it with their own way to run again.
+	stepDependencies = "Make sure Go can download the test module's dependencies on the machine running Highbay. " +
+		"Its download keeps only PATH, HOME and Go's module settings, such as GOPROXY and GOPRIVATE, from the " +
+		"environment highbay was started with, and not HTTPS_PROXY or the SSH agent, so it can fail where a " +
+		"download in your own terminal works: check those settings there, and any .netrc or go env -w entries"
+
+	// dependencyDownloadCommand is the optional local diagnostic a failed
+	// preparation's dependency_download repair names, run in the test
+	// module's folder to see Go's error. It runs with the caller's own
+	// environment, so a download that works there proves nothing about
+	// Highbay's, and Go can rewrite that folder's go.mod to fix
+	// inconsistencies (it saves no checksums without arguments).
+	dependencyDownloadCommand = "GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download"
 
 	// stepWriteCopy is what the user does when Highbay could not write the
 	// required tests into the test writer's working copy. A check and a
 	// build start each end it with their own way to run again.
-	stepWriteCopy = "Make sure the test module in the test writer's working copy " +
+	stepWriteCopy = "Make sure the test module in the Tester's working copy " +
 		"(the .highbay-tests folder of the project) can be written and the disk has free space"
 
 	// replacedEvent is the span event of a judgment whose report a newer
@@ -420,8 +444,10 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	}
 	var verdict testWriterAssignment
 	if unconfirmed {
+		// While the operation holds the Tester's working copy, next
+		// derives the step from it, so the verdict saves the later one.
 		verdict = testWriterAssignment{
-			State: testsCouldNotRun, Step: stepConfirmTesterCheckStop,
+			State: testsCouldNotRun, Step: stepAskTesterReportAgain,
 			Reason: "Highbay could not confirm that the test check's Go commands stopped, so it kept their files.",
 		}
 		span.RecordError(err)
@@ -836,17 +862,17 @@ func (r *reportChecker) couldNotRun(err error, deadline time.Time, failed string
 	case errors.Is(err, testwriter.ErrCopyInterrupted):
 		reason, step = failed+": "+err.Error(), stepReportAfterInterruptedCopy
 	case errors.As(err, &open):
-		reason, step = "Highbay could not open the test writer's working copy: "+err.Error(), stepOpenCopy
+		reason, step = "Highbay could not open the Tester's working copy: "+err.Error(), stepOpenCopy
 	case errors.Is(err, testwriter.ErrWriteGenerated):
-		reason = "Highbay could not write the required tests into the test writer's working copy or its snapshot: " + err.Error()
-		step = stepWriteCopy + ", then ask the test writer to report again."
+		reason = "Highbay could not write the required tests into the Tester's working copy or its snapshot: " + err.Error()
+		step = stepWriteCopy + ", then ask the Tester to report again."
 	case errors.Is(err, testwriter.ErrDependencies):
-		reason, step = failed+": "+err.Error(), stepDependencies+", then ask the test writer to report again."
+		reason, step = failed+": "+err.Error(), stepDependencies+", then ask the Tester to report again."
 	case errors.As(err, &lockErr):
 		reason = failed + ": Git's index is locked."
 		step = fmt.Sprintf(
-			"A Git command, another tool or Highbay may be changing the test writer's working copy. Wait for "+
-				"it to finish, then ask the test writer to report again. If %s stays, find which program "+
+			"A Git command, another tool or Highbay may be changing the Tester's working copy. Wait for "+
+				"it to finish, then ask the Tester to report again. If %s stays, find which program "+
 				"created it and confirm that its work has ended before you remove the file.",
 			lockErr.Path,
 		)

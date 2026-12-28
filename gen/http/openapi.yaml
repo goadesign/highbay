@@ -132,7 +132,7 @@ paths:
                     description: |-
                         copy_off_branch: Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.
 
-                        working_copy_busy: Highbay is checking the tests in your working folder, or a new build started while your copy moved; call get_test_writer_assignment again.
+                        working_copy_busy: Highbay is checking or preparing the tests in your working folder, the project owner still has to confirm that an earlier test check or preparation stopped, or a new build started while your copy moved. The message names the step; call get_test_writer_assignment again.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
                     schema:
@@ -1408,6 +1408,68 @@ paths:
                     description: 'unavailable: Highbay could not start the missing workers. The target and copies are still available.'
                     schema:
                         $ref: '#/definitions/HighbayStartBuildWorkersUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /build/target/{target_id}/tests/prepare-again:
+        post:
+            tags:
+                - highbay
+            summary: prepare_tests_again highbay
+            description: Prepare the required tests again on the same build after Highbay could not prepare them. The owner sends the target_id and attempt that get_build shows in tests.preparation.next when its action is prepare_again. Highbay gives the test writer its assignment again as the next attempt, unread, and the test writer's next get_test_writer_assignment prepares the tests. The build, its branches and the Builder's work stay as they are.
+            operationId: highbay#prepare_tests_again
+            parameters:
+                - name: target_id
+                  in: path
+                  description: Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: prepare_tests_again_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayPrepareTestsAgainRequestBody'
+                    required:
+                        - attempt
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayPrepareTestsAgainForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: Nothing changed. Either the failure is no longer the build''s current one, because its target or attempt changed or the tests are already being prepared again, or it cannot be prepared again now, because the build is paused, an earlier preparation''s commands wait for the owner''s confirmation, or an earlier Highbay version saved it. In the second case the message gives the build''s current step.'
+                    schema:
+                        $ref: '#/definitions/HighbayPrepareTestsAgainConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayPrepareTestsAgainUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -9197,7 +9259,7 @@ paths:
             tags:
                 - highbay
             summary: confirm_check_stopped highbay
-            description: Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. The Tester can submit a fresh report after Highbay releases its working copy. Read get_workspace for the next action.
+            description: Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. After a Tester report check, the Tester can submit a fresh report once Highbay releases its working copy. After a preparation of the required tests on the current target and attempt, Highbay gives the Tester its assignment again, and its next read prepares the tests; while that build is paused the confirmation is refused. A preparation for an earlier target, attempt or build only releases the copy. tester_check_recovery.confirmation says which applies. Read get_workspace for the next action.
             operationId: highbay#confirm_check_stopped
             parameters:
                 - name: op_id
@@ -9222,7 +9284,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.'
+                    description: 'conflict: No check with this operation ID waits for confirmation, a check helper still holds its files, the restarted server has not read the saved check yet, or the build whose tests were being prepared is paused. Nothing changed. Read get_workspace for the current step.'
                     schema:
                         $ref: '#/definitions/HighbayConfirmCheckStoppedConflictResponseBody'
                     examples:
@@ -41823,6 +41885,149 @@ definitions:
             name: bad_request
             temporary: false
             timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareTestsAgainConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareTestsAgainForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareTestsAgainRequestBody:
+        title: HighbayPrepareTestsAgainRequestBody
+        type: object
+        properties:
+            attempt:
+                type: integer
+                description: The failed preparation's attempt, from prepare_again.
+                example: 4561043629270218054
+                format: int64
+                minimum: 0
+        example:
+            attempt: 4561043629270218054
+        required:
+            - attempt
+    HighbayPrepareTestsAgainUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
         required:
             - name
             - id
@@ -81902,6 +82107,118 @@ definitions:
         required:
             - package
             - failed_tests
+    TestPreparationRecovery:
+        title: TestPreparationRecovery
+        type: object
+        properties:
+            next:
+                type: object
+                description: 'The owner''s next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation''s stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.'
+                example:
+                    action: confirm_stopped
+                    op_id: 11c94734a430980e5ccbe1c58a4ce870
+                anyOf:
+                    - type: object
+                      properties:
+                        action:
+                            type: string
+                            enum:
+                                - prepare_again
+                        attempt:
+                            type: integer
+                            description: 'The failed preparation''s attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.'
+                            example: 3796811869082939026
+                            format: int64
+                            minimum: 0
+                        target_id:
+                            type: string
+                            description: The build target whose test preparation failed.
+                            example: 592dfbd056af2253afdd30b581624d0a
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - target_id
+                        - attempt
+                        - action
+                    - type: object
+                      properties:
+                        action:
+                            type: string
+                            enum:
+                                - resume_first
+                      required:
+                        - action
+                    - type: object
+                      properties:
+                        action:
+                            type: string
+                            enum:
+                                - confirm_stopped
+                        op_id:
+                            type: string
+                            description: The operation ID for confirm_check_stopped.
+                            example: f27ede2a8d1b6832d5c8693061e7fe2d
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - op_id
+                        - action
+            repair:
+                type: object
+                description: 'What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module''s dependencies where Highbay runs; or working_copy when the test module in the Tester''s working copy could not be written. step says the same in words.'
+                example:
+                    kind: none
+                anyOf:
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - none
+                      required:
+                        - kind
+                    - type: object
+                      properties:
+                        command:
+                            type: string
+                            description: The optional local diagnostic to run in folder. It holds no setting values.
+                            example: dl2
+                            minLength: 1
+                        folder:
+                            type: string
+                            description: The test module's folder, relative to the project folder, for example eval.
+                            example: i30
+                            minLength: 1
+                        kind:
+                            type: string
+                            enum:
+                                - dependency_download
+                      required:
+                        - folder
+                        - command
+                        - kind
+                    - type: object
+                      properties:
+                        folder:
+                            type: string
+                            description: The Tester's working copy, relative to the project folder, for example .highbay-tests.
+                            example: it
+                            minLength: 1
+                        kind:
+                            type: string
+                            enum:
+                                - working_copy
+                      required:
+                        - folder
+                        - kind
+        description: How the owner gets the required tests prepared again on this build, derived on every read from the saved failure, the build's pause, and an earlier preparation whose commands may still run. The build, its branches and the Builder's work stay as they are.
+        example:
+            next:
+                action: confirm_stopped
+                op_id: 11c94734a430980e5ccbe1c58a4ce870
+            repair:
+                kind: none
+        required:
+            - repair
+            - next
     TestRepair:
         title: TestRepair
         type: object
@@ -83492,10 +83809,10 @@ definitions:
                             maxLength: 1024
                         report:
                             type: integer
-                            description: Number of the report whose check could not run.
-                            example: 50285731138760163
+                            description: Number of the report whose check could not run, or 0 when Highbay could not prepare the required tests before your first report.
+                            example: 50285731138760162
                             format: int64
-                            minimum: 1
+                            minimum: 0
                         request_revision:
                             type: string
                             description: Change Card revision the tests are for.
@@ -83506,7 +83823,7 @@ definitions:
                                 - could_not_run
                         step:
                             type: string
-                            description: What the user does so the check can run.
+                            description: The next step so the check can run. It names who takes it, or addresses the user directly.
                             example: 0sr
                             minLength: 1
                             maxLength: 512
@@ -83741,12 +84058,22 @@ definitions:
                       properties:
                         checked_at:
                             type: string
-                            description: When Highbay's check stopped.
+                            description: When Highbay stopped preparing or checking the tests.
                             example: "1971-07-26T05:34:49Z"
                             format: date-time
+                        next_actor:
+                            type: string
+                            description: 'Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check''s files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.'
+                            example: test_writer
+                            enum:
+                                - user
+                                - highbay
+                                - test_writer
+                        preparation:
+                            $ref: '#/definitions/TestPreparationRecovery'
                         reason:
                             type: string
-                            description: Why the check could not run.
+                            description: Why Highbay could not prepare or check the tests.
                             example: "928"
                             minLength: 1
                             maxLength: 1024
@@ -83756,13 +84083,14 @@ definitions:
                                 - could_not_run
                         step:
                             type: string
-                            description: What the user does so the check can run.
+                            description: The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.
                             example: i
                             minLength: 1
                             maxLength: 512
                       required:
                         - reason
                         - step
+                        - next_actor
                         - checked_at
                         - state
         description: Where the test writer's assignment for one build stands.
@@ -83784,10 +84112,19 @@ definitions:
         properties:
             build_number:
                 type: integer
-                description: The numbered Build whose Tester report was being checked.
+                description: The numbered Build whose Tester report was being checked or whose tests were being prepared.
                 example: 6865815218575573408
                 format: int64
                 minimum: 1
+            confirmation:
+                type: string
+                description: 'What confirming does now, derived on every read. fresh_report: the Tester can submit a fresh report. prepare_tests: Highbay gives the Tester its assignment again and prepares the required tests on this build. resume_first: the build is paused, and confirm_check_stopped refuses until the owner resumes it. release_copy: the operation belongs to an earlier target, attempt or build; confirming only releases the Tester copy.'
+                example: resume_first
+                enum:
+                    - fresh_report
+                    - prepare_tests
+                    - resume_first
+                    - release_copy
             op_id:
                 type: string
                 description: The operation ID for confirm_check_stopped and for finding the server trace.
@@ -83795,26 +84132,28 @@ definitions:
                 pattern: ^[0-9a-f]{32}$
             report_number:
                 type: integer
-                description: The Tester's report that started the check.
-                example: 3921742399200572675
+                description: The Tester's report that started the check, or 0 when the operation was preparing the required tests before the first report.
+                example: 3921742399200572674
                 format: int64
-                minimum: 1
+                minimum: 0
             started_at:
                 type: string
-                description: When Highbay admitted the check, before starting its commands.
+                description: When Highbay admitted the operation, before starting its commands. A program that started earlier is not one of its commands.
                 example: "2009-04-03T04:59:47Z"
                 format: date-time
-        description: Highbay could not confirm that the commands of this test report ended. The owner checks the host that ran them, then confirms with confirm_check_stopped before Highbay can use the Tester copy again.
+        description: Highbay could not confirm that the commands of this test report's check, or of the preparation of the required tests, ended. The owner checks the host that ran them, then confirms with confirm_check_stopped before Highbay can use the Tester copy again.
         example:
             build_number: 6865815218575573408
+            confirmation: resume_first
             op_id: b30c9fb725cdb4a9c255366a8a74dc54
-            report_number: 3921742399200572675
+            report_number: 3921742399200572674
             started_at: "2009-04-03T04:59:47Z"
         required:
             - op_id
             - build_number
             - report_number
             - started_at
+            - confirmation
     ToolContract:
         title: ToolContract
         type: object
@@ -91533,8 +91872,9 @@ definitions:
                 worker_action: resume
             tester_check_recovery:
                 build_number: 6865815218575573408
+                confirmation: resume_first
                 op_id: b30c9fb725cdb4a9c255366a8a74dc54
-                report_number: 3921742399200572675
+                report_number: 3921742399200572674
                 started_at: "2009-04-03T04:59:47Z"
             unreadable:
                 - change_id: Voluptas vel quia perferendis provident.

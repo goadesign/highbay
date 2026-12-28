@@ -667,6 +667,13 @@ type RestoreSetAsideChangeRequestBody struct {
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
+// PrepareTestsAgainRequestBody is the type of the "highbay" service
+// "prepare_tests_again" endpoint HTTP request body.
+type PrepareTestsAgainRequestBody struct {
+	// The failed preparation's attempt, from prepare_again.
+	Attempt int `form:"attempt" json:"attempt" xml:"attempt"`
+}
+
 // ProposeServiceStartupRequestBody is the type of the "highbay" service
 // "propose_service_startup" endpoint HTTP request body.
 type ProposeServiceStartupRequestBody struct {
@@ -14780,6 +14787,61 @@ type RunChecksAgainForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// PrepareTestsAgainConflictResponseBody is the type of the "highbay" service
+// "prepare_tests_again" endpoint HTTP response body for the "conflict" error.
+type PrepareTestsAgainConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareTestsAgainUnavailableResponseBody is the type of the "highbay"
+// service "prepare_tests_again" endpoint HTTP response body for the
+// "unavailable" error.
+type PrepareTestsAgainUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareTestsAgainForbiddenResponseBody is the type of the "highbay" service
+// "prepare_tests_again" endpoint HTTP response body for the "forbidden" error.
+type PrepareTestsAgainForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ProposeServiceStartupConflictResponseBody is the type of the "highbay"
 // service "propose_service_startup" endpoint HTTP response body for the
 // "conflict" error.
@@ -20026,12 +20088,22 @@ type RepairApprovalUnavailableResponseBody struct {
 type TesterCheckRecoveryResponseBody struct {
 	// The operation ID for confirm_check_stopped and for finding the server trace.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
-	// The numbered Build whose Tester report was being checked.
+	// The numbered Build whose Tester report was being checked or whose tests were
+	// being prepared.
 	BuildNumber *int `form:"build_number,omitempty" json:"build_number,omitempty" xml:"build_number,omitempty"`
-	// The Tester's report that started the check.
+	// The Tester's report that started the check, or 0 when the operation was
+	// preparing the required tests before the first report.
 	ReportNumber *int `form:"report_number,omitempty" json:"report_number,omitempty" xml:"report_number,omitempty"`
-	// When Highbay admitted the check, before starting its commands.
+	// When Highbay admitted the operation, before starting its commands. A program
+	// that started earlier is not one of its commands.
 	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
+	// What confirming does now, derived on every read. fresh_report: the Tester
+	// can submit a fresh report. prepare_tests: Highbay gives the Tester its
+	// assignment again and prepares the required tests on this build.
+	// resume_first: the build is paused, and confirm_check_stopped refuses until
+	// the owner resumes it. release_copy: the operation belongs to an earlier
+	// target, attempt or build; confirming only releases the Tester copy.
+	Confirmation *string `form:"confirmation,omitempty" json:"confirmation,omitempty" xml:"confirmation,omitempty"`
 }
 
 // WorkingCopyUpdateResponseBody is used to define fields on response body
@@ -20860,12 +20932,84 @@ type TestsAcceptedResponseBody struct {
 
 // TestsCouldNotRunResponseBody is used to define fields on response body types.
 type TestsCouldNotRunResponseBody struct {
-	// Why the check could not run.
+	// Why Highbay could not prepare or check the tests.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-	// What the user does so the check can run.
+	// The next step so the tests can be prepared or checked. It names who takes
+	// it, or addresses the user directly.
 	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
-	// When Highbay's check stopped.
+	// Who takes step, derived from the current state on every read. user: the user
+	// acts, for example fixing the project, preparing the tests again, resuming
+	// the build or confirming in the paused check notice. highbay: Highbay still
+	// holds the earlier check's files and finishes it. test_writer: Highbay gave
+	// the test writer its assignment again, and its next report is checked.
+	NextActor *string `form:"next_actor,omitempty" json:"next_actor,omitempty" xml:"next_actor,omitempty"`
+	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `form:"checked_at,omitempty" json:"checked_at,omitempty" xml:"checked_at,omitempty"`
+	// The recovery Highbay offers when it could not prepare the required tests
+	// before the test writer's first report, derived together with step and
+	// next_actor. Absent when Highbay could not check a report, and for a
+	// preparation failure saved before v0.5.0, which this version cannot prepare
+	// again; step says so.
+	Preparation *TestPreparationRecoveryResponseBody `form:"preparation,omitempty" json:"preparation,omitempty" xml:"preparation,omitempty"`
+}
+
+// TestPreparationRecoveryResponseBody is used to define fields on response
+// body types.
+type TestPreparationRecoveryResponseBody struct {
+	// What the project needs before the tests are prepared again: none;
+	// dependency_download when Go could not download the test module's
+	// dependencies where Highbay runs; or working_copy when the test module in the
+	// Tester's working copy could not be written. step says the same in words.
+	Repair *TestPreparationRepairResponseBody `form:"repair,omitempty" json:"repair,omitempty" xml:"repair,omitempty"`
+	// The owner's next action: prepare_again with prepare_tests_again;
+	// resume_first when the build is paused, before the tests can be prepared
+	// again or an earlier preparation's stop can be confirmed; or confirm_stopped
+	// with confirm_check_stopped when the commands of an earlier preparation may
+	// still run.
+	Next *TestPreparationNextResponseBody `form:"next,omitempty" json:"next,omitempty" xml:"next,omitempty"`
+}
+
+// NoRepairNeededResponseBody is used to define fields on response body types.
+type NoRepairNeededResponseBody struct {
+}
+
+// DependencyDownloadCheckResponseBody is used to define fields on response
+// body types.
+type DependencyDownloadCheckResponseBody struct {
+	// The test module's folder, relative to the project folder, for example eval.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// The optional local diagnostic to run in folder. It holds no setting values.
+	Command *string `form:"command,omitempty" json:"command,omitempty" xml:"command,omitempty"`
+}
+
+// WritableTestModuleRepairResponseBody is used to define fields on response
+// body types.
+type WritableTestModuleRepairResponseBody struct {
+	// The Tester's working copy, relative to the project folder, for example
+	// .highbay-tests.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+}
+
+// TestPreparationRetryResponseBody is used to define fields on response body
+// types.
+type TestPreparationRetryResponseBody struct {
+	// The build target whose test preparation failed.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// The failed preparation's attempt on this target: 0 for the first
+	// preparation, one more each time the owner prepares the tests again.
+	Attempt *int `form:"attempt,omitempty" json:"attempt,omitempty" xml:"attempt,omitempty"`
+}
+
+// PausedBuildResumeResponseBody is used to define fields on response body
+// types.
+type PausedBuildResumeResponseBody struct {
+}
+
+// StoppedCommandsConfirmationResponseBody is used to define fields on response
+// body types.
+type StoppedCommandsConfirmationResponseBody struct {
+	// The operation ID for confirm_check_stopped.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 }
 
 // RequiredTestResponseBody is used to define fields on response body types.
@@ -21241,11 +21385,13 @@ type TestWriterCouldNotRunResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Change Card revision the tests are for.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Number of the report whose check could not run.
+	// Number of the report whose check could not run, or 0 when Highbay could not
+	// prepare the required tests before your first report.
 	Report *int `form:"report,omitempty" json:"report,omitempty" xml:"report,omitempty"`
 	// Why the check could not run.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-	// What the user does so the check can run.
+	// The next step so the check can run. It names who takes it, or addresses the
+	// user directly.
 	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
 	// When Highbay's check stopped.
 	CheckedAt *string `form:"checked_at,omitempty" json:"checked_at,omitempty" xml:"checked_at,omitempty"`
@@ -41638,6 +41784,452 @@ func (u *TerminalServerEventResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// TestPreparationNextResponseBody holds exactly one of its branch values.
+type TestPreparationNextResponseBody struct {
+	kind           TestPreparationNextResponseBodyKind
+	prepareAgain   *TestPreparationRetryResponseBody
+	resumeFirst    *PausedBuildResumeResponseBody
+	confirmStopped *StoppedCommandsConfirmationResponseBody
+}
+
+// TestPreparationNextResponseBodyKind records which TestPreparationNextResponseBody branch is selected.
+type TestPreparationNextResponseBodyKind string
+
+const (
+	// TestPreparationNextResponseBodyKindPrepareAgain identifies the prepare_again branch.
+	TestPreparationNextResponseBodyKindPrepareAgain TestPreparationNextResponseBodyKind = "prepare_again"
+	// TestPreparationNextResponseBodyKindResumeFirst identifies the resume_first branch.
+	TestPreparationNextResponseBodyKindResumeFirst TestPreparationNextResponseBodyKind = "resume_first"
+	// TestPreparationNextResponseBodyKindConfirmStopped identifies the confirm_stopped branch.
+	TestPreparationNextResponseBodyKindConfirmStopped TestPreparationNextResponseBodyKind = "confirm_stopped"
+)
+
+// Kind returns the selected branch.
+func (u TestPreparationNextResponseBody) Kind() TestPreparationNextResponseBodyKind {
+	return u.kind
+}
+
+// NewTestPreparationNextResponseBodyPrepareAgain constructs TestPreparationNextResponseBody with the prepare_again branch set.
+func NewTestPreparationNextResponseBodyPrepareAgain(v *TestPreparationRetryResponseBody) TestPreparationNextResponseBody {
+	return TestPreparationNextResponseBody{
+		kind:         TestPreparationNextResponseBodyKindPrepareAgain,
+		prepareAgain: v,
+	}
+}
+
+// AsPrepareAgain returns the value when the prepare_again branch is selected.
+func (u TestPreparationNextResponseBody) AsPrepareAgain() (_ *TestPreparationRetryResponseBody, ok bool) {
+	if u.kind != TestPreparationNextResponseBodyKindPrepareAgain {
+		return
+	}
+	return u.prepareAgain, true
+}
+
+// SetPrepareAgain selects the prepare_again branch and stores v.
+func (u *TestPreparationNextResponseBody) SetPrepareAgain(v *TestPreparationRetryResponseBody) {
+	*u = TestPreparationNextResponseBody{
+		kind:         TestPreparationNextResponseBodyKindPrepareAgain,
+		prepareAgain: v,
+	}
+}
+
+// NewTestPreparationNextResponseBodyResumeFirst constructs TestPreparationNextResponseBody with the resume_first branch set.
+func NewTestPreparationNextResponseBodyResumeFirst(v *PausedBuildResumeResponseBody) TestPreparationNextResponseBody {
+	return TestPreparationNextResponseBody{
+		kind:        TestPreparationNextResponseBodyKindResumeFirst,
+		resumeFirst: v,
+	}
+}
+
+// AsResumeFirst returns the value when the resume_first branch is selected.
+func (u TestPreparationNextResponseBody) AsResumeFirst() (_ *PausedBuildResumeResponseBody, ok bool) {
+	if u.kind != TestPreparationNextResponseBodyKindResumeFirst {
+		return
+	}
+	return u.resumeFirst, true
+}
+
+// SetResumeFirst selects the resume_first branch and stores v.
+func (u *TestPreparationNextResponseBody) SetResumeFirst(v *PausedBuildResumeResponseBody) {
+	*u = TestPreparationNextResponseBody{
+		kind:        TestPreparationNextResponseBodyKindResumeFirst,
+		resumeFirst: v,
+	}
+}
+
+// NewTestPreparationNextResponseBodyConfirmStopped constructs TestPreparationNextResponseBody with the confirm_stopped branch set.
+func NewTestPreparationNextResponseBodyConfirmStopped(v *StoppedCommandsConfirmationResponseBody) TestPreparationNextResponseBody {
+	return TestPreparationNextResponseBody{
+		kind:           TestPreparationNextResponseBodyKindConfirmStopped,
+		confirmStopped: v,
+	}
+}
+
+// AsConfirmStopped returns the value when the confirm_stopped branch is selected.
+func (u TestPreparationNextResponseBody) AsConfirmStopped() (_ *StoppedCommandsConfirmationResponseBody, ok bool) {
+	if u.kind != TestPreparationNextResponseBodyKindConfirmStopped {
+		return
+	}
+	return u.confirmStopped, true
+}
+
+// SetConfirmStopped selects the confirm_stopped branch and stores v.
+func (u *TestPreparationNextResponseBody) SetConfirmStopped(v *StoppedCommandsConfirmationResponseBody) {
+	*u = TestPreparationNextResponseBody{
+		kind:           TestPreparationNextResponseBodyKindConfirmStopped,
+		confirmStopped: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TestPreparationNextResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TestPreparationNextResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("action", "", []any{
+			string(TestPreparationNextResponseBodyKindPrepareAgain),
+			string(TestPreparationNextResponseBodyKindResumeFirst),
+			string(TestPreparationNextResponseBodyKindConfirmStopped),
+		})
+	case TestPreparationNextResponseBodyKindPrepareAgain:
+		if u.prepareAgain == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationNextResponseBody")
+		}
+		return u.prepareAgain, nil
+	case TestPreparationNextResponseBodyKindResumeFirst:
+		if u.resumeFirst == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationNextResponseBody")
+		}
+		return u.resumeFirst, nil
+	case TestPreparationNextResponseBodyKindConfirmStopped:
+		if u.confirmStopped == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationNextResponseBody")
+		}
+		return u.confirmStopped, nil
+	default:
+		return nil, goa.InvalidEnumValueError("action", u.kind, []any{
+			string(TestPreparationNextResponseBodyKindPrepareAgain),
+			string(TestPreparationNextResponseBodyKindResumeFirst),
+			string(TestPreparationNextResponseBodyKindConfirmStopped),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TestPreparationNextResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("action", nil, "non-null JSON object")
+	}
+	if _, exists := fields["action"]; exists {
+		return nil, fmt.Errorf("TestPreparationNextResponseBody branch already contains discriminator %q", "action")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["action"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TestPreparationNextResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["action"]
+	if !exists {
+		return goa.MissingFieldError("action", "TestPreparationNextResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("action", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "action")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TestPreparationNextResponseBodyKindPrepareAgain):
+		var v *TestPreparationRetryResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPrepareAgain(v)
+	case string(TestPreparationNextResponseBodyKindResumeFirst):
+		var v *PausedBuildResumeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResumeFirst(v)
+	case string(TestPreparationNextResponseBodyKindConfirmStopped):
+		var v *StoppedCommandsConfirmationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConfirmStopped(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("action", "TestPreparationNextResponseBody")
+		}
+		return goa.InvalidEnumValueError("action", raw.Type, []any{
+			string(TestPreparationNextResponseBodyKindPrepareAgain),
+			string(TestPreparationNextResponseBodyKindResumeFirst),
+			string(TestPreparationNextResponseBodyKindConfirmStopped),
+		})
+	}
+	return nil
+}
+
+// TestPreparationRepairResponseBody holds exactly one of its branch values.
+type TestPreparationRepairResponseBody struct {
+	kind               TestPreparationRepairResponseBodyKind
+	none               *NoRepairNeededResponseBody
+	dependencyDownload *DependencyDownloadCheckResponseBody
+	workingCopy        *WritableTestModuleRepairResponseBody
+}
+
+// TestPreparationRepairResponseBodyKind records which TestPreparationRepairResponseBody branch is selected.
+type TestPreparationRepairResponseBodyKind string
+
+const (
+	// TestPreparationRepairResponseBodyKindNone identifies the none branch.
+	TestPreparationRepairResponseBodyKindNone TestPreparationRepairResponseBodyKind = "none"
+	// TestPreparationRepairResponseBodyKindDependencyDownload identifies the dependency_download branch.
+	TestPreparationRepairResponseBodyKindDependencyDownload TestPreparationRepairResponseBodyKind = "dependency_download"
+	// TestPreparationRepairResponseBodyKindWorkingCopy identifies the working_copy branch.
+	TestPreparationRepairResponseBodyKindWorkingCopy TestPreparationRepairResponseBodyKind = "working_copy"
+)
+
+// Kind returns the selected branch.
+func (u TestPreparationRepairResponseBody) Kind() TestPreparationRepairResponseBodyKind {
+	return u.kind
+}
+
+// NewTestPreparationRepairResponseBodyNone constructs TestPreparationRepairResponseBody with the none branch set.
+func NewTestPreparationRepairResponseBodyNone(v *NoRepairNeededResponseBody) TestPreparationRepairResponseBody {
+	return TestPreparationRepairResponseBody{
+		kind: TestPreparationRepairResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u TestPreparationRepairResponseBody) AsNone() (_ *NoRepairNeededResponseBody, ok bool) {
+	if u.kind != TestPreparationRepairResponseBodyKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *TestPreparationRepairResponseBody) SetNone(v *NoRepairNeededResponseBody) {
+	*u = TestPreparationRepairResponseBody{
+		kind: TestPreparationRepairResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// NewTestPreparationRepairResponseBodyDependencyDownload constructs TestPreparationRepairResponseBody with the dependency_download branch set.
+func NewTestPreparationRepairResponseBodyDependencyDownload(v *DependencyDownloadCheckResponseBody) TestPreparationRepairResponseBody {
+	return TestPreparationRepairResponseBody{
+		kind:               TestPreparationRepairResponseBodyKindDependencyDownload,
+		dependencyDownload: v,
+	}
+}
+
+// AsDependencyDownload returns the value when the dependency_download branch is selected.
+func (u TestPreparationRepairResponseBody) AsDependencyDownload() (_ *DependencyDownloadCheckResponseBody, ok bool) {
+	if u.kind != TestPreparationRepairResponseBodyKindDependencyDownload {
+		return
+	}
+	return u.dependencyDownload, true
+}
+
+// SetDependencyDownload selects the dependency_download branch and stores v.
+func (u *TestPreparationRepairResponseBody) SetDependencyDownload(v *DependencyDownloadCheckResponseBody) {
+	*u = TestPreparationRepairResponseBody{
+		kind:               TestPreparationRepairResponseBodyKindDependencyDownload,
+		dependencyDownload: v,
+	}
+}
+
+// NewTestPreparationRepairResponseBodyWorkingCopy constructs TestPreparationRepairResponseBody with the working_copy branch set.
+func NewTestPreparationRepairResponseBodyWorkingCopy(v *WritableTestModuleRepairResponseBody) TestPreparationRepairResponseBody {
+	return TestPreparationRepairResponseBody{
+		kind:        TestPreparationRepairResponseBodyKindWorkingCopy,
+		workingCopy: v,
+	}
+}
+
+// AsWorkingCopy returns the value when the working_copy branch is selected.
+func (u TestPreparationRepairResponseBody) AsWorkingCopy() (_ *WritableTestModuleRepairResponseBody, ok bool) {
+	if u.kind != TestPreparationRepairResponseBodyKindWorkingCopy {
+		return
+	}
+	return u.workingCopy, true
+}
+
+// SetWorkingCopy selects the working_copy branch and stores v.
+func (u *TestPreparationRepairResponseBody) SetWorkingCopy(v *WritableTestModuleRepairResponseBody) {
+	*u = TestPreparationRepairResponseBody{
+		kind:        TestPreparationRepairResponseBodyKindWorkingCopy,
+		workingCopy: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TestPreparationRepairResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TestPreparationRepairResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(TestPreparationRepairResponseBodyKindNone),
+			string(TestPreparationRepairResponseBodyKindDependencyDownload),
+			string(TestPreparationRepairResponseBodyKindWorkingCopy),
+		})
+	case TestPreparationRepairResponseBodyKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationRepairResponseBody")
+		}
+		return u.none, nil
+	case TestPreparationRepairResponseBodyKindDependencyDownload:
+		if u.dependencyDownload == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationRepairResponseBody")
+		}
+		return u.dependencyDownload, nil
+	case TestPreparationRepairResponseBodyKindWorkingCopy:
+		if u.workingCopy == nil {
+			return nil, goa.MissingFieldError("value", "TestPreparationRepairResponseBody")
+		}
+		return u.workingCopy, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(TestPreparationRepairResponseBodyKindNone),
+			string(TestPreparationRepairResponseBodyKindDependencyDownload),
+			string(TestPreparationRepairResponseBodyKindWorkingCopy),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TestPreparationRepairResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("TestPreparationRepairResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TestPreparationRepairResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "TestPreparationRepairResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TestPreparationRepairResponseBodyKindNone):
+		var v *NoRepairNeededResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	case string(TestPreparationRepairResponseBodyKindDependencyDownload):
+		var v *DependencyDownloadCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyDownload(v)
+	case string(TestPreparationRepairResponseBodyKindWorkingCopy):
+		var v *WritableTestModuleRepairResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopy(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "TestPreparationRepairResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(TestPreparationRepairResponseBodyKindNone),
+			string(TestPreparationRepairResponseBodyKindDependencyDownload),
+			string(TestPreparationRepairResponseBodyKindWorkingCopy),
+		})
+	}
+	return nil
+}
+
 // TestWriterWorkResponseBody holds exactly one of its branch values.
 type TestWriterWorkResponseBody struct {
 	kind        TestWriterWorkResponseBodyKind
@@ -45667,6 +46259,15 @@ func NewRestoreSetAsideChangeRequestBody(p *highbay.BuildAgreement) *RestoreSetA
 	body := &RestoreSetAsideChangeRequestBody{
 		ChangeID:        p.ChangeID,
 		RequestRevision: p.RequestRevision,
+	}
+	return body
+}
+
+// NewPrepareTestsAgainRequestBody builds the HTTP request body from the
+// payload of the "prepare_tests_again" endpoint of the "highbay" service.
+func NewPrepareTestsAgainRequestBody(p *highbay.PrepareTestsAgainPayload) *PrepareTestsAgainRequestBody {
+	body := &PrepareTestsAgainRequestBody{
+		Attempt: p.Attempt,
 	}
 	return body
 }
@@ -58772,6 +59373,51 @@ func NewRunChecksAgainUnavailable(body *RunChecksAgainUnavailableResponseBody) *
 // NewRunChecksAgainForbidden builds a highbay service run_checks_again
 // endpoint forbidden error.
 func NewRunChecksAgainForbidden(body *RunChecksAgainForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareTestsAgainConflict builds a highbay service prepare_tests_again
+// endpoint conflict error.
+func NewPrepareTestsAgainConflict(body *PrepareTestsAgainConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareTestsAgainUnavailable builds a highbay service prepare_tests_again
+// endpoint unavailable error.
+func NewPrepareTestsAgainUnavailable(body *PrepareTestsAgainUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareTestsAgainForbidden builds a highbay service prepare_tests_again
+// endpoint forbidden error.
+func NewPrepareTestsAgainForbidden(body *PrepareTestsAgainForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -83686,6 +84332,78 @@ func ValidateRunChecksAgainForbiddenResponseBody(body *RunChecksAgainForbiddenRe
 	return
 }
 
+// ValidatePrepareTestsAgainConflictResponseBody runs the validations defined
+// on PrepareTestsAgainConflictResponseBody
+func ValidatePrepareTestsAgainConflictResponseBody(body *PrepareTestsAgainConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareTestsAgainUnavailableResponseBody runs the validations
+// defined on PrepareTestsAgainUnavailableResponseBody
+func ValidatePrepareTestsAgainUnavailableResponseBody(body *PrepareTestsAgainUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareTestsAgainForbiddenResponseBody runs the validations defined
+// on PrepareTestsAgainForbiddenResponseBody
+func ValidatePrepareTestsAgainForbiddenResponseBody(body *PrepareTestsAgainForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateProposeServiceStartupConflictResponseBody runs the validations
 // defined on ProposeServiceStartupConflictResponseBody
 func ValidateProposeServiceStartupConflictResponseBody(body *ProposeServiceStartupConflictResponseBody) (err error) {
@@ -100124,6 +100842,9 @@ func ValidateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBo
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if body.Confirmation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmation", "body"))
+	}
 	if body.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}
@@ -100133,12 +100854,17 @@ func ValidateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBo
 		}
 	}
 	if body.ReportNumber != nil {
-		if *body.ReportNumber < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report_number", *body.ReportNumber, 1, true))
+		if *body.ReportNumber < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report_number", *body.ReportNumber, 0, true))
 		}
 	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	if body.Confirmation != nil {
+		if !(*body.Confirmation == "fresh_report" || *body.Confirmation == "prepare_tests" || *body.Confirmation == "resume_first" || *body.Confirmation == "release_copy") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.confirmation", *body.Confirmation, []any{"fresh_report", "prepare_tests", "resume_first", "release_copy"}))
+		}
 	}
 	return
 }
@@ -100158,6 +100884,9 @@ func validateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBo
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", path))
 	}
+	if body.Confirmation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmation", path))
+	}
 	if body.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}
@@ -100167,12 +100896,17 @@ func validateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBo
 		}
 	}
 	if body.ReportNumber != nil {
-		if *body.ReportNumber < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report_number", *body.ReportNumber, 1, true))
+		if *body.ReportNumber < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report_number", *body.ReportNumber, 0, true))
 		}
 	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	if body.Confirmation != nil {
+		if !(*body.Confirmation == "fresh_report" || *body.Confirmation == "prepare_tests" || *body.Confirmation == "resume_first" || *body.Confirmation == "release_copy") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".confirmation", *body.Confirmation, []any{"fresh_report", "prepare_tests", "resume_first", "release_copy"}))
+		}
 	}
 	return
 }
@@ -103563,6 +104297,9 @@ func ValidateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody) (e
 	if body.Step == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
+	if body.NextActor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actor", "body"))
+	}
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
@@ -103582,8 +104319,18 @@ func ValidateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody) (e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
 		}
 	}
+	if body.NextActor != nil {
+		if !(*body.NextActor == "user" || *body.NextActor == "highbay" || *body.NextActor == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actor", *body.NextActor, []any{"user", "highbay", "test_writer"}))
+		}
+	}
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
+	}
+	if body.Preparation != nil {
+		if err2 := validateTestPreparationRecoveryResponseBody(body.Preparation, "body.preparation"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -103596,6 +104343,9 @@ func validateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody, pa
 	}
 	if body.Step == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
+	}
+	if body.NextActor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actor", path))
 	}
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", path))
@@ -103616,8 +104366,275 @@ func validateTestsCouldNotRunResponseBody(body *TestsCouldNotRunResponseBody, pa
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
 		}
 	}
+	if body.NextActor != nil {
+		if !(*body.NextActor == "user" || *body.NextActor == "highbay" || *body.NextActor == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_actor", *body.NextActor, []any{"user", "highbay", "test_writer"}))
+		}
+	}
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".checked_at", *body.CheckedAt, goa.FormatDateTime))
+	}
+	if body.Preparation != nil {
+		if err2 := validateTestPreparationRecoveryResponseBody(body.Preparation, path+".preparation"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateTestPreparationRecoveryResponseBody runs the validations defined on
+// TestPreparationRecovery
+func ValidateTestPreparationRecoveryResponseBody(body *TestPreparationRecoveryResponseBody) (err error) {
+	if body.Repair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", "body"))
+	}
+	if body.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if body.Repair != nil {
+
+		if err2 := body.Repair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Repair.Kind()) {
+			case "dependency_download":
+				actual, _ := body.Repair.AsDependencyDownload()
+				if actual != nil {
+					if err2 := validateDependencyDownloadCheckResponseBody(actual, "body.repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy":
+				actual, _ := body.Repair.AsWorkingCopy()
+				if actual != nil {
+					if err2 := validateWritableTestModuleRepairResponseBody(actual, "body.repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Next != nil {
+
+		if err2 := body.Next.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Next.Kind()) {
+			case "prepare_again":
+				actual, _ := body.Next.AsPrepareAgain()
+				if actual != nil {
+					if err2 := validateTestPreparationRetryResponseBody(actual, "body.next.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "confirm_stopped":
+				actual, _ := body.Next.AsConfirmStopped()
+				if actual != nil {
+					if err2 := validateStoppedCommandsConfirmationResponseBody(actual, "body.next.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateTestPreparationRecoveryResponseBody checks TestPreparationRecovery
+// and reports errors using the path supplied by its caller
+func validateTestPreparationRecoveryResponseBody(body *TestPreparationRecoveryResponseBody, path string) (err error) {
+	if body.Repair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", path))
+	}
+	if body.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", path))
+	}
+	if body.Repair != nil {
+
+		if err2 := body.Repair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Repair.Kind()) {
+			case "dependency_download":
+				actual, _ := body.Repair.AsDependencyDownload()
+				if actual != nil {
+					if err2 := validateDependencyDownloadCheckResponseBody(actual, path+".repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy":
+				actual, _ := body.Repair.AsWorkingCopy()
+				if actual != nil {
+					if err2 := validateWritableTestModuleRepairResponseBody(actual, path+".repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Next != nil {
+
+		if err2 := body.Next.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Next.Kind()) {
+			case "prepare_again":
+				actual, _ := body.Next.AsPrepareAgain()
+				if actual != nil {
+					if err2 := validateTestPreparationRetryResponseBody(actual, path+".next.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "confirm_stopped":
+				actual, _ := body.Next.AsConfirmStopped()
+				if actual != nil {
+					if err2 := validateStoppedCommandsConfirmationResponseBody(actual, path+".next.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateDependencyDownloadCheckResponseBody runs the validations defined on
+// DependencyDownloadCheck
+func ValidateDependencyDownloadCheckResponseBody(body *DependencyDownloadCheckResponseBody) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Command == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("command", "body"))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	if body.Command != nil {
+		if utf8.RuneCountInString(*body.Command) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command", *body.Command, utf8.RuneCountInString(*body.Command), 1, true))
+		}
+	}
+	return
+}
+
+// validateDependencyDownloadCheckResponseBody checks DependencyDownloadCheck
+// and reports errors using the path supplied by its caller
+func validateDependencyDownloadCheckResponseBody(body *DependencyDownloadCheckResponseBody, path string) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
+	}
+	if body.Command == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("command", path))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	if body.Command != nil {
+		if utf8.RuneCountInString(*body.Command) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".command", *body.Command, utf8.RuneCountInString(*body.Command), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateWritableTestModuleRepairResponseBody runs the validations defined on
+// WritableTestModuleRepair
+func ValidateWritableTestModuleRepairResponseBody(body *WritableTestModuleRepairResponseBody) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	return
+}
+
+// validateWritableTestModuleRepairResponseBody checks WritableTestModuleRepair
+// and reports errors using the path supplied by its caller
+func validateWritableTestModuleRepairResponseBody(body *WritableTestModuleRepairResponseBody, path string) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateTestPreparationRetryResponseBody runs the validations defined on
+// TestPreparationRetry
+func ValidateTestPreparationRetryResponseBody(body *TestPreparationRetryResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Attempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempt", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.Attempt != nil {
+		if *body.Attempt < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attempt", *body.Attempt, 0, true))
+		}
+	}
+	return
+}
+
+// validateTestPreparationRetryResponseBody checks TestPreparationRetry and
+// reports errors using the path supplied by its caller
+func validateTestPreparationRetryResponseBody(body *TestPreparationRetryResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.Attempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempt", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.Attempt != nil {
+		if *body.Attempt < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".attempt", *body.Attempt, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateStoppedCommandsConfirmationResponseBody runs the validations defined
+// on StoppedCommandsConfirmation
+func ValidateStoppedCommandsConfirmationResponseBody(body *StoppedCommandsConfirmationResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// validateStoppedCommandsConfirmationResponseBody checks
+// StoppedCommandsConfirmation and reports errors using the path supplied by
+// its caller
+func validateStoppedCommandsConfirmationResponseBody(body *StoppedCommandsConfirmationResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}
 	return
 }
@@ -104966,8 +105983,8 @@ func ValidateTestWriterCouldNotRunResponseBody(body *TestWriterCouldNotRunRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
 	if body.Report != nil {
-		if *body.Report < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 1, true))
+		if *body.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
 		}
 	}
 	if body.Reason != nil {
@@ -105014,8 +106031,8 @@ func validateTestWriterCouldNotRunResponseBody(body *TestWriterCouldNotRunRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", path))
 	}
 	if body.Report != nil {
-		if *body.Report < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report", *body.Report, 1, true))
+		if *body.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report", *body.Report, 0, true))
 		}
 	}
 	if body.Reason != nil {
