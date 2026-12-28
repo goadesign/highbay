@@ -100,7 +100,7 @@ function openWorkspace(
 
   const request = sessionCtrl.request;
   const currentDesign = createCurrentDesignReader(request, () => render(true));
-  // reconnect shows the page as reconnecting with error; the last contact time stays until a read succeeds.
+  // reconnect keeps the last confirmed check report visible until a fresh read succeeds.
   const reconnect = (error: typeof readError) => { reconnecting = true; readError = error; loseServerContact(); };
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
   const canSendChanges = () => canAct() && !sessionCtrl.state.buildChanged;

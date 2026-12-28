@@ -126,6 +126,12 @@ func TestCheckHelperStream(t *testing.T) {
 			err: "disagrees with the package counts",
 		},
 		{
+			name: "latest package skipped when every finished package failed", tool: checkToolBaseline,
+			chunks: []string{`{"progress":{"step":"tests","packages":{"finished":2,"failed":2,` +
+				`"last_completed":{"package":"example.com/store","action":"skip"}}}}` + "\n", result},
+			err: "disagrees with the package counts",
+		},
+		{
 			name: "the source step, which only serve records", tool: checkToolBaseline,
 			chunks: []string{`{"progress":{"step":"source"}}` + "\n", result}, err: `unknown check progress step "source"`,
 		},

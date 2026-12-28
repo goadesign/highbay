@@ -246,17 +246,18 @@ await showing(reloaded, "a read held ten seconds after the changed answer did no
 const staleAfterReload = reloaded.holdTimeout(10000);
 await control(origin, "release", { key: "GET /workspace/overview" });
 
-// Moving to another commit keeps the earlier check's count and identifies
-// the commit holding up the new one even after the server's answer is late.
+// Moving to another commit keeps the earlier check's count and last package.
+// The page identifies the commit holding up the new check even after a late answer.
 const earlierCommit = input.commit.slice(0, 7);
 const showsEarlier = (view) => view.head.includes("Waiting") &&
-  view.copy[0]?.includes("at commit " + earlierCommit) && view.copy[1]?.includes(two);
+  view.copy[0]?.includes("at commit " + earlierCommit) && view.copy[1]?.includes(two) &&
+  view.lastFinished === secondPkg;
 await showing(reloaded, "the later checkout did not show the earlier check", showsEarlier);
 await control(origin, "hold", { key: wait });
 await control(origin, "wait-held", { key: wait });
 await staleAfterReload();
 await showing(reloaded, "the earlier check lost its late-update message", (view) =>
-  showsEarlier(view) && view.copy[1].includes(staleWait));
+  showsEarlier(view) && view.copy[1].includes(staleWait) && view.lastStale);
 await control(origin, "act", { key: "return to the checked commit" });
 await control(origin, "release", { key: wait });
 await showing(reloaded, "returning to the checked commit did not restore live contact", (view) =>

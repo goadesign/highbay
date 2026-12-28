@@ -244,7 +244,7 @@ export function AdoptionPanel({
   // A running baseline's notice follows the page's contact with Highbay. On
   // its own commit the notice says what the check reported; a check another
   // step waits for, or one on an earlier commit, keeps the card's detail and
-  // reports its progress beside the contact time.
+  // shows its last reported progress separately.
   const runningCheck = summary === undefined ? undefined : selectRunningCheckObservation(baseline?.op_id, activity, adoption.running_check);
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
