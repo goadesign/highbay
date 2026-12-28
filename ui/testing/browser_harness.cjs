@@ -3636,7 +3636,7 @@ async function runLegacyCopyUpdateScenario(dt, input) {
   await activate(again);
   assert.ok(await settle(tab, copyReviewReads, newReads), "Check again did not read the returned copy");
   await wait(`Boolean(${release}) &&
-    document.getElementById((${release}).getAttribute("aria-describedby"))?.textContent.includes("submit a new report")`,
+    document.getElementById((${release}).getAttribute("aria-describedby"))?.textContent.includes("reopens the Tester’s work for a new report")`,
   "Release did not show the required report warning");
   if (input.previous_preparation) {
     await wait(`Boolean(${copyPrevious}) && document.querySelector(".dp")?.textContent.includes(${JSON.stringify(input.previous_preparation)})`,

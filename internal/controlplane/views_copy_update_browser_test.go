@@ -224,7 +224,8 @@ func testLegacyCopyUpdateBrowser(t *testing.T, withPreparation bool) {
 	if withPreparation {
 		assertFileContent(t, filepath.Join(preparation, unverifiedTestCopyFile), unverifiedTestCopyContents)
 	}
-	require.Equal(t, testsCouldNotRun, mustOpenBuildFile(t, cp).TestWriter.State)
+	require.Equal(t, testsReadyToResubmit, mustOpenBuildFile(t, cp).TestWriter.State,
+		"Release reopens the Tester's work for a new report")
 	require.Empty(t, overview.WorkingCopyUpdates)
 }
 
