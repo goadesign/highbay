@@ -128,30 +128,46 @@ func TestRestoreCopyLeavesThePathToWhoeverHoldsIt(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a registration replaced after publication", func(t *testing.T) {
-		t.Parallel()
-		ctx := t.Context()
-		f := newRecreationFixture(t, false, nil)
-		f.deleteCopy(t)
-		r := claimRestoration(t, f)
-		p := r.Record()
-		state, err := r.Restore(ctx, publishWithRename)
-		require.NoError(t, err)
-		require.NoError(t, r.Close())
-		require.Equal(t, CopyRecreationInstalled, state)
-		replaceRegistration(t, f)
+	for _, changed := range []struct {
+		name   string
+		change func(t *testing.T, f recreationFixture)
+	}{
+		{name: "the registration was replaced after publication", change: replaceRegistration},
+		{
+			name: "the registration ID changed after publication",
+			change: func(t *testing.T, f recreationFixture) {
+				require.NoError(t, os.Remove(filepath.Join(f.wc.gitDir, registrationIDFile)))
+			},
+		},
+	} {
+		t.Run(changed.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			f := newRecreationFixture(t, false, nil)
+			f.deleteCopy(t)
+			r := claimRestoration(t, f)
+			p := r.Record()
+			state, err := r.Restore(ctx, publishWithRename)
+			require.NoError(t, err)
+			require.NoError(t, r.Close())
+			require.Equal(t, CopyRecreationInstalled, state)
+			changed.change(t, f)
+			sameNumbers, err := sameFolder(f.wc.Dir(), p.Folder)
+			require.NoError(t, err)
+			require.True(t, sameNumbers)
 
-		where, err := InspectCopyPreparation(ctx, f.repo, TestsRole, p)
-		require.NoError(t, err)
-		assert.Equal(t, CopyRecreationObservation{State: CopyRecreationOccupied}, where)
-		f.update.Folder = p.Folder
-		wc, found, err := OpenCopy(ctx, f.repo, TestsRole)
-		require.NoError(t, err)
-		require.True(t, found)
-		review, err := wc.InspectCopyAdvance(ctx, f.update)
-		require.NoError(t, err)
-		assert.Equal(t, CopyAdvanceDifferentFolder, review.State)
-	})
+			where, err := InspectCopyPreparation(ctx, f.repo, TestsRole, p)
+			require.NoError(t, err)
+			assert.Equal(t, CopyRecreationObservation{State: CopyRecreationOccupied}, where)
+			f.update.Folder = p.Folder
+			wc, found, err := OpenCopy(ctx, f.repo, TestsRole)
+			require.NoError(t, err)
+			require.True(t, found)
+			review, err := wc.InspectCopyAdvance(ctx, f.update)
+			require.NoError(t, err)
+			assert.Equal(t, CopyAdvanceDifferentFolder, review.State)
+		})
+	}
 }
 
 // TestRestoreCopyRefusesWhatChangedSinceTheClaim changes one fact the claim

@@ -86,7 +86,8 @@ func TestLegacyCopyUpdateLeavesStagingWithGit(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, testwriter.MissingCopyRecreatable, stageID.State)
 				recorded := hold
-				recorded.Recreation = testwriter.CopyRecreation{Stage: stageName, Folder: testwriter.WorkingCopyFolder{Device: 1, Inode: 1}}
+				// The recorded preparation can have the deleted checkout's old numbers.
+				recorded.Recreation = testwriter.CopyRecreation{Stage: stageName, Folder: hold.Advance.Folder}
 				require.NoError(t, cp.saveCopyRecreation(t.Context(), hold, recorded))
 				legacy := saveLegacyCopyUpdate(t, cp, recorded, registration)
 
