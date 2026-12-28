@@ -63,6 +63,28 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 		{name: "could not run", valid: true, edit: func(b *buildFile) {
 			b.TestWriter = testWriterAssignment{State: testsCouldNotRun, Reason: "Disk full.", Step: "Free space.", CheckedAt: b.StartedAt}
 		}},
+		{name: "assigned again after failed preparations", valid: true, edit: func(b *buildFile) { b.TestWriter.Attempt = 3 }},
+		{name: "negative attempt", edit: func(b *buildFile) { b.TestWriter.Attempt = -1 }},
+		{name: "preparation failure with a repair", valid: true, edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{State: testsCouldNotRun, Reason: "Disk full.",
+				Repair: preparationRepairWorkingCopy, Attempt: 2, CheckedAt: b.StartedAt}
+		}},
+		{name: "preparation failure with a step and a repair", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{State: testsCouldNotRun, Reason: "Disk full.", Step: "Free space.",
+				Repair: preparationRepairNone, CheckedAt: b.StartedAt}
+		}},
+		{name: "preparation failure without a step or a repair", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{State: testsCouldNotRun, Reason: "Disk full.", CheckedAt: b.StartedAt}
+		}},
+		{name: "preparation failure with an unknown repair", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{State: testsCouldNotRun, Reason: "Disk full.", Repair: "network",
+				CheckedAt: b.StartedAt}
+		}},
+		{name: "report check failure with a repair", edit: func(b *buildFile) {
+			b.ReportNumber = 1
+			b.TestWriter = testWriterAssignment{State: testsCouldNotRun, Reason: "Disk full.", Step: "Free space.",
+				Repair: preparationRepairNone, CheckedAt: b.StartedAt}
+		}},
 		{name: "no change", edit: func(b *buildFile) { b.ChangeID = "" }},
 		{name: "no revision", edit: func(b *buildFile) { b.RequestRevision = "" }},
 		{name: "no start", edit: func(b *buildFile) { b.StartedAt = time.Time{} }},

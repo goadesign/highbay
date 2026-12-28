@@ -546,9 +546,14 @@ type Service interface {
 	// repository or Tester check ended. Discover names the repository check, and
 	// Project or Build names the Tester check. Highbay removes that operation's
 	// temporary files and keeps saved requests. A service boundary check retains
-	// its passing baseline and offers a separate retry. The Tester can submit a
-	// fresh report after Highbay releases its working copy. Read get_workspace for
-	// the next action.
+	// its passing baseline and offers a separate retry. After a Tester report
+	// check, the Tester can submit a fresh report once Highbay releases its
+	// working copy. After a preparation of the required tests on the current
+	// target and attempt, Highbay gives the Tester its assignment again, and its
+	// next read prepares the tests; while that build is paused the confirmation is
+	// refused. A preparation for an earlier target, attempt or build only releases
+	// the copy. tester_check_recovery.confirmation says which applies. Read
+	// get_workspace for the next action.
 	ConfirmCheckStopped(context.Context, *ConfirmCheckStoppedPayload) (err error)
 	// Stop the repository check Discover shows as running: the design dependency
 	// check or the baseline check, named by its operation ID. Highbay saves that
@@ -953,6 +958,13 @@ type Service interface {
 	// changed no service. Highbay reads the current checked-out project commit and
 	// keeps the earlier merge in the project record.
 	RunChecksAgain(context.Context, *RunChecksAgainPayload) (res *BuildTargetProgress, err error)
+	// Prepare the required tests again on the same build after Highbay could not
+	// prepare them. The owner sends the target_id and attempt that get_build shows
+	// in tests.preparation.next when its action is prepare_again. Highbay gives
+	// the test writer its assignment again as the next attempt, unread, and the
+	// test writer's next get_test_writer_assignment prepares the tests. The build,
+	// its branches and the Builder's work stay as they are.
+	PrepareTestsAgain(context.Context, *PrepareTestsAgainPayload) (err error)
 	// The assigned Tester submits how to start the Build's project-owned services.
 	// Highbay checks the exact service keys and resolves the cited files from the
 	// target's committed source. A successful submission waits for the project
@@ -1101,7 +1113,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [160]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [161]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3325,6 +3337,19 @@ type DependencyCheck struct {
 	Message *string
 }
 
+// Go could not download the test module's dependencies on the machine running
+// Highbay. step says which settings to check there. command, run in folder, is
+// an optional local diagnostic that shows Go's error: it runs with the
+// caller's own environment, so a download that works there does not prove
+// Highbay's works, and Go can rewrite that folder's go.mod to fix
+// inconsistencies.
+type DependencyDownloadCheck struct {
+	// The test module's folder, relative to the project folder, for example eval.
+	Folder string
+	// The optional local diagnostic to run in folder. It holds no setting values.
+	Command string
+}
+
 // Go selected dependencies below the minimum versions Highbay needs to
 // evaluate this project's design.
 type DependencyFloorBlock struct {
@@ -4050,6 +4075,11 @@ type EarlierRequestAgreement struct {
 	// revision when the agreement was saved as a later revision. Open it to read
 	// what Agree relies on.
 	AgreedRevision string
+}
+
+// A Highbay version before v0.5.0 saved this failure. It stays readable with
+// its reason, but this version cannot prepare the tests again on this build.
+type EarlierVersionFailure struct {
 }
 
 // Review evidence for an agreement made before the Skeptic finished. The
@@ -5248,6 +5278,10 @@ type NewService struct {
 type NoRecipient struct {
 }
 
+// Nothing in the project needs fixing before the tests are prepared again.
+type NoRepairNeeded struct {
+}
+
 // The finding names no path to show to the project owner.
 type NoRepositoryFindingFiles struct {
 }
@@ -5378,6 +5412,11 @@ type PauseBuildPayload struct {
 	TargetID BuildTargetID
 }
 
+// The build is paused. After Resume build, the owner can prepare the tests
+// again, or confirm that an earlier preparation's commands ended.
+type PausedBuildResume struct {
+}
+
 // The Architect can address the correction on the current saved direction.
 type PendingBriefCorrection struct {
 	// The subject in the current direction, even if another correction moved it.
@@ -5441,6 +5480,15 @@ type PersonQuestionSubject struct {
 type PrepareMergeReviewPayload struct {
 	// Exact verification run selected in Validate.
 	RunID string
+}
+
+// PrepareTestsAgainPayload is the payload type of the highbay service
+// prepare_tests_again method.
+type PrepareTestsAgainPayload struct {
+	// The build target whose test preparation failed, from prepare_again.
+	TargetID BuildTargetID
+	// The failed preparation's attempt, from prepare_again.
+	Attempt int
 }
 
 // PreviewArchitecturePayload is the payload type of the highbay service
@@ -7865,6 +7913,15 @@ type StoppedAgentActivity struct {
 	LastReport LastAgentReport
 }
 
+// Highbay could not confirm that the commands of an earlier preparation ended.
+// The owner checks them and confirms with confirm_check_stopped; Highbay then
+// gives the test writer its assignment again, and its next read prepares the
+// tests. WorkspaceOverview.tester_check_recovery shows the same operation.
+type StoppedCommandsConfirmation struct {
+	// The operation ID for confirm_check_stopped.
+	OpID string
+}
+
 // A baseline or design dependency check the owner stopped. It keeps the slot
 // until its commands end.
 type StoppingRepositoryCheck struct {
@@ -9261,6 +9318,35 @@ type TestPackageFailure struct {
 	FailedTests []string
 }
 
+// How the owner gets the required tests prepared again on this build, derived
+// on every read from the saved failure, the build's pause, and an earlier
+// preparation whose commands may still run. The build, its branches and the
+// Builder's work stay as they are.
+type TestPreparationRecovery struct {
+	// What the project needs before the tests are prepared again: none;
+	// dependency_download when Go could not download the test module's
+	// dependencies where Highbay runs; or working_copy when the test module in the
+	// Tester's working copy could not be written. step says the same in words.
+	Repair TestPreparationRepair
+	// The owner's next action: prepare_again with prepare_tests_again;
+	// resume_first when the build is paused, before the tests can be prepared
+	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// with confirm_check_stopped when the commands of an earlier preparation may
+	// still run; or earlier_version when an earlier Highbay version saved this
+	// failure, so the tests cannot be prepared again on this build.
+	Next TestPreparationNext
+}
+
+// The owner can prepare the tests again on this build with
+// prepare_tests_again, sending target_id and attempt.
+type TestPreparationRetry struct {
+	// The build target whose test preparation failed.
+	TargetID BuildTargetID
+	// The failed preparation's attempt on this target: 0 for the first
+	// preparation, one more each time the owner prepares the tests again.
+	Attempt int
+}
+
 // TestRepair is the result type of the highbay service start_test_repair
 // method.
 type TestRepair struct {
@@ -9437,16 +9523,18 @@ type TestWriterAssignmentOutcome struct {
 	Answers []*PersonQuestionAnswer
 }
 
-// Highbay's check of the reported tests could not run, for a cause the test
-// writer cannot fix. step says what happens next. Once this verdict has been
-// read, further reads wait server-side for the next news (a new build) and
-// repeat this outcome, and next_actions is empty.
+// Highbay could not prepare the required tests before your first report, or
+// could not check a reported set of tests, for a cause the test writer cannot
+// fix. step says what happens next. Once this verdict has been read, further
+// reads wait server-side for the next news (a new build) and repeat this
+// outcome, and next_actions is empty.
 type TestWriterCouldNotRun struct {
 	// Change Card the tests are for.
 	ChangeID string
 	// Change Card revision the tests are for.
 	RequestRevision string
-	// Number of the report whose check could not run.
+	// Number of the report whose check could not run, or 0 when Highbay could not
+	// prepare the required tests before your first report.
 	Report int
 	// Why the check could not run.
 	Reason string
@@ -9546,18 +9634,29 @@ type TestWriterWaiting struct {
 	Reason string
 }
 
-// Highbay could not confirm that the commands of this test report ended. The
-// owner checks the host that ran them, then confirms with
-// confirm_check_stopped before Highbay can use the Tester copy again.
+// Highbay could not confirm that the commands of this test report's check, or
+// of the preparation of the required tests, ended. The owner checks the host
+// that ran them, then confirms with confirm_check_stopped before Highbay can
+// use the Tester copy again.
 type TesterCheckRecovery struct {
 	// The operation ID for confirm_check_stopped and for finding the server trace.
 	OpID string
-	// The numbered Build whose Tester report was being checked.
+	// The numbered Build whose Tester report was being checked or whose tests were
+	// being prepared.
 	BuildNumber int
-	// The Tester's report that started the check.
+	// The Tester's report that started the check, or 0 when the operation was
+	// preparing the required tests before the first report.
 	ReportNumber int
-	// When Highbay admitted the check, before starting its commands.
+	// When Highbay admitted the operation, before starting its commands. A program
+	// that started earlier is not one of its commands.
 	StartedAt string
+	// What confirming does now, derived on every read. fresh_report: the Tester
+	// can submit a fresh report. prepare_tests: Highbay gives the Tester its
+	// assignment again and prepares the required tests on this build.
+	// resume_first: the build is paused, and confirm_check_stopped refuses until
+	// the owner resumes it. release_copy: the operation belongs to an earlier
+	// target, attempt or build; confirming only releases the Tester copy.
+	Confirmation string
 }
 
 // The held Tester working copy serves the build's acceptance tests.
@@ -9580,22 +9679,28 @@ type TestsAccepted struct {
 type TestsAssigned struct {
 }
 
-// Highbay's check of the reported tests could not run, for a cause the test
-// writer cannot fix. step says what happens next.
+// Highbay could not prepare the required tests before the test writer's first
+// report, or could not check a reported set of tests, for a cause the test
+// writer cannot fix. step says what happens next. preparation is present for a
+// preparation failure and carries the repair and action that step describes.
 type TestsCouldNotRun struct {
-	// Why the check could not run.
+	// Why Highbay could not prepare or check the tests.
 	Reason string
-	// The next step so the check can run. It names who takes it, or addresses the
-	// user directly.
+	// The next step so the tests can be prepared or checked. It names who takes
+	// it, or addresses the user directly.
 	Step string
-	// Who takes step, derived from the check's current state on every read. user:
-	// the user acts, for example confirming in the paused check notice, fixing the
-	// project or building again. highbay: Highbay still holds the earlier check's
-	// files and finishes it. test_writer: Highbay gave the test writer its
-	// assignment again, and its next report is checked.
+	// Who takes step, derived from the current state on every read. user: the user
+	// acts, for example fixing the project, preparing the tests again, resuming
+	// the build or confirming in the paused check notice. highbay: Highbay still
+	// holds the earlier check's files and finishes it. test_writer: Highbay gave
+	// the test writer its assignment again, and its next report is checked.
 	NextActor string
-	// When Highbay's check stopped.
+	// When Highbay stopped preparing or checking the tests.
 	CheckedAt string
+	// Present exactly when Highbay could not prepare the required tests before the
+	// test writer's first report; absent when Highbay could not check a report.
+	// Highbay derives it together with step and next_actor.
+	Preparation *TestPreparationRecovery
 }
 
 // Highbay checked the reported tests and found problems the test writer must
@@ -10914,6 +11019,14 @@ type WorkspaceWorkingCopyReview struct {
 	TargetID BuildTargetID
 	// Identity of that review within the displayed target.
 	ReviewID WorkingCopyReviewID
+}
+
+// Highbay could not write the test module in the Tester's working copy, in
+// folder. The folder must be writable and the disk must have free space.
+type WritableTestModuleRepair struct {
+	// The Tester's working copy, relative to the project folder, for example
+	// .highbay-tests.
+	Folder string
 }
 
 // WriteBaselineLayoutResult is the result type of the highbay service
@@ -17817,6 +17930,38 @@ func validatejsonDependencyCheckTransport(value *jsonDependencyCheckTransport) (
 	return err
 }
 
+// jsonDependencyDownloadCheckTransport stores JSON fields until they have been validated.
+type jsonDependencyDownloadCheckTransport struct {
+	// The test module's folder, relative to the project folder, for example eval.
+	Folder *string `json:"folder"`
+	// The optional local diagnostic to run in folder. It holds no setting values.
+	Command *string `json:"command"`
+}
+
+// validatejsonDependencyDownloadCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonDependencyDownloadCheckTransport(value *jsonDependencyDownloadCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Command == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("command", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
+	}
+	if value.Command != nil {
+		if utf8.RuneCountInString(*value.Command) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command", *value.Command, utf8.RuneCountInString(*value.Command), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonDependencyFloorBlockTransport stores JSON fields until they have been validated.
 type jsonDependencyFloorBlockTransport struct {
 	// Incompatible dependencies and their update targets, in the compiler's check
@@ -20137,6 +20282,19 @@ func validatejsonEarlierRequestTransport(value *jsonEarlierRequestTransport) (er
 	if value.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
 	}
+	return err
+}
+
+// jsonEarlierVersionFailureTransport stores JSON fields until they have been validated.
+type jsonEarlierVersionFailureTransport struct {
+}
+
+// validatejsonEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
+func validatejsonEarlierVersionFailureTransport(value *jsonEarlierVersionFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -22714,6 +22872,19 @@ func validatejsonNoRecipientTransport(value *jsonNoRecipientTransport) (err erro
 	return err
 }
 
+// jsonNoRepairNeededTransport stores JSON fields until they have been validated.
+type jsonNoRepairNeededTransport struct {
+}
+
+// validatejsonNoRepairNeededTransport checks decoded JSON before it becomes a service value.
+func validatejsonNoRepairNeededTransport(value *jsonNoRepairNeededTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
 type jsonNoRepositoryFindingFilesTransport struct {
 }
@@ -23039,6 +23210,19 @@ type jsonPassedDependencyCheckTransport struct {
 
 // validatejsonPassedDependencyCheckTransport checks decoded JSON before it becomes a service value.
 func validatejsonPassedDependencyCheckTransport(value *jsonPassedDependencyCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonPausedBuildResumeTransport stores JSON fields until they have been validated.
+type jsonPausedBuildResumeTransport struct {
+}
+
+// validatejsonPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
+func validatejsonPausedBuildResumeTransport(value *jsonPausedBuildResumeTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -29499,6 +29683,26 @@ func validatejsonStoppedAgentActivityTransport(value *jsonStoppedAgentActivityTr
 	return err
 }
 
+// jsonStoppedCommandsConfirmationTransport stores JSON fields until they have been validated.
+type jsonStoppedCommandsConfirmationTransport struct {
+	// The operation ID for confirm_check_stopped.
+	OpID *string `json:"op_id"`
+}
+
+// validatejsonStoppedCommandsConfirmationTransport checks decoded JSON before it becomes a service value.
+func validatejsonStoppedCommandsConfirmationTransport(value *jsonStoppedCommandsConfirmationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	return err
+}
+
 // jsonStoppingRepositoryCheckTransport stores JSON fields until they have been validated.
 type jsonStoppingRepositoryCheckTransport struct {
 	// Which check the owner stopped: dependencies selects Go modules, and baseline
@@ -33757,6 +33961,115 @@ func validatejsonTestPackageFailureTransport(value *jsonTestPackageFailureTransp
 	return err
 }
 
+// jsonTestPreparationRecoveryTransport stores JSON fields until they have been validated.
+type jsonTestPreparationRecoveryTransport struct {
+	// What the project needs before the tests are prepared again: none;
+	// dependency_download when Go could not download the test module's
+	// dependencies where Highbay runs; or working_copy when the test module in the
+	// Tester's working copy could not be written. step says the same in words.
+	Repair *jsonTestPreparationRepairTransport `json:"repair"`
+	// The owner's next action: prepare_again with prepare_tests_again;
+	// resume_first when the build is paused, before the tests can be prepared
+	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// with confirm_check_stopped when the commands of an earlier preparation may
+	// still run; or earlier_version when an earlier Highbay version saved this
+	// failure, so the tests cannot be prepared again on this build.
+	Next *jsonTestPreparationNextTransport `json:"next"`
+}
+
+// validatejsonTestPreparationRecoveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestPreparationRecoveryTransport(value *jsonTestPreparationRecoveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Repair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", "body"))
+	}
+	if value.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if value.Repair != nil {
+
+		if err2 := value.Repair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Repair.Kind()) {
+			case "dependency_download":
+				actual, _ := value.Repair.AsDependencyDownload()
+				if actual != nil {
+					if err2 := validatejsonDependencyDownloadCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy":
+				actual, _ := value.Repair.AsWorkingCopy()
+				if actual != nil {
+					if err2 := validatejsonWritableTestModuleRepairTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Next != nil {
+
+		if err2 := value.Next.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Next.Kind()) {
+			case "prepare_again":
+				actual, _ := value.Next.AsPrepareAgain()
+				if actual != nil {
+					if err2 := validatejsonTestPreparationRetryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "confirm_stopped":
+				actual, _ := value.Next.AsConfirmStopped()
+				if actual != nil {
+					if err2 := validatejsonStoppedCommandsConfirmationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonTestPreparationRetryTransport stores JSON fields until they have been validated.
+type jsonTestPreparationRetryTransport struct {
+	// The build target whose test preparation failed.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
+	// The failed preparation's attempt on this target: 0 for the first
+	// preparation, one more each time the owner prepares the tests again.
+	Attempt *changeBuildIntTransport `json:"attempt"`
+}
+
+// validatejsonTestPreparationRetryTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestPreparationRetryTransport(value *jsonTestPreparationRetryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Attempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempt", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.Attempt != nil {
+		if int(*value.Attempt) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attempt", int(*value.Attempt), 0, true))
+		}
+	}
+	return err
+}
+
 // jsonTestRepairAssignmentTransport stores JSON fields until they have been validated.
 type jsonTestRepairAssignmentTransport struct {
 	// Absolute module folder of this repair's isolated worktree.
@@ -34366,7 +34679,8 @@ type jsonTestWriterCouldNotRunTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Change Card revision the tests are for.
 	RequestRevision *string `json:"request_revision"`
-	// Number of the report whose check could not run.
+	// Number of the report whose check could not run, or 0 when Highbay could not
+	// prepare the required tests before your first report.
 	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
 	// Why the check could not run.
 	Reason *string `json:"reason"`
@@ -34401,8 +34715,8 @@ func validatejsonTestWriterCouldNotRunTransport(value *jsonTestWriterCouldNotRun
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
 	if value.Report != nil {
-		if int(*value.Report) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 1, true))
+		if int(*value.Report) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
 		}
 	}
 	if value.Reason != nil {
@@ -34688,12 +35002,22 @@ func validatejsonTestWriterWaitingTransport(value *jsonTestWriterWaitingTranspor
 type jsonTesterCheckRecoveryTransport struct {
 	// The operation ID for confirm_check_stopped and for finding the server trace.
 	OpID *string `json:"op_id"`
-	// The numbered Build whose Tester report was being checked.
+	// The numbered Build whose Tester report was being checked or whose tests were
+	// being prepared.
 	BuildNumber *testerCheckRecoveryIntTransport `json:"build_number"`
-	// The Tester's report that started the check.
+	// The Tester's report that started the check, or 0 when the operation was
+	// preparing the required tests before the first report.
 	ReportNumber *testerCheckRecoveryIntTransport `json:"report_number"`
-	// When Highbay admitted the check, before starting its commands.
+	// When Highbay admitted the operation, before starting its commands. A program
+	// that started earlier is not one of its commands.
 	StartedAt *string `json:"started_at"`
+	// What confirming does now, derived on every read. fresh_report: the Tester
+	// can submit a fresh report. prepare_tests: Highbay gives the Tester its
+	// assignment again and prepares the required tests on this build.
+	// resume_first: the build is paused, and confirm_check_stopped refuses until
+	// the owner resumes it. release_copy: the operation belongs to an earlier
+	// target, attempt or build; confirming only releases the Tester copy.
+	Confirmation *string `json:"confirmation"`
 }
 
 // validatejsonTesterCheckRecoveryTransport checks decoded JSON before it becomes a service value.
@@ -34713,6 +35037,9 @@ func validatejsonTesterCheckRecoveryTransport(value *jsonTesterCheckRecoveryTran
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if value.Confirmation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmation", "body"))
+	}
 	if value.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
@@ -34722,12 +35049,17 @@ func validatejsonTesterCheckRecoveryTransport(value *jsonTesterCheckRecoveryTran
 		}
 	}
 	if value.ReportNumber != nil {
-		if int(*value.ReportNumber) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report_number", int(*value.ReportNumber), 1, true))
+		if int(*value.ReportNumber) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report_number", int(*value.ReportNumber), 0, true))
 		}
 	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	if value.Confirmation != nil {
+		if !(*value.Confirmation == "fresh_report" || *value.Confirmation == "prepare_tests" || *value.Confirmation == "resume_first" || *value.Confirmation == "release_copy") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.confirmation", *value.Confirmation, []any{"fresh_report", "prepare_tests", "resume_first", "release_copy"}))
+		}
 	}
 	return err
 }
@@ -34799,19 +35131,23 @@ func validatejsonTestsAssignedTransport(value *jsonTestsAssignedTransport) (err 
 
 // jsonTestsCouldNotRunTransport stores JSON fields until they have been validated.
 type jsonTestsCouldNotRunTransport struct {
-	// Why the check could not run.
+	// Why Highbay could not prepare or check the tests.
 	Reason *string `json:"reason"`
-	// The next step so the check can run. It names who takes it, or addresses the
-	// user directly.
+	// The next step so the tests can be prepared or checked. It names who takes
+	// it, or addresses the user directly.
 	Step *string `json:"step"`
-	// Who takes step, derived from the check's current state on every read. user:
-	// the user acts, for example confirming in the paused check notice, fixing the
-	// project or building again. highbay: Highbay still holds the earlier check's
-	// files and finishes it. test_writer: Highbay gave the test writer its
-	// assignment again, and its next report is checked.
+	// Who takes step, derived from the current state on every read. user: the user
+	// acts, for example fixing the project, preparing the tests again, resuming
+	// the build or confirming in the paused check notice. highbay: Highbay still
+	// holds the earlier check's files and finishes it. test_writer: Highbay gave
+	// the test writer its assignment again, and its next report is checked.
 	NextActor *string `json:"next_actor"`
-	// When Highbay's check stopped.
+	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
+	// Present exactly when Highbay could not prepare the required tests before the
+	// test writer's first report; absent when Highbay could not check a report.
+	// Highbay derives it together with step and next_actor.
+	Preparation *jsonTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
 // validatejsonTestsCouldNotRunTransport checks decoded JSON before it becomes a service value.
@@ -34854,6 +35190,11 @@ func validatejsonTestsCouldNotRunTransport(value *jsonTestsCouldNotRunTransport)
 	}
 	if value.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	if value.Preparation != nil {
+		if err2 := validatejsonTestPreparationRecoveryTransport(value.Preparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -38943,6 +39284,29 @@ func validatejsonWorkspaceWorkingCopyReviewTransport(value *jsonWorkspaceWorking
 	}
 	if value.ReviewID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^[0-9a-f]{32}$"))
+	}
+	return err
+}
+
+// jsonWritableTestModuleRepairTransport stores JSON fields until they have been validated.
+type jsonWritableTestModuleRepairTransport struct {
+	// The Tester's working copy, relative to the project folder, for example
+	// .highbay-tests.
+	Folder *string `json:"folder"`
+}
+
+// validatejsonWritableTestModuleRepairTransport checks decoded JSON before it becomes a service value.
+func validatejsonWritableTestModuleRepairTransport(value *jsonWritableTestModuleRepairTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
 	}
 	return err
 }
@@ -43251,6 +43615,99 @@ func validateTestsCouldNotRunOriginal(value *TestsCouldNotRun) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actor", value.NextActor, []any{"user", "highbay", "test_writer"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.checked_at", value.CheckedAt, goa.FormatDateTime))
+	if value.Preparation != nil {
+		if err2 := validateTestPreparationRecoveryOriginal(value.Preparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateTestPreparationRecoveryOriginal checks the original typed value before JSON conversion.
+func validateTestPreparationRecoveryOriginal(value *TestPreparationRecovery) (err error) {
+	if value.Repair.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", "value"))
+	}
+	if value.Next.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "value"))
+	}
+
+	if err2 := value.Repair.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Repair.Kind()) {
+		case "dependency_download":
+			actual, _ := value.Repair.AsDependencyDownload()
+			if actual != nil {
+				if err2 := validateDependencyDownloadCheckOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "working_copy":
+			actual, _ := value.Repair.AsWorkingCopy()
+			if actual != nil {
+				if err2 := validateWritableTestModuleRepairOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	if err2 := value.Next.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Next.Kind()) {
+		case "prepare_again":
+			actual, _ := value.Next.AsPrepareAgain()
+			if actual != nil {
+				if err2 := validateTestPreparationRetryOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "confirm_stopped":
+			actual, _ := value.Next.AsConfirmStopped()
+			if actual != nil {
+				if err2 := validateStoppedCommandsConfirmationOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateDependencyDownloadCheckOriginal checks the original typed value before JSON conversion.
+func validateDependencyDownloadCheckOriginal(value *DependencyDownloadCheck) (err error) {
+	if utf8.RuneCountInString(value.Folder) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.folder", value.Folder, utf8.RuneCountInString(value.Folder), 1, true))
+	}
+	if utf8.RuneCountInString(value.Command) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.command", value.Command, utf8.RuneCountInString(value.Command), 1, true))
+	}
+	return err
+}
+
+// validateWritableTestModuleRepairOriginal checks the original typed value before JSON conversion.
+func validateWritableTestModuleRepairOriginal(value *WritableTestModuleRepair) (err error) {
+	if utf8.RuneCountInString(value.Folder) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.folder", value.Folder, utf8.RuneCountInString(value.Folder), 1, true))
+	}
+	return err
+}
+
+// validateTestPreparationRetryOriginal checks the original typed value before JSON conversion.
+func validateTestPreparationRetryOriginal(value *TestPreparationRetry) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
+	if value.Attempt < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.attempt", value.Attempt, 0, true))
+	}
+	return err
+}
+
+// validateStoppedCommandsConfirmationOriginal checks the original typed value before JSON conversion.
+func validateStoppedCommandsConfirmationOriginal(value *StoppedCommandsConfirmation) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.op_id", value.OpID, "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -49871,8 +50328,8 @@ func validateTestWriterFindingsOriginal(value *TestWriterFindings) (err error) {
 
 // validateTestWriterCouldNotRunOriginal checks the original typed value before JSON conversion.
 func validateTestWriterCouldNotRunOriginal(value *TestWriterCouldNotRun) (err error) {
-	if value.Report < 1 {
-		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 1, true))
+	if value.Report < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 0, true))
 	}
 	if utf8.RuneCountInString(value.Reason) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1, true))
@@ -49936,10 +50393,13 @@ func validateTesterCheckRecoveryOriginal(value *TesterCheckRecovery) (err error)
 	if value.BuildNumber < 1 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.build_number", value.BuildNumber, 1, true))
 	}
-	if value.ReportNumber < 1 {
-		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report_number", value.ReportNumber, 1, true))
+	if value.ReportNumber < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report_number", value.ReportNumber, 0, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.started_at", value.StartedAt, goa.FormatDateTime))
+	if !(value.Confirmation == "fresh_report" || value.Confirmation == "prepare_tests" || value.Confirmation == "resume_first" || value.Confirmation == "release_copy") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.confirmation", value.Confirmation, []any{"fresh_report", "prepare_tests", "resume_first", "release_copy"}))
+	}
 	return err
 }
 
@@ -65778,6 +66238,447 @@ func (u *jsonTerminalServerEventTransport) UnmarshalJSON(data []byte) error {
 		u.Closed = value
 	default:
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonTerminalServerEventTransportKindOutput), string(jsonTerminalServerEventTransportKindResize), string(jsonTerminalServerEventTransportKindClosed)})
+	}
+	return u.Validate()
+}
+
+// jsonTestPreparationNextTransport stores exactly one selected Goa OneOf branch.
+type jsonTestPreparationNextTransport struct {
+	kind           jsonTestPreparationNextTransportKind
+	PrepareAgain   *jsonTestPreparationRetryTransport
+	ResumeFirst    *jsonPausedBuildResumeTransport
+	ConfirmStopped *jsonStoppedCommandsConfirmationTransport
+	EarlierVersion *jsonEarlierVersionFailureTransport
+}
+
+// jsonTestPreparationNextTransportKind identifies the selected branch of jsonTestPreparationNextTransport.
+type jsonTestPreparationNextTransportKind string
+
+const (
+	jsonTestPreparationNextTransportKindPrepareAgain   jsonTestPreparationNextTransportKind = "prepare_again"
+	jsonTestPreparationNextTransportKindResumeFirst    jsonTestPreparationNextTransportKind = "resume_first"
+	jsonTestPreparationNextTransportKindConfirmStopped jsonTestPreparationNextTransportKind = "confirm_stopped"
+	jsonTestPreparationNextTransportKindEarlierVersion jsonTestPreparationNextTransportKind = "earlier_version"
+)
+
+// Kind returns the selected branch.
+func (u jsonTestPreparationNextTransport) Kind() jsonTestPreparationNextTransportKind {
+	return u.kind
+}
+
+// newjsonTestPreparationNextTransportPrepareAgain creates jsonTestPreparationNextTransport with its prepare_again branch selected.
+func newjsonTestPreparationNextTransportPrepareAgain(value *jsonTestPreparationRetryTransport) jsonTestPreparationNextTransport {
+	return jsonTestPreparationNextTransport{kind: jsonTestPreparationNextTransportKindPrepareAgain, PrepareAgain: value}
+}
+
+// AsPrepareAgain returns the prepare_again branch when it is selected.
+func (u jsonTestPreparationNextTransport) AsPrepareAgain() (_ *jsonTestPreparationRetryTransport, ok bool) {
+	if u.kind != jsonTestPreparationNextTransportKindPrepareAgain {
+		return
+	}
+	return u.PrepareAgain, true
+}
+
+// SetPrepareAgain selects the prepare_again branch.
+func (u *jsonTestPreparationNextTransport) SetPrepareAgain(value *jsonTestPreparationRetryTransport) {
+	u.kind = jsonTestPreparationNextTransportKindPrepareAgain
+	u.PrepareAgain = value
+}
+
+// newjsonTestPreparationNextTransportResumeFirst creates jsonTestPreparationNextTransport with its resume_first branch selected.
+func newjsonTestPreparationNextTransportResumeFirst(value *jsonPausedBuildResumeTransport) jsonTestPreparationNextTransport {
+	return jsonTestPreparationNextTransport{kind: jsonTestPreparationNextTransportKindResumeFirst, ResumeFirst: value}
+}
+
+// AsResumeFirst returns the resume_first branch when it is selected.
+func (u jsonTestPreparationNextTransport) AsResumeFirst() (_ *jsonPausedBuildResumeTransport, ok bool) {
+	if u.kind != jsonTestPreparationNextTransportKindResumeFirst {
+		return
+	}
+	return u.ResumeFirst, true
+}
+
+// SetResumeFirst selects the resume_first branch.
+func (u *jsonTestPreparationNextTransport) SetResumeFirst(value *jsonPausedBuildResumeTransport) {
+	u.kind = jsonTestPreparationNextTransportKindResumeFirst
+	u.ResumeFirst = value
+}
+
+// newjsonTestPreparationNextTransportConfirmStopped creates jsonTestPreparationNextTransport with its confirm_stopped branch selected.
+func newjsonTestPreparationNextTransportConfirmStopped(value *jsonStoppedCommandsConfirmationTransport) jsonTestPreparationNextTransport {
+	return jsonTestPreparationNextTransport{kind: jsonTestPreparationNextTransportKindConfirmStopped, ConfirmStopped: value}
+}
+
+// AsConfirmStopped returns the confirm_stopped branch when it is selected.
+func (u jsonTestPreparationNextTransport) AsConfirmStopped() (_ *jsonStoppedCommandsConfirmationTransport, ok bool) {
+	if u.kind != jsonTestPreparationNextTransportKindConfirmStopped {
+		return
+	}
+	return u.ConfirmStopped, true
+}
+
+// SetConfirmStopped selects the confirm_stopped branch.
+func (u *jsonTestPreparationNextTransport) SetConfirmStopped(value *jsonStoppedCommandsConfirmationTransport) {
+	u.kind = jsonTestPreparationNextTransportKindConfirmStopped
+	u.ConfirmStopped = value
+}
+
+// newjsonTestPreparationNextTransportEarlierVersion creates jsonTestPreparationNextTransport with its earlier_version branch selected.
+func newjsonTestPreparationNextTransportEarlierVersion(value *jsonEarlierVersionFailureTransport) jsonTestPreparationNextTransport {
+	return jsonTestPreparationNextTransport{kind: jsonTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
+}
+
+// AsEarlierVersion returns the earlier_version branch when it is selected.
+func (u jsonTestPreparationNextTransport) AsEarlierVersion() (_ *jsonEarlierVersionFailureTransport, ok bool) {
+	if u.kind != jsonTestPreparationNextTransportKindEarlierVersion {
+		return
+	}
+	return u.EarlierVersion, true
+}
+
+// SetEarlierVersion selects the earlier_version branch.
+func (u *jsonTestPreparationNextTransport) SetEarlierVersion(value *jsonEarlierVersionFailureTransport) {
+	u.kind = jsonTestPreparationNextTransportKindEarlierVersion
+	u.EarlierVersion = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonTestPreparationNextTransport) Validate() error {
+	switch u.kind {
+	case jsonTestPreparationNextTransportKindPrepareAgain:
+		if u.PrepareAgain == nil {
+			return goa.MissingFieldError("value", "jsonTestPreparationNextTransport")
+		}
+		return nil
+	case jsonTestPreparationNextTransportKindResumeFirst:
+		if u.ResumeFirst == nil {
+			return goa.MissingFieldError("value", "jsonTestPreparationNextTransport")
+		}
+		return nil
+	case jsonTestPreparationNextTransportKindConfirmStopped:
+		if u.ConfirmStopped == nil {
+			return goa.MissingFieldError("value", "jsonTestPreparationNextTransport")
+		}
+		return nil
+	case jsonTestPreparationNextTransportKindEarlierVersion:
+		if u.EarlierVersion == nil {
+			return goa.MissingFieldError("value", "jsonTestPreparationNextTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("action", "jsonTestPreparationNextTransport")
+	default:
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(jsonTestPreparationNextTransportKindPrepareAgain), string(jsonTestPreparationNextTransportKindResumeFirst), string(jsonTestPreparationNextTransportKindConfirmStopped), string(jsonTestPreparationNextTransportKindEarlierVersion)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonTestPreparationNextTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonTestPreparationNextTransportKindPrepareAgain:
+		value = u.PrepareAgain
+	case jsonTestPreparationNextTransportKindResumeFirst:
+		value = u.ResumeFirst
+	case jsonTestPreparationNextTransportKindConfirmStopped:
+		value = u.ConfirmStopped
+	case jsonTestPreparationNextTransportKindEarlierVersion:
+		value = u.EarlierVersion
+	default:
+		return nil, fmt.Errorf("unexpected jsonTestPreparationNextTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("action", nil, "non-null JSON object")
+	}
+	if _, exists := fields["action"]; exists {
+		return nil, fmt.Errorf("jsonTestPreparationNextTransport branch already contains discriminator %q", "action")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["action"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonTestPreparationNextTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["action"]
+	if !exists {
+		return goa.MissingFieldError("action", "jsonTestPreparationNextTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("action", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "action")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonTestPreparationNextTransportKindPrepareAgain):
+		var value *jsonTestPreparationRetryTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestPreparationNextTransportKindPrepareAgain
+		u.PrepareAgain = value
+	case string(jsonTestPreparationNextTransportKindResumeFirst):
+		var value *jsonPausedBuildResumeTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestPreparationNextTransportKindResumeFirst
+		u.ResumeFirst = value
+	case string(jsonTestPreparationNextTransportKindConfirmStopped):
+		var value *jsonStoppedCommandsConfirmationTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestPreparationNextTransportKindConfirmStopped
+		u.ConfirmStopped = value
+	case string(jsonTestPreparationNextTransportKindEarlierVersion):
+		var value *jsonEarlierVersionFailureTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestPreparationNextTransportKindEarlierVersion
+		u.EarlierVersion = value
+	default:
+		return goa.InvalidEnumValueError("action", raw.Type, []any{string(jsonTestPreparationNextTransportKindPrepareAgain), string(jsonTestPreparationNextTransportKindResumeFirst), string(jsonTestPreparationNextTransportKindConfirmStopped), string(jsonTestPreparationNextTransportKindEarlierVersion)})
+	}
+	return u.Validate()
+}
+
+// jsonTestPreparationRepairTransport stores exactly one selected Goa OneOf branch.
+type jsonTestPreparationRepairTransport struct {
+	kind               jsonTestPreparationRepairTransportKind
+	None               *jsonNoRepairNeededTransport
+	DependencyDownload *jsonDependencyDownloadCheckTransport
+	WorkingCopy        *jsonWritableTestModuleRepairTransport
+}
+
+// jsonTestPreparationRepairTransportKind identifies the selected branch of jsonTestPreparationRepairTransport.
+type jsonTestPreparationRepairTransportKind string
+
+const (
+	jsonTestPreparationRepairTransportKindNone               jsonTestPreparationRepairTransportKind = "none"
+	jsonTestPreparationRepairTransportKindDependencyDownload jsonTestPreparationRepairTransportKind = "dependency_download"
+	jsonTestPreparationRepairTransportKindWorkingCopy        jsonTestPreparationRepairTransportKind = "working_copy"
+)
+
+// Kind returns the selected branch.
+func (u jsonTestPreparationRepairTransport) Kind() jsonTestPreparationRepairTransportKind {
+	return u.kind
+}
+
+// newjsonTestPreparationRepairTransportNone creates jsonTestPreparationRepairTransport with its none branch selected.
+func newjsonTestPreparationRepairTransportNone(value *jsonNoRepairNeededTransport) jsonTestPreparationRepairTransport {
+	return jsonTestPreparationRepairTransport{kind: jsonTestPreparationRepairTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u jsonTestPreparationRepairTransport) AsNone() (_ *jsonNoRepairNeededTransport, ok bool) {
+	if u.kind != jsonTestPreparationRepairTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *jsonTestPreparationRepairTransport) SetNone(value *jsonNoRepairNeededTransport) {
+	u.kind = jsonTestPreparationRepairTransportKindNone
+	u.None = value
+}
+
+// newjsonTestPreparationRepairTransportDependencyDownload creates jsonTestPreparationRepairTransport with its dependency_download branch selected.
+func newjsonTestPreparationRepairTransportDependencyDownload(value *jsonDependencyDownloadCheckTransport) jsonTestPreparationRepairTransport {
+	return jsonTestPreparationRepairTransport{kind: jsonTestPreparationRepairTransportKindDependencyDownload, DependencyDownload: value}
+}
+
+// AsDependencyDownload returns the dependency_download branch when it is selected.
+func (u jsonTestPreparationRepairTransport) AsDependencyDownload() (_ *jsonDependencyDownloadCheckTransport, ok bool) {
+	if u.kind != jsonTestPreparationRepairTransportKindDependencyDownload {
+		return
+	}
+	return u.DependencyDownload, true
+}
+
+// SetDependencyDownload selects the dependency_download branch.
+func (u *jsonTestPreparationRepairTransport) SetDependencyDownload(value *jsonDependencyDownloadCheckTransport) {
+	u.kind = jsonTestPreparationRepairTransportKindDependencyDownload
+	u.DependencyDownload = value
+}
+
+// newjsonTestPreparationRepairTransportWorkingCopy creates jsonTestPreparationRepairTransport with its working_copy branch selected.
+func newjsonTestPreparationRepairTransportWorkingCopy(value *jsonWritableTestModuleRepairTransport) jsonTestPreparationRepairTransport {
+	return jsonTestPreparationRepairTransport{kind: jsonTestPreparationRepairTransportKindWorkingCopy, WorkingCopy: value}
+}
+
+// AsWorkingCopy returns the working_copy branch when it is selected.
+func (u jsonTestPreparationRepairTransport) AsWorkingCopy() (_ *jsonWritableTestModuleRepairTransport, ok bool) {
+	if u.kind != jsonTestPreparationRepairTransportKindWorkingCopy {
+		return
+	}
+	return u.WorkingCopy, true
+}
+
+// SetWorkingCopy selects the working_copy branch.
+func (u *jsonTestPreparationRepairTransport) SetWorkingCopy(value *jsonWritableTestModuleRepairTransport) {
+	u.kind = jsonTestPreparationRepairTransportKindWorkingCopy
+	u.WorkingCopy = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonTestPreparationRepairTransport) Validate() error {
+	switch u.kind {
+	case jsonTestPreparationRepairTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "jsonTestPreparationRepairTransport")
+		}
+		return nil
+	case jsonTestPreparationRepairTransportKindDependencyDownload:
+		if u.DependencyDownload == nil {
+			return goa.MissingFieldError("value", "jsonTestPreparationRepairTransport")
+		}
+		return nil
+	case jsonTestPreparationRepairTransportKindWorkingCopy:
+		if u.WorkingCopy == nil {
+			return goa.MissingFieldError("value", "jsonTestPreparationRepairTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "jsonTestPreparationRepairTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonTestPreparationRepairTransportKindNone), string(jsonTestPreparationRepairTransportKindDependencyDownload), string(jsonTestPreparationRepairTransportKindWorkingCopy)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonTestPreparationRepairTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonTestPreparationRepairTransportKindNone:
+		value = u.None
+	case jsonTestPreparationRepairTransportKindDependencyDownload:
+		value = u.DependencyDownload
+	case jsonTestPreparationRepairTransportKindWorkingCopy:
+		value = u.WorkingCopy
+	default:
+		return nil, fmt.Errorf("unexpected jsonTestPreparationRepairTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("jsonTestPreparationRepairTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonTestPreparationRepairTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "jsonTestPreparationRepairTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonTestPreparationRepairTransportKindNone):
+		var value *jsonNoRepairNeededTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestPreparationRepairTransportKindNone
+		u.None = value
+	case string(jsonTestPreparationRepairTransportKindDependencyDownload):
+		var value *jsonDependencyDownloadCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestPreparationRepairTransportKindDependencyDownload
+		u.DependencyDownload = value
+	case string(jsonTestPreparationRepairTransportKindWorkingCopy):
+		var value *jsonWritableTestModuleRepairTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestPreparationRepairTransportKindWorkingCopy
+		u.WorkingCopy = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonTestPreparationRepairTransportKindNone), string(jsonTestPreparationRepairTransportKindDependencyDownload), string(jsonTestPreparationRepairTransportKindWorkingCopy)})
 	}
 	return u.Validate()
 }
@@ -84348,6 +85249,92 @@ func DecodeDependencyCheck(data []byte) (out *DependencyCheck, err error) {
 	return out, nil
 }
 
+// EncodeDependencyDownloadCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeDependencyDownloadCheck(in *DependencyDownloadCheck) ([]byte, error) {
+	if err := checkDependencyDownloadCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode DependencyDownloadCheck JSON: %w", err)
+	}
+	if err := validateDependencyDownloadCheckOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DependencyDownloadCheck value: %w", err)
+	}
+	var body *jsonDependencyDownloadCheckTransport
+	{
+		body = &jsonDependencyDownloadCheckTransport{
+			Folder:  &in.Folder,
+			Command: &in.Command,
+		}
+	}
+	if err := validatejsonDependencyDownloadCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DependencyDownloadCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DependencyDownloadCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDependencyDownloadCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDependencyDownloadCheckValue(in *DependencyDownloadCheck) error {
+	if err := checkDependencyDownloadCheckValue(in); err != nil {
+		return fmt.Errorf("validate DependencyDownloadCheck value: %w", err)
+	}
+	if err := validateDependencyDownloadCheckOriginal(in); err != nil {
+		return fmt.Errorf("validate DependencyDownloadCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DependencyDownloadCheck")
+	}
+
+	var body *jsonDependencyDownloadCheckTransport
+	{
+		body = &jsonDependencyDownloadCheckTransport{
+			Folder:  &in.Folder,
+			Command: &in.Command,
+		}
+	}
+	if err := validatejsonDependencyDownloadCheckTransport(body); err != nil {
+		return fmt.Errorf("validate DependencyDownloadCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDependencyDownloadCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeDependencyDownloadCheck(data []byte) (out *DependencyDownloadCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DependencyDownloadCheck JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue25("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DependencyDownloadCheck JSON: %w", err)
+	}
+	var body *jsonDependencyDownloadCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DependencyDownloadCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DependencyDownloadCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DependencyDownloadCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonDependencyDownloadCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate DependencyDownloadCheck JSON: %w", err)
+	}
+	{
+		out = &DependencyDownloadCheck{
+			Folder:  *body.Folder,
+			Command: *body.Command,
+		}
+	}
+	return out, nil
+}
+
 // EncodeDependencyFloorBlock turns a service value into JSON using the field names in the Goa design.
 func EncodeDependencyFloorBlock(in *DependencyFloorBlock) ([]byte, error) {
 	if err := checkDependencyFloorBlockValue(in); err != nil {
@@ -89671,6 +90658,77 @@ func DecodeEarlierRequestAgreement(data []byte) (out *EarlierRequestAgreement, e
 		out = &EarlierRequestAgreement{
 			AgreedRevision: *body.AgreedRevision,
 		}
+	}
+	return out, nil
+}
+
+// EncodeEarlierVersionFailure turns a service value into JSON using the field names in the Goa design.
+func EncodeEarlierVersionFailure(in *EarlierVersionFailure) ([]byte, error) {
+	if err := checkEarlierVersionFailureValue(in); err != nil {
+		return nil, fmt.Errorf("encode EarlierVersionFailure JSON: %w", err)
+	}
+	var body *jsonEarlierVersionFailureTransport
+	{
+		body = &jsonEarlierVersionFailureTransport{}
+	}
+	if err := validatejsonEarlierVersionFailureTransport(body); err != nil {
+		return nil, fmt.Errorf("validate EarlierVersionFailure JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode EarlierVersionFailure JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateEarlierVersionFailureValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateEarlierVersionFailureValue(in *EarlierVersionFailure) error {
+	if err := checkEarlierVersionFailureValue(in); err != nil {
+		return fmt.Errorf("validate EarlierVersionFailure value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "EarlierVersionFailure")
+	}
+
+	var body *jsonEarlierVersionFailureTransport
+	{
+		body = &jsonEarlierVersionFailureTransport{}
+	}
+	if err := validatejsonEarlierVersionFailureTransport(body); err != nil {
+		return fmt.Errorf("validate EarlierVersionFailure value: %w", err)
+	}
+	return nil
+}
+
+// DecodeEarlierVersionFailure checks JSON field names from the Goa design and returns a service value.
+func DecodeEarlierVersionFailure(data []byte) (out *EarlierVersionFailure, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode EarlierVersionFailure JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue21("", root, ""); err != nil {
+		return out, fmt.Errorf("decode EarlierVersionFailure JSON: %w", err)
+	}
+	var body *jsonEarlierVersionFailureTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode EarlierVersionFailure JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode EarlierVersionFailure JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode EarlierVersionFailure JSON after first value: %w", err)
+	}
+	if err := validatejsonEarlierVersionFailureTransport(body); err != nil {
+		return out, fmt.Errorf("validate EarlierVersionFailure JSON: %w", err)
+	}
+	{
+		out = &EarlierVersionFailure{}
 	}
 	return out, nil
 }
@@ -95738,7 +96796,7 @@ func DecodeMergedChange(data []byte) (out *MergedChange, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode MergedChange JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue16("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue27("", root, ""); err != nil {
 		return out, fmt.Errorf("decode MergedChange JSON: %w", err)
 	}
 	var body *jsonMergedChangeTransport
@@ -97104,6 +98162,77 @@ func DecodeNoRecipient(data []byte) (out *NoRecipient, err error) {
 	return out, nil
 }
 
+// EncodeNoRepairNeeded turns a service value into JSON using the field names in the Goa design.
+func EncodeNoRepairNeeded(in *NoRepairNeeded) ([]byte, error) {
+	if err := checkNoRepairNeededValue(in); err != nil {
+		return nil, fmt.Errorf("encode NoRepairNeeded JSON: %w", err)
+	}
+	var body *jsonNoRepairNeededTransport
+	{
+		body = &jsonNoRepairNeededTransport{}
+	}
+	if err := validatejsonNoRepairNeededTransport(body); err != nil {
+		return nil, fmt.Errorf("validate NoRepairNeeded JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode NoRepairNeeded JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateNoRepairNeededValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateNoRepairNeededValue(in *NoRepairNeeded) error {
+	if err := checkNoRepairNeededValue(in); err != nil {
+		return fmt.Errorf("validate NoRepairNeeded value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "NoRepairNeeded")
+	}
+
+	var body *jsonNoRepairNeededTransport
+	{
+		body = &jsonNoRepairNeededTransport{}
+	}
+	if err := validatejsonNoRepairNeededTransport(body); err != nil {
+		return fmt.Errorf("validate NoRepairNeeded value: %w", err)
+	}
+	return nil
+}
+
+// DecodeNoRepairNeeded checks JSON field names from the Goa design and returns a service value.
+func DecodeNoRepairNeeded(data []byte) (out *NoRepairNeeded, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode NoRepairNeeded JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue23("", root, ""); err != nil {
+		return out, fmt.Errorf("decode NoRepairNeeded JSON: %w", err)
+	}
+	var body *jsonNoRepairNeededTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode NoRepairNeeded JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode NoRepairNeeded JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode NoRepairNeeded JSON after first value: %w", err)
+	}
+	if err := validatejsonNoRepairNeededTransport(body); err != nil {
+		return out, fmt.Errorf("validate NoRepairNeeded JSON: %w", err)
+	}
+	{
+		out = &NoRepairNeeded{}
+	}
+	return out, nil
+}
+
 // EncodeNoRepositoryFindingFiles turns a service value into JSON using the field names in the Goa design.
 func EncodeNoRepositoryFindingFiles(in *NoRepositoryFindingFiles) ([]byte, error) {
 	if err := checkNoRepositoryFindingFilesValue(in); err != nil {
@@ -98289,6 +99418,77 @@ func DecodePassedDependencyCheck(data []byte) (out *PassedDependencyCheck, err e
 	}
 	{
 		out = &PassedDependencyCheck{}
+	}
+	return out, nil
+}
+
+// EncodePausedBuildResume turns a service value into JSON using the field names in the Goa design.
+func EncodePausedBuildResume(in *PausedBuildResume) ([]byte, error) {
+	if err := checkPausedBuildResumeValue(in); err != nil {
+		return nil, fmt.Errorf("encode PausedBuildResume JSON: %w", err)
+	}
+	var body *jsonPausedBuildResumeTransport
+	{
+		body = &jsonPausedBuildResumeTransport{}
+	}
+	if err := validatejsonPausedBuildResumeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PausedBuildResume JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PausedBuildResume JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePausedBuildResumeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePausedBuildResumeValue(in *PausedBuildResume) error {
+	if err := checkPausedBuildResumeValue(in); err != nil {
+		return fmt.Errorf("validate PausedBuildResume value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PausedBuildResume")
+	}
+
+	var body *jsonPausedBuildResumeTransport
+	{
+		body = &jsonPausedBuildResumeTransport{}
+	}
+	if err := validatejsonPausedBuildResumeTransport(body); err != nil {
+		return fmt.Errorf("validate PausedBuildResume value: %w", err)
+	}
+	return nil
+}
+
+// DecodePausedBuildResume checks JSON field names from the Goa design and returns a service value.
+func DecodePausedBuildResume(data []byte) (out *PausedBuildResume, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PausedBuildResume JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue19("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PausedBuildResume JSON: %w", err)
+	}
+	var body *jsonPausedBuildResumeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PausedBuildResume JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PausedBuildResume JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PausedBuildResume JSON after first value: %w", err)
+	}
+	if err := validatejsonPausedBuildResumeTransport(body); err != nil {
+		return out, fmt.Errorf("validate PausedBuildResume JSON: %w", err)
+	}
+	{
+		out = &PausedBuildResume{}
 	}
 	return out, nil
 }
@@ -115837,6 +117037,89 @@ func DecodeStoppedAgentActivity(data []byte) (out *StoppedAgentActivity, err err
 	return out, nil
 }
 
+// EncodeStoppedCommandsConfirmation turns a service value into JSON using the field names in the Goa design.
+func EncodeStoppedCommandsConfirmation(in *StoppedCommandsConfirmation) ([]byte, error) {
+	if err := checkStoppedCommandsConfirmationValue(in); err != nil {
+		return nil, fmt.Errorf("encode StoppedCommandsConfirmation JSON: %w", err)
+	}
+	if err := validateStoppedCommandsConfirmationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StoppedCommandsConfirmation value: %w", err)
+	}
+	var body *jsonStoppedCommandsConfirmationTransport
+	{
+		body = &jsonStoppedCommandsConfirmationTransport{
+			OpID: &in.OpID,
+		}
+	}
+	if err := validatejsonStoppedCommandsConfirmationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StoppedCommandsConfirmation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StoppedCommandsConfirmation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStoppedCommandsConfirmationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStoppedCommandsConfirmationValue(in *StoppedCommandsConfirmation) error {
+	if err := checkStoppedCommandsConfirmationValue(in); err != nil {
+		return fmt.Errorf("validate StoppedCommandsConfirmation value: %w", err)
+	}
+	if err := validateStoppedCommandsConfirmationOriginal(in); err != nil {
+		return fmt.Errorf("validate StoppedCommandsConfirmation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StoppedCommandsConfirmation")
+	}
+
+	var body *jsonStoppedCommandsConfirmationTransport
+	{
+		body = &jsonStoppedCommandsConfirmationTransport{
+			OpID: &in.OpID,
+		}
+	}
+	if err := validatejsonStoppedCommandsConfirmationTransport(body); err != nil {
+		return fmt.Errorf("validate StoppedCommandsConfirmation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStoppedCommandsConfirmation checks JSON field names from the Goa design and returns a service value.
+func DecodeStoppedCommandsConfirmation(data []byte) (out *StoppedCommandsConfirmation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StoppedCommandsConfirmation JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue20("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StoppedCommandsConfirmation JSON: %w", err)
+	}
+	var body *jsonStoppedCommandsConfirmationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StoppedCommandsConfirmation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StoppedCommandsConfirmation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StoppedCommandsConfirmation JSON after first value: %w", err)
+	}
+	if err := validatejsonStoppedCommandsConfirmationTransport(body); err != nil {
+		return out, fmt.Errorf("validate StoppedCommandsConfirmation JSON: %w", err)
+	}
+	{
+		out = &StoppedCommandsConfirmation{
+			OpID: *body.OpID,
+		}
+	}
+	return out, nil
+}
+
 // EncodeStoppingRepositoryCheck turns a service value into JSON using the field names in the Goa design.
 func EncodeStoppingRepositoryCheck(in *StoppingRepositoryCheck) ([]byte, error) {
 	if err := checkStoppingRepositoryCheckValue(in); err != nil {
@@ -125207,7 +126490,7 @@ func DecodeTestCoverageStatement(data []byte) (out *TestCoverageStatement, err e
 	if err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue19("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue29("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
 	var body *jsonTestCoverageStatementTransport
@@ -125441,6 +126724,380 @@ func DecodeTestPackageFailure(data []byte) (out *TestPackageFailure, err error) 
 		out.FailedTests = make([]string, len(body.FailedTests))
 		for i, val := range body.FailedTests {
 			out.FailedTests[i] = val
+		}
+	}
+	return out, nil
+}
+
+// EncodeTestPreparationRecovery turns a service value into JSON using the field names in the Goa design.
+func EncodeTestPreparationRecovery(in *TestPreparationRecovery) ([]byte, error) {
+	if err := checkTestPreparationRecoveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestPreparationRecovery JSON: %w", err)
+	}
+	if err := validateTestPreparationRecoveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestPreparationRecovery value: %w", err)
+	}
+	var body *jsonTestPreparationRecoveryTransport
+	{
+		body = &jsonTestPreparationRecoveryTransport{}
+		var repairValue jsonTestPreparationRepairTransport
+		switch string(in.Repair.Kind()) {
+		case "none":
+			actual, _ := in.Repair.AsNone()
+			var obj *jsonNoRepairNeededTransport
+			if actual != nil {
+				obj = encodeNoRepairNeededToNoRepairNeededTransport(actual)
+			}
+			u := repairValue
+			u.SetNone((*jsonNoRepairNeededTransport)(obj))
+			repairValue = u
+		case "dependency_download":
+			actual, _ := in.Repair.AsDependencyDownload()
+			var obj *jsonDependencyDownloadCheckTransport
+			if actual != nil {
+				obj = encodeDependencyDownloadCheckToDependencyDownloadCheckTransport(actual)
+			}
+			u := repairValue
+			u.SetDependencyDownload((*jsonDependencyDownloadCheckTransport)(obj))
+			repairValue = u
+		case "working_copy":
+			actual, _ := in.Repair.AsWorkingCopy()
+			var obj *jsonWritableTestModuleRepairTransport
+			if actual != nil {
+				obj = encodeWritableTestModuleRepairToWritableTestModuleRepairTransport(actual)
+			}
+			u := repairValue
+			u.SetWorkingCopy((*jsonWritableTestModuleRepairTransport)(obj))
+			repairValue = u
+		}
+		body.Repair = &repairValue
+		var nextValue jsonTestPreparationNextTransport
+		switch string(in.Next.Kind()) {
+		case "prepare_again":
+			actual, _ := in.Next.AsPrepareAgain()
+			var obj *jsonTestPreparationRetryTransport
+			if actual != nil {
+				obj = encodeTestPreparationRetryToTestPreparationRetryTransport(actual)
+			}
+			u := nextValue
+			u.SetPrepareAgain((*jsonTestPreparationRetryTransport)(obj))
+			nextValue = u
+		case "resume_first":
+			actual, _ := in.Next.AsResumeFirst()
+			var obj *jsonPausedBuildResumeTransport
+			if actual != nil {
+				obj = encodePausedBuildResumeToPausedBuildResumeTransport(actual)
+			}
+			u := nextValue
+			u.SetResumeFirst((*jsonPausedBuildResumeTransport)(obj))
+			nextValue = u
+		case "confirm_stopped":
+			actual, _ := in.Next.AsConfirmStopped()
+			var obj *jsonStoppedCommandsConfirmationTransport
+			if actual != nil {
+				obj = encodeStoppedCommandsConfirmationToStoppedCommandsConfirmationTransport(actual)
+			}
+			u := nextValue
+			u.SetConfirmStopped((*jsonStoppedCommandsConfirmationTransport)(obj))
+			nextValue = u
+		case "earlier_version":
+			actual, _ := in.Next.AsEarlierVersion()
+			var obj *jsonEarlierVersionFailureTransport
+			if actual != nil {
+				obj = encodeEarlierVersionFailureToEarlierVersionFailureTransport(actual)
+			}
+			u := nextValue
+			u.SetEarlierVersion((*jsonEarlierVersionFailureTransport)(obj))
+			nextValue = u
+		}
+		body.Next = &nextValue
+	}
+	if err := validatejsonTestPreparationRecoveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestPreparationRecovery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestPreparationRecovery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestPreparationRecoveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestPreparationRecoveryValue(in *TestPreparationRecovery) error {
+	if err := checkTestPreparationRecoveryValue(in); err != nil {
+		return fmt.Errorf("validate TestPreparationRecovery value: %w", err)
+	}
+	if err := validateTestPreparationRecoveryOriginal(in); err != nil {
+		return fmt.Errorf("validate TestPreparationRecovery value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestPreparationRecovery")
+	}
+
+	var body *jsonTestPreparationRecoveryTransport
+	{
+		body = &jsonTestPreparationRecoveryTransport{}
+		var repairValue jsonTestPreparationRepairTransport
+		switch string(in.Repair.Kind()) {
+		case "none":
+			actual, _ := in.Repair.AsNone()
+			var obj *jsonNoRepairNeededTransport
+			if actual != nil {
+				obj = encodeNoRepairNeededToNoRepairNeededTransport(actual)
+			}
+			u := repairValue
+			u.SetNone((*jsonNoRepairNeededTransport)(obj))
+			repairValue = u
+		case "dependency_download":
+			actual, _ := in.Repair.AsDependencyDownload()
+			var obj *jsonDependencyDownloadCheckTransport
+			if actual != nil {
+				obj = encodeDependencyDownloadCheckToDependencyDownloadCheckTransport(actual)
+			}
+			u := repairValue
+			u.SetDependencyDownload((*jsonDependencyDownloadCheckTransport)(obj))
+			repairValue = u
+		case "working_copy":
+			actual, _ := in.Repair.AsWorkingCopy()
+			var obj *jsonWritableTestModuleRepairTransport
+			if actual != nil {
+				obj = encodeWritableTestModuleRepairToWritableTestModuleRepairTransport(actual)
+			}
+			u := repairValue
+			u.SetWorkingCopy((*jsonWritableTestModuleRepairTransport)(obj))
+			repairValue = u
+		}
+		body.Repair = &repairValue
+		var nextValue jsonTestPreparationNextTransport
+		switch string(in.Next.Kind()) {
+		case "prepare_again":
+			actual, _ := in.Next.AsPrepareAgain()
+			var obj *jsonTestPreparationRetryTransport
+			if actual != nil {
+				obj = encodeTestPreparationRetryToTestPreparationRetryTransport(actual)
+			}
+			u := nextValue
+			u.SetPrepareAgain((*jsonTestPreparationRetryTransport)(obj))
+			nextValue = u
+		case "resume_first":
+			actual, _ := in.Next.AsResumeFirst()
+			var obj *jsonPausedBuildResumeTransport
+			if actual != nil {
+				obj = encodePausedBuildResumeToPausedBuildResumeTransport(actual)
+			}
+			u := nextValue
+			u.SetResumeFirst((*jsonPausedBuildResumeTransport)(obj))
+			nextValue = u
+		case "confirm_stopped":
+			actual, _ := in.Next.AsConfirmStopped()
+			var obj *jsonStoppedCommandsConfirmationTransport
+			if actual != nil {
+				obj = encodeStoppedCommandsConfirmationToStoppedCommandsConfirmationTransport(actual)
+			}
+			u := nextValue
+			u.SetConfirmStopped((*jsonStoppedCommandsConfirmationTransport)(obj))
+			nextValue = u
+		case "earlier_version":
+			actual, _ := in.Next.AsEarlierVersion()
+			var obj *jsonEarlierVersionFailureTransport
+			if actual != nil {
+				obj = encodeEarlierVersionFailureToEarlierVersionFailureTransport(actual)
+			}
+			u := nextValue
+			u.SetEarlierVersion((*jsonEarlierVersionFailureTransport)(obj))
+			nextValue = u
+		}
+		body.Next = &nextValue
+	}
+	if err := validatejsonTestPreparationRecoveryTransport(body); err != nil {
+		return fmt.Errorf("validate TestPreparationRecovery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestPreparationRecovery checks JSON field names from the Goa design and returns a service value.
+func DecodeTestPreparationRecovery(data []byte) (out *TestPreparationRecovery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestPreparationRecovery JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue16("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestPreparationRecovery JSON: %w", err)
+	}
+	var body *jsonTestPreparationRecoveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestPreparationRecovery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestPreparationRecovery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestPreparationRecovery JSON after first value: %w", err)
+	}
+	if err := validatejsonTestPreparationRecoveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestPreparationRecovery JSON: %w", err)
+	}
+	{
+		out = &TestPreparationRecovery{}
+		switch string(body.Repair.Kind()) {
+		case "none":
+			actual, _ := body.Repair.AsNone()
+			var obj *NoRepairNeeded
+			if actual != nil {
+				obj = decodeNoRepairNeededTransportToNoRepairNeeded(actual)
+			}
+			u := out.Repair
+			u.SetNone((*NoRepairNeeded)(obj))
+			out.Repair = u
+		case "dependency_download":
+			actual, _ := body.Repair.AsDependencyDownload()
+			var obj *DependencyDownloadCheck
+			if actual != nil {
+				obj = decodeDependencyDownloadCheckTransportToDependencyDownloadCheck(actual)
+			}
+			u := out.Repair
+			u.SetDependencyDownload((*DependencyDownloadCheck)(obj))
+			out.Repair = u
+		case "working_copy":
+			actual, _ := body.Repair.AsWorkingCopy()
+			var obj *WritableTestModuleRepair
+			if actual != nil {
+				obj = decodeWritableTestModuleRepairTransportToWritableTestModuleRepair(actual)
+			}
+			u := out.Repair
+			u.SetWorkingCopy((*WritableTestModuleRepair)(obj))
+			out.Repair = u
+		}
+		switch string(body.Next.Kind()) {
+		case "prepare_again":
+			actual, _ := body.Next.AsPrepareAgain()
+			var obj *TestPreparationRetry
+			if actual != nil {
+				obj = decodeTestPreparationRetryTransportToTestPreparationRetry(actual)
+			}
+			u := out.Next
+			u.SetPrepareAgain((*TestPreparationRetry)(obj))
+			out.Next = u
+		case "resume_first":
+			actual, _ := body.Next.AsResumeFirst()
+			var obj *PausedBuildResume
+			if actual != nil {
+				obj = decodePausedBuildResumeTransportToPausedBuildResume(actual)
+			}
+			u := out.Next
+			u.SetResumeFirst((*PausedBuildResume)(obj))
+			out.Next = u
+		case "confirm_stopped":
+			actual, _ := body.Next.AsConfirmStopped()
+			var obj *StoppedCommandsConfirmation
+			if actual != nil {
+				obj = decodeStoppedCommandsConfirmationTransportToStoppedCommandsConfirmation(actual)
+			}
+			u := out.Next
+			u.SetConfirmStopped((*StoppedCommandsConfirmation)(obj))
+			out.Next = u
+		case "earlier_version":
+			actual, _ := body.Next.AsEarlierVersion()
+			var obj *EarlierVersionFailure
+			if actual != nil {
+				obj = decodeEarlierVersionFailureTransportToEarlierVersionFailure(actual)
+			}
+			u := out.Next
+			u.SetEarlierVersion((*EarlierVersionFailure)(obj))
+			out.Next = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeTestPreparationRetry turns a service value into JSON using the field names in the Goa design.
+func EncodeTestPreparationRetry(in *TestPreparationRetry) ([]byte, error) {
+	if err := checkTestPreparationRetryValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestPreparationRetry JSON: %w", err)
+	}
+	if err := validateTestPreparationRetryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestPreparationRetry value: %w", err)
+	}
+	var body *jsonTestPreparationRetryTransport
+	{
+		body = &jsonTestPreparationRetryTransport{}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+		attempt := changeBuildIntTransport(in.Attempt)
+		body.Attempt = &attempt
+	}
+	if err := validatejsonTestPreparationRetryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestPreparationRetry JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestPreparationRetry JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestPreparationRetryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestPreparationRetryValue(in *TestPreparationRetry) error {
+	if err := checkTestPreparationRetryValue(in); err != nil {
+		return fmt.Errorf("validate TestPreparationRetry value: %w", err)
+	}
+	if err := validateTestPreparationRetryOriginal(in); err != nil {
+		return fmt.Errorf("validate TestPreparationRetry value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestPreparationRetry")
+	}
+
+	var body *jsonTestPreparationRetryTransport
+	{
+		body = &jsonTestPreparationRetryTransport{}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+		attempt := changeBuildIntTransport(in.Attempt)
+		body.Attempt = &attempt
+	}
+	if err := validatejsonTestPreparationRetryTransport(body); err != nil {
+		return fmt.Errorf("validate TestPreparationRetry value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestPreparationRetry checks JSON field names from the Goa design and returns a service value.
+func DecodeTestPreparationRetry(data []byte) (out *TestPreparationRetry, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestPreparationRetry JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue18("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestPreparationRetry JSON: %w", err)
+	}
+	var body *jsonTestPreparationRetryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestPreparationRetry JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestPreparationRetry JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestPreparationRetry JSON after first value: %w", err)
+	}
+	if err := validatejsonTestPreparationRetryTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestPreparationRetry JSON: %w", err)
+	}
+	{
+		out = &TestPreparationRetry{
+			TargetID: BuildTargetID(*body.TargetID),
+			Attempt:  int(*body.Attempt),
 		}
 	}
 	return out, nil
@@ -127901,8 +129558,9 @@ func EncodeTesterCheckRecovery(in *TesterCheckRecovery) ([]byte, error) {
 	var body *jsonTesterCheckRecoveryTransport
 	{
 		body = &jsonTesterCheckRecoveryTransport{
-			OpID:      &in.OpID,
-			StartedAt: &in.StartedAt,
+			OpID:         &in.OpID,
+			StartedAt:    &in.StartedAt,
+			Confirmation: &in.Confirmation,
 		}
 		buildNumber := testerCheckRecoveryIntTransport(in.BuildNumber)
 		body.BuildNumber = &buildNumber
@@ -127937,8 +129595,9 @@ func ValidateTesterCheckRecoveryValue(in *TesterCheckRecovery) error {
 	var body *jsonTesterCheckRecoveryTransport
 	{
 		body = &jsonTesterCheckRecoveryTransport{
-			OpID:      &in.OpID,
-			StartedAt: &in.StartedAt,
+			OpID:         &in.OpID,
+			StartedAt:    &in.StartedAt,
+			Confirmation: &in.Confirmation,
 		}
 		buildNumber := testerCheckRecoveryIntTransport(in.BuildNumber)
 		body.BuildNumber = &buildNumber
@@ -127981,6 +129640,7 @@ func DecodeTesterCheckRecovery(data []byte) (out *TesterCheckRecovery, err error
 			BuildNumber:  int(*body.BuildNumber),
 			ReportNumber: int(*body.ReportNumber),
 			StartedAt:    *body.StartedAt,
+			Confirmation: *body.Confirmation,
 		}
 	}
 	return out, nil
@@ -128233,6 +129893,9 @@ func EncodeTestsCouldNotRun(in *TestsCouldNotRun) ([]byte, error) {
 			NextActor: &in.NextActor,
 			CheckedAt: &in.CheckedAt,
 		}
+		if in.Preparation != nil {
+			body.Preparation = encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(in.Preparation)
+		}
 	}
 	if err := validatejsonTestsCouldNotRunTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TestsCouldNotRun JSON: %w", err)
@@ -128266,6 +129929,9 @@ func ValidateTestsCouldNotRunValue(in *TestsCouldNotRun) error {
 			Step:      &in.Step,
 			NextActor: &in.NextActor,
 			CheckedAt: &in.CheckedAt,
+		}
+		if in.Preparation != nil {
+			body.Preparation = encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(in.Preparation)
 		}
 	}
 	if err := validatejsonTestsCouldNotRunTransport(body); err != nil {
@@ -128304,6 +129970,9 @@ func DecodeTestsCouldNotRun(data []byte) (out *TestsCouldNotRun, err error) {
 			Step:      *body.Step,
 			NextActor: *body.NextActor,
 			CheckedAt: *body.CheckedAt,
+		}
+		if body.Preparation != nil {
+			out.Preparation = decodeTestPreparationRecoveryTransportToTestPreparationRecovery(body.Preparation)
 		}
 	}
 	return out, nil
@@ -138673,6 +140342,89 @@ func DecodeWorkspaceWorkingCopyReview(data []byte) (out *WorkspaceWorkingCopyRev
 	return out, nil
 }
 
+// EncodeWritableTestModuleRepair turns a service value into JSON using the field names in the Goa design.
+func EncodeWritableTestModuleRepair(in *WritableTestModuleRepair) ([]byte, error) {
+	if err := checkWritableTestModuleRepairValue(in); err != nil {
+		return nil, fmt.Errorf("encode WritableTestModuleRepair JSON: %w", err)
+	}
+	if err := validateWritableTestModuleRepairOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WritableTestModuleRepair value: %w", err)
+	}
+	var body *jsonWritableTestModuleRepairTransport
+	{
+		body = &jsonWritableTestModuleRepairTransport{
+			Folder: &in.Folder,
+		}
+	}
+	if err := validatejsonWritableTestModuleRepairTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WritableTestModuleRepair JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WritableTestModuleRepair JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWritableTestModuleRepairValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWritableTestModuleRepairValue(in *WritableTestModuleRepair) error {
+	if err := checkWritableTestModuleRepairValue(in); err != nil {
+		return fmt.Errorf("validate WritableTestModuleRepair value: %w", err)
+	}
+	if err := validateWritableTestModuleRepairOriginal(in); err != nil {
+		return fmt.Errorf("validate WritableTestModuleRepair value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WritableTestModuleRepair")
+	}
+
+	var body *jsonWritableTestModuleRepairTransport
+	{
+		body = &jsonWritableTestModuleRepairTransport{
+			Folder: &in.Folder,
+		}
+	}
+	if err := validatejsonWritableTestModuleRepairTransport(body); err != nil {
+		return fmt.Errorf("validate WritableTestModuleRepair value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWritableTestModuleRepair checks JSON field names from the Goa design and returns a service value.
+func DecodeWritableTestModuleRepair(data []byte) (out *WritableTestModuleRepair, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WritableTestModuleRepair JSON: %w", err)
+	}
+	if err := validateChangeBuildJSONValue26("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WritableTestModuleRepair JSON: %w", err)
+	}
+	var body *jsonWritableTestModuleRepairTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WritableTestModuleRepair JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WritableTestModuleRepair JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WritableTestModuleRepair JSON after first value: %w", err)
+	}
+	if err := validatejsonWritableTestModuleRepairTransport(body); err != nil {
+		return out, fmt.Errorf("validate WritableTestModuleRepair JSON: %w", err)
+	}
+	{
+		out = &WritableTestModuleRepair{
+			Folder: *body.Folder,
+		}
+	}
+	return out, nil
+}
+
 // EncodeWriteBaselineLayoutResult turns a service value into JSON using the field names in the Goa design.
 func EncodeWriteBaselineLayoutResult(in *WriteBaselineLayoutResult) ([]byte, error) {
 	if err := checkWriteBaselineLayoutResultValue(in); err != nil {
@@ -140519,6 +142271,15 @@ func decodeDependencyCheckTransportToDependencyCheck(v *jsonDependencyCheckTrans
 	return res
 }
 
+func decodeDependencyDownloadCheckTransportToDependencyDownloadCheck(v *jsonDependencyDownloadCheckTransport) *DependencyDownloadCheck {
+	res := &DependencyDownloadCheck{
+		Folder:  *v.Folder,
+		Command: *v.Command,
+	}
+
+	return res
+}
+
 func decodeDependencyFloorBlockTransportToDependencyFloorBlock(v *jsonDependencyFloorBlockTransport) *DependencyFloorBlock {
 	res := &DependencyFloorBlock{}
 	res.Modules = make([]*ModuleFloorBlock, len(v.Modules))
@@ -141381,6 +143142,12 @@ func decodeEarlierRequestTransportToEarlierRequest(v *jsonEarlierRequestTranspor
 	return res
 }
 
+func decodeEarlierVersionFailureTransportToEarlierVersionFailure(v *jsonEarlierVersionFailureTransport) *EarlierVersionFailure {
+	res := &EarlierVersionFailure{}
+
+	return res
+}
+
 func decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v *jsonEarlyAgreementReviewTransport) *EarlyAgreementReview {
 	res := &EarlyAgreementReview{
 		ProposalRevision: *v.ProposalRevision,
@@ -141983,6 +143750,12 @@ func decodeNoRecipientTransportToNoRecipient(v *jsonNoRecipientTransport) *NoRec
 	return res
 }
 
+func decodeNoRepairNeededTransportToNoRepairNeeded(v *jsonNoRepairNeededTransport) *NoRepairNeeded {
+	res := &NoRepairNeeded{}
+
+	return res
+}
+
 func decodeNoRepositoryFindingFilesTransportToNoRepositoryFindingFiles(v *jsonNoRepositoryFindingFilesTransport) *NoRepositoryFindingFiles {
 	res := &NoRepositoryFindingFiles{}
 
@@ -142089,6 +143862,12 @@ func decodeOwedProposalReviewTransportToOwedProposalReview(v *jsonOwedProposalRe
 
 func decodePassedDependencyCheckTransportToPassedDependencyCheck(v *jsonPassedDependencyCheckTransport) *PassedDependencyCheck {
 	res := &PassedDependencyCheck{}
+
+	return res
+}
+
+func decodePausedBuildResumeTransportToPausedBuildResume(v *jsonPausedBuildResumeTransport) *PausedBuildResume {
+	res := &PausedBuildResume{}
 
 	return res
 }
@@ -144226,6 +146005,14 @@ func decodeStoppedAgentActivityTransportToStoppedAgentActivity(v *jsonStoppedAge
 	return res
 }
 
+func decodeStoppedCommandsConfirmationTransportToStoppedCommandsConfirmation(v *jsonStoppedCommandsConfirmationTransport) *StoppedCommandsConfirmation {
+	res := &StoppedCommandsConfirmation{
+		OpID: *v.OpID,
+	}
+
+	return res
+}
+
 func decodeStoppingRepositoryCheckTransportToStoppingRepositoryCheck(v *jsonStoppingRepositoryCheckTransport) *StoppingRepositoryCheck {
 	res := &StoppingRepositoryCheck{
 		Check: *v.Check,
@@ -145512,6 +147299,88 @@ func decodeTestPackageFailureTransportToTestPackageFailure(v *jsonTestPackageFai
 	return res
 }
 
+func decodeTestPreparationRecoveryTransportToTestPreparationRecovery(v *jsonTestPreparationRecoveryTransport) *TestPreparationRecovery {
+	res := &TestPreparationRecovery{}
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *NoRepairNeeded
+		if actual != nil {
+			obj = decodeNoRepairNeededTransportToNoRepairNeeded(actual)
+		}
+		u := res.Repair
+		u.SetNone((*NoRepairNeeded)(obj))
+		res.Repair = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *DependencyDownloadCheck
+		if actual != nil {
+			obj = decodeDependencyDownloadCheckTransportToDependencyDownloadCheck(actual)
+		}
+		u := res.Repair
+		u.SetDependencyDownload((*DependencyDownloadCheck)(obj))
+		res.Repair = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *WritableTestModuleRepair
+		if actual != nil {
+			obj = decodeWritableTestModuleRepairTransportToWritableTestModuleRepair(actual)
+		}
+		u := res.Repair
+		u.SetWorkingCopy((*WritableTestModuleRepair)(obj))
+		res.Repair = u
+	}
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *TestPreparationRetry
+		if actual != nil {
+			obj = decodeTestPreparationRetryTransportToTestPreparationRetry(actual)
+		}
+		u := res.Next
+		u.SetPrepareAgain((*TestPreparationRetry)(obj))
+		res.Next = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *PausedBuildResume
+		if actual != nil {
+			obj = decodePausedBuildResumeTransportToPausedBuildResume(actual)
+		}
+		u := res.Next
+		u.SetResumeFirst((*PausedBuildResume)(obj))
+		res.Next = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *StoppedCommandsConfirmation
+		if actual != nil {
+			obj = decodeStoppedCommandsConfirmationTransportToStoppedCommandsConfirmation(actual)
+		}
+		u := res.Next
+		u.SetConfirmStopped((*StoppedCommandsConfirmation)(obj))
+		res.Next = u
+	case "earlier_version":
+		actual, _ := v.Next.AsEarlierVersion()
+		var obj *EarlierVersionFailure
+		if actual != nil {
+			obj = decodeEarlierVersionFailureTransportToEarlierVersionFailure(actual)
+		}
+		u := res.Next
+		u.SetEarlierVersion((*EarlierVersionFailure)(obj))
+		res.Next = u
+	}
+
+	return res
+}
+
+func decodeTestPreparationRetryTransportToTestPreparationRetry(v *jsonTestPreparationRetryTransport) *TestPreparationRetry {
+	res := &TestPreparationRetry{
+		TargetID: BuildTargetID(*v.TargetID),
+		Attempt:  int(*v.Attempt),
+	}
+
+	return res
+}
+
 func decodeTestRepairProgressTransportToTestRepairProgress(v *jsonTestRepairProgressTransport) *TestRepairProgress {
 	res := &TestRepairProgress{
 		State: TestRepairState(*v.State),
@@ -145809,6 +147678,7 @@ func decodeTesterCheckRecoveryTransportToTesterCheckRecovery(v *jsonTesterCheckR
 		BuildNumber:  int(*v.BuildNumber),
 		ReportNumber: int(*v.ReportNumber),
 		StartedAt:    *v.StartedAt,
+		Confirmation: *v.Confirmation,
 	}
 
 	return res
@@ -145842,6 +147712,9 @@ func decodeTestsCouldNotRunTransportToTestsCouldNotRun(v *jsonTestsCouldNotRunTr
 		Step:      *v.Step,
 		NextActor: *v.NextActor,
 		CheckedAt: *v.CheckedAt,
+	}
+	if v.Preparation != nil {
+		res.Preparation = decodeTestPreparationRecoveryTransportToTestPreparationRecovery(v.Preparation)
 	}
 
 	return res
@@ -147087,6 +148960,14 @@ func decodeWorkspaceWorkingCopyReviewTransportToWorkspaceWorkingCopyReview(v *js
 	res := &WorkspaceWorkingCopyReview{
 		TargetID: BuildTargetID(*v.TargetID),
 		ReviewID: WorkingCopyReviewID(*v.ReviewID),
+	}
+
+	return res
+}
+
+func decodeWritableTestModuleRepairTransportToWritableTestModuleRepair(v *jsonWritableTestModuleRepairTransport) *WritableTestModuleRepair {
+	res := &WritableTestModuleRepair{
+		Folder: *v.Folder,
 	}
 
 	return res
@@ -150066,6 +151947,15 @@ func encodeDependencyCheckToDependencyCheckTransport(v *DependencyCheck) *jsonDe
 	return res
 }
 
+func encodeDependencyDownloadCheckToDependencyDownloadCheckTransport(v *DependencyDownloadCheck) *jsonDependencyDownloadCheckTransport {
+	res := &jsonDependencyDownloadCheckTransport{
+		Folder:  &v.Folder,
+		Command: &v.Command,
+	}
+
+	return res
+}
+
 func encodeDependencyFloorBlockToDependencyFloorBlockTransport(v *DependencyFloorBlock) *jsonDependencyFloorBlockTransport {
 	res := &jsonDependencyFloorBlockTransport{}
 	res.Modules = make([]*jsonModuleFloorBlockTransport, len(v.Modules))
@@ -151034,6 +152924,12 @@ func encodeEarlierRequestToEarlierRequestTransport(v *EarlierRequest) *jsonEarli
 		stateValue = u
 	}
 	res.State = &stateValue
+
+	return res
+}
+
+func encodeEarlierVersionFailureToEarlierVersionFailureTransport(v *EarlierVersionFailure) *jsonEarlierVersionFailureTransport {
+	res := &jsonEarlierVersionFailureTransport{}
 
 	return res
 }
@@ -152015,6 +153911,12 @@ func encodeNoRecipientToNoRecipientTransport(v *NoRecipient) *jsonNoRecipientTra
 	return res
 }
 
+func encodeNoRepairNeededToNoRepairNeededTransport(v *NoRepairNeeded) *jsonNoRepairNeededTransport {
+	res := &jsonNoRepairNeededTransport{}
+
+	return res
+}
+
 func encodeNoRepositoryFindingFilesToNoRepositoryFindingFilesTransport(v *NoRepositoryFindingFiles) *jsonNoRepositoryFindingFilesTransport {
 	res := &jsonNoRepositoryFindingFilesTransport{}
 
@@ -152124,6 +154026,12 @@ func encodeOwedProposalReviewToOwedProposalReviewTransport(v *OwedProposalReview
 
 func encodePassedDependencyCheckToPassedDependencyCheckTransport(v *PassedDependencyCheck) *jsonPassedDependencyCheckTransport {
 	res := &jsonPassedDependencyCheckTransport{}
+
+	return res
+}
+
+func encodePausedBuildResumeToPausedBuildResumeTransport(v *PausedBuildResume) *jsonPausedBuildResumeTransport {
+	res := &jsonPausedBuildResumeTransport{}
 
 	return res
 }
@@ -155045,6 +156953,14 @@ func encodeStoppedAgentActivityToStoppedAgentActivityTransport(v *StoppedAgentAc
 	return res
 }
 
+func encodeStoppedCommandsConfirmationToStoppedCommandsConfirmationTransport(v *StoppedCommandsConfirmation) *jsonStoppedCommandsConfirmationTransport {
+	res := &jsonStoppedCommandsConfirmationTransport{
+		OpID: &v.OpID,
+	}
+
+	return res
+}
+
 func encodeStoppingRepositoryCheckToStoppingRepositoryCheckTransport(v *StoppingRepositoryCheck) *jsonStoppingRepositoryCheckTransport {
 	res := &jsonStoppingRepositoryCheckTransport{
 		Check: &v.Check,
@@ -157272,6 +159188,93 @@ func encodeTestPackageFailureToTestPackageFailureTransport(v *TestPackageFailure
 	return res
 }
 
+func encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(v *TestPreparationRecovery) *jsonTestPreparationRecoveryTransport {
+	res := &jsonTestPreparationRecoveryTransport{}
+	var repairValue jsonTestPreparationRepairTransport
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *jsonNoRepairNeededTransport
+		if actual != nil {
+			obj = encodeNoRepairNeededToNoRepairNeededTransport(actual)
+		}
+		u := repairValue
+		u.SetNone((*jsonNoRepairNeededTransport)(obj))
+		repairValue = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *jsonDependencyDownloadCheckTransport
+		if actual != nil {
+			obj = encodeDependencyDownloadCheckToDependencyDownloadCheckTransport(actual)
+		}
+		u := repairValue
+		u.SetDependencyDownload((*jsonDependencyDownloadCheckTransport)(obj))
+		repairValue = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *jsonWritableTestModuleRepairTransport
+		if actual != nil {
+			obj = encodeWritableTestModuleRepairToWritableTestModuleRepairTransport(actual)
+		}
+		u := repairValue
+		u.SetWorkingCopy((*jsonWritableTestModuleRepairTransport)(obj))
+		repairValue = u
+	}
+	res.Repair = &repairValue
+	var nextValue jsonTestPreparationNextTransport
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *jsonTestPreparationRetryTransport
+		if actual != nil {
+			obj = encodeTestPreparationRetryToTestPreparationRetryTransport(actual)
+		}
+		u := nextValue
+		u.SetPrepareAgain((*jsonTestPreparationRetryTransport)(obj))
+		nextValue = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *jsonPausedBuildResumeTransport
+		if actual != nil {
+			obj = encodePausedBuildResumeToPausedBuildResumeTransport(actual)
+		}
+		u := nextValue
+		u.SetResumeFirst((*jsonPausedBuildResumeTransport)(obj))
+		nextValue = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *jsonStoppedCommandsConfirmationTransport
+		if actual != nil {
+			obj = encodeStoppedCommandsConfirmationToStoppedCommandsConfirmationTransport(actual)
+		}
+		u := nextValue
+		u.SetConfirmStopped((*jsonStoppedCommandsConfirmationTransport)(obj))
+		nextValue = u
+	case "earlier_version":
+		actual, _ := v.Next.AsEarlierVersion()
+		var obj *jsonEarlierVersionFailureTransport
+		if actual != nil {
+			obj = encodeEarlierVersionFailureToEarlierVersionFailureTransport(actual)
+		}
+		u := nextValue
+		u.SetEarlierVersion((*jsonEarlierVersionFailureTransport)(obj))
+		nextValue = u
+	}
+	res.Next = &nextValue
+
+	return res
+}
+
+func encodeTestPreparationRetryToTestPreparationRetryTransport(v *TestPreparationRetry) *jsonTestPreparationRetryTransport {
+	res := &jsonTestPreparationRetryTransport{}
+	targetID := jsonBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	attempt := changeBuildIntTransport(v.Attempt)
+	res.Attempt = &attempt
+
+	return res
+}
+
 func encodeTestRepairProgressToTestRepairProgressTransport(v *TestRepairProgress) *jsonTestRepairProgressTransport {
 	res := &jsonTestRepairProgressTransport{}
 	state := jsonTestRepairStateTransport(v.State)
@@ -157710,8 +159713,9 @@ func encodeTestWriterWaitingToTestWriterWaitingTransport(v *TestWriterWaiting) *
 
 func encodeTesterCheckRecoveryToTesterCheckRecoveryTransport(v *TesterCheckRecovery) *jsonTesterCheckRecoveryTransport {
 	res := &jsonTesterCheckRecoveryTransport{
-		OpID:      &v.OpID,
-		StartedAt: &v.StartedAt,
+		OpID:         &v.OpID,
+		StartedAt:    &v.StartedAt,
+		Confirmation: &v.Confirmation,
 	}
 	buildNumber := testerCheckRecoveryIntTransport(v.BuildNumber)
 	res.BuildNumber = &buildNumber
@@ -157749,6 +159753,9 @@ func encodeTestsCouldNotRunToTestsCouldNotRunTransport(v *TestsCouldNotRun) *jso
 		Step:      &v.Step,
 		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
+	}
+	if v.Preparation != nil {
+		res.Preparation = encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(v.Preparation)
 	}
 
 	return res
@@ -159299,6 +161306,14 @@ func encodeWorkspaceWorkingCopyReviewToWorkspaceWorkingCopyReviewTransport(v *Wo
 	res.TargetID = &targetID
 	reviewID := jsonWorkingCopyReviewIDTransport(v.ReviewID)
 	res.ReviewID = &reviewID
+
+	return res
+}
+
+func encodeWritableTestModuleRepairToWritableTestModuleRepairTransport(v *WritableTestModuleRepair) *jsonWritableTestModuleRepairTransport {
+	res := &jsonWritableTestModuleRepairTransport{
+		Folder: &v.Folder,
+	}
 
 	return res
 }
@@ -173105,7 +175120,7 @@ func validateChangeBuildJSONValue2(path string, value any, description string) e
 	case "started":
 		return validateChangeBuildJSONValue13(path, branch, "")
 	case "merged":
-		return validateChangeBuildJSONValue16(path, branch, "")
+		return validateChangeBuildJSONValue27(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -173132,7 +175147,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 	for _, key := range keys {
 		switch key {
 		case "answers":
-			if err := validateChangeBuildJSONValue17(
+			if err := validateChangeBuildJSONValue24(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Confirmed answers saved when this build started; later revisions do not replace them.",
 			); err != nil {
@@ -173160,7 +175175,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "coverage_statements":
-			if err := validateChangeBuildJSONValue18(
+			if err := validateChangeBuildJSONValue28(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.",
 			); err != nil {
@@ -173174,7 +175189,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "examples":
-			if err := validateChangeBuildJSONValue22(
+			if err := validateChangeBuildJSONValue32(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Examples saved when this build started; later revisions do not replace them.",
 			); err != nil {
@@ -173202,7 +175217,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "required_tests":
-			if err := validateChangeBuildJSONValue23(
+			if err := validateChangeBuildJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.",
 			); err != nil {
@@ -173267,8 +175282,8 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue17(path string, value any, description string) error {
+// validateChangeBuildJSONValue24 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue24(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -173291,8 +175306,8 @@ func validateChangeBuildJSONValue17(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue18(path string, value any, description string) error {
+// validateChangeBuildJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -173305,7 +175320,7 @@ func validateChangeBuildJSONValue18(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue19(
+		if err := validateChangeBuildJSONValue29(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -173315,8 +175330,8 @@ func validateChangeBuildJSONValue18(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue19(path string, value any, description string) error {
+// validateChangeBuildJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue29(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -173336,7 +175351,7 @@ func validateChangeBuildJSONValue19(path string, value any, description string) 
 	for _, key := range keys {
 		switch key {
 		case "example_ids":
-			if err := validateChangeBuildJSONValue20(
+			if err := validateChangeBuildJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 			); err != nil {
@@ -173350,7 +175365,7 @@ func validateChangeBuildJSONValue19(path string, value any, description string) 
 				return err
 			}
 		case "question_ids":
-			if err := validateChangeBuildJSONValue21(
+			if err := validateChangeBuildJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 			); err != nil {
@@ -173375,8 +175390,8 @@ func validateChangeBuildJSONValue19(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue20(path string, value any, description string) error {
+// validateChangeBuildJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -173399,8 +175414,8 @@ func validateChangeBuildJSONValue20(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue21(path string, value any, description string) error {
+// validateChangeBuildJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue31(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -173423,8 +175438,8 @@ func validateChangeBuildJSONValue21(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue22(path string, value any, description string) error {
+// validateChangeBuildJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue32(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -173447,8 +175462,8 @@ func validateChangeBuildJSONValue22(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue23(path string, value any, description string) error {
+// validateChangeBuildJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -173913,28 +175928,35 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 		case "checked_at":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When Highbay's check stopped.",
+				typed[key], "When Highbay stopped preparing or checking the tests.",
 			); err != nil {
 				return err
 			}
 		case "next_actor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
+				typed[key], "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.",
+			); err != nil {
+				return err
+			}
+		case "preparation":
+			if err := validateChangeBuildJSONValue16(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
 			); err != nil {
 				return err
 			}
 		case "reason":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Why the check could not run.",
+				typed[key], "Why Highbay could not prepare or check the tests.",
 			); err != nil {
 				return err
 			}
 		case "step":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The next step so the check can run. It names who takes it, or addresses the user directly.",
+				typed[key], "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.",
 			); err != nil {
 				return err
 			}
@@ -173942,6 +175964,7 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 			return unknownJSONFieldError(path, key, []string{
 				"checked_at",
 				"next_actor",
+				"preparation",
 				"reason",
 				"step",
 			})
@@ -173952,6 +175975,363 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 
 // validateChangeBuildJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeBuildJSONValue16(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "next":
+			if err := validateChangeBuildJSONValue17(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+			); err != nil {
+				return err
+			}
+		case "repair":
+			if err := validateChangeBuildJSONValue22(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"next",
+				"repair",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue17(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["action"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "action" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "prepare_again":
+		return validateChangeBuildJSONValue18(path, branch, "")
+	case "resume_first":
+		return validateChangeBuildJSONValue19(path, branch, "")
+	case "confirm_stopped":
+		return validateChangeBuildJSONValue20(path, branch, "")
+	case "earlier_version":
+		return validateChangeBuildJSONValue21(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateChangeBuildJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue18(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attempt":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The build target whose test preparation failed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attempt",
+				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue19(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue20(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The operation ID for confirm_check_stopped.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"op_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue22(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "none":
+		return validateChangeBuildJSONValue23(path, branch, "")
+	case "dependency_download":
+		return validateChangeBuildJSONValue25(path, branch, "")
+	case "working_copy":
+		return validateChangeBuildJSONValue26(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateChangeBuildJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue23(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue25(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "command":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The optional local diagnostic to run in folder. It holds no setting values.",
+			); err != nil {
+				return err
+			}
+		case "folder":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The test module's folder, relative to the project folder, for example eval.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"command",
+				"folder",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue26(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "folder":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Tester's working copy, relative to the project folder, for example .highbay-tests.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"folder",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -174145,7 +176525,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "last_merge":
-			if err := validateChangeBuildJSONValue16(
+			if err := validateChangeBuildJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
@@ -178235,7 +180615,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 				return err
 			}
 		case "last_merge":
-			if err := validateChangeBuildJSONValue16(
+			if err := validateChangeBuildJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
@@ -187814,7 +190194,7 @@ func validateRecordedRunStoryJSONValue4(path string, value any, description stri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue19(
+		if err := validateChangeBuildJSONValue29(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199703,7 +202083,7 @@ func validateTestWriterAssignedJSONValue4(path string, value any, description st
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue19(
+		if err := validateChangeBuildJSONValue29(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -200123,7 +202503,7 @@ func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, descr
 		case "report":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of the report whose check could not run.",
+				typed[key], "Number of the report whose check could not run, or 0 when Highbay could not prepare the required tests before your first report.",
 			); err != nil {
 				return err
 			}
@@ -200370,7 +202750,14 @@ func validateTesterCheckRecoveryJSONValue(path string, value any, description st
 		case "build_number":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The numbered Build whose Tester report was being checked.",
+				typed[key], "The numbered Build whose Tester report was being checked or whose tests were being prepared.",
+			); err != nil {
+				return err
+			}
+		case "confirmation":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What confirming does now, derived on every read. fresh_report: the Tester can submit a fresh report. prepare_tests: Highbay gives the Tester its assignment again and prepares the required tests on this build. resume_first: the build is paused, and confirm_check_stopped refuses until the owner resumes it. release_copy: the operation belongs to an earlier target, attempt or build; confirming only releases the Tester copy.",
 			); err != nil {
 				return err
 			}
@@ -200384,20 +202771,21 @@ func validateTesterCheckRecoveryJSONValue(path string, value any, description st
 		case "report_number":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The Tester's report that started the check.",
+				typed[key], "The Tester's report that started the check, or 0 when the operation was preparing the required tests before the first report.",
 			); err != nil {
 				return err
 			}
 		case "started_at":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When Highbay admitted the check, before starting its commands.",
+				typed[key], "When Highbay admitted the operation, before starting its commands. A program that started earlier is not one of its commands.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"build_number",
+				"confirmation",
 				"op_id",
 				"report_number",
 				"started_at",
@@ -203860,7 +206248,7 @@ func validateWorkspaceOverviewJSONValue10(path string, value any, description st
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue16(
+		if err := validateChangeBuildJSONValue27(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -211789,6 +214177,200 @@ func checkChangeBuildTestsCouldNotRunValue(in *TestsCouldNotRun, active map[any]
 		if !utf8.ValidString(string(in.CheckedAt)) {
 			return generatedJSONChildPath("", "checked_at", false), fmt.Errorf("invalid UTF-8")
 		}
+		if suffix, err := checkChangeBuildTestPreparationRecoveryValue(in.Preparation, active); err != nil {
+			return generatedJSONChildPath("", "preparation", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkChangeBuildTestPreparationRecoveryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildTestPreparationRecoveryValue(in *TestPreparationRecovery, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Repair.AsNone(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeBuildNoRepairNeededValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "repair", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Repair.AsDependencyDownload(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeBuildDependencyDownloadCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "repair", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Repair.AsWorkingCopy(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeBuildWritableTestModuleRepairValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "repair", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Next.AsPrepareAgain(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeBuildTestPreparationRetryValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "next", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Next.AsResumeFirst(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeBuildPausedBuildResumeValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "next", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Next.AsConfirmStopped(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeBuildStoppedCommandsConfirmationValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "next", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Next.AsEarlierVersion(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeBuildEarlierVersionFailureValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "next", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkChangeBuildNoRepairNeededValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildNoRepairNeededValue(in *NoRepairNeeded, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkChangeBuildDependencyDownloadCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildDependencyDownloadCheckValue(in *DependencyDownloadCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Folder)) {
+			return generatedJSONChildPath("", "folder", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Command)) {
+			return generatedJSONChildPath("", "command", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkChangeBuildWritableTestModuleRepairValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildWritableTestModuleRepairValue(in *WritableTestModuleRepair, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Folder)) {
+			return generatedJSONChildPath("", "folder", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkChangeBuildTestPreparationRetryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildTestPreparationRetryValue(in *TestPreparationRetry, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, active); err != nil {
+			return generatedJSONChildPath("", "target_id", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkChangeBuildPausedBuildResumeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildPausedBuildResumeValue(in *PausedBuildResume, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkChangeBuildStoppedCommandsConfirmationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildStoppedCommandsConfirmationValue(in *StoppedCommandsConfirmation, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.OpID)) {
+			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkChangeBuildEarlierVersionFailureValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeBuildEarlierVersionFailureValue(in *EarlierVersionFailure, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
 	}
 	return "", nil
 }
@@ -215315,6 +217897,18 @@ func checkDependencyCheckValue(in *DependencyCheck) error {
 	return nil
 }
 
+// checkDependencyDownloadCheckValue checks text and cycles before conversion.
+func checkDependencyDownloadCheckValue(in *DependencyDownloadCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildDependencyDownloadCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkDependencyFloorBlockValue checks text and cycles before conversion.
 func checkDependencyFloorBlockValue(in *DependencyFloorBlock) error {
 	if in == nil {
@@ -216670,6 +219264,18 @@ func checkEarlierRequestAgreementValue(in *EarlierRequestAgreement) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkEarlierRequestEarlierRequestAgreementValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkEarlierVersionFailureValue checks text and cycles before conversion.
+func checkEarlierVersionFailureValue(in *EarlierVersionFailure) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildEarlierVersionFailureValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -219151,6 +221757,18 @@ func checkNoRecipientNoRecipientValue(in *NoRecipient, active map[any]bool) (str
 	return "", nil
 }
 
+// checkNoRepairNeededValue checks text and cycles before conversion.
+func checkNoRepairNeededValue(in *NoRepairNeeded) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildNoRepairNeededValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkNoRepositoryFindingFilesValue checks text and cycles before conversion.
 func checkNoRepositoryFindingFilesValue(in *NoRepositoryFindingFiles) error {
 	if in == nil {
@@ -219533,6 +222151,18 @@ func checkPassedDependencyCheckPassedDependencyCheckValue(in *PassedDependencyCh
 	if in != nil {
 	}
 	return "", nil
+}
+
+// checkPausedBuildResumeValue checks text and cycles before conversion.
+func checkPausedBuildResumeValue(in *PausedBuildResume) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildPausedBuildResumeValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkPendingBriefCorrectionValue checks text and cycles before conversion.
@@ -223637,6 +226267,18 @@ func checkStoppedAgentActivityStoppedAgentActivityValue(in *StoppedAgentActivity
 	return "", nil
 }
 
+// checkStoppedCommandsConfirmationValue checks text and cycles before conversion.
+func checkStoppedCommandsConfirmationValue(in *StoppedCommandsConfirmation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildStoppedCommandsConfirmationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkStoppingRepositoryCheckValue checks text and cycles before conversion.
 func checkStoppingRepositoryCheckValue(in *StoppingRepositoryCheck) error {
 	if in == nil {
@@ -227039,6 +229681,30 @@ func checkTestPackageFailureValue(in *TestPackageFailure) error {
 	return nil
 }
 
+// checkTestPreparationRecoveryValue checks text and cycles before conversion.
+func checkTestPreparationRecoveryValue(in *TestPreparationRecovery) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildTestPreparationRecoveryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkTestPreparationRetryValue checks text and cycles before conversion.
+func checkTestPreparationRetryValue(in *TestPreparationRetry) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildTestPreparationRetryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkTestRepairValue checks text and cycles before conversion.
 func checkTestRepairValue(in *TestRepair) error {
 	if in == nil {
@@ -227811,6 +230477,9 @@ func checkTesterCheckRecoveryTesterCheckRecoveryValue(in *TesterCheckRecovery, a
 		}
 		if !utf8.ValidString(string(in.StartedAt)) {
 			return generatedJSONChildPath("", "started_at", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Confirmation)) {
+			return generatedJSONChildPath("", "confirmation", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -230415,6 +233084,18 @@ func checkWorkspaceWorkingCopyReviewValue(in *WorkspaceWorkingCopyReview) error 
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkWorkspaceAttentionWorkspaceWorkingCopyReviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWritableTestModuleRepairValue checks text and cycles before conversion.
+func checkWritableTestModuleRepairValue(in *WritableTestModuleRepair) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeBuildWritableTestModuleRepairValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

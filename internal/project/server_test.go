@@ -698,6 +698,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"approve_service_startup", http.MethodPost, target + "/service-startup/approve", `{"version":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`},
 		{"list_target_verifications", http.MethodGet, target + "/verifications", ""},
 		{"run_checks_again", http.MethodPost, target + "/check-again", ""},
+		{"prepare_tests_again", http.MethodPost, target + "/tests/prepare-again", `{"attempt":0}`},
 		{"golden_path", "GET", "/golden-path", ""},
 		{"model_diagram_writing", "GET", "/model-diagram-writing", ""},
 		{"propose_change", "POST", "/changes/propose", propose},

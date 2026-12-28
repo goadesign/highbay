@@ -591,14 +591,14 @@ func adoptionMethods() {
 		})
 	})
 	Method("confirm_check_stopped", func() {
-		Description("Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. The Tester can submit a fresh report after Highbay releases its working copy. Read get_workspace for the next action.")
+		Description("Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. After a Tester report check, the Tester can submit a fresh report once Highbay releases its working copy. After a preparation of the required tests on the current target and attempt, Highbay gives the Tester its assignment again, and its next read prepares the tests; while that build is paused the confirmation is refused. A preparation for an earlier target, attempt or build only releases the copy. tester_check_recovery.confirmation says which applies. Read get_workspace for the next action.")
 		Payload(func() {
 			Attribute("op_id", String, "Operation ID of the unconfirmed repository check or Tester check in get_workspace.", func() {
 				Pattern("^[0-9a-f]{32}$")
 			})
 			Required("op_id")
 		})
-		Error("conflict", ErrorResult, "No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.")
+		Error("conflict", ErrorResult, "No check with this operation ID waits for confirmation, a check helper still holds its files, the restarted server has not read the saved check yet, or the build whose tests were being prepared is paused. Nothing changed. Read get_workspace for the current step.")
 		Error("unprocessable", ErrorResult, "The project folder no longer matches the folder this server opened.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {

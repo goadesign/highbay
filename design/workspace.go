@@ -182,14 +182,17 @@ var WaitingAgreementDetails = Type("WaitingAgreementDetails", func() {
 
 // TesterCheckRecovery names the Tester check whose commands need confirmation.
 var TesterCheckRecovery = Type("TesterCheckRecovery", func() {
-	Description("Highbay could not confirm that the commands of this test report ended. The owner checks the host that ran them, then confirms with confirm_check_stopped before Highbay can use the Tester copy again.")
+	Description("Highbay could not confirm that the commands of this test report's check, or of the preparation of the required tests, ended. The owner checks the host that ran them, then confirms with confirm_check_stopped before Highbay can use the Tester copy again.")
 	Attribute("op_id", String, "The operation ID for confirm_check_stopped and for finding the server trace.", func() {
 		Pattern("^[0-9a-f]{32}$")
 	})
-	Attribute("build_number", Int, "The numbered Build whose Tester report was being checked.", func() { Minimum(1) })
-	Attribute("report_number", Int, "The Tester's report that started the check.", func() { Minimum(1) })
-	Attribute("started_at", String, "When Highbay admitted the check, before starting its commands.", func() { Format(FormatDateTime) })
-	Required("op_id", "build_number", "report_number", "started_at")
+	Attribute("build_number", Int, "The numbered Build whose Tester report was being checked or whose tests were being prepared.", func() { Minimum(1) })
+	Attribute("report_number", Int, "The Tester's report that started the check, or 0 when the operation was preparing the required tests before the first report.", func() { Minimum(0) })
+	Attribute("started_at", String, "When Highbay admitted the operation, before starting its commands. A program that started earlier is not one of its commands.", func() { Format(FormatDateTime) })
+	Attribute("confirmation", String, "What confirming does now, derived on every read. fresh_report: the Tester can submit a fresh report. prepare_tests: Highbay gives the Tester its assignment again and prepares the required tests on this build. resume_first: the build is paused, and confirm_check_stopped refuses until the owner resumes it. release_copy: the operation belongs to an earlier target, attempt or build; confirming only releases the Tester copy.", func() {
+		Enum("fresh_report", "prepare_tests", "resume_first", "release_copy")
+	})
+	Required("op_id", "build_number", "report_number", "started_at", "confirmation")
 })
 
 // BuilderCopyAssignment identifies the service of a held Builder copy.

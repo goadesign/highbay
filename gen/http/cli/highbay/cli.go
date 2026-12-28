@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -545,6 +545,10 @@ func ParseEndpoint(
 		highbayRunChecksAgainFlags        = flag.NewFlagSet("run-checks-again", flag.ExitOnError)
 		highbayRunChecksAgainTargetIDFlag = new(cliStringFlag)
 
+		highbayPrepareTestsAgainFlags        = flag.NewFlagSet("prepare-tests-again", flag.ExitOnError)
+		highbayPrepareTestsAgainBodyFlag     = new(cliStringFlag)
+		highbayPrepareTestsAgainTargetIDFlag = new(cliStringFlag)
+
 		highbayProposeServiceStartupFlags        = flag.NewFlagSet("propose-service-startup", flag.ExitOnError)
 		highbayProposeServiceStartupBodyFlag     = new(cliStringFlag)
 		highbayProposeServiceStartupTargetIDFlag = new(cliStringFlag)
@@ -843,6 +847,8 @@ func ParseEndpoint(
 	highbayVerifyBuildTargetFlags.Var(highbayVerifyBuildTargetTargetIDFlag, "target-id", "Current assembled target the owner chose to verify again.")
 	highbayListTargetVerificationsFlags.Var(highbayListTargetVerificationsTargetIDFlag, "target-id", "A current or historical target belonging to the numbered build to review.")
 	highbayRunChecksAgainFlags.Var(highbayRunChecksAgainTargetIDFlag, "target-id", "Earlier merged target the owner chose to check again.")
+	highbayPrepareTestsAgainFlags.Var(highbayPrepareTestsAgainBodyFlag, "body", "")
+	highbayPrepareTestsAgainFlags.Var(highbayPrepareTestsAgainTargetIDFlag, "target-id", "The build target whose test preparation failed, from prepare_again.")
 	highbayProposeServiceStartupFlags.Var(highbayProposeServiceStartupBodyFlag, "body", "")
 	highbayProposeServiceStartupFlags.Var(highbayProposeServiceStartupTargetIDFlag, "target-id", "Target in the startup assignment this proposal answers.")
 	highbayApproveServiceStartupFlags.Var(highbayApproveServiceStartupBodyFlag, "body", "")
@@ -1045,6 +1051,7 @@ func ParseEndpoint(
 	highbayVerifyBuildTargetFlags.Usage = highbayVerifyBuildTargetUsage
 	highbayListTargetVerificationsFlags.Usage = highbayListTargetVerificationsUsage
 	highbayRunChecksAgainFlags.Usage = highbayRunChecksAgainUsage
+	highbayPrepareTestsAgainFlags.Usage = highbayPrepareTestsAgainUsage
 	highbayProposeServiceStartupFlags.Usage = highbayProposeServiceStartupUsage
 	highbayApproveServiceStartupFlags.Usage = highbayApproveServiceStartupUsage
 	highbayReviewVerificationFlags.Usage = highbayReviewVerificationUsage
@@ -1535,6 +1542,9 @@ func ParseEndpoint(
 
 			case "run-checks-again":
 				epf = highbayRunChecksAgainFlags
+
+			case "prepare-tests-again":
+				epf = highbayPrepareTestsAgainFlags
 
 			case "propose-service-startup":
 				epf = highbayProposeServiceStartupFlags
@@ -2040,6 +2050,9 @@ func ParseEndpoint(
 			case "run-checks-again":
 				endpoint = c.RunChecksAgain()
 				data, err = highbayc.BuildRunChecksAgainPayload(highbayRunChecksAgainTargetIDFlag.value)
+			case "prepare-tests-again":
+				endpoint = c.PrepareTestsAgain()
+				data, err = highbayc.BuildPrepareTestsAgainPayload(highbayPrepareTestsAgainBodyFlag.value, highbayPrepareTestsAgainTargetIDFlag.value)
 			case "propose-service-startup":
 				endpoint = c.ProposeServiceStartup()
 				data, err = highbayc.BuildProposeServiceStartupPayload(highbayProposeServiceStartupBodyFlag.value, highbayProposeServiceStartupTargetIDFlag.value)
@@ -2394,7 +2407,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server runs the committed module’s Go tests and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.`)
 	fmt.Fprintln(os.Stderr, `    rerun-baseline-check: Rerun the project owner's displayed baseline against the same committed Go module: a test failure, or a cleanup_pending or cleanup_unverified check whose verdict Highbay cannot use yet. An accepted action starts a new server-owned operation. A rerun of a test failure keeps the previous check's output and source; a rerun of a cleanup_pending or cleanup_unverified check replaces it and keeps the earlier previous baseline. Read get_workspace for progress and the new result.`)
 	fmt.Fprintln(os.Stderr, `    retry-check-cleanup: Retry removing the temporary files of the project owner's displayed cleanup_pending baseline, whose commands already ended. When Highbay confirms the removal, the check's verdict becomes its state and requests waiting for it continue. Read get_workspace for the next action.`)
-	fmt.Fprintln(os.Stderr, `    confirm-check-stopped: Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. The Tester can submit a fresh report after Highbay releases its working copy. Read get_workspace for the next action.`)
+	fmt.Fprintln(os.Stderr, `    confirm-check-stopped: Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. After a Tester report check, the Tester can submit a fresh report once Highbay releases its working copy. After a preparation of the required tests on the current target and attempt, Highbay gives the Tester its assignment again, and its next read prepares the tests; while that build is paused the confirmation is refused. A preparation for an earlier target, attempt or build only releases the copy. tester_check_recovery.confirmation says which applies. Read get_workspace for the next action.`)
 	fmt.Fprintln(os.Stderr, `    stop-repository-check: Stop the repository check Discover shows as running: the design dependency check or the baseline check, named by its operation ID. Highbay saves that the owner stopped the check on its commit, then ends its commands; every saved request stays saved. Neither a restart nor a saved request starts that check again: only retry_repository_check does. Read get_workspace for the stopping and stopped states.`)
 	fmt.Fprintln(os.Stderr, `    retry-repository-check: Start again the check the owner stopped on the checked-out commit, named by the stopped check's operation ID: the design dependency check or the baseline check. Highbay starts a new check with a new operation ID under the same conditions as the first one; requests saved on the commit then take their turn. Read get_workspace for progress.`)
 	fmt.Fprintln(os.Stderr, `    get-baseline-test-failures: Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.`)
@@ -2468,6 +2481,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    verify-build-target: Start a new verification of the exact current assembled target selected by the owner. Highbay chooses the candidate and accepted tests, records the run, and continues it if the browser disconnects.`)
 	fmt.Fprintln(os.Stderr, `    list-target-verifications: List the selected numbered build's verification runs by exact target, including historical runs after a target changes or a build ends.`)
 	fmt.Fprintln(os.Stderr, `    run-checks-again: Start a checks-only build for the exact merged target whose agreements changed no service. Highbay reads the current checked-out project commit and keeps the earlier merge in the project record.`)
+	fmt.Fprintln(os.Stderr, `    prepare-tests-again: Prepare the required tests again on the same build after Highbay could not prepare them. The owner sends the target_id and attempt that get_build shows in tests.preparation.next when its action is prepare_again. Highbay gives the test writer its assignment again as the next attempt, unread, and the test writer's next get_test_writer_assignment prepares the tests. The build, its branches and the Builder's work stay as they are.`)
 	fmt.Fprintln(os.Stderr, `    propose-service-startup: The assigned Tester submits how to start the Build's project-owned services. Highbay checks the exact service keys and resolves the cited files from the target's committed source. A successful submission waits for the project owner's approval.`)
 	fmt.Fprintln(os.Stderr, `    approve-service-startup: The project owner approves the proposal open in Build. Highbay records that version as the project's current setup when both the target and proposal still match.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its builder-safe result, the Story and required-test mapping when known, the independent reviews of the exact Agreements checked, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
@@ -3537,7 +3551,7 @@ func highbayConfirmCheckStoppedUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. The Tester can submit a fresh report after Highbay releases its working copy. Read get_workspace for the next action.`)
+	fmt.Fprintln(os.Stderr, `Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. After a Tester report check, the Tester can submit a fresh report once Highbay releases its working copy. After a preparation of the required tests on the current target and attempt, Highbay gives the Tester its assignment again, and its next read prepares the tests; while that build is paused the confirmation is refused. A preparation for an earlier target, attempt or build only releases the copy. tester_check_recovery.confirmation says which applies. Read get_workspace for the next action.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID of the unconfirmed repository check or Tester check in get_workspace.`)
@@ -4953,6 +4967,26 @@ func highbayRunChecksAgainUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay run-checks-again --target-id \"32762535a2c258c32a560f1eb3ad1139\"")
+}
+
+func highbayPrepareTestsAgainUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay prepare-tests-again", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -target-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Prepare the required tests again on the same build after Highbay could not prepare them. The owner sends the target_id and attempt that get_build shows in tests.preparation.next when its action is prepare_again. Highbay gives the test writer its assignment again as the next attempt, unread, and the test writer's next get_test_writer_assignment prepares the tests. The build, its branches and the Builder's work stay as they are.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -target-id STRING: The build target whose test preparation failed, from prepare_again.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay prepare-tests-again --body '{\n      \"attempt\": 4561043629270218054\n   }' --target-id \"a743dd27f78f600624a5e954edfbfa04\"")
 }
 
 func highbayProposeServiceStartupUsage() {

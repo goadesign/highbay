@@ -5842,6 +5842,27 @@ func ValidateDependencyCheckTransport(body *DependencyCheckTransport) (err error
 	return
 }
 
+// ValidateDependencyDownloadCheckTransport runs the validations defined on DependencyDownloadCheckTransport.
+func ValidateDependencyDownloadCheckTransport(body *DependencyDownloadCheckTransport) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Command == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("command", "body"))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	if body.Command != nil {
+		if utf8.RuneCountInString(*body.Command) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command", *body.Command, utf8.RuneCountInString(*body.Command), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateDependencyFloorBlockTransport runs the validations defined on DependencyFloorBlockTransport.
 func ValidateDependencyFloorBlockTransport(body *DependencyFloorBlockTransport) (err error) {
 	if body.Modules == nil {
@@ -9887,6 +9908,17 @@ func ValidateStartupValueTransport(body StartupValueTransport) (err error) {
 	return
 }
 
+// ValidateStoppedCommandsConfirmationTransport runs the validations defined on StoppedCommandsConfirmationTransport.
+func ValidateStoppedCommandsConfirmationTransport(body *StoppedCommandsConfirmationTransport) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
 // ValidateStoryActorTransport runs the validations defined on StoryActorTransport.
 func ValidateStoryActorTransport(body *StoryActorTransport) (err error) {
 	if body.Key == nil {
@@ -10194,6 +10226,84 @@ func ValidateTestPackageFailureTransport(body *TestPackageFailureTransport) (err
 	return
 }
 
+// ValidateTestPreparationRecoveryTransport runs the validations defined on TestPreparationRecoveryTransport.
+func ValidateTestPreparationRecoveryTransport(body *TestPreparationRecoveryTransport) (err error) {
+	if body.Repair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", "body"))
+	}
+	if body.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if body.Repair != nil {
+
+		if err2 := body.Repair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Repair.Kind()) {
+			case "dependency_download":
+				actual, _ := body.Repair.AsDependencyDownload()
+				if actual != nil {
+					if err2 := ValidateDependencyDownloadCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy":
+				actual, _ := body.Repair.AsWorkingCopy()
+				if actual != nil {
+					if err2 := ValidateWritableTestModuleRepairTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Next != nil {
+
+		if err2 := body.Next.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Next.Kind()) {
+			case "prepare_again":
+				actual, _ := body.Next.AsPrepareAgain()
+				if actual != nil {
+					if err2 := ValidateTestPreparationRetryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "confirm_stopped":
+				actual, _ := body.Next.AsConfirmStopped()
+				if actual != nil {
+					if err2 := ValidateStoppedCommandsConfirmationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateTestPreparationRetryTransport runs the validations defined on TestPreparationRetryTransport.
+func ValidateTestPreparationRetryTransport(body *TestPreparationRetryTransport) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Attempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempt", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if body.Attempt != nil {
+		if *body.Attempt < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attempt", *body.Attempt, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateTestRepairProgressTransport runs the validations defined on TestRepairProgressTransport.
 func ValidateTestRepairProgressTransport(body *TestRepairProgressTransport) (err error) {
 	if body.State == nil {
@@ -10380,8 +10490,8 @@ func ValidateTestWriterCouldNotRunTransport(body *TestWriterCouldNotRunTransport
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
 	if body.Report != nil {
-		if *body.Report < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 1, true))
+		if *body.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
 		}
 	}
 	if body.Reason != nil {
@@ -10628,6 +10738,11 @@ func ValidateTestsCouldNotRunTransport(body *TestsCouldNotRunTransport) (err err
 	}
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
+	}
+	if body.Preparation != nil {
+		if err2 := ValidateTestPreparationRecoveryTransport(body.Preparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -11592,6 +11707,19 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 func ValidateWorkspaceNextActionTransport(body WorkspaceNextActionTransport) (err error) {
 	if !(string(body) == "write_request" || string(body) == "resolve_findings" || string(body) == "run_baseline" || string(body) == "wait_for_baseline" || string(body) == "fix_tests" || string(body) == "prepare_dependency_update" || string(body) == "check_design_dependencies" || string(body) == "checking_design_dependencies" || string(body) == "retry_design_dependencies" || string(body) == "restart_check" || string(body) == "confirm_check_stopped" || string(body) == "wait_for_repository_check" || string(body) == "retry_check_cleanup" || string(body) == "rerun_baseline" || string(body) == "prepare_service_imports" || string(body) == "checking_service_imports" || string(body) == "retry_service_imports" || string(body) == "review_service_imports" || string(body) == "send_request") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	}
+	return
+}
+
+// ValidateWritableTestModuleRepairTransport runs the validations defined on WritableTestModuleRepairTransport.
+func ValidateWritableTestModuleRepairTransport(body *WritableTestModuleRepairTransport) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
 	}
 	return
 }

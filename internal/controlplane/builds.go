@@ -396,10 +396,11 @@ func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 	case saved.verdictState() == testsCouldNotRun:
 		next := held.tester.next(held.file)
 		tests = genhighbay.NewWrittenTestProgressCouldNotRun(&genhighbay.TestsCouldNotRun{
-			Reason:    saved.Reason,
-			Step:      next.step,
-			NextActor: next.actor,
-			CheckedAt: verdictTime(saved.CheckedAt),
+			Reason:      saved.Reason,
+			Step:        next.step,
+			NextActor:   next.actor,
+			CheckedAt:   verdictTime(saved.CheckedAt),
+			Preparation: next.preparation,
 		})
 	}
 	return &genhighbay.TestWriterProgress{Tests: tests, Read: saved.Read, Report: held.file.ReportNumber}

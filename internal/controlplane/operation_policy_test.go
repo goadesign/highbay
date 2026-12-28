@@ -416,6 +416,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"defer_proposal":     {CallerUser},
 		"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
 		"restore_set_aside_change": {CallerUser}, "run_checks_again": {CallerUser},
+		"prepare_tests_again":            {CallerUser},
 		"get_builder_assignment":         {CallerBuilder},
 		"get_test_writer_assignment":     {CallerTestWriter},
 		"report_tests_finished":          {CallerTestWriter},

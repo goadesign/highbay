@@ -150,8 +150,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 		}
 		return &testWriterAssignmentRead{work: outcome}, nil
 	}
-	if err := c.requireTesterCopyAvailable(); err != nil {
-		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errTesterCheckHeld), "check tester copy ownership")
+	if reason := c.readTesterCheck(accepted, ownedState.TesterCheck).copyWaitReason(); reason != "" {
+		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(reason)), "check tester copy ownership")
 	}
 	if err := c.requireWorkingCopyAvailable(testerCopySlot); err != nil {
 		return nil, recordBuildError(span, err, "check Tester copy update")
@@ -296,6 +296,22 @@ func (c *ControlPlane) readTestWriterAssignment(
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		// The saved operation owns the Tester copy from before the first
+		// command, so a crash or an unconfirmed stop leaves it for the
+		// owner to confirm, and its confirmation prepares again. Its lock
+		// is released before the outcome is saved, so the outcome says the
+		// preparation ended; a confirmation in between gives the next
+		// attempt, which saveBuildPreparation never overwrites.
+		op, lock, err := c.startTesterPreparation(work, held.file)
+		if err != nil {
+			return nil, recordBuildError(span, err, "save test preparation")
+		}
+		if op == nil {
+			return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+				"Highbay changed your test work; call get_test_writer_assignment again.",
+			)), "save test preparation")
+		}
+		span.SetAttributes(attribute.String("highbay.check.op_id", op.ID))
 		command, workspace, prepErr := c.buildSuiteCommand(work, held.file.testsBaseCommit())
 		var copy buildCopy
 		if prepErr == nil {
@@ -315,8 +331,18 @@ func (c *ControlPlane) readTestWriterAssignment(
 			span.RecordError(prepErr)
 			span.SetStatus(codes.Error, "prepare required tests")
 		}
+		var cleanupErr error
+		if !goCommandsMayRun(prepErr) {
+			cleanupErr = c.cards.clearTesterCheckEvidence(lock)
+		}
+		if err := releaseCheckLock(lock); err != nil {
+			span.RecordError(err)
+		}
+		if cleanupErr != nil {
+			return nil, recordBuildError(span, cleanupErr, "clear test preparation evidence")
+		}
 		var saveErr error
-		held, outcome, saveErr = c.saveBuildPreparation(work, held.file, prepErr)
+		held, outcome, saveErr = c.saveBuildPreparation(work, held.file, prepErr, op)
 		if refused := (*goa.ServiceError)(nil); errors.As(saveErr, &refused) && !refused.Fault {
 			return nil, saveErr
 		}

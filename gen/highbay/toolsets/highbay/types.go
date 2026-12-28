@@ -2822,6 +2822,13 @@ type (
 		// the state is failed.
 		Message *string
 	}
+	// DependencyDownloadCheck is a nested type used by the generated JSON contract.
+	DependencyDownloadCheck = struct {
+		// The test module's folder, relative to the project folder, for example eval.
+		Folder string
+		// The optional local diagnostic to run in folder. It holds no setting values.
+		Command string
+	}
 	// DependencyFloorBlock is a nested type used by the generated JSON contract.
 	DependencyFloorBlock = struct {
 		// Incompatible dependencies and their update targets, in the compiler's check
@@ -3215,6 +3222,9 @@ type (
 		// Go module read by the earlier check.
 		ModulePath string
 	}
+	// EarlierVersionFailure is a nested type used by the generated JSON contract.
+	EarlierVersionFailure = struct {
+	}
 	// EarlyAgreementReview is a nested type used by the generated JSON contract.
 	EarlyAgreementReview = struct {
 		// Exact proposal revision the person accepted before its review finished.
@@ -3414,6 +3424,9 @@ type (
 	// NewService is a nested type used by the generated JSON contract.
 	NewService = struct {
 	}
+	// NoRepairNeeded is a nested type used by the generated JSON contract.
+	NoRepairNeeded = struct {
+	}
 	// NoRepositoryFindingFiles is a nested type used by the generated JSON contract.
 	NoRepositoryFindingFiles = struct {
 	}
@@ -3454,6 +3467,9 @@ type (
 		// First directory in path order, relative to the Go module. A dot denotes the
 		// module root.
 		ExampleDir string
+	}
+	// PausedBuildResume is a nested type used by the generated JSON contract.
+	PausedBuildResume = struct {
 	}
 	// PendingBriefCorrection is a nested type used by the generated JSON contract.
 	PendingBriefCorrection = struct {
@@ -4431,6 +4447,11 @@ type (
 	StartupValueSourceLiteral = string
 	// StartupValueSourceProjectFile is a nested type used by the generated JSON contract.
 	StartupValueSourceProjectFile = string
+	// StoppedCommandsConfirmation is a nested type used by the generated JSON contract.
+	StoppedCommandsConfirmation = struct {
+		// The operation ID for confirm_check_stopped.
+		OpID string
+	}
 	// StoryActor is a nested type used by the generated JSON contract.
 	StoryActor = struct {
 		// Story-scoped actor key.
@@ -4567,6 +4588,29 @@ type (
 		// Failing test names. Empty when Go reports only a package failure.
 		FailedTests []string
 	}
+	// TestPreparationRecovery is a nested type used by the generated JSON contract.
+	TestPreparationRecovery = struct {
+		// What the project needs before the tests are prepared again: none;
+		// dependency_download when Go could not download the test module's
+		// dependencies where Highbay runs; or working_copy when the test module in the
+		// Tester's working copy could not be written. step says the same in words.
+		Repair TestPreparationRepair
+		// The owner's next action: prepare_again with prepare_tests_again;
+		// resume_first when the build is paused, before the tests can be prepared
+		// again or an earlier preparation's stop can be confirmed; confirm_stopped
+		// with confirm_check_stopped when the commands of an earlier preparation may
+		// still run; or earlier_version when an earlier Highbay version saved this
+		// failure, so the tests cannot be prepared again on this build.
+		Next TestPreparationNext
+	}
+	// TestPreparationRetry is a nested type used by the generated JSON contract.
+	TestPreparationRetry = struct {
+		// The build target whose test preparation failed.
+		TargetID BuildTargetID
+		// The failed preparation's attempt on this target: 0 for the first
+		// preparation, one more each time the owner prepares the tests again.
+		Attempt int
+	}
 	// TestRepairProgress is a nested type used by the generated JSON contract.
 	TestRepairProgress = struct {
 		// Progress of this worker's repair.
@@ -4658,7 +4702,8 @@ type (
 		ChangeID string
 		// Change Card revision the tests are for.
 		RequestRevision string
-		// Number of the report whose check could not run.
+		// Number of the report whose check could not run, or 0 when Highbay could not
+		// prepare the required tests before your first report.
 		Report int
 		// Why the check could not run.
 		Reason string
@@ -4751,19 +4796,23 @@ type (
 	}
 	// TestsCouldNotRun is a nested type used by the generated JSON contract.
 	TestsCouldNotRun = struct {
-		// Why the check could not run.
+		// Why Highbay could not prepare or check the tests.
 		Reason string
-		// The next step so the check can run. It names who takes it, or addresses the
-		// user directly.
+		// The next step so the tests can be prepared or checked. It names who takes
+		// it, or addresses the user directly.
 		Step string
-		// Who takes step, derived from the check's current state on every read. user:
-		// the user acts, for example confirming in the paused check notice, fixing the
-		// project or building again. highbay: Highbay still holds the earlier check's
-		// files and finishes it. test_writer: Highbay gave the test writer its
-		// assignment again, and its next report is checked.
+		// Who takes step, derived from the current state on every read. user: the user
+		// acts, for example fixing the project, preparing the tests again, resuming
+		// the build or confirming in the paused check notice. highbay: Highbay still
+		// holds the earlier check's files and finishes it. test_writer: Highbay gave
+		// the test writer its assignment again, and its next report is checked.
 		NextActor string
-		// When Highbay's check stopped.
+		// When Highbay stopped preparing or checking the tests.
 		CheckedAt string
+		// Present exactly when Highbay could not prepare the required tests before the
+		// test writer's first report; absent when Highbay could not check a report.
+		// Highbay derives it together with step and next_actor.
+		Preparation *TestPreparationRecovery
 	}
 	// TestsNeedChanges is a nested type used by the generated JSON contract.
 	TestsNeedChanges = struct {
@@ -5179,4 +5228,10 @@ type (
 	}
 	// WorkspaceNextAction is a nested type used by the generated JSON contract.
 	WorkspaceNextAction = string
+	// WritableTestModuleRepair is a nested type used by the generated JSON contract.
+	WritableTestModuleRepair = struct {
+		// The Tester's working copy, relative to the project folder, for example
+		// .highbay-tests.
+		Folder string
+	}
 )

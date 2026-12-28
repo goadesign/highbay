@@ -655,8 +655,8 @@ from what it can compare. A download reads only the module's `go.mod` and
 that explains the failure. When the author changed them, Highbay downloads the
 base's own lists, read from the base commit: if those fail too,
 downloading does not work where Highbay runs. Both cases make the check
-`could_not_run`, with a step that has the user run the download where its
-output can be read. When the base's lists download and the author's do not,
+`could_not_run`, with a step that names the settings to check on the machine
+running Highbay. When the base's lists download and the author's do not,
 the failure is the author's finding. The author cannot hide a defect of its
 own lists behind this comparison, because the base's lists come from the
 base commit, read through the project's repository, not from the copy. A

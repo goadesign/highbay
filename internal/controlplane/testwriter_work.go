@@ -50,6 +50,11 @@ type testerCycleSnapshot struct {
 	// target is the published target the current build's cycle answers to,
 	// so a read prepared for one target is never recorded for the next.
 	target testerTarget
+	// attempt is the assignment's attempt on target
+	// (testWriterAssignment.Attempt). An assignment given again after a
+	// failed preparation is a new generation, so Highbay wakes the Tester,
+	// and a read that served the earlier attempt is never recorded for it.
+	attempt int
 }
 
 // inFlightUnread reports whether the cycle had a report in flight that this
@@ -137,9 +142,9 @@ func (s testWriterWorkSnapshot) needsDelivery() bool {
 // and never leaves the server.
 func (s testWriterWorkSnapshot) fingerprint() string {
 	c := s.cycle
-	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s|%s|%s|%s", s.kind, c.state, c.changeID, c.revision,
+	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s|%s|%s|%s|%d", s.kind, c.state, c.changeID, c.revision,
 		c.startedAt.UnixNano(), c.report, c.read, c.outcomeRead, c.checkedAt.UnixNano(), c.finishedIndex,
-		s.replacementChangeID, s.replacementRevision, s.waitingReason, c.copyResumeID, c.target.id, c.target.base)
+		s.replacementChangeID, s.replacementRevision, s.waitingReason, c.copyResumeID, c.target.id, c.target.base, c.attempt)
 }
 
 // waiting reports whether serving this outcome may wait for news: no work
@@ -183,7 +188,8 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings:
 		if s.cycle.copyResumeID != "" {
 			return AssignmentGeneration{
-				Role: "test_writer", Generation: "copy-review-" + s.cycle.copyResumeID, Delivery: AssignmentUnreadWork,
+				Role: "test_writer", Generation: fmt.Sprintf("copy-review-%s-%d", s.cycle.copyResumeID, s.cycle.attempt),
+				Delivery: AssignmentUnreadWork,
 			}, nil
 		}
 		delivery = AssignmentUnreadWork
@@ -202,9 +208,10 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 		Started, Checked                       time.Time
 		Report                                 int
 		ReplacementChange, ReplacementRevision string
+		Attempt                                int
 	}{
 		s.kind, cycle.changeID, cycle.revision, cycle.startedAt, cycle.checkedAt, cycle.report,
-		s.replacementChangeID, s.replacementRevision,
+		s.replacementChangeID, s.replacementRevision, cycle.attempt,
 	})
 	if err != nil {
 		return AssignmentGeneration{}, err
@@ -230,7 +237,7 @@ func cycleFromBuild(saved buildFile, tester testerCheckReading) testerCycleSnaps
 		outcomeRead: saved.TestWriter.OutcomeRead,
 		checkedAt:   saved.TestWriter.CheckedAt, commit: saved.TestWriter.Commit,
 		reason: saved.TestWriter.Reason, step: step, finishedIndex: -1,
-		copyResumeID: copyResumeID, target: saved.testerTarget(),
+		copyResumeID: copyResumeID, target: saved.testerTarget(), attempt: saved.TestWriter.Attempt,
 	}
 }
 

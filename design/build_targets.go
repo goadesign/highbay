@@ -771,4 +771,21 @@ func buildTargetMethods() {
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
+
+	Method("prepare_tests_again", func() {
+		Description("Prepare the required tests again on the same build after Highbay could not prepare them. The owner sends the target_id and attempt that get_build shows in tests.preparation.next when its action is prepare_again. Highbay gives the test writer its assignment again as the next attempt, unread, and the test writer's next get_test_writer_assignment prepares the tests. The build, its branches and the Builder's work stay as they are.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "The build target whose test preparation failed, from prepare_again.")
+			Attribute("attempt", Int, "The failed preparation's attempt, from prepare_again.", func() { Minimum(0) })
+			Required("target_id", "attempt")
+		})
+		Error("conflict", ErrorResult, "Nothing changed. Either the failure is no longer the build's current one, because its target or attempt changed or the tests are already being prepared again, or it cannot be prepared again now, because the build is paused, an earlier preparation's commands wait for the owner's confirmation, or an earlier Highbay version saved it. In the second case the message gives the build's current step.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/tests/prepare-again")
+			Response(StatusNoContent)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
 }

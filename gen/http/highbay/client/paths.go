@@ -659,6 +659,11 @@ func RunChecksAgainHighbayPath(targetID string) string {
 	return fmt.Sprintf("/build/target/%v/check-again", targetID)
 }
 
+// PrepareTestsAgainHighbayPath returns the URL path to the highbay service prepare_tests_again HTTP endpoint.
+func PrepareTestsAgainHighbayPath(targetID string) string {
+	return fmt.Sprintf("/build/target/%v/tests/prepare-again", targetID)
+}
+
 // ProposeServiceStartupHighbayPath returns the URL path to the highbay service propose_service_startup HTTP endpoint.
 func ProposeServiceStartupHighbayPath(targetID string) string {
 	return fmt.Sprintf("/build/target/%v/service-startup/propose", targetID)

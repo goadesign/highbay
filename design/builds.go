@@ -55,22 +55,97 @@ var TestsAccepted = Type("TestsAccepted", func() {
 	Required("commit", "checked_at", "not_judged")
 })
 
-// TestsCouldNotRun is the test writer's state when Highbay's check could not run.
+// TestsCouldNotRun is the test writer's state when Highbay could not prepare
+// the required tests or could not check a report.
 var TestsCouldNotRun = Type("TestsCouldNotRun", func() {
-	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next.")
-	Attribute("reason", String, "Why the check could not run.", func() {
+	Description("Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation is present for a preparation failure and carries the repair and action that step describes.")
+	Attribute("reason", String, "Why Highbay could not prepare or check the tests.", func() {
 		MinLength(1)
 		MaxLength(1024)
 	})
-	Attribute("step", String, "The next step so the check can run. It names who takes it, or addresses the user directly.", func() {
+	Attribute("step", String, "The next step so the tests can be prepared or checked. It names who takes it, or addresses the user directly.", func() {
 		MinLength(1)
 		MaxLength(512)
 	})
-	Attribute("next_actor", String, "Who takes step, derived from the check's current state on every read. user: the user acts, for example confirming in the paused check notice, fixing the project or building again. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.", func() {
+	Attribute("next_actor", String, "Who takes step, derived from the current state on every read. user: the user acts, for example fixing the project, preparing the tests again, resuming the build or confirming in the paused check notice. highbay: Highbay still holds the earlier check's files and finishes it. test_writer: Highbay gave the test writer its assignment again, and its next report is checked.", func() {
 		Enum("user", "highbay", "test_writer")
 	})
-	Attribute("checked_at", String, "When Highbay's check stopped.", func() { Format(FormatDateTime) })
+	Attribute("checked_at", String, "When Highbay stopped preparing or checking the tests.", func() { Format(FormatDateTime) })
+	Attribute("preparation", TestPreparationRecovery, "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.")
 	Required("reason", "step", "next_actor", "checked_at")
+})
+
+// TestPreparationRecovery is how the owner gets the required tests prepared
+// again on the same build.
+var TestPreparationRecovery = Type("TestPreparationRecovery", func() {
+	Description("How the owner gets the required tests prepared again on this build, derived on every read from the saved failure, the build's pause, and an earlier preparation whose commands may still run. The build, its branches and the Builder's work stay as they are.")
+	OneOf("repair", "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.", func() {
+		TypeName("TestPreparationRepair")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("none", NoRepairNeeded)
+		Attribute("dependency_download", DependencyDownloadCheck)
+		Attribute("working_copy", WritableTestModuleRepair)
+	})
+	OneOf("next", "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.", func() {
+		TypeName("TestPreparationNext")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "action")
+		Attribute("prepare_again", TestPreparationRetry)
+		Attribute("resume_first", PausedBuildResume)
+		Attribute("confirm_stopped", StoppedCommandsConfirmation)
+		Attribute("earlier_version", EarlierVersionFailure)
+	})
+	Required("repair", "next")
+})
+
+// NoRepairNeeded is a preparation failure the project need not fix first.
+var NoRepairNeeded = Type("NoRepairNeeded", func() {
+	Description("Nothing in the project needs fixing before the tests are prepared again.")
+})
+
+// DependencyDownloadCheck is a failed download of the test module's
+// dependencies, with an optional local diagnostic.
+var DependencyDownloadCheck = Type("DependencyDownloadCheck", func() {
+	Description("Go could not download the test module's dependencies on the machine running Highbay. step says which settings to check there. command, run in folder, is an optional local diagnostic that shows Go's error: it runs with the caller's own environment, so a download that works there does not prove Highbay's works, and Go can rewrite that folder's go.mod to fix inconsistencies.")
+	Attribute("folder", String, "The test module's folder, relative to the project folder, for example eval.", func() { MinLength(1) })
+	Attribute("command", String, "The optional local diagnostic to run in folder. It holds no setting values.", func() { MinLength(1) })
+	Required("folder", "command")
+})
+
+// WritableTestModuleRepair is a test module Highbay could not write.
+var WritableTestModuleRepair = Type("WritableTestModuleRepair", func() {
+	Description("Highbay could not write the test module in the Tester's working copy, in folder. The folder must be writable and the disk must have free space.")
+	Attribute("folder", String, "The Tester's working copy, relative to the project folder, for example .highbay-tests.", func() { MinLength(1) })
+	Required("folder")
+})
+
+// TestPreparationRetry identifies the failed preparation prepare_tests_again
+// retries.
+var TestPreparationRetry = Type("TestPreparationRetry", func() {
+	Description("The owner can prepare the tests again on this build with prepare_tests_again, sending target_id and attempt.")
+	Attribute("target_id", BuildTargetID, "The build target whose test preparation failed.")
+	Attribute("attempt", Int, "The failed preparation's attempt on this target: 0 for the first preparation, one more each time the owner prepares the tests again.", func() { Minimum(0) })
+	Required("target_id", "attempt")
+})
+
+// PausedBuildResume is a paused build the owner resumes first.
+var PausedBuildResume = Type("PausedBuildResume", func() {
+	Description("The build is paused. After Resume build, the owner can prepare the tests again, or confirm that an earlier preparation's commands ended.")
+})
+
+// StoppedCommandsConfirmation names the earlier preparation the owner
+// confirms stopped.
+var StoppedCommandsConfirmation = Type("StoppedCommandsConfirmation", func() {
+	Description("Highbay could not confirm that the commands of an earlier preparation ended. The owner checks them and confirms with confirm_check_stopped; Highbay then gives the test writer its assignment again, and its next read prepares the tests. WorkspaceOverview.tester_check_recovery shows the same operation.")
+	Attribute("op_id", String, "The operation ID for confirm_check_stopped.", func() { Pattern("^[0-9a-f]{32}$") })
+	Required("op_id")
+})
+
+// EarlierVersionFailure is a preparation failure an earlier Highbay version
+// saved.
+var EarlierVersionFailure = Type("EarlierVersionFailure", func() {
+	Description("A Highbay version before v0.5.0 saved this failure. It stays readable with its reason, but this version cannot prepare the tests again on this build.")
 })
 
 // TestsNotYetAccepted is the builder's view of a build with no accepted tests.
@@ -404,10 +479,10 @@ var TestWriterAccepted = Type("TestWriterAccepted", func() {
 
 // TestWriterCouldNotRun is a verdict the test writer cannot act on.
 var TestWriterCouldNotRun = Type("TestWriterCouldNotRun", func() {
-	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix. step says what happens next. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.")
+	Description("Highbay could not prepare the required tests before your first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.")
 	Attribute("change_id", String, "Change Card the tests are for.")
 	Attribute("request_revision", String, "Change Card revision the tests are for.")
-	Attribute("report", Int, "Number of the report whose check could not run.", func() { Minimum(1) })
+	Attribute("report", Int, "Number of the report whose check could not run, or 0 when Highbay could not prepare the required tests before your first report.", func() { Minimum(0) })
 	Attribute("reason", String, "Why the check could not run.", func() {
 		MinLength(1)
 		MaxLength(1024)
@@ -568,7 +643,7 @@ func buildMethods() {
 		Result(TestWriterAssignmentOutcome)
 		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
-		Error("working_copy_busy", ErrorResult, "Highbay is checking the tests in your working folder, or a new build started while your copy moved; call get_test_writer_assignment again.")
+		Error("working_copy_busy", ErrorResult, "Highbay is checking or preparing the tests in your working folder, the project owner still has to confirm that an earlier test check or preparation stopped, or a new build started while your copy moved. The message names the step; call get_test_writer_assignment again.")
 		Tool("get_test_writer_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: assigned (your assignment in full: working folder on the build's branch, design and Story as agreed, confirmed answers, examples, preserved behaviors, required tests with candidate coverage IDs), reported (Highbay is checking your latest report), findings (your assignment in full with the problems to fix), accepted, could_not_run, dropped, replaced (read again for the replacement build's assignment), waiting (the build is paused or its target is still in setup), or no_work. next_actions names the calls due from the result. It is empty for reported, could_not_run, dropped, waiting, and no_work. A recovery read waits briefly while there is no new outcome. Your tests must hold the service to every answer, example and preserved behavior in the assignment, not only to the Story's flows. Write tests only inside eval/ in working_folder. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; leave that file as it is, and after changing the module's design report again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Check with GOWORK=off go build ./... in eval/, then call report_tests_finished with the assignment's change_id, request_revision and coverage_statements choosing candidate IDs from required_tests[].question_ids and example_ids. Never build or start the application's service commands in this copy; stay on its branch and do not commit: Highbay commits what it accepts.")
 		HTTP(func() {
 			GET("/assignments/test-writer")

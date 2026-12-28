@@ -105360,6 +105360,10 @@ return { path: "/build/set-aside/restore", body: JSON.stringify(request) };
 function encodeRunChecksAgain(request) {
 return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/check-again", body: void 0 };
 }
+function encodePrepareTestsAgain(request) {
+let { target_id: _target_id, ...payload } = request;
+return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/tests/prepare-again", body: JSON.stringify(payload) };
+}
 function encodeVerifyBuildTarget(request) {
 return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/verify", body: void 0 };
 }
@@ -105752,6 +105756,9 @@ return isServerError(value);
 function decodeRunChecksAgainFailure(_status, value) {
 return isServerError(value);
 }
+function decodePrepareTestsAgainFailure(_status, value) {
+return isServerError(value);
+}
 function decodeVerifyBuildTargetFailure(status, value) {
 return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/BuildTargetChanged" });
 }
@@ -105966,6 +105973,7 @@ get_service_commit_file: { method: "GET", success: 200, encode: encodeGetService
 set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isSetAsideChangeResult, decodeFailure: decodeSetAsideChangeFailure },
 restore_set_aside_change: { method: "POST", success: 204, encode: encodeRestoreSetAsideChange, decode: isNoContent, decodeFailure: decodeRestoreSetAsideChangeFailure },
 run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
+prepare_tests_again: { method: "POST", success: 204, encode: encodePrepareTestsAgain, decode: isNoContent, decodeFailure: decodePrepareTestsAgainFailure },
 verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
 approve_service_startup: { method: "POST", success: 200, encode: encodeApproveServiceStartup, decode: isServiceStartupReview, decodeFailure: decodeApproveServiceStartupFailure },
 list_target_verifications: { method: "GET", success: 200, encode: encodeListTargetVerifications, decode: isBuildVerificationList, decodeFailure: decodeListTargetVerificationsFailure },
@@ -112211,6 +112219,19 @@ $ref: "#/$defs/ProjectSubject"
 additionalProperties: !1
 }
 ]
+}
+},
+additionalProperties: !1
+},
+PrepareTestsAgainRequestBody: {
+type: "object",
+required: [
+"attempt"
+],
+properties: {
+attempt: {
+type: "integer",
+minimum: 0
 }
 },
 additionalProperties: !1
@@ -119053,6 +119074,156 @@ type: "string"
 },
 additionalProperties: !1
 },
+TestPreparationRecovery: {
+type: "object",
+required: [
+"repair",
+"next"
+],
+properties: {
+next: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"target_id",
+"attempt",
+"action"
+],
+properties: {
+action: {
+type: "string",
+enum: [
+"prepare_again"
+]
+},
+attempt: {
+type: "integer",
+minimum: 0
+},
+target_id: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"action"
+],
+properties: {
+action: {
+type: "string",
+enum: [
+"resume_first"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"op_id",
+"action"
+],
+properties: {
+action: {
+type: "string",
+enum: [
+"confirm_stopped"
+]
+},
+op_id: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"action"
+],
+properties: {
+action: {
+type: "string",
+enum: [
+"earlier_version"
+]
+}
+},
+additionalProperties: !1
+}
+]
+},
+repair: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
+"none"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"folder",
+"command",
+"kind"
+],
+properties: {
+command: {
+type: "string"
+},
+folder: {
+type: "string"
+},
+kind: {
+type: "string",
+enum: [
+"dependency_download"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"folder",
+"kind"
+],
+properties: {
+folder: {
+type: "string"
+},
+kind: {
+type: "string",
+enum: [
+"working_copy"
+]
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
 TestRepair: {
 type: "object",
 required: [
@@ -119340,6 +119511,9 @@ enum: [
 "test_writer"
 ]
 },
+preparation: {
+$ref: "#/$defs/TestPreparationRecovery"
+},
 reason: {
 type: "string"
 },
@@ -119366,19 +119540,29 @@ required: [
 "op_id",
 "build_number",
 "report_number",
-"started_at"
+"started_at",
+"confirmation"
 ],
 properties: {
 build_number: {
 type: "integer",
 minimum: 1
 },
+confirmation: {
+type: "string",
+enum: [
+"fresh_report",
+"prepare_tests",
+"resume_first",
+"release_copy"
+]
+},
 op_id: {
 type: "string"
 },
 report_number: {
 type: "integer",
-minimum: 1
+minimum: 0
 },
 started_at: {
 type: "string",

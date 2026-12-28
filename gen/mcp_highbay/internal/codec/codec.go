@@ -18255,12 +18255,57 @@ func ValidateGetBuildResultConfirmedAnswerTransport(value *GetBuildResultConfirm
 	return err
 }
 
+// GetBuildResultDependencyDownloadCheckTransport stores JSON fields until they have been validated.
+type GetBuildResultDependencyDownloadCheckTransport struct {
+	// The test module's folder, relative to the project folder, for example eval.
+	Folder *string `json:"folder"`
+	// The optional local diagnostic to run in folder. It holds no setting values.
+	Command *string `json:"command"`
+}
+
+// ValidateGetBuildResultDependencyDownloadCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultDependencyDownloadCheckTransport(value *GetBuildResultDependencyDownloadCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Command == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("command", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
+	}
+	if value.Command != nil {
+		if utf8.RuneCountInString(*value.Command) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command", *value.Command, utf8.RuneCountInString(*value.Command), 1, true))
+		}
+	}
+	return err
+}
+
 // GetBuildResultDetachedWorkingCopyTransport stores JSON fields until they have been validated.
 type GetBuildResultDetachedWorkingCopyTransport struct {
 }
 
 // ValidateGetBuildResultDetachedWorkingCopyTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultDetachedWorkingCopyTransport(value *GetBuildResultDetachedWorkingCopyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuildResultEarlierVersionFailureTransport stores JSON fields until they have been validated.
+type GetBuildResultEarlierVersionFailureTransport struct {
+}
+
+// ValidateGetBuildResultEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultEarlierVersionFailureTransport(value *GetBuildResultEarlierVersionFailureTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -18472,12 +18517,38 @@ func ValidateGetBuildResultMergedChangeTransport(value *GetBuildResultMergedChan
 	return err
 }
 
+// GetBuildResultNoRepairNeededTransport stores JSON fields until they have been validated.
+type GetBuildResultNoRepairNeededTransport struct {
+}
+
+// ValidateGetBuildResultNoRepairNeededTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultNoRepairNeededTransport(value *GetBuildResultNoRepairNeededTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetBuildResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
 type GetBuildResultOperatorEvaluatorTestsTransport struct {
 }
 
 // ValidateGetBuildResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultOperatorEvaluatorTestsTransport(value *GetBuildResultOperatorEvaluatorTestsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuildResultPausedBuildResumeTransport stores JSON fields until they have been validated.
+type GetBuildResultPausedBuildResumeTransport struct {
+}
+
+// ValidateGetBuildResultPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultPausedBuildResumeTransport(value *GetBuildResultPausedBuildResumeTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -19619,6 +19690,26 @@ func ValidateGetBuildResultStartupValueTransport(value GetBuildResultStartupValu
 	return err
 }
 
+// GetBuildResultStoppedCommandsConfirmationTransport stores JSON fields until they have been validated.
+type GetBuildResultStoppedCommandsConfirmationTransport struct {
+	// The operation ID for confirm_check_stopped.
+	OpID *string `json:"op_id"`
+}
+
+// ValidateGetBuildResultStoppedCommandsConfirmationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStoppedCommandsConfirmationTransport(value *GetBuildResultStoppedCommandsConfirmationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	return err
+}
+
 // GetBuildResultTestCoverageReferenceTransport stores JSON fields until they have been validated.
 type GetBuildResultTestCoverageReferenceTransport string
 
@@ -19690,6 +19781,115 @@ func ValidateGetBuildResultTestCoverageStatementTransport(value *GetBuildResultT
 	if value.Explanation != nil {
 		if utf8.RuneCountInString(*value.Explanation) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.explanation", *value.Explanation, utf8.RuneCountInString(*value.Explanation), 1, true))
+		}
+	}
+	return err
+}
+
+// GetBuildResultTestPreparationRecoveryTransport stores JSON fields until they have been validated.
+type GetBuildResultTestPreparationRecoveryTransport struct {
+	// What the project needs before the tests are prepared again: none;
+	// dependency_download when Go could not download the test module's
+	// dependencies where Highbay runs; or working_copy when the test module in the
+	// Tester's working copy could not be written. step says the same in words.
+	Repair *GetBuildResultTestPreparationRepairTransport `json:"repair"`
+	// The owner's next action: prepare_again with prepare_tests_again;
+	// resume_first when the build is paused, before the tests can be prepared
+	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// with confirm_check_stopped when the commands of an earlier preparation may
+	// still run; or earlier_version when an earlier Highbay version saved this
+	// failure, so the tests cannot be prepared again on this build.
+	Next *GetBuildResultTestPreparationNextTransport `json:"next"`
+}
+
+// ValidateGetBuildResultTestPreparationRecoveryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultTestPreparationRecoveryTransport(value *GetBuildResultTestPreparationRecoveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Repair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", "body"))
+	}
+	if value.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if value.Repair != nil {
+
+		if err2 := value.Repair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Repair.Kind()) {
+			case "dependency_download":
+				actual, _ := value.Repair.AsDependencyDownload()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultDependencyDownloadCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy":
+				actual, _ := value.Repair.AsWorkingCopy()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultWritableTestModuleRepairTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Next != nil {
+
+		if err2 := value.Next.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Next.Kind()) {
+			case "prepare_again":
+				actual, _ := value.Next.AsPrepareAgain()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultTestPreparationRetryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "confirm_stopped":
+				actual, _ := value.Next.AsConfirmStopped()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultStoppedCommandsConfirmationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetBuildResultTestPreparationRetryTransport stores JSON fields until they have been validated.
+type GetBuildResultTestPreparationRetryTransport struct {
+	// The build target whose test preparation failed.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// The failed preparation's attempt on this target: 0 for the first
+	// preparation, one more each time the owner prepares the tests again.
+	Attempt *int `json:"attempt"`
+}
+
+// ValidateGetBuildResultTestPreparationRetryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultTestPreparationRetryTransport(value *GetBuildResultTestPreparationRetryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Attempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempt", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.Attempt != nil {
+		if *value.Attempt < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attempt", *value.Attempt, 0, true))
 		}
 	}
 	return err
@@ -19819,19 +20019,23 @@ func ValidateGetBuildResultTestsAssignedTransport(value *GetBuildResultTestsAssi
 
 // GetBuildResultTestsCouldNotRunTransport stores JSON fields until they have been validated.
 type GetBuildResultTestsCouldNotRunTransport struct {
-	// Why the check could not run.
+	// Why Highbay could not prepare or check the tests.
 	Reason *string `json:"reason"`
-	// The next step so the check can run. It names who takes it, or addresses the
-	// user directly.
+	// The next step so the tests can be prepared or checked. It names who takes
+	// it, or addresses the user directly.
 	Step *string `json:"step"`
-	// Who takes step, derived from the check's current state on every read. user:
-	// the user acts, for example confirming in the paused check notice, fixing the
-	// project or building again. highbay: Highbay still holds the earlier check's
-	// files and finishes it. test_writer: Highbay gave the test writer its
-	// assignment again, and its next report is checked.
+	// Who takes step, derived from the current state on every read. user: the user
+	// acts, for example fixing the project, preparing the tests again, resuming
+	// the build or confirming in the paused check notice. highbay: Highbay still
+	// holds the earlier check's files and finishes it. test_writer: Highbay gave
+	// the test writer its assignment again, and its next report is checked.
 	NextActor *string `json:"next_actor"`
-	// When Highbay's check stopped.
+	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
+	// Present exactly when Highbay could not prepare the required tests before the
+	// test writer's first report; absent when Highbay could not check a report.
+	// Highbay derives it together with step and next_actor.
+	Preparation *GetBuildResultTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
 // ValidateGetBuildResultTestsCouldNotRunTransport checks decoded JSON before it becomes a service value.
@@ -19874,6 +20078,11 @@ func ValidateGetBuildResultTestsCouldNotRunTransport(value *GetBuildResultTestsC
 	}
 	if value.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	if value.Preparation != nil {
+		if err2 := ValidateGetBuildResultTestPreparationRecoveryTransport(value.Preparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -20528,6 +20737,29 @@ func ValidateGetBuildResultWorkingCopyReviewTransport(value *GetBuildResultWorki
 	}
 	if value.ObservedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.observed_at", *value.ObservedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// GetBuildResultWritableTestModuleRepairTransport stores JSON fields until they have been validated.
+type GetBuildResultWritableTestModuleRepairTransport struct {
+	// The Tester's working copy, relative to the project folder, for example
+	// .highbay-tests.
+	Folder *string `json:"folder"`
+}
+
+// ValidateGetBuildResultWritableTestModuleRepairTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultWritableTestModuleRepairTransport(value *GetBuildResultWritableTestModuleRepairTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
 	}
 	return err
 }
@@ -26539,6 +26771,77 @@ func ValidateGetTestWriterAssignmentResultConfirmedAnswerTransport(value *GetTes
 	return err
 }
 
+// GetTestWriterAssignmentResultDependencyDownloadCheckTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultDependencyDownloadCheckTransport struct {
+	// The test module's folder, relative to the project folder, for example eval.
+	Folder *string `json:"folder"`
+	// The optional local diagnostic to run in folder. It holds no setting values.
+	Command *string `json:"command"`
+}
+
+// ValidateGetTestWriterAssignmentResultDependencyDownloadCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultDependencyDownloadCheckTransport(value *GetTestWriterAssignmentResultDependencyDownloadCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Command == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("command", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
+	}
+	if value.Command != nil {
+		if utf8.RuneCountInString(*value.Command) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command", *value.Command, utf8.RuneCountInString(*value.Command), 1, true))
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultEarlierVersionFailureTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultEarlierVersionFailureTransport struct {
+}
+
+// ValidateGetTestWriterAssignmentResultEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultEarlierVersionFailureTransport(value *GetTestWriterAssignmentResultEarlierVersionFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetTestWriterAssignmentResultNoRepairNeededTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultNoRepairNeededTransport struct {
+}
+
+// ValidateGetTestWriterAssignmentResultNoRepairNeededTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultNoRepairNeededTransport(value *GetTestWriterAssignmentResultNoRepairNeededTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetTestWriterAssignmentResultPausedBuildResumeTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultPausedBuildResumeTransport struct {
+}
+
+// ValidateGetTestWriterAssignmentResultPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultPausedBuildResumeTransport(value *GetTestWriterAssignmentResultPausedBuildResumeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetTestWriterAssignmentResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultPersonQuestionAnswerTransport struct {
 	// Saved person question this answer settles.
@@ -26693,6 +26996,26 @@ func ValidateGetTestWriterAssignmentResultServiceStartupAssignmentTransport(valu
 	}
 	if len(value.Commands) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", value.Commands, len(value.Commands), 1, true))
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport struct {
+	// The operation ID for confirm_check_stopped.
+	OpID *string `json:"op_id"`
+}
+
+// ValidateGetTestWriterAssignmentResultStoppedCommandsConfirmationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultStoppedCommandsConfirmationTransport(value *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	return err
 }
@@ -26922,6 +27245,115 @@ func ValidateGetTestWriterAssignmentResultTestCoverageStatementTransport(value *
 	return err
 }
 
+// GetTestWriterAssignmentResultTestPreparationRecoveryTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestPreparationRecoveryTransport struct {
+	// What the project needs before the tests are prepared again: none;
+	// dependency_download when Go could not download the test module's
+	// dependencies where Highbay runs; or working_copy when the test module in the
+	// Tester's working copy could not be written. step says the same in words.
+	Repair *GetTestWriterAssignmentResultTestPreparationRepairTransport `json:"repair"`
+	// The owner's next action: prepare_again with prepare_tests_again;
+	// resume_first when the build is paused, before the tests can be prepared
+	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// with confirm_check_stopped when the commands of an earlier preparation may
+	// still run; or earlier_version when an earlier Highbay version saved this
+	// failure, so the tests cannot be prepared again on this build.
+	Next *GetTestWriterAssignmentResultTestPreparationNextTransport `json:"next"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestPreparationRecoveryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestPreparationRecoveryTransport(value *GetTestWriterAssignmentResultTestPreparationRecoveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Repair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", "body"))
+	}
+	if value.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if value.Repair != nil {
+
+		if err2 := value.Repair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Repair.Kind()) {
+			case "dependency_download":
+				actual, _ := value.Repair.AsDependencyDownload()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultDependencyDownloadCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy":
+				actual, _ := value.Repair.AsWorkingCopy()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultWritableTestModuleRepairTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Next != nil {
+
+		if err2 := value.Next.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Next.Kind()) {
+			case "prepare_again":
+				actual, _ := value.Next.AsPrepareAgain()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestPreparationRetryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "confirm_stopped":
+				actual, _ := value.Next.AsConfirmStopped()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultStoppedCommandsConfirmationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestPreparationRetryTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestPreparationRetryTransport struct {
+	// The build target whose test preparation failed.
+	TargetID *GetTestWriterAssignmentResultBuildTargetIDTransport `json:"target_id"`
+	// The failed preparation's attempt on this target: 0 for the first
+	// preparation, one more each time the owner prepares the tests again.
+	Attempt *int `json:"attempt"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestPreparationRetryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestPreparationRetryTransport(value *GetTestWriterAssignmentResultTestPreparationRetryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Attempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempt", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.Attempt != nil {
+		if *value.Attempt < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attempt", *value.Attempt, 0, true))
+		}
+	}
+	return err
+}
+
 // GetTestWriterAssignmentResultTestWriterAcceptedTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultTestWriterAcceptedTransport struct {
 	// Change Card the tests are for.
@@ -27142,7 +27574,8 @@ type GetTestWriterAssignmentResultTestWriterCouldNotRunTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Change Card revision the tests are for.
 	RequestRevision *string `json:"request_revision"`
-	// Number of the report whose check could not run.
+	// Number of the report whose check could not run, or 0 when Highbay could not
+	// prepare the required tests before your first report.
 	Report *int `json:"report"`
 	// Why the check could not run.
 	Reason *string `json:"reason"`
@@ -27177,8 +27610,8 @@ func ValidateGetTestWriterAssignmentResultTestWriterCouldNotRunTransport(value *
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
 	if value.Report != nil {
-		if *value.Report < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 1, true))
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
 		}
 	}
 	if value.Reason != nil {
@@ -27514,19 +27947,23 @@ func ValidateGetTestWriterAssignmentResultTestsAssignedTransport(value *GetTestW
 
 // GetTestWriterAssignmentResultTestsCouldNotRunTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultTestsCouldNotRunTransport struct {
-	// Why the check could not run.
+	// Why Highbay could not prepare or check the tests.
 	Reason *string `json:"reason"`
-	// The next step so the check can run. It names who takes it, or addresses the
-	// user directly.
+	// The next step so the tests can be prepared or checked. It names who takes
+	// it, or addresses the user directly.
 	Step *string `json:"step"`
-	// Who takes step, derived from the check's current state on every read. user:
-	// the user acts, for example confirming in the paused check notice, fixing the
-	// project or building again. highbay: Highbay still holds the earlier check's
-	// files and finishes it. test_writer: Highbay gave the test writer its
-	// assignment again, and its next report is checked.
+	// Who takes step, derived from the current state on every read. user: the user
+	// acts, for example fixing the project, preparing the tests again, resuming
+	// the build or confirming in the paused check notice. highbay: Highbay still
+	// holds the earlier check's files and finishes it. test_writer: Highbay gave
+	// the test writer its assignment again, and its next report is checked.
 	NextActor *string `json:"next_actor"`
-	// When Highbay's check stopped.
+	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
+	// Present exactly when Highbay could not prepare the required tests before the
+	// test writer's first report; absent when Highbay could not check a report.
+	// Highbay derives it together with step and next_actor.
+	Preparation *GetTestWriterAssignmentResultTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
 // ValidateGetTestWriterAssignmentResultTestsCouldNotRunTransport checks decoded JSON before it becomes a service value.
@@ -27569,6 +28006,11 @@ func ValidateGetTestWriterAssignmentResultTestsCouldNotRunTransport(value *GetTe
 	}
 	if value.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	if value.Preparation != nil {
+		if err2 := ValidateGetTestWriterAssignmentResultTestPreparationRecoveryTransport(value.Preparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -27759,6 +28201,29 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 			if err2 := ValidateGetTestWriterAssignmentResultPersonQuestionAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultWritableTestModuleRepairTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultWritableTestModuleRepairTransport struct {
+	// The Tester's working copy, relative to the project folder, for example
+	// .highbay-tests.
+	Folder *string `json:"folder"`
+}
+
+// ValidateGetTestWriterAssignmentResultWritableTestModuleRepairTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultWritableTestModuleRepairTransport(value *GetTestWriterAssignmentResultWritableTestModuleRepairTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
 		}
 	}
 	return err
@@ -37704,6 +38169,77 @@ func ValidateReportTestsFinishedResultConfirmedAnswerTransport(value *ReportTest
 	return err
 }
 
+// ReportTestsFinishedResultDependencyDownloadCheckTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultDependencyDownloadCheckTransport struct {
+	// The test module's folder, relative to the project folder, for example eval.
+	Folder *string `json:"folder"`
+	// The optional local diagnostic to run in folder. It holds no setting values.
+	Command *string `json:"command"`
+}
+
+// ValidateReportTestsFinishedResultDependencyDownloadCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultDependencyDownloadCheckTransport(value *ReportTestsFinishedResultDependencyDownloadCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Command == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("command", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
+	}
+	if value.Command != nil {
+		if utf8.RuneCountInString(*value.Command) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command", *value.Command, utf8.RuneCountInString(*value.Command), 1, true))
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultEarlierVersionFailureTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultEarlierVersionFailureTransport struct {
+}
+
+// ValidateReportTestsFinishedResultEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultEarlierVersionFailureTransport(value *ReportTestsFinishedResultEarlierVersionFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReportTestsFinishedResultNoRepairNeededTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultNoRepairNeededTransport struct {
+}
+
+// ValidateReportTestsFinishedResultNoRepairNeededTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultNoRepairNeededTransport(value *ReportTestsFinishedResultNoRepairNeededTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReportTestsFinishedResultPausedBuildResumeTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultPausedBuildResumeTransport struct {
+}
+
+// ValidateReportTestsFinishedResultPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultPausedBuildResumeTransport(value *ReportTestsFinishedResultPausedBuildResumeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // ReportTestsFinishedResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultPersonQuestionAnswerTransport struct {
 	// Saved person question this answer settles.
@@ -37858,6 +38394,26 @@ func ValidateReportTestsFinishedResultServiceStartupAssignmentTransport(value *R
 	}
 	if len(value.Commands) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", value.Commands, len(value.Commands), 1, true))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultStoppedCommandsConfirmationTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultStoppedCommandsConfirmationTransport struct {
+	// The operation ID for confirm_check_stopped.
+	OpID *string `json:"op_id"`
+}
+
+// ValidateReportTestsFinishedResultStoppedCommandsConfirmationTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultStoppedCommandsConfirmationTransport(value *ReportTestsFinishedResultStoppedCommandsConfirmationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	return err
 }
@@ -38087,6 +38643,115 @@ func ValidateReportTestsFinishedResultTestCoverageStatementTransport(value *Repo
 	return err
 }
 
+// ReportTestsFinishedResultTestPreparationRecoveryTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestPreparationRecoveryTransport struct {
+	// What the project needs before the tests are prepared again: none;
+	// dependency_download when Go could not download the test module's
+	// dependencies where Highbay runs; or working_copy when the test module in the
+	// Tester's working copy could not be written. step says the same in words.
+	Repair *ReportTestsFinishedResultTestPreparationRepairTransport `json:"repair"`
+	// The owner's next action: prepare_again with prepare_tests_again;
+	// resume_first when the build is paused, before the tests can be prepared
+	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// with confirm_check_stopped when the commands of an earlier preparation may
+	// still run; or earlier_version when an earlier Highbay version saved this
+	// failure, so the tests cannot be prepared again on this build.
+	Next *ReportTestsFinishedResultTestPreparationNextTransport `json:"next"`
+}
+
+// ValidateReportTestsFinishedResultTestPreparationRecoveryTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestPreparationRecoveryTransport(value *ReportTestsFinishedResultTestPreparationRecoveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Repair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair", "body"))
+	}
+	if value.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if value.Repair != nil {
+
+		if err2 := value.Repair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Repair.Kind()) {
+			case "dependency_download":
+				actual, _ := value.Repair.AsDependencyDownload()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultDependencyDownloadCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy":
+				actual, _ := value.Repair.AsWorkingCopy()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultWritableTestModuleRepairTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Next != nil {
+
+		if err2 := value.Next.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Next.Kind()) {
+			case "prepare_again":
+				actual, _ := value.Next.AsPrepareAgain()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestPreparationRetryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "confirm_stopped":
+				actual, _ := value.Next.AsConfirmStopped()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultStoppedCommandsConfirmationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestPreparationRetryTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestPreparationRetryTransport struct {
+	// The build target whose test preparation failed.
+	TargetID *ReportTestsFinishedResultBuildTargetIDTransport `json:"target_id"`
+	// The failed preparation's attempt on this target: 0 for the first
+	// preparation, one more each time the owner prepares the tests again.
+	Attempt *int `json:"attempt"`
+}
+
+// ValidateReportTestsFinishedResultTestPreparationRetryTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestPreparationRetryTransport(value *ReportTestsFinishedResultTestPreparationRetryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Attempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempt", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.Attempt != nil {
+		if *value.Attempt < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attempt", *value.Attempt, 0, true))
+		}
+	}
+	return err
+}
+
 // ReportTestsFinishedResultTestWriterAcceptedTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTestWriterAcceptedTransport struct {
 	// Change Card the tests are for.
@@ -38307,7 +38972,8 @@ type ReportTestsFinishedResultTestWriterCouldNotRunTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Change Card revision the tests are for.
 	RequestRevision *string `json:"request_revision"`
-	// Number of the report whose check could not run.
+	// Number of the report whose check could not run, or 0 when Highbay could not
+	// prepare the required tests before your first report.
 	Report *int `json:"report"`
 	// Why the check could not run.
 	Reason *string `json:"reason"`
@@ -38342,8 +39008,8 @@ func ValidateReportTestsFinishedResultTestWriterCouldNotRunTransport(value *Repo
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
 	if value.Report != nil {
-		if *value.Report < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 1, true))
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
 		}
 	}
 	if value.Reason != nil {
@@ -38679,19 +39345,23 @@ func ValidateReportTestsFinishedResultTestsAssignedTransport(value *ReportTestsF
 
 // ReportTestsFinishedResultTestsCouldNotRunTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTestsCouldNotRunTransport struct {
-	// Why the check could not run.
+	// Why Highbay could not prepare or check the tests.
 	Reason *string `json:"reason"`
-	// The next step so the check can run. It names who takes it, or addresses the
-	// user directly.
+	// The next step so the tests can be prepared or checked. It names who takes
+	// it, or addresses the user directly.
 	Step *string `json:"step"`
-	// Who takes step, derived from the check's current state on every read. user:
-	// the user acts, for example confirming in the paused check notice, fixing the
-	// project or building again. highbay: Highbay still holds the earlier check's
-	// files and finishes it. test_writer: Highbay gave the test writer its
-	// assignment again, and its next report is checked.
+	// Who takes step, derived from the current state on every read. user: the user
+	// acts, for example fixing the project, preparing the tests again, resuming
+	// the build or confirming in the paused check notice. highbay: Highbay still
+	// holds the earlier check's files and finishes it. test_writer: Highbay gave
+	// the test writer its assignment again, and its next report is checked.
 	NextActor *string `json:"next_actor"`
-	// When Highbay's check stopped.
+	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
+	// Present exactly when Highbay could not prepare the required tests before the
+	// test writer's first report; absent when Highbay could not check a report.
+	// Highbay derives it together with step and next_actor.
+	Preparation *ReportTestsFinishedResultTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
 // ValidateReportTestsFinishedResultTestsCouldNotRunTransport checks decoded JSON before it becomes a service value.
@@ -38734,6 +39404,11 @@ func ValidateReportTestsFinishedResultTestsCouldNotRunTransport(value *ReportTes
 	}
 	if value.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	if value.Preparation != nil {
+		if err2 := ValidateReportTestsFinishedResultTestPreparationRecoveryTransport(value.Preparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -38924,6 +39599,29 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 			if err2 := ValidateReportTestsFinishedResultPersonQuestionAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultWritableTestModuleRepairTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultWritableTestModuleRepairTransport struct {
+	// The Tester's working copy, relative to the project folder, for example
+	// .highbay-tests.
+	Folder *string `json:"folder"`
+}
+
+// ValidateReportTestsFinishedResultWritableTestModuleRepairTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultWritableTestModuleRepairTransport(value *ReportTestsFinishedResultWritableTestModuleRepairTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
 		}
 	}
 	return err
@@ -57024,6 +57722,318 @@ func (u GetBuildResultStartupValueSourceTransport) MarshalJSON() ([]byte, error)
 	}{Type: string(u.kind), Value: value})
 }
 
+// GetBuildResultTestPreparationNextTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultTestPreparationNextTransport struct {
+	kind           GetBuildResultTestPreparationNextTransportKind
+	PrepareAgain   *GetBuildResultTestPreparationRetryTransport
+	ResumeFirst    *GetBuildResultPausedBuildResumeTransport
+	ConfirmStopped *GetBuildResultStoppedCommandsConfirmationTransport
+	EarlierVersion *GetBuildResultEarlierVersionFailureTransport
+}
+
+// GetBuildResultTestPreparationNextTransportKind identifies the selected branch of GetBuildResultTestPreparationNextTransport.
+type GetBuildResultTestPreparationNextTransportKind string
+
+const (
+	GetBuildResultTestPreparationNextTransportKindPrepareAgain   GetBuildResultTestPreparationNextTransportKind = "prepare_again"
+	GetBuildResultTestPreparationNextTransportKindResumeFirst    GetBuildResultTestPreparationNextTransportKind = "resume_first"
+	GetBuildResultTestPreparationNextTransportKindConfirmStopped GetBuildResultTestPreparationNextTransportKind = "confirm_stopped"
+	GetBuildResultTestPreparationNextTransportKindEarlierVersion GetBuildResultTestPreparationNextTransportKind = "earlier_version"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultTestPreparationNextTransport) Kind() GetBuildResultTestPreparationNextTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultTestPreparationNextTransportPrepareAgain creates GetBuildResultTestPreparationNextTransport with its prepare_again branch selected.
+func NewGetBuildResultTestPreparationNextTransportPrepareAgain(value *GetBuildResultTestPreparationRetryTransport) GetBuildResultTestPreparationNextTransport {
+	return GetBuildResultTestPreparationNextTransport{kind: GetBuildResultTestPreparationNextTransportKindPrepareAgain, PrepareAgain: value}
+}
+
+// AsPrepareAgain returns the prepare_again branch when it is selected.
+func (u GetBuildResultTestPreparationNextTransport) AsPrepareAgain() (_ *GetBuildResultTestPreparationRetryTransport, ok bool) {
+	if u.kind != GetBuildResultTestPreparationNextTransportKindPrepareAgain {
+		return
+	}
+	return u.PrepareAgain, true
+}
+
+// SetPrepareAgain selects the prepare_again branch.
+func (u *GetBuildResultTestPreparationNextTransport) SetPrepareAgain(value *GetBuildResultTestPreparationRetryTransport) {
+	u.kind = GetBuildResultTestPreparationNextTransportKindPrepareAgain
+	u.PrepareAgain = value
+}
+
+// NewGetBuildResultTestPreparationNextTransportResumeFirst creates GetBuildResultTestPreparationNextTransport with its resume_first branch selected.
+func NewGetBuildResultTestPreparationNextTransportResumeFirst(value *GetBuildResultPausedBuildResumeTransport) GetBuildResultTestPreparationNextTransport {
+	return GetBuildResultTestPreparationNextTransport{kind: GetBuildResultTestPreparationNextTransportKindResumeFirst, ResumeFirst: value}
+}
+
+// AsResumeFirst returns the resume_first branch when it is selected.
+func (u GetBuildResultTestPreparationNextTransport) AsResumeFirst() (_ *GetBuildResultPausedBuildResumeTransport, ok bool) {
+	if u.kind != GetBuildResultTestPreparationNextTransportKindResumeFirst {
+		return
+	}
+	return u.ResumeFirst, true
+}
+
+// SetResumeFirst selects the resume_first branch.
+func (u *GetBuildResultTestPreparationNextTransport) SetResumeFirst(value *GetBuildResultPausedBuildResumeTransport) {
+	u.kind = GetBuildResultTestPreparationNextTransportKindResumeFirst
+	u.ResumeFirst = value
+}
+
+// NewGetBuildResultTestPreparationNextTransportConfirmStopped creates GetBuildResultTestPreparationNextTransport with its confirm_stopped branch selected.
+func NewGetBuildResultTestPreparationNextTransportConfirmStopped(value *GetBuildResultStoppedCommandsConfirmationTransport) GetBuildResultTestPreparationNextTransport {
+	return GetBuildResultTestPreparationNextTransport{kind: GetBuildResultTestPreparationNextTransportKindConfirmStopped, ConfirmStopped: value}
+}
+
+// AsConfirmStopped returns the confirm_stopped branch when it is selected.
+func (u GetBuildResultTestPreparationNextTransport) AsConfirmStopped() (_ *GetBuildResultStoppedCommandsConfirmationTransport, ok bool) {
+	if u.kind != GetBuildResultTestPreparationNextTransportKindConfirmStopped {
+		return
+	}
+	return u.ConfirmStopped, true
+}
+
+// SetConfirmStopped selects the confirm_stopped branch.
+func (u *GetBuildResultTestPreparationNextTransport) SetConfirmStopped(value *GetBuildResultStoppedCommandsConfirmationTransport) {
+	u.kind = GetBuildResultTestPreparationNextTransportKindConfirmStopped
+	u.ConfirmStopped = value
+}
+
+// NewGetBuildResultTestPreparationNextTransportEarlierVersion creates GetBuildResultTestPreparationNextTransport with its earlier_version branch selected.
+func NewGetBuildResultTestPreparationNextTransportEarlierVersion(value *GetBuildResultEarlierVersionFailureTransport) GetBuildResultTestPreparationNextTransport {
+	return GetBuildResultTestPreparationNextTransport{kind: GetBuildResultTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
+}
+
+// AsEarlierVersion returns the earlier_version branch when it is selected.
+func (u GetBuildResultTestPreparationNextTransport) AsEarlierVersion() (_ *GetBuildResultEarlierVersionFailureTransport, ok bool) {
+	if u.kind != GetBuildResultTestPreparationNextTransportKindEarlierVersion {
+		return
+	}
+	return u.EarlierVersion, true
+}
+
+// SetEarlierVersion selects the earlier_version branch.
+func (u *GetBuildResultTestPreparationNextTransport) SetEarlierVersion(value *GetBuildResultEarlierVersionFailureTransport) {
+	u.kind = GetBuildResultTestPreparationNextTransportKindEarlierVersion
+	u.EarlierVersion = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultTestPreparationNextTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultTestPreparationNextTransportKindPrepareAgain:
+		if u.PrepareAgain == nil {
+			return goa.MissingFieldError("value", "GetBuildResultTestPreparationNextTransport")
+		}
+		return nil
+	case GetBuildResultTestPreparationNextTransportKindResumeFirst:
+		if u.ResumeFirst == nil {
+			return goa.MissingFieldError("value", "GetBuildResultTestPreparationNextTransport")
+		}
+		return nil
+	case GetBuildResultTestPreparationNextTransportKindConfirmStopped:
+		if u.ConfirmStopped == nil {
+			return goa.MissingFieldError("value", "GetBuildResultTestPreparationNextTransport")
+		}
+		return nil
+	case GetBuildResultTestPreparationNextTransportKindEarlierVersion:
+		if u.EarlierVersion == nil {
+			return goa.MissingFieldError("value", "GetBuildResultTestPreparationNextTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("action", "GetBuildResultTestPreparationNextTransport")
+	default:
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(GetBuildResultTestPreparationNextTransportKindPrepareAgain), string(GetBuildResultTestPreparationNextTransportKindResumeFirst), string(GetBuildResultTestPreparationNextTransportKindConfirmStopped), string(GetBuildResultTestPreparationNextTransportKindEarlierVersion)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultTestPreparationNextTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultTestPreparationNextTransportKindPrepareAgain:
+		value = u.PrepareAgain
+	case GetBuildResultTestPreparationNextTransportKindResumeFirst:
+		value = u.ResumeFirst
+	case GetBuildResultTestPreparationNextTransportKindConfirmStopped:
+		value = u.ConfirmStopped
+	case GetBuildResultTestPreparationNextTransportKindEarlierVersion:
+		value = u.EarlierVersion
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultTestPreparationNextTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("action", nil, "non-null JSON object")
+	}
+	if _, exists := fields["action"]; exists {
+		return nil, fmt.Errorf("GetBuildResultTestPreparationNextTransport branch already contains discriminator %q", "action")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["action"] = tag
+	return json.Marshal(fields)
+}
+
+// GetBuildResultTestPreparationRepairTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultTestPreparationRepairTransport struct {
+	kind               GetBuildResultTestPreparationRepairTransportKind
+	None               *GetBuildResultNoRepairNeededTransport
+	DependencyDownload *GetBuildResultDependencyDownloadCheckTransport
+	WorkingCopy        *GetBuildResultWritableTestModuleRepairTransport
+}
+
+// GetBuildResultTestPreparationRepairTransportKind identifies the selected branch of GetBuildResultTestPreparationRepairTransport.
+type GetBuildResultTestPreparationRepairTransportKind string
+
+const (
+	GetBuildResultTestPreparationRepairTransportKindNone               GetBuildResultTestPreparationRepairTransportKind = "none"
+	GetBuildResultTestPreparationRepairTransportKindDependencyDownload GetBuildResultTestPreparationRepairTransportKind = "dependency_download"
+	GetBuildResultTestPreparationRepairTransportKindWorkingCopy        GetBuildResultTestPreparationRepairTransportKind = "working_copy"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultTestPreparationRepairTransport) Kind() GetBuildResultTestPreparationRepairTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultTestPreparationRepairTransportNone creates GetBuildResultTestPreparationRepairTransport with its none branch selected.
+func NewGetBuildResultTestPreparationRepairTransportNone(value *GetBuildResultNoRepairNeededTransport) GetBuildResultTestPreparationRepairTransport {
+	return GetBuildResultTestPreparationRepairTransport{kind: GetBuildResultTestPreparationRepairTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u GetBuildResultTestPreparationRepairTransport) AsNone() (_ *GetBuildResultNoRepairNeededTransport, ok bool) {
+	if u.kind != GetBuildResultTestPreparationRepairTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *GetBuildResultTestPreparationRepairTransport) SetNone(value *GetBuildResultNoRepairNeededTransport) {
+	u.kind = GetBuildResultTestPreparationRepairTransportKindNone
+	u.None = value
+}
+
+// NewGetBuildResultTestPreparationRepairTransportDependencyDownload creates GetBuildResultTestPreparationRepairTransport with its dependency_download branch selected.
+func NewGetBuildResultTestPreparationRepairTransportDependencyDownload(value *GetBuildResultDependencyDownloadCheckTransport) GetBuildResultTestPreparationRepairTransport {
+	return GetBuildResultTestPreparationRepairTransport{kind: GetBuildResultTestPreparationRepairTransportKindDependencyDownload, DependencyDownload: value}
+}
+
+// AsDependencyDownload returns the dependency_download branch when it is selected.
+func (u GetBuildResultTestPreparationRepairTransport) AsDependencyDownload() (_ *GetBuildResultDependencyDownloadCheckTransport, ok bool) {
+	if u.kind != GetBuildResultTestPreparationRepairTransportKindDependencyDownload {
+		return
+	}
+	return u.DependencyDownload, true
+}
+
+// SetDependencyDownload selects the dependency_download branch.
+func (u *GetBuildResultTestPreparationRepairTransport) SetDependencyDownload(value *GetBuildResultDependencyDownloadCheckTransport) {
+	u.kind = GetBuildResultTestPreparationRepairTransportKindDependencyDownload
+	u.DependencyDownload = value
+}
+
+// NewGetBuildResultTestPreparationRepairTransportWorkingCopy creates GetBuildResultTestPreparationRepairTransport with its working_copy branch selected.
+func NewGetBuildResultTestPreparationRepairTransportWorkingCopy(value *GetBuildResultWritableTestModuleRepairTransport) GetBuildResultTestPreparationRepairTransport {
+	return GetBuildResultTestPreparationRepairTransport{kind: GetBuildResultTestPreparationRepairTransportKindWorkingCopy, WorkingCopy: value}
+}
+
+// AsWorkingCopy returns the working_copy branch when it is selected.
+func (u GetBuildResultTestPreparationRepairTransport) AsWorkingCopy() (_ *GetBuildResultWritableTestModuleRepairTransport, ok bool) {
+	if u.kind != GetBuildResultTestPreparationRepairTransportKindWorkingCopy {
+		return
+	}
+	return u.WorkingCopy, true
+}
+
+// SetWorkingCopy selects the working_copy branch.
+func (u *GetBuildResultTestPreparationRepairTransport) SetWorkingCopy(value *GetBuildResultWritableTestModuleRepairTransport) {
+	u.kind = GetBuildResultTestPreparationRepairTransportKindWorkingCopy
+	u.WorkingCopy = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultTestPreparationRepairTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultTestPreparationRepairTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "GetBuildResultTestPreparationRepairTransport")
+		}
+		return nil
+	case GetBuildResultTestPreparationRepairTransportKindDependencyDownload:
+		if u.DependencyDownload == nil {
+			return goa.MissingFieldError("value", "GetBuildResultTestPreparationRepairTransport")
+		}
+		return nil
+	case GetBuildResultTestPreparationRepairTransportKindWorkingCopy:
+		if u.WorkingCopy == nil {
+			return goa.MissingFieldError("value", "GetBuildResultTestPreparationRepairTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetBuildResultTestPreparationRepairTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultTestPreparationRepairTransportKindNone), string(GetBuildResultTestPreparationRepairTransportKindDependencyDownload), string(GetBuildResultTestPreparationRepairTransportKindWorkingCopy)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultTestPreparationRepairTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultTestPreparationRepairTransportKindNone:
+		value = u.None
+	case GetBuildResultTestPreparationRepairTransportKindDependencyDownload:
+		value = u.DependencyDownload
+	case GetBuildResultTestPreparationRepairTransportKindWorkingCopy:
+		value = u.WorkingCopy
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultTestPreparationRepairTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetBuildResultTestPreparationRepairTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // GetBuildResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultVerificationProgressTransport struct {
 	kind             GetBuildResultVerificationProgressTransportKind
@@ -60206,6 +61216,318 @@ func (u GetTestRepairAssignmentResultRepairReasonTransport) MarshalJSON() ([]byt
 		Type  string `json:"type"`
 		Value any    `json:"value"`
 	}{Type: string(u.kind), Value: value})
+}
+
+// GetTestWriterAssignmentResultTestPreparationNextTransport stores exactly one selected Goa OneOf branch.
+type GetTestWriterAssignmentResultTestPreparationNextTransport struct {
+	kind           GetTestWriterAssignmentResultTestPreparationNextTransportKind
+	PrepareAgain   *GetTestWriterAssignmentResultTestPreparationRetryTransport
+	ResumeFirst    *GetTestWriterAssignmentResultPausedBuildResumeTransport
+	ConfirmStopped *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport
+	EarlierVersion *GetTestWriterAssignmentResultEarlierVersionFailureTransport
+}
+
+// GetTestWriterAssignmentResultTestPreparationNextTransportKind identifies the selected branch of GetTestWriterAssignmentResultTestPreparationNextTransport.
+type GetTestWriterAssignmentResultTestPreparationNextTransportKind string
+
+const (
+	GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain   GetTestWriterAssignmentResultTestPreparationNextTransportKind = "prepare_again"
+	GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst    GetTestWriterAssignmentResultTestPreparationNextTransportKind = "resume_first"
+	GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped GetTestWriterAssignmentResultTestPreparationNextTransportKind = "confirm_stopped"
+	GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion GetTestWriterAssignmentResultTestPreparationNextTransportKind = "earlier_version"
+)
+
+// Kind returns the selected branch.
+func (u GetTestWriterAssignmentResultTestPreparationNextTransport) Kind() GetTestWriterAssignmentResultTestPreparationNextTransportKind {
+	return u.kind
+}
+
+// NewGetTestWriterAssignmentResultTestPreparationNextTransportPrepareAgain creates GetTestWriterAssignmentResultTestPreparationNextTransport with its prepare_again branch selected.
+func NewGetTestWriterAssignmentResultTestPreparationNextTransportPrepareAgain(value *GetTestWriterAssignmentResultTestPreparationRetryTransport) GetTestWriterAssignmentResultTestPreparationNextTransport {
+	return GetTestWriterAssignmentResultTestPreparationNextTransport{kind: GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain, PrepareAgain: value}
+}
+
+// AsPrepareAgain returns the prepare_again branch when it is selected.
+func (u GetTestWriterAssignmentResultTestPreparationNextTransport) AsPrepareAgain() (_ *GetTestWriterAssignmentResultTestPreparationRetryTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain {
+		return
+	}
+	return u.PrepareAgain, true
+}
+
+// SetPrepareAgain selects the prepare_again branch.
+func (u *GetTestWriterAssignmentResultTestPreparationNextTransport) SetPrepareAgain(value *GetTestWriterAssignmentResultTestPreparationRetryTransport) {
+	u.kind = GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain
+	u.PrepareAgain = value
+}
+
+// NewGetTestWriterAssignmentResultTestPreparationNextTransportResumeFirst creates GetTestWriterAssignmentResultTestPreparationNextTransport with its resume_first branch selected.
+func NewGetTestWriterAssignmentResultTestPreparationNextTransportResumeFirst(value *GetTestWriterAssignmentResultPausedBuildResumeTransport) GetTestWriterAssignmentResultTestPreparationNextTransport {
+	return GetTestWriterAssignmentResultTestPreparationNextTransport{kind: GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst, ResumeFirst: value}
+}
+
+// AsResumeFirst returns the resume_first branch when it is selected.
+func (u GetTestWriterAssignmentResultTestPreparationNextTransport) AsResumeFirst() (_ *GetTestWriterAssignmentResultPausedBuildResumeTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst {
+		return
+	}
+	return u.ResumeFirst, true
+}
+
+// SetResumeFirst selects the resume_first branch.
+func (u *GetTestWriterAssignmentResultTestPreparationNextTransport) SetResumeFirst(value *GetTestWriterAssignmentResultPausedBuildResumeTransport) {
+	u.kind = GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst
+	u.ResumeFirst = value
+}
+
+// NewGetTestWriterAssignmentResultTestPreparationNextTransportConfirmStopped creates GetTestWriterAssignmentResultTestPreparationNextTransport with its confirm_stopped branch selected.
+func NewGetTestWriterAssignmentResultTestPreparationNextTransportConfirmStopped(value *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport) GetTestWriterAssignmentResultTestPreparationNextTransport {
+	return GetTestWriterAssignmentResultTestPreparationNextTransport{kind: GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped, ConfirmStopped: value}
+}
+
+// AsConfirmStopped returns the confirm_stopped branch when it is selected.
+func (u GetTestWriterAssignmentResultTestPreparationNextTransport) AsConfirmStopped() (_ *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped {
+		return
+	}
+	return u.ConfirmStopped, true
+}
+
+// SetConfirmStopped selects the confirm_stopped branch.
+func (u *GetTestWriterAssignmentResultTestPreparationNextTransport) SetConfirmStopped(value *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport) {
+	u.kind = GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped
+	u.ConfirmStopped = value
+}
+
+// NewGetTestWriterAssignmentResultTestPreparationNextTransportEarlierVersion creates GetTestWriterAssignmentResultTestPreparationNextTransport with its earlier_version branch selected.
+func NewGetTestWriterAssignmentResultTestPreparationNextTransportEarlierVersion(value *GetTestWriterAssignmentResultEarlierVersionFailureTransport) GetTestWriterAssignmentResultTestPreparationNextTransport {
+	return GetTestWriterAssignmentResultTestPreparationNextTransport{kind: GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
+}
+
+// AsEarlierVersion returns the earlier_version branch when it is selected.
+func (u GetTestWriterAssignmentResultTestPreparationNextTransport) AsEarlierVersion() (_ *GetTestWriterAssignmentResultEarlierVersionFailureTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion {
+		return
+	}
+	return u.EarlierVersion, true
+}
+
+// SetEarlierVersion selects the earlier_version branch.
+func (u *GetTestWriterAssignmentResultTestPreparationNextTransport) SetEarlierVersion(value *GetTestWriterAssignmentResultEarlierVersionFailureTransport) {
+	u.kind = GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion
+	u.EarlierVersion = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetTestWriterAssignmentResultTestPreparationNextTransport) Validate() error {
+	switch u.kind {
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain:
+		if u.PrepareAgain == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationNextTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst:
+		if u.ResumeFirst == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationNextTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped:
+		if u.ConfirmStopped == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationNextTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion:
+		if u.EarlierVersion == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationNextTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("action", "GetTestWriterAssignmentResultTestPreparationNextTransport")
+	default:
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetTestWriterAssignmentResultTestPreparationNextTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain:
+		value = u.PrepareAgain
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst:
+		value = u.ResumeFirst
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped:
+		value = u.ConfirmStopped
+	case GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion:
+		value = u.EarlierVersion
+	default:
+		return nil, fmt.Errorf("unexpected GetTestWriterAssignmentResultTestPreparationNextTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("action", nil, "non-null JSON object")
+	}
+	if _, exists := fields["action"]; exists {
+		return nil, fmt.Errorf("GetTestWriterAssignmentResultTestPreparationNextTransport branch already contains discriminator %q", "action")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["action"] = tag
+	return json.Marshal(fields)
+}
+
+// GetTestWriterAssignmentResultTestPreparationRepairTransport stores exactly one selected Goa OneOf branch.
+type GetTestWriterAssignmentResultTestPreparationRepairTransport struct {
+	kind               GetTestWriterAssignmentResultTestPreparationRepairTransportKind
+	None               *GetTestWriterAssignmentResultNoRepairNeededTransport
+	DependencyDownload *GetTestWriterAssignmentResultDependencyDownloadCheckTransport
+	WorkingCopy        *GetTestWriterAssignmentResultWritableTestModuleRepairTransport
+}
+
+// GetTestWriterAssignmentResultTestPreparationRepairTransportKind identifies the selected branch of GetTestWriterAssignmentResultTestPreparationRepairTransport.
+type GetTestWriterAssignmentResultTestPreparationRepairTransportKind string
+
+const (
+	GetTestWriterAssignmentResultTestPreparationRepairTransportKindNone               GetTestWriterAssignmentResultTestPreparationRepairTransportKind = "none"
+	GetTestWriterAssignmentResultTestPreparationRepairTransportKindDependencyDownload GetTestWriterAssignmentResultTestPreparationRepairTransportKind = "dependency_download"
+	GetTestWriterAssignmentResultTestPreparationRepairTransportKindWorkingCopy        GetTestWriterAssignmentResultTestPreparationRepairTransportKind = "working_copy"
+)
+
+// Kind returns the selected branch.
+func (u GetTestWriterAssignmentResultTestPreparationRepairTransport) Kind() GetTestWriterAssignmentResultTestPreparationRepairTransportKind {
+	return u.kind
+}
+
+// NewGetTestWriterAssignmentResultTestPreparationRepairTransportNone creates GetTestWriterAssignmentResultTestPreparationRepairTransport with its none branch selected.
+func NewGetTestWriterAssignmentResultTestPreparationRepairTransportNone(value *GetTestWriterAssignmentResultNoRepairNeededTransport) GetTestWriterAssignmentResultTestPreparationRepairTransport {
+	return GetTestWriterAssignmentResultTestPreparationRepairTransport{kind: GetTestWriterAssignmentResultTestPreparationRepairTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u GetTestWriterAssignmentResultTestPreparationRepairTransport) AsNone() (_ *GetTestWriterAssignmentResultNoRepairNeededTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestPreparationRepairTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *GetTestWriterAssignmentResultTestPreparationRepairTransport) SetNone(value *GetTestWriterAssignmentResultNoRepairNeededTransport) {
+	u.kind = GetTestWriterAssignmentResultTestPreparationRepairTransportKindNone
+	u.None = value
+}
+
+// NewGetTestWriterAssignmentResultTestPreparationRepairTransportDependencyDownload creates GetTestWriterAssignmentResultTestPreparationRepairTransport with its dependency_download branch selected.
+func NewGetTestWriterAssignmentResultTestPreparationRepairTransportDependencyDownload(value *GetTestWriterAssignmentResultDependencyDownloadCheckTransport) GetTestWriterAssignmentResultTestPreparationRepairTransport {
+	return GetTestWriterAssignmentResultTestPreparationRepairTransport{kind: GetTestWriterAssignmentResultTestPreparationRepairTransportKindDependencyDownload, DependencyDownload: value}
+}
+
+// AsDependencyDownload returns the dependency_download branch when it is selected.
+func (u GetTestWriterAssignmentResultTestPreparationRepairTransport) AsDependencyDownload() (_ *GetTestWriterAssignmentResultDependencyDownloadCheckTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestPreparationRepairTransportKindDependencyDownload {
+		return
+	}
+	return u.DependencyDownload, true
+}
+
+// SetDependencyDownload selects the dependency_download branch.
+func (u *GetTestWriterAssignmentResultTestPreparationRepairTransport) SetDependencyDownload(value *GetTestWriterAssignmentResultDependencyDownloadCheckTransport) {
+	u.kind = GetTestWriterAssignmentResultTestPreparationRepairTransportKindDependencyDownload
+	u.DependencyDownload = value
+}
+
+// NewGetTestWriterAssignmentResultTestPreparationRepairTransportWorkingCopy creates GetTestWriterAssignmentResultTestPreparationRepairTransport with its working_copy branch selected.
+func NewGetTestWriterAssignmentResultTestPreparationRepairTransportWorkingCopy(value *GetTestWriterAssignmentResultWritableTestModuleRepairTransport) GetTestWriterAssignmentResultTestPreparationRepairTransport {
+	return GetTestWriterAssignmentResultTestPreparationRepairTransport{kind: GetTestWriterAssignmentResultTestPreparationRepairTransportKindWorkingCopy, WorkingCopy: value}
+}
+
+// AsWorkingCopy returns the working_copy branch when it is selected.
+func (u GetTestWriterAssignmentResultTestPreparationRepairTransport) AsWorkingCopy() (_ *GetTestWriterAssignmentResultWritableTestModuleRepairTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestPreparationRepairTransportKindWorkingCopy {
+		return
+	}
+	return u.WorkingCopy, true
+}
+
+// SetWorkingCopy selects the working_copy branch.
+func (u *GetTestWriterAssignmentResultTestPreparationRepairTransport) SetWorkingCopy(value *GetTestWriterAssignmentResultWritableTestModuleRepairTransport) {
+	u.kind = GetTestWriterAssignmentResultTestPreparationRepairTransportKindWorkingCopy
+	u.WorkingCopy = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetTestWriterAssignmentResultTestPreparationRepairTransport) Validate() error {
+	switch u.kind {
+	case GetTestWriterAssignmentResultTestPreparationRepairTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationRepairTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestPreparationRepairTransportKindDependencyDownload:
+		if u.DependencyDownload == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationRepairTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestPreparationRepairTransportKindWorkingCopy:
+		if u.WorkingCopy == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationRepairTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetTestWriterAssignmentResultTestPreparationRepairTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetTestWriterAssignmentResultTestPreparationRepairTransportKindNone), string(GetTestWriterAssignmentResultTestPreparationRepairTransportKindDependencyDownload), string(GetTestWriterAssignmentResultTestPreparationRepairTransportKindWorkingCopy)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetTestWriterAssignmentResultTestPreparationRepairTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetTestWriterAssignmentResultTestPreparationRepairTransportKindNone:
+		value = u.None
+	case GetTestWriterAssignmentResultTestPreparationRepairTransportKindDependencyDownload:
+		value = u.DependencyDownload
+	case GetTestWriterAssignmentResultTestPreparationRepairTransportKindWorkingCopy:
+		value = u.WorkingCopy
+	default:
+		return nil, fmt.Errorf("unexpected GetTestWriterAssignmentResultTestPreparationRepairTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetTestWriterAssignmentResultTestPreparationRepairTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
 }
 
 // GetTestWriterAssignmentResultTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
@@ -65213,6 +66535,318 @@ func (u *ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleTransport
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleTransportKindOpenedQuestion), string(ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleTransportKindCannotApply)})
 	}
 	return u.Validate()
+}
+
+// ReportTestsFinishedResultTestPreparationNextTransport stores exactly one selected Goa OneOf branch.
+type ReportTestsFinishedResultTestPreparationNextTransport struct {
+	kind           ReportTestsFinishedResultTestPreparationNextTransportKind
+	PrepareAgain   *ReportTestsFinishedResultTestPreparationRetryTransport
+	ResumeFirst    *ReportTestsFinishedResultPausedBuildResumeTransport
+	ConfirmStopped *ReportTestsFinishedResultStoppedCommandsConfirmationTransport
+	EarlierVersion *ReportTestsFinishedResultEarlierVersionFailureTransport
+}
+
+// ReportTestsFinishedResultTestPreparationNextTransportKind identifies the selected branch of ReportTestsFinishedResultTestPreparationNextTransport.
+type ReportTestsFinishedResultTestPreparationNextTransportKind string
+
+const (
+	ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain   ReportTestsFinishedResultTestPreparationNextTransportKind = "prepare_again"
+	ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst    ReportTestsFinishedResultTestPreparationNextTransportKind = "resume_first"
+	ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped ReportTestsFinishedResultTestPreparationNextTransportKind = "confirm_stopped"
+	ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion ReportTestsFinishedResultTestPreparationNextTransportKind = "earlier_version"
+)
+
+// Kind returns the selected branch.
+func (u ReportTestsFinishedResultTestPreparationNextTransport) Kind() ReportTestsFinishedResultTestPreparationNextTransportKind {
+	return u.kind
+}
+
+// NewReportTestsFinishedResultTestPreparationNextTransportPrepareAgain creates ReportTestsFinishedResultTestPreparationNextTransport with its prepare_again branch selected.
+func NewReportTestsFinishedResultTestPreparationNextTransportPrepareAgain(value *ReportTestsFinishedResultTestPreparationRetryTransport) ReportTestsFinishedResultTestPreparationNextTransport {
+	return ReportTestsFinishedResultTestPreparationNextTransport{kind: ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain, PrepareAgain: value}
+}
+
+// AsPrepareAgain returns the prepare_again branch when it is selected.
+func (u ReportTestsFinishedResultTestPreparationNextTransport) AsPrepareAgain() (_ *ReportTestsFinishedResultTestPreparationRetryTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain {
+		return
+	}
+	return u.PrepareAgain, true
+}
+
+// SetPrepareAgain selects the prepare_again branch.
+func (u *ReportTestsFinishedResultTestPreparationNextTransport) SetPrepareAgain(value *ReportTestsFinishedResultTestPreparationRetryTransport) {
+	u.kind = ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain
+	u.PrepareAgain = value
+}
+
+// NewReportTestsFinishedResultTestPreparationNextTransportResumeFirst creates ReportTestsFinishedResultTestPreparationNextTransport with its resume_first branch selected.
+func NewReportTestsFinishedResultTestPreparationNextTransportResumeFirst(value *ReportTestsFinishedResultPausedBuildResumeTransport) ReportTestsFinishedResultTestPreparationNextTransport {
+	return ReportTestsFinishedResultTestPreparationNextTransport{kind: ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst, ResumeFirst: value}
+}
+
+// AsResumeFirst returns the resume_first branch when it is selected.
+func (u ReportTestsFinishedResultTestPreparationNextTransport) AsResumeFirst() (_ *ReportTestsFinishedResultPausedBuildResumeTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst {
+		return
+	}
+	return u.ResumeFirst, true
+}
+
+// SetResumeFirst selects the resume_first branch.
+func (u *ReportTestsFinishedResultTestPreparationNextTransport) SetResumeFirst(value *ReportTestsFinishedResultPausedBuildResumeTransport) {
+	u.kind = ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst
+	u.ResumeFirst = value
+}
+
+// NewReportTestsFinishedResultTestPreparationNextTransportConfirmStopped creates ReportTestsFinishedResultTestPreparationNextTransport with its confirm_stopped branch selected.
+func NewReportTestsFinishedResultTestPreparationNextTransportConfirmStopped(value *ReportTestsFinishedResultStoppedCommandsConfirmationTransport) ReportTestsFinishedResultTestPreparationNextTransport {
+	return ReportTestsFinishedResultTestPreparationNextTransport{kind: ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped, ConfirmStopped: value}
+}
+
+// AsConfirmStopped returns the confirm_stopped branch when it is selected.
+func (u ReportTestsFinishedResultTestPreparationNextTransport) AsConfirmStopped() (_ *ReportTestsFinishedResultStoppedCommandsConfirmationTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped {
+		return
+	}
+	return u.ConfirmStopped, true
+}
+
+// SetConfirmStopped selects the confirm_stopped branch.
+func (u *ReportTestsFinishedResultTestPreparationNextTransport) SetConfirmStopped(value *ReportTestsFinishedResultStoppedCommandsConfirmationTransport) {
+	u.kind = ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped
+	u.ConfirmStopped = value
+}
+
+// NewReportTestsFinishedResultTestPreparationNextTransportEarlierVersion creates ReportTestsFinishedResultTestPreparationNextTransport with its earlier_version branch selected.
+func NewReportTestsFinishedResultTestPreparationNextTransportEarlierVersion(value *ReportTestsFinishedResultEarlierVersionFailureTransport) ReportTestsFinishedResultTestPreparationNextTransport {
+	return ReportTestsFinishedResultTestPreparationNextTransport{kind: ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
+}
+
+// AsEarlierVersion returns the earlier_version branch when it is selected.
+func (u ReportTestsFinishedResultTestPreparationNextTransport) AsEarlierVersion() (_ *ReportTestsFinishedResultEarlierVersionFailureTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion {
+		return
+	}
+	return u.EarlierVersion, true
+}
+
+// SetEarlierVersion selects the earlier_version branch.
+func (u *ReportTestsFinishedResultTestPreparationNextTransport) SetEarlierVersion(value *ReportTestsFinishedResultEarlierVersionFailureTransport) {
+	u.kind = ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion
+	u.EarlierVersion = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReportTestsFinishedResultTestPreparationNextTransport) Validate() error {
+	switch u.kind {
+	case ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain:
+		if u.PrepareAgain == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationNextTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst:
+		if u.ResumeFirst == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationNextTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped:
+		if u.ConfirmStopped == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationNextTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion:
+		if u.EarlierVersion == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationNextTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("action", "ReportTestsFinishedResultTestPreparationNextTransport")
+	default:
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain), string(ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst), string(ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped), string(ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReportTestsFinishedResultTestPreparationNextTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain:
+		value = u.PrepareAgain
+	case ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst:
+		value = u.ResumeFirst
+	case ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped:
+		value = u.ConfirmStopped
+	case ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion:
+		value = u.EarlierVersion
+	default:
+		return nil, fmt.Errorf("unexpected ReportTestsFinishedResultTestPreparationNextTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("action", nil, "non-null JSON object")
+	}
+	if _, exists := fields["action"]; exists {
+		return nil, fmt.Errorf("ReportTestsFinishedResultTestPreparationNextTransport branch already contains discriminator %q", "action")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["action"] = tag
+	return json.Marshal(fields)
+}
+
+// ReportTestsFinishedResultTestPreparationRepairTransport stores exactly one selected Goa OneOf branch.
+type ReportTestsFinishedResultTestPreparationRepairTransport struct {
+	kind               ReportTestsFinishedResultTestPreparationRepairTransportKind
+	None               *ReportTestsFinishedResultNoRepairNeededTransport
+	DependencyDownload *ReportTestsFinishedResultDependencyDownloadCheckTransport
+	WorkingCopy        *ReportTestsFinishedResultWritableTestModuleRepairTransport
+}
+
+// ReportTestsFinishedResultTestPreparationRepairTransportKind identifies the selected branch of ReportTestsFinishedResultTestPreparationRepairTransport.
+type ReportTestsFinishedResultTestPreparationRepairTransportKind string
+
+const (
+	ReportTestsFinishedResultTestPreparationRepairTransportKindNone               ReportTestsFinishedResultTestPreparationRepairTransportKind = "none"
+	ReportTestsFinishedResultTestPreparationRepairTransportKindDependencyDownload ReportTestsFinishedResultTestPreparationRepairTransportKind = "dependency_download"
+	ReportTestsFinishedResultTestPreparationRepairTransportKindWorkingCopy        ReportTestsFinishedResultTestPreparationRepairTransportKind = "working_copy"
+)
+
+// Kind returns the selected branch.
+func (u ReportTestsFinishedResultTestPreparationRepairTransport) Kind() ReportTestsFinishedResultTestPreparationRepairTransportKind {
+	return u.kind
+}
+
+// NewReportTestsFinishedResultTestPreparationRepairTransportNone creates ReportTestsFinishedResultTestPreparationRepairTransport with its none branch selected.
+func NewReportTestsFinishedResultTestPreparationRepairTransportNone(value *ReportTestsFinishedResultNoRepairNeededTransport) ReportTestsFinishedResultTestPreparationRepairTransport {
+	return ReportTestsFinishedResultTestPreparationRepairTransport{kind: ReportTestsFinishedResultTestPreparationRepairTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u ReportTestsFinishedResultTestPreparationRepairTransport) AsNone() (_ *ReportTestsFinishedResultNoRepairNeededTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestPreparationRepairTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *ReportTestsFinishedResultTestPreparationRepairTransport) SetNone(value *ReportTestsFinishedResultNoRepairNeededTransport) {
+	u.kind = ReportTestsFinishedResultTestPreparationRepairTransportKindNone
+	u.None = value
+}
+
+// NewReportTestsFinishedResultTestPreparationRepairTransportDependencyDownload creates ReportTestsFinishedResultTestPreparationRepairTransport with its dependency_download branch selected.
+func NewReportTestsFinishedResultTestPreparationRepairTransportDependencyDownload(value *ReportTestsFinishedResultDependencyDownloadCheckTransport) ReportTestsFinishedResultTestPreparationRepairTransport {
+	return ReportTestsFinishedResultTestPreparationRepairTransport{kind: ReportTestsFinishedResultTestPreparationRepairTransportKindDependencyDownload, DependencyDownload: value}
+}
+
+// AsDependencyDownload returns the dependency_download branch when it is selected.
+func (u ReportTestsFinishedResultTestPreparationRepairTransport) AsDependencyDownload() (_ *ReportTestsFinishedResultDependencyDownloadCheckTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestPreparationRepairTransportKindDependencyDownload {
+		return
+	}
+	return u.DependencyDownload, true
+}
+
+// SetDependencyDownload selects the dependency_download branch.
+func (u *ReportTestsFinishedResultTestPreparationRepairTransport) SetDependencyDownload(value *ReportTestsFinishedResultDependencyDownloadCheckTransport) {
+	u.kind = ReportTestsFinishedResultTestPreparationRepairTransportKindDependencyDownload
+	u.DependencyDownload = value
+}
+
+// NewReportTestsFinishedResultTestPreparationRepairTransportWorkingCopy creates ReportTestsFinishedResultTestPreparationRepairTransport with its working_copy branch selected.
+func NewReportTestsFinishedResultTestPreparationRepairTransportWorkingCopy(value *ReportTestsFinishedResultWritableTestModuleRepairTransport) ReportTestsFinishedResultTestPreparationRepairTransport {
+	return ReportTestsFinishedResultTestPreparationRepairTransport{kind: ReportTestsFinishedResultTestPreparationRepairTransportKindWorkingCopy, WorkingCopy: value}
+}
+
+// AsWorkingCopy returns the working_copy branch when it is selected.
+func (u ReportTestsFinishedResultTestPreparationRepairTransport) AsWorkingCopy() (_ *ReportTestsFinishedResultWritableTestModuleRepairTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestPreparationRepairTransportKindWorkingCopy {
+		return
+	}
+	return u.WorkingCopy, true
+}
+
+// SetWorkingCopy selects the working_copy branch.
+func (u *ReportTestsFinishedResultTestPreparationRepairTransport) SetWorkingCopy(value *ReportTestsFinishedResultWritableTestModuleRepairTransport) {
+	u.kind = ReportTestsFinishedResultTestPreparationRepairTransportKindWorkingCopy
+	u.WorkingCopy = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReportTestsFinishedResultTestPreparationRepairTransport) Validate() error {
+	switch u.kind {
+	case ReportTestsFinishedResultTestPreparationRepairTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationRepairTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestPreparationRepairTransportKindDependencyDownload:
+		if u.DependencyDownload == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationRepairTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestPreparationRepairTransportKindWorkingCopy:
+		if u.WorkingCopy == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationRepairTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ReportTestsFinishedResultTestPreparationRepairTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReportTestsFinishedResultTestPreparationRepairTransportKindNone), string(ReportTestsFinishedResultTestPreparationRepairTransportKindDependencyDownload), string(ReportTestsFinishedResultTestPreparationRepairTransportKindWorkingCopy)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReportTestsFinishedResultTestPreparationRepairTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReportTestsFinishedResultTestPreparationRepairTransportKindNone:
+		value = u.None
+	case ReportTestsFinishedResultTestPreparationRepairTransportKindDependencyDownload:
+		value = u.DependencyDownload
+	case ReportTestsFinishedResultTestPreparationRepairTransportKindWorkingCopy:
+		value = u.WorkingCopy
+	default:
+		return nil, fmt.Errorf("unexpected ReportTestsFinishedResultTestPreparationRepairTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReportTestsFinishedResultTestPreparationRepairTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
 }
 
 // ReportTestsFinishedResultTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
@@ -81291,6 +82925,51 @@ func encodeDependencyCheckToGetBriefResultDependencyCheckTransport(v *highbay.De
 	return res
 }
 
+func encodeDependencyDownloadCheckToGetBuildResultDependencyDownloadCheckTransport(v *highbay.DependencyDownloadCheck) *GetBuildResultDependencyDownloadCheckTransport {
+	res := &GetBuildResultDependencyDownloadCheckTransport{
+		Folder:  &v.Folder,
+		Command: &v.Command,
+	}
+
+	return res
+}
+
+func encodeDependencyDownloadCheckToGetTestWriterAssignmentResultDependencyDownloadCheckTransport(v *highbay.DependencyDownloadCheck) *GetTestWriterAssignmentResultDependencyDownloadCheckTransport {
+	res := &GetTestWriterAssignmentResultDependencyDownloadCheckTransport{
+		Folder:  &v.Folder,
+		Command: &v.Command,
+	}
+
+	return res
+}
+
+func encodeDependencyDownloadCheckToGetTestWriterAssignmentResultDependencyDownloadCheckTransport2(v *highbay.DependencyDownloadCheck) *GetTestWriterAssignmentResultDependencyDownloadCheckTransport {
+	res := &GetTestWriterAssignmentResultDependencyDownloadCheckTransport{
+		Folder:  &v.Folder,
+		Command: &v.Command,
+	}
+
+	return res
+}
+
+func encodeDependencyDownloadCheckToReportTestsFinishedResultDependencyDownloadCheckTransport(v *highbay.DependencyDownloadCheck) *ReportTestsFinishedResultDependencyDownloadCheckTransport {
+	res := &ReportTestsFinishedResultDependencyDownloadCheckTransport{
+		Folder:  &v.Folder,
+		Command: &v.Command,
+	}
+
+	return res
+}
+
+func encodeDependencyDownloadCheckToReportTestsFinishedResultDependencyDownloadCheckTransport2(v *highbay.DependencyDownloadCheck) *ReportTestsFinishedResultDependencyDownloadCheckTransport {
+	res := &ReportTestsFinishedResultDependencyDownloadCheckTransport{
+		Folder:  &v.Folder,
+		Command: &v.Command,
+	}
+
+	return res
+}
+
 func encodeDependencyFloorBlockToBeginChangeResultDependencyFloorBlockTransport(v *highbay.DependencyFloorBlock) *BeginChangeResultDependencyFloorBlockTransport {
 	res := &BeginChangeResultDependencyFloorBlockTransport{}
 	res.Modules = make([]*BeginChangeResultModuleFloorBlockTransport, len(v.Modules))
@@ -85479,6 +87158,36 @@ func encodeEarlierRepositoryCheckToGetBriefResultEarlierRepositoryCheckTransport
 	return res
 }
 
+func encodeEarlierVersionFailureToGetBuildResultEarlierVersionFailureTransport(v *highbay.EarlierVersionFailure) *GetBuildResultEarlierVersionFailureTransport {
+	res := &GetBuildResultEarlierVersionFailureTransport{}
+
+	return res
+}
+
+func encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport(v *highbay.EarlierVersionFailure) *GetTestWriterAssignmentResultEarlierVersionFailureTransport {
+	res := &GetTestWriterAssignmentResultEarlierVersionFailureTransport{}
+
+	return res
+}
+
+func encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport2(v *highbay.EarlierVersionFailure) *GetTestWriterAssignmentResultEarlierVersionFailureTransport {
+	res := &GetTestWriterAssignmentResultEarlierVersionFailureTransport{}
+
+	return res
+}
+
+func encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport(v *highbay.EarlierVersionFailure) *ReportTestsFinishedResultEarlierVersionFailureTransport {
+	res := &ReportTestsFinishedResultEarlierVersionFailureTransport{}
+
+	return res
+}
+
+func encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport2(v *highbay.EarlierVersionFailure) *ReportTestsFinishedResultEarlierVersionFailureTransport {
+	res := &ReportTestsFinishedResultEarlierVersionFailureTransport{}
+
+	return res
+}
+
 func encodeEarlyAgreementReviewToApproveMergeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ApproveMergeResultEarlyAgreementReviewTransport {
 	res := &ApproveMergeResultEarlyAgreementReviewTransport{
 		ProposalRevision: &v.ProposalRevision,
@@ -86409,6 +88118,36 @@ func encodeNewServiceToListChangesResultNewServiceTransport(v *highbay.NewServic
 	return res
 }
 
+func encodeNoRepairNeededToGetBuildResultNoRepairNeededTransport(v *highbay.NoRepairNeeded) *GetBuildResultNoRepairNeededTransport {
+	res := &GetBuildResultNoRepairNeededTransport{}
+
+	return res
+}
+
+func encodeNoRepairNeededToGetTestWriterAssignmentResultNoRepairNeededTransport(v *highbay.NoRepairNeeded) *GetTestWriterAssignmentResultNoRepairNeededTransport {
+	res := &GetTestWriterAssignmentResultNoRepairNeededTransport{}
+
+	return res
+}
+
+func encodeNoRepairNeededToGetTestWriterAssignmentResultNoRepairNeededTransport2(v *highbay.NoRepairNeeded) *GetTestWriterAssignmentResultNoRepairNeededTransport {
+	res := &GetTestWriterAssignmentResultNoRepairNeededTransport{}
+
+	return res
+}
+
+func encodeNoRepairNeededToReportTestsFinishedResultNoRepairNeededTransport(v *highbay.NoRepairNeeded) *ReportTestsFinishedResultNoRepairNeededTransport {
+	res := &ReportTestsFinishedResultNoRepairNeededTransport{}
+
+	return res
+}
+
+func encodeNoRepairNeededToReportTestsFinishedResultNoRepairNeededTransport2(v *highbay.NoRepairNeeded) *ReportTestsFinishedResultNoRepairNeededTransport {
+	res := &ReportTestsFinishedResultNoRepairNeededTransport{}
+
+	return res
+}
+
 func encodeNoRepositoryFindingFilesToBeginChangeResultNoRepositoryFindingFilesTransport(v *highbay.NoRepositoryFindingFiles) *BeginChangeResultNoRepositoryFindingFilesTransport {
 	res := &BeginChangeResultNoRepositoryFindingFilesTransport{}
 
@@ -86914,6 +88653,36 @@ func encodeOutsideServiceDesignPackagesToGetBriefResultOutsideServiceDesignPacka
 		Count:      &v.Count,
 		ExampleDir: &v.ExampleDir,
 	}
+
+	return res
+}
+
+func encodePausedBuildResumeToGetBuildResultPausedBuildResumeTransport(v *highbay.PausedBuildResume) *GetBuildResultPausedBuildResumeTransport {
+	res := &GetBuildResultPausedBuildResumeTransport{}
+
+	return res
+}
+
+func encodePausedBuildResumeToGetTestWriterAssignmentResultPausedBuildResumeTransport(v *highbay.PausedBuildResume) *GetTestWriterAssignmentResultPausedBuildResumeTransport {
+	res := &GetTestWriterAssignmentResultPausedBuildResumeTransport{}
+
+	return res
+}
+
+func encodePausedBuildResumeToGetTestWriterAssignmentResultPausedBuildResumeTransport2(v *highbay.PausedBuildResume) *GetTestWriterAssignmentResultPausedBuildResumeTransport {
+	res := &GetTestWriterAssignmentResultPausedBuildResumeTransport{}
+
+	return res
+}
+
+func encodePausedBuildResumeToReportTestsFinishedResultPausedBuildResumeTransport(v *highbay.PausedBuildResume) *ReportTestsFinishedResultPausedBuildResumeTransport {
+	res := &ReportTestsFinishedResultPausedBuildResumeTransport{}
+
+	return res
+}
+
+func encodePausedBuildResumeToReportTestsFinishedResultPausedBuildResumeTransport2(v *highbay.PausedBuildResume) *ReportTestsFinishedResultPausedBuildResumeTransport {
+	res := &ReportTestsFinishedResultPausedBuildResumeTransport{}
 
 	return res
 }
@@ -95459,6 +97228,46 @@ func encodeStartupValueToGetBuildResultStartupValueTransport9(v highbay.StartupV
 	return res
 }
 
+func encodeStoppedCommandsConfirmationToGetBuildResultStoppedCommandsConfirmationTransport(v *highbay.StoppedCommandsConfirmation) *GetBuildResultStoppedCommandsConfirmationTransport {
+	res := &GetBuildResultStoppedCommandsConfirmationTransport{
+		OpID: &v.OpID,
+	}
+
+	return res
+}
+
+func encodeStoppedCommandsConfirmationToGetTestWriterAssignmentResultStoppedCommandsConfirmationTransport(v *highbay.StoppedCommandsConfirmation) *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport {
+	res := &GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport{
+		OpID: &v.OpID,
+	}
+
+	return res
+}
+
+func encodeStoppedCommandsConfirmationToGetTestWriterAssignmentResultStoppedCommandsConfirmationTransport2(v *highbay.StoppedCommandsConfirmation) *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport {
+	res := &GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport{
+		OpID: &v.OpID,
+	}
+
+	return res
+}
+
+func encodeStoppedCommandsConfirmationToReportTestsFinishedResultStoppedCommandsConfirmationTransport(v *highbay.StoppedCommandsConfirmation) *ReportTestsFinishedResultStoppedCommandsConfirmationTransport {
+	res := &ReportTestsFinishedResultStoppedCommandsConfirmationTransport{
+		OpID: &v.OpID,
+	}
+
+	return res
+}
+
+func encodeStoppedCommandsConfirmationToReportTestsFinishedResultStoppedCommandsConfirmationTransport2(v *highbay.StoppedCommandsConfirmation) *ReportTestsFinishedResultStoppedCommandsConfirmationTransport {
+	res := &ReportTestsFinishedResultStoppedCommandsConfirmationTransport{
+		OpID: &v.OpID,
+	}
+
+	return res
+}
+
 func encodeStoryActorToApproveMergeResultStoryActorTransport(v *highbay.StoryActor) *ApproveMergeResultStoryActorTransport {
 	res := &ApproveMergeResultStoryActorTransport{
 		Key:         &v.Key,
@@ -97086,6 +98895,441 @@ func encodeTestPackageFailureToGetLegacyCleanupAssignmentResultTestPackageFailur
 	return res
 }
 
+func encodeTestPreparationRecoveryToGetBuildResultTestPreparationRecoveryTransport(v *highbay.TestPreparationRecovery) *GetBuildResultTestPreparationRecoveryTransport {
+	res := &GetBuildResultTestPreparationRecoveryTransport{}
+	var repairValue GetBuildResultTestPreparationRepairTransport
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *GetBuildResultNoRepairNeededTransport
+		if actual != nil {
+			obj = encodeNoRepairNeededToGetBuildResultNoRepairNeededTransport(actual)
+		}
+		u := repairValue
+		u.SetNone((*GetBuildResultNoRepairNeededTransport)(obj))
+		repairValue = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *GetBuildResultDependencyDownloadCheckTransport
+		if actual != nil {
+			obj = encodeDependencyDownloadCheckToGetBuildResultDependencyDownloadCheckTransport(actual)
+		}
+		u := repairValue
+		u.SetDependencyDownload((*GetBuildResultDependencyDownloadCheckTransport)(obj))
+		repairValue = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *GetBuildResultWritableTestModuleRepairTransport
+		if actual != nil {
+			obj = encodeWritableTestModuleRepairToGetBuildResultWritableTestModuleRepairTransport(actual)
+		}
+		u := repairValue
+		u.SetWorkingCopy((*GetBuildResultWritableTestModuleRepairTransport)(obj))
+		repairValue = u
+	}
+	res.Repair = &repairValue
+	var nextValue GetBuildResultTestPreparationNextTransport
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *GetBuildResultTestPreparationRetryTransport
+		if actual != nil {
+			obj = encodeTestPreparationRetryToGetBuildResultTestPreparationRetryTransport(actual)
+		}
+		u := nextValue
+		u.SetPrepareAgain((*GetBuildResultTestPreparationRetryTransport)(obj))
+		nextValue = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *GetBuildResultPausedBuildResumeTransport
+		if actual != nil {
+			obj = encodePausedBuildResumeToGetBuildResultPausedBuildResumeTransport(actual)
+		}
+		u := nextValue
+		u.SetResumeFirst((*GetBuildResultPausedBuildResumeTransport)(obj))
+		nextValue = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *GetBuildResultStoppedCommandsConfirmationTransport
+		if actual != nil {
+			obj = encodeStoppedCommandsConfirmationToGetBuildResultStoppedCommandsConfirmationTransport(actual)
+		}
+		u := nextValue
+		u.SetConfirmStopped((*GetBuildResultStoppedCommandsConfirmationTransport)(obj))
+		nextValue = u
+	case "earlier_version":
+		actual, _ := v.Next.AsEarlierVersion()
+		var obj *GetBuildResultEarlierVersionFailureTransport
+		if actual != nil {
+			obj = encodeEarlierVersionFailureToGetBuildResultEarlierVersionFailureTransport(actual)
+		}
+		u := nextValue
+		u.SetEarlierVersion((*GetBuildResultEarlierVersionFailureTransport)(obj))
+		nextValue = u
+	}
+	res.Next = &nextValue
+
+	return res
+}
+
+func encodeTestPreparationRecoveryToGetTestWriterAssignmentResultTestPreparationRecoveryTransport(v *highbay.TestPreparationRecovery) *GetTestWriterAssignmentResultTestPreparationRecoveryTransport {
+	res := &GetTestWriterAssignmentResultTestPreparationRecoveryTransport{}
+	var repairValue GetTestWriterAssignmentResultTestPreparationRepairTransport
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *GetTestWriterAssignmentResultNoRepairNeededTransport
+		if actual != nil {
+			obj = encodeNoRepairNeededToGetTestWriterAssignmentResultNoRepairNeededTransport(actual)
+		}
+		u := repairValue
+		u.SetNone((*GetTestWriterAssignmentResultNoRepairNeededTransport)(obj))
+		repairValue = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *GetTestWriterAssignmentResultDependencyDownloadCheckTransport
+		if actual != nil {
+			obj = encodeDependencyDownloadCheckToGetTestWriterAssignmentResultDependencyDownloadCheckTransport(actual)
+		}
+		u := repairValue
+		u.SetDependencyDownload((*GetTestWriterAssignmentResultDependencyDownloadCheckTransport)(obj))
+		repairValue = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *GetTestWriterAssignmentResultWritableTestModuleRepairTransport
+		if actual != nil {
+			obj = encodeWritableTestModuleRepairToGetTestWriterAssignmentResultWritableTestModuleRepairTransport(actual)
+		}
+		u := repairValue
+		u.SetWorkingCopy((*GetTestWriterAssignmentResultWritableTestModuleRepairTransport)(obj))
+		repairValue = u
+	}
+	res.Repair = &repairValue
+	var nextValue GetTestWriterAssignmentResultTestPreparationNextTransport
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *GetTestWriterAssignmentResultTestPreparationRetryTransport
+		if actual != nil {
+			obj = encodeTestPreparationRetryToGetTestWriterAssignmentResultTestPreparationRetryTransport(actual)
+		}
+		u := nextValue
+		u.SetPrepareAgain((*GetTestWriterAssignmentResultTestPreparationRetryTransport)(obj))
+		nextValue = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *GetTestWriterAssignmentResultPausedBuildResumeTransport
+		if actual != nil {
+			obj = encodePausedBuildResumeToGetTestWriterAssignmentResultPausedBuildResumeTransport(actual)
+		}
+		u := nextValue
+		u.SetResumeFirst((*GetTestWriterAssignmentResultPausedBuildResumeTransport)(obj))
+		nextValue = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport
+		if actual != nil {
+			obj = encodeStoppedCommandsConfirmationToGetTestWriterAssignmentResultStoppedCommandsConfirmationTransport(actual)
+		}
+		u := nextValue
+		u.SetConfirmStopped((*GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport)(obj))
+		nextValue = u
+	case "earlier_version":
+		actual, _ := v.Next.AsEarlierVersion()
+		var obj *GetTestWriterAssignmentResultEarlierVersionFailureTransport
+		if actual != nil {
+			obj = encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport(actual)
+		}
+		u := nextValue
+		u.SetEarlierVersion((*GetTestWriterAssignmentResultEarlierVersionFailureTransport)(obj))
+		nextValue = u
+	}
+	res.Next = &nextValue
+
+	return res
+}
+
+func encodeTestPreparationRecoveryToGetTestWriterAssignmentResultTestPreparationRecoveryTransport2(v *highbay.TestPreparationRecovery) *GetTestWriterAssignmentResultTestPreparationRecoveryTransport {
+	res := &GetTestWriterAssignmentResultTestPreparationRecoveryTransport{}
+	var repairValue GetTestWriterAssignmentResultTestPreparationRepairTransport
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *GetTestWriterAssignmentResultNoRepairNeededTransport
+		if actual != nil {
+			obj = encodeNoRepairNeededToGetTestWriterAssignmentResultNoRepairNeededTransport2(actual)
+		}
+		u := repairValue
+		u.SetNone((*GetTestWriterAssignmentResultNoRepairNeededTransport)(obj))
+		repairValue = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *GetTestWriterAssignmentResultDependencyDownloadCheckTransport
+		if actual != nil {
+			obj = encodeDependencyDownloadCheckToGetTestWriterAssignmentResultDependencyDownloadCheckTransport2(actual)
+		}
+		u := repairValue
+		u.SetDependencyDownload((*GetTestWriterAssignmentResultDependencyDownloadCheckTransport)(obj))
+		repairValue = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *GetTestWriterAssignmentResultWritableTestModuleRepairTransport
+		if actual != nil {
+			obj = encodeWritableTestModuleRepairToGetTestWriterAssignmentResultWritableTestModuleRepairTransport2(actual)
+		}
+		u := repairValue
+		u.SetWorkingCopy((*GetTestWriterAssignmentResultWritableTestModuleRepairTransport)(obj))
+		repairValue = u
+	}
+	res.Repair = &repairValue
+	var nextValue GetTestWriterAssignmentResultTestPreparationNextTransport
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *GetTestWriterAssignmentResultTestPreparationRetryTransport
+		if actual != nil {
+			obj = encodeTestPreparationRetryToGetTestWriterAssignmentResultTestPreparationRetryTransport2(actual)
+		}
+		u := nextValue
+		u.SetPrepareAgain((*GetTestWriterAssignmentResultTestPreparationRetryTransport)(obj))
+		nextValue = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *GetTestWriterAssignmentResultPausedBuildResumeTransport
+		if actual != nil {
+			obj = encodePausedBuildResumeToGetTestWriterAssignmentResultPausedBuildResumeTransport2(actual)
+		}
+		u := nextValue
+		u.SetResumeFirst((*GetTestWriterAssignmentResultPausedBuildResumeTransport)(obj))
+		nextValue = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport
+		if actual != nil {
+			obj = encodeStoppedCommandsConfirmationToGetTestWriterAssignmentResultStoppedCommandsConfirmationTransport2(actual)
+		}
+		u := nextValue
+		u.SetConfirmStopped((*GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport)(obj))
+		nextValue = u
+	case "earlier_version":
+		actual, _ := v.Next.AsEarlierVersion()
+		var obj *GetTestWriterAssignmentResultEarlierVersionFailureTransport
+		if actual != nil {
+			obj = encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport2(actual)
+		}
+		u := nextValue
+		u.SetEarlierVersion((*GetTestWriterAssignmentResultEarlierVersionFailureTransport)(obj))
+		nextValue = u
+	}
+	res.Next = &nextValue
+
+	return res
+}
+
+func encodeTestPreparationRecoveryToReportTestsFinishedResultTestPreparationRecoveryTransport(v *highbay.TestPreparationRecovery) *ReportTestsFinishedResultTestPreparationRecoveryTransport {
+	res := &ReportTestsFinishedResultTestPreparationRecoveryTransport{}
+	var repairValue ReportTestsFinishedResultTestPreparationRepairTransport
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *ReportTestsFinishedResultNoRepairNeededTransport
+		if actual != nil {
+			obj = encodeNoRepairNeededToReportTestsFinishedResultNoRepairNeededTransport(actual)
+		}
+		u := repairValue
+		u.SetNone((*ReportTestsFinishedResultNoRepairNeededTransport)(obj))
+		repairValue = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *ReportTestsFinishedResultDependencyDownloadCheckTransport
+		if actual != nil {
+			obj = encodeDependencyDownloadCheckToReportTestsFinishedResultDependencyDownloadCheckTransport(actual)
+		}
+		u := repairValue
+		u.SetDependencyDownload((*ReportTestsFinishedResultDependencyDownloadCheckTransport)(obj))
+		repairValue = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *ReportTestsFinishedResultWritableTestModuleRepairTransport
+		if actual != nil {
+			obj = encodeWritableTestModuleRepairToReportTestsFinishedResultWritableTestModuleRepairTransport(actual)
+		}
+		u := repairValue
+		u.SetWorkingCopy((*ReportTestsFinishedResultWritableTestModuleRepairTransport)(obj))
+		repairValue = u
+	}
+	res.Repair = &repairValue
+	var nextValue ReportTestsFinishedResultTestPreparationNextTransport
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *ReportTestsFinishedResultTestPreparationRetryTransport
+		if actual != nil {
+			obj = encodeTestPreparationRetryToReportTestsFinishedResultTestPreparationRetryTransport(actual)
+		}
+		u := nextValue
+		u.SetPrepareAgain((*ReportTestsFinishedResultTestPreparationRetryTransport)(obj))
+		nextValue = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *ReportTestsFinishedResultPausedBuildResumeTransport
+		if actual != nil {
+			obj = encodePausedBuildResumeToReportTestsFinishedResultPausedBuildResumeTransport(actual)
+		}
+		u := nextValue
+		u.SetResumeFirst((*ReportTestsFinishedResultPausedBuildResumeTransport)(obj))
+		nextValue = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *ReportTestsFinishedResultStoppedCommandsConfirmationTransport
+		if actual != nil {
+			obj = encodeStoppedCommandsConfirmationToReportTestsFinishedResultStoppedCommandsConfirmationTransport(actual)
+		}
+		u := nextValue
+		u.SetConfirmStopped((*ReportTestsFinishedResultStoppedCommandsConfirmationTransport)(obj))
+		nextValue = u
+	case "earlier_version":
+		actual, _ := v.Next.AsEarlierVersion()
+		var obj *ReportTestsFinishedResultEarlierVersionFailureTransport
+		if actual != nil {
+			obj = encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport(actual)
+		}
+		u := nextValue
+		u.SetEarlierVersion((*ReportTestsFinishedResultEarlierVersionFailureTransport)(obj))
+		nextValue = u
+	}
+	res.Next = &nextValue
+
+	return res
+}
+
+func encodeTestPreparationRecoveryToReportTestsFinishedResultTestPreparationRecoveryTransport2(v *highbay.TestPreparationRecovery) *ReportTestsFinishedResultTestPreparationRecoveryTransport {
+	res := &ReportTestsFinishedResultTestPreparationRecoveryTransport{}
+	var repairValue ReportTestsFinishedResultTestPreparationRepairTransport
+	switch string(v.Repair.Kind()) {
+	case "none":
+		actual, _ := v.Repair.AsNone()
+		var obj *ReportTestsFinishedResultNoRepairNeededTransport
+		if actual != nil {
+			obj = encodeNoRepairNeededToReportTestsFinishedResultNoRepairNeededTransport2(actual)
+		}
+		u := repairValue
+		u.SetNone((*ReportTestsFinishedResultNoRepairNeededTransport)(obj))
+		repairValue = u
+	case "dependency_download":
+		actual, _ := v.Repair.AsDependencyDownload()
+		var obj *ReportTestsFinishedResultDependencyDownloadCheckTransport
+		if actual != nil {
+			obj = encodeDependencyDownloadCheckToReportTestsFinishedResultDependencyDownloadCheckTransport2(actual)
+		}
+		u := repairValue
+		u.SetDependencyDownload((*ReportTestsFinishedResultDependencyDownloadCheckTransport)(obj))
+		repairValue = u
+	case "working_copy":
+		actual, _ := v.Repair.AsWorkingCopy()
+		var obj *ReportTestsFinishedResultWritableTestModuleRepairTransport
+		if actual != nil {
+			obj = encodeWritableTestModuleRepairToReportTestsFinishedResultWritableTestModuleRepairTransport2(actual)
+		}
+		u := repairValue
+		u.SetWorkingCopy((*ReportTestsFinishedResultWritableTestModuleRepairTransport)(obj))
+		repairValue = u
+	}
+	res.Repair = &repairValue
+	var nextValue ReportTestsFinishedResultTestPreparationNextTransport
+	switch string(v.Next.Kind()) {
+	case "prepare_again":
+		actual, _ := v.Next.AsPrepareAgain()
+		var obj *ReportTestsFinishedResultTestPreparationRetryTransport
+		if actual != nil {
+			obj = encodeTestPreparationRetryToReportTestsFinishedResultTestPreparationRetryTransport2(actual)
+		}
+		u := nextValue
+		u.SetPrepareAgain((*ReportTestsFinishedResultTestPreparationRetryTransport)(obj))
+		nextValue = u
+	case "resume_first":
+		actual, _ := v.Next.AsResumeFirst()
+		var obj *ReportTestsFinishedResultPausedBuildResumeTransport
+		if actual != nil {
+			obj = encodePausedBuildResumeToReportTestsFinishedResultPausedBuildResumeTransport2(actual)
+		}
+		u := nextValue
+		u.SetResumeFirst((*ReportTestsFinishedResultPausedBuildResumeTransport)(obj))
+		nextValue = u
+	case "confirm_stopped":
+		actual, _ := v.Next.AsConfirmStopped()
+		var obj *ReportTestsFinishedResultStoppedCommandsConfirmationTransport
+		if actual != nil {
+			obj = encodeStoppedCommandsConfirmationToReportTestsFinishedResultStoppedCommandsConfirmationTransport2(actual)
+		}
+		u := nextValue
+		u.SetConfirmStopped((*ReportTestsFinishedResultStoppedCommandsConfirmationTransport)(obj))
+		nextValue = u
+	case "earlier_version":
+		actual, _ := v.Next.AsEarlierVersion()
+		var obj *ReportTestsFinishedResultEarlierVersionFailureTransport
+		if actual != nil {
+			obj = encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport2(actual)
+		}
+		u := nextValue
+		u.SetEarlierVersion((*ReportTestsFinishedResultEarlierVersionFailureTransport)(obj))
+		nextValue = u
+	}
+	res.Next = &nextValue
+
+	return res
+}
+
+func encodeTestPreparationRetryToGetBuildResultTestPreparationRetryTransport(v *highbay.TestPreparationRetry) *GetBuildResultTestPreparationRetryTransport {
+	res := &GetBuildResultTestPreparationRetryTransport{
+		Attempt: &v.Attempt,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+
+func encodeTestPreparationRetryToGetTestWriterAssignmentResultTestPreparationRetryTransport(v *highbay.TestPreparationRetry) *GetTestWriterAssignmentResultTestPreparationRetryTransport {
+	res := &GetTestWriterAssignmentResultTestPreparationRetryTransport{
+		Attempt: &v.Attempt,
+	}
+	targetID := GetTestWriterAssignmentResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+
+func encodeTestPreparationRetryToGetTestWriterAssignmentResultTestPreparationRetryTransport2(v *highbay.TestPreparationRetry) *GetTestWriterAssignmentResultTestPreparationRetryTransport {
+	res := &GetTestWriterAssignmentResultTestPreparationRetryTransport{
+		Attempt: &v.Attempt,
+	}
+	targetID := GetTestWriterAssignmentResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+
+func encodeTestPreparationRetryToReportTestsFinishedResultTestPreparationRetryTransport(v *highbay.TestPreparationRetry) *ReportTestsFinishedResultTestPreparationRetryTransport {
+	res := &ReportTestsFinishedResultTestPreparationRetryTransport{
+		Attempt: &v.Attempt,
+	}
+	targetID := ReportTestsFinishedResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+
+func encodeTestPreparationRetryToReportTestsFinishedResultTestPreparationRetryTransport2(v *highbay.TestPreparationRetry) *ReportTestsFinishedResultTestPreparationRetryTransport {
+	res := &ReportTestsFinishedResultTestPreparationRetryTransport{
+		Attempt: &v.Attempt,
+	}
+	targetID := ReportTestsFinishedResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+
 func encodeTestRepairProgressToGetTestRepairAssignmentResultTestRepairProgressTransport(v *highbay.TestRepairProgress) *GetTestRepairAssignmentResultTestRepairProgressTransport {
 	res := &GetTestRepairAssignmentResultTestRepairProgressTransport{}
 	state := GetTestRepairAssignmentResultTestRepairStateTransport(v.State)
@@ -97964,6 +100208,9 @@ func encodeTestsCouldNotRunToGetBuildResultTestsCouldNotRunTransport(v *highbay.
 		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
 	}
+	if v.Preparation != nil {
+		res.Preparation = encodeTestPreparationRecoveryToGetBuildResultTestPreparationRecoveryTransport(v.Preparation)
+	}
 
 	return res
 }
@@ -97974,6 +100221,9 @@ func encodeTestsCouldNotRunToGetTestWriterAssignmentResultTestsCouldNotRunTransp
 		Step:      &v.Step,
 		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
+	}
+	if v.Preparation != nil {
+		res.Preparation = encodeTestPreparationRecoveryToGetTestWriterAssignmentResultTestPreparationRecoveryTransport(v.Preparation)
 	}
 
 	return res
@@ -97986,6 +100236,9 @@ func encodeTestsCouldNotRunToGetTestWriterAssignmentResultTestsCouldNotRunTransp
 		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
 	}
+	if v.Preparation != nil {
+		res.Preparation = encodeTestPreparationRecoveryToGetTestWriterAssignmentResultTestPreparationRecoveryTransport2(v.Preparation)
+	}
 
 	return res
 }
@@ -97997,6 +100250,9 @@ func encodeTestsCouldNotRunToReportTestsFinishedResultTestsCouldNotRunTransport(
 		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
 	}
+	if v.Preparation != nil {
+		res.Preparation = encodeTestPreparationRecoveryToReportTestsFinishedResultTestPreparationRecoveryTransport(v.Preparation)
+	}
 
 	return res
 }
@@ -98007,6 +100263,9 @@ func encodeTestsCouldNotRunToReportTestsFinishedResultTestsCouldNotRunTransport2
 		Step:      &v.Step,
 		NextActor: &v.NextActor,
 		CheckedAt: &v.CheckedAt,
+	}
+	if v.Preparation != nil {
+		res.Preparation = encodeTestPreparationRecoveryToReportTestsFinishedResultTestPreparationRecoveryTransport2(v.Preparation)
 	}
 
 	return res
@@ -99488,6 +101747,46 @@ func encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(v *highba
 	}
 	if v.RepositoryCheckWait != nil {
 		res.RepositoryCheckWait = encodeRepositoryCheckWaitToGetBriefResultRepositoryCheckWaitTransport(v.RepositoryCheckWait)
+	}
+
+	return res
+}
+
+func encodeWritableTestModuleRepairToGetBuildResultWritableTestModuleRepairTransport(v *highbay.WritableTestModuleRepair) *GetBuildResultWritableTestModuleRepairTransport {
+	res := &GetBuildResultWritableTestModuleRepairTransport{
+		Folder: &v.Folder,
+	}
+
+	return res
+}
+
+func encodeWritableTestModuleRepairToGetTestWriterAssignmentResultWritableTestModuleRepairTransport(v *highbay.WritableTestModuleRepair) *GetTestWriterAssignmentResultWritableTestModuleRepairTransport {
+	res := &GetTestWriterAssignmentResultWritableTestModuleRepairTransport{
+		Folder: &v.Folder,
+	}
+
+	return res
+}
+
+func encodeWritableTestModuleRepairToGetTestWriterAssignmentResultWritableTestModuleRepairTransport2(v *highbay.WritableTestModuleRepair) *GetTestWriterAssignmentResultWritableTestModuleRepairTransport {
+	res := &GetTestWriterAssignmentResultWritableTestModuleRepairTransport{
+		Folder: &v.Folder,
+	}
+
+	return res
+}
+
+func encodeWritableTestModuleRepairToReportTestsFinishedResultWritableTestModuleRepairTransport(v *highbay.WritableTestModuleRepair) *ReportTestsFinishedResultWritableTestModuleRepairTransport {
+	res := &ReportTestsFinishedResultWritableTestModuleRepairTransport{
+		Folder: &v.Folder,
+	}
+
+	return res
+}
+
+func encodeWritableTestModuleRepairToReportTestsFinishedResultWritableTestModuleRepairTransport2(v *highbay.WritableTestModuleRepair) *ReportTestsFinishedResultWritableTestModuleRepairTransport {
+	res := &ReportTestsFinishedResultWritableTestModuleRepairTransport{
+		Folder: &v.Folder,
 	}
 
 	return res

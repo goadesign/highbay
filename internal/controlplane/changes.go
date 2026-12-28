@@ -660,7 +660,7 @@ func (c *ControlPlane) readProjectChanges(
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
 		architectOwesWork: architectWork, landed: landed,
-		testerRecovery:  tester.recovery(),
+		testerRecovery:  tester.recovery(placed.savedOpenBuild(provenance)),
 		copyUpdates:     c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}

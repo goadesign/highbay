@@ -242,7 +242,14 @@ agent's next Highbay call can fail with *`"program_id" is missing from
 body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
 once. Agents that Highbay started are not affected.
 
-Compatibility across Highbay releases before 1.0 is not guaranteed.
+Updating from v0.5.0 or later keeps the project's saved work: its changes,
+builds and working copies. Project state saved before v0.5.0, such as by
+v0.4.0, is not upgraded: use separate project state for this version, and
+keep the earlier executable with its own project state to finish work there.
+This version may still open older state and show a record with its evidence,
+but that is not a supported upgrade, and recovery actions added since are not
+offered for such records. For example, a failure to prepare the Tester's
+tests saved before v0.5.0 shows its reason without **Prepare tests again**.
 
 Keep project state with the Highbay build that wrote it if that build saved
 finalized Studio choices before agreement IDs included them. This version
@@ -6012,13 +6019,31 @@ link at the table's path is replaced by the table first. When that marking
 read cannot write them, a cause the Tester can fix, such as a test module
 design that does not compile, sets the tests to `needs_changes` with that
 finding, at report 0. Any other cause sets `could_not_run`, with a reason that
-says what failed (the preparation's time limit or a server stop, a download
-of the module's dependencies that fails outside the Tester's changes, the
-generator and its phase, or writing the generated folder into the copy; for
-any other cause, the reason points at the server's trace) and the user's
-step. If Highbay could not confirm the Go commands stopped, the person
-running Highbay checks that they ended before retrying. When only the Tester
-is assigned, Highbay verifies the base commit `g0` once it accepts the tests.
+says what failed (the preparation's time limit, a download of the module's
+dependencies that fails outside the Tester's changes, the generator and its
+phase, or writing the generated folder into the copy; for any other cause,
+the reason points at the server's trace). The build's `tests.preparation`
+says what to fix and what to do next, decided by Highbay on each read:
+
+- `repair` is `none`, `dependency_download` (the test module's `folder` and a
+  `command` that shows Go's error when run there; it uses the caller's own
+  environment, so a download that works there does not prove Highbay's
+  works, and Go can rewrite that folder's `go.mod`), or `working_copy` (the
+  Tester's working copy `folder`, which must be writable with free disk
+  space).
+- `next` is `prepare_again` (the owner calls
+  [`prepare_tests_again`](#build-controls) with its `target_id` and
+  `attempt`), `resume_first` (the build is paused; resume it first),
+  `confirm_stopped` (Highbay could not confirm that the preparation's Go
+  commands stopped and kept their files: the owner checks that they ended,
+  then [confirms](#confirm_check_stopped) with `op_id`, and Highbay prepares
+  the tests again), or `earlier_version` (a failure saved before v0.5.0; see
+  [`highbay update`](#highbay-update)).
+
+A server stop while the tests are being prepared saves no verdict: the
+Tester's next `get_test_writer_assignment` after the restart prepares them
+again. When only the Tester is assigned, Highbay verifies the base commit
+`g0` once it accepts the tests.
 
 **Limits and recovery.** Initial setup and preparing required tests each have
 a five-minute limit and continue if the page closes. When a build has already
@@ -6072,6 +6097,7 @@ compares it with the latest accepted target, including one still in setup.
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. Read `/workspace/overview` to see its current placement. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
+| `prepare_tests_again` | `POST /build/target/{target_id}/tests/prepare-again` with the `attempt` from `tests.preparation.next`. | `204 No Content`: the Tester's assignment is unread again, and the Tester's next read prepares the tests. `409`, and nothing changed, when that failure is no longer the build's current one, for example after another page prepared the tests again, or when it cannot be prepared again now, such as while the build is paused; the message then gives the build's current step. |
 
 **Run checks again** opens a checks-only build, **Retry build setup** saves
 the retry, and **Check again** saves the check's result before each answers,
@@ -6344,8 +6370,11 @@ Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
 can compare. When the test module's `go.mod` and `go.sum` are those of the
 copy's base, or the base's own cannot be downloaded either, the check could
-not run, and the step has the user run the download in the terminal `highbay`
-was started from, where its output can be read. When the base's lists
+not run. The step names what to check on the machine running Highbay: the
+download keeps only `PATH`, `HOME` and Go's module settings, such as
+`GOPROXY` and `GOPRIVATE`, from the environment `highbay` was started with,
+and not `HTTPS_PROXY` or the SSH agent, so a download that works in another
+terminal does not prove Highbay's works. When the base's lists
 download and only the Tester's changed ones do not, it is the Tester's finding, which names the base commit. A module the Tester
 added that exists but cannot be reached from where Highbay runs reads the same
 as one that does not exist, so that finding also says to tell the user when
@@ -6439,8 +6468,8 @@ another build; `add_to_build` still checks the current project and agreements.
 
 `tests.state` is `not_used` (stored verification settings), `assigned`,
 `reported`, `needs_changes` (`finding_count`, never the text), `accepted`
-(`commit`, `not_judged`) or `could_not_run` (`reason`, `step`); each verdict
-carries `checked_at`. A build started with only the Builder is usable while
+(`commit`, `not_judged`) or `could_not_run` (`reason`, `step`, and at report 0
+`preparation`); each verdict carries `checked_at`. A build started with only the Builder is usable while
 verification settings are stored. If those settings are removed, the owner
 can supply tests and start a build for a current agreement that has yet to land.
 

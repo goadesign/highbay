@@ -145,6 +145,7 @@ type Endpoints struct {
 	VerifyBuildTarget              goa.Endpoint
 	ListTargetVerifications        goa.Endpoint
 	RunChecksAgain                 goa.Endpoint
+	PrepareTestsAgain              goa.Endpoint
 	ProposeServiceStartup          goa.Endpoint
 	ApproveServiceStartup          goa.Endpoint
 	ReviewVerification             goa.Endpoint
@@ -320,6 +321,7 @@ func NewEndpoints(s Service) *Endpoints {
 		VerifyBuildTarget:              NewVerifyBuildTargetEndpoint(s),
 		ListTargetVerifications:        NewListTargetVerificationsEndpoint(s),
 		RunChecksAgain:                 NewRunChecksAgainEndpoint(s),
+		PrepareTestsAgain:              NewPrepareTestsAgainEndpoint(s),
 		ProposeServiceStartup:          NewProposeServiceStartupEndpoint(s),
 		ApproveServiceStartup:          NewApproveServiceStartupEndpoint(s),
 		ReviewVerification:             NewReviewVerificationEndpoint(s),
@@ -485,6 +487,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.VerifyBuildTarget = m(e.VerifyBuildTarget)
 	e.ListTargetVerifications = m(e.ListTargetVerifications)
 	e.RunChecksAgain = m(e.RunChecksAgain)
+	e.PrepareTestsAgain = m(e.PrepareTestsAgain)
 	e.ProposeServiceStartup = m(e.ProposeServiceStartup)
 	e.ApproveServiceStartup = m(e.ApproveServiceStartup)
 	e.ReviewVerification = m(e.ReviewVerification)
@@ -1662,6 +1665,15 @@ func NewRunChecksAgainEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RunChecksAgainPayload)
 		return s.RunChecksAgain(ctx, p)
+	}
+}
+
+// NewPrepareTestsAgainEndpoint returns an endpoint function that calls the
+// method "prepare_tests_again" of service "highbay".
+func NewPrepareTestsAgainEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PrepareTestsAgainPayload)
+		return nil, s.PrepareTestsAgain(ctx, p)
 	}
 }
 

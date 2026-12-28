@@ -17,7 +17,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -171,14 +170,23 @@ const (
 	// stepDependencies is what the user does when the test module's
 	// dependencies could not be downloaded where Highbay runs for a cause
 	// outside the test writer's changes. Highbay withholds the download's
-	// output, which may hold proxy settings, so the step has the user run
-	// the same download, with the settings Highbay's go commands use, where
-	// its output can be read. A check and a build start each end it with
-	// their own way to run again.
-	stepDependencies = "In the terminal highbay was started from, run " +
-		"GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download in the project's " + scaffold.SuiteDir +
-		" folder and fix what it reports, such as no network, proxy or private-module settings " +
-		"missing there, or a Go older than the module requires"
+	// output, which may hold proxy settings. No command run elsewhere
+	// reproduces the server's download, whose environment
+	// designeval.GoEnv builds, so the step names what to check on the
+	// machine running Highbay, by setting names only. A check and a build
+	// start each end it with their own way to run again.
+	stepDependencies = "Make sure Go can download the test module's dependencies on the machine running Highbay. " +
+		"Its download keeps only PATH, HOME and Go's module settings, such as GOPROXY and GOPRIVATE, from the " +
+		"environment highbay was started with, and not HTTPS_PROXY or the SSH agent, so it can fail where a " +
+		"download in your own terminal works: check those settings there, and any .netrc or go env -w entries"
+
+	// dependencyDownloadCommand is the optional local diagnostic a failed
+	// preparation's dependency_download repair names, run in the test
+	// module's folder to see Go's error. It runs with the caller's own
+	// environment, so a download that works there proves nothing about
+	// Highbay's, and Go can rewrite that folder's go.mod to fix
+	// inconsistencies (it saves no checksums without arguments).
+	dependencyDownloadCommand = "GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download"
 
 	// stepWriteCopy is what the user does when Highbay could not write the
 	// required tests into the test writer's working copy. A check and a

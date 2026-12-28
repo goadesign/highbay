@@ -3380,6 +3380,16 @@ type (
 		// the state is failed.
 		Message *string `json:"message,omitempty"`
 	}
+	// DependencyDownloadCheckTransport is the internal JSON transport type for DependencyDownloadCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DependencyDownloadCheckTransport struct {
+		// The test module's folder, relative to the project folder, for example eval.
+		Folder *string `json:"folder"`
+		// The optional local diagnostic to run in folder. It holds no setting values.
+		Command *string `json:"command"`
+	}
 	// DependencyFloorBlockTransport is the internal JSON transport type for DependencyFloorBlockTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3923,6 +3933,12 @@ type (
 		// Go module read by the earlier check.
 		ModulePath *string `json:"module_path"`
 	}
+	// EarlierVersionFailureTransport is the internal JSON transport type for EarlierVersionFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EarlierVersionFailureTransport struct {
+	}
 	// EarlyAgreementReviewTransport is the internal JSON transport type for EarlyAgreementReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4200,6 +4216,12 @@ type (
 	// the public tool type.
 	NewServiceTransport struct {
 	}
+	// NoRepairNeededTransport is the internal JSON transport type for NoRepairNeededTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	NoRepairNeededTransport struct {
+	}
 	// NoRepositoryFindingFilesTransport is the internal JSON transport type for NoRepositoryFindingFilesTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4264,6 +4286,12 @@ type (
 		// First directory in path order, relative to the Go module. A dot denotes the
 		// module root.
 		ExampleDir *string `json:"example_dir"`
+	}
+	// PausedBuildResumeTransport is the internal JSON transport type for PausedBuildResumeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	PausedBuildResumeTransport struct {
 	}
 	// PendingBriefCorrectionTransport is the internal JSON transport type for PendingBriefCorrectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5556,6 +5584,14 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	StartupValueTransport []*StartupValuePartTransport
+	// StoppedCommandsConfirmationTransport is the internal JSON transport type for StoppedCommandsConfirmationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StoppedCommandsConfirmationTransport struct {
+		// The operation ID for confirm_check_stopped.
+		OpID *string `json:"op_id"`
+	}
 	// StoryActorTransport is the internal JSON transport type for StoryActorTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5731,6 +5767,35 @@ type (
 		// Failing test names. Empty when Go reports only a package failure.
 		FailedTests []string `json:"failed_tests"`
 	}
+	// TestPreparationRecoveryTransport is the internal JSON transport type for TestPreparationRecoveryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestPreparationRecoveryTransport struct {
+		// What the project needs before the tests are prepared again: none;
+		// dependency_download when Go could not download the test module's
+		// dependencies where Highbay runs; or working_copy when the test module in the
+		// Tester's working copy could not be written. step says the same in words.
+		Repair *TestPreparationRepair `json:"repair"`
+		// The owner's next action: prepare_again with prepare_tests_again;
+		// resume_first when the build is paused, before the tests can be prepared
+		// again or an earlier preparation's stop can be confirmed; confirm_stopped
+		// with confirm_check_stopped when the commands of an earlier preparation may
+		// still run; or earlier_version when an earlier Highbay version saved this
+		// failure, so the tests cannot be prepared again on this build.
+		Next *TestPreparationNext `json:"next"`
+	}
+	// TestPreparationRetryTransport is the internal JSON transport type for TestPreparationRetryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestPreparationRetryTransport struct {
+		// The build target whose test preparation failed.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// The failed preparation's attempt on this target: 0 for the first
+		// preparation, one more each time the owner prepares the tests again.
+		Attempt *int `json:"attempt"`
+	}
 	// TestRepairProgressTransport is the internal JSON transport type for TestRepairProgressTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5840,7 +5905,8 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Change Card revision the tests are for.
 		RequestRevision *string `json:"request_revision"`
-		// Number of the report whose check could not run.
+		// Number of the report whose check could not run, or 0 when Highbay could not
+		// prepare the required tests before your first report.
 		Report *int `json:"report"`
 		// Why the check could not run.
 		Reason *string `json:"reason"`
@@ -5966,19 +6032,23 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	TestsCouldNotRunTransport struct {
-		// Why the check could not run.
+		// Why Highbay could not prepare or check the tests.
 		Reason *string `json:"reason"`
-		// The next step so the check can run. It names who takes it, or addresses the
-		// user directly.
+		// The next step so the tests can be prepared or checked. It names who takes
+		// it, or addresses the user directly.
 		Step *string `json:"step"`
-		// Who takes step, derived from the check's current state on every read. user:
-		// the user acts, for example confirming in the paused check notice, fixing the
-		// project or building again. highbay: Highbay still holds the earlier check's
-		// files and finishes it. test_writer: Highbay gave the test writer its
-		// assignment again, and its next report is checked.
+		// Who takes step, derived from the current state on every read. user: the user
+		// acts, for example fixing the project, preparing the tests again, resuming
+		// the build or confirming in the paused check notice. highbay: Highbay still
+		// holds the earlier check's files and finishes it. test_writer: Highbay gave
+		// the test writer its assignment again, and its next report is checked.
 		NextActor *string `json:"next_actor"`
-		// When Highbay's check stopped.
+		// When Highbay stopped preparing or checking the tests.
 		CheckedAt *string `json:"checked_at"`
+		// Present exactly when Highbay could not prepare the required tests before the
+		// test writer's first report; absent when Highbay could not check a report.
+		// Highbay derives it together with step and next_actor.
+		Preparation *TestPreparationRecoveryTransport `json:"preparation,omitempty"`
 	}
 	// TestsNeedChangesTransport is the internal JSON transport type for TestsNeedChangesTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6499,4 +6569,13 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	WorkspaceNextActionTransport string
+	// WritableTestModuleRepairTransport is the internal JSON transport type for WritableTestModuleRepairTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WritableTestModuleRepairTransport struct {
+		// The Tester's working copy, relative to the project folder, for example
+		// .highbay-tests.
+		Folder *string `json:"folder"`
+	}
 )

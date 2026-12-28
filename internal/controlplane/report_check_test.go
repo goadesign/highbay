@@ -1877,7 +1877,7 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 			state, err = cp.testerCheckState(stopped.TesterCheck)
 			require.NoError(t, err)
 			assert.Equal(t, checkOperationIdle, state)
-			assert.Nil(t, cp.readTesterCheck(t.Context(), stopped.TesterCheck).recovery())
+			assert.Nil(t, cp.readTesterCheck(t.Context(), stopped.TesterCheck).recovery(stopped.Current))
 			assert.Equal(t, tip, productionBuildGit(t, workspace, "rev-parse", branch))
 			assert.Equal(t, 1, tests.checked(), "closing does not run the check again")
 			assert.Equal(t, 1, tests.recordCalls(), "closing during the retry wait stops before a second Record")

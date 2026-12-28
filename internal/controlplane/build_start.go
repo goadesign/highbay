@@ -234,14 +234,24 @@ func (c *ControlPlane) startNumberedBuild(
 	)
 }
 
-// saveBuildPreparation saves the current outcome after generation. A drop or
-// a report made during generation takes precedence over a preparation failure.
-// The verdict is saved inside the server-owned operation. The calling read
-// records delivery separately once the reply is ready. A target published
-// during generation refuses with working_copy_busy and saves nothing: the
-// preparation was for the earlier target, even when both share a base.
+// saveBuildPreparation saves the current outcome after generation. A drop, a
+// report made during generation or another attempt takes precedence over a
+// preparation failure. A failure the test writer can fix saves needs_changes;
+// any other saves could_not_run with its reason and typed repair
+// (preparationFailure), and every read derives the step from them
+// (testerCheckReading.preparationNext). A server stop whose commands ended
+// saves no verdict: the assignment stays unread, so Highbay wakes the Tester
+// for it after the restart and that read prepares the tests again, and this
+// read returns unavailable. op is the operation startTesterPreparation saved
+// for this preparation; the caller removed its active marker unless
+// prepareErr says its commands may still run. It is removed here except in
+// that case, which leaves it for the owner to confirm. The verdict is saved
+// inside the server-owned operation. The calling read records delivery
+// separately once the reply is ready. A target published during generation
+// refuses with working_copy_busy and saves nothing: the preparation was for
+// the earlier target, even when both share a base.
 func (c *ControlPlane) saveBuildPreparation(
-	ctx context.Context, saved buildFile, prepareErr error,
+	ctx context.Context, saved buildFile, prepareErr error, op *testerCheckOperation,
 ) (heldBuild, testWriterWorkSnapshot, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -270,23 +280,35 @@ func (c *ControlPlane) saveBuildPreparation(
 	if !ok {
 		return heldBuild{}, testWriterWorkSnapshot{}, fmt.Errorf("unknown change_id %q", saved.ChangeID)
 	}
+	unconfirmed := goCommandsMayRun(prepareErr)
 	changed := false
-	if prepareErr != nil && !buildDropped(provenance, *current) &&
-		current.ReportNumber == saved.ReportNumber && current.TestWriter.State == testsAssigned {
+	if !unconfirmed && state.TesterCheck != nil && state.TesterCheck.ID == op.ID {
+		state.TesterCheck = nil
+		changed = true
+	}
+	serverStopped := false
+	if prepareErr != nil && !buildDropped(provenance, *current) && current.ReportNumber == saved.ReportNumber &&
+		current.TestWriter.State == testsAssigned && current.TestWriter.Attempt == saved.TestWriter.Attempt {
 		tw := &current.TestWriter
-		tw.CheckedAt = time.Now().UTC()
 		var author *testwriter.AuthorError
-		if errors.As(prepareErr, &author) {
+		switch {
+		case !unconfirmed && errors.Is(ctx.Err(), context.Canceled):
+			// The server stopped and its commands ended: nothing failed,
+			// so the read after the restart prepares the same assignment.
+			tw.Read, serverStopped = false, true
+		case errors.As(prepareErr, &author):
+			tw.CheckedAt = time.Now().UTC()
 			tw.State = testsNeedChanges
 			msg := author.Finding.Message
 			if author.Finding.Kind != testwriter.FindingWorkingCopy {
 				msg += "\nCorrect the problem in the test module, then report_tests_finished."
 			}
 			tw.Findings = []string{msg}
-		} else {
+		default:
+			tw.CheckedAt = time.Now().UTC()
 			tw.State = testsCouldNotRun
-			reason, step := preparationFailure(ctx, prepareErr)
-			tw.Reason, tw.Step = boundedBuildReason(reason), step
+			reason, repair := preparationFailure(ctx, prepareErr)
+			tw.Reason, tw.Repair = boundedBuildReason(reason), repair
 		}
 		changed = true
 	}
@@ -294,6 +316,11 @@ func (c *ControlPlane) saveBuildPreparation(
 		if err := c.cards.saveProjectBuilds(state); err != nil {
 			return heldBuild{}, testWriterWorkSnapshot{}, err
 		}
+	}
+	if serverStopped {
+		return heldBuild{}, testWriterWorkSnapshot{}, genhighbay.MakeUnavailable(errors.New(
+			"The project server stopped before your tests were prepared. Call get_test_writer_assignment again after it restarts.",
+		))
 	}
 	held := heldBuild{file: *current, inForce: buildInForce(*current, record), storedEvaluator: c.storedEvaluator()}
 	return held, c.testWriterWork(ctx, state, provenance, hasProvenance), nil
@@ -310,47 +337,39 @@ func confirmedAnswers(card *genhighbay.ChangeCard) []*genhighbay.ConfirmedAnswer
 	return answers
 }
 
-// preparationFailure returns the reason and the user's step saved when a
-// build's required tests could not be prepared for a cause the test writer
-// cannot fix. ctx is the assignment read's limit and err what preparation returned.
-// An unconfirmed Go stop takes precedence over the limit or a server stop.
-// Other reasons include a download
-// of the test module's dependencies that fails for a cause outside the test
-// writer's changes (testwriter.ErrDependencies, whose step has the user run
-// the download where its output can be read), the generator (worded by
+// preparationFailure returns the reason and the typed repair (one of the
+// preparationRepair values) saved when a build's required tests could not be
+// prepared for a cause the test writer cannot fix. ctx is the assignment
+// read's limit and err what preparation returned. An unconfirmed Go stop
+// takes precedence over the limit; its operation stays saved for the owner
+// to confirm. Other reasons include a download of the test module's
+// dependencies that fails for a cause outside the test writer's changes
+// (testwriter.ErrDependencies, whose repair names the settings to check on
+// the machine running Highbay), the generator (worded by
 // designeval.GenerationDiagnostic, which names its phase), or writing the
-// generated folder, whose cause is quoted without absolute paths and whose
-// step names what to repair first.
-// Any other failure has no text safe to show: its reason points at the server
-// trace of the test writer's assignment read, which records the cause.
-// Every step but the unconfirmed stop's ends with prepareAgain.
-func preparationFailure(ctx context.Context, err error) (reason, step string) {
-	if reason, stopped := stopUnconfirmed(err, "build setup"); stopped {
-		return reason, "Read the server trace for the failed operation and the files Highbay kept."
-	}
-	// prepareAgain says when Highbay tries the preparation again. A read
-	// prepares only a new assignment, which the build's switch to a newer
-	// agreed design gives the Tester; the cause may still persist then. Other
-	// new targets do too, but each changes the build's requests, so the step
-	// does not offer them as a retry.
-	const prepareAgain = "The Tester has no assignment yet. Highbay tries to prepare the tests again " +
-		"when the build switches to a newer agreed design."
+// generated folder, whose cause is quoted without absolute paths. Any other
+// failure has no text safe to show: its reason points at the server trace of
+// the test writer's assignment read, which records the cause. A server stop
+// is no failure and never reaches it (saveBuildPreparation).
+func preparationFailure(ctx context.Context, err error) (reason, repair string) {
 	switch {
+	case goCommandsMayRun(err):
+		return "Highbay could not confirm that the Go commands preparing the required tests stopped, " +
+			"so it kept their files.", preparationRepairNone
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return "The time limit for reading the test writer's assignment ended before the required tests could be prepared.", prepareAgain
-	case errors.Is(ctx.Err(), context.Canceled):
-		return "The server stopped before the required tests could be prepared.", prepareAgain
+		return "The time limit for reading the test writer's assignment ended before the required tests could be prepared.",
+			preparationRepairNone
 	case errors.Is(err, testwriter.ErrDependencies):
 		return "Highbay could not prepare the required tests: " + testwriter.WithoutAbsolutePaths(err.Error()),
-			stepDependencies + ". " + prepareAgain
+			preparationRepairDependencies
 	case errors.Is(err, testwriter.ErrGeneration):
-		return designeval.GenerationDiagnostic(err), prepareAgain
+		return designeval.GenerationDiagnostic(err), preparationRepairNone
 	case errors.Is(err, testwriter.ErrWriteGenerated):
 		return "Highbay generated the required tests but could not write them into the test writer's working copy: " +
-			testwriter.WithoutAbsolutePaths(err.Error()), stepWriteCopy + ". " + prepareAgain
+			testwriter.WithoutAbsolutePaths(err.Error()), preparationRepairWorkingCopy
 	default:
 		return "Highbay could not prepare the required tests, for a cause outside the test module. " +
-			"The server trace of the test writer's assignment read has the details.", prepareAgain
+			"The server trace of the test writer's assignment read has the details.", preparationRepairNone
 	}
 }
 

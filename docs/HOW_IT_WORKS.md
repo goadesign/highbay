@@ -787,6 +787,16 @@ is still running in your own terminal, Highbay shows it so you can stop it
 there. **Resume** continues from the saved work. If setup stopped halfway,
 **Retry build setup** retries the same accepted target.
 
+If Highbay can't prepare the Tester's required tests, Build says what failed
+and what to fix first, such as downloading the test module's dependencies on
+the machine running Highbay, or space and permissions in the Tester's working
+copy. Then select **Prepare tests again**: the same build continues and the
+Builders' work stays. If the preparation's commands may still be running,
+check that they ended and select **Confirm commands stopped**; Highbay then
+prepares the tests again. While the build is paused, resume it first. If the
+server stops while the tests are being prepared, nothing is recorded as
+failed, and the tests are prepared once the Tester continues after the restart.
+
 If Highbay carries out **Retry build setup**, **Run checks again** or
 **Check again** but can't finish saving the result, Build says what took
 effect and what is at risk, for example that restarting the computer can undo

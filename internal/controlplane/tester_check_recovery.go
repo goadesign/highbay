@@ -17,16 +17,22 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
-// testerCheckOperation binds one report to the operation that owns the
-// project's Tester copy. A newer report or build never replaces the operation
-// while its process cleanup is unconfirmed.
+// testerCheckOperation binds one report check, or one preparation of the
+// required tests before the first report, to the operation that owns the
+// project's Tester copy. A newer report, target or build never replaces the
+// operation while its process cleanup is unconfirmed.
 type testerCheckOperation struct {
 	// ID names the private directory holding the operation lock and marker.
 	ID string `json:"id"`
 	// BuildNumber is the numbered build the owner sees in the recovery notice.
 	BuildNumber int `json:"build_number"`
-	// Report identifies the verdict this judgment could publish.
+	// Report identifies the verdict this judgment could publish. Report 0
+	// marks a preparation of the required tests before the first report.
 	Report reportIdentity `json:"report"`
+	// Attempt is the assignment's attempt on Report.Target that a
+	// preparation ran for (testWriterAssignment.Attempt); 0 for a report
+	// check. With Report it names exactly one preparation.
+	Attempt int `json:"attempt,omitzero"`
 	// StartedAt is when the server admitted the operation, before any commands.
 	StartedAt time.Time `json:"started_at"`
 	// Confirmed records the owner's decision before any marker is removed.
@@ -54,6 +60,9 @@ type testerNext struct {
 	actor string
 	// step is the sentence the views page and the Tester read.
 	step string
+	// preparation is the typed repair and next action of a preparation that
+	// failed before the first report, nil for a report's check.
+	preparation *genhighbay.TestPreparationRecovery
 }
 
 // The TestsCouldNotRun next_actor values testerCheckReading.next returns.
@@ -75,7 +84,9 @@ func (op *testerCheckOperation) validate() error {
 		return nil
 	}
 	if !opIDPattern.MatchString(op.ID) || op.BuildNumber < 1 || op.StartedAt.IsZero() ||
-		op.Report.ChangeID == "" || op.Report.Revision == "" || op.Report.StartedAt.IsZero() || op.Report.Report < 1 {
+		op.Report.ChangeID == "" || op.Report.Revision == "" || op.Report.StartedAt.IsZero() || op.Report.Report < 0 ||
+		op.Attempt < 0 || op.Attempt > 0 && op.Report.Report > 0 ||
+		op.Report.Report == 0 && op.Report.Target == "" {
 		return errors.New("the project has an invalid Tester check operation")
 	}
 	return nil
@@ -138,18 +149,32 @@ func (c *ControlPlane) startTesterCheck(
 		return nil, nil, errors.Join(errTesterCheckHeld, err)
 	}
 	op := &testerCheckOperation{ID: newOperationID(), BuildNumber: buildNumber, Report: id, StartedAt: time.Now().UTC()}
+	lock, err := c.saveTesterOperation(ctx, state, op)
+	if err != nil {
+		return nil, nil, err
+	}
+	return op, lock, nil
+}
+
+// saveTesterOperation saves op as the project's Tester operation, then
+// creates its folder with the lock and the active marker, all durable before
+// the operation runs a command. The caller holds c.mu and keeps the returned
+// lock while the operation runs.
+func (c *ControlPlane) saveTesterOperation(
+	ctx context.Context, state projectBuilds, op *testerCheckOperation,
+) (*os.File, error) {
 	state.TesterCheck = op
 	if err := c.cards.commitProjectBuilds(ctx, state); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	dir := c.testerCheckDir(op.ID)
 	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o700); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	lock, err := lockNewOperationDir(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	root, err := openCheckEvidence(lock)
 	if err == nil {
@@ -159,9 +184,9 @@ func (c *ControlPlane) startTesterCheck(
 		err = errors.Join(c.cards.syncBuildDir(lock), syncDir(parent), c.cards.syncBuildRecord())
 	}
 	if err != nil {
-		return nil, nil, errors.Join(err, c.cards.clearTesterCheckEvidence(lock), releaseCheckLock(lock))
+		return nil, errors.Join(err, c.cards.clearTesterCheckEvidence(lock), releaseCheckLock(lock))
 	}
-	return op, lock, nil
+	return lock, nil
 }
 
 // readTesterCheck reads op's lock and marker once for a request. A read
@@ -205,14 +230,16 @@ func (c *ControlPlane) readTesterAssignmentCheck(
 
 // recovery reports the operation awaiting confirmation or durable cleanup.
 // A failed verdict write cannot hide the recovery action.
-func (r testerCheckReading) recovery() *genhighbay.TesterCheckRecovery {
+// Its confirmation is testerConfirmationEffect against current, the open
+// build, so the notice says what confirming does now.
+func (r testerCheckReading) recovery(current *buildFile) *genhighbay.TesterCheckRecovery {
 	op := r.op
 	if op == nil || r.status != checkOperationUnconfirmed && !op.Confirmed {
 		return nil
 	}
 	return &genhighbay.TesterCheckRecovery{
 		OpID: op.ID, BuildNumber: op.BuildNumber, ReportNumber: op.Report.Report,
-		StartedAt: op.StartedAt.Format(time.RFC3339Nano),
+		StartedAt: op.StartedAt.Format(time.RFC3339Nano), Confirmation: testerConfirmationEffect(op, current),
 	}
 }
 
@@ -224,9 +251,13 @@ func (r testerCheckReading) recovery() *genhighbay.TesterCheckRecovery {
 // confirmation (confirmTesterCheckStopped). A reissued assignment is the
 // Tester's to act on. Otherwise the step the verdict saved applies, and it
 // is always the user's: confirming, fixing the project or building again,
-// with or without asking the Tester to report again.
+// with or without asking the Tester to report again. A preparation that
+// failed before the first report has its own derivation (preparationNext).
 func (r testerCheckReading) next(build buildFile) testerNext {
 	tw := build.TestWriter
+	if tw.State == testsCouldNotRun && build.ReportNumber == 0 {
+		return r.preparationNext(build)
+	}
 	switch {
 	case tw.State == testsReadyToResubmit:
 		return testerNext{actor: nextActorTestWriter, step: stepTesterAskedForReport}
@@ -248,8 +279,12 @@ func (r testerCheckReading) copyWaitReason() string {
 		return ""
 	case r.op.Confirmed:
 		return stepConfirmTesterCheckAgain
+	case r.status == checkOperationHeld && r.op.preparation():
+		return stepTesterPreparationFinishing
 	case r.status == checkOperationHeld:
 		return stepTesterCheckFinishing
+	case r.status == checkOperationUnconfirmed && r.op.preparation():
+		return stepConfirmTesterCheckStop
 	case r.status == checkOperationUnconfirmed:
 		return errTesterCheckHeld.Error()
 	default:
@@ -340,6 +375,11 @@ func (s *cardStore) clearTesterCheckEvidence(lock *os.File) error {
 // confirmTesterCheckStopped handles the existing confirmation action for a
 // Tester operation. The owner decision is durable before active evidence can
 // disappear. An older queued report never acquires permission from cleanup.
+// What the confirmation does to the open build (none when the owner dropped
+// it) is testerConfirmationEffect, read under c.mu with the saved
+// operation: while the build whose
+// assignment the operation prepared is paused, it is refused with conflict
+// and nothing changes.
 func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string) (bool, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
@@ -353,6 +393,16 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 		return true, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
 	op := state.TesterCheck
+	provenance, _, err := c.cards.loadMadeFrom()
+	if err != nil {
+		return true, testerConfirmationError(ctx, err)
+	}
+	effect := testerConfirmationEffect(op, state.savedOpenBuild(provenance))
+	if effect == confirmationResumeFirst {
+		return true, genhighbay.MakeConflict(errors.New(
+			"The build whose tests were being prepared is paused. Resume the build, then confirm. Nothing changed.",
+		))
+	}
 	lock, held, err := lockCheckOperation(c.testerCheckDir(id))
 	if held {
 		return true, genhighbay.MakeConflict(errors.New("Highbay still holds the test check's files. Confirm after the check ends."))
@@ -362,7 +412,7 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 	}
 	if lock == nil {
 		if op.Confirmed {
-			return true, c.retireTesterConfirmation(ctx, state)
+			return true, c.retireTesterConfirmation(ctx, state, effect)
 		}
 		return true, genhighbay.MakeConflict(errors.New("this test check no longer waits for confirmation"))
 	}
@@ -380,13 +430,13 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 	}
 	if !op.Confirmed {
 		op.Confirmed = true
-		if current := state.Current; current != nil {
-			switch {
-			case current.TestWriter.State == testsReported:
+		if current := state.Current; effect == confirmationFreshReport {
+			switch current.TestWriter.State {
+			case testsReported:
 				current.TestWriter.State = testsAwaitingCheckCleanup
 				current.TestWriter.CheckedAt = time.Now().UTC()
 				current.TestWriter.Reason = "Highbay had no saved verdict for this report when the owner confirmed the earlier commands ended."
-			case current.TestWriter.State == testsCouldNotRun && reportIdentityOf(*current) == op.Report:
+			case testsCouldNotRun:
 				current.TestWriter.State = testsAwaitingCheckCleanup
 				current.TestWriter.Step = ""
 			}
@@ -408,15 +458,21 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 		}
 		return true, testerConfirmationError(ctx, err)
 	}
-	return true, c.retireTesterConfirmation(ctx, state)
+	return true, c.retireTesterConfirmation(ctx, state, effect)
 }
 
 // retireTesterConfirmation releases the project slot after its evidence is
 // durably cleared. The confirmed decision and settled queued report are
 // already saved, so a crash can only restore an operation safe to retire.
-func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state projectBuilds) error {
+// effect is what the confirmation does to the open build: a report in
+// cleanup is reopened for a fresh report, and a preparation of the current
+// assignment gives that assignment again as the next attempt.
+func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state projectBuilds, effect string) error {
 	state.TesterCheck = nil
-	if current := state.Current; current != nil && current.TestWriter.State == testsAwaitingCheckCleanup {
+	switch current := state.Current; {
+	case effect == confirmationPrepareTests:
+		current.reissuePreparation()
+	case current != nil && current.TestWriter.State == testsAwaitingCheckCleanup:
 		current.TestWriter.State = testsReadyToResubmit
 		current.TestWriter.Read = false
 		current.TestWriter.OutcomeRead = false
@@ -440,8 +496,11 @@ func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state proje
 // current writer saves could_not_run under a confirmed operation: report
 // admission and startTesterCheck refuse while it is confirmed, and the
 // confirmation itself moves this report's could_not_run to cleanup.
+// A confirmed preparation never moves its failure to cleanup: retirement
+// gives the Tester its assignment again instead (retireTesterConfirmation).
 func (build *buildFile) deriveTesterCleanupAssignment(op *testerCheckOperation) {
-	if op == nil || !op.Confirmed || op.BuildNumber != build.Number || build.TestWriter.State != testsCouldNotRun {
+	if op == nil || !op.Confirmed || op.preparation() || op.BuildNumber != build.Number ||
+		build.TestWriter.State != testsCouldNotRun {
 		return
 	}
 	report := op.Report

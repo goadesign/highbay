@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,7 +16,10 @@ import (
 
 // TestStartBuildCloseDrainsAfterCancellation holds the owner inside generation
 // after it acknowledges cancellation. Once every goroutine is durably blocked,
-// Close waits for release and the completed read survives the store closing.
+// Close waits for release. The server stopped the preparation and its
+// commands ended, so nothing failed: the Tester's read is refused as
+// unavailable, Highbay saves no verdict and keeps no operation, and after the
+// restart the same unread assignment is owed and its next read prepares it.
 func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -24,8 +28,7 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 		saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 		cycle := cycleFromBuild(mustOpenBuildFile(t, cp), testerCheckReading{})
 		writer := asCaller("alice@example.com", CallerTestWriter)
-		principal, ok := PrincipalFromContext(writer)
-		require.True(t, ok)
+		owed := unreadTesterGeneration(t, cp)
 		entered, canceled := make(chan struct{}), make(chan struct{})
 		release := make(chan struct{})
 		releaseGeneration := sync.OnceFunc(func() { close(release) })
@@ -62,23 +65,27 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 		}
 		releaseGeneration()
 		got := <-started
-		require.NoError(t, got.err)
+		assertRefused(t, got.err, "unavailable")
+		assert.ErrorContains(t, got.err, "after it restarts")
+		assert.Nil(t, got.result)
 		if !returned {
 			assert.NoError(t, <-closed)
 		}
-		// Finish the reply after Close has released the card store. Serving
-		// the captured verdict must not need another write.
-		reply, err := cp.serveTestWriterWork(writer, principal, got.result.work)
-		require.NoError(t, err)
-		failure, ok := reply.Work.AsCouldNotRun()
-		require.True(t, ok)
-		assert.Equal(t, "The server stopped before the required tests could be prepared.", failure.Reason)
 		reopened := newBuildControlPlane(t, Options{CardsDir: cards, WorkspaceDir: cp.currentWorkspaceDir()})
-		persisted := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
-		saved, ok := persisted.TestWriter.Tests.AsCouldNotRun()
-		require.True(t, ok)
-		assert.Equal(t, failure.Reason, saved.Reason)
-		assert.Equal(t, failure.CheckedAt, saved.CheckedAt)
-		assert.True(t, mustOpenBuildFile(t, reopened).TestWriter.OutcomeRead)
+		saved := mustOpenBuildFile(t, reopened).TestWriter
+		assert.Equal(t, testsAssigned, saved.State)
+		assert.False(t, saved.Read)
+		assert.True(t, saved.CheckedAt.IsZero(), "nothing failed")
+		assert.Zero(t, saved.Attempt)
+		state, err := reopened.cards.loadProjectBuilds()
+		require.NoError(t, err)
+		assert.Nil(t, state.TesterCheck)
+		assert.Equal(t, owed, unreadTesterGeneration(t, reopened), "the restarted server owes the same assignment")
+		reopened.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
+			return &buildCopyFixture{folder: fixtureTestWriterFolder(t, reopened)}, nil
+		}
+		recovered, err := reopened.GetTestWriterAssignment(writer)
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, recovered.Work.Kind())
 	})
 }

@@ -1531,6 +1531,20 @@ entered with the current reissue and the Tester has read that assignment. The
 save checks those facts again after inspecting Git. A newer target and a
 replacement directory do not release the copy.
 
+Preparing the required tests before the first report uses the same saved
+operation, for report 0 and the assignment's attempt on its target. The
+attempt starts at 0, grows each time the owner prepares the tests again or
+confirms that a preparation's commands stopped, and returns to 0 with every
+new target. A failure saves `could_not_run` with a typed repair and no step:
+`testerCheckReading.preparationNext` derives the step, who takes it and the
+next action on every read, and `prepare_tests_again` admits only the target
+and attempt that action names, so a page showing an older failure changes
+nothing. `testerConfirmationEffect` decides what confirming the operation does
+to the open build for the notice and the confirmation alike. The preparation
+saves its outcome only for the attempt it prepared. A server stop whose
+commands ended saves no verdict and leaves the assignment unread, so the next
+read after the restart prepares it.
+
 An interrupted confirmation can leave a stopped verdict with a step that
 tells the Tester to report again. While the saved confirmation still holds
 cleanup for that build and target, the build reader gives the Tester the
