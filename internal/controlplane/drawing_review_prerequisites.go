@@ -156,7 +156,7 @@ func refuseDrawingReviewPrerequisite(reason string) *goa.ServiceError {
 	case "missing_service_command":
 		message = "The starting commit lacks a service command that the drawing review would need for its checks. Commit or restore the command, then refresh the feature."
 	case "generation_version":
-		message = "This server needs a released Highbay version to create the drawing review's missing test module. Update Highbay and reopen the proposal."
+		message = "Highbay needs an exact version to create the missing test module. Run a Highbay build from a tag or published commit that supports separate drawing reviews, then reopen the proposal."
 	default:
 		return genhighbay.MakeUnavailable(errors.New("Highbay could not establish the drawing review's verification prerequisites. Reopen the proposal to try again."))
 	}
