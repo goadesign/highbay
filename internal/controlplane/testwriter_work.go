@@ -340,8 +340,9 @@ func (c *ControlPlane) testWriterWork(
 	if current := state.Current; current != nil {
 		if testerBuildUsesWriter(*current, c.storedEvaluator()) {
 			// Only a stopped check's step depends on the operation's folder;
-			// the wait below reads it for the states it covers.
-			cycle := cycleFromBuild(*current, c.readTesterStep(ctx, *current, state.TesterCheck))
+			// the wait check below reads it once when work depends on it.
+			tester := c.readTesterStep(ctx, *current, state.TesterCheck)
+			cycle := cycleFromBuild(*current, tester)
 			dropped := hasProvenance && buildDropped(provenance, *current)
 			if dropped {
 				if cycle.concluded() {
@@ -363,23 +364,12 @@ func (c *ControlPlane) testWriterWork(
 					replacementChangeID: current.ChangeID, replacementRevision: current.RequestRevision,
 				}
 			}
-			if cycle.state == testsReported || cycle.state == testsAssigned || cycle.state == testsNeedChanges {
-				if state.copyUpdate(testerCopySlot) != nil {
-					return testWriterWorkSnapshot{
-						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: testwriter.ErrCopyAdvanceInterrupted.Error(),
-					}
-				}
-				if c.readTesterCheck(ctx, state.TesterCheck).status == checkOperationUnconfirmed {
-					return testWriterWorkSnapshot{
-						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: errTesterCheckHeld.Error(),
-					}
-				}
+			outcome := cycle.work("")
+			if state.copyUpdate(testerCopySlot) == nil && state.TesterCheck != nil && !state.TesterCheck.Confirmed &&
+				(outcome.carriesAssignment() || cycle.state == testsReported) {
+				tester = c.readTesterCheck(ctx, state.TesterCheck)
 			}
-			waitReason := current.workerWaitReason()
-			if waitReason == "" && current.testerCopyReviewBlocks() {
-				waitReason = testerCopyReviewWait
-			}
-			return cycle.work(waitReason)
+			return applyTesterWorkWait(state, outcome, tester)
 		}
 		if hasFinished && finished.inFlightUnread() {
 			return testWriterWorkSnapshot{
@@ -406,6 +396,67 @@ func (c *ControlPlane) testWriterWork(
 		}
 	}
 	return noWork
+}
+
+// applyTesterWorkWait turns a derived Tester outcome into waiting when a copy
+// update, saved Tester check, pause, setup step, or copy review blocks it.
+// Both testWriterWork and testerAbsencePreventsProgress call this single owner
+// over the same testerCycleSnapshot.work outcome and already-observed check.
+func applyTesterWorkWait(
+	state projectBuilds, outcome testWriterWorkSnapshot, tester testerCheckReading,
+) testWriterWorkSnapshot {
+	if outcome.carriesAssignment() {
+		if state.copyUpdate(testerCopySlot) != nil {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: testwriter.ErrCopyAdvanceInterrupted.Error(),
+			}
+		}
+		if reason := tester.copyWaitReason(); reason != "" {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: reason,
+			}
+		}
+		waitReason := state.Current.workerWaitReason()
+		if waitReason == "" && state.Current.testerCopyReviewBlocks() {
+			waitReason = testerCopyReviewWait
+		}
+		if waitReason != "" {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: waitReason,
+			}
+		}
+		return outcome
+	}
+	if outcome.kind == genhighbay.TestWriterWorkKindReported {
+		if state.copyUpdate(testerCopySlot) != nil {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: testwriter.ErrCopyAdvanceInterrupted.Error(),
+			}
+		}
+		if tester.status == checkOperationUnconfirmed {
+			return testWriterWorkSnapshot{
+				kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: errTesterCheckHeld.Error(),
+			}
+		}
+	}
+	return outcome
+}
+
+// testerAbsencePreventsProgress reports whether the open build currently has
+// an actionable Tester assignment (an unproposed service startup setup or a
+// test assignment whose working copy is available), so a stopped or missing
+// Tester blocks build progress.
+func (c *ControlPlane) testerAbsencePreventsProgress(
+	state projectBuilds, tester testerCheckReading, startup *genhighbay.ServiceStartupStatus,
+) bool {
+	if startup != nil && startup.Progress.Kind() == genhighbay.ServiceStartupProgressKindPreparing {
+		return true
+	}
+	if state.Current == nil || !testerBuildUsesWriter(*state.Current, c.storedEvaluator()) {
+		return false
+	}
+	outcome := cycleFromBuild(*state.Current, tester).work("")
+	return applyTesterWorkWait(state, outcome, tester).carriesAssignment()
 }
 
 // GetTestWriterAssignment returns the test writer's current work outcome

@@ -186,6 +186,23 @@ func (c *ControlPlane) readTesterStep(ctx context.Context, build buildFile, op *
 	return c.readTesterCheck(ctx, op)
 }
 
+// readTesterAssignmentCheck reads state.TesterCheck once when a ready build
+// has an unconfirmed saved operation that could hold an actionable Tester
+// assignment's working copy. Callers that already called readTesterCheck
+// pass that reading directly instead of calling this helper.
+func (c *ControlPlane) readTesterAssignmentCheck(
+	ctx context.Context, state projectBuilds,
+) testerCheckReading {
+	op := state.TesterCheck
+	if op == nil || op.Confirmed || state.Current == nil ||
+		state.Current.TargetSetup.State != "ready" || state.copyUpdate(testerCopySlot) != nil ||
+		!testerBuildUsesWriter(*state.Current, c.storedEvaluator()) ||
+		!(testerCycleSnapshot{state: state.Current.TestWriter.State}).work("").carriesAssignment() {
+		return testerCheckReading{op: op}
+	}
+	return c.readTesterCheck(ctx, op)
+}
+
 // recovery reports the operation awaiting confirmation or durable cleanup.
 // A failed verdict write cannot hide the recovery action.
 func (r testerCheckReading) recovery() *genhighbay.TesterCheckRecovery {
@@ -221,6 +238,23 @@ func (r testerCheckReading) next(build buildFile) testerNext {
 		return testerNext{actor: nextActorUser, step: stepConfirmTesterCheckStop}
 	}
 	return testerNext{actor: nextActorUser, step: tw.Step}
+}
+
+// copyWaitReason explains why the read Tester check operation still holds the
+// Tester's working copy, or returns "" when the copy is available.
+func (r testerCheckReading) copyWaitReason() string {
+	switch {
+	case r.op == nil:
+		return ""
+	case r.op.Confirmed:
+		return stepConfirmTesterCheckAgain
+	case r.status == checkOperationHeld:
+		return stepTesterCheckFinishing
+	case r.status == checkOperationUnconfirmed:
+		return errTesterCheckHeld.Error()
+	default:
+		return ""
+	}
 }
 
 // checkTesterCopyAvailable reports whether a saved Tester check still owns or

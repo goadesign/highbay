@@ -293,23 +293,26 @@ func (c *ControlPlane) observeBuildTarget(
 	}
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
-	defer c.mu.RUnlock()
-	saved, runs, err := c.buildAtTarget(ctx, workspace, targetID)
-	if err != nil {
-		return nil, err
+	state, runs, err := c.projectBuildsAtTarget(ctx, workspace, targetID)
+	var record storedChangeCard
+	var found bool
+	if err == nil {
+		record, found, err = c.cards.load(state.Current.ChangeID)
 	}
-	record, found, err := c.cards.load(saved.ChangeID)
+	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
 	if !found {
 		return nil, errors.New("open build has no change card")
 	}
+	saved := *state.Current
 	disposition := genhighbay.BuildDispositionKindBuilding
 	if passingTargetRun(saved, eligibleBuildRuns(saved, runs)) != nil {
 		disposition = genhighbay.BuildDispositionKindPassed
 	}
-	return c.targetProgress(ctx, workspace, saved, record, observed, runs, disposition)
+	tester := c.readTesterAssignmentCheck(ctx, state)
+	return c.targetProgress(ctx, workspace, state, tester, record, observed, runs, disposition)
 }
 
 // restartBuildSetup records the owner's retry before resuming preparation and

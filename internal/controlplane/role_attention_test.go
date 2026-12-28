@@ -14,7 +14,9 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/verify/suite"
 )
 
 // TestRoleAttentionConsistentAcrossAllEndpoints checks every terminal attention
@@ -187,7 +189,10 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 
 				ws, err := cp.GetWorkspace(userCtx)
 				require.NoError(t, err)
-				progress, err := cp.targetProgress(t.Context(), cp.currentWorkspaceDir(), build, rec, team, nil, genhighbay.BuildDispositionKindBuilding)
+				progress, err := cp.targetProgress(
+					t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &build},
+					testerCheckReading{}, rec, team, nil, genhighbay.BuildDispositionKindBuilding,
+				)
 				require.NoError(t, err)
 				status, err := cp.ProjectStatus(t.Context())
 				require.NoError(t, err)
@@ -447,4 +452,413 @@ func TestArchitectOwesWorkFollowsItsLastStep(t *testing.T) {
 	}
 	assert.True(t, architectOwesWork([]briefRecord{{ChangeID: "begun"}}, nil, nil),
 		"a request without a delivery is the Architect's until it proposes")
+}
+
+// seedTesterCheckOp creates a saved Tester check operation directory in the
+// requested state ("unconfirmed", "held", "idle", or "confirmed").
+func seedTesterCheckOp(t *testing.T, cp *ControlPlane, build buildFile, mode string) *testerCheckOperation {
+	t.Helper()
+	op := &testerCheckOperation{
+		ID: newOperationID(), BuildNumber: build.Number, Report: reportIdentityOf(build),
+		StartedAt: time.Date(2026, time.April, 2, 12, 0, 0, 0, time.UTC), Confirmed: mode == "confirmed",
+	}
+	dir := cp.testerCheckDir(op.ID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	if mode == "unconfirmed" || mode == "held" {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, activeCheckFile), nil, 0o600))
+	}
+	if mode == "held" {
+		lock, held, err := lockCheckOperation(dir)
+		require.NoError(t, err)
+		require.False(t, held)
+		t.Cleanup(func() { assert.NoError(t, releaseCheckLock(lock)) })
+	}
+	return op
+}
+
+// TestTesterAbsenceWorkerBlockersFollowActionableWork proves that
+// BuildTargetProgress.WorkerBlockers reports Tester absence only when the
+// Tester currently owes an actionable assignment (service startup proposal or
+// test assignment with an available copy), while keeping live prompts,
+// working-copy reviews, manual contact, Builder blockers, and handler
+// agreement intact.
+func TestTesterAbsenceWorkerBlockersFollowActionableWork(t *testing.T) {
+	t.Parallel()
+	const owner = "alice@example.com"
+	userCtx := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
+	now := time.Date(2026, time.April, 2, 12, 0, 0, 0, time.UTC)
+
+	stoppedRole := func(role, handle, state string) *genhighbay.TeamRoleState {
+		return &genhighbay.TeamRoleState{
+			Role: role, Handle: handle, State: state, Availability: "stopped",
+			Attention: "none", Assignment: "nothing_owed",
+		}
+	}
+	unreadFinished := func(card *genhighbay.ChangeCard, build buildFile) []finishedBuild {
+		return []finishedBuild{{
+			Number: 1, ChangeID: card.ChangeID, StartedAt: build.StartedAt.Add(-time.Hour),
+			TestWriterState: testsReported, TestWriterRevision: card.RequestRevision, TestWriterReport: 1,
+			Targets: []buildTarget{{
+				ID: strings.Repeat("1", 32), ProjectCommit: strings.Repeat("a", 40),
+				DesignCommit: strings.Repeat("b", 40), Cause: buildTargetAgreement,
+				Agreements: []buildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+			}},
+		}}
+	}
+	copyUpdateFor := func(build buildFile) workingCopyUpdate {
+		return workingCopyUpdate{
+			ID: newOperationID(), Slot: testerCopySlot, BuildNumber: build.Number,
+			AttemptID: build.AttemptID, TargetID: build.newestAcceptedTarget().ID,
+			Base: build.CurrentBaseCommit(), ReportNumber: build.ReportNumber, TestsState: build.TestWriter.State,
+			Advance: testwriter.CopyAdvance{
+				Branch: testwriter.TestsRole.Branch(build.Number), From: strings.Repeat("1", 40), To: strings.Repeat("2", 40),
+				Folder: testwriter.WorkingCopyFolder{Device: 1, Inode: 101}, Registration: testwriter.WorkingCopyFolder{Device: 1, Inode: 102},
+			},
+		}
+	}
+	copyReviewFor := func(build buildFile) *workingCopyReview {
+		branch := testwriter.TestsRole.Branch(build.Number)
+		return &workingCopyReview{
+			TargetID: build.newestAcceptedTarget().ID,
+			Advance:  &workingCopyAdvance{Result: strings.Repeat("3", 40), Folder: testwriter.WorkingCopyFolder{Device: 1, Inode: 201}},
+			Evidence: genhighbay.WorkingCopyReview{
+				ID: genhighbay.WorkingCopyReviewID(newOperationID()), Folder: testwriter.TestsRole.Folder,
+				Checkout: genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: branch}),
+				Commit:   genhighbay.RepositoryCommit(strings.Repeat("4", 40)), ExpectedBranch: branch,
+				ExpectedBase: genhighbay.RepositoryCommit(build.CurrentBaseCommit()),
+				Paths:        []string{"notes.local"}, PathCount: 1, IgnoredPathCount: new(1), ObservedAt: now.Format(time.RFC3339Nano),
+			},
+		}
+	}
+	setup := func(
+		t *testing.T, fixture *teamServiceFixture, inventory string,
+		mutate func(*ControlPlane, *genhighbay.ChangeCard, *projectBuilds),
+	) (*ControlPlane, *genhighbay.ChangeCard, string) {
+		t.Helper()
+		cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: fixture}})
+		card := buildableChange(t, cp, "refunds")
+		build := numberedTargetFixture(t, cp, card, 1)
+		base := writeAssignmentInventoryFixture(t, cp, build.Base, inventory)
+		build.BaseCommits[0], build.Targets[0].BaseCommit = base, base
+		build.TargetSetup = buildTargetSetup{State: "ready"}
+		state := projectBuilds{Current: &build}
+		if mutate != nil {
+			mutate(cp, card, &state)
+		}
+		saveProjectTargetFixture(t, cp, state)
+		return cp, card, state.Current.newestAcceptedTarget().ID
+	}
+
+	t.Run("absence and prompt matrix", func(t *testing.T) {
+		t.Parallel()
+		setStopped := func(state *projectBuilds, twState, step string) {
+			state.Current.ReportNumber = 1
+			state.Current.TestWriter = testWriterAssignment{
+				State: twState, Read: true, CheckedAt: now, Reason: "The earlier check stopped.", Step: step,
+			}
+		}
+		cases := []struct {
+			name, wantKind, wantReason, wantHandle string
+			roles                                  []*genhighbay.TeamRoleState
+			endedManaged                           map[string]bool
+			restarting, wantManualContact          bool
+			mutate                                 func(*ControlPlane, *genhighbay.ChangeCard, *projectBuilds)
+		}{
+			{
+				name:              "could_not_run unconfirmed hides stopped Tester and keeps manual contact",
+				wantManualContact: true,
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepConfirmTesterCheckStop)
+					s.TesterCheck = seedTesterCheckOp(t, cp, *s.Current, "unconfirmed")
+				},
+			},
+			{
+				name: "could_not_run held lock hides ended managed Tester", endedManaged: map[string]bool{"t1": true},
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepTesterCheckFinishing)
+					s.TesterCheck = seedTesterCheckOp(t, cp, *s.Current, "held")
+				},
+			},
+			{
+				name:              "could_not_run removed evidence hides stopped Tester and keeps manual contact",
+				wantManualContact: true,
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepAskTesterReportAgain)
+					s.TesterCheck = seedTesterCheckOp(t, cp, *s.Current, "idle")
+				},
+			},
+			{
+				name: "awaiting_check_cleanup hides stopped Tester",
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsAwaitingCheckCleanup, "")
+					s.TesterCheck = seedTesterCheckOp(t, cp, *s.Current, "confirmed")
+				},
+			},
+			{
+				name: "ready_to_resubmit blocks not_started Tester", wantKind: "unavailable", wantHandle: "t1",
+				roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "not_started")},
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsReadyToResubmit, "")
+				},
+			},
+			{
+				name: "ready_to_resubmit blocks ended_managed Tester", wantKind: "ended_managed", wantHandle: "t1",
+				endedManaged: map[string]bool{"t1": true},
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsReadyToResubmit, "")
+				},
+			},
+			{
+				name:  "ready_to_resubmit stays quiet for running Tester",
+				roles: []*genhighbay.TeamRoleState{{Role: "test_writer", Handle: "t1", HasTerminal: true, TerminalManaged: true, State: "working", Availability: "running", Attention: "none", Assignment: "unread"}},
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsReadyToResubmit, "")
+				},
+			},
+			{
+				name: "reported hides stopped Tester",
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					s.Current.ReportNumber = 1
+					s.Current.TestWriter = testWriterAssignment{State: testsReported, Read: true}
+					s.TesterCheck = seedTesterCheckOp(t, cp, *s.Current, "held")
+				},
+			},
+			{name: "assigned free copy blocks stopped Tester", wantKind: "unavailable", wantHandle: "t1"},
+			{
+				name: "needs_changes free copy blocks stopped Tester", wantKind: "unavailable", wantHandle: "t1",
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					s.Current.ReportNumber = 1
+					s.Current.TestWriter = testWriterAssignment{State: testsNeedChanges, CheckedAt: now, Findings: []string{"Cover the refund cap."}}
+				},
+			},
+			{
+				name: "assigned copy update hides stopped Tester",
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					s.CopyUpdates = []workingCopyUpdate{copyUpdateFor(*s.Current)}
+				},
+			},
+			{
+				name: "assigned earlier held check hides stopped Tester",
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					prior := *s.Current
+					prior.ReportNumber = 1
+					s.TesterCheck = seedTesterCheckOp(t, cp, prior, "held")
+				},
+			},
+			{
+				name: "assigned earlier confirmed check hides stopped Tester",
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					prior := *s.Current
+					prior.ReportNumber = 1
+					s.TesterCheck = seedTesterCheckOp(t, cp, prior, "confirmed")
+				},
+			},
+			{
+				name: "assigned unread replaced cycle blocks stopped Tester when copy is free", wantKind: "unavailable", wantHandle: "t1",
+				mutate: func(_ *ControlPlane, card *genhighbay.ChangeCard, s *projectBuilds) {
+					s.Current.Number = 2
+					s.Finished = unreadFinished(card, *s.Current)
+				},
+			},
+			{
+				name: "assigned unread replaced cycle hides stopped Tester when copy is held",
+				mutate: func(_ *ControlPlane, card *genhighbay.ChangeCard, s *projectBuilds) {
+					s.Current.Number = 2
+					s.Finished = unreadFinished(card, *s.Current)
+					s.CopyUpdates = []workingCopyUpdate{copyUpdateFor(*s.Current)}
+				},
+			},
+			{
+				name: "existing-suite unread replaced cycle hides stopped Tester",
+				mutate: func(_ *ControlPlane, card *genhighbay.ChangeCard, s *projectBuilds) {
+					s.Current.Number = 2
+					s.Current.Roles = buildRolesBuilderOnly
+					s.Current.Targets[0].UsesExistingSuite = true
+					s.Finished = unreadFinished(card, *s.Current)
+				},
+			},
+			{
+				name: "accepted without startup hides stopped Tester",
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					s.Current.ReportNumber = 1
+					s.Current.TestWriter = testWriterAssignment{State: testsAccepted, Read: true, Commit: strings.Repeat("c", 40), CheckedAt: now}
+				},
+			},
+			{
+				name: "could_not_run preserves live terminal prompt", wantKind: "needs_attention", wantReason: "permission", wantHandle: "t1",
+				roles: []*genhighbay.TeamRoleState{{Role: "test_writer", Handle: "t1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "nothing_owed"}},
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepConfirmTesterCheckStop)
+					s.TesterCheck = seedTesterCheckOp(t, cp, *s.Current, "unconfirmed")
+				},
+			},
+			{
+				name: "could_not_run preserves live terminal error", wantKind: "needs_attention", wantReason: "error", wantHandle: "t1",
+				roles: []*genhighbay.TeamRoleState{{Role: "test_writer", Handle: "t1", HasTerminal: true, TerminalManaged: true, State: "error", Attention: "none", Assignment: "nothing_owed"}},
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepAskTesterReportAgain)
+				},
+			},
+			{
+				name:  "could_not_run suppresses terminal-less error blocker",
+				roles: []*genhighbay.TeamRoleState{{Role: "test_writer", Handle: "t1", State: "error", Attention: "none", Assignment: "nothing_owed"}},
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepAskTesterReportAgain)
+				},
+			},
+			{
+				name: "could_not_run preserves working_copy_review", wantKind: "working_copy_review", wantHandle: "t1",
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepAskTesterReportAgain)
+					s.Current.TesterCopyReview = copyReviewFor(*s.Current)
+				},
+			},
+			{
+				name: "paused or restarting build keeps ready_to_resubmit quiet", restarting: true,
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsReadyToResubmit, "")
+					s.Current.Paused = true
+				},
+			},
+			{
+				name: "builder absence stays blocked during could_not_run", wantKind: "unavailable", wantHandle: "b1",
+				roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended"), stoppedRole("builder", "b1", "ended")},
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					setStopped(s, testsCouldNotRun, stepAskTesterReportAgain)
+				},
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				roles := tc.roles
+				if len(roles) == 0 {
+					roles = []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended")}
+				}
+				fixture := &teamServiceFixture{
+					snapshot: genhighbay.TeamSnapshot{Team: "test-project", Roles: roles}, endedManagedWorkers: tc.endedManaged,
+				}
+				cp, _, targetID := setup(t, fixture, shopInventoryFixture, tc.mutate)
+				if tc.restarting {
+					fixture.restartingWorkers = map[string]genhighbay.BuildTargetID{"t1": genhighbay.BuildTargetID(targetID)}
+				}
+				ws, err := cp.GetWorkspace(userCtx)
+				require.NoError(t, err)
+				require.NotNil(t, ws.OpenBuild)
+				blockers := ws.OpenBuild.TargetProgress.WorkerBlockers
+				if tc.wantKind == "" {
+					assert.Empty(t, blockers)
+				} else {
+					require.Len(t, blockers, 1)
+					assert.Equal(t, tc.wantHandle, blockers[0].Worker.Handle)
+					assert.Equal(t, tc.wantKind, string(blockers[0].Blocker.Kind()))
+					if tc.wantReason != "" {
+						att, ok := blockers[0].Blocker.AsNeedsAttention()
+						require.True(t, ok)
+						assert.Equal(t, tc.wantReason, att.Reason)
+					}
+				}
+				if tc.wantManualContact {
+					assignments, err := cp.assignmentGenerations(t.Context())
+					require.NoError(t, err)
+					assert.True(t, assignments.TestWriterHasWork)
+				}
+			})
+		}
+	})
+
+	t.Run("service startup preparing vs reviewed", func(t *testing.T) {
+		t.Parallel()
+		projectInventory := strings.Replace(shopInventoryFixture, `"composition":"highbay"`, `"composition":"project"`, 1)
+		fixture := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
+			Team:  "test-project",
+			Roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended")},
+		}}
+		cp, _, targetID := setup(t, fixture, projectInventory, func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+			s.Current.ReportNumber = 1
+			s.Current.TestWriter = testWriterAssignment{State: testsAccepted, Read: true, Commit: strings.Repeat("c", 40), CheckedAt: now}
+		})
+		ws, err := cp.GetWorkspace(userCtx)
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.ServiceStartupProgressKindPreparing, ws.OpenBuild.TargetProgress.ServiceStartup.Progress.Kind())
+		require.Len(t, ws.OpenBuild.TargetProgress.WorkerBlockers, 1)
+		assert.Equal(t, genhighbay.BuildWorkerBlockKindUnavailable, ws.OpenBuild.TargetProgress.WorkerBlockers[0].Blocker.Kind())
+
+		proposal, err := cp.ProposeServiceStartup(asCaller(owner, CallerTestWriter), &genhighbay.ProposeServiceStartupPayload{
+			TargetID: genhighbay.BuildTargetID(targetID),
+			Setup: launchSetupResult(suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{
+				"shop": {
+					Listeners: []suite.ListenerKind{suite.HTTPListener},
+					Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+					Sources:   []suite.StartupCitation{{File: "gen/highbay_imports.json", Section: "shop"}},
+				},
+			}}),
+		})
+		require.NoError(t, err)
+		ws, err = cp.GetWorkspace(userCtx)
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.ServiceStartupProgressKindFirstReview, ws.OpenBuild.TargetProgress.ServiceStartup.Progress.Kind())
+		assert.Empty(t, ws.OpenBuild.TargetProgress.WorkerBlockers)
+
+		_, err = cp.ApproveServiceStartup(userCtx, &genhighbay.ApproveServiceStartupPayload{
+			TargetID: genhighbay.BuildTargetID(targetID), Version: proposal.Version,
+		})
+		require.NoError(t, err)
+		ws, err = cp.GetWorkspace(userCtx)
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.ServiceStartupProgressKindApproved, ws.OpenBuild.TargetProgress.ServiceStartup.Progress.Kind())
+		assert.Empty(t, ws.OpenBuild.TargetProgress.WorkerBlockers)
+	})
+
+	t.Run("handler agreement", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name        string
+			wantBlocked bool
+			mutate      func(*ControlPlane, *genhighbay.ChangeCard, *projectBuilds)
+		}{
+			{
+				name: "ready_to_resubmit blocked", wantBlocked: true,
+				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					s.Current.ReportNumber = 1
+					s.Current.TestWriter = testWriterAssignment{State: testsReadyToResubmit, CheckedAt: now, Reason: "The earlier check stopped."}
+				},
+			},
+			{
+				name: "assigned with held earlier check quiet",
+				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
+					prior := *s.Current
+					prior.ReportNumber = 1
+					s.TesterCheck = seedTesterCheckOp(t, cp, prior, "held")
+				},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				fixture := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
+					Team: "test-project", Roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended")},
+				}}
+				cp, card, targetID := setup(t, fixture, shopInventoryFixture, tc.mutate)
+				ws, err := cp.GetWorkspace(userCtx)
+				require.NoError(t, err)
+				gb, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+				require.NoError(t, err)
+				started, ok := gb.Build.AsStarted()
+				require.True(t, ok)
+				obs, err := cp.observeBuildTarget(t.Context(), fixture, targetID)
+				require.NoError(t, err)
+				for label, progress := range map[string]*genhighbay.BuildTargetProgress{
+					"GetWorkspace": ws.OpenBuild.TargetProgress, "GetBuild": started.TargetProgress, "observeBuildTarget": obs,
+				} {
+					if tc.wantBlocked {
+						require.Len(t, progress.WorkerBlockers, 1, label)
+						assert.Equal(t, genhighbay.BuildWorkerBlockKindUnavailable, progress.WorkerBlockers[0].Blocker.Kind(), label)
+					} else {
+						assert.Empty(t, progress.WorkerBlockers, label)
+					}
+				}
+			})
+		}
+	})
 }

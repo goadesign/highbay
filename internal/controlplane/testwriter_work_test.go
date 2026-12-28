@@ -335,3 +335,37 @@ func TestTestWriterWorkCouldNotRunWaitsOnceRead(t *testing.T) {
 	assert.Equal(t, genhighbay.TestWriterWorkKindCouldNotRun, outcome.Work.Kind())
 	assert.Empty(t, outcome.NextActions)
 }
+
+// TestTestWriterWorkWaitsWhenTesterCheckHoldsCopy verifies that assignment
+// states wait with the owning reason whenever a Tester check holds the copy,
+// while a reported cycle stays reported during an active held check.
+func TestTestWriterWorkWaitsWhenTesterCheckHoldsCopy(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, twState, mode, wantReason string
+		wantKind                        genhighbay.TestWriterWorkKind
+	}{
+		{"assigned held lock", testsAssigned, "held", stepTesterCheckFinishing, genhighbay.TestWriterWorkKindWaiting},
+		{"assigned confirmed cleanup", testsAssigned, "confirmed", stepConfirmTesterCheckAgain, genhighbay.TestWriterWorkKindWaiting},
+		{"reported held lock", testsReported, "held", "", genhighbay.TestWriterWorkKindReported},
+		{"reported unconfirmed", testsReported, "unconfirmed", errTesterCheckHeld.Error(), genhighbay.TestWriterWorkKindWaiting},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cp := newBuildControlPlane(t, Options{})
+			build := numberedTargetFixture(t, cp, buildableChange(t, cp, "chg"), 1)
+			build.TargetSetup = buildTargetSetup{State: "ready"}
+			prior := build
+			prior.ReportNumber = 1
+			if tc.twState == testsReported {
+				build.ReportNumber = 1
+				build.TestWriter = testWriterAssignment{State: testsReported, Read: true}
+			}
+			snap := cp.testWriterWork(t.Context(), projectBuilds{
+				Current: &build, TesterCheck: seedTesterCheckOp(t, cp, prior, tc.mode),
+			}, madeFromRecord{}, false)
+			assert.Equal(t, tc.wantKind, snap.kind)
+			assert.Equal(t, tc.wantReason, snap.waitingReason)
+		})
+	}
+}

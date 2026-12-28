@@ -17,14 +17,20 @@ import (
 // targetProgress uses the same run history that supplied the build disposition.
 // The saved setup, pause, and assignment are independent of any failed attempt.
 func (c *ControlPlane) targetProgress(
-	ctx context.Context, workspace string, build buildFile, record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run,
+	ctx context.Context, workspace string, state projectBuilds, tester testerCheckReading,
+	record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run,
 	disposition genhighbay.BuildDispositionKind,
 ) (*genhighbay.BuildTargetProgress, error) {
-	progress := build.targetProgress(team)
-	if progress == nil || progress.Phase != "implementing" {
-		return progress, nil
+	if state.Current == nil || state.Current.newestAcceptedTarget() == nil {
+		return nil, nil
+	}
+	build := *state.Current
+	if build.TargetSetup.State != "ready" {
+		return build.targetProgress(team, false), nil
 	}
 	if disposition == genhighbay.BuildDispositionKindVerificationUnreadable {
+		testerOwesWork := c.testerAbsencePreventsProgress(state, tester, nil)
+		progress := build.targetProgress(team, testerOwesWork)
 		progress.Phase = "verification_unreadable"
 		return progress, nil
 	}
@@ -33,7 +39,12 @@ func (c *ControlPlane) targetProgress(
 	if err != nil {
 		return nil, err
 	}
-	progress.ServiceStartup = startupStatusResult(ready, build.startup.Approved)
+	startup := startupStatusResult(ready, build.startup.Approved)
+	activeDisposition := disposition != genhighbay.BuildDispositionKindDropped &&
+		disposition != genhighbay.BuildDispositionKindMerged
+	testerOwesWork := activeDisposition && c.testerAbsencePreventsProgress(state, tester, startup)
+	progress := build.targetProgress(team, testerOwesWork)
+	progress.ServiceStartup = startup
 	var latest, repair *genhighbay.VerificationAttempt
 	var currentRunning, currentFailed bool
 	for i, run := range runs {

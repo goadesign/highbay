@@ -228,7 +228,9 @@ func (build buildFile) workerWaitReason() string {
 // targetProgress combines the saved target with the team's last observation.
 // The project owner can distinguish a paused build from a user-owned process
 // whose terminal the server can only observe.
-func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTargetProgress {
+func (build buildFile) targetProgress(
+	team WorkspaceTeam, testerOwesWork bool,
+) *genhighbay.BuildTargetProgress {
 	accepted := build.newestAcceptedTarget()
 	if accepted == nil {
 		return nil
@@ -290,6 +292,7 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 		buildPaused:       build.Paused,
 		activeTargetID:    progress.Target.ID,
 		restartingWorkers: team.RestartingWorkers,
+		testerOwesWork:    testerOwesWork,
 	}
 	for _, role := range team.Snapshot.Roles {
 		if role.Role != "builder" && role.Role != "test_writer" {

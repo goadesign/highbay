@@ -149,7 +149,10 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		if err != nil {
 			return nil, err
 		}
-		build.TargetProgress, err = c.targetProgress(ctx, c.currentWorkspaceDir(), saved, record, observed, evidence.runs, build.Taking.Kind())
+		build.TargetProgress, err = c.targetProgress(
+			ctx, c.currentWorkspaceDir(), state, c.readTesterAssignmentCheck(ctx, state),
+			record, observed, evidence.runs, build.Taking.Kind(),
+		)
 		if err != nil {
 			return nil, err
 		}

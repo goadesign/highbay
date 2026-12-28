@@ -43,13 +43,14 @@ type fixtureAskedQuestion struct {
 // teamServiceFixture stands in for the project's team owner. It records each
 // call in order and reaches no terminal, Chorus server or other process.
 type teamServiceFixture struct {
-	mu                sync.Mutex
-	skepticLaunch     sync.Mutex
-	snapshot          genhighbay.TeamSnapshot
-	pendingActivities map[string]bool
-	observedWork      map[string]ObservedWorkspaceWork
-	restartingWorkers map[string]genhighbay.BuildTargetID
-	personQuestions   []*genhighbay.PersonQuestionRequest
+	mu                  sync.Mutex
+	skepticLaunch       sync.Mutex
+	snapshot            genhighbay.TeamSnapshot
+	pendingActivities   map[string]bool
+	observedWork        map[string]ObservedWorkspaceWork
+	endedManagedWorkers map[string]bool
+	restartingWorkers   map[string]genhighbay.BuildTargetID
+	personQuestions     []*genhighbay.PersonQuestionRequest
 	// personAnswers holds undelivered answers per handle, mirroring the
 	// project owner's once-only queue for work-read and ask tests.
 	personAnswers map[string][]*genhighbay.PersonQuestionAnswer
@@ -184,15 +185,17 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 	f.mu.Lock()
 	pending := maps.Clone(f.pendingActivities)
 	work := maps.Clone(f.observedWork)
+	endedManaged := maps.Clone(f.endedManagedWorkers)
 	restarting := maps.Clone(f.restartingWorkers)
 	questions := slices.Clone(f.personQuestions)
 	f.mu.Unlock()
 	return WorkspaceTeam{
-		Snapshot:          snapshot,
-		PendingActivities: pending,
-		ObservedWork:      work,
-		RestartingWorkers: restarting,
-		PersonQuestions:   questions,
+		Snapshot:            snapshot,
+		PendingActivities:   pending,
+		ObservedWork:        work,
+		EndedManagedWorkers: endedManaged,
+		RestartingWorkers:   restarting,
+		PersonQuestions:     questions,
 	}, err
 }
 
